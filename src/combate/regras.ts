@@ -14,6 +14,14 @@ export interface ParticipanteBase {
 }
 
 /** Maior iniciativa primeiro; empate pela Destreza; depois pelo nome ("Goblin 2" antes de "Goblin 10"). Sem iniciativa vai para o fim. */
+/**
+ * Inimigo: monstro de verdade (sem ficha). A ficha escondida do mestre também é uma linha de monstro, mas tem ficha e pode
+ * ser um aliado secreto, então não leva a marca.
+ */
+export function ehInimigo(p: { tipo: 'jogador' | 'monstro'; personagem_id: string | null }): boolean {
+  return p.tipo === 'monstro' && p.personagem_id === null
+}
+
 export function ordenarParticipantes<T extends ParticipanteBase>(l: T[]): T[] {
   return [...l].sort((a, b) => {
     if (a.iniciativa === null && b.iniciativa !== null) return 1

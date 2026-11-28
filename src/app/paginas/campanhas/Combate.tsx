@@ -7,6 +7,7 @@ import {
   ajustarVidaSimples,
   comCondicao,
   condicoesDaFicha,
+  ehInimigo,
   resumoDoPersonagem,
   vidaDaFichaLivre,
   type Vida,
@@ -681,9 +682,10 @@ function Linha({
   const aplicarDano = (alvo: Participante, n: number) => danoComoMestre(alvo, n, estado, fichas, fichasLivres, modelos)
 
   const caido = vida ? vida.pv === 0 : false
+  const inimigo = ehInimigo(p)
   return (
     <li
-      className={`combate__linha${naVez ? ' combate__linha--vez' : ''}${caido ? ' combate__linha--caido' : ''}${morto ? ' combate__linha--morto' : ''}`}
+      className={`combate__linha${naVez ? ' combate__linha--vez' : ''}${caido ? ' combate__linha--caido' : ''}${morto ? ' combate__linha--morto' : ''}${inimigo ? ' combate__linha--inimigo' : ''}`}
       aria-current={naVez ? 'true' : undefined}
     >
       <span className="combate__seta" aria-hidden="true">
@@ -705,7 +707,7 @@ function Linha({
           <span className="combate__nome">{p.nome}</span>
         )}
         <span className="combate__resumo suave">
-          {p.resumo}
+          {inimigo && <span className="etiqueta etiqueta--inimigo">Inimigo</span>} {p.resumo}
           {c.souMestre && segredo && <> · CA {segredo.ca}</>}
         </span>
         {conds.length > 0 && (

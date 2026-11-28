@@ -2700,6 +2700,16 @@ button.valor:hover .valor__pv strong {
     grid-template-areas: 'seta foto texto inic vida';
   }
 }
+/* Inimigo: fundo avermelhado e anel vermelho no retrato, para não se confundir com os aliados. A vez (abaixo) tem prioridade no fundo. */
+.combate__linha--inimigo {
+  background: color-mix(in srgb, var(--sangue) 8%, transparent);
+  border-radius: var(--raio);
+}
+.combate__linha--inimigo .combate__retrato {
+  outline: 2px solid color-mix(in srgb, var(--sangue) 65%, transparent);
+  outline-offset: 2px;
+  border-radius: var(--raio-g);
+}
 .combate__linha--vez {
   background: color-mix(in srgb, var(--acento) 12%, transparent);
   border-radius: var(--raio);

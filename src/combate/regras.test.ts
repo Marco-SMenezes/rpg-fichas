@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { criarPersonagem, type EscolhasDeCriacao } from '../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
 import { atualDoRecurso, modeloDeExemplo, valoresIniciais, type FichaLivre } from '../universal/modelo'
-import {
+import { ehInimigo,
   ajustarVidaLivre,
   ajustarVidaSimples,
   aplicarDeltas,
@@ -125,5 +125,18 @@ describe('condições', () => {
     expect(comCondicao(env, 'Envenenado', true)).toBe(env)
     expect(condicoesDaFicha(comCondicao(env, 'Envenenado', false))).toEqual([])
     expect(comCondicao(g, 'Inventada', true)).toBe(g)
+  })
+})
+
+describe('ehInimigo (o que a mesa vê marcado como inimigo)', () => {
+  it('monstro de verdade é inimigo', () => {
+    expect(ehInimigo({ tipo: 'monstro', personagem_id: null })).toBe(true)
+  })
+  it('jogador, e aliado do mestre (que entra como jogador), não', () => {
+    expect(ehInimigo({ tipo: 'jogador', personagem_id: 'ficha-1' })).toBe(false)
+    expect(ehInimigo({ tipo: 'jogador', personagem_id: null })).toBe(false)
+  })
+  it('ficha escondida do mestre (monstro com ficha) não é marcada: pode ser um aliado secreto', () => {
+    expect(ehInimigo({ tipo: 'monstro', personagem_id: 'ficha-do-mestre' })).toBe(false)
   })
 })

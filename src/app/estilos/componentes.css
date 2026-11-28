@@ -255,6 +255,12 @@
   border-color: var(--acento);
   color: var(--acento-forte);
 }
+.etiqueta--inimigo {
+  margin-right: var(--e-4);
+  border-color: var(--sangue);
+  background: var(--sangue-fundo);
+  color: var(--sangue);
+}
 
 /* Aviso */
 .aviso {
