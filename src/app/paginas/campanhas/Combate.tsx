@@ -171,7 +171,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
       ) : (
         <ol className="combate__lista">
           {estado.participantes.map((p) => (
-            <Linha key={p.id} p={p} segredo={estado.segredos[p.id]} naVez={cb.vez === p.id} c={c} estado={estado} acao={acao} />
+            <Linha key={p.id} p={p} segredo={estado.segredos[p.id]} naVez={cb.vez === p.id} c={c} estado={estado} acao={acao} recarregar={recarregar} relatarErro={setErro} />
           ))}
         </ol>
       )}
@@ -503,6 +503,8 @@ function Linha({
   c,
   estado,
   acao,
+  recarregar,
+  relatarErro,
 }: {
   p: Participante
   segredo: Segredo | undefined
@@ -510,6 +512,9 @@ function Linha({
   c: MinhaCampanha
   estado: EstadoDoCombate
   acao: Acao
+  /** A vida muda na hora na tela; ao terminar de gravar, a linha volta a ler a nuvem. */
+  recarregar: () => Promise<void>
+  relatarErro: (mensagem: string) => void
 }) {
   const fichas = usePersonagens()
   const fichasLivres = useFichasLivres()
@@ -530,7 +535,7 @@ function Linha({
   const morto = fichaMinha && p.tipo === 'jogador' ? situacaoDaMorte(fichaMinha) === 'morto' : mortoNaLinha(p)
 
   // Vida mostrada: a ficha local (se for minha), o segredo (monstro, mestre) ou a linha pública (jogador).
-  const vida: Vida | null = useMemo(() => {
+  const vidaReal: Vida | null = useMemo(() => {
     if (fichaMinha) return { pv: fichaMinha.estado.pvAtual, pv_max: calcularFicha(fichaMinha).pvMaximo, pv_temp: fichaMinha.estado.pvTemporario }
     if (livreMinha && modeloMeu) {
       const v = vidaDaFichaLivre(modeloMeu, livreMinha)
@@ -541,23 +546,57 @@ function Linha({
     return { pv: p.pv, pv_max: p.pv_max, pv_temp: p.pv_temp ?? 0 }
   }, [fichaMinha, livreMinha, modeloMeu, p, segredo])
 
+  // A vida muda na tela no mesmo instante do toque. Os toques seguidos se somam e uma gravação só leva o resultado:
+  // `otimista` é o que a tela mostra, `ultima` o valor mais novo (sem esperar a tela pintar), `fila` o que falta gravar.
+  const [otimista, setOtimista] = useState<Vida | null>(null)
+  const ultima = useRef<Vida | null>(null)
+  const fila = useRef({ delta: 0, emVoo: false })
+  const vida = otimista ?? vidaReal
+  const mexerRemoto = (delta: number, gravar: (alvo: Vida, somado: number) => Promise<void>) => {
+    const base = ultima.current ?? vidaReal
+    if (!base) return
+    const nova = ajustarVidaSimples(base, delta)
+    ultima.current = nova
+    setOtimista(nova)
+    fila.current.delta += delta
+    if (fila.current.emVoo) return
+    fila.current.emVoo = true
+    void (async () => {
+      try {
+        while (fila.current.delta !== 0) {
+          const somado = fila.current.delta
+          fila.current.delta = 0
+          await gravar(ultima.current!, somado)
+        }
+      } catch (e) {
+        fila.current.delta = 0
+        relatarErro(e instanceof Error ? e.message : 'Algo deu errado.')
+      } finally {
+        fila.current.emVoo = false
+        await recarregar()
+        // Se chegou toque novo enquanto relia a nuvem, o ciclo dele cuida de limpar.
+        if (!fila.current.emVoo && fila.current.delta === 0) {
+          ultima.current = null
+          setOtimista(null)
+        }
+      }
+    })()
+  }
+
   const podeMexer = (c.souMestre && (p.tipo === 'monstro' ? !!segredo : true)) || minha
   const mexer = (delta: number) => {
     if (fichaMinha) personagens.salvar(ajustarPV(fichaMinha, delta))
     else if (livreMinha && modeloMeu) livres.salvarFicha(ajustarVidaLivre(modeloMeu, livreMinha, delta))
     else if (c.souMestre && p.tipo === 'monstro' && segredo) {
-      const v = ajustarVidaSimples({ pv: segredo.pv, pv_max: segredo.pv_max, pv_temp: segredo.pv_temp }, delta)
-      acao(() => alterarSegredo(p.id, { pv: v.pv, pv_temp: v.pv_temp }))
+      mexerRemoto(delta, (alvo) => alterarSegredo(p.id, { pv: alvo.pv, pv_temp: alvo.pv_temp }))
     } else if (c.souMestre && aliado && vida) {
       // Aliado criado por mim: sem ficha, a vida é a da linha. Direto, sem o canal de ajustes (nenhum aparelho de jogador o aplicaria).
-      const v = ajustarVidaSimples(vida, delta)
-      acao(() => alterarVidaDoJogador(p.id, { pv: v.pv, pv_temp: v.pv_temp }))
+      mexerRemoto(delta, (alvo) => alterarVidaDoJogador(p.id, { pv: alvo.pv, pv_temp: alvo.pv_temp }))
     } else if (c.souMestre && p.tipo === 'jogador' && vida) {
-      // A linha muda na hora para todos; o aparelho do jogador aplica o ajuste na ficha e confirma.
-      const v = ajustarVidaSimples(vida, delta)
-      acao(async () => {
-        await pedirAjuste(p.id, delta)
-        await alterarVidaDoJogador(p.id, { pv: v.pv, pv_temp: v.pv_temp })
+      // A linha muda na hora para todos; o aparelho do jogador aplica a soma dos ajustes na ficha e confirma.
+      mexerRemoto(delta, async (alvo, somado) => {
+        await pedirAjuste(p.id, somado)
+        await alterarVidaDoJogador(p.id, { pv: alvo.pv, pv_temp: alvo.pv_temp })
       })
     }
   }

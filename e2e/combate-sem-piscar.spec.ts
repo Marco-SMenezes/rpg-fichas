@@ -31,7 +31,7 @@ async function abrirComRedeLenta(page: Page): Promise<NuvemSimulada> {
 }
 
 test.describe('os botões do combate não piscam enquanto a ação grava', () => {
-  test('mexer na vida: o botão continua com a mesma cara e a vida muda uma vez só', async ({ page }) => {
+  test('mexer na vida: o botão continua com a mesma cara durante a gravação', async ({ page }) => {
     const nuvem = await abrirComRedeLenta(page)
     const mais = page.getByRole('button', { name: 'Dar 1 PV a Capitã Lia' })
     await expect(mais).toBeEnabled()
@@ -41,11 +41,9 @@ test.describe('os botões do combate não piscam enquanto a ação grava', () =>
     expect(await mais.isDisabled()).toBe(false)
     expect(await page.getByRole('button', { name: 'Tirar 1 PV de Capitã Lia' }).isDisabled()).toBe(false)
     expect(await mais.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
-    // Um segundo toque com a gravação ainda em andamento é ignorado, não aplicado em cima de um valor velho.
+    // Um segundo toque com a gravação ainda em andamento não é perdido: soma ao primeiro (veja combate-vida-na-hora.spec.ts).
     await mais.click()
-    await expect.poll(() => nuvem.tabela('participantes')[0]!.pv, { timeout: 5000 }).toBe(11)
-    await page.waitForTimeout(ESPERA + 300)
-    expect(nuvem.tabela('participantes')[0]!.pv).toBe(11)
+    await expect.poll(() => nuvem.tabela('participantes')[0]!.pv, { timeout: 8000 }).toBe(12)
   })
 
   test('Próximo turno também não apaga durante a gravação', async ({ page }) => {
