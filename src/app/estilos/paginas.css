@@ -2762,7 +2762,6 @@ button.valor:hover .valor__pv strong {
   font-weight: 700;
   font-size: var(--t-18);
   text-align: start;
-  text-decoration: underline dotted;
   cursor: pointer;
 }
 .combate__resumo {

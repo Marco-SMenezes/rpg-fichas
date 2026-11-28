@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { personagemDoMestre } from './fichas'
 import { EU, ligarNuvem, OUTRO, participante } from './nuvem-simulada'
 
 test.describe('inimigos no combate', () => {
@@ -77,4 +78,30 @@ test.describe('inimigos no combate', () => {
     await page.goto('#/c/c1/combate')
     await expect(page.locator('li.combate__linha--inimigo').getByText('Inimigo', { exact: true })).toBeVisible()
   })
+})
+
+test('o nome do monstro (botão que abre a ficha dele) não tem sublinhado', async ({ page }) => {
+  const nuvem = await ligarNuvem(page, {
+    campanhas: [{ id: 'c1', mestre: EU }],
+    combates: [{}],
+    participantes: [
+      participante({ id: 'abutre', nome: 'Abutre Gigante', tipo: 'monstro', usuario: null, personagem_id: null, pv: null, pv_max: null, ca: null }),
+    ],
+  })
+  nuvem.tabela('segredos_do_combate').push({
+    participante_id: 'abutre',
+    pv: 25,
+    pv_max: 25,
+    pv_temp: 0,
+    ca: 10,
+    condicoes: [],
+    monstro: personagemDoMestre('Abutre Gigante', 'inimigo', { tipo: 'Besta', ca: 10, pv: 25 }),
+  })
+  await page.goto('#/c/c1/combate')
+  const nome = page.getByRole('button', { name: 'Abutre Gigante', exact: true })
+  await expect(nome).toBeVisible()
+  expect(await nome.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('none')
+  // Continua sendo clicável: abre a ficha do monstro.
+  await nome.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
 })
