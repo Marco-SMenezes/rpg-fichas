@@ -2821,8 +2821,11 @@ button.valor:hover .valor__pv strong {
 .combate__vida {
   flex-wrap: nowrap;
 }
-.combate__pv-valor {
-  min-inline-size: 3.8em;
+/* Largura fixa para "PV 135/135": os botões de menos e mais ficam no mesmo lugar em todas as linhas (e cabem numa linha no celular). */
+.combate__pv-valor,
+.combate__pv-entrada {
+  min-inline-size: 4.75em;
+  white-space: nowrap;
 }
 .campanha__abas + .combate {
   border-top: 0;
@@ -2963,7 +2966,6 @@ button.combate__pv-valor:hover {
   border-color: var(--linha-forte);
 }
 .combate__pv-entrada {
-  inline-size: 4.5em;
   text-align: center;
   font-weight: 700;
 }
