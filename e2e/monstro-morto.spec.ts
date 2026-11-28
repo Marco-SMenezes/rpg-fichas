@@ -40,4 +40,27 @@ test.describe('monstro morto no combate', () => {
     await expect(vivo).not.toHaveClass(/combate__linha--morto/)
     await expect(vivo.getByText('Morto', { exact: true })).toHaveCount(0)
   })
+
+  test('o próximo turno pula o inimigo morto', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, {
+      campanhas: [{ id: 'c1', mestre: EU }],
+      combates: [{ vez: 'ana', rodada: 1 }],
+      participantes: [
+        participante({ id: 'ana', nome: 'Ana', usuario: OUTRO, personagem_id: 'f-ana', iniciativa: 20 }),
+        goblin({ iniciativa: 15, morto: true }),
+        goblin({ id: 'goblin2', nome: 'Goblin 2', iniciativa: 10 }),
+      ],
+    })
+    for (const id of ['goblin', 'goblin2'])
+      nuvem
+        .tabela('segredos_do_combate')
+        .push({ participante_id: id, pv: id === 'goblin' ? 0 : 7, pv_max: 7, pv_temp: 0, ca: 15, condicoes: [], monstro: {} })
+    await page.goto('#/c/c1/combate')
+    await page.getByRole('button', { name: 'Próximo turno' }).click()
+    await expect.poll(() => nuvem.tabela('combates')[0]!.vez).toBe('goblin2')
+    await expect(page.locator('li.combate__linha--vez')).toContainText('Goblin 2')
+    await page.getByRole('button', { name: 'Próximo turno' }).click()
+    await expect.poll(() => nuvem.tabela('combates')[0]!.vez).toBe('ana')
+    expect(nuvem.tabela('combates')[0]!.rodada).toBe(2)
+  })
 })

@@ -38,13 +38,29 @@ export function ordenarParticipantes<T extends ParticipanteBase>(l: T[]): T[] {
   })
 }
 
-/** Próximo na ordem; do último volta ao primeiro e a rodada aumenta. */
-export function proximoTurno(ordem: ParticipanteBase[], vez: string | null, rodada: number): { vez: string | null; rodada: number } {
+/**
+ * Próximo na ordem; do último volta ao primeiro e a rodada aumenta. `pular` deixa de fora quem não age (o inimigo morto),
+ * e a rodada conta igual se a volta passar pelo topo. Se ninguém sobra, a vez anda normalmente.
+ */
+export function proximoTurno<T extends ParticipanteBase>(
+  ordem: T[],
+  vez: string | null,
+  rodada: number,
+  pular: (p: T) => boolean = () => false,
+): { vez: string | null; rodada: number } {
   if (!ordem.length) return { vez: null, rodada }
+  const vivos = ordem.some((p) => !pular(p))
   const i = ordem.findIndex((p) => p.id === vez)
-  if (i < 0) return { vez: ordem[0]!.id, rodada }
-  if (i === ordem.length - 1) return { vez: ordem[0]!.id, rodada: rodada + 1 }
-  return { vez: ordem[i + 1]!.id, rodada }
+  let j = i
+  let novaRodada = rodada
+  for (let passo = 0; passo < ordem.length; passo++) {
+    if (j === ordem.length - 1) {
+      j = 0
+      if (i >= 0) novaRodada++
+    } else j++
+    if (!vivos || !pular(ordem[j]!)) break
+  }
+  return { vez: ordem[j]!.id, rodada: novaRodada }
 }
 
 /** Quem fica com a vez se `removido` sair do combate. */

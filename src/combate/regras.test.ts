@@ -40,6 +40,16 @@ describe('turno', () => {
     expect(proximoTurno(ordem, null, 1)).toEqual({ vez: 'B', rodada: 1 })
     expect(proximoTurno([], 'B', 3)).toEqual({ vez: null, rodada: 3 })
   })
+  it('pula quem está morto, contando a rodada nova se der a volta', () => {
+    const ordem4 = [p('B', 18), p('C', 12), p('A', 10), p('D', 5)]
+    const morto = (x: { nome: string }) => x.nome === 'C' || x.nome === 'D'
+    expect(proximoTurno(ordem4, 'B', 1, morto)).toEqual({ vez: 'A', rodada: 1 })
+    expect(proximoTurno(ordem4, 'A', 1, morto)).toEqual({ vez: 'B', rodada: 2 })
+    expect(proximoTurno(ordem4, null, 1, (x) => x.nome === 'B')).toEqual({ vez: 'C', rodada: 1 })
+  })
+  it('se todos estão mortos, a vez anda normalmente (o mestre decide o que fazer)', () => {
+    expect(proximoTurno(ordem, 'B', 1, () => true)).toEqual({ vez: 'C', rodada: 1 })
+  })
   it('remover quem está na vez passa a vez adiante', () => {
     expect(vezDepoisDeRemover(ordem, 'C', 'C')).toBe('A')
     expect(vezDepoisDeRemover(ordem, 'A', 'A')).toBe('B')

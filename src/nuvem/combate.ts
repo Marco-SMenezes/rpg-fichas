@@ -289,7 +289,8 @@ export async function removerParticipante(estado: EstadoDoCombate, id: string) {
 export async function passarTurno(estado: EstadoDoCombate) {
   const cb = estado.combate
   if (!cb) return
-  const { vez, rodada } = proximoTurno(ordenarParticipantes(estado.participantes), cb.vez, cb.rodada)
+  // O inimigo morto não age: a vez passa direto por ele.
+  const { vez, rodada } = proximoTurno(ordenarParticipantes(estado.participantes), cb.vez, cb.rodada, (p) => p.tipo === 'monstro' && p.morto)
   await chamar((c) => c.from('combates').update({ vez, rodada }).eq('id', cb.id))
 }
 
