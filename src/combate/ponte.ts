@@ -5,7 +5,7 @@
  * - ajustes de vida e de condição pedidos pelo mestre são pegos (uma vez só) e aplicados na ficha.
  * Recebe o armazenamento por configurarPonte para não criar ciclo de importação.
  */
-import { alterarParticipante, alterarSegredo, atualizarMeuParticipante, meusAjustesPendentes, meusParticipantes, pegarAjuste } from '../nuvem/combate'
+import { alterarParticipante, alterarSegredo, atualizarMeuParticipante, meusAjustesPendentes, meusParticipantes, ouvirMeusAjustes, pegarAjuste } from '../nuvem/combate'
 import { nuvem } from '../nuvem/nuvem'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
 import type { Personagem } from '../regras/dnd5e/tipos'
@@ -111,6 +111,18 @@ export async function aoRolarIniciativa(fichaId: string, total: number) {
 
 let aplicando = false
 let deNovo = false
+let escutando = false
+
+/**
+ * Fica de olho nos ajustes que a mesa pede para as fichas deste aparelho (vida do mestre, "trazer de volta"…), em qualquer
+ * tela e ao voltar para a aba. Sem isso o ajuste só chegava com o combate aberto ou ao abrir o app.
+ */
+export function escutarAjustes() {
+  if (escutando || !ativa()) return
+  escutando = true
+  ouvirMeusAjustes(() => void aplicarAjustesPendentes())
+  window.addEventListener('focus', () => void aplicarAjustesPendentes())
+}
 
 /** Pega os ajustes do mestre e aplica nas fichas deste aparelho. Devolve quantos aplicou. */
 export async function aplicarAjustesPendentes(): Promise<number> {

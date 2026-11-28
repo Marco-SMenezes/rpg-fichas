@@ -295,6 +295,35 @@ export async function passarTurno(estado: EstadoDoCombate) {
   await chamar((c) => c.from('combates').update({ vez, rodada }).eq('id', cb.id))
 }
 
+/**
+ * Qualquer pessoa da mesa traz de volta quem morreu (três falhas, 0 PV): o banco devolve 1 PV na linha e deixa um ajuste
+ * de +1 PV que o aparelho da dona aplica na ficha. Só vale para quem está morto.
+ */
+export async function trazerDeVolta(participanteId: string) {
+  await chamar((c) => c.rpc('trazer_de_volta', { p: participanteId }))
+}
+
+/**
+ * Avisa quando chega um ajuste (de vida ou de condição) para uma ficha minha, em qualquer tela do app. Devolve a função
+ * que para de ouvir.
+ */
+export function ouvirMeusAjustes(aoChegar: () => void): () => void {
+  let parar = () => {}
+  let parado = false
+  void obterCliente().then((c) => {
+    if (parado) return
+    const canal = c
+      .channel('meus-ajustes')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ajustes_de_vida' }, () => aoChegar())
+      .subscribe()
+    parar = () => void c.removeChannel(canal)
+  })
+  return () => {
+    parado = true
+    parar()
+  }
+}
+
 /** O mestre pede um ajuste de vida no jogador; o aparelho do jogador aplica na ficha. */
 export async function pedirAjuste(participanteId: string, delta: number) {
   if (!Math.trunc(delta)) return

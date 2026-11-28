@@ -324,6 +324,73 @@ do $$ begin
   raise exception 'FALHOU: jogadora adicionou monstro';
 exception when insufficient_privilege then raise notice 'ok: jogadora não adiciona monstros';
 end $$;
+-- Trazer de volta (0021)
+reset role;
+update participantes set pv = 9, morte_sucessos = 0, morte_falhas = 0 where id = current_setting('tomo.pj')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform trazer_de_volta(current_setting('tomo.pj')::uuid);
+  raise exception 'FALHOU: trouxe de volta quem está vivo';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: quem está vivo não "volta" (não serve de cura)';
+end $$;
+reset role;
+update participantes set pv = 0, morte_sucessos = 1, morte_falhas = 3 where id = current_setting('tomo.pj')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform trazer_de_volta(current_setting('tomo.pj')::uuid);
+  raise exception 'FALHOU: quem não está na mesa trouxe alguém de volta';
+exception when insufficient_privilege then raise notice 'ok: quem não está na mesa não traz de volta';
+end $$;
+do $$ begin
+  perform trazer_de_volta(current_setting('tomo.mon')::uuid);
+  raise exception 'FALHOU: trouxe monstro de volta';
+exception when insufficient_privilege or raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: monstro não volta por aqui';
+end $$;
+-- Outra pessoa da mesa (nem a dona, nem o mestre) também pode.
+reset role;
+insert into membros (campanha_id, usuario, apelido) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000c', 'Zed');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select trazer_de_volta(current_setting('tomo.pj')::uuid);
+reset role;
+select pg_temp.esperar((select pv || '/' || morte_sucessos || '/' || morte_falhas from participantes where id = current_setting('tomo.pj')::uuid) = '1/0/0', 'outra pessoa da mesa traz de volta: 1 PV e testes zerados na linha');
+select pg_temp.esperar((select count(*) from ajustes_de_vida where participante_id = current_setting('tomo.pj')::uuid and delta = 1 and not aplicado) = 1, 'fica um ajuste de +1 PV para a ficha da dona aplicar');
+delete from membros where usuario = '00000000-0000-0000-0000-00000000000c' and campanha_id = current_setting('tomo.campanha')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar(pegar_ajuste_completo((select id from ajustes_de_vida where delta = 1 and not aplicado)) = '{"delta": 1, "condicao": null, "ligar": null}', 'a dona pega o ajuste e a ficha volta com 1 PV');
+do $$ begin
+  perform trazer_de_volta(current_setting('tomo.pj')::uuid);
+  raise exception 'FALHOU: trouxe de volta duas vezes';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: não dá para trazer de volta quem já voltou';
+end $$;
+-- O mestre também.
+reset role;
+update participantes set pv = 0, morte_sucessos = 0, morte_falhas = 3 where id = current_setting('tomo.pj')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select trazer_de_volta(current_setting('tomo.pj')::uuid);
+select pg_temp.esperar((select pv || '/' || morte_falhas from participantes where id = current_setting('tomo.pj')::uuid) = '1/0', 'o mestre também traz de volta');
+-- Conta sem aprovação não traz.
+reset role;
+update participantes set pv = 0, morte_falhas = 3 where id = current_setting('tomo.pj')::uuid;
+delete from privado.aprovados where usuario = '00000000-0000-0000-0000-00000000000c';
+insert into membros (campanha_id, usuario, apelido) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000c', 'Zed');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform trazer_de_volta(current_setting('tomo.pj')::uuid);
+  raise exception 'FALHOU: conta pendente trouxe alguém de volta';
+exception when raise_exception or insufficient_privilege then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: conta pendente não traz de volta';
+end $$;
+reset role;
+delete from membros where usuario = '00000000-0000-0000-0000-00000000000c' and campanha_id = current_setting('tomo.campanha')::uuid;
+insert into privado.aprovados (usuario) values ('00000000-0000-0000-0000-00000000000c') on conflict do nothing;
+
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 delete from combates;
 reset role;

@@ -107,6 +107,12 @@ export function salvamentoContraMorte(p: Personagem, d20: number): Personagem {
   return estabilizar(comEstado(p, { morte: d20 >= 10 ? { sucessos: sucessos + 1, falhas } : { sucessos, falhas: falhas + 1 } }))
 }
 
+/** Quem morreu (três falhas) volta com 1 PV e os testes zerados. Quem não está morto não muda. */
+export function trazerDeVolta(p: Personagem): Personagem {
+  if (situacaoDaMorte(p) !== 'morto') return p
+  return comEstado(p, { pvAtual: 1, morte: { sucessos: 0, falhas: 0 } })
+}
+
 /** Marca à mão (ex.: o Mestre rolou): quantidade de sucessos ou falhas, de 0 a 3. */
 export function marcarMorte(p: Personagem, tipo: 'sucessos' | 'falhas', quantidade: number): Personagem {
   return estabilizar(comEstado(p, { morte: { ...p.estado.morte, [tipo]: Math.max(0, Math.min(3, quantidade)) } }))

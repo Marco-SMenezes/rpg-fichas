@@ -18,7 +18,7 @@ import { listarFichasLivres, listarModelos, livres } from '../universal/armazena
 import '../bestiario/meus'
 import '../bestiario/fotos'
 import { listarPersonagens } from '../armazenamento/personagens'
-import { aplicarAjustesPendentes, configurarPonte, reenviarPendentes } from '../combate/ponte'
+import { aplicarAjustesPendentes, configurarPonte, escutarAjustes, reenviarPendentes } from '../combate/ponte'
 import { personagens } from './estado'
 
 // Combate: a ficha conversa com a mesa (vida e ajustes do mestre).
@@ -32,6 +32,7 @@ configurarPonte({
 depoisDeSincronizar(() => {
   void reenviarPendentes()
   void aplicarAjustesPendentes()
+  escutarAjustes()
 })
 window.addEventListener('online', () => void reenviarPendentes())
 

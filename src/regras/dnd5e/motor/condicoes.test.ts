@@ -12,6 +12,7 @@ import {
   marcarMorte,
   motivoDeCondicoes,
   motivoParaNaoAtacar,
+  trazerDeVolta,
   salvamentoContraMorte,
   situacaoDaMorte,
 } from './progressao'
@@ -182,5 +183,35 @@ describe('motivoDeCondicoes (monstros e linhas do combate, que guardam o nome)',
   it('sem condição que incapacita, devolve null', () => {
     expect(motivoDeCondicoes(['Cego', 'Amedrontado'])).toBeNull()
     expect(motivoDeCondicoes([])).toBeNull()
+  })
+})
+
+describe('trazer de volta', () => {
+  it('quem morreu volta com 1 PV e os testes zerados, e pode agir de novo', () => {
+    const morto = marcarMorte(caido(), 'falhas', 3)
+    expect(situacaoDaMorte(morto)).toBe('morto')
+    const p = trazerDeVolta(morto)
+    expect(p.estado.pvAtual).toBe(1)
+    expect(p.estado.morte).toEqual({ sucessos: 0, falhas: 0 })
+    expect(situacaoDaMorte(p)).toBe('consciente')
+    expect(motivoParaNaoAtacar(p)).toBeNull()
+  })
+
+  it('zera os sucessos e as falhas', () => {
+    const p = trazerDeVolta(marcarMorte(marcarMorte(caido(), 'sucessos', 2), 'falhas', 3))
+    expect(p.estado.morte).toEqual({ sucessos: 0, falhas: 0 })
+  })
+
+  it('quem não está morto não muda (não vira cura de graça)', () => {
+    const vivo = novo()
+    expect(trazerDeVolta(vivo)).toBe(vivo)
+    const morrendo = marcarMorte(caido(), 'falhas', 2)
+    expect(trazerDeVolta(morrendo)).toBe(morrendo)
+  })
+
+  it('não mexe nos PV temporários nem nas condições', () => {
+    const base = marcarMorte(caido(), 'falhas', 3)
+    const com = { ...base, estado: { ...base.estado, pvTemporario: 0, condicoes: ['envenenado'] } }
+    expect(trazerDeVolta(com).estado.condicoes).toEqual(['envenenado'])
   })
 })

@@ -58,7 +58,7 @@ const COLUNAS = 'id, nome, mestre, codigo, notas, sistema, tema, descricao, imag
 export function erroLegivel(e: unknown): Error {
   const msg = e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e)
   if (/código não encontrado/i.test(msg)) return new Error('Código não encontrado. Confira com o mestre.')
-  if (/^(Limite|Muitas rolagens)/.test(msg)) return new Error(msg)
+  if (/^(Limite|Muitas rolagens|Só quem está na mesa|Essa pessoa já não)/.test(msg)) return new Error(msg)
   if (/notas_tamanho|notas_mestre_tamanho/.test(msg)) return new Error('Anotação longa demais (máximo de 20 mil caracteres).')
   if (/sistema da campanha não muda/.test(msg)) return new Error(msg)
   if (/tema_tamanho/.test(msg)) return new Error('Tema longo demais (máximo de 80 caracteres).')
