@@ -391,6 +391,55 @@ reset role;
 delete from membros where usuario = '00000000-0000-0000-0000-00000000000c' and campanha_id = current_setting('tomo.campanha')::uuid;
 insert into privado.aprovados (usuario) values ('00000000-0000-0000-0000-00000000000c') on conflict do nothing;
 
+-- Aliados criaturas (0022): linha de jogador sem ficha e sem dono, com vida pública e o bloco no segredo
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select adicionar_aliados(current_setting('tomo.combate')::uuid, '[{"nome":"Capitã Lia 1","resumo":"Aliado · Humanoide","desempate":2,"pv":20,"pv_max":20,"ca":15,"monstro":{"nome":"Capitã Lia","acoes":[{"nome":"Espada","texto":"+5"}]}},{"nome":"Capitã Lia 2","resumo":"Aliado · Humanoide","desempate":2,"pv":20,"pv_max":20,"ca":15,"monstro":{"nome":"Capitã Lia","acoes":[{"nome":"Espada","texto":"+5"}]}}]');
+reset role;
+select pg_temp.esperar((select count(*) from participantes where nome like 'Capitã Lia %' and tipo = 'jogador' and personagem_id is null and usuario is null) = 2, 'mestre adiciona aliados criatura de uma vez: jogador sem ficha e sem dono');
+select pg_temp.esperar((select count(*) from segredos_do_combate s join participantes p on p.id = s.participante_id where p.nome like 'Capitã Lia %' and s.monstro ->> 'nome' = 'Capitã Lia') = 2, 'o bloco de estatísticas do aliado fica no segredo');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from participantes where nome like 'Capitã Lia %' and pv = 20 and ca = 15) = 2, 'jogadora vê a vida e a CA do aliado');
+select pg_temp.esperar((select count(*) from segredos_do_combate) = 0, 'jogadora não lê o bloco do aliado');
+do $$ begin
+  perform adicionar_aliados(current_setting('tomo.combate')::uuid, '[{"nome":"Intruso","pv":5,"pv_max":5,"ca":10}]');
+  raise exception 'FALHOU: jogadora adicionou aliado';
+exception when insufficient_privilege then raise notice 'ok: jogadora não adiciona aliados';
+end $$;
+update participantes set pv = 99 where nome = 'Capitã Lia 2';
+reset role;
+select pg_temp.esperar((select pv from participantes where nome = 'Capitã Lia 2') = 20, 'jogadora não mexe na vida do aliado');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform atualizar_meu_participante((select id from participantes where nome = 'Capitã Lia 2'), '{"pv": 99}');
+  raise exception 'FALHOU: jogadora mexeu no aliado pelo canal dela';
+exception when insufficient_privilege then raise notice 'ok: o aliado sem dono não é de nenhuma jogadora';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+do $$
+declare antes int;
+begin
+  select count(*) into antes from participantes;
+  begin
+    perform adicionar_aliados(current_setting('tomo.combate')::uuid, '[{"nome":"Boa","pv":5,"pv_max":5,"ca":10},{"nome":"Sem vida","ca":10}]');
+    raise exception 'FALHOU: aliado sem vida entrou';
+  exception when not_null_violation then raise notice 'ok: aliado sem vida não entra';
+  end;
+  if (select count(*) from participantes) <> antes then raise exception 'FALHOU: adicionar aliados ficou pela metade'; end if;
+  raise notice 'ok: adicionar aliados é tudo ou nada';
+end $$;
+update participantes set pv = 14 where nome = 'Capitã Lia 1';
+select pg_temp.esperar((select count(*) from historico_do_combate where tipo = 'vida' and nome = 'Capitã Lia 1' and de = 20 and para = 14) = 1, 'o histórico aguenta aliado sem dono e registra a vida');
+reset role;
+update participantes set pv = 0 where nome = 'Capitã Lia 2';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  perform trazer_de_volta((select id from participantes where nome = 'Capitã Lia 2'));
+  raise exception 'FALHOU: trouxe de volta um aliado criatura';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: aliado criatura não tem "trazer de volta"';
+end $$;
+
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 delete from combates;
 reset role;
