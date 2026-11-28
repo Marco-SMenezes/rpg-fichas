@@ -232,10 +232,9 @@ export async function adicionarJogadores(combateId: string, linhas: NovaLinhaJog
   await chamar((c) => c.from('participantes').insert(linhasDeJogadores(combateId, linhas)))
 }
 
-export async function adicionarMonstros(combateId: string, m: Monstro, quantidade: number, rolar: boolean, existentes: string[]) {
-  const linhas = linhasDeMonstros(m, quantidade, rolar, existentes)
-  // Uma chamada só (migração 0012): ou entram todos com vida e CA, ou nenhum.
-  const monstros = linhas.map((l) => ({
+/** O que o banco recebe de cada criatura (monstro ou aliado): nome, resumo, foto, desempate, vida, CA e o bloco de estatísticas. */
+export function corpoDeCriatura(l: ReturnType<typeof linhasDeMonstros>[number]) {
+  return {
     nome: l.participante.nome,
     resumo: l.participante.resumo,
     foto: l.participante.foto,
@@ -244,8 +243,24 @@ export async function adicionarMonstros(combateId: string, m: Monstro, quantidad
     pv_max: l.segredo.pv_max,
     ca: l.segredo.ca,
     monstro: l.segredo.monstro,
-  }))
+  }
+}
+
+export async function adicionarMonstros(combateId: string, m: Monstro, quantidade: number, rolar: boolean, existentes: string[]) {
+  // Uma chamada só (migração 0012): ou entram todos com vida e CA, ou nenhum.
+  const monstros = linhasDeMonstros(m, quantidade, rolar, existentes).map(corpoDeCriatura)
   await chamar((c) => c.rpc('adicionar_monstros', { c: combateId, monstros }))
+}
+
+/** Os aliados a gravar: como os monstros, mas com o resumo "Aliado · tipo". */
+export function linhasDeAliados(m: Monstro, quantidade: number, rolar: boolean, existentes: string[], rng: () => number = Math.random) {
+  return linhasDeMonstros(m, quantidade, rolar, existentes, rng).map((l) => ({ ...corpoDeCriatura(l), resumo: `Aliado · ${m.tipo || 'sem tipo'}` }))
+}
+
+/** Aliados do mestre entram com a vida visível à mesa (migração 0022): ou entram todos, ou nenhum. */
+export async function adicionarAliados(combateId: string, m: Monstro, quantidade: number, rolar: boolean, existentes: string[]) {
+  const aliados = linhasDeAliados(m, quantidade, rolar, existentes)
+  await chamar((c) => c.rpc('adicionar_aliados', { c: combateId, aliados }))
 }
 
 export interface LinhaEscondida {

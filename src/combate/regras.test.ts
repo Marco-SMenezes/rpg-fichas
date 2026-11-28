@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { criarPersonagem, type EscolhasDeCriacao } from '../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
 import { atualDoRecurso, modeloDeExemplo, valoresIniciais, type FichaLivre } from '../universal/modelo'
-import { ehInimigo,
+import {
+  ehAliadoCriatura,
+  ehInimigo,
   ajustarVidaLivre,
   ajustarVidaSimples,
   aplicarDeltas,
@@ -138,5 +140,20 @@ describe('ehInimigo (o que a mesa vê marcado como inimigo)', () => {
   })
   it('ficha escondida do mestre (monstro com ficha) não é marcada: pode ser um aliado secreto', () => {
     expect(ehInimigo({ tipo: 'monstro', personagem_id: 'ficha-do-mestre' })).toBe(false)
+  })
+})
+
+describe('ehAliadoCriatura (aliado criado em Meus personagens: jogador sem ficha e sem dono)', () => {
+  it('jogador sem ficha e sem dono é aliado criatura', () => {
+    expect(ehAliadoCriatura({ tipo: 'jogador', personagem_id: null, usuario: null })).toBe(true)
+  })
+  it('jogador com ficha, ou com dono, não é', () => {
+    expect(ehAliadoCriatura({ tipo: 'jogador', personagem_id: 'ficha-1', usuario: 'u1' })).toBe(false)
+    expect(ehAliadoCriatura({ tipo: 'jogador', personagem_id: 'ficha-1', usuario: null })).toBe(false)
+    expect(ehAliadoCriatura({ tipo: 'jogador', personagem_id: null, usuario: 'u1' })).toBe(false)
+  })
+  it('monstro nunca é, com ou sem ficha', () => {
+    expect(ehAliadoCriatura({ tipo: 'monstro', personagem_id: null, usuario: null })).toBe(false)
+    expect(ehAliadoCriatura({ tipo: 'monstro', personagem_id: 'ficha-do-mestre', usuario: 'u1' })).toBe(false)
   })
 })

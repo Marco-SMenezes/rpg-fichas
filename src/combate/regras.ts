@@ -22,6 +22,14 @@ export function ehInimigo(p: { tipo: 'jogador' | 'monstro'; personagem_id: strin
   return p.tipo === 'monstro' && p.personagem_id === null
 }
 
+/**
+ * Aliado criado em Meus personagens: linha de jogador sem ficha e sem dono (jogador de verdade sempre tem dono). A vida
+ * dele mora na própria linha e o mestre a controla direto, sem o canal de ajustes, que espera um aparelho de jogador.
+ */
+export function ehAliadoCriatura(p: { tipo: 'jogador' | 'monstro'; personagem_id: string | null; usuario: string | null }): boolean {
+  return p.tipo === 'jogador' && p.personagem_id === null && p.usuario === null
+}
+
 export function ordenarParticipantes<T extends ParticipanteBase>(l: T[]): T[] {
   return [...l].sort((a, b) => {
     if (a.iniciativa === null && b.iniciativa !== null) return 1
