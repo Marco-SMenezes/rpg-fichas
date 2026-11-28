@@ -65,7 +65,8 @@ export function Combate({ c }: { c: MinhaCampanha }) {
   const [estado, setEstado] = useState<EstadoDoCombate | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
-  const [ocupado, setOcupado] = useState(false)
+  // Enquanto uma gravação não termina, os toques novos são ignorados (os botões não apagam, para não piscar a cada toque).
+  const emAndamento = useRef(false)
   const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const { definirSecretaPorPadrao } = useRolador()
 
@@ -102,12 +103,14 @@ export function Combate({ c }: { c: MinhaCampanha }) {
   }, [c.id, c.souMestre, recarregar])
 
   const acao: Acao = (f) => {
-    setOcupado(true)
+    // Quem aperta de novo antes de a gravação anterior voltar mexeria num valor velho: esse toque é ignorado.
+    if (emAndamento.current) return
+    emAndamento.current = true
     setErro('')
     f()
       .catch((e) => setErro(e instanceof Error ? e.message : 'Algo deu errado.'))
       .finally(() => {
-        setOcupado(false)
+        emAndamento.current = false
         void recarregar()
       })
   }
@@ -124,7 +127,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
         <p className="suave">Nenhum combate agora.</p>
         {c.souMestre && (
           <div>
-            <button type="button" className="botao botao--primario" disabled={ocupado} onClick={() => acao(() => novoCombate(c.id))}>
+            <button type="button" className="botao botao--primario" onClick={() => acao(() => novoCombate(c.id))}>
               <Icone nome="mais" />
               Novo combate
             </button>
@@ -143,7 +146,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
           <button
             type="button"
             className="botao botao--primario"
-            disabled={ocupado || !estado.participantes.length}
+            disabled={!estado.participantes.length}
             onClick={() => acao(() => passarTurno(estado))}
           >
             Próximo turno
@@ -161,14 +164,14 @@ export function Combate({ c }: { c: MinhaCampanha }) {
           {aviso}
         </p>
       )}
-      {c.souMestre && <BarraDoMestre c={c} estado={estado} acao={acao} ocupado={ocupado} setAviso={setAviso} />}
+      {c.souMestre && <BarraDoMestre c={c} estado={estado} acao={acao} setAviso={setAviso} />}
 
       {estado.participantes.length === 0 ? (
         <p className="suave">{c.souMestre ? 'Adicione os jogadores da mesa e os monstros.' : 'O mestre ainda está montando o combate.'}</p>
       ) : (
         <ol className="combate__lista">
           {estado.participantes.map((p) => (
-            <Linha key={p.id} p={p} segredo={estado.segredos[p.id]} naVez={cb.vez === p.id} c={c} estado={estado} acao={acao} ocupado={ocupado} />
+            <Linha key={p.id} p={p} segredo={estado.segredos[p.id]} naVez={cb.vez === p.id} c={c} estado={estado} acao={acao} />
           ))}
         </ol>
       )}
@@ -291,13 +294,11 @@ function BarraDoMestre({
   c,
   estado,
   acao,
-  ocupado,
   setAviso,
 }: {
   c: MinhaCampanha
   estado: EstadoDoCombate
   acao: Acao
-  ocupado: boolean
   setAviso: (t: string) => void
 }) {
   const [escolhendo, setEscolhendo] = useState(false)
@@ -352,19 +353,19 @@ function BarraDoMestre({
 
   return (
     <div className="combate__barra">
-      <button type="button" className="botao" disabled={ocupado} onClick={() => acao(trazerJogadores)}>
+      <button type="button" className="botao" onClick={() => acao(trazerJogadores)}>
         <Icone nome="mais" />
         Jogadores da mesa
       </button>
-      <button type="button" className="botao" disabled={ocupado} onClick={() => setEscolhendo(true)}>
+      <button type="button" className="botao" onClick={() => setEscolhendo(true)}>
         <Icone nome="mais" />
         Monstro
       </button>
-      <button type="button" className="botao" disabled={ocupado} onClick={rolarIniciativaDosMonstros}>
+      <button type="button" className="botao" onClick={rolarIniciativaDosMonstros}>
         <Icone nome="d20" />
         Iniciativa das criaturas
       </button>
-      <button type="button" className="botao botao--fantasma" disabled={ocupado} onClick={() => setEncerrando(true)}>
+      <button type="button" className="botao botao--fantasma" onClick={() => setEncerrando(true)}>
         Encerrar
       </button>
 
@@ -441,6 +442,7 @@ function DialogoMonstro({
   }
   return (
     <Dialogo
+      larga
       aberto={aberto}
       titulo={escolhido ? `Adicionar ${escolhido.nome}` : 'Escolher monstro'}
       aoFechar={fechar}
@@ -501,7 +503,6 @@ function Linha({
   c,
   estado,
   acao,
-  ocupado,
 }: {
   p: Participante
   segredo: Segredo | undefined
@@ -509,7 +510,6 @@ function Linha({
   c: MinhaCampanha
   estado: EstadoDoCombate
   acao: Acao
-  ocupado: boolean
 }) {
   const fichas = usePersonagens()
   const fichasLivres = useFichasLivres()
@@ -540,9 +540,6 @@ function Linha({
     if (p.pv === null || p.pv_max === null) return null
     return { pv: p.pv, pv_max: p.pv_max, pv_temp: p.pv_temp ?? 0 }
   }, [fichaMinha, livreMinha, modeloMeu, p, segredo])
-
-  // O que o mestre grava parte do valor na tela: enquanto grava, trava os botões para não perder cliques.
-  const travado = c.souMestre && ocupado
 
   const podeMexer = (c.souMestre && (p.tipo === 'monstro' ? !!segredo : true)) || minha
   const mexer = (delta: number) => {
@@ -654,7 +651,7 @@ function Linha({
                 className="pv__botao"
                 onClick={() => mexer(-1)}
                 aria-label={`Tirar 1 PV de ${p.nome}`}
-                disabled={travado || vida.pv + vida.pv_temp === 0}
+                disabled={vida.pv + vida.pv_temp === 0}
               >
                 <Icone nome="menos" />
               </button>
@@ -662,10 +659,9 @@ function Linha({
                 vida={vida}
                 nome={p.nome}
                 monstro={p.tipo === 'monstro'}
-                travado={travado}
                 aoDefinir={(total) => mexer(total - (vida.pv + vida.pv_temp))}
               />
-              <button type="button" className="pv__botao" onClick={() => mexer(1)} aria-label={`Dar 1 PV a ${p.nome}`} disabled={travado}>
+              <button type="button" className="pv__botao" onClick={() => mexer(1)} aria-label={`Dar 1 PV a ${p.nome}`}>
                 <Icone nome="mais" />
               </button>
             </span>
@@ -680,7 +676,7 @@ function Linha({
         {(c.souMestre || podeCondicao || podeAtacar || morto) && (
           <span className="combate__acoes">
             {morto && (
-              <button type="button" className="botao" disabled={ocupado} title="Devolve 1 PV e zera os testes contra a morte" onClick={trazer}>
+              <button type="button" className="botao" title="Devolve 1 PV e zera os testes contra a morte" onClick={trazer}>
                 Trazer de volta
               </button>
             )}
@@ -747,7 +743,7 @@ function Linha({
               const tem = conds.includes(cd.nome)
               return (
                 <label key={cd.id} className="alternar">
-                  <input type="checkbox" checked={tem} disabled={travado} onChange={() => marcarCondicao(cd.nome, !tem)} />
+                  <input type="checkbox" checked={tem} onChange={() => marcarCondicao(cd.nome, !tem)} />
                   {cd.nome}
                 </label>
               )
@@ -832,13 +828,11 @@ function ValorDeVida({
   vida,
   nome,
   monstro,
-  travado,
   aoDefinir,
 }: {
   vida: Vida
   nome: string
   monstro: boolean
-  travado: boolean
   aoDefinir: (total: number) => void
 }) {
   const [texto, setTexto] = useState<string | null>(null)
@@ -871,7 +865,6 @@ function ValorDeVida({
     <button
       type="button"
       className="numeros combate__pv-valor"
-      disabled={travado}
       onClick={() => setTexto(String(total))}
       aria-label={`Vida de ${nome}: ${vida.pv} de ${vida.pv_max}${vida.pv_temp ? ` mais ${vida.pv_temp} temporários` : ''}. Tocar para digitar.`}
     >

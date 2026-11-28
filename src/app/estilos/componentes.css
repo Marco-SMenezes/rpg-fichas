@@ -301,6 +301,16 @@
   flex-direction: column;
   overflow: hidden;
 }
+/* Mais larga no computador; no celular segue a folha de baixo, igual às outras */
+@media (min-width: 900px) {
+  .dialogo--larga {
+    width: min(880px, calc(100vw - 2 * var(--e-32)));
+  }
+  /* A ficha do monstro acompanha a largura da janela em vez de parar nos 72 caracteres */
+  .dialogo--larga .bloco-monstro {
+    max-inline-size: none;
+  }
+}
 .dialogo__cabeca,
 .dialogo__rodape {
   flex: none;

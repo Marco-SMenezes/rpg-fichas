@@ -7,10 +7,12 @@ interface Props {
   aoFechar: () => void
   children: ReactNode
   rodape?: ReactNode
+  /** No computador abre mais larga (para listas e fichas longas, como a de escolher monstro). No celular é igual às outras. */
+  larga?: boolean
 }
 
 /** Diálogo nativo: foco preso, Esc fecha, vira folha inferior no celular. */
-export function Dialogo({ aberto, titulo, aoFechar, children, rodape }: Props) {
+export function Dialogo({ aberto, titulo, aoFechar, children, rodape, larga = false }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -23,7 +25,7 @@ export function Dialogo({ aberto, titulo, aoFechar, children, rodape }: Props) {
   return (
     <dialog
       ref={ref}
-      className="dialogo"
+      className={larga ? 'dialogo dialogo--larga' : 'dialogo'}
       aria-label={titulo}
       onClose={aoFechar}
       onClick={(e) => {
