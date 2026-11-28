@@ -440,6 +440,34 @@ exception when raise_exception then
   raise notice 'ok: aliado criatura não tem "trazer de volta"';
 end $$;
 
+-- Monstro morto (0023): com 0 PV no segredo, a linha pública diz "morto" (sem revelar a vida); com PV de volta, deixa de dizer
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update segredos_do_combate set pv = 3, pv_temp = 0 where participante_id = current_setting('tomo.mon')::uuid;
+reset role;
+select pg_temp.esperar((select not morto from participantes where id = current_setting('tomo.mon')::uuid), 'monstro com vida não está morto');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update segredos_do_combate set pv = 0 where participante_id = current_setting('tomo.mon')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select morto from participantes where id = current_setting('tomo.mon')::uuid), 'a jogadora vê que o monstro com 0 PV está morto');
+select pg_temp.esperar((select pv is null and pv_max is null from participantes where id = current_setting('tomo.mon')::uuid), 'a vida do monstro continua fora da linha pública');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update segredos_do_combate set pv = 1 where participante_id = current_setting('tomo.mon')::uuid;
+reset role;
+select pg_temp.esperar((select not morto from participantes where id = current_setting('tomo.mon')::uuid), 'o mestre traz o monstro de volta dando PV');
+update segredos_do_combate set pv = 0, pv_temp = 4 where participante_id = current_setting('tomo.mon')::uuid;
+select pg_temp.esperar((select not morto from participantes where id = current_setting('tomo.mon')::uuid), 'com PV temporário o monstro não está morto');
+update segredos_do_combate set pv = 0 where participante_id = (select id from participantes where nome = 'Capitã Lia 1');
+select pg_temp.esperar((select not morto from participantes where nome = 'Capitã Lia 1'), 'aliado não usa a marca de monstro morto');
+do $$ begin
+  update participantes set morto = true where tipo = 'jogador';
+  raise exception 'FALHOU: jogador ficou com a marca de monstro morto';
+exception when check_violation then raise notice 'ok: só monstro tem a marca de morto';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update participantes set morto = true where id = current_setting('tomo.mon')::uuid;
+reset role;
+select pg_temp.esperar((select not morto from participantes where id = current_setting('tomo.mon')::uuid), 'a jogadora não marca o monstro como morto');
+
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 delete from combates;
 reset role;

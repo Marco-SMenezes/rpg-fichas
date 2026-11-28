@@ -57,7 +57,7 @@ import { personagens, usePersonagens } from '../../estado'
 import { SeletorDeMonstro } from '../bestiario/Bestiario'
 import { DialogoAtaque, type Alvo } from './Ataque'
 import { papelDe } from '../../../bestiario/papeis'
-import { mortoNaLinha } from '../../../combate/morte'
+import { monstroMorto, mortoNaLinha } from '../../../combate/morte'
 
 type Acao = (f: () => Promise<unknown>) => void
 
@@ -539,8 +539,6 @@ function Linha({
   const livreMinha = meu && !fichaMinha ? fichasLivres.find((x) => x.id === p.personagem_id) : undefined
   const modeloMeu = livreMinha ? modelos.find((m) => m.id === livreMinha.modeloId) : undefined
   const minha = !!(fichaMinha || (livreMinha && modeloMeu))
-  // Morto neste combate (três falhas): qualquer pessoa pode trazer de volta. A ficha local vale na hora; a linha vale para a mesa.
-  const morto = fichaMinha && p.tipo === 'jogador' ? situacaoDaMorte(fichaMinha) === 'morto' : mortoNaLinha(p)
 
   // Vida mostrada: a ficha local (se for minha), o segredo (monstro, mestre) ou a linha pública (jogador).
   const vidaReal: Vida | null = useMemo(() => {
@@ -560,6 +558,10 @@ function Linha({
   const ultima = useRef<Vida | null>(null)
   const fila = useRef({ delta: 0, emVoo: false })
   const vida = otimista ?? vidaReal
+  // Morto neste combate. Jogador (três falhas): qualquer pessoa pode trazer de volta; a ficha local vale na hora, a linha
+  // vale para a mesa. Monstro (0 PV): a linha toda fica desativada e só o mestre o traz de volta, dando PV.
+  const monstroSemVida = monstroMorto(p, vida)
+  const morto = p.tipo === 'monstro' ? monstroSemVida : fichaMinha ? situacaoDaMorte(fichaMinha) === 'morto' : mortoNaLinha(p)
   const mexerRemoto = (delta: number, gravar: (alvo: Vida, somado: number) => Promise<void>) => {
     const base = ultima.current ?? vidaReal
     if (!base) return
@@ -610,7 +612,7 @@ function Linha({
     }
   }
 
-  const podeIniciativa = c.souMestre || minha
+  const podeIniciativa = (c.souMestre || minha) && !monstroSemVida
   const mudarIniciativa = (n: number | null) => {
     if (c.souMestre) acao(() => alterarParticipante(p.id, { iniciativa: n }))
     else acao(() => atualizarMeuParticipante(p.id, { iniciativa: n }))
@@ -618,7 +620,7 @@ function Linha({
 
   // Condições: da ficha (se for minha), do segredo (monstro, só o mestre) ou da linha (jogador, a mesa vê).
   const conds = fichaMinha ? condicoesDaFicha(fichaMinha) : p.tipo === 'monstro' ? (segredo?.condicoes ?? []) : p.condicoes
-  const podeCondicao = !!fichaMinha || (!!livreMinha && p.tipo === 'jogador') || (c.souMestre && (p.tipo === 'jogador' || !!segredo))
+  const podeCondicao = !monstroSemVida && (!!fichaMinha || (!!livreMinha && p.tipo === 'jogador') || (c.souMestre && (p.tipo === 'jogador' || !!segredo)))
   const marcarCondicao = (nome: string, ligar: boolean) => {
     const nova = ligar ? [...conds, nome] : conds.filter((x) => x !== nome)
     if (fichaMinha) personagens.salvar(comCondicao(fichaMinha, nome, ligar))
@@ -635,15 +637,23 @@ function Linha({
   )
   const podeAtacar = (c.souMestre && (!!fichaMinha || !!segredo?.monstro)) || (!c.souMestre && !!fichaMinha && p.tipo === 'jogador')
   // Quem está com 0 PV está inconsciente e não age: o botão fica à vista, mas desativado.
-  const semAtaque = fichaMinha ? motivoParaNaoAtacar(fichaMinha) : vida && vida.pv === 0 ? 'Caído com 0 PV: não pode atacar.' : motivoDeCondicoes(conds)
+  const semAtaque = monstroSemVida
+    ? 'Morto: não pode atacar.'
+    : fichaMinha
+      ? motivoParaNaoAtacar(fichaMinha) : vida && vida.pv === 0 ? 'Caído com 0 PV: não pode atacar.' : motivoDeCondicoes(conds)
   // Qualquer pessoa traz de volta: a dona, direto na ficha dela; as demais (mestre ou jogadores), pela mesa, e o aparelho da dona aplica.
+  // Monstro: só o mestre, devolvendo 1 PV ao segredo (ou à ficha escondida dele); o banco tira a marca de morto.
+  const podeTrazer = morto && (p.tipo === 'jogador' || podeMexer)
   const trazer = () => {
-    if (fichaMinha) personagens.salvar(trazerDeVolta(fichaMinha))
+    if (p.tipo === 'monstro') mexer(1)
+    else if (fichaMinha) personagens.salvar(trazerDeVolta(fichaMinha))
     else acao(() => trazerDeVoltaNaMesa(p.id))
   }
   const alvos: Alvo[] = c.souMestre
-    ? estado.participantes.filter((x) => x.id !== p.id).map((x) => ({ p: x, ca: x.tipo === 'monstro' ? (estado.segredos[x.id]?.ca ?? null) : x.ca }))
-    : estado.participantes.filter((x) => x.tipo === 'monstro').map((x) => ({ p: x, ca: null }))
+    ? estado.participantes
+        .filter((x) => x.id !== p.id && !monstroMorto(x, x.tipo === 'monstro' ? (estado.segredos[x.id] ?? null) : null))
+        .map((x) => ({ p: x, ca: x.tipo === 'monstro' ? (estado.segredos[x.id]?.ca ?? null) : x.ca }))
+    : estado.participantes.filter((x) => x.tipo === 'monstro' && !x.morto).map((x) => ({ p: x, ca: null }))
   const aplicarDano = (alvo: Participante, n: number) => danoComoMestre(alvo, n, estado, fichas, fichasLivres, modelos)
 
   const caido = vida ? vida.pv === 0 : false
@@ -665,7 +675,7 @@ function Linha({
         )}
       </span>
       <span className="combate__texto">
-        {c.souMestre && p.tipo === 'monstro' && segredo?.monstro ? (
+        {c.souMestre && p.tipo === 'monstro' && segredo?.monstro && !monstroSemVida ? (
           <button type="button" className="combate__nome combate__nome--botao" onClick={() => setAbrindo(true)} title="Ver a ficha do monstro">
             {p.nome}
           </button>
@@ -691,7 +701,11 @@ function Linha({
       <Iniciativa valor={p.iniciativa} editavel={podeIniciativa} aoMudar={mudarIniciativa} nome={p.nome} />
 
       <span className="combate__vida">
-        {vida ? (
+        {monstroSemVida ? (
+          <span className="combate__morte">
+            <span className="combate__morte-situacao combate__morte-situacao--morto">Morto</span>
+          </span>
+        ) : vida ? (
           podeMexer ? (
             <span className="combate__pv">
               <button
@@ -721,10 +735,15 @@ function Linha({
           )
         ) : null}
         {p.tipo === 'jogador' && !aliado && vida && vida.pv === 0 && vida.pv_temp === 0 && <TestesDeMorte p={p} ficha={fichaMinha} rolar={rolar} />}
-        {(c.souMestre || podeCondicao || podeAtacar || morto) && (
+        {(c.souMestre || podeCondicao || podeAtacar || podeTrazer) && (
           <span className="combate__acoes">
-            {morto && (
-              <button type="button" className="botao" title="Devolve 1 PV e zera os testes contra a morte" onClick={trazer}>
+            {podeTrazer && (
+              <button
+                type="button"
+                className="botao"
+                title={p.tipo === 'monstro' ? 'Devolve 1 PV' : 'Devolve 1 PV e zera os testes contra a morte'}
+                onClick={trazer}
+              >
                 Trazer de volta
               </button>
             )}

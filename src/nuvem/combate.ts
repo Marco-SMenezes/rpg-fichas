@@ -35,6 +35,8 @@ export interface Participante {
   condicoes: string[]
   /** CA do jogador (da ficha), para o mestre resolver ataques. Monstros: sempre null (fica no segredo). */
   ca: number | null
+  /** Monstro com 0 PV (o banco marca a partir do segredo, sem revelar a vida). Jogador: sempre false. */
+  morto: boolean
 }
 
 export interface Segredo {
@@ -93,7 +95,7 @@ export interface NovaLinhaJogador {
 
 type NovoParticipante = Omit<
   Participante,
-  'id' | 'combate_id' | 'pv' | 'pv_max' | 'pv_temp' | 'morte_sucessos' | 'morte_falhas' | 'condicoes' | 'ca'
+  'id' | 'combate_id' | 'pv' | 'pv_max' | 'pv_temp' | 'morte_sucessos' | 'morte_falhas' | 'condicoes' | 'ca' | 'morto'
 > &
   Partial<Pick<Participante, 'pv' | 'pv_max' | 'pv_temp'>>
 
@@ -112,7 +114,7 @@ export const LIMITE_FOTO = 60000
 export const LIMITE_HISTORICO = 200
 
 const COLUNAS_PARTICIPANTE =
-  'id, combate_id, tipo, personagem_id, usuario, nome, resumo, foto, iniciativa, desempate, pv, pv_max, pv_temp, morte_sucessos, morte_falhas, condicoes, ca'
+  'id, combate_id, tipo, personagem_id, usuario, nome, resumo, foto, iniciativa, desempate, pv, pv_max, pv_temp, morte_sucessos, morte_falhas, condicoes, ca, morto'
 const mod = (v: number) => Math.floor((v - 10) / 2)
 
 /* ---------- Linhas (puras) ---------- */

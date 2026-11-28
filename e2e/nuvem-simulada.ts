@@ -73,6 +73,7 @@ export function participante(dados: Partial<Linha> = {}): Linha {
     morte_falhas: 0,
     condicoes: [],
     ca: 16,
+    morto: false,
     ...dados,
   }
 }
@@ -242,7 +243,16 @@ export class NuvemSimulada {
         return linha
       })
     }
-    if (metodo === 'PATCH') return this.filtrar(tabela, busca).map((l) => Object.assign(l, corpo))
+    if (metodo === 'PATCH') {
+      const mudadas = this.filtrar(tabela, busca).map((l) => Object.assign(l, corpo))
+      // Igual ao gatilho do banco (0023): a vida do segredo decide a marca de morto na linha do monstro.
+      if (nome === 'segredos_do_combate')
+        for (const sg of mudadas) {
+          const linha = this.tabela('participantes').find((x) => x.id === sg.participante_id && x.tipo === 'monstro')
+          if (linha) linha.morto = Number(sg.pv) + Number(sg.pv_temp ?? 0) <= 0
+        }
+      return mudadas
+    }
     if (metodo === 'DELETE') {
       const fora = this.filtrar(tabela, busca)
       this.tabelas[nome] = tabela.filter((l) => !fora.includes(l))
