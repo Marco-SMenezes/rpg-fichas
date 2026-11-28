@@ -84,6 +84,11 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
     <>
       <header className="campanha__cabeca">
         {c.imagem && <img className="campanha__imagem" src={c.imagem} alt={`Imagem da campanha ${c.nome}`} />}
+        {c.souMestre && (
+          <div className="campanha__imagem-acoes">
+            <CampoImagem c={c} aoMudar={aoMudar} compacto />
+          </div>
+        )}
         <p className="rotulo">
           {nomeDoSistema(c.sistema)}
           {c.tema && ` · ${c.tema}`} · {c.souMestre ? 'Você é o mestre' : 'Você é jogador'}
@@ -121,12 +126,12 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
         <>
           <div className="campanha__grade">
             <div className="campanha__coluna">
-              {c.souMestre && <Convite c={c} aoMudar={aoMudar} />}
               {!c.souMestre && <MinhaFicha c={c} aoMudar={aoMudar} />}
               <Mesa c={c} membros={mesa.dados ?? []} erro={mesa.erro} aoRemover={() => void mesa.recarregar()} />
             </div>
             <div className="campanha__coluna">
               <Notas c={c} />
+              {c.souMestre && <Convite c={c} aoMudar={aoMudar} />}
             </div>
           </div>
 
@@ -214,7 +219,7 @@ function Convite({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha)
   )
 }
 
-function CampoImagem({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void }) {
+function CampoImagem({ c, aoMudar, compacto = false }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void; compacto?: boolean }) {
   const [erro, setErro] = useState('')
   return (
     <>
@@ -224,6 +229,7 @@ function CampoImagem({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampa
         rotulo="Imagem da campanha"
         ajuda="Opcional. Aparece para todos da mesa, no topo da campanha e na lista."
         lado={LADO_DA_IMAGEM}
+        compacto={compacto}
         aoMudar={(imagem) => {
           setErro('')
           alterarCampanha(c.id, { imagem: imagem ?? null })

@@ -1769,6 +1769,13 @@ button.valor:hover .valor__pv strong {
   border-radius: var(--raio);
   margin-block-end: var(--e-16);
 }
+/* Trocar ou tirar a imagem sem rolar até o formulário: os botões ficam logo abaixo dela */
+.campanha__imagem-acoes {
+  margin-block: calc(var(--e-8) - var(--e-16)) var(--e-12);
+}
+.campanha__imagem-acoes .campo-retrato--compacto .campo-retrato__acoes {
+  display: block;
+}
 .campanha__miniatura {
   padding: 0;
   object-fit: cover;
