@@ -180,4 +180,3 @@ test('o fluxo antigo de fichas completas saiu: a barra do mestre não tem mais "
   await expect(page.getByRole('button', { name: 'Meus personagens' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /como aliado|escondido/i })).toHaveCount(0)
 })
-

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "context7": {
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp"]
+    },
+    "supabase-leitura": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=msvdwmrpzgyexjmcxsje&read_only=true"
+    }
+  }
+}
