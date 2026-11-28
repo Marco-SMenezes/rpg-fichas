@@ -10,8 +10,6 @@ interface Props {
   ajuda?: string
   /** Lado maior da imagem salva, em pixels. */
   lado?: number
-  /** Só os botões (trocar e remover), sem a prévia nem o texto de ajuda: para quando a imagem já está à vista ao lado. */
-  compacto?: boolean
 }
 
 /** Foto do personagem (opcional): escolhe do aparelho, reduz e mostra a prévia. */
@@ -22,7 +20,6 @@ export function CampoRetrato({
   rotulo = 'Foto do personagem',
   ajuda = 'Opcional. A imagem é reduzida e fica salva junto com a ficha.',
   lado,
-  compacto = false,
 }: Props) {
   const entrada = useRef<HTMLInputElement>(null)
   const [erro, setErro] = useState('')
@@ -42,10 +39,10 @@ export function CampoRetrato({
   }
 
   return (
-    <div className={compacto ? 'campo-retrato campo-retrato--compacto' : 'campo campo-retrato'}>
-      {!compacto && <span className="rotulo">{rotulo}</span>}
+    <div className="campo campo-retrato">
+      <span className="rotulo">{rotulo}</span>
       <div className="campo-retrato__linha">
-        {!compacto && <Retrato src={valor} nome={nome} tamanho={96} />}
+        <Retrato src={valor} nome={nome} tamanho={96} />
         <div className="campo-retrato__acoes">
           <div className="acoes">
             <button type="button" className="botao" onClick={() => entrada.current?.click()} disabled={lendo}>
@@ -58,7 +55,7 @@ export function CampoRetrato({
               </button>
             )}
           </div>
-          {!compacto && <span className="campo__ajuda">{ajuda}</span>}
+          <span className="campo__ajuda">{ajuda}</span>
           {erro && (
             <span className="aviso" role="alert">
               {erro}

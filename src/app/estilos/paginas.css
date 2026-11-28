@@ -1735,18 +1735,21 @@ button.valor:hover .valor__pv strong {
 }
 
 /* ---------- Campanhas ---------- */
-.campanhas__criar {
+.campanhas__criar,
+.campanha__dados {
   display: grid;
   gap: var(--e-16, 16px);
   margin-top: var(--e-24, 24px);
 }
 @media (min-width: 720px) {
-  .campanhas__criar {
+  .campanhas__criar,
+  .campanha__dados {
     grid-template-columns: 1fr 1fr;
     column-gap: var(--e-24, 24px);
     align-items: start;
   }
-  .campanhas__criar > :is(h2, .campo-retrato, .campo:has(textarea), .aviso, div:last-child) {
+  .campanhas__criar > :is(h2, .campo-retrato, .campo:has(textarea), .aviso, div:last-child),
+  .campanha__dados > :is(.campo-retrato, .campo:has(textarea), .aviso, p) {
     grid-column: 1 / -1;
   }
 }
@@ -1768,13 +1771,6 @@ button.valor:hover .valor__pv strong {
   border: 1px solid var(--linha);
   border-radius: var(--raio);
   margin-block-end: var(--e-16);
-}
-/* Trocar ou tirar a imagem sem rolar até o formulário: os botões ficam logo abaixo dela */
-.campanha__imagem-acoes {
-  margin-block: calc(var(--e-8) - var(--e-16)) var(--e-12);
-}
-.campanha__imagem-acoes .campo-retrato--compacto .campo-retrato__acoes {
-  display: block;
 }
 .campanha__miniatura {
   padding: 0;

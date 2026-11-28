@@ -84,11 +84,6 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
     <>
       <header className="campanha__cabeca">
         {c.imagem && <img className="campanha__imagem" src={c.imagem} alt={`Imagem da campanha ${c.nome}`} />}
-        {c.souMestre && (
-          <div className="campanha__imagem-acoes">
-            <CampoImagem c={c} aoMudar={aoMudar} compacto />
-          </div>
-        )}
         <p className="rotulo">
           {nomeDoSistema(c.sistema)}
           {c.tema && ` · ${c.tema}`} · {c.souMestre ? 'Você é o mestre' : 'Você é jogador'}
@@ -124,6 +119,7 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
         <Trilhas c={c} />
       ) : (
         <>
+          {c.souMestre && <DadosDaCampanha c={c} aoMudar={aoMudar} />}
           <div className="campanha__grade">
             <div className="campanha__coluna">
               {!c.souMestre && <MinhaFicha c={c} aoMudar={aoMudar} />}
@@ -146,9 +142,6 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
 
 function Convite({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void }) {
   const [copiado, setCopiado] = useState(false)
-  const [nome, setNome] = useState(c.nome)
-  const [tema, setTema] = useState(c.tema)
-  const [descricao, setDescricao] = useState(c.descricao)
   return (
     <section className="bloco">
       <h2>Convite</h2>
@@ -174,6 +167,18 @@ function Convite({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha)
         </button>
       </div>
       <p className="campo__ajuda">Um código novo impede novas entradas pelo antigo; quem já entrou continua.</p>
+    </section>
+  )
+}
+
+/** A identidade da campanha, só para o mestre. Como ao criar personagem e campanha, a imagem vem primeiro. */
+function DadosDaCampanha({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void }) {
+  const [nome, setNome] = useState(c.nome)
+  const [tema, setTema] = useState(c.tema)
+  const [descricao, setDescricao] = useState(c.descricao)
+  return (
+    <section className="bloco campanha__dados" aria-label="Dados da campanha">
+      <CampoImagem c={c} aoMudar={aoMudar} />
       <label className="campo">
         <span className="rotulo">Nome da campanha</span>
         <input
@@ -211,7 +216,6 @@ function Convite({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha)
           }}
         />
       </label>
-      <CampoImagem c={c} aoMudar={aoMudar} />
       <p className="campo__ajuda">
         Sistema: <strong>{nomeDoSistema(c.sistema)}</strong>. Ele é escolhido ao criar a campanha e não muda.
       </p>
@@ -219,7 +223,7 @@ function Convite({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha)
   )
 }
 
-function CampoImagem({ c, aoMudar, compacto = false }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void; compacto?: boolean }) {
+function CampoImagem({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void }) {
   const [erro, setErro] = useState('')
   return (
     <>
@@ -229,7 +233,6 @@ function CampoImagem({ c, aoMudar, compacto = false }: { c: MinhaCampanha; aoMud
         rotulo="Imagem da campanha"
         ajuda="Opcional. Aparece para todos da mesa, no topo da campanha e na lista."
         lado={LADO_DA_IMAGEM}
-        compacto={compacto}
         aoMudar={(imagem) => {
           setErro('')
           alterarCampanha(c.id, { imagem: imagem ?? null })
