@@ -6,6 +6,9 @@ export interface TextoDeMonstro {
   texto: string
 }
 
+/** Papel de um personagem do mestre: inimigo e aliado entram no combate; NPC é só de consulta. */
+export type PapelDePersonagem = 'inimigo' | 'aliado' | 'npc'
+
 export interface Monstro {
   id: string
   nome: string
@@ -38,6 +41,8 @@ export interface Monstro {
   lendarias: TextoDeMonstro[]
   descricaoLendaria: string
   foto?: string
+  /** Só nos personagens do mestre (origem 'meu'); os do SRD são sempre inimigos e não têm o campo. */
+  papel?: PapelDePersonagem
   origem: 'srd' | 'meu'
   criadoEm: string
   atualizadoEm: string

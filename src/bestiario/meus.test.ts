@@ -49,8 +49,49 @@ describe('meus monstros', () => {
 
   it('excluir tira da lista', () => {
     const m = meusMonstros.novo()
-    expect(m.nome).toBe('Novo monstro')
+    expect(m.nome).toBe('Novo personagem')
     meusMonstros.excluir(m.id)
     expect(listarMeusMonstros().some((x) => x.id === m.id)).toBe(false)
+  })
+})
+
+describe('papel do personagem', () => {
+  it('um personagem meu sem papel vira inimigo; NPC e aliado são mantidos', () => {
+    expect(normalizarMonstro({ nome: 'X' }, 'meu')?.papel).toBe('inimigo')
+    expect(normalizarMonstro({ nome: 'X', papel: 'npc' }, 'meu')?.papel).toBe('npc')
+    expect(normalizarMonstro({ nome: 'X', papel: 'chefe' }, 'meu')?.papel).toBe('inimigo')
+  })
+
+  it('monstro do SRD não tem papel', () => {
+    expect(normalizarMonstro({ nome: 'X', papel: 'aliado' }, 'srd')?.papel).toBeUndefined()
+  })
+
+  it('exportar e importar mantém o papel', () => {
+    const aliado = normalizarMonstro({ nome: 'Capitã Lia', papel: 'aliado' }, 'meu') as Monstro
+    const r = importarMonstros(exportarMonstros([aliado]))
+    expect(r.ok).toBe(true)
+    expect(listarMeusMonstros().find((m) => m.nome === 'Capitã Lia')?.papel).toBe('aliado')
+  })
+
+  it('importar um arquivo antigo, sem papel, dá inimigo', () => {
+    const antigo = JSON.stringify({ formato: 'tomo-monstros', versao: 1, monstros: [{ nome: 'Ogro Velho', pv: 59 }] })
+    expect(importarMonstros(antigo).ok).toBe(true)
+    expect(listarMeusMonstros().find((m) => m.nome === 'Ogro Velho')?.papel).toBe('inimigo')
+  })
+
+  it('novo personagem vem como inimigo, e copiar do SRD também', () => {
+    const novo = meusMonstros.novo()
+    expect(novo.nome).toBe('Novo personagem')
+    expect(novo.papel).toBe('inimigo')
+    expect(meusMonstros.copiar(goblin).papel).toBe('inimigo')
+  })
+
+  it('as mensagens de erro da importação falam de personagens', () => {
+    const r = importarMonstros('{"formato":"tomo-modelo"}')
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.erro).toBe('Este arquivo não é uma lista de personagens do Tomo.')
+    const vazio = importarMonstros('{"formato":"tomo-monstros","monstros":[]}')
+    expect(vazio.ok).toBe(false)
+    if (!vazio.ok) expect(vazio.erro).toBe('Nenhum personagem encontrado no arquivo.')
   })
 })

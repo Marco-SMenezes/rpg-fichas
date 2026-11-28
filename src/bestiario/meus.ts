@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { agendarSincronizacao, registrarColecao, registrarExclusao } from '../nuvem/nuvem'
 import { normalizarMonstro } from '../regras/dnd5e/dados/monstros/busca'
 import type { Monstro } from '../regras/dnd5e/dados/monstros/tipos'
+import { papelDe } from './papeis'
 import { novoId } from '../universal/modelo'
 
 const CHAVE = 'tomo:monstros:v1'
@@ -70,7 +71,7 @@ export const meusMonstros = {
     return salvo
   },
   novo(): Monstro {
-    return this.salvar(normalizarMonstro({ nome: 'Novo monstro', tipo: 'Humanoide', criadoEm: agora() }, 'meu')!)
+    return this.salvar(normalizarMonstro({ nome: 'Novo personagem', tipo: 'Humanoide', criadoEm: agora() }, 'meu')!)
   },
   copiar(m: Monstro): Monstro {
     return this.salvar({
@@ -78,6 +79,7 @@ export const meusMonstros = {
       id: novoId('monstro'),
       nome: `${m.nome} (cópia)`,
       origem: 'meu',
+      papel: papelDe(m),
       criadoEm: agora(),
     })
   },
@@ -104,7 +106,7 @@ export function importarMonstros(texto: string): { ok: true; quantos: number } |
   if (d?.formato !== FORMATO || !Array.isArray(d.monstros))
     return {
       ok: false,
-      erro: 'Este arquivo não é uma lista de monstros do Tomo.',
+      erro: 'Este arquivo não é uma lista de personagens do Tomo.',
     }
   const quando = agora()
   const novos = d.monstros
@@ -117,7 +119,7 @@ export function importarMonstros(texto: string): { ok: true; quantos: number } |
       criadoEm: quando,
       atualizadoEm: quando,
     }))
-  if (!novos.length) return { ok: false, erro: 'Nenhum monstro encontrado no arquivo.' }
+  if (!novos.length) return { ok: false, erro: 'Nenhum personagem encontrado no arquivo.' }
   const antes = monstros
   monstros = [...novos, ...monstros]
   if (!gravar()) {

@@ -1,6 +1,7 @@
 /** Regras puras do bestiário: nível de desafio, normalização e busca. */
 import { novoId } from '../../../../universal/modelo'
 import type { Atributo } from '../../tipos'
+import { papelDe } from '../../../../bestiario/papeis'
 import type { Monstro, TextoDeMonstro } from './tipos'
 
 export const ATRIBUTOS_DE_MONSTRO: Atributo[] = ['for', 'des', 'con', 'int', 'sab', 'car']
@@ -106,6 +107,7 @@ export function normalizarMonstro(x: unknown, origem: 'srd' | 'meu'): Monstro | 
     atualizadoEm: texto(d.atualizadoEm, agora),
   }
   if (typeof d.foto === 'string' && d.foto.startsWith('data:image/')) m.foto = d.foto
+  if (origem === 'meu') m.papel = papelDe(d)
   return m
 }
 
