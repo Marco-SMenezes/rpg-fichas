@@ -109,8 +109,40 @@ test.describe('a vida muda na hora, antes de a nuvem responder', () => {
     await page.goto('#/c/c1/combate')
     await botao(page, 'Dar 1 PV a Capitã Lia').click()
     await expect(vidaDe(page, 'Capitã Lia')).toContainText('11/20', { timeout: 300 })
+    // O erro precisa ficar na tela: depois da falha o combate é relido da nuvem, e essa releitura não pode apagar a mensagem.
+    await page.waitForTimeout(1000)
     await expect(page.getByRole('alert')).toBeVisible()
     await expect(vidaDe(page, 'Capitã Lia')).toContainText('10/20')
     expect(nuvem.tabela('participantes')[0]!.pv).toBe(10)
+  })
+
+  test('o erro de um novo toque bem-sucedido substitui o anterior: a mensagem velha some quando o mestre tenta de novo', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}], participantes: [aliada()] })
+    let falhar = true
+    await page.route(/\/rest\/v1\/participantes/, async (route) => {
+      if (route.request().method() === 'PATCH' && falhar)
+        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'falhou' }) })
+      return route.fallback()
+    })
+    await page.goto('#/c/c1/combate')
+    await botao(page, 'Dar 1 PV a Capitã Lia').click()
+    await page.waitForTimeout(800)
+    await expect(page.getByRole('alert')).toBeVisible()
+    falhar = false
+    await botao(page, 'Dar 1 PV a Capitã Lia').click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('o erro de qualquer outro botão do combate (Próximo turno) também não some sozinho', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{ vez: 'lia' }], participantes: [aliada()] })
+    await page.route(/\/rest\/v1\/combates/, async (route) => {
+      if (route.request().method() === 'PATCH')
+        return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'falhou' }) })
+      return route.fallback()
+    })
+    await page.goto('#/c/c1/combate')
+    await page.getByRole('button', { name: /Próximo turno/ }).click()
+    await page.waitForTimeout(1000)
+    await expect(page.getByRole('alert')).toBeVisible()
   })
 })

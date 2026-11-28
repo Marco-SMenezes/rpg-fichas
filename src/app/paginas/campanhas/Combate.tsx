@@ -77,11 +77,18 @@ export function Combate({ c }: { c: MinhaCampanha }) {
     return () => definirSecretaPorPadrao(false)
   }, [c.souMestre, definirSecretaPorPadrao])
 
+  // Só o erro de carregar some quando o carregamento volta a dar certo. O erro de uma ação (gravar vida, passar o turno…)
+  // fica na tela até a próxima ação começar: reler a nuvem logo depois da falha não pode apagá-lo.
+  const erroDeCarga = useRef(false)
   const recarregar = useCallback(async () => {
     try {
       setEstado(await carregarCombate(c.id))
-      setErro('')
+      if (erroDeCarga.current) {
+        erroDeCarga.current = false
+        setErro('')
+      }
     } catch (e) {
+      erroDeCarga.current = true
       setErro(e instanceof Error ? e.message : 'Não foi possível carregar o combate.')
     }
   }, [c.id])
@@ -106,6 +113,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
     // Quem aperta de novo antes de a gravação anterior voltar mexeria num valor velho: esse toque é ignorado.
     if (emAndamento.current) return
     emAndamento.current = true
+    erroDeCarga.current = false
     setErro('')
     f()
       .catch((e) => setErro(e instanceof Error ? e.message : 'Algo deu errado.'))
@@ -555,6 +563,7 @@ function Linha({
   const mexerRemoto = (delta: number, gravar: (alvo: Vida, somado: number) => Promise<void>) => {
     const base = ultima.current ?? vidaReal
     if (!base) return
+    relatarErro('')
     const nova = ajustarVidaSimples(base, delta)
     ultima.current = nova
     setOtimista(nova)
