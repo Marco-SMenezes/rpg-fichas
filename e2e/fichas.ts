@@ -6,6 +6,8 @@ import type { Page } from '@playwright/test'
 import { criarEmNivel, primeiraOpcaoLivre, requisitosDoNivel, type EscolhasDeNivel } from '../src/regras/dnd5e/motor/progressao'
 import type { EscolhasDeCriacao } from '../src/regras/dnd5e/motor/criacao'
 import type { EscolhaDeClasse, Personagem } from '../src/regras/dnd5e/tipos'
+import { normalizarMonstro } from '../src/regras/dnd5e/dados/monstros/busca'
+import type { PapelDePersonagem } from '../src/regras/dnd5e/dados/monstros/tipos'
 
 const CRIACAO: EscolhasDeCriacao = {
   escolhasDeClasse: { estiloDeLuta: 'defesa' },
@@ -49,4 +51,14 @@ export function guerreiro(nivel: number, subclasseId = 'campeao'): Personagem {
 /** Põe as fichas na lista de personagens do aparelho antes de a página abrir. */
 export async function guardarFichas(page: Page, fichas: Personagem[]) {
   await page.addInitScript((lista) => localStorage.setItem('tomo:personagens:v1', JSON.stringify(lista)), fichas)
+}
+
+/** Um personagem do mestre (o antigo "meu monstro"), pronto para guardar no aparelho. */
+export function personagemDoMestre(nome: string, papel: PapelDePersonagem, extra: Record<string, unknown> = {}) {
+  return normalizarMonstro({ nome, papel, tipo: 'Humanoide', ca: 14, pv: 12, dadosDeVida: '2d8+3', nd: '1', ...extra }, 'meu')!
+}
+
+/** Põe personagens do mestre em "Meus personagens" antes de a página abrir. */
+export async function guardarPersonagensDoMestre(page: Page, personagens: ReturnType<typeof personagemDoMestre>[]) {
+  await page.addInitScript((lista) => localStorage.setItem('tomo:monstros:v1', JSON.stringify(lista)), personagens)
 }

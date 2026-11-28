@@ -67,7 +67,9 @@
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 .botao:hover {
   background: var(--superficie-3);
@@ -255,6 +257,11 @@
   border-color: var(--acento);
   color: var(--acento-forte);
 }
+.etiqueta--aliado {
+  margin-right: var(--e-4);
+  border-color: var(--verde);
+  color: var(--verde);
+}
 .etiqueta--inimigo {
   margin-right: var(--e-4);
   border-color: var(--sangue);
@@ -382,7 +389,9 @@
 }
 .amostra input:checked + .amostra__cor,
 .amostra__cor--livre.ativa {
-  box-shadow: 0 0 0 2px var(--superficie), 0 0 0 4px var(--tinta);
+  box-shadow:
+    0 0 0 2px var(--superficie),
+    0 0 0 4px var(--tinta);
 }
 .amostra input:focus-visible + .amostra__cor {
   outline: 2px solid var(--foco);

@@ -4,6 +4,7 @@ import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
 import { TIPOS_DE_MONSTRO, xpDoNd } from '../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro, TextoDeMonstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { BlocoMonstro } from '../../componentes/BlocoMonstro'
+import { PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
@@ -35,9 +36,9 @@ export function EditorMonstro({ id }: { id: string }) {
   if (!m)
     return (
       <>
-        <Topo voltarPara={caminho.bestiario()} titulo="Monstro" />
+        <Topo voltarPara={caminho.bestiario()} titulo="Personagem" />
         <main id="conteudo" tabIndex={-1} className="pagina vazio">
-          <h1>Monstro não encontrado</h1>
+          <h1>Personagem não encontrado</h1>
           <p className="suave">Ele pode ter sido excluído.</p>
           <a className="botao" href={caminho.bestiario()}>
             Ver o bestiário
@@ -74,7 +75,7 @@ function Editor({ m }: { m: Monstro }) {
             type="button"
             className="botao botao--fantasma botao--icone"
             onClick={() => setExcluindo(true)}
-            aria-label="Excluir monstro"
+            aria-label="Excluir personagem"
             title="Excluir"
           >
             <Icone nome="lixo" />
@@ -85,8 +86,9 @@ function Editor({ m }: { m: Monstro }) {
         <div className="editor-monstro__form">
           <section className="bloco">
             <h2>Identidade</h2>
+            {m.origem === 'meu' && <CampoDePapel papel={papelDe(m)} aoMudar={(papel) => mudar({ papel })} />}
             <CampoRetrato
-              rotulo="Foto do monstro"
+              rotulo="Foto do personagem"
               ajuda="Opcional. Sem foto, aparece o ícone do tipo."
               valor={m.foto}
               nome={m.nome}
@@ -203,7 +205,7 @@ function Editor({ m }: { m: Monstro }) {
 
       <Dialogo
         aberto={excluindo}
-        titulo="Excluir monstro"
+        titulo="Excluir personagem"
         aoFechar={() => setExcluindo(false)}
         rodape={
           <>
@@ -229,6 +231,23 @@ function Editor({ m }: { m: Monstro }) {
         </p>
       </Dialogo>
     </>
+  )
+}
+
+/** O papel é a primeira escolha ao criar: o que a mesa vê dele no combate. */
+function CampoDePapel({ papel, aoMudar }: { papel: PapelDePersonagem; aoMudar: (p: PapelDePersonagem) => void }) {
+  return (
+    <div className="campo">
+      <span className="rotulo">Papel</span>
+      <div className="segmentos" role="group" aria-label="Papel">
+        {PAPEIS.map((p) => (
+          <button key={p.id} type="button" aria-pressed={papel === p.id} onClick={() => aoMudar(p.id)}>
+            {p.nome}
+          </button>
+        ))}
+      </div>
+      <span className="campo__ajuda">{PAPEIS.find((p) => p.id === papel)?.ajuda}</span>
+    </div>
   )
 }
 

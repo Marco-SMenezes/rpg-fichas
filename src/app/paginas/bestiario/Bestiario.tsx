@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { exportarMonstros, importarMonstros, meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
+import { PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { filtrarMonstros, TIPOS_DE_MONSTRO } from '../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { BlocoMonstro } from '../../componentes/BlocoMonstro'
@@ -14,6 +15,12 @@ import { baixarArquivo } from '../../util'
 import { CREDITO_SRD, SeletorOrdem, useMonstrosSRD, type OrdemDeMonstros } from '../Compendio'
 
 type Origem = 'meus' | 'srd'
+
+/** A etiqueta do papel de um personagem do mestre: Inimigo vermelha, Aliado verde, NPC cinza. */
+export function EtiquetaDePapel({ papel }: { papel: PapelDePersonagem }) {
+  const nome = PAPEIS.find((p) => p.id === papel)?.nome ?? 'Inimigo'
+  return <span className={papel === 'npc' ? 'etiqueta' : `etiqueta etiqueta--${papel}`}>{nome}</span>
+}
 
 /**
  * Lista pesquisável de monstros (meus e do SRD). Sem `aoEscolher`, é a página do bestiário;
@@ -35,9 +42,9 @@ export function SeletorDeMonstro({ aoEscolher, soMeus = false }: { aoEscolher?: 
   return (
     <div className="bestiario">
       {!soMeus && (
-        <div className="segmentos segmentos--cheio" role="group" aria-label="Origem dos monstros">
+        <div className="segmentos segmentos--cheio" role="group" aria-label="Origem">
           <button type="button" aria-pressed={origem === 'meus'} onClick={() => setOrigem('meus')}>
-            Meus monstros ({meus.length})
+            Meus personagens ({meus.length})
           </button>
           <button type="button" aria-pressed={origem === 'srd'} onClick={() => setOrigem('srd')}>
             SRD ({srd?.length ?? '…'})
@@ -72,7 +79,7 @@ export function SeletorDeMonstro({ aoEscolher, soMeus = false }: { aoEscolher?: 
       {origem === 'srd' && erro && <p className="aviso">{erro}</p>}
       {origem === 'srd' && !srd && !erro && <p className="suave">Carregando monstros…</p>}
       {origem === 'meus' && meus.length === 0 && (
-        <p className="suave">Você ainda não tem monstros próprios. Crie um, importe um arquivo ou copie um do SRD.</p>
+        <p className="suave">Você ainda não tem personagens próprios. Crie um, importe um arquivo ou copie um monstro do SRD.</p>
       )}
 
       <ul className="lista__itens">
@@ -91,7 +98,7 @@ export function SeletorDeMonstro({ aoEscolher, soMeus = false }: { aoEscolher?: 
                 <span className="pj__texto">
                   <span className="pj__nome">{m.nome}</span>
                   <span className="pj__resumo">
-                    ND {m.nd} · {m.tipo || 'Sem tipo'} · CA {m.ca} · PV {m.pv}
+                    {m.origem === 'meu' && <EtiquetaDePapel papel={papelDe(m)} />} ND {m.nd} · {m.tipo || 'Sem tipo'} · CA {m.ca} · PV {m.pv}
                   </span>
                 </span>
               </button>
@@ -120,10 +127,10 @@ export function SeletorDeMonstro({ aoEscolher, soMeus = false }: { aoEscolher?: 
                       type="button"
                       className="botao"
                       onClick={() => irPara(caminho.monstro(meusMonstros.copiar(m).id))}
-                      aria-label={`Copiar ${m.nome} para meus monstros`}
+                      aria-label={`Copiar ${m.nome} para meus personagens`}
                     >
                       <Icone nome="copiar" />
-                      <span className="so-largo">Copiar para meus monstros</span>
+                      <span className="so-largo">Copiar para meus personagens</span>
                       <span className="so-estreito" aria-hidden="true">
                         Copiar
                       </span>
@@ -167,7 +174,7 @@ export function Bestiario() {
   async function importar(arquivo: File | undefined) {
     if (!arquivo) return
     const r = importarMonstros(await arquivo.text())
-    setMensagem(r.ok ? `${r.quantos} ${r.quantos === 1 ? 'monstro importado' : 'monstros importados'}.` : r.erro)
+    setMensagem(r.ok ? `${r.quantos} ${r.quantos === 1 ? 'personagem importado' : 'personagens importados'}.` : r.erro)
   }
 
   return (
@@ -177,7 +184,7 @@ export function Bestiario() {
         <div className="lista__cabeca">
           <div>
             <h1>Bestiário</h1>
-            <p className="suave">Os monstros do SRD e os seus. Os seus ficam na sua conta e só você vê.</p>
+            <p className="suave">Os monstros do SRD e os seus personagens (inimigos, aliados e NPCs). Os seus ficam na sua conta e só você vê.</p>
           </div>
           <div className="acoes">
             <button type="button" className="botao" onClick={() => entrada.current?.click()}>
@@ -188,14 +195,14 @@ export function Bestiario() {
               type="button"
               className="botao"
               disabled={!meus.length}
-              onClick={() => baixarArquivo('meus-monstros.json', exportarMonstros(meus))}
+              onClick={() => baixarArquivo('meus-personagens.json', exportarMonstros(meus))}
             >
               <Icone nome="baixar" />
-              Exportar meus monstros
+              Exportar meus personagens
             </button>
             <button type="button" className="botao botao--primario" onClick={() => irPara(caminho.monstro(meusMonstros.novo().id))}>
               <Icone nome="mais" />
-              Novo monstro
+              Novo personagem
             </button>
           </div>
           <input
@@ -205,7 +212,7 @@ export function Bestiario() {
             className="visualmente-oculto"
             tabIndex={-1}
             aria-hidden="true"
-            aria-label="Arquivo de monstros"
+            aria-label="Arquivo de personagens"
             onChange={(e) => {
               void importar(e.target.files?.[0])
               e.target.value = ''
