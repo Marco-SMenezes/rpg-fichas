@@ -2,7 +2,16 @@
 
 Site de fichas de D&D 5e (PHB 2014, em português do Brasil). React 19, TypeScript e Vite; Supabase (projeto `msvdwmrpzgyexjmcxsje`); publicado no GitHub Pages (https://marco-smenezes.github.io/rpg-fichas/, repositório `marco-smenezes/rpg-fichas`).
 
-Leia o `README.md` primeiro. Os desenhos e os planos estão em `docs/superpowers/specs/` e `docs/superpowers/plans/`.
+O estado do trabalho aparece sozinho ao abrir a sessão (hook `orientacao`, que lê `docs/passagem.md`). Para detalhes de produto, o `README.md` tem a estrutura de pastas e as etapas; leia só a seção que precisar. Os desenhos e os planos estão em `docs/superpowers/specs/` e `docs/superpowers/plans/`.
+
+## Mapa
+
+`src/regras/dnd5e/` motor de regras puro · `src/combate/` e `src/nuvem/` combate e Supabase · `src/app/paginas/` telas · `src/bestiario/` personagens do mestre · `supabase/` migrações e testes de acesso · `e2e/` testes no navegador. Para "onde isso é feito?", use o subagente `explorador-do-codigo`.
+
+## Contexto (economize)
+
+- Não leia inteiros `magias.ts`, `frases.json`, `monstros/srd/*.json`, `paginas.css` nem `Combate.tsx` (~1000 linhas): use Grep e leia por trecho (`offset` e `limit`). O hook `arquivo-grande` recusa a leitura inteira de arquivo com mais de 40 KB ou 700 linhas.
+- Para conferir, use `/verificar` (saída de 3 linhas) em vez de rodar os testes soltos. No fim de uma etapa, `/passagem` escreve `docs/passagem.md` para a próxima sessão.
 
 ## Regras que valem sempre
 
@@ -16,7 +25,7 @@ Leia o `README.md` primeiro. Os desenhos e os planos estão em `docs/superpowers
 
 - `npx tsc -b` (tipos), `npx vitest run` (regras), `npm run e2e` (navegador, celular e computador), `npm run build`.
 - Banco: `PGHOST=/var/lib/postgresql PGPORT=5433 PGUSER=postgres supabase/testes/rodar.sh` deve terminar em "RLS: tudo certo". Se o Postgres local não existe (máquina nova) ou caiu (processo reiniciado), suba com `mkdir -p /var/lib/postgresql && chown postgres:postgres /var/lib/postgresql`, depois `su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /var/lib/postgresql/tomo -A trust"` e `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/tomo -o '-p 5433 -k /var/lib/postgresql' -l /var/lib/postgresql/tomo/log start"`.
-- Skills do projeto: `/publicar` (verifica, commita e publica) e `/nova-migracao` (migração com testes de acesso).
+- Skills do projeto: `/verificar` (tipos, regras e navegador, saída enxuta), `/publicar` (verifica, commita e publica), `/nova-migracao` (migração com testes de acesso) e `/passagem` (resumo para a próxima sessão).
 
 ## Formatação
 

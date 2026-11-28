@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  reporter: [['list']],
+  // Fora do CI, uma bolinha por teste (saída curta); no CI, a lista completa.
+  reporter: process.env.CI ? [['list']] : [['dot']],
   use: {
     baseURL: 'http://localhost:4173/rpg-fichas/',
     trace: 'off',
