@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { exportarMonstros, importarMonstros, meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
-import { PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
+import { entraNoCombate, PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { filtrarMonstros, TIPOS_DE_MONSTRO } from '../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { BlocoMonstro } from '../../componentes/BlocoMonstro'
@@ -37,8 +37,7 @@ export function SeletorDeMonstro({
   paraCombate?: boolean
 }) {
   const todos = useMeusMonstros()
-  // Etapa 1: no combate só os inimigos. A etapa do aliado troca isto por `entraNoCombate`.
-  const meus = useMemo(() => (paraCombate ? todos.filter((m) => papelDe(m) === 'inimigo') : todos), [todos, paraCombate])
+  const meus = useMemo(() => (paraCombate ? todos.filter(entraNoCombate) : todos), [todos, paraCombate])
   const { lista: srd, erro } = useMonstrosSRD()
   const [origem, setOrigem] = useState<Origem>(meus.length || soMeus ? 'meus' : 'srd')
   const [busca, setBusca] = useState('')

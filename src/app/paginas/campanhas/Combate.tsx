@@ -7,6 +7,7 @@ import {
   ajustarVidaSimples,
   comCondicao,
   condicoesDaFicha,
+  ehAliadoCriatura,
   ehInimigo,
   resumoDoPersonagem,
   vidaDaFichaLivre,
@@ -16,6 +17,7 @@ import { miniatura } from '../../../imagem/retrato'
 import { lerFichaDaMesa, mesaDaCampanha, type FichaDaMesa, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
 import {
+  adicionarAliados,
   adicionarFichasEscondidas,
   adicionarJogadores,
   adicionarMonstros,
@@ -55,6 +57,7 @@ import { useRolador } from '../../componentes/Rolador'
 import { personagens, usePersonagens } from '../../estado'
 import { SeletorDeMonstro } from '../bestiario/Bestiario'
 import { DialogoAtaque, type Alvo } from './Ataque'
+import { papelDe } from '../../../bestiario/papeis'
 import { mortoNaLinha } from '../../../combate/morte'
 
 type Acao = (f: () => Promise<unknown>) => void
@@ -198,6 +201,8 @@ async function danoComoMestre(
   }
   if (alvo.tipo === 'jogador' && alvo.pv !== null && alvo.pv_max !== null) {
     const v = ajustarVidaSimples({ pv: alvo.pv, pv_max: alvo.pv_max, pv_temp: alvo.pv_temp ?? 0 }, -n)
+    // Aliado criado por mim não tem ficha: a vida é a da linha, direto (o canal de ajustes espera um aparelho de jogador).
+    if (ehAliadoCriatura(alvo)) return alterarVidaDoJogador(alvo.id, { pv: v.pv, pv_temp: v.pv_temp })
     await pedirAjuste(alvo.id, -n)
     await alterarVidaDoJogador(alvo.id, { pv: v.pv, pv_temp: v.pv_temp })
   }
@@ -333,9 +338,9 @@ function BarraDoMestre({
   }
 
   function rolarIniciativaDosMonstros() {
-    const sem = estado.participantes.filter((p) => p.tipo === 'monstro' && p.iniciativa === null)
+    const sem = estado.participantes.filter((p) => (p.tipo === 'monstro' || ehAliadoCriatura(p)) && p.iniciativa === null)
     if (!sem.length) {
-      setAviso('Todos os monstros já têm iniciativa.')
+      setAviso('Todas as criaturas já têm iniciativa.')
       return
     }
     acao(async () => {
@@ -343,7 +348,7 @@ function BarraDoMestre({
         const r = rolarExpressao(`1d20${sinal(p.desempate)}`, { rotulo: `Iniciativa · ${p.nome}`, secreta: true })
         if (r) await alterarParticipante(p.id, { iniciativa: r.total })
       }
-      setAviso(`Iniciativa rolada em segredo para ${sem.length} ${sem.length === 1 ? 'monstro' : 'monstros'}.`)
+      setAviso(`Iniciativa rolada em segredo para ${sem.length} ${sem.length === 1 ? 'criatura' : 'criaturas'}.`)
     })
   }
 
@@ -363,7 +368,7 @@ function BarraDoMestre({
       </button>
       <button type="button" className="botao" disabled={ocupado} onClick={rolarIniciativaDosMonstros}>
         <Icone nome="d20" />
-        Iniciativa dos monstros
+        Iniciativa das criaturas
       </button>
       <button type="button" className="botao botao--fantasma" disabled={ocupado} onClick={() => setEncerrando(true)}>
         Encerrar
@@ -381,7 +386,9 @@ function BarraDoMestre({
             const comFoto: Monstro = { ...m }
             if (foto) comFoto.foto = foto
             else delete comFoto.foto
-            await adicionarMonstros(
+            // O papel manda: aliado entra com a vida visível à mesa; inimigo, com a vida escondida.
+            const adicionar = papelDe(m) === 'aliado' ? adicionarAliados : adicionarMonstros
+            await adicionar(
               cb.id,
               comFoto,
               qtd,
@@ -636,6 +643,10 @@ function Linha({
     else if (c.souMestre && p.tipo === 'monstro' && segredo) {
       const v = ajustarVidaSimples({ pv: segredo.pv, pv_max: segredo.pv_max, pv_temp: segredo.pv_temp }, delta)
       acao(() => alterarSegredo(p.id, { pv: v.pv, pv_temp: v.pv_temp }))
+    } else if (c.souMestre && aliado && vida) {
+      // Aliado criado por mim: sem ficha, a vida é a da linha. Direto, sem o canal de ajustes (nenhum aparelho de jogador o aplicaria).
+      const v = ajustarVidaSimples(vida, delta)
+      acao(() => alterarVidaDoJogador(p.id, { pv: v.pv, pv_temp: v.pv_temp }))
     } else if (c.souMestre && p.tipo === 'jogador' && vida) {
       // A linha muda na hora para todos; o aparelho do jogador aplica o ajuste na ficha e confirma.
       const v = ajustarVidaSimples(vida, delta)
@@ -659,6 +670,7 @@ function Linha({
     const nova = ligar ? [...conds, nome] : conds.filter((x) => x !== nome)
     if (fichaMinha) personagens.salvar(comCondicao(fichaMinha, nome, ligar))
     else if (c.souMestre && p.tipo === 'monstro' && segredo) acao(() => alterarSegredo(p.id, { condicoes: nova }))
+    else if (c.souMestre && aliado) acao(() => alterarParticipante(p.id, { condicoes: nova }))
     else if (c.souMestre && p.tipo === 'jogador') acao(() => pedirAjusteDeCondicao(p, nome, ligar))
     else if (livreMinha) acao(() => atualizarMeuParticipante(p.id, { condicoes: nova }))
   }
@@ -683,6 +695,7 @@ function Linha({
 
   const caido = vida ? vida.pv === 0 : false
   const inimigo = ehInimigo(p)
+  const aliado = ehAliadoCriatura(p)
   return (
     <li
       className={`combate__linha${naVez ? ' combate__linha--vez' : ''}${caido ? ' combate__linha--caido' : ''}${morto ? ' combate__linha--morto' : ''}${inimigo ? ' combate__linha--inimigo' : ''}`}
@@ -707,7 +720,8 @@ function Linha({
           <span className="combate__nome">{p.nome}</span>
         )}
         <span className="combate__resumo suave">
-          {inimigo && <span className="etiqueta etiqueta--inimigo">Inimigo</span>} {p.resumo}
+          {inimigo && <span className="etiqueta etiqueta--inimigo">Inimigo</span>}
+          {aliado && <span className="etiqueta etiqueta--aliado">Aliado</span>} {p.resumo}
           {c.souMestre && segredo && <> · CA {segredo.ca}</>}
         </span>
         {conds.length > 0 && (
@@ -754,7 +768,7 @@ function Linha({
             </span>
           )
         ) : null}
-        {p.tipo === 'jogador' && vida && vida.pv === 0 && vida.pv_temp === 0 && <TestesDeMorte p={p} ficha={fichaMinha} rolar={rolar} />}
+        {p.tipo === 'jogador' && !aliado && vida && vida.pv === 0 && vida.pv_temp === 0 && <TestesDeMorte p={p} ficha={fichaMinha} rolar={rolar} />}
         {(c.souMestre || podeCondicao || podeAtacar || morto) && (
           <span className="combate__acoes">
             {morto && (
@@ -819,7 +833,7 @@ function Linha({
       )}
       {podeCondicao && (
         <Dialogo aberto={condicoes} titulo={`Condições · ${p.nome}`} aoFechar={() => setCondicoes(false)}>
-          {c.souMestre && p.tipo === 'jogador' && !fichaMinha && <p className="suave">Vai também para a ficha do jogador.</p>}
+          {c.souMestre && p.tipo === 'jogador' && !fichaMinha && !aliado && <p className="suave">Vai também para a ficha do jogador.</p>}
           <div className="combate__lista-condicoes">
             {CONDICOES.map((cd) => {
               const tem = conds.includes(cd.nome)

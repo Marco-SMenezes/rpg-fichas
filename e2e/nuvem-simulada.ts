@@ -138,6 +138,39 @@ export class NuvemSimulada {
         }
         return { status: 200, corpo: null }
       }
+      case 'adicionar_aliados': {
+        // Igual ao banco: linha de jogador sem ficha e sem dono, com vida e CA públicas; o bloco fica no segredo.
+        for (const a of (args.aliados ?? []) as Linha[]) {
+          const linha = participante({
+            combate_id: args.c,
+            tipo: 'jogador',
+            usuario: null,
+            personagem_id: null,
+            nome: a.nome,
+            resumo: a.resumo ?? '',
+            foto: a.foto ?? null,
+            desempate: a.desempate ?? 0,
+            iniciativa: null,
+            pv: a.pv,
+            pv_max: a.pv_max,
+            pv_temp: 0,
+            ca: a.ca ?? 10,
+            morte_sucessos: null,
+            morte_falhas: null,
+          })
+          this.tabela('participantes').push(linha)
+          this.tabela('segredos_do_combate').push({
+            participante_id: linha.id,
+            pv: a.pv,
+            pv_max: a.pv_max,
+            pv_temp: 0,
+            ca: a.ca ?? 10,
+            condicoes: [],
+            monstro: a.monstro ?? {},
+          })
+        }
+        return { status: 200, corpo: null }
+      }
       case 'pegar_ajuste_completo': {
         const a = this.tabela('ajustes_de_vida').find((x) => x.id === args.a && !x.aplicado)
         if (!a) return { status: 200, corpo: null }
