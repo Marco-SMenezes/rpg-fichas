@@ -26,8 +26,19 @@ export function EtiquetaDePapel({ papel }: { papel: PapelDePersonagem }) {
  * Lista pesquisável de monstros (meus e do SRD). Sem `aoEscolher`, é a página do bestiário;
  * com ele, serve para escolher um monstro (o combate usa assim, dentro de um diálogo).
  */
-export function SeletorDeMonstro({ aoEscolher, soMeus = false }: { aoEscolher?: (m: Monstro) => void; soMeus?: boolean }) {
-  const meus = useMeusMonstros()
+export function SeletorDeMonstro({
+  aoEscolher,
+  soMeus = false,
+  paraCombate = false,
+}: {
+  aoEscolher?: (m: Monstro) => void
+  soMeus?: boolean
+  /** Dentro do combate só entram os personagens que entram no combate; o NPC nunca aparece. */
+  paraCombate?: boolean
+}) {
+  const todos = useMeusMonstros()
+  // Etapa 1: no combate só os inimigos. A etapa do aliado troca isto por `entraNoCombate`.
+  const meus = useMemo(() => (paraCombate ? todos.filter((m) => papelDe(m) === 'inimigo') : todos), [todos, paraCombate])
   const { lista: srd, erro } = useMonstrosSRD()
   const [origem, setOrigem] = useState<Origem>(meus.length || soMeus ? 'meus' : 'srd')
   const [busca, setBusca] = useState('')

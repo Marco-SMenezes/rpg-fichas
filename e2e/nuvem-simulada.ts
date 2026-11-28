@@ -105,6 +105,39 @@ export class NuvemSimulada {
           this.tabela('membros').push({ campanha_id: c.id, usuario: EU, apelido: args.p_apelido, personagem_id: null })
         return { status: 200, corpo: c.id }
       }
+      case 'adicionar_monstros': {
+        // Igual ao banco: linha de monstro sem vida pública; a vida, a CA e o bloco ficam no segredo (só o mestre lê).
+        for (const m of (args.monstros ?? []) as Linha[]) {
+          const linha = participante({
+            combate_id: args.c,
+            tipo: 'monstro',
+            usuario: null,
+            personagem_id: m.personagem_id ?? null,
+            nome: m.nome,
+            resumo: m.resumo ?? '',
+            foto: m.foto ?? null,
+            desempate: m.desempate ?? 0,
+            iniciativa: null,
+            pv: null,
+            pv_max: null,
+            pv_temp: null,
+            ca: null,
+            morte_sucessos: null,
+            morte_falhas: null,
+          })
+          this.tabela('participantes').push(linha)
+          this.tabela('segredos_do_combate').push({
+            participante_id: linha.id,
+            pv: m.pv,
+            pv_max: m.pv_max,
+            pv_temp: 0,
+            ca: m.ca ?? 10,
+            condicoes: [],
+            monstro: m.monstro ?? {},
+          })
+        }
+        return { status: 200, corpo: null }
+      }
       case 'pegar_ajuste_completo': {
         const a = this.tabela('ajustes_de_vida').find((x) => x.id === args.a && !x.aplicado)
         if (!a) return { status: 200, corpo: null }

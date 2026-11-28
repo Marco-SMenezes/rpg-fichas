@@ -571,7 +571,7 @@ function DialogoMonstro({
           <BlocoMonstro m={escolhido} />
         </div>
       ) : (
-        <SeletorDeMonstro soMeus={soMeus} aoEscolher={setEscolhido} />
+        <SeletorDeMonstro soMeus={soMeus} paraCombate aoEscolher={setEscolhido} />
       )}
     </Dialogo>
   )
