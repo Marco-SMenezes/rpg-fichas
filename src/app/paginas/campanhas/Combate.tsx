@@ -18,7 +18,6 @@ import { lerFichaDaMesa, mesaDaCampanha, type FichaDaMesa, type MinhaCampanha } 
 import { usuarioAtual } from '../../../nuvem/nuvem'
 import {
   adicionarAliados,
-  adicionarFichasEscondidas,
   adicionarJogadores,
   adicionarMonstros,
   alterarVidaDoJogador,
@@ -302,7 +301,6 @@ function BarraDoMestre({
   setAviso: (t: string) => void
 }) {
   const [escolhendo, setEscolhendo] = useState(false)
-  const [meus, setMeus] = useState(false)
   const [encerrando, setEncerrando] = useState(false)
   const cb = estado.combate!
 
@@ -362,10 +360,6 @@ function BarraDoMestre({
         <Icone nome="mais" />
         Monstro
       </button>
-      <button type="button" className="botao" disabled={ocupado} onClick={() => setMeus(true)}>
-        <Icone nome="mais" />
-        Meus personagens
-      </button>
       <button type="button" className="botao" disabled={ocupado} onClick={rolarIniciativaDosMonstros}>
         <Icone nome="d20" />
         Iniciativa das criaturas
@@ -398,23 +392,6 @@ function BarraDoMestre({
           })
         }}
       />
-      <DialogoMeusPersonagens
-        aberto={meus}
-        c={c}
-        jaNoCombate={estado.participantes.map((p) => p.personagem_id).filter((x): x is string => !!x)}
-        aoFechar={() => setMeus(false)}
-        aoEscolher={(f, escondido) => {
-          setMeus(false)
-          const eu = usuarioAtual()
-          if (!eu) return
-          acao(async () => {
-            const l = await linhaDaFicha(f, eu)
-            if (escondido) await adicionarFichasEscondidas(cb.id, [l])
-            else await adicionarJogadores(cb.id, [l])
-            setAviso(`${l.nome} entrou no combate ${escondido ? 'escondido (só você vê a vida)' : 'como aliado'}.`)
-          })
-        }}
-      />
       <Dialogo
         aberto={encerrando}
         titulo="Encerrar o combate"
@@ -444,75 +421,6 @@ function BarraDoMestre({
 }
 
 /** As fichas do mestre (do sistema da campanha) que ainda não estão no combate. */
-function DialogoMeusPersonagens({
-  aberto,
-  c,
-  jaNoCombate,
-  aoFechar,
-  aoEscolher,
-}: {
-  aberto: boolean
-  c: MinhaCampanha
-  jaNoCombate: string[]
-  aoFechar: () => void
-  aoEscolher: (f: FichaDaMesa, escondido: boolean) => void
-}) {
-  const fichas = usePersonagens()
-  const fichasLivres = useFichasLivres()
-  const modelos = useModelos()
-  const opcoes: { id: string; nome: string; resumo: string; foto?: string; ficha: FichaDaMesa }[] =
-    c.sistema === 'personalizada'
-      ? fichasLivres.flatMap((f) => {
-          const modelo = modelos.find((m) => m.id === f.modeloId)
-          return modelo
-            ? [{ id: f.id, nome: f.nome, resumo: `Personalizada · ${modelo.nome}`, ficha: { tipo: 'livre' as const, ficha: f, modelo } }]
-            : []
-        })
-      : fichas.map((p) => ({
-          id: p.id,
-          nome: p.nome,
-          resumo: resumoDoPersonagem(p),
-          ...(p.retrato ? { foto: p.retrato } : {}),
-          ficha: { tipo: 'dnd5e' as const, personagem: p },
-        }))
-  const livresParaEntrar = opcoes.filter((o) => !jaNoCombate.includes(o.id))
-  return (
-    <Dialogo aberto={aberto} titulo="Meus personagens no combate" aoFechar={aoFechar}>
-      <p className="suave">
-        <strong>Aliado:</strong> a mesa vê a vida, como a dos jogadores. <strong>Escondido:</strong> a mesa vê só o nome e a iniciativa; a vida fica
-        só com você. A sua ficha continua mandando na vida.
-      </p>
-      {livresParaEntrar.length === 0 ? (
-        <p className="suave">
-          {opcoes.length
-            ? 'Todos os seus personagens já estão no combate.'
-            : `Você não tem fichas ${c.sistema === 'personalizada' ? 'personalizadas' : 'de D&D 5e'} neste aparelho.`}
-        </p>
-      ) : (
-        <ul className="combate__minhas">
-          {livresParaEntrar.map((o) => (
-            <li key={o.id} className="combate__minha">
-              <Retrato src={o.foto} nome={o.nome} tamanho={40} />
-              <span className="combate__texto">
-                <span className="combate__nome">{o.nome}</span>
-                <span className="combate__resumo suave">{o.resumo}</span>
-              </span>
-              <span className="combate__escolha">
-                <button type="button" className="botao" onClick={() => aoEscolher(o.ficha, false)} aria-label={`${o.nome} como aliado`}>
-                  Aliado
-                </button>
-                <button type="button" className="botao" onClick={() => aoEscolher(o.ficha, true)} aria-label={`${o.nome} escondido`}>
-                  Escondido
-                </button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Dialogo>
-  )
-}
-
 function DialogoMonstro({
   aberto,
   soMeus,

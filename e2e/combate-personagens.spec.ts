@@ -171,3 +171,13 @@ test.describe('Meus personagens no combate', () => {
     expect(nuvem.tabela('participantes').find((x) => x.nome === 'Orc Chefe')).toMatchObject({ tipo: 'monstro', pv: null })
   })
 })
+
+test('o fluxo antigo de fichas completas saiu: a barra do mestre não tem mais "Meus personagens"', async ({ page }) => {
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}] })
+  await page.goto('#/c/c1/combate')
+  await expect(page.getByRole('button', { name: 'Jogadores da mesa' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Monstro', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Meus personagens' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /como aliado|escondido/i })).toHaveCount(0)
+})
+

@@ -263,25 +263,6 @@ export async function adicionarAliados(combateId: string, m: Monstro, quantidade
   await chamar((c) => c.rpc('adicionar_aliados', { c: combateId, aliados }))
 }
 
-export interface LinhaEscondida {
-  personagem_id: string
-  usuario: string
-  nome: string
-  foto: string | null
-  desempate: number
-  pv: number
-  pv_max: number
-  pv_temp: number
-  ca: number
-}
-
-/** Fichas do próprio mestre que entram escondidas: a mesa vê só nome, foto, "Personagem do mestre" e iniciativa. */
-export async function adicionarFichasEscondidas(combateId: string, linhas: LinhaEscondida[]) {
-  if (!linhas.length) return
-  const monstros = linhas.map((l) => ({ ...l, resumo: 'Personagem do mestre', foto: l.foto && l.foto.length <= LIMITE_FOTO ? l.foto : null }))
-  await chamar((c) => c.rpc('adicionar_monstros', { c: combateId, monstros }))
-}
-
 export async function alterarParticipante(id: string, campos: Partial<Pick<Participante, 'iniciativa' | 'nome' | 'condicoes'>>) {
   await chamar((c) => c.from('participantes').update(campos).eq('id', id))
 }

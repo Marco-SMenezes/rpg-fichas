@@ -1,5 +1,7 @@
 # Meus personagens: criaturas do mestre com papel (design)
 
+**Status:** entregue. Etapa 1 (papel, etiquetas, NPC fora do combate) e Etapa 2 (aliado com vida visível, migração `0022`, saída do fluxo antigo de fichas).
+
 ## Intenção
 Hoje o mestre tem dois caminhos para pôr gente dele na mesa: criar um **monstro** (ficha simples do bestiário, sempre inimigo) ou usar uma **ficha completa de D&D** como aliado ou escondido, escolhendo isso só na hora de entrar no combate. O mestre quer **um lugar só**, mais leve que uma ficha, onde ele cria o personagem e **escolhe o papel na criação**: **Inimigo, Aliado ou NPC**.
 

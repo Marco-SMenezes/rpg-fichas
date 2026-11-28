@@ -92,9 +92,11 @@ Aparecem no botão **Campanhas** da lista quando a nuvem está configurada.
   mestre lê. A ficha do jogador é a fonte da verdade: o jogador mexe na vida pelo combate ou pela ficha
   (`src/combate/ponte.ts` atualiza a linha), a iniciativa rolada na ficha entra sozinha, e o mestre mexe na vida do
   jogador por `ajustes_de_vida`, que o aparelho do jogador aplica uma vez só (`pegar_ajuste`).
-  O mestre também põe **fichas dele** no combate ("+ Meus personagens"): como **aliado** (a mesa vê a vida, como a
-  de um jogador) ou **escondido** (entra pela tabela secreta, como um monstro, com o resumo "Personagem do mestre";
-  migração `0013`). Nos dois casos a ficha do mestre manda na vida.
+  O mestre também põe **personagens dele** no combate pelo botão "Monstro" (aba **Meus personagens**), cada um com o
+  papel que escolheu ao criá-lo: **inimigo** (vida escondida, marca vermelha) ou **aliado** (a mesa vê a vida, marca
+  verde). **NPC** nunca entra no combate. O aliado não tem ficha: é uma linha de jogador sem `personagem_id` e sem
+  `usuario` (`ehAliadoCriatura`), criada por `adicionar_aliados` (migração `0022`) com a vida na linha e o bloco de
+  estatísticas no segredo; o mestre controla a vida e as condições direto, sem o canal de ajustes.
   **Condições dos jogadores** (migração `0017`): vêm da ficha, como a vida; o mestre marca uma condição num jogador
   e o aparelho do jogador aplica na ficha (ajuste de condição em `ajustes_de_vida`). **Histórico** (migração `0018`):
   dano, cura, condições, testes contra a morte, turnos e rodadas, escritos por gatilhos no banco; o que vem dos
@@ -203,9 +205,11 @@ Itens novos vão em `dados/equipamento.ts`. Pesos em kg e preços em peças de o
 - **Bestiário**: os 322 monstros do SRD 5.1 em português (Compêndio → Monstros), com busca pelo nome em português ou inglês e
   filtros de tipo e nível de desafio. Os dados ficam em `src/regras/dnd5e/dados/monstros/srd/` e só são baixados quando alguém
   abre o bestiário. A tradução é feita por `scripts/bestiario/` (glossário automático + `frases.json`, frase a frase).
-  **Meus monstros** (`#/bestiario`): criar, copiar do SRD para editar, foto opcional, importar e exportar em JSON
-  (formato `tomo-monstros`, o caminho para trazer monstros de livros sem colocá-los no repositório). Ficam na conta, na
-  tabela `personagens` com `dados.sistema = 'monstro'`, e só o dono lê.
+  **Meus personagens** (`#/bestiario`; antes "Meus monstros"): criar, copiar do SRD para editar, foto opcional, importar
+  e exportar em JSON (formato `tomo-monstros`, o caminho para trazer monstros de livros sem colocá-los no repositório).
+  Cada um tem um **papel** escolhido na criação, **Inimigo** (padrão), **Aliado** ou **NPC** (só consulta), guardado em
+  `Monstro.papel` dentro do mesmo JSON. Ficam na conta, na tabela `personagens` com `dados.sistema = 'monstro'`, e só o
+  dono lê.
   **Imagens:** cada tipo de monstro tem um ícone do [game-icons.net](https://game-icons.net) (Lorc, Delapouite e
   colaboradores, licença [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); `iconesDeMonstros.ts`), usado quando não há foto.
   O mestre pode pôr foto em qualquer monstro do SRD sem copiá-lo (botão da câmera no bestiário); a foto fica na conta
