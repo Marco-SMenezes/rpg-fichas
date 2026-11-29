@@ -3429,6 +3429,36 @@ button.combate__pv-valor:hover {
 .resumo__segmentos--baixo i.cheio {
   background: var(--dnd-perigo);
 }
+/* Ficha personalizada: cartão arredondado com borda contínua, placas arredondadas e barras lisas (o D&D tem a forma de objeto). */
+.resumo--livre {
+  border: 2px solid color-mix(in oklab, var(--acento) 35%, var(--linha));
+  border-radius: 16px;
+}
+.resumo--livre .resumo__placa {
+  border-radius: var(--raio);
+  box-shadow: none;
+}
+.resumo--livre .resumo__cabeca .retrato {
+  box-shadow: none;
+  border: 2px solid color-mix(in oklab, var(--acento) 35%, var(--linha));
+}
+.resumo__barra {
+  display: block;
+  block-size: 8px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--r-tinta) 10%, transparent);
+  overflow: hidden;
+}
+.resumo__barra span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--acento);
+}
+.resumo__barra--baixa span {
+  background: var(--sangue);
+}
 /* Ficha personalizada: recursos com barra e os números e fórmulas da primeira seção. */
 .resumo__recursos {
   display: grid;

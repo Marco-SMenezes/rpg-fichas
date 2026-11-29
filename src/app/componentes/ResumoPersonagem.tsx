@@ -25,6 +25,16 @@ function Segmentos({ atual, maximo }: { atual: number; maximo: number }) {
   )
 }
 
+/** Barra lisa (fichas personalizadas): a mesma informação dos segmentos, num desenho próprio. */
+function Barra({ atual, maximo }: { atual: number; maximo: number }) {
+  const fracao = maximo > 0 ? Math.max(0, Math.min(1, atual / maximo)) : 0
+  return (
+    <span className={`resumo__barra${fracao < 0.3 ? ' resumo__barra--baixa' : ''}`} aria-hidden="true">
+      <span style={{ inlineSize: `${fracao * 100}%` }} />
+    </span>
+  )
+}
+
 function Placa({ rotulo, curto, children, larga = false }: { rotulo: string; curto?: string; children: ReactNode; larga?: boolean }) {
   return (
     <div className={`resumo__placa${larga ? ' resumo__placa--larga' : ''}`}>
@@ -176,7 +186,7 @@ export function ResumoFichaLivre({
 }) {
   const r = modelo ? camposDoResumo(modelo, f) : null
   return (
-    <article className="resumo resumo--objeto resumo--livre" aria-labelledby="resumo-nome">
+    <article className="resumo resumo--livre" aria-labelledby="resumo-nome">
       <header className="resumo__cabeca">
         <Retrato nome={f.nome} tamanho={72} />
         <div className="resumo__titulo">
@@ -197,7 +207,7 @@ export function ResumoFichaLivre({
                 {x.atual}
                 <small> / {x.maximo}</small>
               </span>
-              <Segmentos atual={x.atual} maximo={x.maximo} />
+              <Barra atual={x.atual} maximo={x.maximo} />
             </Placa>
           ))}
         </div>
