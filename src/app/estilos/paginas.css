@@ -3078,6 +3078,12 @@ button.valor:hover .valor__pv strong {
     text-align: center;
   }
 }
+.combate__inic .rotulo {
+  color: var(--tinta-2);
+  font-size: var(--t-14);
+  letter-spacing: 0;
+  text-transform: none;
+}
 .combate__inic input {
   inline-size: 3.2em;
   text-align: center;
