@@ -3066,7 +3066,7 @@ button.valor:hover .valor__pv strong {
   grid-area: inic;
   display: flex;
   align-items: center;
-  gap: var(--e-4);
+  gap: var(--e-12);
   white-space: nowrap;
 }
 /* No celular o rótulo fica em cima do campo, para o nome e o resumo terem largura. */
@@ -3074,13 +3074,13 @@ button.valor:hover .valor__pv strong {
   .combate__inic {
     flex-direction: column;
     align-items: stretch;
-    gap: 2px;
+    gap: var(--e-8);
     text-align: center;
   }
 }
 .combate__inic .rotulo {
   color: var(--tinta-2);
-  font-size: var(--t-14);
+  font-size: var(--t-16);
   letter-spacing: 0;
   text-transform: none;
 }

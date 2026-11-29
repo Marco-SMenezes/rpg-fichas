@@ -242,7 +242,7 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, como
                       </label>
                     )}
                     <button type="button" className="botao botao--primario" disabled={estado === 'ocupado'} onClick={() => void aplicar()}>
-                      <Icone nome="espada" />
+                      <Icone nome="espada" preenchido />
                       Aplicar {comoMestre ? danoFinal : (dano ?? 0)} de dano em {alvo.p.nome}
                     </button>
                   </>

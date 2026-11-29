@@ -971,7 +971,7 @@ function Linha({
                 aria-label={`Atacar com ${p.nome}`}
                 title={semAtaque ?? 'Atacar'}
               >
-                <Icone nome="espada" />
+                <Icone nome="espada" preenchido />
               </button>
             )}
             {podeCondicao && (
