@@ -22,8 +22,8 @@
   --e-32: 32px;
   --e-48: 48px;
 
-  --raio: 6px;
-  --raio-g: 10px;
+  --raio: 8px;
+  --raio-g: 12px;
   --toque: 44px;
   /* Largura máxima do conteúdo: ocupa a tela toda, com margem lateral. */
   --largura: none;
@@ -34,47 +34,67 @@
   --sobre-acento: #ffffff;
 }
 
-/* Escuro neutro (padrão) */
+/*
+ * Casca neutra: os cinzas levam um fio da cor de destaque (3 a 8%), então mudam junto com a escolha da pessoa.
+ * A profundidade vem da escada de tons (fundo → superfícies) e de filetes, quase sem sombra.
+ */
+
+/* Escuro (padrão) */
 :root,
 :root[data-tema='escuro'] {
   color-scheme: dark;
-  --fundo: #141517;
-  --superficie: #1c1d20;
-  --superficie-2: #24252a;
-  --superficie-3: #2e2f35;
-  --linha: #2b2c31;
-  --linha-forte: #3c3e45;
-  --tinta: #ececee;
-  --tinta-2: #b9bac1;
-  --tinta-suave: #8b8d96;
+  --fundo: color-mix(in oklab, var(--acento) 3%, #0f0f11);
+  --superficie: color-mix(in oklab, var(--acento) 3%, #151518);
+  --superficie-2: color-mix(in oklab, var(--acento) 4%, #1c1c20);
+  --superficie-3: color-mix(in oklab, var(--acento) 5%, #25252a);
+  --linha: color-mix(in oklab, var(--acento) 5%, #26262b);
+  --linha-forte: color-mix(in oklab, var(--acento) 7%, #36363c);
+  --tinta: #ededf0;
+  --tinta-2: #c4c4cb;
+  --tinta-suave: #8c8c95;
   --verde: #7fbf73;
   --sangue: #e0705e;
   --sangue-fundo: #2e1a17;
   --sombra: none;
   --acento-forte: color-mix(in oklab, var(--acento) 72%, white);
-  --acento-fundo: color-mix(in oklab, var(--acento) 16%, var(--fundo));
+  --acento-fundo: color-mix(in oklab, var(--acento) 14%, var(--fundo));
   --foco: color-mix(in oklab, var(--acento) 60%, white);
 }
 
-/* Claro neutro */
+/* Claro */
 :root[data-tema='claro'] {
   color-scheme: light;
-  --fundo: #f4f5f7;
-  --superficie: #ffffff;
-  --superficie-2: #eef0f3;
-  --superficie-3: #e2e5ea;
-  --linha: #e4e6eb;
-  --linha-forte: #cdd1d8;
-  --tinta: #16181d;
-  --tinta-2: #434852;
-  --tinta-suave: #6b717c;
+  --fundo: color-mix(in oklab, var(--acento) 3%, #f7f7f6);
+  --superficie: color-mix(in oklab, var(--acento) 2%, #ffffff);
+  --superficie-2: color-mix(in oklab, var(--acento) 4%, #f0f0ee);
+  --superficie-3: color-mix(in oklab, var(--acento) 6%, #e6e6e3);
+  --linha: color-mix(in oklab, var(--acento) 6%, #e3e3e0);
+  --linha-forte: color-mix(in oklab, var(--acento) 8%, #cfcfcb);
+  --tinta: #18181b;
+  --tinta-2: #45454d;
+  --tinta-suave: #6e6e76;
   --verde: #2f7d3f;
   --sangue: #c2402e;
   --sangue-fundo: #fbe9e6;
-  --sombra: 0 1px 2px rgb(16 24 40 / 0.06), 0 1px 3px rgb(16 24 40 / 0.04);
+  --sombra: 0 1px 2px rgb(20 18 10 / 0.05);
   --acento-forte: color-mix(in oklab, var(--acento) 78%, black);
-  --acento-fundo: color-mix(in oklab, var(--acento) 12%, white);
+  --acento-fundo: color-mix(in oklab, var(--acento) 10%, white);
   --foco: color-mix(in oklab, var(--acento) 80%, black);
+}
+
+/*
+ * Pele de D&D (inspirada nos painéis de BG3): um objeto escuro nos dois temas, com guarnição na cor de destaque.
+ * Vale para o que é do sistema (por enquanto o resumo do personagem; depois a ficha, a mesa e o combate).
+ */
+:root {
+  --dnd-fundo: color-mix(in oklab, var(--acento) 7%, #16130f);
+  --dnd-placa: color-mix(in oklab, var(--acento) 9%, #221d17);
+  --dnd-placa-2: color-mix(in oklab, var(--acento) 11%, #2b251d);
+  --dnd-guarnicao: color-mix(in oklab, var(--acento) 55%, #6b5b45);
+  --dnd-tinta: #f1e9db;
+  --dnd-suave: #b3a690;
+  --dnd-luz: rgb(255 240 210 / 0.08);
+  --dnd-perigo: #e07a63;
 }
 
 /* Telas sem a barra de dados (criação de personagem). */

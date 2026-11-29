@@ -22,7 +22,7 @@
 .topo__dentro {
   max-width: var(--largura);
   margin: 0 auto;
-  min-height: 56px;
+  min-height: 52px;
   padding: 0 calc(var(--margem) - var(--e-8)) 0 var(--margem);
   display: flex;
   align-items: center;
@@ -62,7 +62,7 @@
   padding: 0 var(--e-16);
   border-radius: var(--raio);
   border: 1px solid var(--linha-forte);
-  background: var(--superficie-2);
+  background: var(--superficie);
   color: var(--tinta);
   font-weight: 600;
   text-decoration: none;
@@ -72,7 +72,7 @@
     border-color 120ms ease;
 }
 .botao:hover {
-  background: var(--superficie-3);
+  background: var(--superficie-2);
 }
 .botao:disabled {
   opacity: 0.45;

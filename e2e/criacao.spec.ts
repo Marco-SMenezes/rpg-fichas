@@ -78,5 +78,5 @@ test('cria um humano guerreiro do começo ao fim e abre a ficha', async ({ page 
 
   // A ficha nova aparece na lista de personagens.
   await page.goto('#/')
-  await expect(page.getByText('Bruna Pedraforte')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Seu grupo' }).getByText('Bruna Pedraforte')).toBeVisible()
 })

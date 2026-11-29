@@ -5,7 +5,7 @@ import { Icone } from './Icone'
 
 const CHAVE = 'tomo:tema:v1'
 const ESCURO = '(prefers-color-scheme: dark)'
-const COR_DO_FUNDO = { claro: '#f4f5f7', escuro: '#141517' }
+const COR_DO_FUNDO = { claro: '#f7f6f5', escuro: '#100f11' }
 
 function ler(): PreferenciasTema {
   try {

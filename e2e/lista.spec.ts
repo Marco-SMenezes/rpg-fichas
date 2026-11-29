@@ -1,0 +1,70 @@
+import { expect, test, type Page } from '@playwright/test'
+import { calcularFicha } from '../src/regras/dnd5e/motor/ficha'
+import { guardarFichaLivre, guardarFichas, guerreiro } from './fichas'
+
+const thorin = { ...guerreiro(5), id: 'thorin', nome: 'Thorin Pedrafunda' }
+const bruna = { ...guerreiro(1), id: 'bruna', nome: 'Bruna da Muralha' }
+bruna.estado = { ...bruna.estado, pvAtual: 3 }
+
+const grupo = (page: Page) => page.getByRole('navigation', { name: 'Seu grupo' })
+const membro = (page: Page, nome: string) => grupo(page).getByRole('button', { name: new RegExp(nome) })
+const resumo = (page: Page) => page.getByRole('article')
+
+test.describe('lista de personagens em grupo', () => {
+  test.beforeEach(async ({ page }) => {
+    await guardarFichas(page, [thorin, bruna])
+    await guardarFichaLivre(page)
+    await page.goto('#/')
+  })
+
+  test('o primeiro já vem escolhido, e escolher outro mostra o resumo dele com vida e CA', async ({ page }) => {
+    await expect(membro(page, 'Thorin Pedrafunda')).toHaveAttribute('aria-current', 'true')
+    await expect(resumo(page).getByRole('heading', { name: 'Thorin Pedrafunda' })).toBeVisible()
+
+    await membro(page, 'Bruna da Muralha').click()
+    await expect(membro(page, 'Bruna da Muralha')).toHaveAttribute('aria-current', 'true')
+    await expect(membro(page, 'Thorin Pedrafunda')).not.toHaveAttribute('aria-current', 'true')
+    const f = calcularFicha(bruna)
+    await expect(resumo(page).getByRole('heading', { name: 'Bruna da Muralha' })).toBeVisible()
+    await expect(resumo(page)).toContainText(`3 / ${f.pvMaximo}`)
+    await expect(resumo(page)).toContainText(String(f.ca.valor))
+  })
+
+  test('"Abrir ficha" leva à ficha do escolhido', async ({ page }) => {
+    await membro(page, 'Bruna da Muralha').click()
+    await resumo(page).getByRole('link', { name: 'Abrir ficha' }).click()
+    await expect(page).toHaveURL(/#\/p\/bruna/)
+  })
+
+  test('duplicar e excluir continuam no resumo', async ({ page }) => {
+    await resumo(page).getByRole('button', { name: 'Duplicar' }).click()
+    await expect(grupo(page).getByRole('button')).toHaveCount(4)
+    await membro(page, 'Bruna da Muralha').click()
+    await resumo(page).getByRole('button', { name: 'Excluir Bruna da Muralha' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click()
+    await expect(membro(page, 'Bruna da Muralha')).toHaveCount(0)
+  })
+
+  test('a ficha personalizada entra no grupo e abre o resumo neutro', async ({ page }) => {
+    await membro(page, 'Agente Rocha').click()
+    await expect(resumo(page)).toContainText('Ficha personalizada · Modelo básico')
+    await expect(resumo(page)).not.toHaveClass(/resumo--dnd/)
+    await expect(resumo(page).getByRole('link', { name: 'Abrir ficha' })).toHaveAttribute('href', /livre-1/)
+  })
+
+  test('a escolha fica lembrada ao voltar à lista', async ({ page }) => {
+    await membro(page, 'Bruna da Muralha').click()
+    await page.goto('#/dados')
+    await page.goto('#/')
+    await expect(membro(page, 'Bruna da Muralha')).toHaveAttribute('aria-current', 'true')
+  })
+})
+
+test('no celular, o resumo fica abaixo da lista', async ({ page }, info) => {
+  test.skip(info.project.name !== 'celular', 'só no celular')
+  await guardarFichas(page, [thorin, bruna])
+  await page.goto('#/')
+  const lista = await grupo(page).boundingBox()
+  const painel = await resumo(page).boundingBox()
+  expect(painel!.y).toBeGreaterThan(lista!.y + lista!.height)
+})

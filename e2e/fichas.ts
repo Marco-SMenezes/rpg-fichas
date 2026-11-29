@@ -8,6 +8,7 @@ import type { EscolhasDeCriacao } from '../src/regras/dnd5e/motor/criacao'
 import type { EscolhaDeClasse, Personagem } from '../src/regras/dnd5e/tipos'
 import { normalizarMonstro } from '../src/regras/dnd5e/dados/monstros/busca'
 import type { PapelDePersonagem } from '../src/regras/dnd5e/dados/monstros/tipos'
+import { modeloDeExemplo, valoresIniciais } from '../src/universal/modelo'
 
 const CRIACAO: EscolhasDeCriacao = {
   escolhasDeClasse: { estiloDeLuta: 'defesa' },
@@ -61,4 +62,18 @@ export function personagemDoMestre(nome: string, papel: PapelDePersonagem, extra
 /** Põe personagens do mestre em "Meus personagens" antes de a página abrir. */
 export async function guardarPersonagensDoMestre(page: Page, personagens: ReturnType<typeof personagemDoMestre>[]) {
   await page.addInitScript((lista) => localStorage.setItem('tomo:monstros:v1', JSON.stringify(lista)), personagens)
+}
+
+/** Uma ficha personalizada (modelo de exemplo, com vida) guardada no aparelho antes de a página abrir. */
+export async function guardarFichaLivre(page: Page, nome = 'Agente Rocha') {
+  const modelo = modeloDeExemplo('2026-01-01T00:00:00.000Z')
+  const ficha = { id: 'livre-1', modeloId: modelo.id, nome, valores: valoresIniciais(modelo), criadoEm: modelo.criadoEm, atualizadoEm: modelo.criadoEm }
+  await page.addInitScript(
+    ([m, f]) => {
+      localStorage.setItem('tomo:modelos:v1', JSON.stringify([m]))
+      localStorage.setItem('tomo:fichaslivres:v1', JSON.stringify([f]))
+    },
+    [modelo, ficha] as const,
+  )
+  return { modelo, ficha }
 }
