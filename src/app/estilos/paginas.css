@@ -3104,6 +3104,57 @@ button.valor:hover .valor__pv strong {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: var(--e-8);
 }
+.combate__condicao {
+  display: grid;
+  gap: var(--e-4, 4px);
+  align-content: start;
+}
+.combate__duracao {
+  inline-size: 7em;
+}
+.combate__cabeca-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8);
+}
+.combate__concentracao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8);
+  margin: 0;
+  padding: var(--e-8) var(--e-12);
+  border-inline-start: 3px solid currentColor;
+}
+.dano-area,
+.dano-area__alvos ul {
+  display: grid;
+  gap: var(--e-12);
+}
+.dano-area__alvos {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.dano-area__alvos ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dano-area__alvos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-4, 4px) var(--e-12);
+}
+.dano-area__rolar {
+  display: flex;
+  gap: var(--e-8);
+}
+.dano-area__rolar input {
+  flex: 1;
+  min-inline-size: 0;
+}
 .combate .pv__botao {
   inline-size: 44px;
   block-size: 44px;

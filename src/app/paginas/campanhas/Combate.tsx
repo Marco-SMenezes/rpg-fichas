@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { aplicarAjustesPendentes } from '../../../combate/ponte'
 import { ataquesDaFicha, ataquesDoMonstro } from '../../../combate/ataques'
+import { cdDeConcentracao } from '../../../combate/dano'
 import { textoDaEntrada } from '../../../combate/historico'
+import { alternarConcentracao, definirDuracao, esquecer, fimDoTurno, gravarNotas, lerNotas, NOTAS_VAZIAS, type Notas } from '../../../combate/notas'
 import {
   ajustarVidaLivre,
   ajustarVidaSimples,
@@ -56,6 +58,7 @@ import { useRolador } from '../../componentes/Rolador'
 import { personagens, usePersonagens } from '../../estado'
 import { SeletorDeMonstro } from '../bestiario/Bestiario'
 import { DialogoAtaque, type Alvo } from './Ataque'
+import { DialogoDeArea } from './DanoEmArea'
 import { papelDe } from '../../../bestiario/papeis'
 import { monstroMorto, mortoNaLinha } from '../../../combate/morte'
 
@@ -68,7 +71,35 @@ export function Combate({ c }: { c: MinhaCampanha }) {
   // Enquanto uma gravação não termina, os toques novos são ignorados (os botões não apagam, para não piscar a cada toque).
   const emAndamento = useRef(false)
   const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const { definirSecretaPorPadrao } = useRolador()
+  const { definirSecretaPorPadrao, rolar: rolarDado } = useRolador()
+  const fichas = usePersonagens()
+  const fichasLivres = useFichasLivres()
+  const modelos = useModelos()
+  const [areaAberta, setAreaAberta] = useState(false)
+  const [avisos, setAvisos] = useState<AvisoDeConcentracao[]>([])
+  // Notas do mestre (duração das condições, concentração): ficam neste aparelho, por combate.
+  const combateId = estado?.combate?.id ?? null
+  const [notas, setNotas] = useState<Notas>(NOTAS_VAZIAS)
+  useEffect(() => {
+    setNotas(combateId ? lerNotas(combateId) : NOTAS_VAZIAS)
+  }, [combateId])
+  const mudarNotas = useCallback(
+    (f: (n: Notas) => Notas) => {
+      setNotas((n) => {
+        const novo = f(n)
+        if (combateId) gravarNotas(combateId, novo)
+        return novo
+      })
+    },
+    [combateId],
+  )
+  // Pilha do "Desfazer": a vida de cada alvo antes de cada mudança feita pelo mestre.
+  const pilha = useRef<{ id: string; nome: string; antes: Vida }[]>([])
+  const [desfazivel, setDesfazivel] = useState<string | null>(null)
+  const registrarAntes = useCallback((p: Participante, antes: Vida) => {
+    pilha.current = [...pilha.current, { id: p.id, nome: p.nome, antes }].slice(-30)
+    setDesfazivel(p.nome)
+  }, [])
 
   // No combate, as rolagens do mestre (botão Dados) são secretas; ao sair, voltam a ir para a mesa.
   useEffect(() => {
@@ -144,6 +175,52 @@ export function Combate({ c }: { c: MinhaCampanha }) {
       </section>
     )
 
+  const avisarDano = (p: Participante, dano: number, pvDepois: number) => {
+    if (!notas.concentrando.includes(p.id) || dano <= 0) return
+    if (pvDepois <= 0) {
+      mudarNotas((n) => alternarConcentracao(n, p.id, false))
+      setAvisos((a) => [...a, { id: Date.now() + Math.random(), quem: p.id, texto: `${p.nome} caiu e perdeu a concentração.`, cd: null, resultado: '' }])
+      return
+    }
+    const cd = cdDeConcentracao(dano)
+    setAvisos((a) => [...a, { id: Date.now() + Math.random(), quem: p.id, texto: `${p.nome} tomou ${dano} de dano: teste de Constituição para manter a concentração, CD ${cd}.`, cd, resultado: '' }])
+  }
+  const aplicarDano = async (alvo: Participante, n: number) => {
+    const antes = vidaAtualDoAlvo(alvo, estado, fichas, fichasLivres, modelos)
+    await danoComoMestre(alvo, n, estado, fichas, fichasLivres, modelos)
+    if (!antes) return
+    registrarAntes(alvo, antes)
+    avisarDano(alvo, n, ajustarVidaSimples(antes, -n).pv)
+  }
+  const desfazer = () => {
+    const ultimo = pilha.current[pilha.current.length - 1]
+    const alvo = ultimo && estado.participantes.find((x) => x.id === ultimo.id)
+    pilha.current = pilha.current.slice(0, -1)
+    setDesfazivel(pilha.current[pilha.current.length - 1]?.nome ?? null)
+    if (ultimo && alvo) acao(() => restaurarVida(alvo, ultimo.antes, estado, fichas, fichasLivres, modelos))
+  }
+  const rolarConcentracao = (a: AvisoDeConcentracao) => {
+    const alvo = estado.participantes.find((x) => x.id === a.quem)
+    const m = estado.segredos[a.quem]?.monstro
+    const mod = m ? (m.salvaguardas.con ?? Math.floor((m.atributos.con - 10) / 2)) : 0
+    const r = rolarDado(`1d20${sinal(mod)}`, { rotulo: `${alvo?.nome ?? 'Alvo'} · Concentração (CON)`, secreta: true })
+    if (!r) return
+    const ok = a.cd !== null && r.total >= a.cd
+    setAvisos((l) =>
+      l.map((x) => (x.id === a.id ? { ...x, resultado: `Tirou ${r.total}${m ? '' : ' (sem o modificador dele)'}: ${ok ? 'mantém a concentração.' : 'perde a concentração.'}` } : x)),
+    )
+    if (!ok && a.cd !== null && m) mudarNotas((n) => alternarConcentracao(n, a.quem, false))
+  }
+  const passarOTurno = () =>
+    acao(async () => {
+      const { notas: novas, acabaram } = fimDoTurno(notas, cb.vez)
+      const quem = estado.participantes.find((x) => x.id === cb.vez)
+      if (quem) for (const nome of acabaram) await tirarCondicaoComoMestre(quem, nome, estado, fichas)
+      if (novas !== notas) mudarNotas(() => novas)
+      setAviso(quem && acabaram.length ? `${quem.nome}: ${acabaram.join(', ')} acabou.` : '')
+      await passarTurno(estado)
+    })
+
   return (
     <section className="bloco combate" aria-labelledby="t-combate">
       <div className="combate__cabeca">
@@ -151,15 +228,25 @@ export function Combate({ c }: { c: MinhaCampanha }) {
           Combate <span className="suave numeros">· Rodada {cb.rodada}</span>
         </h2>
         {c.souMestre && (
-          <button
-            type="button"
-            className="botao botao--primario"
-            disabled={!estado.participantes.length}
-            onClick={() => acao(() => passarTurno(estado))}
-          >
-            Próximo turno
-            <Icone nome="avancar" />
-          </button>
+          <span className="combate__cabeca-acoes">
+            <button
+              type="button"
+              className="botao botao--fantasma"
+              disabled={!desfazivel}
+              onClick={desfazer}
+              title={desfazivel ? `Volta a vida de ${desfazivel} para antes da última mudança` : 'Nada para desfazer'}
+            >
+              Desfazer
+            </button>
+            <button type="button" className="botao" disabled={!estado.participantes.length} onClick={() => setAreaAberta(true)}>
+              <Icone nome="espada" />
+              Dano em área
+            </button>
+            <button type="button" className="botao botao--primario" disabled={!estado.participantes.length} onClick={passarOTurno}>
+              Próximo turno
+              <Icone nome="avancar" />
+            </button>
+          </span>
         )}
       </div>
       {erro && (
@@ -172,14 +259,54 @@ export function Combate({ c }: { c: MinhaCampanha }) {
           {aviso}
         </p>
       )}
+      {avisos.map((a) => (
+        <p key={a.id} className="combate__concentracao" role="status">
+          {a.texto} {a.resultado}
+          {a.cd !== null && !a.resultado && (
+            <button type="button" className="botao botao--fantasma" onClick={() => rolarConcentracao(a)}>
+              <Icone nome="d20" />
+              Rolar CON
+            </button>
+          )}
+          <button type="button" className="botao botao--fantasma" onClick={() => setAvisos((l) => l.filter((x) => x.id !== a.id))}>
+            Dispensar
+          </button>
+        </p>
+      ))}
       {c.souMestre && <BarraDoMestre c={c} estado={estado} acao={acao} setAviso={setAviso} />}
+      {c.souMestre && (
+        <DialogoDeArea
+          aberto={areaAberta}
+          aoFechar={() => setAreaAberta(false)}
+          acao={acao}
+          aplicar={aplicarDano}
+          alvos={estado.participantes
+            .filter((x) => !monstroMorto(x, x.tipo === 'monstro' ? (estado.segredos[x.id] ?? null) : null))
+            .map((x) => ({ p: x, monstro: estado.segredos[x.id]?.monstro ?? null }))}
+        />
+      )}
 
       {estado.participantes.length === 0 ? (
         <p className="suave">{c.souMestre ? 'Adicione os jogadores da mesa e os monstros.' : 'O mestre ainda está montando o combate.'}</p>
       ) : (
         <ol className="combate__lista">
           {estado.participantes.map((p) => (
-            <Linha key={p.id} p={p} segredo={estado.segredos[p.id]} naVez={cb.vez === p.id} c={c} estado={estado} acao={acao} recarregar={recarregar} relatarErro={setErro} />
+            <Linha
+              key={p.id}
+              p={p}
+              segredo={estado.segredos[p.id]}
+              naVez={cb.vez === p.id}
+              c={c}
+              estado={estado}
+              acao={acao}
+              recarregar={recarregar}
+              relatarErro={setErro}
+              notas={notas}
+              mudarNotas={mudarNotas}
+              registrarAntes={registrarAntes}
+              avisarDano={avisarDano}
+              aplicarDano={aplicarDano}
+            />
           ))}
         </ol>
       )}
@@ -216,6 +343,73 @@ async function danoComoMestre(
     await pedirAjuste(alvo.id, -n)
     await alterarVidaDoJogador(alvo.id, { pv: v.pv, pv_temp: v.pv_temp })
   }
+}
+
+/** A vida do alvo agora, pelo mesmo caminho que `danoComoMestre` usa para gravar. */
+function vidaAtualDoAlvo(
+  alvo: Participante,
+  estado: EstadoDoCombate,
+  fichas: Personagem[],
+  fichasLivres: ReturnType<typeof useFichasLivres>,
+  modelos: ReturnType<typeof useModelos>,
+): Vida | null {
+  const minha = alvo.usuario !== null && alvo.usuario === usuarioAtual()
+  const ficha = minha ? fichas.find((x) => x.id === alvo.personagem_id) : undefined
+  if (ficha) return { pv: ficha.estado.pvAtual, pv_max: calcularFicha(ficha).pvMaximo, pv_temp: ficha.estado.pvTemporario }
+  const livre = minha ? fichasLivres.find((x) => x.id === alvo.personagem_id) : undefined
+  const modelo = livre && modelos.find((m) => m.id === livre.modeloId)
+  if (livre && modelo) {
+    const v = vidaDaFichaLivre(modelo, livre)
+    return v ? { pv: v.pv, pv_max: v.max, pv_temp: 0 } : null
+  }
+  const s = estado.segredos[alvo.id]
+  if (alvo.tipo === 'monstro' && s) return { pv: s.pv, pv_max: s.pv_max, pv_temp: s.pv_temp }
+  if (alvo.pv !== null && alvo.pv_max !== null) return { pv: alvo.pv, pv_max: alvo.pv_max, pv_temp: alvo.pv_temp ?? 0 }
+  return null
+}
+
+/** Desfazer: devolve ao alvo a vida que ele tinha antes de uma mudança do mestre. */
+async function restaurarVida(
+  alvo: Participante,
+  antes: Vida,
+  estado: EstadoDoCombate,
+  fichas: Personagem[],
+  fichasLivres: ReturnType<typeof useFichasLivres>,
+  modelos: ReturnType<typeof useModelos>,
+) {
+  const agora = vidaAtualDoAlvo(alvo, estado, fichas, fichasLivres, modelos)
+  const minha = alvo.usuario !== null && alvo.usuario === usuarioAtual()
+  const ficha = minha ? fichas.find((x) => x.id === alvo.personagem_id) : undefined
+  if (ficha) return void personagens.salvar({ ...ficha, estado: { ...ficha.estado, pvAtual: antes.pv, pvTemporario: antes.pv_temp } })
+  const livre = minha ? fichasLivres.find((x) => x.id === alvo.personagem_id) : undefined
+  const modelo = livre && modelos.find((m) => m.id === livre.modeloId)
+  if (livre && modelo) return void livres.salvarFicha(ajustarVidaLivre(modelo, livre, antes.pv - (agora?.pv ?? antes.pv)))
+  if (alvo.tipo === 'monstro' && estado.segredos[alvo.id]) return alterarSegredo(alvo.id, { pv: antes.pv, pv_temp: antes.pv_temp })
+  if (alvo.tipo === 'jogador') {
+    if (ehAliadoCriatura(alvo)) return alterarVidaDoJogador(alvo.id, { pv: antes.pv, pv_temp: antes.pv_temp })
+    if (agora && antes.pv !== agora.pv) await pedirAjuste(alvo.id, antes.pv - agora.pv)
+    await alterarVidaDoJogador(alvo.id, { pv: antes.pv, pv_temp: antes.pv_temp })
+  }
+}
+
+/** Tira uma condição de quem quer que seja (o mestre manda), pelo mesmo caminho do diálogo de condições. */
+async function tirarCondicaoComoMestre(p: Participante, nome: string, estado: EstadoDoCombate, fichas: Personagem[]) {
+  const minha = p.usuario !== null && p.usuario === usuarioAtual() && p.personagem_id !== null
+  const ficha = minha ? fichas.find((x) => x.id === p.personagem_id) : undefined
+  if (ficha) return void personagens.salvar(comCondicao(ficha, nome, false))
+  const s = estado.segredos[p.id]
+  if (p.tipo === 'monstro' && s) return alterarSegredo(p.id, { condicoes: s.condicoes.filter((x) => x !== nome) })
+  if (ehAliadoCriatura(p)) return alterarParticipante(p.id, { condicoes: p.condicoes.filter((x) => x !== nome) })
+  if (p.tipo === 'jogador') return pedirAjusteDeCondicao(p, nome, false)
+}
+
+interface AvisoDeConcentracao {
+  id: number
+  quem: string
+  texto: string
+  /** null: só um aviso (perdeu a concentração ao cair), sem teste. */
+  cd: number | null
+  resultado: string
 }
 
 /** O que aconteceu no combate, mais novo primeiro (o banco escreve; o mestre vê também o que é segredo). */
@@ -513,6 +707,11 @@ function Linha({
   acao,
   recarregar,
   relatarErro,
+  notas,
+  mudarNotas,
+  registrarAntes,
+  avisarDano,
+  aplicarDano,
 }: {
   p: Participante
   segredo: Segredo | undefined
@@ -523,6 +722,13 @@ function Linha({
   /** A vida muda na hora na tela; ao terminar de gravar, a linha volta a ler a nuvem. */
   recarregar: () => Promise<void>
   relatarErro: (mensagem: string) => void
+  notas: Notas
+  mudarNotas: (f: (n: Notas) => Notas) => void
+  /** Só o mestre: guarda a vida de antes de cada mudança, para o "Desfazer". */
+  registrarAntes: (p: Participante, antes: Vida) => void
+  /** Só o mestre: quem está concentrado e toma dano pede um teste de Constituição. */
+  avisarDano: (p: Participante, dano: number, pvDepois: number) => void
+  aplicarDano: (alvo: Participante, dano: number) => Promise<void>
 }) {
   const fichas = usePersonagens()
   const fichasLivres = useFichasLivres()
@@ -596,6 +802,10 @@ function Linha({
 
   const podeMexer = (c.souMestre && (p.tipo === 'monstro' ? !!segredo : true)) || minha
   const mexer = (delta: number) => {
+    if (c.souMestre && vida && delta !== 0) {
+      registrarAntes(p, vida)
+      if (delta < 0) avisarDano(p, -delta, ajustarVidaSimples(vida, delta).pv)
+    }
     if (fichaMinha) personagens.salvar(ajustarPV(fichaMinha, delta))
     else if (livreMinha && modeloMeu) livres.salvarFicha(ajustarVidaLivre(modeloMeu, livreMinha, delta))
     else if (c.souMestre && p.tipo === 'monstro' && segredo) {
@@ -623,6 +833,7 @@ function Linha({
   const podeCondicao = !monstroSemVida && (!!fichaMinha || (!!livreMinha && p.tipo === 'jogador') || (c.souMestre && (p.tipo === 'jogador' || !!segredo)))
   const marcarCondicao = (nome: string, ligar: boolean) => {
     const nova = ligar ? [...conds, nome] : conds.filter((x) => x !== nome)
+    if (!ligar) mudarNotas((n) => definirDuracao(n, p.id, nome, null))
     if (fichaMinha) personagens.salvar(comCondicao(fichaMinha, nome, ligar))
     else if (c.souMestre && p.tipo === 'monstro' && segredo) acao(() => alterarSegredo(p.id, { condicoes: nova }))
     else if (c.souMestre && aliado) acao(() => alterarParticipante(p.id, { condicoes: nova }))
@@ -652,10 +863,8 @@ function Linha({
   const alvos: Alvo[] = c.souMestre
     ? estado.participantes
         .filter((x) => x.id !== p.id && !monstroMorto(x, x.tipo === 'monstro' ? (estado.segredos[x.id] ?? null) : null))
-        .map((x) => ({ p: x, ca: x.tipo === 'monstro' ? (estado.segredos[x.id]?.ca ?? null) : x.ca }))
+        .map((x) => ({ p: x, ca: x.tipo === 'monstro' ? (estado.segredos[x.id]?.ca ?? null) : x.ca, monstro: estado.segredos[x.id]?.monstro ?? null }))
     : estado.participantes.filter((x) => x.tipo === 'monstro' && !x.morto).map((x) => ({ p: x, ca: null }))
-  const aplicarDano = (alvo: Participante, n: number) => danoComoMestre(alvo, n, estado, fichas, fichasLivres, modelos)
-
   const caido = vida ? vida.pv === 0 : false
   const inimigo = ehInimigo(p)
   const aliado = ehAliadoCriatura(p)
@@ -692,8 +901,14 @@ function Linha({
             {conds.map((x) => (
               <span key={x} className="etiqueta">
                 {x}
+                {c.souMestre && notas.duracoes[p.id]?.[x] ? ` (${notas.duracoes[p.id]![x]})` : ''}
               </span>
             ))}
+          </span>
+        )}
+        {c.souMestre && notas.concentrando.includes(p.id) && (
+          <span className="combate__condicoes">
+            <span className="etiqueta">Concentrando</span>
           </span>
         )}
       </span>
@@ -805,14 +1020,38 @@ function Linha({
       {podeCondicao && (
         <Dialogo aberto={condicoes} titulo={`Condições · ${p.nome}`} aoFechar={() => setCondicoes(false)}>
           {c.souMestre && p.tipo === 'jogador' && !fichaMinha && !aliado && <p className="suave">Vai também para a ficha do jogador.</p>}
+          {c.souMestre && (
+            <label className="alternar">
+              <input
+                type="checkbox"
+                checked={notas.concentrando.includes(p.id)}
+                onChange={(e) => mudarNotas((n) => alternarConcentracao(n, p.id, e.target.checked))}
+              />
+              Concentrando numa magia
+            </label>
+          )}
           <div className="combate__lista-condicoes">
             {CONDICOES.map((cd) => {
               const tem = conds.includes(cd.nome)
               return (
-                <label key={cd.id} className="alternar">
-                  <input type="checkbox" checked={tem} onChange={() => marcarCondicao(cd.nome, !tem)} />
-                  {cd.nome}
-                </label>
+                <span key={cd.id} className="combate__condicao">
+                  <label className="alternar">
+                    <input type="checkbox" checked={tem} onChange={() => marcarCondicao(cd.nome, !tem)} />
+                    {cd.nome}
+                  </label>
+                  {tem && c.souMestre && (
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      className="combate__duracao"
+                      placeholder="rodadas"
+                      aria-label={`Rodadas de ${cd.nome} em ${p.nome}`}
+                      value={notas.duracoes[p.id]?.[cd.nome] ?? ''}
+                      onChange={(e) => mudarNotas((n) => definirDuracao(n, p.id, cd.nome, e.target.value === '' ? null : Number(e.target.value)))}
+                    />
+                  )}
+                </span>
               )
             })}
           </div>
@@ -832,6 +1071,7 @@ function Linha({
               className="botao botao--perigo"
               onClick={() => {
                 setRemovendo(false)
+                mudarNotas((n) => esquecer(n, p.id))
                 acao(() => removerParticipante(estado, p.id))
               }}
             >
