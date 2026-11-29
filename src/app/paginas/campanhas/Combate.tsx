@@ -878,9 +878,9 @@ function Linha({
       </span>
       <span className="combate__retrato">
         {p.tipo === 'monstro' && (segredo?.monstro?.tipo || tipoDoResumo(p.resumo)) ? (
-          <RetratoDeMonstro foto={p.foto} tipo={segredo?.monstro?.tipo || tipoDoResumo(p.resumo)} nome={p.nome} tamanho={48} />
+          <RetratoDeMonstro foto={p.foto} tipo={segredo?.monstro?.tipo || tipoDoResumo(p.resumo)} nome={p.nome} tamanho={60} />
         ) : (
-          <Retrato src={p.foto ?? undefined} nome={p.nome} tamanho={48} />
+          <Retrato src={p.foto ?? undefined} nome={p.nome} tamanho={60} />
         )}
       </span>
       <span className="combate__texto">

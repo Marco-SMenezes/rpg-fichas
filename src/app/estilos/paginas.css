@@ -2977,19 +2977,19 @@ button.valor:hover .valor__pv strong {
 }
 .combate__linha {
   display: grid;
-  grid-template-columns: 1.2em 48px minmax(0, 1fr) auto;
+  grid-template-columns: 1.2em 60px minmax(0, 1fr) auto;
   grid-template-areas:
     'seta foto texto inic'
     'seta foto vida vida';
   align-items: center;
   gap: var(--e-4) var(--e-12);
-  padding: var(--e-12) var(--e-8) var(--e-12) 0;
+  padding: var(--e-16) var(--e-8) var(--e-16) 0;
   border-bottom: 1px solid var(--linha);
 }
 @media (min-width: 720px) {
   .combate__linha {
     /* A iniciativa fica logo depois do nome; a vida ocupa o resto, alinhada à direita. */
-    grid-template-columns: 1.5em 48px minmax(0, 15rem) auto 1fr;
+    grid-template-columns: 1.5em 60px minmax(0, 17rem) auto 1fr;
     grid-template-areas: 'seta foto texto inic vida';
   }
 }
@@ -3039,7 +3039,7 @@ button.valor:hover .valor__pv strong {
 }
 .combate__nome {
   font-weight: 700;
-  font-size: var(--t-18);
+  font-size: var(--t-22);
   overflow-wrap: anywhere;
 }
 .combate__nome--botao {
@@ -3050,7 +3050,7 @@ button.valor:hover .valor__pv strong {
   color: inherit;
   font: inherit;
   font-weight: 700;
-  font-size: var(--t-18);
+  font-size: var(--t-22);
   text-align: start;
   cursor: pointer;
 }
