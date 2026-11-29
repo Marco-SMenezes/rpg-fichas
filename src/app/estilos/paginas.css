@@ -3202,6 +3202,12 @@ button.combate__pv-valor:hover {
   font-size: var(--t-16);
   border-radius: 50%;
 }
+/* Sem foto: a inicial sobre um disco com contorno, para não sumir no fundo. */
+.membro .retrato--vazio {
+  background: var(--superficie-3);
+  border: 1px solid var(--linha-forte);
+  color: var(--tinta);
+}
 .membro__livre {
   inline-size: 44px;
   block-size: 44px;
@@ -3227,7 +3233,7 @@ button.combate__pv-valor:hover {
 }
 .membro__resumo {
   font-size: var(--t-14);
-  color: var(--tinta-suave);
+  color: var(--tinta-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3283,8 +3289,8 @@ button.combate__pv-valor:hover {
   inset: 5px;
   pointer-events: none;
   background: var(--r-guarnicao);
-  opacity: 0.6;
-  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c), var(--c) 0, var(--c) 1px, 1px calc(var(--c) + 0.4px), 1px calc(100% - var(--c) - 0.4px), var(--c) calc(100% - 1px), calc(100% - var(--c)) calc(100% - 1px), calc(100% - 1px) calc(100% - var(--c) - 0.4px), calc(100% - 1px) calc(var(--c) + 0.4px), calc(100% - var(--c)) 1px, var(--c) 1px);
+  opacity: 0.75;
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c), var(--c) 0, var(--c) 2px, 2px calc(var(--c) + 0.8px), 2px calc(100% - var(--c) - 0.8px), var(--c) calc(100% - 2px), calc(100% - var(--c)) calc(100% - 2px), calc(100% - 2px) calc(100% - var(--c) - 0.8px), calc(100% - 2px) calc(var(--c) + 0.8px), calc(100% - var(--c)) 2px, var(--c) 2px);
 }
 .resumo > * {
   position: relative;
