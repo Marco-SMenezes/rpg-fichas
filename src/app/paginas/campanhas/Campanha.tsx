@@ -152,9 +152,12 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
           {/* Faixas inteiras, uma embaixo da outra: sem colunas, não sobram buracos. A mesa vem primeiro. */}
           <div className="campanha__faixas">
             {!c.souMestre && <MinhaFicha c={c} aoMudar={aoMudar} />}
-            <Mesa c={c} membros={mesa.dados ?? []} erro={mesa.erro} aoRemover={() => void mesa.recarregar()} aoMudar={aoMudar} />
             <CombateAgora c={c} />
-            <Notas c={c} />
+            {/* A mesa é uma lista curta: fica estreita ao lado das anotações, as duas com a mesma altura. */}
+            <div className="campanha__dupla">
+              <Mesa c={c} membros={mesa.dados ?? []} erro={mesa.erro} aoRemover={() => void mesa.recarregar()} aoMudar={aoMudar} />
+              <Notas c={c} />
+            </div>
           </div>
 
           {/* As rolagens ficam por último, embaixo de tudo. */}

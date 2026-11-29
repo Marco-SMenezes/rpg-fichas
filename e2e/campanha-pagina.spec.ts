@@ -74,18 +74,24 @@ test.describe('página da campanha, para o mestre', () => {
     await expect(page.getByLabel('Nome da campanha')).toHaveCount(0)
   })
 
-  test('faixas inteiras: a mesa no alto, as anotações embaixo e as rolagens por último', async ({ page }) => {
+  test('a mesa, estreita, ao lado das anotações; no celular empilha; as rolagens por último', async ({ page }, info) => {
     await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1')
     const faixa = (nome: string) => caixa(page.locator('section.bloco', { has: page.getByRole('heading', { name: nome, exact: true }) }).first())
     const mesa = await faixa('Mesa')
     const anotacoes = await faixa('Anotações')
     const rolagens = await caixa(page.getByText('Rolagens ao vivo'))
-    expect(anotacoes.y).toBeGreaterThan(mesa.y)
-    expect(rolagens.y).toBeGreaterThan(anotacoes.y)
-    // Mesma largura: uma faixa embaixo da outra, sem coluna ao lado.
-    expect(Math.abs(mesa.x - anotacoes.x)).toBeLessThan(2)
-    expect(Math.abs(mesa.width - anotacoes.width)).toBeLessThan(2)
+    expect(rolagens.y).toBeGreaterThan(anotacoes.y + anotacoes.height - 1)
+    if (info.project.name === 'computador') {
+      expect(mesa.x).toBeLessThan(anotacoes.x)
+      expect(mesa.width).toBeLessThan(anotacoes.width)
+      // Lado a lado e da mesma altura: nada de buraco embaixo de uma delas.
+      expect(Math.abs(mesa.y - anotacoes.y)).toBeLessThan(2)
+      expect(Math.abs(mesa.height - anotacoes.height)).toBeLessThan(2)
+    } else {
+      expect(anotacoes.y).toBeGreaterThan(mesa.y)
+      expect(Math.abs(mesa.width - anotacoes.width)).toBeLessThan(2)
+    }
   })
 
   test('com combate rolando, a aba Campanha mostra a rodada, a vez e leva ao combate', async ({ page }) => {
