@@ -136,7 +136,7 @@ export function Lista() {
                         onClick={() => escolher(it.id)}
                       >
                         {it.tipo === 'dnd' ? (
-                          <Retrato src={it.p.retrato} nome={it.nome} tamanho={40} />
+                          <Retrato src={it.p.retrato} nome={it.nome} tamanho={48} />
                         ) : (
                           <span className="retrato retrato--vazio membro__livre" aria-hidden="true">
                             <Icone nome="grade" />

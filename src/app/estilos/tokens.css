@@ -83,18 +83,19 @@
 }
 
 /*
- * Pele de D&D (inspirada nos painéis de BG3): um objeto escuro nos dois temas, com guarnição na cor de destaque.
+ * Pele de D&D (inspirada nos painéis de BG3): a forma de objeto (cantos cortados, guarnição na cor de destaque,
+ * atributos em brasão) sobre as superfícies neutras do site, sem um fundo próprio.
  * Vale para o que é do sistema (por enquanto o resumo do personagem; depois a ficha, a mesa e o combate).
  */
 :root {
-  --dnd-fundo: color-mix(in oklab, var(--acento) 7%, #16130f);
-  --dnd-placa: color-mix(in oklab, var(--acento) 9%, #221d17);
-  --dnd-placa-2: color-mix(in oklab, var(--acento) 11%, #2b251d);
-  --dnd-guarnicao: color-mix(in oklab, var(--acento) 55%, #6b5b45);
-  --dnd-tinta: #f1e9db;
-  --dnd-suave: #b3a690;
-  --dnd-luz: rgb(255 240 210 / 0.08);
-  --dnd-perigo: #e07a63;
+  --dnd-fundo: var(--superficie);
+  --dnd-placa: var(--superficie-2);
+  --dnd-placa-2: var(--superficie-3);
+  --dnd-guarnicao: color-mix(in oklab, var(--acento) 70%, var(--linha-forte));
+  --dnd-tinta: var(--tinta);
+  --dnd-suave: var(--tinta-suave);
+  --dnd-luz: color-mix(in oklab, var(--tinta) 6%, transparent);
+  --dnd-perigo: var(--sangue);
 }
 
 /* Telas sem a barra de dados (criação de personagem). */
