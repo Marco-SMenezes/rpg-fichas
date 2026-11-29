@@ -149,6 +149,17 @@ export function moverPara(layout: Layout, id: string, alvo: string): Layout {
   return arrumar(novo)
 }
 
+/** Põe o bloco `id` logo acima do bloco `alvo`, na coluna dele (é o que acontece ao soltar um bloco sobre outro). */
+export function moverAntesDe(layout: Layout, id: string, alvo: string): Layout {
+  const item = layout.find((x) => x.id === id)
+  const destino = layout.find((x) => x.id === alvo)
+  if (!item || !destino || id === alvo) return layout
+  const resto = layout.filter((x) => x.id !== id)
+  const novo = [...resto]
+  novo.splice(resto.indexOf(destino), 0, { ...item, coluna: destino.coluna, largura: destino.largura, secao: destino.secao })
+  return arrumar(novo)
+}
+
 /**
  * Leva o bloco para o fim de outra coluna da mesma aba. Uma coluna além da última cria uma nova à direita,
  * se ainda couber na tela; se não couber, o bloco vai para a última.

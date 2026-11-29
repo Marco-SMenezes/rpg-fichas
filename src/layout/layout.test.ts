@@ -4,6 +4,7 @@ import {
   colunasDaSecao,
   definirTodosOcultos,
   layoutPadrao,
+  moverAntesDe,
   moverPara,
   moverParaColuna,
   moverParaSecao,
@@ -40,6 +41,15 @@ describe('layout em colunas', () => {
       { largura: 8, ids: ['pv'] },
       { largura: 4, ids: ['pericias', 'ca'] },
     ])
+  })
+
+  it('soltar sobre um bloco põe o arrastado logo acima dele, de onde quer que venha', () => {
+    const l = layoutPadrao(blocos, 'larga')
+    // Descendo na mesma coluna: fica acima do alvo (não depois).
+    expect(colunas(moverAntesDe(l, 'pv', 'pericias'))[0]!.ids).toEqual(['pv', 'pericias'])
+    expect(colunas(moverAntesDe(moverAntesDe(l, 'pericias', 'pv'), 'pv', 'pericias'))[0]!.ids).toEqual(['pv', 'pericias'])
+    // Vindo de outra coluna.
+    expect(colunas(moverAntesDe(l, 'ca', 'pericias'))).toEqual([{ largura: 8, ids: ['pv', 'ca', 'pericias'] }])
   })
 
   it('mover para outra coluna põe no fim dela; uma coluna a mais cria uma nova, até o máximo da tela', () => {

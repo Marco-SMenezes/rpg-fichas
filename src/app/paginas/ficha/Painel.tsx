@@ -9,7 +9,7 @@ import {
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core'
-import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
+import { SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import {
@@ -17,7 +17,7 @@ import {
   colunasDaSecao,
   LARGURAS,
   MAX_COLUNAS,
-  moverPara,
+  moverAntesDe,
   moverParaColuna,
   moverParaSecao,
   moverUmPasso,
@@ -33,6 +33,12 @@ import type { PropsBloco } from './contexto'
 
 const NOME_LARGURA: Record<number, string> = { 3: '¼', 4: '⅓', 6: '½', 8: '⅔', 9: '¾', 12: 'Inteira' }
 const NOME_LARGURA_ESTREITA: Record<number, string> = { 3: '½', 6: 'Inteira' }
+/**
+ * Enquanto se arrasta, os outros blocos ficam parados: com alturas tão diferentes, abrir espaço deslocando-os
+ * jogava blocos uns por cima dos outros. Quem mostra onde o bloco vai cair é o contorno do alvo.
+ */
+const semDeslocar = () => null
+
 /** Soltar além da última coluna cria uma coluna nova (`moverParaColuna` limita ao máximo da tela). */
 const COLUNA_NOVA = 99
 
@@ -70,7 +76,7 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
     const alvo = String(over.id)
     if (alvo.startsWith('fim:')) aoMudarLayout(moverParaColuna(layout, id, Number(alvo.slice(4)), tela))
     else if (alvo === 'nova') aoMudarLayout(moverParaColuna(layout, id, COLUNA_NOVA, tela))
-    else aoMudarLayout(moverPara(layout, id, alvo))
+    else aoMudarLayout(moverAntesDe(layout, id, alvo))
   }
 
   const blocoAjustado = ajustando ? porId.get(ajustando) : undefined
@@ -112,7 +118,7 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
           )}
           {colunas.map((c) => (
             <div key={c.coluna} className="painel__coluna">
-              <SortableContext items={c.itens.map((x) => x.id)} strategy={rectSortingStrategy}>
+              <SortableContext items={c.itens.map((x) => x.id)} strategy={semDeslocar}>
                 {emLadrilhos(c.itens, porId).map((grupo) => {
                   const pecas = grupo.map((item) => (
                     <BlocoNoPainel

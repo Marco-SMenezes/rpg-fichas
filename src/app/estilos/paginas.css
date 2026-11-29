@@ -1469,10 +1469,11 @@ html.com-trilhas .pagina {
 .bloco-ficha--arrastando {
   opacity: 0.35;
 }
-/* Onde o bloco vai cair: no lugar deste, que desce. */
-.painel--colunas .bloco-ficha--alvo {
-  outline: 2px solid var(--acento);
+/* Onde o bloco vai cair: logo acima deste (a barra no topo marca o lugar). */
+.painel--colunas .bloco-ficha.bloco-ficha--alvo {
+  outline: 1px solid color-mix(in oklab, var(--acento) 55%, transparent);
   outline-offset: 3px;
+  box-shadow: 0 -7px 0 -2px var(--acento);
 }
 .painel__arrastado {
   display: flex;
