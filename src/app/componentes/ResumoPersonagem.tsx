@@ -65,7 +65,7 @@ export function ResumoPersonagem({
   return (
     <article className="resumo resumo--dnd" aria-labelledby="resumo-nome">
       <header className="resumo__cabeca">
-        <Retrato src={p.retrato} nome={p.nome} tamanho={56} />
+        <Retrato src={p.retrato} nome={p.nome} tamanho={72} />
         <div className="resumo__titulo">
           <h2 id="resumo-nome" className="resumo__nome">
             {p.nome}
@@ -138,7 +138,7 @@ export function ResumoFichaLivre({ f, modelo }: { f: FichaLivre; modelo: Modelo 
   return (
     <article className="resumo resumo--livre" aria-labelledby="resumo-nome">
       <header className="resumo__cabeca">
-        <Retrato nome={f.nome} tamanho={56} />
+        <Retrato nome={f.nome} tamanho={72} />
         <div className="resumo__titulo">
           <h2 id="resumo-nome" className="resumo__nome">
             {f.nome}
