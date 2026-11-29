@@ -1904,8 +1904,13 @@ button.valor:hover .valor__pv strong {
 .campanha__combate-ordem {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: var(--e-8) 0 0;
+  gap: var(--e-8);
+  margin: var(--e-12) 0 0;
+}
+/* Nomes de quem está no combate: maiores que as etiquetas comuns, para ler de relance. */
+.campanha__combate-ordem .etiqueta-campanha {
+  padding: var(--e-4) var(--e-16);
+  font-size: var(--t-18);
 }
 
 /* Estante de campanhas: cada campanha é um livro em pé, numa prateleira para o que você mestra e outra para o que você joga. */
