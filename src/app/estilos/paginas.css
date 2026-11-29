@@ -3131,7 +3131,7 @@ button.combate__pv-valor:hover {
 /* ---------- Personagens: o grupo e o resumo do escolhido ---------- */
 .grupo-tela {
   display: grid;
-  grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
   gap: var(--e-24);
   align-items: start;
 }
@@ -3175,12 +3175,12 @@ button.combate__pv-valor:hover {
 }
 .membro {
   inline-size: 100%;
-  min-height: 64px;
+  min-height: 56px;
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) auto;
-  gap: var(--e-16);
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: var(--e-12);
   align-items: center;
-  padding: var(--e-12) var(--e-16);
+  padding: 10px var(--e-12);
   border: 0;
   border-radius: var(--raio);
   background: none;
@@ -3199,12 +3199,12 @@ button.combate__pv-valor:hover {
   box-shadow: inset 3px 0 0 var(--acento);
 }
 .membro .retrato {
-  font-size: var(--t-18);
+  font-size: var(--t-16);
   border-radius: 50%;
 }
 .membro__livre {
-  inline-size: 48px;
-  block-size: 48px;
+  inline-size: 44px;
+  block-size: 44px;
 }
 .membro__livre svg {
   color: var(--tinta-suave);
@@ -3219,7 +3219,7 @@ button.combate__pv-valor:hover {
 }
 .membro__nome {
   font-family: var(--fonte-titulo);
-  font-size: var(--t-18);
+  font-size: 1.0625rem;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -3239,7 +3239,7 @@ button.combate__pv-valor:hover {
   color: var(--tinta-suave);
 }
 .membro__pv b {
-  font-size: var(--t-16);
+  font-size: var(--t-14);
   color: var(--tinta);
 }
 .membro__pv--baixo b {
