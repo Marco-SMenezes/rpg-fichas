@@ -24,18 +24,54 @@ export function Lista() {
   const [excluindo, setExcluindo] = useState<Personagem | null>(null)
   const resumo = useRef<HTMLDivElement>(null)
   const itens = useMemo(() => itensDoGrupo(lista, livresDoAparelho, modelosDoAparelho), [lista, livresDoAparelho, modelosDoAparelho])
-  const [escolhidoId, setEscolhidoId] = useState<string | null>(lerEscolhido)
-  const escolhido = itens.find((it) => it.id === escolhidoId) ?? itens[0]
+  const sistemas = useMemo(() => sistemasDoGrupo(itens), [itens])
+  const [filtroGuardado, setFiltro] = useState<string | null>(() => lerSessao(CHAVE_FILTRO))
+  // Um sistema que não tem mais fichas (ou o filtro de uma visita antiga) volta para "Todos".
+  const filtro = sistemas.length > 1 && sistemas.some((x) => x.id === filtroGuardado) ? filtroGuardado : null
+  const visiveis = filtro ? itens.filter((it) => it.sistema.id === filtro) : itens
+  const [escolhidoId, setEscolhidoId] = useState<string | null>(() => lerSessao(CHAVE_ESCOLHIDO))
+  const escolhido = visiveis.find((it) => it.id === escolhidoId) ?? visiveis[0]
+
+  function filtrar(id: string | null) {
+    setFiltro(id)
+    guardarSessao(CHAVE_FILTRO, id ?? '')
+  }
 
   function escolher(id: string) {
     setEscolhidoId(id)
-    guardarEscolhido(id)
+    guardarSessao(CHAVE_ESCOLHIDO, id)
     // No celular o resumo fica abaixo da lista: leva até ele.
     if (window.matchMedia('(max-width: 720px)').matches) {
       const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       requestAnimationFrame(() => resumo.current?.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' }))
     }
   }
+
+  const linha = (it: ItemDoGrupo) => (
+    <li key={it.id}>
+      <button type="button" className="membro" aria-current={it.id === escolhido?.id ? 'true' : undefined} onClick={() => escolher(it.id)}>
+        {it.tipo === 'dnd' ? (
+          <Retrato src={it.p.retrato} nome={it.nome} tamanho={44} />
+        ) : (
+          <span className="retrato retrato--vazio membro__livre" aria-hidden="true">
+            <Icone nome="grade" />
+          </span>
+        )}
+        <span className="membro__texto">
+          <span className="membro__nome">{it.nome}</span>
+          <span className="membro__resumo">{it.resumo}</span>
+        </span>
+        {it.vida && (
+          <span className={`membro__pv numeros${it.vida.pv / Math.max(1, it.vida.max) < 0.3 ? ' membro__pv--baixo' : ''}`}>
+            <b>
+              {it.vida.pv}/{it.vida.max}
+            </b>
+            PV
+          </span>
+        )}
+      </button>
+    </li>
+  )
 
   async function aoEscolherArquivo(arquivo: File | undefined) {
     if (!arquivo) return
@@ -122,42 +158,36 @@ export function Lista() {
         ) : (
           <div className="grupo-tela">
             <div className="grupo-tela__coluna">
-              <nav className="elenco" aria-label="Seu grupo">
+              <nav className="elenco" aria-label="Fichas">
                 <span className="elenco__rotulo" aria-hidden="true">
-                  Seu grupo
+                  Fichas
                 </span>
-                <ul className="elenco__lista">
-                  {itens.map((it) => (
-                    <li key={it.id}>
-                      <button
-                        type="button"
-                        className="membro"
-                        aria-current={it.id === escolhido?.id ? 'true' : undefined}
-                        onClick={() => escolher(it.id)}
-                      >
-                        {it.tipo === 'dnd' ? (
-                          <Retrato src={it.p.retrato} nome={it.nome} tamanho={44} />
-                        ) : (
-                          <span className="retrato retrato--vazio membro__livre" aria-hidden="true">
-                            <Icone nome="grade" />
-                          </span>
-                        )}
-                        <span className="membro__texto">
-                          <span className="membro__nome">{it.nome}</span>
-                          <span className="membro__resumo">{it.resumo}</span>
-                        </span>
-                        {it.vida && (
-                          <span className={`membro__pv numeros${it.vida.pv / Math.max(1, it.vida.max) < 0.3 ? ' membro__pv--baixo' : ''}`}>
-                            <b>
-                              {it.vida.pv}/{it.vida.max}
-                            </b>
-                            PV
-                          </span>
-                        )}
+                {sistemas.length > 1 && (
+                  <div className="elenco__filtro" role="group" aria-label="Sistema">
+                    <button type="button" aria-pressed={filtro === null} onClick={() => filtrar(null)}>
+                      Todos
+                    </button>
+                    {sistemas.map((x) => (
+                      <button key={x.id} type="button" aria-pressed={filtro === x.id} onClick={() => filtrar(x.id)}>
+                        {x.nome}
                       </button>
-                    </li>
-                  ))}
-                </ul>
+                    ))}
+                  </div>
+                )}
+                {filtro || sistemas.length < 2 ? (
+                  <ul className="elenco__lista">{visiveis.map(linha)}</ul>
+                ) : (
+                  sistemas.map((x) => (
+                    <section key={x.id} className="elenco__sistema">
+                      <h3 id={`sistema-${x.id}`} className="elenco__titulo">
+                        {x.nome}
+                      </h3>
+                      <ul className="elenco__lista" aria-labelledby={`sistema-${x.id}`}>
+                        {itens.filter((it) => it.sistema.id === x.id).map(linha)}
+                      </ul>
+                    </section>
+                  ))
+                )}
               </nav>
               <a className="botao botao--fantasma grupo-tela__construtor" href={caminho.modelos()}>
                 <Icone nome="grade" />
@@ -216,7 +246,14 @@ export function Lista() {
   )
 }
 
-type ItemDoGrupo = { id: string; nome: string; resumo: string; vida: { pv: number; max: number } | null } & (
+interface Sistema {
+  id: string
+  nome: string
+}
+
+const DND: Sistema = { id: 'dnd5e', nome: 'D&D 5e' }
+
+type ItemDoGrupo = { id: string; nome: string; resumo: string; vida: { pv: number; max: number } | null; sistema: Sistema } & (
   | { tipo: 'dnd'; p: Personagem }
   | { tipo: 'livre'; f: FichaLivre; modelo: Modelo | undefined }
 )
@@ -225,7 +262,7 @@ type ItemDoGrupo = { id: string; nome: string; resumo: string; vida: { pv: numbe
 function itensDoGrupo(lista: Personagem[], livres: FichaLivre[], modelos: Modelo[]): ItemDoGrupo[] {
   const dnd: ItemDoGrupo[] = lista.map((p) => {
     const ficha = calcularFicha(p)
-    return { tipo: 'dnd', id: p.id, nome: p.nome, resumo: resumoPersonagem(p), vida: { pv: p.estado.pvAtual, max: ficha.pvMaximo }, p }
+    return { tipo: 'dnd', id: p.id, nome: p.nome, resumo: resumoPersonagem(p), vida: { pv: p.estado.pvAtual, max: ficha.pvMaximo }, sistema: DND, p }
   })
   const outros: ItemDoGrupo[] = livres.map((f) => {
     const modelo = modelos.find((m) => m.id === f.modeloId)
@@ -233,7 +270,9 @@ function itensDoGrupo(lista: Personagem[], livres: FichaLivre[], modelos: Modelo
       tipo: 'livre',
       id: f.id,
       nome: f.nome,
-      resumo: `Personalizada · ${modelo?.nome ?? 'Modelo excluído'}`,
+      // O nome do modelo já aparece no título do sistema.
+      resumo: 'Ficha personalizada',
+      sistema: { id: f.modeloId, nome: modelo?.nome ?? 'Modelo excluído' },
       vida: modelo ? vidaDaFichaLivre(modelo, f) : null,
       f,
       modelo,
@@ -242,19 +281,28 @@ function itensDoGrupo(lista: Personagem[], livres: FichaLivre[], modelos: Modelo
   return [...dnd, ...outros]
 }
 
-const CHAVE_ESCOLHIDO = 'tomo:lista:escolhido'
+/** Os sistemas que têm fichas: D&D 5e primeiro, depois cada modelo de ficha personalizada em ordem alfabética. */
+function sistemasDoGrupo(itens: ItemDoGrupo[]): Sistema[] {
+  const porId = new Map<string, Sistema>()
+  for (const it of itens) porId.set(it.sistema.id, it.sistema)
+  const outros = [...porId.values()].filter((x) => x.id !== DND.id).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return porId.has(DND.id) ? [DND, ...outros] : outros
+}
 
-function lerEscolhido(): string | null {
+const CHAVE_ESCOLHIDO = 'tomo:lista:escolhido'
+const CHAVE_FILTRO = 'tomo:lista:sistema'
+
+function lerSessao(chave: string): string | null {
   try {
-    return sessionStorage.getItem(CHAVE_ESCOLHIDO)
+    return sessionStorage.getItem(chave) || null
   } catch {
     return null
   }
 }
 
-function guardarEscolhido(id: string) {
+function guardarSessao(chave: string, valor: string) {
   try {
-    sessionStorage.setItem(CHAVE_ESCOLHIDO, id)
+    sessionStorage.setItem(chave, valor)
   } catch {
     /* sem armazenamento: vale só nesta visita */
   }

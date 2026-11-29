@@ -6,7 +6,7 @@ const thorin = { ...guerreiro(5), id: 'thorin', nome: 'Thorin Pedrafunda' }
 const bruna = { ...guerreiro(1), id: 'bruna', nome: 'Bruna da Muralha' }
 bruna.estado = { ...bruna.estado, pvAtual: 3 }
 
-const grupo = (page: Page) => page.getByRole('navigation', { name: 'Seu grupo' })
+const grupo = (page: Page) => page.getByRole('navigation', { name: 'Fichas' })
 const membro = (page: Page, nome: string) => grupo(page).getByRole('button', { name: new RegExp(nome) })
 const resumo = (page: Page) => page.getByRole('article')
 
@@ -38,7 +38,7 @@ test.describe('lista de personagens em grupo', () => {
 
   test('duplicar e excluir continuam no resumo', async ({ page }) => {
     await resumo(page).getByRole('button', { name: 'Duplicar' }).click()
-    await expect(grupo(page).getByRole('button')).toHaveCount(4)
+    await expect(grupo(page).getByRole('listitem')).toHaveCount(4)
     await membro(page, 'Bruna da Muralha').click()
     await resumo(page).getByRole('button', { name: 'Excluir Bruna da Muralha' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click()
@@ -52,12 +52,42 @@ test.describe('lista de personagens em grupo', () => {
     await expect(resumo(page).getByRole('link', { name: 'Abrir ficha' })).toHaveAttribute('href', /livre-1/)
   })
 
+  test('as fichas vêm separadas por sistema, e o filtro mostra um sistema só', async ({ page }) => {
+    await expect(grupo(page).getByRole('heading', { name: 'D&D 5e' })).toBeVisible()
+    await expect(grupo(page).getByRole('heading', { name: 'Modelo básico' })).toBeVisible()
+    const filtro = grupo(page).getByRole('group', { name: 'Sistema' })
+    await expect(filtro.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true')
+
+    await filtro.getByRole('button', { name: 'D&D 5e' }).click()
+    await expect(membro(page, 'Agente Rocha')).toHaveCount(0)
+    await expect(membro(page, 'Thorin Pedrafunda')).toBeVisible()
+    await expect(grupo(page).getByRole('heading')).toHaveCount(0)
+
+    await filtro.getByRole('button', { name: 'Modelo básico' }).click()
+    await expect(membro(page, 'Thorin Pedrafunda')).toHaveCount(0)
+    await expect(membro(page, 'Agente Rocha')).toHaveAttribute('aria-current', 'true')
+    await expect(resumo(page)).toContainText('Ficha personalizada · Modelo básico')
+
+    // O filtro fica lembrado ao voltar à lista.
+    await page.goto('#/dados')
+    await page.goto('#/')
+    await expect(grupo(page).getByRole('group', { name: 'Sistema' }).getByRole('button', { name: 'Modelo básico' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('a escolha fica lembrada ao voltar à lista', async ({ page }) => {
     await membro(page, 'Bruna da Muralha').click()
     await page.goto('#/dados')
     await page.goto('#/')
     await expect(membro(page, 'Bruna da Muralha')).toHaveAttribute('aria-current', 'true')
   })
+})
+
+test('com um sistema só, não há filtro nem títulos', async ({ page }) => {
+  await guardarFichas(page, [thorin, bruna])
+  await page.goto('#/')
+  await expect(membro(page, 'Bruna da Muralha')).toBeVisible()
+  await expect(grupo(page).getByRole('group', { name: 'Sistema' })).toHaveCount(0)
+  await expect(grupo(page).getByRole('heading')).toHaveCount(0)
 })
 
 test('no celular, o resumo fica abaixo da lista', async ({ page }, info) => {

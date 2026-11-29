@@ -3166,6 +3166,52 @@ button.combate__pv-valor:hover {
   text-transform: uppercase;
   color: var(--tinta-suave);
 }
+.elenco__filtro {
+  display: flex;
+  gap: var(--e-4);
+  padding: var(--e-4) 6px var(--e-8);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.elenco__filtro button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: none;
+  color: var(--tinta-2);
+  font: inherit;
+  font-size: var(--t-14);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.elenco__filtro button:hover {
+  background: var(--superficie-2);
+}
+.elenco__filtro button[aria-pressed='true'] {
+  background: var(--superficie-3);
+  border-color: var(--linha-forte);
+  color: var(--tinta);
+}
+.elenco__sistema {
+  display: grid;
+  gap: var(--e-4);
+}
+.elenco__sistema + .elenco__sistema {
+  margin-top: var(--e-12);
+}
+.elenco__titulo {
+  margin: 0;
+  padding: var(--e-8) 10px var(--e-4);
+  font-family: var(--fonte-texto);
+  font-size: var(--t-12);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
 .elenco__lista {
   list-style: none;
   margin: 0;
