@@ -48,40 +48,46 @@ const b = (
   extra: Partial<Bloco> = {},
 ): Bloco => ({ id, titulo, secao, largura: { estreita, larga }, componente, ...extra })
 
-/** Ordem e largura padrão dos blocos (larga = 12 colunas, estreita = 6). */
+/** Coluna da direita (⅓) no computador. */
+const D = { coluna: { larga: 1 } }
+
+/**
+ * Ordem, coluna e largura padrão dos blocos. No computador, cada aba vem em duas colunas (⅔ e ⅓) pensadas para
+ * fechar sem buracos; no celular, uma coluna só. Os blocos pequenos seguidos viram ladrilhos lado a lado.
+ */
 export const BLOCOS: Bloco[] = [
   // Geral: o que se olha o tempo todo na mesa.
-  b('geral', 'pv', 'Pontos de vida', 6, 4, BlocoPV),
-  b('geral', 'ca', 'CA', 2, 2, BlocoCA, { compacto: true }),
-  b('geral', 'iniciativa', 'Iniciativa', 2, 2, BlocoIniciativa, { compacto: true }),
-  b('geral', 'deslocamento', 'Deslocamento', 2, 2, BlocoDeslocamento, { compacto: true }),
-  b('geral', 'proficiencia', 'Proficiência', 2, 2, BlocoProficiencia, { compacto: true }),
-  b('geral', 'dadosDeVida', 'Dados de vida', 2, 2, BlocoDadosDeVida, { compacto: true }),
-  b('geral', 'inspiracao', 'Inspiração', 2, 2, BlocoInspiracao, { compacto: true }),
+  b('geral', 'pv', 'Pontos de vida', 6, 8, BlocoPV),
+  b('geral', 'ca', 'CA', 6, 4, BlocoCA, { compacto: true, ...D }),
+  b('geral', 'iniciativa', 'Iniciativa', 6, 4, BlocoIniciativa, { compacto: true, ...D }),
+  b('geral', 'deslocamento', 'Deslocamento', 6, 4, BlocoDeslocamento, { compacto: true, ...D }),
+  b('geral', 'proficiencia', 'Proficiência', 6, 4, BlocoProficiencia, { compacto: true, ...D }),
+  b('geral', 'dadosDeVida', 'Dados de vida', 6, 4, BlocoDadosDeVida, { compacto: true, ...D }),
+  b('geral', 'inspiracao', 'Inspiração', 6, 4, BlocoInspiracao, { compacto: true, ...D }),
   b('geral', 'atributos', 'Atributos', 6, 8, BlocoAtributos),
-  b('geral', 'resistencias', 'Testes de resistência', 6, 4, BlocoResistencias),
+  b('geral', 'resistencias', 'Testes de resistência', 6, 4, BlocoResistencias, D),
   b('geral', 'condicoes', 'Condições e concentração', 6, 8, BlocoCondicoes),
   // Combate
   b('combate', 'ataques', 'Ataques', 6, 8, BlocoAtaques),
-  b('combate', 'classe', 'Recursos de classe', 6, 4, BlocoClasse),
+  b('combate', 'classe', 'Recursos de classe', 6, 4, BlocoClasse, D),
   // Perícias
   b('pericias', 'pericias', 'Perícias', 6, 6, BlocoPericias),
-  b('pericias', 'proficiencias', 'Proficiências e defesas', 6, 6, BlocoProficiencias),
+  b('pericias', 'proficiencias', 'Proficiências e defesas', 6, 6, BlocoProficiencias, D),
   // Magias (só para quem conjura)
   b('magias', 'conjuracao', 'Magias', 6, 12, BlocoConjuracao, { disponivel: (f) => f.conjuracao !== null || f.magiasDeTalento > 0 }),
   // Habilidades
   b('habilidades', 'habilidades', 'Habilidades e traços', 6, 12, BlocoHabilidades),
   b('habilidades', 'evolucao', 'Evolução', 6, 12, BlocoEvolucao),
   // Inventário
-  b('inventario', 'itens', 'Itens', 6, 6, BlocoItens),
-  b('inventario', 'moedas', 'Moedas', 6, 3, BlocoMoedas),
-  b('inventario', 'carga', 'Carga', 6, 3, BlocoCarga),
+  b('inventario', 'itens', 'Itens', 6, 8, BlocoItens),
+  b('inventario', 'moedas', 'Moedas', 6, 4, BlocoMoedas, D),
+  b('inventario', 'carga', 'Carga', 6, 4, BlocoCarga, D),
   // História
-  b('historia', 'identidade', 'Identidade', 6, 4, BlocoIdentidade),
+  b('historia', 'identidade', 'Identidade', 6, 4, BlocoIdentidade, D),
   b('historia', 'objetivo', 'Objetivo e passado', 6, 8, BlocoObjetivo),
-  b('historia', 'personalidade', 'Personalidade', 6, 6, BlocoPersonalidade),
-  b('historia', 'aparencia', 'Aparência', 6, 6, BlocoAparencia),
-  b('historia', 'anotacoes', 'Anotações', 6, 12, BlocoAnotacoes),
+  b('historia', 'personalidade', 'Personalidade', 6, 8, BlocoPersonalidade),
+  b('historia', 'aparencia', 'Aparência', 6, 4, BlocoAparencia, D),
+  b('historia', 'anotacoes', 'Anotações', 6, 8, BlocoAnotacoes),
 ]
 
 export function blocosDisponiveis(f: FichaCalculada): Bloco[] {

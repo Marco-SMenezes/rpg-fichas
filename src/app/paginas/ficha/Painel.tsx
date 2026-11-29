@@ -1,11 +1,14 @@
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import {
   alternarOculto,
+  colunasDaSecao,
   LARGURAS,
+  MAX_COLUNAS,
   moverPara,
+  moverParaColuna,
   moverParaSecao,
   moverUmPasso,
   mudarLargura,
@@ -18,8 +21,10 @@ import { Icone } from '../../componentes/Icone'
 import { SECOES, type Bloco } from './blocos'
 import type { PropsBloco } from './contexto'
 
-const NOME_LARGURA: Record<number, string> = { 2: '⅙', 3: '¼', 4: '⅓', 6: '½', 8: '⅔', 12: 'Inteira' }
-const NOME_LARGURA_ESTREITA: Record<number, string> = { 2: '⅓', 3: '½', 6: 'Inteira' }
+const NOME_LARGURA: Record<number, string> = { 3: '¼', 4: '⅓', 6: '½', 8: '⅔', 9: '¾', 12: 'Inteira' }
+const NOME_LARGURA_ESTREITA: Record<number, string> = { 3: '½', 6: 'Inteira' }
+/** Soltar além da última coluna cria uma coluna nova (`moverParaColuna` limita ao máximo da tela). */
+const COLUNA_NOVA = 99
 
 interface Props extends PropsBloco {
   blocos: Bloco[]
@@ -44,13 +49,23 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
+  const colunas = colunasDaSecao(layout, secao)
+  const cabeNova = colunas.length < MAX_COLUNAS[tela]
+
+  // Soltar em cima de um bloco: entra na coluna dele, naquela posição. No fim de uma coluna: vai para o fim dela.
   const aoSoltar = ({ active, over }: DragEndEvent) => {
-    if (over && active.id !== over.id) aoMudarLayout(moverPara(layout, String(active.id), String(over.id)))
+    if (!over || active.id === over.id) return
+    const id = String(active.id)
+    const alvo = String(over.id)
+    if (alvo.startsWith('fim:')) aoMudarLayout(moverParaColuna(layout, id, Number(alvo.slice(4)), tela))
+    else if (alvo === 'nova') aoMudarLayout(moverParaColuna(layout, id, COLUNA_NOVA, tela))
+    else aoMudarLayout(moverPara(layout, id, alvo))
   }
 
   const blocoAjustado = ajustando ? porId.get(ajustando) : undefined
   const itemAjustado = layout.find((x) => x.id === ajustando)
   const nomes = tela === 'larga' ? NOME_LARGURA : NOME_LARGURA_ESTREITA
+  const indiceAjustado = itemAjustado ? colunas.findIndex((c) => c.coluna === itemAjustado.coluna) : -1
 
   return (
     <>
@@ -64,32 +79,55 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
           },
         }}
       >
-        <SortableContext items={visiveis.map((x) => x.id)} strategy={rectSortingStrategy}>
-          <div className={`painel painel--${tela} ${editando ? 'painel--editando' : ''}`}>
-            {visiveis.length === 0 && (
-              <p className="painel__vazio">
-                {abaPersonalizada
-                  ? 'Nada escolhido ainda. Toque em "Escolher o que aparece" e abra o olho dos blocos que quer ver aqui.'
-                  : editando
-                    ? 'Aba vazia. Para trazer um bloco, toque no ajuste dele em outra aba e escolha esta.'
-                    : 'Nada nesta aba.'}
-              </p>
-            )}
-            {visiveis.map((item) => {
-              const bloco = porId.get(item.id)
-              return bloco ? (
-                <BlocoNoPainel
-                  key={item.id}
-                  bloco={bloco}
-                  item={item}
-                  editando={editando}
-                  aoAjustar={() => setAjustando(item.id)}
-                  props={propsBloco}
-                />
-              ) : null
-            })}
-          </div>
-        </SortableContext>
+        <div
+          className={`painel painel--colunas painel--${tela} ${editando ? 'painel--editando' : ''}`}
+          style={{
+            gridTemplateColumns: [...colunas.map((c) => `minmax(0, ${c.largura}fr)`), ...(editando && cabeNova ? ['minmax(0, 2fr)'] : [])].join(' '),
+          }}
+        >
+          {visiveis.length === 0 && (
+            <p className="painel__vazio">
+              {abaPersonalizada
+                ? 'Nada escolhido ainda. Toque em "Escolher o que aparece" e abra o olho dos blocos que quer ver aqui.'
+                : editando
+                  ? 'Aba vazia. Para trazer um bloco, toque no ajuste dele em outra aba e escolha esta.'
+                  : 'Nada nesta aba.'}
+            </p>
+          )}
+          {colunas.map((c) => (
+            <div key={c.coluna} className="painel__coluna">
+              <SortableContext items={c.itens.map((x) => x.id)} strategy={rectSortingStrategy}>
+                {emLadrilhos(c.itens, porId).map((grupo) => {
+                  const pecas = grupo.map((item) => (
+                    <BlocoNoPainel
+                      key={item.id}
+                      bloco={porId.get(item.id)!}
+                      item={item}
+                      editando={editando}
+                      aoAjustar={() => setAjustando(item.id)}
+                      props={propsBloco}
+                    />
+                  ))
+                  return grupo.length > 1 || porId.get(grupo[0]!.id)?.compacto ? (
+                    <div key={grupo[0]!.id} className="painel__ladrilhos">
+                      {pecas}
+                    </div>
+                  ) : (
+                    pecas
+                  )
+                })}
+              </SortableContext>
+              {editando && <AreaDeSoltar id={`fim:${c.coluna}`}>Soltar no fim desta coluna</AreaDeSoltar>}
+            </div>
+          ))}
+          {editando && cabeNova && visiveis.length > 0 && (
+            <div className="painel__coluna">
+              <AreaDeSoltar id="nova" nova>
+                Solte um bloco aqui para criar uma coluna
+              </AreaDeSoltar>
+            </div>
+          )}
+        </div>
       </DndContext>
 
       {editando && !abaPersonalizada && ocultos.length > 0 && (
@@ -114,8 +152,8 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
         {blocoAjustado && itemAjustado && (
           <>
             <div className="campo">
-              <span className="rotulo">Largura</span>
-              <div className="segmentos" role="group" aria-label="Largura do bloco">
+              <span className="rotulo">Largura da coluna</span>
+              <div className="segmentos" role="group" aria-label="Largura da coluna">
                 {LARGURAS[tela].map((l) => (
                   <button
                     key={l}
@@ -128,7 +166,44 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
                 ))}
               </div>
               <span className="campo__ajuda">
-                Fração da largura da tela{tela === 'estreita' ? ' no celular' : ''}. A altura acompanha o conteúdo.
+                Vale para todos os blocos desta coluna. As colunas dividem a tela{tela === 'estreita' ? ' do celular' : ''} na proporção das larguras;
+                a altura de cada bloco acompanha o conteúdo.
+              </span>
+            </div>
+            <div className="campo">
+              <span className="rotulo">Coluna</span>
+              <div className="acoes acoes--tres">
+                <button
+                  type="button"
+                  className="botao"
+                  disabled={indiceAjustado <= 0}
+                  onClick={() => aoMudarLayout(moverParaColuna(layout, itemAjustado.id, itemAjustado.coluna - 1, tela))}
+                >
+                  <Icone nome="voltar" />
+                  Esquerda
+                </button>
+                <button
+                  type="button"
+                  className="botao"
+                  disabled={indiceAjustado >= colunas.length - 1}
+                  onClick={() => aoMudarLayout(moverParaColuna(layout, itemAjustado.id, itemAjustado.coluna + 1, tela))}
+                >
+                  Direita
+                  <Icone nome="avancar" />
+                </button>
+                <button
+                  type="button"
+                  className="botao"
+                  disabled={!cabeNova || (colunas[indiceAjustado]?.itens.length ?? 0) <= 1}
+                  onClick={() => aoMudarLayout(moverParaColuna(layout, itemAjustado.id, COLUNA_NOVA, tela))}
+                >
+                  <Icone nome="mais" />
+                  Nova coluna
+                </button>
+              </div>
+              <span className="campo__ajuda">
+                Leva o bloco para o fim da coluna ao lado, ou cria uma coluna à direita (até {MAX_COLUNAS[tela]}
+                {tela === 'estreita' ? ' no celular' : ''}).
               </span>
             </div>
             {!abaPersonalizada && (
@@ -151,15 +226,15 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
               </label>
             )}
             <div className="campo">
-              <span className="rotulo">Posição</span>
+              <span className="rotulo">Posição na coluna</span>
               <div className="acoes acoes--duas">
                 <button type="button" className="botao" onClick={() => aoMudarLayout(moverUmPasso(layout, itemAjustado.id, -1))}>
-                  <Icone nome="voltar" />
-                  Antes
+                  <Icone nome="seta_cima" />
+                  Para cima
                 </button>
                 <button type="button" className="botao" onClick={() => aoMudarLayout(moverUmPasso(layout, itemAjustado.id, 1))}>
-                  Depois
-                  <Icone nome="avancar" />
+                  <Icone nome="baixar" />
+                  Para baixo
                 </button>
               </div>
             </div>
@@ -199,7 +274,6 @@ function BlocoNoPainel({
     disabled: !editando,
   })
   const estilo: CSSProperties = {
-    gridColumn: `span ${item.largura}`,
     transform: CSS.Translate.toString(transform),
     transition,
   }
@@ -239,5 +313,27 @@ function BlocoNoPainel({
         <Conteudo {...props} />
       </div>
     </section>
+  )
+}
+
+/** Agrupa os blocos de uma coluna: os pequenos (compactos) seguidos ficam juntos, para virar ladrilhos lado a lado. */
+function emLadrilhos(itens: ItemLayout[], porId: Map<string, Bloco>): ItemLayout[][] {
+  const grupos: ItemLayout[][] = []
+  for (const item of itens) {
+    const compacto = !!porId.get(item.id)?.compacto
+    const ultimo = grupos.at(-1)
+    if (compacto && ultimo && porId.get(ultimo[0]!.id)?.compacto) ultimo.push(item)
+    else grupos.push([item])
+  }
+  return grupos.filter((g) => g.every((x) => porId.has(x.id)))
+}
+
+/** Lugar para soltar um bloco enquanto se organiza: o fim de uma coluna, ou uma coluna nova. */
+function AreaDeSoltar({ id, nova = false, children }: { id: string; nova?: boolean; children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id })
+  return (
+    <div ref={setNodeRef} className={`painel__soltar${nova ? ' painel__soltar--nova' : ''}${isOver ? ' painel__soltar--sobre' : ''}`}>
+      {children}
+    </div>
   )
 }

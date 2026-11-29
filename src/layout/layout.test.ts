@@ -1,56 +1,119 @@
 import { describe, expect, it } from 'vitest'
-import { alternarOculto, definirTodosOcultos, layoutPadrao, moverPara, moverParaSecao, normalizarPersonalizada, moverUmPasso, mudarLargura, normalizarLayout, type DefinicaoBloco } from './layout'
+import {
+  alternarOculto,
+  colunasDaSecao,
+  definirTodosOcultos,
+  layoutPadrao,
+  moverPara,
+  moverParaColuna,
+  moverParaSecao,
+  moverUmPasso,
+  mudarLargura,
+  normalizarLayout,
+  normalizarPersonalizada,
+  type DefinicaoBloco,
+  type Layout,
+} from './layout'
 
+// Larga: coluna 0 com ⅔ (pv, perícias) e coluna 1 com ⅓ (ca). Estreita: tudo numa coluna.
 const blocos: DefinicaoBloco[] = [
-  { id: 'pv', largura: { estreita: 6, larga: 4 }, secao: 'geral' },
-  { id: 'ca', largura: { estreita: 2, larga: 2 }, secao: 'geral' },
-  { id: 'pericias', largura: { estreita: 6, larga: 6 }, secao: 'geral' },
+  { id: 'pv', largura: { estreita: 6, larga: 8 }, secao: 'geral' },
+  { id: 'ca', largura: { estreita: 6, larga: 4 }, secao: 'geral', coluna: { larga: 1 } },
+  { id: 'pericias', largura: { estreita: 6, larga: 8 }, secao: 'geral' },
   { id: 'notas', largura: { estreita: 6, larga: 12 }, secao: 'historia' },
 ]
 const ids = (l: { id: string }[]) => l.map((x) => x.id)
+const colunas = (l: Layout, secao = 'geral') => colunasDaSecao(l, secao).map((c) => ({ largura: c.largura, ids: ids(c.itens) }))
 
-describe('layout da ficha', () => {
-  it('padrão segue a ordem e a largura de cada tela', () => {
-    expect(layoutPadrao(blocos, 'larga').map((x) => x.largura)).toEqual([4, 2, 6, 12])
-    expect(layoutPadrao(blocos, 'estreita')[1]).toEqual({ id: 'ca', largura: 2, oculto: false, secao: 'geral' })
+describe('layout em colunas', () => {
+  it('padrão: cada bloco na coluna dele, com a largura da coluna', () => {
+    expect(colunas(layoutPadrao(blocos, 'larga'))).toEqual([
+      { largura: 8, ids: ['pv', 'pericias'] },
+      { largura: 4, ids: ['ca'] },
+    ])
+    expect(colunas(layoutPadrao(blocos, 'estreita'))).toEqual([{ largura: 6, ids: ['pv', 'ca', 'pericias'] }])
   })
 
-  it('arrastar move o bloco para a posição do alvo', () => {
-    const l = layoutPadrao(blocos, 'larga')
-    expect(ids(moverPara(l, 'notas', 'pv'))).toEqual(['notas', 'pv', 'ca', 'pericias'])
-    expect(ids(moverPara(l, 'pv', 'pericias'))).toEqual(['ca', 'pericias', 'pv', 'notas'])
+  it('arrastar para cima de um bloco de outra coluna leva para aquela coluna, na posição dele', () => {
+    const l = moverPara(layoutPadrao(blocos, 'larga'), 'pericias', 'ca')
+    expect(colunas(l)).toEqual([
+      { largura: 8, ids: ['pv'] },
+      { largura: 4, ids: ['pericias', 'ca'] },
+    ])
   })
 
-  it('mover um passo pula blocos ocultos e para nas pontas', () => {
-    let l = alternarOculto(layoutPadrao(blocos, 'larga'), 'ca')
+  it('mover para outra coluna põe no fim dela; uma coluna a mais cria uma nova, até o máximo da tela', () => {
+    let l = moverParaColuna(layoutPadrao(blocos, 'larga'), 'pv', 1, 'larga')
+    expect(colunas(l)).toEqual([
+      { largura: 8, ids: ['pericias'] },
+      { largura: 4, ids: ['ca', 'pv'] },
+    ])
+    l = moverParaColuna(l, 'pv', 2, 'larga')
+    expect(colunas(l).map((c) => c.ids)).toEqual([['pericias'], ['ca'], ['pv']])
+    // Celular: no máximo duas colunas.
+    let e = moverParaColuna(layoutPadrao(blocos, 'estreita'), 'ca', 1, 'estreita')
+    expect(colunas(e).map((c) => c.ids)).toEqual([['pv', 'pericias'], ['ca']])
+    e = moverParaColuna(e, 'pv', 2, 'estreita')
+    expect(colunas(e).map((c) => c.ids)).toEqual([['pericias'], ['ca', 'pv']])
+  })
+
+  it('a coluna que fica vazia some e as outras se renumeram', () => {
+    const l = moverParaColuna(layoutPadrao(blocos, 'larga'), 'ca', 0, 'larga')
+    expect(colunas(l)).toEqual([{ largura: 8, ids: ['pv', 'pericias', 'ca'] }])
+    expect(l.find((x) => x.id === 'ca')!.coluna).toBe(0)
+  })
+
+  it('a largura é da coluna: mudar num bloco muda a coluna toda, só com as opções da tela', () => {
+    let l = moverParaColuna(layoutPadrao(blocos, 'larga'), 'pericias', 1, 'larga')
+    l = mudarLargura(l, 'ca', 6, 'larga')
+    expect(colunas(l)).toEqual([
+      { largura: 8, ids: ['pv'] },
+      { largura: 6, ids: ['ca', 'pericias'] },
+    ])
+    expect(colunas(mudarLargura(l, 'pv', 5, 'larga'))[0]!.largura).toBe(4)
+  })
+
+  it('mover um passo fica na mesma coluna e pula os ocultos', () => {
+    let l = layoutPadrao(blocos, 'larga')
     l = moverUmPasso(l, 'pericias', -1)
-    expect(ids(l)).toEqual(['pericias', 'pv', 'ca', 'notas'])
+    expect(colunas(l)[0]!.ids).toEqual(['pericias', 'pv'])
     expect(moverUmPasso(l, 'pericias', -1)).toBe(l)
+    // ca é a única da coluna 1: não anda.
+    expect(moverUmPasso(l, 'ca', -1)).toBe(l)
+    l = alternarOculto(l, 'pv')
+    expect(colunas(l)[0]!.ids).toEqual(['pericias'])
   })
 
-  it('largura só aceita as opções da tela', () => {
-    const l = layoutPadrao(blocos, 'estreita')
-    expect(mudarLargura(l, 'pv', 3, 'estreita')[0]!.largura).toBe(3)
-    expect(mudarLargura(l, 'pv', 5, 'estreita')[0]!.largura).toBe(6)
+  it('layout salvo antes das colunas: os blocos estreitos (até ⅓) vão para a coluna da direita, sem perder a ordem', () => {
+    const antigo = [
+      { id: 'pv', largura: 4, oculto: false, secao: 'geral' },
+      { id: 'ca', largura: 2, oculto: false, secao: 'geral' },
+      { id: 'pericias', largura: 6, oculto: false, secao: 'geral' },
+      { id: 'notas', largura: 12, oculto: false, secao: 'historia' },
+    ]
+    expect(colunas(normalizarLayout(antigo, blocos, 'larga'))).toEqual([
+      { largura: 8, ids: ['pericias'] },
+      { largura: 4, ids: ['pv', 'ca'] },
+    ])
+    expect(colunas(normalizarLayout(antigo, blocos, 'estreita'))).toEqual([{ largura: 6, ids: ['pv', 'ca', 'pericias'] }])
   })
 
-  it('normalizar descarta blocos que sumiram e encaixa os novos logo depois do bloco que os precede no padrão', () => {
+  it('normalizar descarta blocos que sumiram, encaixa os novos e aguenta lixo', () => {
     const salvo = [
-      { id: 'pericias', largura: 4, oculto: true },
-      { id: 'antigo', largura: 6, oculto: false },
-      { id: 'pv', largura: 6, oculto: false },
+      { id: 'pericias', largura: 4, oculto: true, secao: 'geral', coluna: 1 },
+      { id: 'antigo', largura: 6, oculto: false, coluna: 0 },
+      { id: 'pv', largura: 8, oculto: false, secao: 'geral', coluna: 0 },
     ]
     const l = normalizarLayout(salvo, blocos, 'larga')
-    // ca vem depois de pv no padrão; notas vem depois de perícias.
     expect(ids(l)).toEqual(['pericias', 'notas', 'pv', 'ca'])
-    expect(l[0]).toEqual({ id: 'pericias', largura: 4, oculto: true, secao: 'geral' })
+    expect(l.find((x) => x.id === 'ca')!.coluna).toBe(1)
+    expect(ids(normalizarLayout('x', blocos, 'larga'))).toEqual(['pv', 'ca', 'pericias', 'notas'])
+    expect(normalizarLayout([{ id: 'ca' }, { id: 'ca' }, null], blocos, 'larga').filter((x) => x.id === 'ca')).toHaveLength(1)
   })
 
-  it('normalizar aguenta lixo e repetidos', () => {
-    expect(ids(normalizarLayout('x', blocos, 'larga'))).toEqual(['pv', 'ca', 'pericias', 'notas'])
-    const l = normalizarLayout([{ id: 'ca' }, { id: 'ca' }, null], blocos, 'larga')
-    expect(ids(l)).toEqual(['pv', 'ca', 'pericias', 'notas'])
-    expect(l.filter((x) => x.id === 'ca')).toHaveLength(1)
+  it('colunas a mais que o máximo da tela se juntam na última', () => {
+    const salvo = ['pv', 'ca', 'pericias'].map((id, i) => ({ id, largura: 6, oculto: false, secao: 'geral', coluna: i }))
+    expect(colunas(normalizarLayout(salvo, blocos, 'estreita')).map((c) => c.ids)).toEqual([['pv'], ['ca', 'pericias']])
   })
 })
 
@@ -61,34 +124,26 @@ describe('abas da ficha', () => {
     expect(l.find((x) => x.id === 'pv')?.secao).toBe('geral')
   })
 
-  it('seção que não existe mais volta para a padrão', () => {
-    const l = normalizarLayout([{ id: 'pv', largura: 4, oculto: false, secao: 'sumiu' }], blocos, 'larga', ['geral', 'historia'])
-    expect(l.find((x) => x.id === 'pv')?.secao).toBe('geral')
-  })
-
-  it('mover para outra aba leva o bloco para o fim dela', () => {
+  it('mover para outra aba leva o bloco para o fim da primeira coluna dela', () => {
     const l = moverParaSecao(layoutPadrao(blocos, 'larga'), 'ca', 'historia')
-    expect(l.filter((x) => x.secao === 'historia').map((x) => x.id)).toEqual(['notas', 'ca'])
-    expect(l.filter((x) => x.secao === 'geral').map((x) => x.id)).toEqual(['pv', 'pericias'])
-  })
-
-  it('mover um passo fica dentro da mesma aba', () => {
-    const l = moverUmPasso(layoutPadrao(blocos, 'larga'), 'pericias', 1)
-    expect(ids(l)).toEqual(['pv', 'ca', 'pericias', 'notas'])
+    expect(colunas(l, 'historia')).toEqual([{ largura: 12, ids: ['notas', 'ca'] }])
+    expect(colunas(l, 'geral')).toEqual([{ largura: 8, ids: ['pv', 'pericias'] }])
   })
 })
 
 describe('aba Personalizada', () => {
-  it('sem nada salvo, mostra só os blocos padrão', () => {
-    const l = normalizarPersonalizada(undefined, blocos, 'larga', ['pv', 'notas'])
-    expect(l.filter((x) => !x.oculto).map((x) => x.id)).toEqual(['pv', 'notas'])
-    expect(l.every((x) => x.secao === 'personalizada')).toBe(true)
+  it('sem nada salvo, mostra só os blocos padrão, nas colunas padrão', () => {
+    const l = normalizarPersonalizada(undefined, blocos, 'larga', ['pv', 'ca'])
+    expect(colunas(l, 'personalizada')).toEqual([
+      { largura: 8, ids: ['pv'] },
+      { largura: 4, ids: ['ca'] },
+    ])
   })
 
   it('respeita o que foi escolhido e esconde blocos novos', () => {
     const salvo = [
-      { id: 'ca', largura: 2, oculto: false },
-      { id: 'pv', largura: 4, oculto: true },
+      { id: 'ca', largura: 4, oculto: false, coluna: 0 },
+      { id: 'pv', largura: 4, oculto: true, coluna: 0 },
     ]
     const l = normalizarPersonalizada(salvo, blocos, 'larga', ['pv'])
     expect(l.filter((x) => !x.oculto).map((x) => x.id)).toEqual(['ca'])

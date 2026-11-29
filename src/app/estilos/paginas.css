@@ -3748,3 +3748,60 @@ button.combate__pv-valor:hover {
     flex: 1;
   }
 }
+
+/* ---------- Ficha em colunas ---------- */
+/* As colunas da aba (a proporção vem do layout); dentro de cada uma, os blocos um embaixo do outro, sem buracos. */
+.painel--colunas {
+  display: grid;
+  gap: var(--e-12);
+  align-items: start;
+}
+.painel--colunas.painel--estreita {
+  gap: var(--e-8);
+}
+.painel__coluna {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-12);
+  min-width: 0;
+}
+.painel--estreita .painel__coluna {
+  gap: var(--e-8);
+}
+.painel--colunas .painel__vazio {
+  grid-column: 1 / -1;
+}
+/* Blocos pequenos seguidos (CA, iniciativa…) viram ladrilhos lado a lado dentro da coluna. */
+.painel__ladrilhos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--e-12);
+}
+.painel--estreita .painel__ladrilhos {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: var(--e-8);
+}
+/* Organizando: onde soltar um bloco no fim da coluna ou para criar uma coluna nova. */
+.painel__soltar {
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  padding: var(--e-8);
+  border: 1.5px dashed var(--linha-forte);
+  border-radius: var(--raio-g);
+  color: var(--tinta-suave);
+  font-size: var(--t-14);
+  text-align: center;
+}
+.painel__soltar--nova {
+  min-height: 160px;
+}
+.painel__soltar--sobre {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+.acoes--tres {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
