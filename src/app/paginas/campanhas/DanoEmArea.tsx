@@ -91,7 +91,7 @@ export function DialogoDeArea({ aberto, aoFechar, alvos, aplicar, acao }: Props)
             Cancelar
           </button>
           <button type="button" className="botao botao--primario" disabled={!calculos.some((c) => c.n > 0)} onClick={aplicarTudo}>
-            <Icone nome="espada" />
+            <Icone nome="area" />
             Aplicar em {calculos.filter((c) => c.n > 0).length || 'ninguém'}
           </button>
         </>

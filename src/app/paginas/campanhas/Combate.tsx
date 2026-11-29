@@ -239,7 +239,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
               Desfazer
             </button>
             <button type="button" className="botao" disabled={!estado.participantes.length} onClick={() => setAreaAberta(true)}>
-              <Icone nome="espada" />
+              <Icone nome="area" />
               Dano em área
             </button>
             <button type="button" className="botao botao--primario" disabled={!estado.participantes.length} onClick={passarOTurno}>
@@ -878,9 +878,9 @@ function Linha({
       </span>
       <span className="combate__retrato">
         {p.tipo === 'monstro' && (segredo?.monstro?.tipo || tipoDoResumo(p.resumo)) ? (
-          <RetratoDeMonstro foto={p.foto} tipo={segredo?.monstro?.tipo || tipoDoResumo(p.resumo)} nome={p.nome} tamanho={60} />
+          <RetratoDeMonstro foto={p.foto} tipo={segredo?.monstro?.tipo || tipoDoResumo(p.resumo)} nome={p.nome} tamanho={54} />
         ) : (
-          <Retrato src={p.foto ?? undefined} nome={p.nome} tamanho={60} />
+          <Retrato src={p.foto ?? undefined} nome={p.nome} tamanho={54} />
         )}
       </span>
       <span className="combate__texto">
@@ -1103,12 +1103,12 @@ function Iniciativa({
   if (!editavel)
     return (
       <span className="combate__inic numeros" title="Iniciativa">
-        <span className="rotulo">Inic.</span> {valor ?? '—'}
+        <span className="rotulo">Iniciativa</span> {valor ?? '—'}
       </span>
     )
   return (
     <label className="combate__inic numeros">
-      <span className="rotulo">Inic.</span>
+      <span className="rotulo">Iniciativa</span>
       <input
         type="text"
         inputMode="numeric"
