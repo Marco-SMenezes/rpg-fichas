@@ -1817,12 +1817,12 @@ button.valor:hover .valor__pv strong {
 .etiqueta-campanha {
   display: inline-flex;
   align-items: center;
-  padding: 2px var(--e-8);
+  padding: 4px var(--e-12);
   border: 1px solid var(--linha);
   border-radius: 999px;
   background: var(--superficie-2);
   color: var(--tinta-2);
-  font-size: var(--t-12);
+  font-size: var(--t-14);
   font-weight: 700;
 }
 .etiqueta-campanha--mestre {
@@ -3175,6 +3175,16 @@ button.valor:hover .valor__pv strong {
 }
 .combate__vida {
   flex-wrap: nowrap;
+}
+/* No computador a vida fica mais perto do nome; os botões de ação continuam no canto direito. */
+@media (min-width: 720px) {
+  .combate__vida {
+    justify-content: flex-start;
+    padding-inline-start: 5rem;
+  }
+  .combate__vida .combate__acoes {
+    margin-inline-start: auto;
+  }
 }
 /* Largura fixa para "PV 135/135": os botões de menos e mais ficam no mesmo lugar em todas as linhas (e cabem numa linha no celular). */
 .combate__pv-valor,
