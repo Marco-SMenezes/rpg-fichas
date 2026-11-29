@@ -1,24 +1,29 @@
-# Passagem (2026-11-28)
+# Passagem (2026-11-29)
 
 ## Estado
-- Branch de trabalho publicada em `main` e `ccr-2018480f-o7pb8z`; último commit de código: 84fccaf (erro de ação no combate não some).
-- Testes: tipos ok, 442 de regras, 176 no navegador (`/verificar`). Banco: "RLS: tudo certo".
+- Branch `claude/elegant-volta-o9bug4`, publicada em `main` e `ccr-2018480f-o7pb8z`; último commit de código: 534421d (mesa ao lado das anotações).
+- Testes: tipos ok, 453 de regras, 206 no navegador (6 pulados). Banco: migração 0023 (monstro morto) aplicada no Supabase.
 
 ## Entregue
-- Árvore de evolução em trilha, com galho da subclasse.
-- Morte: 3º sucesso estabiliza com 1 PV; caído não ataca; "Trazer de volta" para todos.
-- Meus personagens (Inimigo, Aliado, NPC); NPC nunca entra no combate; aliado com vida visível (migração 0022).
-- Página da campanha reorganizada; combate sem piscar e com vida na hora.
-- Automações: CLAUDE.md, hooks (formatar, guarda-vazamento, orientacao, arquivo-grande), skills, subagentes, CI.
+- Combate: inimigo morto fica apagado com "Morto", o mestre traz de volta, e o turno pula os mortos.
+- Ícones nas abas (Dados com dois dados); casca neutra nos tokens (`src/app/estilos/tokens.css`).
+- Personagens: coluna "Fichas" por sistema com filtro e resumo ao lado; ficha personalizada com forma própria.
+- Ficha de D&D na pele do resumo (cantos cortados, vida em segmentos, selo do nível); "Escolher o que aparece" na cabeça.
+- Organizar em colunas (`src/layout/layout.ts`), arrastar sem sumir nem sobrepor.
+- Campanhas viram estante (livros em pé, "Você mestra" / "Você joga").
+- Página da campanha: combate em faixa inteira; Mesa em lista estreita ao lado das Anotações, com o convite na cabeça; rolagens por último.
 
 ## Pendente
-- Conferir o workflow Verificar no GitHub depois do commit 84fccaf (`.github/workflows/verificar.yml`).
+- Aba Combate da campanha ainda no visual antigo (`src/app/paginas/campanhas/Combate.tsx`, não formatar).
+- "Restaurar padrão" no Organizar para quem tem layout salvo antigo (`src/app/paginas/ficha/Painel.tsx`).
+- Conferir o workflow Verificar no GitHub (`.github/workflows/verificar.yml`).
 
 ## Depende do usuário
-- Testar em dois aparelhos: aliado e inimigo na mesa, "Trazer de volta".
+- Testar em dois aparelhos: monstro morto e "Trazer de volta", a estante e a página nova da campanha.
 - Proteção contra senhas vazadas no Supabase exige plano Pro (fica de fora).
-- Desligar conectores sem uso (Canva, Notion, Drive, Docs) nas configurações do claude.ai.
 
 ## Armadilhas
-- Postgres local cai quando a máquina reinicia: comandos de subida no `CLAUDE.md`.
-- Não formate `Combate.tsx` nem os dados do jogo (`.prettierignore`).
+- Máquina nova: rodar `npm ci` antes do `tsc` (sem isso dá erro de tipos falso).
+- Fotos de conferência: spec temporário `e2e/zz-foto.spec.ts`, apagar antes do commit (o hook de parada reclama). Para dados da mesa, `page.route('**/rpc/mesa_da_campanha*')` depois do `ligarNuvem`.
+- Prévias em HTML: escrever arquivo e usar `goto` (com `setContent` a foto sai em branco).
+- `getByRole('heading', { name: 'Mesa' })` casa com "Anotações da mesa": use `exact: true`.
