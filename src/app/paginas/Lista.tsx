@@ -36,6 +36,17 @@ export function Lista() {
     <>
       <Topo />
       <main id="conteudo" tabIndex={-1} className="pagina lista">
+        <section className="abertura" aria-label="Tomo">
+          <span className="abertura__marca">
+            <Icone nome="d20" tamanho={64} />
+          </span>
+          <div>
+            <p className="abertura__nome" translate="no">
+              Tomo
+            </p>
+            <p className="abertura__frase">Fichas de D&D 5e, campanhas e combate para a sua mesa.</p>
+          </div>
+        </section>
         <div className="lista__cabeca">
           <div>
             <h1>Personagens</h1>
