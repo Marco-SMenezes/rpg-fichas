@@ -1,4 +1,14 @@
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import {
+  closestCenter,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useState, type CSSProperties, type ReactNode } from 'react'
@@ -40,6 +50,7 @@ interface Props extends PropsBloco {
 
 export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, abaPersonalizada = false, ...propsBloco }: Props) {
   const [ajustando, setAjustando] = useState<string | null>(null)
+  const [arrastando, setArrastando] = useState<string | null>(null)
   const porId = new Map(blocos.map((b) => [b.id, b]))
   const daAba = layout.filter((x) => x.secao === secao)
   const visiveis = daAba.filter((x) => !x.oculto)
@@ -72,7 +83,12 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
       <DndContext
         sensors={sensores}
         collisionDetection={closestCenter}
-        onDragEnd={aoSoltar}
+        onDragStart={({ active }) => setArrastando(String(active.id))}
+        onDragEnd={(e) => {
+          setArrastando(null)
+          aoSoltar(e)
+        }}
+        onDragCancel={() => setArrastando(null)}
         accessibility={{
           screenReaderInstructions: {
             draggable: 'Para mover um bloco, aperte espaço, use as setas e aperte espaço de novo para soltar.',
@@ -128,6 +144,15 @@ export function Painel({ blocos, layout, secao, tela, editando, aoMudarLayout, a
             </div>
           )}
         </div>
+        {/* A cópia que segue o ponteiro, por cima de tudo: passa por qualquer coluna sem sumir. */}
+        <DragOverlay>
+          {arrastando ? (
+            <div className="painel__arrastado">
+              <Icone nome="alca" />
+              {porId.get(arrastando)?.titulo}
+            </div>
+          ) : null}
+        </DragOverlay>
       </DndContext>
 
       {editando && !abaPersonalizada && ocultos.length > 0 && (
@@ -269,12 +294,13 @@ function BlocoNoPainel({
   aoAjustar: () => void
   props: PropsBloco
 }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver } = useSortable({
     id: item.id,
     disabled: !editando,
   })
   const estilo: CSSProperties = {
-    transform: CSS.Translate.toString(transform),
+    // O original fica parado (apagado) enquanto a cópia segue o ponteiro.
+    transform: isDragging ? undefined : CSS.Translate.toString(transform),
     transition,
   }
   const Conteudo = bloco.componente
@@ -284,7 +310,7 @@ function BlocoNoPainel({
       ref={setNodeRef}
       style={estilo}
       data-bloco={bloco.id}
-      className={`bloco-ficha ${bloco.compacto ? 'bloco-ficha--compacto' : ''} ${isDragging ? 'bloco-ficha--arrastando' : ''}`}
+      className={`bloco-ficha ${bloco.compacto ? 'bloco-ficha--compacto' : ''} ${isDragging ? 'bloco-ficha--arrastando' : ''} ${isOver && !isDragging ? 'bloco-ficha--alvo' : ''}`}
       aria-labelledby={tituloId}
     >
       <header className="bloco-ficha__cabeca">

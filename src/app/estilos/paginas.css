@@ -1465,12 +1465,29 @@ html.com-trilhas .pagina {
 .painel--editando .bloco-ficha__corpo {
   opacity: 0.55;
 }
+/* Arrastando: o original fica apagado no lugar; quem segue o ponteiro é a cópia (.painel__arrastado). */
 .bloco-ficha--arrastando {
-  position: relative;
-  z-index: 5;
-  border-color: var(--acento) !important;
-  border-style: solid !important;
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.3);
+  opacity: 0.35;
+}
+/* Onde o bloco vai cair: no lugar deste, que desce. */
+.painel--colunas .bloco-ficha--alvo {
+  outline: 2px solid var(--acento);
+  outline-offset: 3px;
+}
+.painel__arrastado {
+  display: flex;
+  align-items: center;
+  gap: var(--e-8);
+  min-height: 56px;
+  padding: var(--e-12) var(--e-16);
+  border: 2px solid var(--acento);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+  color: var(--tinta);
+  font-weight: 700;
+  box-shadow: 0 16px 32px rgb(0 0 0 / 0.35);
+  cursor: grabbing;
+  max-inline-size: 360px;
 }
 
 /* Valores de um número só (CA, iniciativa…) e PV */
@@ -3642,13 +3659,11 @@ button.combate__pv-valor:hover {
   letter-spacing: 0.1em;
 }
 /* Organizando: sem o corte, para a borda tracejada e a sombra do arraste aparecerem. */
-.ficha--dnd .painel--editando .bloco-ficha,
-.ficha--dnd .bloco-ficha--arrastando {
+.ficha--dnd .painel--editando .bloco-ficha {
   clip-path: none;
   border-radius: var(--raio-g);
 }
-.ficha--dnd .painel--editando .bloco-ficha::before,
-.ficha--dnd .bloco-ficha--arrastando::before {
+.ficha--dnd .painel--editando .bloco-ficha::before {
   display: none;
 }
 
