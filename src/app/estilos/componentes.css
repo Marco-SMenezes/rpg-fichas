@@ -546,6 +546,7 @@
 .abas__aba {
   display: inline-flex;
   align-items: center;
+  gap: var(--e-8);
   padding: 0 var(--e-12);
   color: var(--tinta-suave);
   font-weight: 700;
@@ -576,11 +577,14 @@
     margin: 0;
     min-height: var(--toque);
   }
+  /* No celular o ícone fica em cima do nome, como numa barra de abas, para caberem as quatro. */
   .abas__aba {
     flex: 1;
+    flex-direction: column;
     justify-content: center;
-    padding: 0 var(--e-4);
-    font-size: 0.9375rem;
+    gap: 2px;
+    padding: var(--e-4) var(--e-4) 6px;
+    font-size: 0.8125rem;
   }
 }
 

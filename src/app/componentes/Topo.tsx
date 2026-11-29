@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { caminho, useRota, type Rota } from '../rotas'
-import { Icone } from './Icone'
+import { Icone, type NomeIcone } from './Icone'
 import { BotaoConta } from './Conta'
 import { SeletorTema } from './Tema'
 
@@ -33,11 +33,11 @@ export function Topo({ titulo, voltarPara, acoes }: Props) {
   )
 }
 
-const ABAS: { nome: string; href: string; ativa: (r: Rota) => boolean }[] = [
-  { nome: 'Personagens', href: caminho.lista(), ativa: (r) => r.nome === 'lista' },
-  { nome: 'Campanhas', href: caminho.campanhas(), ativa: (r) => r.nome === 'campanhas' || r.nome === 'campanha' },
-  { nome: 'Dados', href: caminho.dados(), ativa: (r) => r.nome === 'dados' },
-  { nome: 'Compêndio', href: caminho.compendio(), ativa: (r) => r.nome === 'compendio' },
+const ABAS: { nome: string; icone: NomeIcone; href: string; ativa: (r: Rota) => boolean }[] = [
+  { nome: 'Personagens', icone: 'pessoa', href: caminho.lista(), ativa: (r) => r.nome === 'lista' },
+  { nome: 'Campanhas', icone: 'mapa', href: caminho.campanhas(), ativa: (r) => r.nome === 'campanhas' || r.nome === 'campanha' },
+  { nome: 'Dados', icone: 'd20', href: caminho.dados(), ativa: (r) => r.nome === 'dados' },
+  { nome: 'Compêndio', icone: 'livro', href: caminho.compendio(), ativa: (r) => r.nome === 'compendio' },
 ]
 
 /** Abas principais do topo (nas páginas de primeiro nível). */
@@ -47,6 +47,7 @@ function Abas() {
     <nav className="abas" aria-label="Seções">
       {ABAS.map((a) => (
         <a key={a.nome} className="abas__aba" href={a.href} aria-current={a.ativa(rota) ? 'page' : undefined}>
+          <Icone nome={a.icone} />
           {a.nome}
         </a>
       ))}

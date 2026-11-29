@@ -94,18 +94,22 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
 
       <nav className="abas-ficha campanha__abas" aria-label="Partes da campanha">
         <a className="abas-ficha__aba" href={caminho.campanha(c.id)} aria-current={abaReal === null ? 'page' : undefined}>
+          <Icone nome="mapa" />
           Campanha
         </a>
         <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'combate')} aria-current={aba === 'combate' ? 'page' : undefined}>
+          <Icone nome="espadas" />
           Combate
         </a>
         {c.souMestre && (
           <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'escudo')} aria-current={abaReal === 'escudo' ? 'page' : undefined}>
+            <Icone nome="escudo" />
             Escudo
           </a>
         )}
         {c.souMestre && (
           <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'trilhas')} aria-current={abaReal === 'trilhas' ? 'page' : undefined}>
+            <Icone nome="musica" />
             Trilhas
           </a>
         )}
