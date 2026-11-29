@@ -158,6 +158,12 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
                   Organizar
                 </button>
               )}
+              {naMinha && !jogando && (
+                <button type="button" className="botao ficha__escolher" onClick={() => setEscolhendo(true)}>
+                  <Icone nome="olho" />
+                  Escolher o que aparece
+                </button>
+              )}
             </div>
           )}
         </header>
@@ -202,15 +208,6 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
             </button>
           ))}
         </nav>
-
-        {naMinha && !somenteLeitura && !jogando && (
-          <div className="aba-personalizada__acoes">
-            <button type="button" className="botao" onClick={() => setEscolhendo(true)}>
-              <Icone nome="olho" />
-              Escolher o que aparece
-            </button>
-          </div>
-        )}
 
         {somenteLeitura ? (
           // fieldset desativado: todos os campos e botões da ficha ficam só para ver.
