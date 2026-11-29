@@ -91,6 +91,15 @@
   color: var(--sangue);
   border-color: color-mix(in srgb, var(--sangue) 45%, var(--linha-forte));
 }
+/* Ação de começar (entrar, criar): contorno na cor de destaque, para não se confundir com o botão principal. */
+.botao--contorno {
+  border-color: color-mix(in oklab, var(--acento) 55%, var(--linha-forte));
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+.botao--contorno:hover {
+  background: color-mix(in oklab, var(--acento) 18%, var(--superficie));
+}
 .botao--fantasma {
   background: transparent;
   border-color: transparent;

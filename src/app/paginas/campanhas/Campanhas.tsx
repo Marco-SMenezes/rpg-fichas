@@ -17,6 +17,7 @@ import { useCarga } from './usarCarga'
 export function Campanhas() {
   const nuvem = useNuvem()
   const [entrando, setEntrando] = useState(false)
+  const [criando, setCriando] = useState(false)
   const liberado = nuvemConfigurada && nuvem.status === 'logado' && nuvem.aprovado !== false
   return (
     <>
@@ -28,10 +29,15 @@ export function Campanhas() {
             <p className="suave">O mestre cria a campanha e passa o código; cada jogador entra e escolhe a ficha.</p>
           </div>
           {liberado && (
+            // Os dois jeitos de começar, juntos e com contorno: o roxo cheio fica para "Abrir campanha", no resumo.
             <div className="acoes">
-              <button type="button" className="botao botao--primario" onClick={() => setEntrando(true)}>
+              <button type="button" className="botao botao--contorno" onClick={() => setEntrando(true)}>
                 <Icone nome="avancar" />
                 Entrar com código
+              </button>
+              <button type="button" className="botao botao--contorno" onClick={() => setCriando(true)}>
+                <Icone nome="mais" />
+                Criar campanha
               </button>
             </div>
           )}
@@ -69,6 +75,9 @@ export function Campanhas() {
       <Dialogo aberto={entrando} titulo="Entrar com código" aoFechar={() => setEntrando(false)}>
         <FormEntrar />
       </Dialogo>
+      <Dialogo aberto={criando} titulo="Criar campanha" aoFechar={() => setCriando(false)}>
+        <FormCriar naJanela />
+      </Dialogo>
     </>
   )
 }
@@ -76,7 +85,6 @@ export function Campanhas() {
 function ListaCampanhas() {
   const { dados, erro, carregando } = useCarga(listarCampanhas, [])
   const [escolhidaId, setEscolhidaId] = useState<string | null>(() => lerSessao(CHAVE_ESCOLHIDA))
-  const [criando, setCriando] = useState(false)
   const resumo = useRef<HTMLDivElement>(null)
   const escolhida = dados?.find((c) => c.id === escolhidaId) ?? dados?.[0]
 
@@ -118,19 +126,12 @@ function ListaCampanhas() {
                 ))}
               </ul>
             </nav>
-            <button type="button" className="botao botao--fantasma grupo-tela__construtor" onClick={() => setCriando(true)}>
-              <Icone nome="mais" />
-              Criar campanha
-            </button>
           </div>
           <div ref={resumo} className="grupo-tela__resumo" tabIndex={-1}>
             <ResumoCampanha key={escolhida.id} c={escolhida} />
           </div>
         </div>
       )}
-      <Dialogo aberto={criando} titulo="Criar campanha" aoFechar={() => setCriando(false)}>
-        <FormCriar naJanela />
-      </Dialogo>
     </>
   )
 }
