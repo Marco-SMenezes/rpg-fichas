@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ligarNuvem, OUTRO, vigiarErros } from './nuvem-simulada'
+import { EU, ligarNuvem, OUTRO, vigiarErros } from './nuvem-simulada'
 
 test.describe('Campanhas', () => {
   test('sem conta, pede para entrar e não mostra o botão de código', async ({ page }) => {
@@ -80,17 +80,34 @@ test.describe('Campanhas', () => {
     await expect(page.getByRole('dialog')).toBeHidden()
   })
 
-  test('a seta da campanha fica na mesma linha do nome', async ({ page }) => {
-    await ligarNuvem(page, { campanhas: [{ nome: 'A Mina Perdida dos Anões de Phandelver, uma campanha longa' }] })
+  test('com campanhas: a lista à esquerda, o resumo da escolhida ao lado, e criar numa janela', async ({ page }) => {
+    await ligarNuvem(page, {
+      campanhas: [
+        { id: 'c1', nome: 'A Mina Perdida', mestre: EU, tema: 'Fantasia', codigo: 'K7M2QX' },
+        { id: 'c2', nome: 'O Caso Alvorada', mestre: OUTRO, sistema: 'personalizada' },
+      ],
+      membros: [{ campanha_id: 'c1', usuario: OUTRO, apelido: 'Ana' }],
+    })
     await page.goto('#/campanhas')
-    const linha = page.locator('.pj').first()
-    const nome = await linha.locator('.pj__link').boundingBox()
-    const seta = await linha.locator(':scope > svg').boundingBox()
-    expect(nome && seta).toBeTruthy()
-    // A seta começa depois do link e dentro da mesma faixa vertical.
-    expect(seta!.x).toBeGreaterThanOrEqual(nome!.x + nome!.width - 1)
-    expect(seta!.y).toBeLessThan(nome!.y + nome!.height)
-    // Sem rolagem para o lado.
+    const lista = page.getByRole('navigation', { name: 'Suas campanhas' })
+    await expect(lista.getByRole('button', { name: /A Mina Perdida/ })).toHaveAttribute('aria-current', 'true')
+    const resumo = page.getByRole('article')
+    await expect(resumo.getByRole('heading', { name: 'A Mina Perdida' })).toBeVisible()
+    await expect(resumo).toContainText('K7M2QX')
+    await expect(resumo).toContainText('Ana')
+    // O resumo não tem a parte de combate.
+    await expect(resumo.getByRole('link', { name: /Combate/ })).toHaveCount(0)
+
+    await lista.getByRole('button', { name: /O Caso Alvorada/ }).click()
+    await expect(resumo.getByRole('heading', { name: 'O Caso Alvorada' })).toBeVisible()
+    await expect(resumo).not.toContainText('K7M2QX')
+    await resumo.getByRole('link', { name: 'Abrir campanha' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'O Caso Alvorada' })).toBeVisible()
+
+    await page.goto('#/campanhas')
+    await expect(page.getByRole('heading', { name: 'Criar campanha' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Criar campanha' }).click()
+    await expect(page.getByRole('dialog', { name: 'Criar campanha' }).getByLabel('Nome', { exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 })

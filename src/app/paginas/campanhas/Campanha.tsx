@@ -31,6 +31,8 @@ import { Combate } from './Combate'
 import { Escudo } from './Escudo'
 import { Trilhas } from './Trilhas'
 import { useCarga } from './usarCarga'
+import { carregarCombate, ouvirCombate } from '../../../nuvem/combate'
+import { ordenarParticipantes } from '../../../combate/regras'
 
 const nomeDaClasse = (id: string | null) => CLASSES.find((c) => c.id === id)?.nome ?? ''
 const nomeDaRaca = (id: string | null) => RACAS.find((r) => r.id === id)?.nome ?? ''
@@ -80,17 +82,41 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
   const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id, c.meuPersonagem])
   // O escudo só existe para o mestre; jogador que abrir o endereço vê a campanha.
   const abaReal = (aba === 'escudo' || aba === 'trilhas') && !c.souMestre ? null : aba
+  const [editando, setEditando] = useState(false)
   return (
     <>
       <header className="campanha__cabeca">
-        {c.imagem && <img className="campanha__imagem" src={c.imagem} alt={`Imagem da campanha ${c.nome}`} />}
-        <p className="rotulo">
-          {nomeDoSistema(c.sistema)}
-          {c.tema && ` · ${c.tema}`} · {c.souMestre ? 'Você é o mestre' : 'Você é jogador'}
-        </p>
-        <h1>{c.nome}</h1>
-        {c.descricao && <p className="campanha__descricao">{c.descricao}</p>}
+        {c.imagem ? (
+          <img className="campanha__imagem" src={c.imagem} alt={`Imagem da campanha ${c.nome}`} />
+        ) : (
+          <span className="campanha__imagem campanha__imagem--vazia" aria-hidden="true">
+            {c.nome.trim()[0]?.toUpperCase()}
+          </span>
+        )}
+        <div className="campanha__titulo">
+          <p className="campanha__etiquetas">
+            <span className={`etiqueta-campanha${c.souMestre ? ' etiqueta-campanha--mestre' : ''}`}>
+              {c.souMestre ? 'Você é o mestre' : 'Você é jogador'}
+            </span>
+            <span className="etiqueta-campanha">{nomeDoSistema(c.sistema)}</span>
+            {c.tema && <span className="etiqueta-campanha">{c.tema}</span>}
+          </p>
+          <h1>{c.nome}</h1>
+          {c.descricao && <p className="campanha__descricao">{c.descricao}</p>}
+        </div>
+        {c.souMestre && (
+          <button type="button" className="botao campanha__editar" onClick={() => setEditando(true)}>
+            <Icone nome="ajustes" />
+            Editar campanha
+          </button>
+        )}
       </header>
+      {c.souMestre && (
+        <Dialogo aberto={editando} titulo="Editar campanha" aoFechar={() => setEditando(false)}>
+          <DadosDaCampanha c={c} aoMudar={aoMudar} />
+          <ZonaDePerigo c={c} />
+        </Dialogo>
+      )}
 
       <nav className="abas-ficha campanha__abas" aria-label="Partes da campanha">
         <a className="abas-ficha__aba" href={caminho.campanha(c.id)} aria-current={abaReal === null ? 'page' : undefined}>
@@ -123,24 +149,60 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
         <Trilhas c={c} />
       ) : (
         <>
-          {c.souMestre && <DadosDaCampanha c={c} aoMudar={aoMudar} />}
           <div className="campanha__grade">
             <div className="campanha__coluna">
               {!c.souMestre && <MinhaFicha c={c} aoMudar={aoMudar} />}
-              <Mesa c={c} membros={mesa.dados ?? []} erro={mesa.erro} aoRemover={() => void mesa.recarregar()} />
+              <CombateAgora c={c} />
+              <Notas c={c} />
             </div>
             <div className="campanha__coluna">
-              <Notas c={c} />
+              <Mesa c={c} membros={mesa.dados ?? []} erro={mesa.erro} aoRemover={() => void mesa.recarregar()} />
               {c.souMestre && <Convite c={c} aoMudar={aoMudar} />}
             </div>
           </div>
 
+          {/* As rolagens ficam por último, embaixo de tudo. */}
           <Rolagens c={c} />
 
-          <ZonaDePerigo c={c} />
+          {!c.souMestre && <ZonaDePerigo c={c} />}
         </>
       )}
     </>
+  )
+}
+
+/** Combate rolando nesta campanha: a rodada, de quem é a vez e a ordem, com o atalho para a aba. Some quando não há combate. */
+function CombateAgora({ c }: { c: MinhaCampanha }) {
+  const { dados, recarregar } = useCarga(() => carregarCombate(c.id), [c.id])
+  useEffect(() => ouvirCombate(c.id, () => void recarregar()), [c.id, recarregar])
+  if (!dados?.combate) return null
+  const ordem = ordenarParticipantes(dados.participantes)
+  const vez = ordem.find((x) => x.id === dados.combate!.vez)
+  return (
+    <section className="bloco campanha__combate" aria-labelledby="t-combate-agora">
+      <div>
+        <p className="rotulo" id="t-combate-agora">
+          Combate em andamento
+        </p>
+        <p className="campanha__combate-estado">
+          Rodada {dados.combate.rodada}
+          {vez && <> · vez de {vez.nome}</>}
+        </p>
+        {ordem.length > 0 && (
+          <p className="campanha__combate-ordem">
+            {ordem.map((x) => (
+              <span key={x.id} className={`etiqueta-campanha${x.id === vez?.id ? ' etiqueta-campanha--mestre' : ''}`}>
+                {x.nome}
+                {x.iniciativa !== null && ` · ${x.iniciativa}`}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
+      <a className="botao botao--primario" href={caminho.campanha(c.id, 'combate')}>
+        Ir para o combate
+      </a>
+    </section>
   )
 }
 

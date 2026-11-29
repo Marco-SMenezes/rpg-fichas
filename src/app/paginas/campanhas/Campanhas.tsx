@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { criarCampanha, entrarNaCampanha, listarCampanhas, type MinhaCampanha } from '../../../nuvem/campanhas'
+import { useRef, useState, type FormEvent } from 'react'
+import { criarCampanha, entrarNaCampanha, listarCampanhas, mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { LADO_DA_IMAGEM } from '../../../imagem/retrato'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { codigoValido, nomeDoSistema, SISTEMAS, type SistemaDaCampanha } from '../../../nuvem/mesa'
@@ -75,6 +75,21 @@ export function Campanhas() {
 
 function ListaCampanhas() {
   const { dados, erro, carregando } = useCarga(listarCampanhas, [])
+  const [escolhidaId, setEscolhidaId] = useState<string | null>(() => lerSessao(CHAVE_ESCOLHIDA))
+  const [criando, setCriando] = useState(false)
+  const resumo = useRef<HTMLDivElement>(null)
+  const escolhida = dados?.find((c) => c.id === escolhidaId) ?? dados?.[0]
+
+  function escolher(id: string) {
+    setEscolhidaId(id)
+    guardarSessao(CHAVE_ESCOLHIDA, id)
+    // No celular o resumo fica abaixo da lista: leva até ele.
+    if (window.matchMedia('(max-width: 720px)').matches) {
+      const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      requestAnimationFrame(() => resumo.current?.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' }))
+    }
+  }
+
   return (
     <>
       {erro && (
@@ -83,45 +98,162 @@ function ListaCampanhas() {
         </p>
       )}
       {carregando && !dados && <p className="suave">Carregando…</p>}
-      {dados && dados.length === 0 && <p className="suave">Você ainda não está em nenhuma campanha.</p>}
-      {dados && dados.length > 0 && (
-        <ul className="lista__itens">
-          {dados.map((c) => (
-            <LinhaCampanha key={c.id} c={c} />
-          ))}
-        </ul>
+      {/* Sem campanhas, criar é o primeiro passo: o formulário fica à vista. */}
+      {dados && dados.length === 0 && (
+        <>
+          <p className="suave">Você ainda não está em nenhuma campanha.</p>
+          <FormCriar />
+        </>
       )}
-      <FormCriar />
+      {dados && dados.length > 0 && escolhida && (
+        <div className="grupo-tela">
+          <div className="grupo-tela__coluna">
+            <nav className="elenco" aria-label="Suas campanhas">
+              <span className="elenco__rotulo" aria-hidden="true">
+                Suas campanhas
+              </span>
+              <ul className="elenco__lista">
+                {dados.map((c) => (
+                  <LinhaCampanha key={c.id} c={c} escolhida={c.id === escolhida.id} aoEscolher={() => escolher(c.id)} />
+                ))}
+              </ul>
+            </nav>
+            <button type="button" className="botao botao--fantasma grupo-tela__construtor" onClick={() => setCriando(true)}>
+              <Icone nome="mais" />
+              Criar campanha
+            </button>
+          </div>
+          <div ref={resumo} className="grupo-tela__resumo" tabIndex={-1}>
+            <ResumoCampanha key={escolhida.id} c={escolhida} />
+          </div>
+        </div>
+      )}
+      <Dialogo aberto={criando} titulo="Criar campanha" aoFechar={() => setCriando(false)}>
+        <FormCriar naJanela />
+      </Dialogo>
     </>
   )
 }
 
-function LinhaCampanha({ c }: { c: MinhaCampanha }) {
+/** O que dizer de mim nesta campanha: mestre, ou a ficha com que jogo. */
+function useMeuPapel(c: MinhaCampanha) {
   const lista = usePersonagens()
   const livres = useFichasLivres()
   const pj = lista.find((p) => p.id === c.meuPersonagem) ?? livres.find((f) => f.id === c.meuPersonagem)
+  return c.souMestre ? 'Mestre' : pj ? `Jogando com ${pj.nome}` : 'Escolha a sua ficha'
+}
+
+function CapaMini({ c }: { c: MinhaCampanha }) {
+  return c.imagem ? (
+    <img className="retrato campanha-mini" src={c.imagem} alt="" />
+  ) : (
+    <span className="retrato retrato--vazio campanha-mini" aria-hidden="true">
+      {c.nome.trim()[0]?.toUpperCase()}
+    </span>
+  )
+}
+
+function LinhaCampanha({ c, escolhida, aoEscolher }: { c: MinhaCampanha; escolhida: boolean; aoEscolher: () => void }) {
+  const papel = useMeuPapel(c)
   return (
-    <li className="pj pj--seta">
-      <a className="pj__link" href={caminho.campanha(c.id)}>
-        {c.imagem ? (
-          <img className="pj__nivel campanha__miniatura" src={c.imagem} alt="" />
-        ) : (
-          <span className="pj__nivel" aria-hidden="true">
-            <Icone nome={c.souMestre ? 'estrela' : 'd20'} />
-          </span>
-        )}
-        <span className="pj__texto">
-          <span className="pj__nome">{c.nome}</span>
-          <span className="pj__resumo">
-            {[nomeDoSistema(c.sistema), c.tema, c.souMestre ? 'Você é o mestre' : pj ? `Jogando com ${pj.nome}` : 'Escolha a sua ficha']
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
+    <li>
+      <button type="button" className="membro" aria-current={escolhida ? 'true' : undefined} onClick={aoEscolher}>
+        <CapaMini c={c} />
+        <span className="membro__texto">
+          <span className="membro__nome">{c.nome}</span>
+          <span className="membro__resumo">{[papel, nomeDoSistema(c.sistema)].join(' · ')}</span>
         </span>
-      </a>
-      <Icone nome="avancar" />
+      </button>
     </li>
   )
+}
+
+/** Resumo da campanha escolhida: capa, nome, etiquetas, descrição, a mesa e (para o mestre) o convite. */
+function ResumoCampanha({ c }: { c: MinhaCampanha }) {
+  const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id])
+  const papel = useMeuPapel(c)
+  const [copiado, setCopiado] = useState(false)
+  return (
+    <article className="resumo-campanha" aria-labelledby="resumo-campanha-nome">
+      {c.imagem && <img className="resumo-campanha__capa" src={c.imagem} alt={`Imagem da campanha ${c.nome}`} />}
+      <div className="resumo-campanha__corpo">
+        <header className="resumo-campanha__cabeca">
+          <div>
+            <h2 id="resumo-campanha-nome">{c.nome}</h2>
+            <p className="campanha__etiquetas">
+              <span className={`etiqueta-campanha${c.souMestre ? ' etiqueta-campanha--mestre' : ''}`}>{c.souMestre ? 'Você é o mestre' : papel}</span>
+              <span className="etiqueta-campanha">{nomeDoSistema(c.sistema)}</span>
+              {c.tema && <span className="etiqueta-campanha">{c.tema}</span>}
+            </p>
+          </div>
+          <a className="botao botao--primario" href={caminho.campanha(c.id)}>
+            Abrir campanha
+          </a>
+        </header>
+        {c.descricao && <p className="campanha__descricao">{c.descricao}</p>}
+        <div className="resumo-campanha__caixas">
+          <section className="resumo-campanha__caixa" aria-labelledby="resumo-mesa">
+            <p className="rotulo" id="resumo-mesa">
+              Mesa{mesa.dados ? ` · ${mesa.dados.length} ${mesa.dados.length === 1 ? 'jogador' : 'jogadores'}` : ''}
+            </p>
+            {mesa.dados && mesa.dados.length === 0 && <p className="suave">Ninguém entrou ainda.</p>}
+            <ul className="resumo-campanha__mesa">
+              {(mesa.dados ?? []).map((m) => (
+                <li key={m.usuario}>
+                  <span className="retrato retrato--vazio" aria-hidden="true">
+                    {(m.apelido || m.personagem_nome || '?').trim()[0]?.toUpperCase()}
+                  </span>
+                  <span>
+                    <strong>{m.apelido || 'Jogador'}</strong>
+                    <span className="suave">{m.personagem_nome ?? 'sem ficha ainda'}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {c.souMestre && (
+            <section className="resumo-campanha__caixa" aria-labelledby="resumo-convite">
+              <p className="rotulo" id="resumo-convite">
+                Convite
+              </p>
+              <span className="resumo-campanha__codigo numeros" translate="no">
+                {c.codigo}
+              </span>
+              <p className="campo__ajuda">Os jogadores entram em Campanhas → Entrar com código.</p>
+              <button
+                type="button"
+                className="botao"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(c.codigo).then(() => setCopiado(true))
+                }}
+              >
+                <Icone nome="copiar" />
+                {copiado ? 'Copiado' : 'Copiar'}
+              </button>
+            </section>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}
+
+const CHAVE_ESCOLHIDA = 'tomo:campanhas:escolhida'
+
+function lerSessao(chave: string): string | null {
+  try {
+    return sessionStorage.getItem(chave) || null
+  } catch {
+    return null
+  }
+}
+
+function guardarSessao(chave: string, valor: string) {
+  try {
+    sessionStorage.setItem(chave, valor)
+  } catch {
+    /* sem armazenamento: vale só nesta visita */
+  }
 }
 
 function FormEntrar() {
@@ -181,7 +313,7 @@ function FormEntrar() {
   )
 }
 
-function FormCriar() {
+function FormCriar({ naJanela = false }: { naJanela?: boolean }) {
   const [nome, setNome] = useState('')
   const [sistema, setSistema] = useState<SistemaDaCampanha>('dnd5e')
   const [tema, setTema] = useState('')
@@ -203,8 +335,8 @@ function FormCriar() {
   }
 
   return (
-    <form className="bloco campanhas__criar" onSubmit={enviar}>
-      <h2>Criar campanha</h2>
+    <form className={`campanhas__criar${naJanela ? '' : ' bloco'}`} onSubmit={enviar}>
+      {!naJanela && <h2>Criar campanha</h2>}
       <CampoRetrato
         valor={imagem}
         aoMudar={setImagem}

@@ -6,25 +6,33 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const IMAGEM = `data:image/png;base64,${PNG.toString('base64')}`
 
 const caixa = async (alvo: ReturnType<Page['locator']>) => (await alvo.boundingBox())!
+/** O formulário de editar fica numa janela, aberta pelo botão "Editar campanha" na cabeça. */
+const abrirEdicao = async (page: Page) => {
+  await page.getByRole('button', { name: 'Editar campanha' }).click()
+  return page.getByRole('dialog', { name: 'Editar campanha' })
+}
 
 test.describe('página da campanha, para o mestre', () => {
-  test('de cima para baixo: imagem, depois nome, tema e descrição, depois a mesa', async ({ page }) => {
+  test('a página abre com a cabeça e a mesa; editar fica numa janela: imagem, depois nome, tema e descrição', async ({ page }) => {
     await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU, tema: 'Fantasia', descricao: 'Uma mina abandonada.' }] })
     await page.goto('#/c/c1')
-    const imagem = await caixa(page.getByText('Imagem da campanha', { exact: true }))
-    const nome = await caixa(page.getByLabel('Nome da campanha'))
-    const tema = await caixa(page.getByLabel('Tema', { exact: true }))
-    const descricao = await caixa(page.getByLabel('Descrição'))
-    const mesa = await caixa(page.getByRole('heading', { name: 'Mesa' }))
+    await expect(page.getByRole('heading', { name: 'Mesa' })).toBeVisible()
+    await expect(page.getByLabel('Nome da campanha')).toHaveCount(0)
+    const janela = await abrirEdicao(page)
+    const imagem = await caixa(janela.getByText('Imagem da campanha', { exact: true }))
+    const nome = await caixa(janela.getByLabel('Nome da campanha'))
+    const tema = await caixa(janela.getByLabel('Tema', { exact: true }))
+    const descricao = await caixa(janela.getByLabel('Descrição'))
     expect(imagem.y).toBeLessThan(nome.y)
     expect(tema.y).toBeGreaterThanOrEqual(nome.y - 1)
     expect(descricao.y).toBeGreaterThan(tema.y)
-    expect(mesa.y).toBeGreaterThan(descricao.y + descricao.height - 1)
+    await expect(janela.getByRole('button', { name: 'Apagar campanha' })).toBeVisible()
   })
 
   test('a imagem é o primeiro campo do formulário, como ao criar personagem e campanha', async ({ page }) => {
     await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1')
+    await abrirEdicao(page)
     const form = page.locator('section.campanha__dados')
     await expect(form).toBeVisible()
     const rotulos = await form.locator('.rotulo').allTextContents()
@@ -35,6 +43,7 @@ test.describe('página da campanha, para o mestre', () => {
   test('escolher a imagem no campo de cima a põe na campanha, e remover a tira', async ({ page }) => {
     const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1')
+    await abrirEdicao(page)
     const form = page.locator('section.campanha__dados')
     await form.locator('input[type="file"]').setInputFiles({ name: 'capa.png', mimeType: 'image/png', buffer: PNG })
     await expect(page.locator('header.campanha__cabeca img.campanha__imagem')).toBeVisible()
@@ -47,6 +56,7 @@ test.describe('página da campanha, para o mestre', () => {
   test('editar o nome no formulário muda o título da campanha', async ({ page }) => {
     const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1')
+    await abrirEdicao(page)
     await page.getByLabel('Nome da campanha').fill('A Mina Reencontrada')
     await page.getByLabel('Tema', { exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'A Mina Reencontrada' })).toBeVisible()
@@ -64,20 +74,35 @@ test.describe('página da campanha, para o mestre', () => {
     await expect(convite.getByLabel('Descrição')).toHaveCount(0)
   })
 
-  test('a mesa de um lado; do outro, as anotações e o convite embaixo delas', async ({ page }, info) => {
+  test('as anotações na coluna larga; a mesa e o convite na estreita; as rolagens por último', async ({ page }, info) => {
     await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1')
     const mesa = await caixa(page.getByRole('heading', { name: 'Mesa' }))
     const anotacoes = await caixa(page.getByRole('heading', { name: 'Anotações' }))
     const convite = await caixa(page.getByRole('heading', { name: 'Convite' }))
-    expect(convite.y).toBeGreaterThan(anotacoes.y)
+    const rolagens = await caixa(page.getByText('Rolagens ao vivo'))
+    expect(convite.y).toBeGreaterThan(mesa.y)
+    expect(rolagens.y).toBeGreaterThan(Math.max(convite.y, anotacoes.y))
     if (info.project.name === 'computador') {
-      expect(mesa.x).toBeLessThan(anotacoes.x)
-      expect(Math.abs(convite.x - anotacoes.x)).toBeLessThan(2)
+      expect(anotacoes.x).toBeLessThan(mesa.x)
+      expect(Math.abs(convite.x - mesa.x)).toBeLessThan(2)
     } else {
-      // No celular tudo empilha: mesa, anotações e depois o convite.
-      expect(anotacoes.y).toBeGreaterThan(mesa.y)
+      // No celular tudo empilha: anotações, mesa, convite e, por fim, as rolagens.
+      expect(mesa.y).toBeGreaterThan(anotacoes.y)
     }
+  })
+
+  test('com combate rolando, a aba Campanha mostra a rodada, a vez e leva ao combate', async ({ page }) => {
+    await ligarNuvem(page, {
+      campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }],
+      combates: [{ vez: 'g', rodada: 3 }],
+      participantes: [{ id: 'g', nome: 'Goblin 1', tipo: 'monstro', usuario: null, pv: null, pv_max: null, ca: null, iniciativa: 12 }],
+    })
+    await page.goto('#/c/c1')
+    const cartao = page.locator('section', { has: page.getByText('Combate em andamento') })
+    await expect(cartao).toContainText('Rodada 3 · vez de Goblin 1')
+    await cartao.getByRole('link', { name: 'Ir para o combate' }).click()
+    await expect(page).toHaveURL(/#\/c\/c1\/combate/)
   })
 })
 
