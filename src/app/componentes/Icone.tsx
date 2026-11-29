@@ -25,7 +25,7 @@ const CAMINHOS = {
   nuvem: 'M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5Z',
   foto: 'M4 7h3l1.5-2h7L17 7h3v12H4zM12 10a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5Z',
   grade: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
-  espada: 'M20 4l-3.5.75L8 13.25l2.75 2.75L19.25 7.5 20 4ZM6.25 11.75l6 6M9.4 14.7 5.9 18.2M4.75 18.25a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z',
+  espada: 'M8.85 9.55l5.6 5.6M11.65 12.35 6.9 17.1',
   area: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
   tocar: 'M8 5.5v13l10.5-6.5Z',
   pausar: 'M8.5 5.5v13M15.5 5.5v13',
@@ -45,6 +45,11 @@ const CAMINHOS = {
 
 export type NomeIcone = keyof typeof CAMINHOS
 
+/** Partes cheias de alguns ícones (a lâmina e o pomo da espada), sem contorno, para o traço fino não virar um bloco. */
+const CHEIOS: Partial<Record<NomeIcone, string>> = {
+  espada: 'M11.44 10.44 17.44 4.44 20.5 3.5 19.56 6.56 13.56 12.56ZM5.6 17.1a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0Z',
+}
+
 export function Icone({ nome, tamanho = 20, preenchido = false }: { nome: NomeIcone; tamanho?: number; preenchido?: boolean }) {
   return (
     <svg
@@ -60,6 +65,7 @@ export function Icone({ nome, tamanho = 20, preenchido = false }: { nome: NomeIc
       focusable="false"
     >
       <path d={CAMINHOS[nome]} />
+      {CHEIOS[nome] && <path d={CHEIOS[nome]} fill="currentColor" stroke="none" />}
     </svg>
   )
 }
