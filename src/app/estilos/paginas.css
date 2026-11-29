@@ -3171,16 +3171,16 @@ button.combate__pv-valor:hover {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 2px;
+  gap: var(--e-4);
 }
 .membro {
   inline-size: 100%;
-  min-height: 56px;
+  min-height: 64px;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   gap: var(--e-12);
   align-items: center;
-  padding: 10px var(--e-12);
+  padding: 14px var(--e-12);
   border: 0;
   border-radius: var(--raio);
   background: none;
