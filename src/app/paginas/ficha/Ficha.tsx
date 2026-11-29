@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
+import { sinal } from '../../../rolagem/rolagem'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
 import { Icone } from '../../componentes/Icone'
 import { CampoRetrato, Retrato } from '../../componentes/CampoRetrato'
@@ -130,12 +131,18 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
           )
         }
       />
-      <main id="conteudo" tabIndex={-1} className={`pagina ficha${jogando ? ' ficha--jogo' : ''}`}>
+      <main id="conteudo" tabIndex={-1} className={`pagina ficha ficha--dnd${jogando ? ' ficha--jogo' : ''}`}>
         <header className="ficha__cabeca">
           <BotaoRetrato p={p} somenteLeitura={somenteLeitura || jogando} aoMudar={(retrato) => atualizar({ ...p, retrato })} />
           <div className="ficha__titulo">
             <p className="rotulo">{resumoPersonagem(p)}</p>
-            <h1>{p.nome}</h1>
+            <div className="ficha__nome">
+              <h1>{p.nome}</h1>
+              <span className="ficha__nivel" title={`Nível ${p.nivel} · proficiência ${sinal(f.proficiencia)}`}>
+                <span className="ficha__nivel-rotulo">Nível</span>
+                <span className="ficha__nivel-numero numeros">{p.nivel}</span>
+              </span>
+            </div>
             {p.conceito && <p className="suave">{p.conceito}</p>}
           </div>
           {somenteLeitura && <p className="etiqueta">Só leitura</p>}

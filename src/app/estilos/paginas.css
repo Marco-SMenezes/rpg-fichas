@@ -3571,3 +3571,179 @@ button.combate__pv-valor:hover {
     flex-basis: 100%;
   }
 }
+
+/* ---------- Ficha de D&D: a pele do resumo (objetos de cantos cortados com guarnição) ---------- */
+/* O nível ao lado do nome, num selo hexagonal: legível de longe sem disputar com o retrato. */
+.ficha__nome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8) var(--e-16);
+}
+.ficha__nivel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-8);
+  padding: 2px var(--e-12) 2px 2px;
+  border: 1px solid color-mix(in oklab, var(--acento) 45%, var(--linha-forte));
+  border-radius: 999px;
+  color: var(--tinta-2);
+}
+.ficha__nivel-numero {
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 38px;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-22);
+  font-weight: 800;
+  line-height: 1;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  order: -1;
+}
+.ficha__nivel-rotulo {
+  font-size: var(--t-12);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ficha--dnd .bloco-ficha {
+  --corte: 12px;
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 18px 20px 20px;
+  clip-path: polygon(var(--corte) 0, calc(100% - var(--corte)) 0, 100% var(--corte), 100% calc(100% - var(--corte)), calc(100% - var(--corte)) 100%, var(--corte) 100%, 0 calc(100% - var(--corte)), 0 var(--corte));
+}
+.ficha--dnd .bloco-ficha::before {
+  --c: calc(var(--corte) - 4px);
+  content: '';
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  background: var(--dnd-guarnicao);
+  opacity: 0.75;
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c), var(--c) 0, var(--c) 2px, 2px calc(var(--c) + 0.8px), 2px calc(100% - var(--c) - 0.8px), var(--c) calc(100% - 2px), calc(100% - var(--c)) calc(100% - 2px), calc(100% - 2px) calc(100% - var(--c) - 0.8px), calc(100% - 2px) calc(var(--c) + 0.8px), calc(100% - var(--c)) 2px, var(--c) 2px);
+}
+.ficha--dnd .bloco-ficha > * {
+  position: relative;
+}
+.ficha--dnd .bloco-ficha--compacto {
+  padding: 16px 16px 18px;
+}
+.ficha--dnd .bloco-ficha__titulo {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+/* Organizando: sem o corte, para a borda tracejada e a sombra do arraste aparecerem. */
+.ficha--dnd .painel--editando .bloco-ficha,
+.ficha--dnd .bloco-ficha--arrastando {
+  clip-path: none;
+  border-radius: var(--raio-g);
+}
+.ficha--dnd .painel--editando .bloco-ficha::before,
+.ficha--dnd .bloco-ficha--arrastando::before {
+  display: none;
+}
+
+/* Valores de um número (CA, iniciativa…) maiores */
+.ficha--dnd .valor__numero {
+  font-size: 2.1rem;
+  font-weight: 800;
+}
+
+/* Vida: botões de cantos cortados e a barra em 20 segmentos */
+.ficha--dnd .pv__botao {
+  border-radius: 3px;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+}
+.ficha--dnd .medidor {
+  height: 9px;
+  border-radius: 0;
+  background: color-mix(in oklab, var(--tinta) 12%, transparent);
+  mask-image: repeating-linear-gradient(90deg, #000 0 calc(5% - 3px), transparent calc(5% - 3px) 5%);
+}
+.ficha--dnd .medidor span {
+  background: var(--acento);
+}
+.ficha--dnd .medidor .medidor--perigo,
+.ficha--dnd .medidor .medidor--cheio {
+  background: var(--sangue);
+}
+
+/* Atributos em brasão */
+.ficha--dnd .atributo {
+  gap: var(--e-4);
+  padding: 14px var(--e-4) 28px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 var(--dnd-luz);
+  clip-path: polygon(0 0, 100% 0, 100% 76%, 50% 100%, 0 76%);
+}
+.ficha--dnd .atributo:hover {
+  background: var(--superficie-3);
+}
+.ficha--dnd .atributo__mod {
+  font-weight: 800;
+}
+
+/* Ataques, recursos e linhas sobre placas */
+.ficha--dnd .ataque {
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 var(--dnd-luz);
+}
+.ficha--dnd .ataque__bonus {
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.ficha--dnd .recurso {
+  padding: var(--e-12) 14px;
+  margin-bottom: var(--e-8);
+  border-bottom: 0;
+  border-radius: 3px;
+  background: var(--superficie-2);
+  box-shadow: inset 0 1px 0 var(--dnd-luz);
+}
+.ficha--dnd .linha {
+  border-bottom: 0;
+  border-radius: 3px;
+  padding: 0 var(--e-12);
+}
+.ficha--dnd .linhas > li:nth-child(odd) > .linha {
+  background: var(--superficie-2);
+}
+.ficha--dnd .linha:hover {
+  background: var(--superficie-3);
+}
+/* Proficiência em losango (a especialização com o anel em volta) */
+.ficha--dnd .marca {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.ficha--dnd .marca--cheia {
+  background: var(--acento);
+  border-color: var(--acento);
+}
+/* Celular: o título usa a largura toda e os botões de modo descem para uma linha própria. */
+@media (max-width: 599px) {
+  .ficha__cabeca {
+    flex-wrap: wrap;
+  }
+  .ficha__cabeca .ficha__titulo {
+    flex: 1 1 calc(100% - 96px);
+  }
+  .ficha__cabeca h1 {
+    font-size: var(--t-28);
+  }
+  .ficha__modos {
+    flex-basis: 100%;
+  }
+  .ficha__modos .botao {
+    flex: 1;
+  }
+}
