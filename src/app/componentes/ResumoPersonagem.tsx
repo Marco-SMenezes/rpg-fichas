@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { vidaDaFichaLivre } from '../../combate/regras'
 import { ATRIBUTOS } from '../../regras/dnd5e/dados/atributos'
 import { calcularFicha } from '../../regras/dnd5e/motor/ficha'
 import type { Personagem } from '../../regras/dnd5e/tipos'
 import { sinal } from '../../rolagem/rolagem'
 import type { FichaLivre, Modelo } from '../../universal/modelo'
+import { camposDoResumo } from '../../universal/resumo'
 import { caminho } from '../rotas'
 import { formatarNumero, resumoPersonagem } from '../util'
 import { Retrato } from './CampoRetrato'
@@ -63,7 +63,7 @@ export function ResumoPersonagem({
   const ficha = calcularFicha(p)
   const maior = Math.max(...ATRIBUTOS.map((a) => ficha.atributos[a.id].valor))
   return (
-    <article className="resumo resumo--dnd" aria-labelledby="resumo-nome">
+    <article className="resumo resumo--objeto resumo--dnd" aria-labelledby="resumo-nome">
       <header className="resumo__cabeca">
         <Retrato src={p.retrato} nome={p.nome} tamanho={72} />
         <div className="resumo__titulo">
@@ -112,56 +112,106 @@ export function ResumoPersonagem({
         })}
       </ul>
 
-      <footer className="resumo__acoes">
-        <a className="botao botao--primario" href={caminho.ficha(p.id)}>
-          Abrir ficha
-        </a>
-        <button type="button" className="botao" onClick={aoDuplicar}>
-          <Icone nome="copiar" />
-          Duplicar
-        </button>
-        <button type="button" className="botao" onClick={aoExportar}>
-          <Icone nome="baixar" />
-          Exportar
-        </button>
-        <button type="button" className="botao botao--icone resumo__excluir" onClick={aoExcluir} aria-label={`Excluir ${p.nome}`} title="Excluir">
-          <Icone nome="lixo" />
-        </button>
-      </footer>
+      <Acoes href={caminho.ficha(p.id)} nome={p.nome} aoDuplicar={aoDuplicar} aoExportar={aoExportar} aoExcluir={aoExcluir} />
     </article>
   )
 }
 
-/** Resumo de uma ficha personalizada (outro sistema): o painel neutro, com a vida se o modelo tiver. */
-export function ResumoFichaLivre({ f, modelo }: { f: FichaLivre; modelo: Modelo | undefined }) {
-  const vida = modelo ? vidaDaFichaLivre(modelo, f) : null
+/** Abrir a ficha, duplicar, exportar e excluir: as mesmas ações em qualquer sistema. */
+function Acoes({
+  href,
+  nome,
+  aoDuplicar,
+  aoExportar,
+  aoExcluir,
+}: {
+  href: string
+  nome: string
+  aoDuplicar: () => void
+  aoExportar: (() => void) | null
+  aoExcluir: () => void
+}) {
   return (
-    <article className="resumo resumo--livre" aria-labelledby="resumo-nome">
+    <footer className="resumo__acoes">
+      <a className="botao botao--primario" href={href}>
+        Abrir ficha
+      </a>
+      <button type="button" className="botao" onClick={aoDuplicar}>
+        <Icone nome="copiar" />
+        Duplicar
+      </button>
+      <button
+        type="button"
+        className="botao"
+        onClick={aoExportar ?? undefined}
+        disabled={!aoExportar}
+        title={aoExportar ? undefined : 'O modelo desta ficha foi excluído'}
+      >
+        <Icone nome="baixar" />
+        Exportar
+      </button>
+      <button type="button" className="botao botao--icone resumo__excluir" onClick={aoExcluir} aria-label={`Excluir ${nome}`} title="Excluir">
+        <Icone nome="lixo" />
+      </button>
+    </footer>
+  )
+}
+
+/**
+ * Resumo de uma ficha personalizada (outro sistema), no painel neutro: o primeiro texto curto, os recursos com
+ * barra e os números e fórmulas da primeira seção do modelo.
+ */
+export function ResumoFichaLivre({
+  f,
+  modelo,
+  aoDuplicar,
+  aoExportar,
+  aoExcluir,
+}: {
+  f: FichaLivre
+  modelo: Modelo | undefined
+  aoDuplicar: () => void
+  aoExportar: (() => void) | null
+  aoExcluir: () => void
+}) {
+  const r = modelo ? camposDoResumo(modelo, f) : null
+  return (
+    <article className="resumo resumo--objeto resumo--livre" aria-labelledby="resumo-nome">
       <header className="resumo__cabeca">
         <Retrato nome={f.nome} tamanho={72} />
         <div className="resumo__titulo">
           <h2 id="resumo-nome" className="resumo__nome">
             {f.nome}
           </h2>
-          <p className="resumo__sub">Ficha personalizada · {modelo?.nome ?? 'Modelo excluído'}</p>
+          <p className="resumo__sub">
+            Ficha personalizada · {modelo?.nome ?? 'Modelo excluído'}
+            {r?.subtitulo && <> · {r.subtitulo}</>}
+          </p>
         </div>
       </header>
-      {vida && (
-        <div className="resumo__vitais">
-          <Placa rotulo="Vida" larga>
-            <span className="resumo__valor numeros">
-              {vida.pv}
-              <small> / {vida.max}</small>
-            </span>
-            <Segmentos atual={vida.pv} maximo={vida.max} />
-          </Placa>
+      {r && r.recursos.length > 0 && (
+        <div className="resumo__recursos">
+          {r.recursos.map((x, i) => (
+            <Placa key={x.rotulo + i} rotulo={x.rotulo}>
+              <span className="resumo__valor numeros">
+                {x.atual}
+                <small> / {x.maximo}</small>
+              </span>
+              <Segmentos atual={x.atual} maximo={x.maximo} />
+            </Placa>
+          ))}
         </div>
       )}
-      <footer className="resumo__acoes">
-        <a className="botao botao--primario" href={caminho.livre(f.id)}>
-          Abrir ficha
-        </a>
-      </footer>
+      {r && r.valores.length > 0 && (
+        <div className="resumo__campos">
+          {r.valores.map((x, i) => (
+            <Placa key={x.rotulo + i} rotulo={x.rotulo}>
+              <span className="resumo__valor numeros">{x.valor}</span>
+            </Placa>
+          ))}
+        </div>
+      )}
+      <Acoes href={caminho.livre(f.id)} nome={f.nome} aoDuplicar={aoDuplicar} aoExportar={aoExportar} aoExcluir={aoExcluir} />
     </article>
   )
 }

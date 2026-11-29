@@ -6,8 +6,8 @@ import type { Personagem } from '../../regras/dnd5e/tipos'
 import { Dialogo } from '../componentes/Dialogo'
 import { Icone } from '../componentes/Icone'
 import { Topo } from '../componentes/Topo'
-import { useFichasLivres, useModelos } from '../../universal/armazenamento'
-import type { FichaLivre, Modelo } from '../../universal/modelo'
+import { exportarModelo, livres, useFichasLivres, useModelos } from '../../universal/armazenamento'
+import { novoId, type FichaLivre, type Modelo } from '../../universal/modelo'
 import { ResumoFichaLivre, ResumoPersonagem } from '../componentes/ResumoPersonagem'
 import { Retrato } from '../componentes/CampoRetrato'
 import { personagens, useNuvem, usePersonagens } from '../estado'
@@ -21,7 +21,7 @@ export function Lista() {
   const conectado = useNuvem().status === 'logado'
   const entrada = useRef<HTMLInputElement>(null)
   const [mensagem, setMensagem] = useState('')
-  const [excluindo, setExcluindo] = useState<Personagem | null>(null)
+  const [excluindo, setExcluindo] = useState<ItemDoGrupo | null>(null)
   const resumo = useRef<HTMLDivElement>(null)
   const itens = useMemo(() => itensDoGrupo(lista, livresDoAparelho, modelosDoAparelho), [lista, livresDoAparelho, modelosDoAparelho])
   const sistemas = useMemo(() => sistemasDoGrupo(itens), [itens])
@@ -203,10 +203,30 @@ export function Lista() {
                     setMensagem(`${copia.nome} criado.`)
                   }}
                   aoExportar={() => baixarArquivo(`${nomeDeArquivo(escolhido.p.nome)}.json`, exportar([escolhido.p]))}
-                  aoExcluir={() => setExcluindo(escolhido.p)}
+                  aoExcluir={() => setExcluindo(escolhido)}
                 />
               ) : escolhido?.tipo === 'livre' ? (
-                <ResumoFichaLivre f={escolhido.f} modelo={escolhido.modelo} />
+                <ResumoFichaLivre
+                  f={escolhido.f}
+                  modelo={escolhido.modelo}
+                  aoDuplicar={() => {
+                    const agora = new Date().toISOString()
+                    const copia = livres.salvarFicha({
+                      ...structuredClone(escolhido.f),
+                      id: novoId('livre'),
+                      nome: `${escolhido.f.nome} (cópia)`,
+                      criadoEm: agora,
+                      atualizadoEm: agora,
+                    })
+                    setMensagem(`${copia.nome} criado.`)
+                  }}
+                  aoExportar={
+                    escolhido.modelo
+                      ? () => baixarArquivo(`${nomeDeArquivo(escolhido.f.nome)}.json`, exportarModelo(escolhido.modelo!, [escolhido.f]))
+                      : null
+                  }
+                  aoExcluir={() => setExcluindo(escolhido)}
+                />
               ) : null}
             </div>
           </div>
@@ -215,7 +235,7 @@ export function Lista() {
 
       <Dialogo
         aberto={!!excluindo}
-        titulo="Excluir personagem"
+        titulo={excluindo?.tipo === 'livre' ? 'Excluir ficha' : 'Excluir personagem'}
         aoFechar={() => setExcluindo(null)}
         rodape={
           <>
@@ -227,7 +247,8 @@ export function Lista() {
               className="botao botao--perigo"
               onClick={() => {
                 if (!excluindo) return
-                personagens.excluir(excluindo.id)
+                if (excluindo.tipo === 'dnd') personagens.excluir(excluindo.id)
+                else livres.excluirFicha(excluindo.id)
                 setMensagem(`${excluindo.nome} excluído.`)
                 setExcluindo(null)
               }}

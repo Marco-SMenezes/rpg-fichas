@@ -3323,12 +3323,17 @@ button.combate__pv-valor:hover {
   --r-tinta: var(--dnd-tinta);
   --r-suave: var(--dnd-suave);
   --r-luz: var(--dnd-luz);
+}
+/* Forma de objeto, em qualquer sistema: cantos cortados e a guarnição na cor de destaque. */
+.resumo--objeto {
+  --r-guarnicao: var(--dnd-guarnicao);
+  --r-luz: var(--dnd-luz);
   border: 0;
   border-radius: 0;
   clip-path: polygon(var(--corte) 0, calc(100% - var(--corte)) 0, 100% var(--corte), 100% calc(100% - var(--corte)), calc(100% - var(--corte)) 100%, var(--corte) 100%, 0 calc(100% - var(--corte)), 0 var(--corte));
 }
 /* Guarnição: um filete fino que acompanha os cantos cortados. */
-.resumo--dnd::before {
+.resumo--objeto::before {
   --c: calc(var(--corte) - 4px);
   content: '';
   position: absolute;
@@ -3352,7 +3357,7 @@ button.combate__pv-valor:hover {
   border: 0;
   box-shadow: 0 0 0 2px var(--r-fundo), 0 0 0 3px var(--r-guarnicao);
 }
-.resumo--dnd .retrato--vazio {
+.resumo--objeto .retrato--vazio {
   background: var(--r-placa);
   color: var(--r-suave);
 }
@@ -3424,6 +3429,17 @@ button.combate__pv-valor:hover {
 .resumo__segmentos--baixo i.cheio {
   background: var(--dnd-perigo);
 }
+/* Ficha personalizada: recursos com barra e os números e fórmulas da primeira seção. */
+.resumo__recursos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--e-8);
+}
+.resumo__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--e-8);
+}
 .resumo__atributos {
   list-style: none;
   margin: 0;
@@ -3469,18 +3485,18 @@ button.combate__pv-valor:hover {
   gap: var(--e-8);
   align-items: center;
 }
-.resumo--dnd .resumo__acoes .botao:not(.botao--primario) {
+.resumo--objeto .resumo__acoes .botao:not(.botao--primario) {
   background: var(--dnd-placa);
   border-color: var(--linha-forte);
   color: var(--r-tinta);
 }
-.resumo--dnd .resumo__acoes .botao:not(.botao--primario):hover {
+.resumo--objeto .resumo__acoes .botao:not(.botao--primario):hover {
   background: var(--dnd-placa-2);
 }
 .resumo__excluir {
   margin-left: auto;
 }
-.resumo--dnd .resumo__excluir {
+.resumo--objeto .resumo__excluir {
   color: var(--dnd-perigo);
 }
 
@@ -3511,6 +3527,9 @@ button.combate__pv-valor:hover {
   }
   .resumo__atributos {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .resumo__campos {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
   }
   .resumo__rotulo-longo {
     display: none;

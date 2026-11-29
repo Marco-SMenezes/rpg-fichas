@@ -74,6 +74,27 @@ test.describe('lista de personagens em grupo', () => {
     await expect(grupo(page).getByRole('group', { name: 'Sistema' }).getByRole('button', { name: 'Modelo básico' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('a ficha personalizada mostra seus campos e tem duplicar, exportar e excluir', async ({ page }) => {
+    await membro(page, 'Agente Rocha').click()
+    for (const rotulo of ['Vida', 'Esforço', 'Nível', 'Defesa', 'Força']) await expect(resumo(page).getByText(rotulo, { exact: true })).toBeVisible()
+
+    const baixando = page.waitForEvent('download')
+    await resumo(page).getByRole('button', { name: 'Exportar' }).click()
+    expect((await baixando).suggestedFilename()).toMatch(/\.json$/)
+
+    await resumo(page).getByRole('button', { name: 'Duplicar' }).click()
+    await expect(membro(page, 'Agente Rocha \\(cópia\\)')).toBeVisible()
+
+    await membro(page, 'Agente Rocha \\(cópia\\)').click()
+    await resumo(page).getByRole('button', { name: 'Excluir Agente Rocha (cópia)' }).click()
+    await expect(page.getByRole('dialog', { name: 'Excluir ficha' })).toBeVisible()
+    await page.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click()
+    await expect(membro(page, 'Agente Rocha \\(cópia\\)')).toHaveCount(0)
+    await expect(membro(page, 'Agente Rocha')).toHaveCount(1)
+    const salvas = await page.evaluate(() => JSON.parse(localStorage.getItem('tomo:fichaslivres:v1') ?? '[]'))
+    expect(salvas).toHaveLength(1)
+  })
+
   test('a escolha fica lembrada ao voltar à lista', async ({ page }) => {
     await membro(page, 'Bruna da Muralha').click()
     await page.goto('#/dados')
