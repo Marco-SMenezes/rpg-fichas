@@ -26,17 +26,20 @@ export function RetratoDeMonstro({
   tipo,
   nome,
   tamanho = 48,
+  proporcao = 0.62,
 }: {
   foto?: string | null | undefined
   tipo: string | null | undefined
   nome: string
   tamanho?: number
+  /** Quanto do quadrado o ícone do tipo ocupa (sem foto). */
+  proporcao?: number
 }) {
   const estilo = { inlineSize: tamanho, blockSize: tamanho }
   if (foto) return <img className="retrato" src={foto} alt={`Imagem de ${nome}`} style={estilo} />
   return (
     <span className="retrato retrato--vazio retrato--monstro" style={estilo} title={tipo ?? undefined} aria-hidden="true">
-      <IconeDeMonstro tipo={tipo} tamanho={Math.round(tamanho * 0.62)} />
+      <IconeDeMonstro tipo={tipo} tamanho={Math.round(tamanho * proporcao)} />
     </span>
   )
 }

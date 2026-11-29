@@ -878,7 +878,7 @@ function Linha({
       </span>
       <span className="combate__retrato">
         {p.tipo === 'monstro' && (segredo?.monstro?.tipo || tipoDoResumo(p.resumo)) ? (
-          <RetratoDeMonstro foto={p.foto} tipo={segredo?.monstro?.tipo || tipoDoResumo(p.resumo)} nome={p.nome} tamanho={54} />
+          <RetratoDeMonstro foto={p.foto} tipo={segredo?.monstro?.tipo || tipoDoResumo(p.resumo)} nome={p.nome} tamanho={54} proporcao={0.78} />
         ) : (
           <Retrato src={p.foto ?? undefined} nome={p.nome} tamanho={54} />
         )}
@@ -930,7 +930,7 @@ function Linha({
                 aria-label={`Tirar 1 PV de ${p.nome}`}
                 disabled={vida.pv + vida.pv_temp === 0}
               >
-                <Icone nome="menos" />
+                <Icone nome="menos" tamanho={26} />
               </button>
               <ValorDeVida
                 vida={vida}
@@ -939,7 +939,7 @@ function Linha({
                 aoDefinir={(total) => mexer(total - (vida.pv + vida.pv_temp))}
               />
               <button type="button" className="pv__botao" onClick={() => mexer(1)} aria-label={`Dar 1 PV a ${p.nome}`}>
-                <Icone nome="mais" />
+                <Icone nome="mais" tamanho={26} />
               </button>
             </span>
           ) : (
@@ -971,7 +971,7 @@ function Linha({
                 aria-label={`Atacar com ${p.nome}`}
                 title={semAtaque ?? 'Atacar'}
               >
-                <Icone nome="espada" />
+                <Icone nome="espada" tamanho={26} />
               </button>
             )}
             {podeCondicao && (
@@ -982,7 +982,7 @@ function Linha({
                 aria-label={`Condições de ${p.nome}`}
                 title="Condições"
               >
-                <Icone nome="ajustes" />
+                <Icone nome="ajustes" tamanho={26} />
               </button>
             )}
             {c.souMestre && (
@@ -993,7 +993,7 @@ function Linha({
                 aria-label={`Tirar ${p.nome} do combate`}
                 title="Tirar do combate"
               >
-                <Icone nome="fechar" />
+                <Icone nome="fechar" tamanho={26} />
               </button>
             )}
           </span>
