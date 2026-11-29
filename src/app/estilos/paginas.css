@@ -2054,33 +2054,34 @@ button.valor:hover .valor__pv strong {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: var(--e-12);
 }
+/* Lista compacta, um jogador por linha. */
 .mesa__membro {
   display: flex;
   align-items: center;
   gap: var(--e-12);
-  min-height: 64px;
-  padding: var(--e-12);
-  border: 1px solid var(--linha);
-  border-radius: var(--raio);
-  background: var(--fundo);
+  min-height: 48px;
+  padding: var(--e-4, 4px) 0;
+  border-top: 1px solid var(--linha);
+}
+.mesa__membro:first-child {
+  border-top: 0;
 }
 .mesa__inicial {
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: 32px;
+  block-size: 32px;
   flex: none;
   display: grid;
   place-items: center;
   border-radius: var(--raio);
   font-family: var(--fonte-titulo);
+  font-size: var(--t-14);
   font-weight: 700;
   color: var(--acento-forte);
   background: var(--acento-fundo);
 }
 .mesa__texto .suave {
-  font-size: var(--t-14, 0.875rem);
+  font-size: var(--t-14);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2092,8 +2093,10 @@ button.valor:hover .valor__pv strong {
 .mesa__texto {
   flex: 1;
   min-width: 0;
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--e-8);
 }
 
 /* Escolhas que faltam numa ficha antiga */
