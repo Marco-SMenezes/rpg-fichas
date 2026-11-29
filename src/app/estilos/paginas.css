@@ -1866,7 +1866,7 @@ button.valor:hover .valor__pv strong {
 }
 @media (min-width: 900px) {
   .campanha__dupla {
-    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
     align-items: stretch;
   }
 }
