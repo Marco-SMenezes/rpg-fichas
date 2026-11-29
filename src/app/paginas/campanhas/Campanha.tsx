@@ -149,16 +149,12 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
         <Trilhas c={c} />
       ) : (
         <>
-          <div className="campanha__grade">
-            <div className="campanha__coluna">
-              {!c.souMestre && <MinhaFicha c={c} aoMudar={aoMudar} />}
-              <CombateAgora c={c} />
-              <Notas c={c} />
-            </div>
-            <div className="campanha__coluna">
-              <Mesa c={c} membros={mesa.dados ?? []} erro={mesa.erro} aoRemover={() => void mesa.recarregar()} />
-              {c.souMestre && <Convite c={c} aoMudar={aoMudar} />}
-            </div>
+          {/* Faixas inteiras, uma embaixo da outra: sem colunas, não sobram buracos. A mesa vem primeiro. */}
+          <div className="campanha__faixas">
+            {!c.souMestre && <MinhaFicha c={c} aoMudar={aoMudar} />}
+            <Mesa c={c} membros={mesa.dados ?? []} erro={mesa.erro} aoRemover={() => void mesa.recarregar()} aoMudar={aoMudar} />
+            <CombateAgora c={c} />
+            <Notas c={c} />
           </div>
 
           {/* As rolagens ficam por último, embaixo de tudo. */}
@@ -206,16 +202,18 @@ function CombateAgora({ c }: { c: MinhaCampanha }) {
   )
 }
 
+/** O código de convite, no canto da faixa da mesa (só o mestre vê). */
 function Convite({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void }) {
   const [copiado, setCopiado] = useState(false)
   return (
-    <section className="bloco">
-      <h2>Convite</h2>
-      <p className="suave">Passe este código para os jogadores. Eles entram em Campanhas → Entrar com código.</p>
-      <div className="campanha__codigo">
-        <span className="numeros" translate="no">
-          {c.codigo}
-        </span>
+    <div className="convite" role="group" aria-labelledby="t-convite">
+      <span className="rotulo" id="t-convite">
+        Convite
+      </span>
+      <span className="convite__codigo numeros" translate="no">
+        {c.codigo}
+      </span>
+      <span className="convite__botoes">
         <button
           type="button"
           className="botao"
@@ -226,14 +224,16 @@ function Convite({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha)
           <Icone nome="copiar" />
           {copiado ? 'Copiado' : 'Copiar'}
         </button>
-      </div>
-      <div className="acoes">
-        <button type="button" className="botao botao--fantasma" onClick={() => void trocarCodigo(c.id).then((codigo) => aoMudar({ ...c, codigo }))}>
+        <button
+          type="button"
+          className="botao botao--fantasma"
+          title="Um código novo impede novas entradas pelo antigo; quem já entrou continua."
+          onClick={() => void trocarCodigo(c.id).then((codigo) => aoMudar({ ...c, codigo }))}
+        >
           Gerar outro código
         </button>
-      </div>
-      <p className="campo__ajuda">Um código novo impede novas entradas pelo antigo; quem já entrou continua.</p>
-    </section>
+      </span>
+    </div>
   )
 }
 
@@ -392,44 +392,73 @@ function MinhaFicha({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampan
   )
 }
 
-function Mesa({ c, membros, erro, aoRemover }: { c: MinhaCampanha; membros: MembroDaMesa[]; erro: string; aoRemover: () => void }) {
+function Mesa({
+  c,
+  membros,
+  erro,
+  aoRemover,
+  aoMudar,
+}: {
+  c: MinhaCampanha
+  membros: MembroDaMesa[]
+  erro: string
+  aoRemover: () => void
+  aoMudar: (c: MinhaCampanha) => void
+}) {
   const [removendo, setRemovendo] = useState<MembroDaMesa | null>(null)
   return (
-    <section className="bloco">
-      <h2>Mesa</h2>
+    <section className="bloco mesa-faixa" aria-labelledby="t-mesa">
+      <div className="mesa-faixa__cabeca">
+        <h2 id="t-mesa">Mesa</h2>
+        {c.souMestre && <Convite c={c} aoMudar={aoMudar} />}
+      </div>
       {erro && <p className="aviso">{erro}</p>}
-      {membros.length === 0 && !erro && <p className="suave">Ninguém entrou ainda.</p>}
+      {membros.length === 0 && !erro && (
+        <p className="suave">{c.souMestre ? 'Ninguém entrou ainda. Passe o código para os jogadores.' : 'Ninguém entrou ainda.'}</p>
+      )}
       <ul className="mesa">
         {membros.map((m) => (
           <li key={m.usuario} className="mesa__membro">
+            <span className="mesa__inicial" aria-hidden="true">
+              {(m.apelido || m.personagem_nome || '?').trim()[0]?.toUpperCase()}
+            </span>
             <span className="mesa__texto">
-              <strong>{m.personagem_nome ?? 'Sem ficha'}</strong>
+              <strong>{m.apelido || 'Jogador'}</strong>
               <span className="suave">
-                {[
-                  m.apelido,
-                  m.sistema === 'livre'
-                    ? m.modelo_nome && `Personalizada · ${m.modelo_nome}`
-                    : m.classe && `${nomeDaRaca(m.raca)} · ${nomeDaClasse(m.classe)} ${m.nivel ?? ''}`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || 'Jogador'}
+                {m.personagem_nome
+                  ? [
+                      m.personagem_nome,
+                      m.sistema === 'livre'
+                        ? m.modelo_nome && `Personalizada · ${m.modelo_nome}`
+                        : [nomeDaRaca(m.raca), m.classe && `${nomeDaClasse(m.classe)} ${m.nivel ?? ''}`.trim()].filter(Boolean).join(' '),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'sem ficha ainda'}
               </span>
             </span>
-            {c.souMestre && m.personagem_id && (
-              <a className="botao" href={caminho.fichaMesa(c.id, m.personagem_id)}>
-                <Icone nome="olho" />
-                Ver ficha
-              </a>
-            )}
             {c.souMestre && (
-              <button
-                type="button"
-                className="botao botao--fantasma botao--icone"
-                onClick={() => setRemovendo(m)}
-                aria-label={`Remover ${m.apelido || m.personagem_nome || 'jogador'}`}
-              >
-                <Icone nome="fechar" />
-              </button>
+              <span className="mesa__acoes">
+                {m.personagem_id && (
+                  <a
+                    className="botao botao--fantasma botao--icone"
+                    href={caminho.fichaMesa(c.id, m.personagem_id)}
+                    aria-label={`Ver a ficha de ${m.apelido || m.personagem_nome}`}
+                    title="Ver ficha"
+                  >
+                    <Icone nome="olho" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="botao botao--fantasma botao--icone"
+                  onClick={() => setRemovendo(m)}
+                  aria-label={`Remover ${m.apelido || m.personagem_nome || 'jogador'}`}
+                  title="Remover da mesa"
+                >
+                  <Icone nome="fechar" />
+                </button>
+              </span>
             )}
           </li>
         ))}

@@ -63,33 +63,29 @@ test.describe('página da campanha, para o mestre', () => {
     expect(nuvem.tabela('campanhas')[0]!.nome).toBe('A Mina Reencontrada')
   })
 
-  test('o convite só tem o código; nome, tema e descrição saíram dele', async ({ page }) => {
+  test('o convite fica na cabeça da mesa e só tem o código', async ({ page }) => {
     await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1')
-    const convite = page.locator('section.bloco', { has: page.getByRole('heading', { name: 'Convite' }) })
+    const mesa = page.locator('section.bloco', { has: page.getByRole('heading', { name: 'Mesa', exact: true }) })
+    const convite = mesa.getByRole('group', { name: 'Convite' })
     await expect(convite).toContainText('K7M2QX')
     await expect(convite.getByRole('button', { name: 'Copiar' })).toBeVisible()
     await expect(convite.getByRole('button', { name: 'Gerar outro código' })).toBeVisible()
-    await expect(convite.getByLabel('Nome da campanha')).toHaveCount(0)
-    await expect(convite.getByLabel('Descrição')).toHaveCount(0)
+    await expect(page.getByLabel('Nome da campanha')).toHaveCount(0)
   })
 
-  test('as anotações na coluna larga; a mesa e o convite na estreita; as rolagens por último', async ({ page }, info) => {
+  test('faixas inteiras: a mesa no alto, as anotações embaixo e as rolagens por último', async ({ page }) => {
     await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1')
-    const mesa = await caixa(page.getByRole('heading', { name: 'Mesa' }))
-    const anotacoes = await caixa(page.getByRole('heading', { name: 'Anotações' }))
-    const convite = await caixa(page.getByRole('heading', { name: 'Convite' }))
+    const faixa = (nome: string) => caixa(page.locator('section.bloco', { has: page.getByRole('heading', { name: nome, exact: true }) }).first())
+    const mesa = await faixa('Mesa')
+    const anotacoes = await faixa('Anotações')
     const rolagens = await caixa(page.getByText('Rolagens ao vivo'))
-    expect(convite.y).toBeGreaterThan(mesa.y)
-    expect(rolagens.y).toBeGreaterThan(Math.max(convite.y, anotacoes.y))
-    if (info.project.name === 'computador') {
-      expect(anotacoes.x).toBeLessThan(mesa.x)
-      expect(Math.abs(convite.x - mesa.x)).toBeLessThan(2)
-    } else {
-      // No celular tudo empilha: anotações, mesa, convite e, por fim, as rolagens.
-      expect(mesa.y).toBeGreaterThan(anotacoes.y)
-    }
+    expect(anotacoes.y).toBeGreaterThan(mesa.y)
+    expect(rolagens.y).toBeGreaterThan(anotacoes.y)
+    // Mesma largura: uma faixa embaixo da outra, sem coluna ao lado.
+    expect(Math.abs(mesa.x - anotacoes.x)).toBeLessThan(2)
+    expect(Math.abs(mesa.width - anotacoes.width)).toBeLessThan(2)
   })
 
   test('com combate rolando, a aba Campanha mostra a rodada, a vez e leva ao combate', async ({ page }) => {
@@ -112,7 +108,7 @@ test.describe('página da campanha, para quem não é o mestre', () => {
     await page.goto('#/c/c1')
     await expect(page.locator('header.campanha__cabeca img.campanha__imagem')).toBeVisible()
     await expect(page.locator('section.campanha__dados')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Convite' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Convite' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Sua ficha nesta campanha' })).toBeVisible()
     await expect(page.locator('header.campanha__cabeca').getByRole('button')).toHaveCount(0)
   })

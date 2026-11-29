@@ -1852,23 +1852,13 @@ button.valor:hover .valor__pv strong {
   padding: 0;
   object-fit: cover;
 }
-.campanha__grade {
+/* Faixas inteiras, uma embaixo da outra: nada fica com buraco ao lado. */
+.campanha__faixas {
   display: grid;
   gap: var(--e-16);
-}
-@media (min-width: 900px) {
-  .campanha__grade {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    align-items: start;
-  }
-}
-.campanha__coluna {
-  display: grid;
-  gap: var(--e-16);
-  min-width: 0;
 }
 /* Na aba Campanha, cada parte é um cartão neutro (a campanha não é de um sistema só). */
-.campanha__grade .bloco,
+.campanha__faixas > .bloco,
 .campanha > .rolagens-vivo,
 .campanha > .campanha__perigo {
   padding: var(--e-16) var(--e-20, 20px) var(--e-20, 20px);
@@ -2011,15 +2001,43 @@ button.valor:hover .valor__pv strong {
     gap: var(--e-16) var(--e-12);
   }
 }
-.campanha__codigo {
+/* A mesa: título e convite numa linha, jogadores em cartões lado a lado. */
+.mesa-faixa__cabeca {
   display: flex;
-  align-items: center;
-  gap: var(--e-16);
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-12);
+  margin-bottom: var(--e-12);
 }
-.campanha__codigo > span {
+.mesa-faixa__cabeca h2 {
+  margin: 0;
+}
+.convite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8) var(--e-12);
+}
+.convite .rotulo {
+  margin: 0;
+}
+.convite__botoes {
+  display: flex;
+  gap: var(--e-8);
+}
+@media (max-width: 599px) {
+  .convite,
+  .convite__botoes {
+    inline-size: 100%;
+  }
+  .convite__botoes > .botao {
+    flex: 1;
+  }
+}
+.convite__codigo {
   font-family: var(--fonte-titulo);
-  font-size: var(--t-36);
+  font-size: var(--t-24, 1.5rem);
   font-weight: 700;
   letter-spacing: 0.12em;
   color: var(--acento-forte);
@@ -2035,13 +2053,41 @@ button.valor:hover .valor__pv strong {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--e-12);
 }
 .mesa__membro {
   display: flex;
   align-items: center;
-  gap: var(--e-8);
-  padding: var(--e-12) 0;
-  border-bottom: 1px solid var(--linha);
+  gap: var(--e-12);
+  min-height: 64px;
+  padding: var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--fundo);
+}
+.mesa__inicial {
+  inline-size: 40px;
+  block-size: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--raio);
+  font-family: var(--fonte-titulo);
+  font-weight: 700;
+  color: var(--acento-forte);
+  background: var(--acento-fundo);
+}
+.mesa__texto .suave {
+  font-size: var(--t-14, 0.875rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mesa__acoes {
+  display: flex;
+  flex: none;
 }
 .mesa__texto {
   flex: 1;
