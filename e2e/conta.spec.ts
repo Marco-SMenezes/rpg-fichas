@@ -30,14 +30,14 @@ test('senha boa cria a conta e entra', async ({ page }) => {
   await page.getByLabel('E-mail').fill('ana@exemplo.com')
   await campoSenha(page).fill('Dragao42')
   await page.getByRole('button', { name: 'Pedir conta' }).click()
-  await expect(page.getByRole('heading', { name: 'Criar campanha' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Você mestra' })).toBeVisible()
 })
 
 test('entrar com senha antiga curta não é barrado no site', async ({ page }) => {
   await page.getByLabel('E-mail').fill('ana@exemplo.com')
   await campoSenha(page).fill('abc123')
   await page.locator('form.conta--form').getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Criar campanha' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Você mestra' })).toBeVisible()
 })
 
 test('o botão do olho mostra e esconde a senha', async ({ page }) => {

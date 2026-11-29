@@ -13,14 +13,16 @@ test.describe('Campanhas', () => {
     await ligarNuvem(page, { aprovado: false })
     await page.goto('#/campanhas')
     await expect(page.getByRole('heading', { name: 'Aguardando aprovação' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Criar campanha' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Criar campanha' })).toHaveCount(0)
   })
 
-  test('sem campanhas, mostra só o criar e o botão de entrar com código', async ({ page }) => {
+  test('sem campanhas, a estante mostra as duas prateleiras só com criar e entrar com código', async ({ page }) => {
     const erros = vigiarErros(page)
     await ligarNuvem(page)
     await page.goto('#/campanhas')
-    await expect(page.getByRole('heading', { name: 'Criar campanha' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Você mestra' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Você joga' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Criar campanha' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Entrar com código' })).toBeVisible()
     // O formulário de entrar só aparece na janela.
     await expect(page.getByLabel('Código do mestre')).toHaveCount(0)
@@ -30,7 +32,8 @@ test.describe('Campanhas', () => {
   test('a imagem é o primeiro campo do criar campanha', async ({ page }) => {
     await ligarNuvem(page)
     await page.goto('#/campanhas')
-    const form = page.locator('form', { has: page.getByRole('heading', { name: 'Criar campanha' }) })
+    await page.getByRole('button', { name: 'Criar campanha' }).click()
+    const form = page.getByRole('dialog', { name: 'Criar campanha' }).locator('form')
     await expect(form).toBeVisible()
     const rotulos = await form.locator('.rotulo').allTextContents()
     expect(rotulos[0]).toMatch(/imagem da campanha/i)
@@ -40,6 +43,7 @@ test.describe('Campanhas', () => {
   test('cria uma campanha e abre a página dela', async ({ page }) => {
     const nuvem = await ligarNuvem(page)
     await page.goto('#/campanhas')
+    await page.getByRole('button', { name: 'Criar campanha' }).click()
     await page.getByLabel('Nome', { exact: true }).fill('Sombras de Phandalin')
     await page.getByLabel('Tema', { exact: true }).fill('Fantasia sombria')
     await page.getByRole('button', { name: 'Criar como mestre' }).click()
@@ -80,35 +84,25 @@ test.describe('Campanhas', () => {
     await expect(page.getByRole('dialog')).toBeHidden()
   })
 
-  test('com campanhas: a lista à esquerda, o resumo da escolhida ao lado, e criar numa janela', async ({ page }) => {
+  test('a estante separa o que você mestra do que você joga, e cada livro abre a campanha', async ({ page }) => {
     await ligarNuvem(page, {
       campanhas: [
-        { id: 'c1', nome: 'A Mina Perdida', mestre: EU, tema: 'Fantasia', codigo: 'K7M2QX' },
+        { id: 'c1', nome: 'A Mina Perdida', mestre: EU, tema: 'Fantasia' },
         { id: 'c2', nome: 'O Caso Alvorada', mestre: OUTRO, sistema: 'personalizada' },
       ],
-      membros: [{ campanha_id: 'c1', usuario: OUTRO, apelido: 'Ana' }],
     })
     await page.goto('#/campanhas')
-    const lista = page.getByRole('navigation', { name: 'Suas campanhas' })
-    await expect(lista.getByRole('button', { name: /A Mina Perdida/ })).toHaveAttribute('aria-current', 'true')
-    const resumo = page.getByRole('article')
-    await expect(resumo.getByRole('heading', { name: 'A Mina Perdida' })).toBeVisible()
-    await expect(resumo).toContainText('K7M2QX')
-    await expect(resumo).toContainText('Ana')
-    // O resumo não tem a parte de combate.
-    await expect(resumo.getByRole('link', { name: /Combate/ })).toHaveCount(0)
-
-    await lista.getByRole('button', { name: /O Caso Alvorada/ }).click()
-    await expect(resumo.getByRole('heading', { name: 'O Caso Alvorada' })).toBeVisible()
-    await expect(resumo).not.toContainText('K7M2QX')
-    await resumo.getByRole('link', { name: 'Abrir campanha' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'O Caso Alvorada' })).toBeVisible()
-
-    await page.goto('#/campanhas')
-    await expect(page.getByRole('heading', { name: 'Criar campanha' })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Criar campanha' }).click()
-    await expect(page.getByRole('dialog', { name: 'Criar campanha' }).getByLabel('Nome', { exact: true })).toBeVisible()
+    const mestra = page.locator('section', { has: page.getByRole('heading', { name: 'Você mestra' }) })
+    const joga = page.locator('section', { has: page.getByRole('heading', { name: 'Você joga' }) })
+    await expect(mestra.getByRole('link', { name: /A Mina Perdida/ })).toContainText('D&D 5e · Fantasia')
+    await expect(mestra.getByRole('button', { name: 'Criar campanha' })).toBeVisible()
+    await expect(joga.getByRole('link', { name: /O Caso Alvorada/ })).toContainText('escolha a sua ficha')
+    await expect(joga.getByRole('button', { name: 'Entrar com código' })).toBeVisible()
+    await expect(mestra.getByRole('link', { name: /O Caso Alvorada/ })).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+    await joga.getByRole('link', { name: /O Caso Alvorada/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'O Caso Alvorada' })).toBeVisible()
   })
 })
 
