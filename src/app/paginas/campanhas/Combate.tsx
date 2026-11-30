@@ -58,6 +58,7 @@ import { useRolador } from '../../componentes/Rolador'
 import { personagens, usePersonagens } from '../../estado'
 import { SeletorDeMonstro } from '../bestiario/Bestiario'
 import { DialogoAtaque, type Alvo } from './Ataque'
+import { DialogoDoAtaque } from './DanoDoAtaque'
 import { DialogoDeArea } from './DanoEmArea'
 import { papelDe } from '../../../bestiario/papeis'
 import { monstroMorto, mortoNaLinha } from '../../../combate/morte'
@@ -841,12 +842,13 @@ function Linha({
     else if (livreMinha) acao(() => atualizarMeuParticipante(p.id, { condicoes: nova }))
   }
 
-  // Ataque com alvo: o mestre ataca com monstros e fichas dele; o jogador, com a própria ficha, contra monstros.
+  // Ataque: o mestre ataca com qualquer criatura (os dados rolam na mesa e ele só informa o dano); o jogador, com a própria
+  // ficha, contra monstros, rolando aqui para o banco conferir a CA secreta.
   const ataques = useMemo(
     () => (fichaMinha ? ataquesDaFicha(fichaMinha) : c.souMestre && segredo?.monstro ? ataquesDoMonstro(segredo.monstro) : []),
     [fichaMinha, c.souMestre, segredo],
   )
-  const podeAtacar = (c.souMestre && (!!fichaMinha || !!segredo?.monstro)) || (!c.souMestre && !!fichaMinha && p.tipo === 'jogador')
+  const podeAtacar = c.souMestre || (!!fichaMinha && p.tipo === 'jogador')
   // Quem está com 0 PV está inconsciente e não age: o botão fica à vista, mas desativado.
   const semAtaque = monstroSemVida
     ? 'Morto: não pode atacar.'
@@ -860,11 +862,12 @@ function Linha({
     else if (fichaMinha) personagens.salvar(trazerDeVolta(fichaMinha))
     else acao(() => trazerDeVoltaNaMesa(p.id))
   }
-  const alvos: Alvo[] = c.souMestre
+  const alvosDoMestre = c.souMestre
     ? estado.participantes
         .filter((x) => x.id !== p.id && !monstroMorto(x, x.tipo === 'monstro' ? (estado.segredos[x.id] ?? null) : null))
-        .map((x) => ({ p: x, ca: x.tipo === 'monstro' ? (estado.segredos[x.id]?.ca ?? null) : x.ca, monstro: estado.segredos[x.id]?.monstro ?? null }))
-    : estado.participantes.filter((x) => x.tipo === 'monstro' && !x.morto).map((x) => ({ p: x, ca: null }))
+        .map((x) => ({ p: x, monstro: estado.segredos[x.id]?.monstro ?? null }))
+    : []
+  const alvos: Alvo[] = c.souMestre ? [] : estado.participantes.filter((x) => x.tipo === 'monstro' && !x.morto).map((x) => ({ p: x }))
   const caido = vida ? vida.pv === 0 : false
   const inimigo = ehInimigo(p)
   const aliado = ehAliadoCriatura(p)
@@ -1000,17 +1003,20 @@ function Linha({
         )}
       </span>
 
-      {podeAtacar && (
-        <DialogoAtaque
-          aberto={atacando}
-          aoFechar={() => setAtacando(false)}
-          atacante={p}
-          ataques={ataques}
-          alvos={alvos}
-          comoMestre={c.souMestre}
-          aplicarDano={aplicarDano}
-        />
-      )}
+      {podeAtacar &&
+        (c.souMestre ? (
+          <DialogoDoAtaque
+            aberto={atacando}
+            aoFechar={() => setAtacando(false)}
+            atacante={p}
+            ataques={ataques}
+            alvos={alvosDoMestre}
+            aplicar={aplicarDano}
+            acao={acao}
+          />
+        ) : (
+          <DialogoAtaque aberto={atacando} aoFechar={() => setAtacando(false)} atacante={p} ataques={ataques} alvos={alvos} />
+        ))}
       {segredo?.monstro && (
         <Dialogo aberto={abrindo} titulo={p.nome} aoFechar={() => setAbrindo(false)}>
           <p className="suave">As rolagens daqui são secretas: só você vê.</p>

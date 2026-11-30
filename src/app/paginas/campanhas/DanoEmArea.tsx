@@ -98,16 +98,18 @@ export function DialogoDeArea({ aberto, aoFechar, alvos, aplicar, acao }: Props)
       }
     >
       <div className="dano-area">
-        <label className="campo">
-          <span className="rotulo">Dano (ex.: 8d6)</span>
+        <div className="campo">
+          <label className="rotulo" htmlFor="expressao-de-dano-em-area">
+            Dano (ex.: 8d6)
+          </label>
           <span className="dano-area__rolar">
-            <input value={expressao} onChange={(e) => setExpressao(e.target.value)} placeholder="8d6" spellCheck={false} />
+            <input id="expressao-de-dano-em-area" value={expressao} onChange={(e) => setExpressao(e.target.value)} placeholder="8d6" spellCheck={false} />
             <button type="button" className="botao" disabled={!expressao.trim()} onClick={rolarDano}>
               <Icone nome="d20" />
               Rolar
             </button>
           </span>
-        </label>
+        </div>
         <label className="campo">
           <span className="rotulo">Dano total</span>
           <input

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { personagemDoMestre } from './fichas'
 import { EU, ligarNuvem, participante, type NuvemSimulada } from './nuvem-simulada'
 
 const aliado = (id: string, nome: string, pv = 10, extra = {}) =>
@@ -61,5 +62,36 @@ test.describe('ferramentas do mestre no combate', () => {
     await expect.poll(() => pv(nuvem, 'rex')).toBe(16)
     await botao(page, 'Desfazer').click()
     await expect.poll(() => pv(nuvem, 'rex')).toBe(20)
+  })
+})
+
+test.describe('ataque do mestre: só o dano, sem rolar dado', () => {
+  test('escolhe como atacou, marca quem foi acertado e digita o dano; a resistência entra sozinha', async ({ page }) => {
+    const nuvem = await abrir(page, [
+      aliado('lia', 'Capitã Lia', 12),
+      aliado('rex', 'Rex', 20),
+      participante({ id: 'esq', nome: 'Esqueleto', tipo: 'monstro', usuario: null, personagem_id: null, resumo: 'Monstro · Morto-vivo', pv: null, pv_max: null, ca: null, iniciativa: 5 }),
+    ])
+    nuvem.tabela('segredos_do_combate').push({
+      participante_id: 'esq',
+      pv: 30,
+      pv_max: 30,
+      pv_temp: 0,
+      ca: 13,
+      condicoes: [],
+      monstro: personagemDoMestre('Esqueleto', 'inimigo', { tipo: 'Morto-vivo', pv: 30, resistencias: 'cortante', imunidades: 'veneno' }),
+    })
+    await page.reload()
+    await botao(page, 'Atacar com Capitã Lia').click()
+    await expect(page.getByText('Como atacou')).toBeVisible()
+    await page.getByLabel('Nome do ataque').fill('Espada')
+    await page.getByLabel('Tipo de dano').fill('cortante')
+    await page.getByLabel('Dano', { exact: true }).fill('10')
+    await page.getByRole('checkbox', { name: 'Esqueleto' }).check()
+    await page.getByRole('checkbox', { name: 'Rex' }).check()
+    await expect(page.getByText('5 de dano (resistência a cortante)')).toBeVisible()
+    await page.getByRole('button', { name: /Aplicar em 2/ }).click()
+    await expect.poll(() => nuvem.tabela('segredos_do_combate').find((x) => x.participante_id === 'esq')!.pv).toBe(25)
+    await expect.poll(() => pv(nuvem, 'rex')).toBe(10)
   })
 })
