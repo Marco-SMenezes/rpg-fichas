@@ -3195,6 +3195,37 @@ button.valor:hover .valor__pv strong {
     margin-inline-start: auto;
   }
 }
+/* Celular: o título e os botões do alto cabem em duas linhas; em cada criatura, nome e iniciativa em cima e, embaixo, a vida
+   à esquerda e as ações à direita. Só vale abaixo de 720px: o computador não muda. */
+@media (max-width: 719px) {
+  .combate__cabeca-acoes {
+    display: contents;
+  }
+  .combate__linha {
+    grid-template-columns: 1.2em 54px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'seta foto texto inic'
+      'seta vida vida vida';
+    align-items: start;
+    row-gap: var(--e-8);
+  }
+  .combate__retrato {
+    align-self: start;
+  }
+  .combate__vida {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--e-4) var(--e-8);
+  }
+  .combate .pv__botao {
+    inline-size: 46px;
+    block-size: 46px;
+  }
+  .combate__vida .combate__acoes .botao--icone {
+    inline-size: 42px;
+    min-inline-size: 0;
+  }
+}
 /* Em telas largas, a vida fica perto da ponta direita, mas com um vão (24rem) antes dos botões de ação. */
 @media (min-width: 1100px) {
   .combate__vida {
