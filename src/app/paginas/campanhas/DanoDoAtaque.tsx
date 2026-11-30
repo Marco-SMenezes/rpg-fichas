@@ -156,16 +156,20 @@ export function DialogoDoAtaque({ aberto, aoFechar, atacante, ataques, alvos, ap
             <input value={nomeLivre} onChange={(e) => setNomeLivre(e.target.value)} placeholder="Ataque" />
           </label>
         )}
-        <label className="campo">
-          <span className="rotulo">Tipo de dano</span>
-          <input list="tipos-de-dano-ataque" value={tipo} onChange={(e) => setTipo(e.target.value)} placeholder="opcional" />
-          <datalist id="tipos-de-dano-ataque">
+        <div className="campo">
+          <label className="rotulo" htmlFor="tipo-do-dano">
+            Tipo de dano
+          </label>
+          <select id="tipo-do-dano" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            <option value="">Sem tipo</option>
+            {!TIPOS.includes(tipo) && tipo && <option value={tipo}>{tipo}</option>}
             {TIPOS.map((t) => (
-              <option key={t} value={t} />
+              <option key={t} value={t}>
+                {t}
+              </option>
             ))}
-          </datalist>
-        </label>
-
+          </select>
+        </div>
         <div className="campo">
           <label className="rotulo" htmlFor="dano-do-ataque">
             Dano
