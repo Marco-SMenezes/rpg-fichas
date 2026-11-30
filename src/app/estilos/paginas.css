@@ -3166,6 +3166,11 @@ button.valor:hover .valor__pv strong {
   align-items: center;
   gap: var(--e-4, 4px) var(--e-12);
 }
+.dano-area__opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8) var(--e-24);
+}
 .dano-area__rolar {
   display: flex;
   gap: var(--e-8);

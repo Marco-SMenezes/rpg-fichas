@@ -53,7 +53,7 @@ test.describe('ferramentas do mestre no combate', () => {
   test('dano em área: quem passa na salvaguarda toma metade', async ({ page }) => {
     const nuvem = await abrir(page, [aliado('lia', 'Capitã Lia', 20), aliado('rex', 'Rex', 20)])
     await botao(page, 'Dano em área').click()
-    await page.getByLabel('Dano total').fill('9')
+    await page.getByLabel('Dano', { exact: true }).fill('9')
     await page.getByRole('checkbox', { name: 'Capitã Lia' }).check()
     await page.getByRole('checkbox', { name: 'Rex' }).check()
     await page.getByRole('checkbox', { name: 'Passou na salvaguarda' }).last().check()
@@ -66,7 +66,7 @@ test.describe('ferramentas do mestre no combate', () => {
 })
 
 test.describe('ataque do mestre: só o dano, sem rolar dado', () => {
-  test('escolhe como atacou, marca quem foi acertado e digita o dano; a resistência entra sozinha', async ({ page }) => {
+  async function comEsqueleto(page: Page) {
     const nuvem = await abrir(page, [
       aliado('lia', 'Capitã Lia', 12),
       aliado('rex', 'Rex', 20),
@@ -82,16 +82,33 @@ test.describe('ataque do mestre: só o dano, sem rolar dado', () => {
       monstro: personagemDoMestre('Esqueleto', 'inimigo', { tipo: 'Morto-vivo', pv: 30, resistencias: 'cortante', imunidades: 'veneno' }),
     })
     await page.reload()
+    return nuvem
+  }
+  const pvDoEsqueleto = (nuvem: NuvemSimulada) => nuvem.tabela('segredos_do_combate').find((x) => x.participante_id === 'esq')!.pv
+
+  test('um alvo da lista: escolhe como atacou, digita o dano e a resistência entra sozinha', async ({ page }) => {
+    const nuvem = await comEsqueleto(page)
     await botao(page, 'Atacar com Capitã Lia').click()
-    await expect(page.getByText('Como atacou')).toBeVisible()
     await page.getByLabel('Nome do ataque').fill('Espada')
+    await page.getByLabel('Tipo de dano').fill('cortante')
+    await page.getByLabel('Dano', { exact: true }).fill('10')
+    await page.getByLabel('Alvo', { exact: true }).selectOption({ label: 'Esqueleto' })
+    await expect(page.getByText('5 de dano (resistência a cortante)')).toBeVisible()
+    await page.getByRole('button', { name: 'Aplicar em Esqueleto' }).click()
+    await expect.poll(() => pvDoEsqueleto(nuvem)).toBe(25)
+  })
+
+  test('com "Dano em área" marcado, aparecem as marcas de quem foi acertado', async ({ page }) => {
+    const nuvem = await comEsqueleto(page)
+    await botao(page, 'Atacar com Capitã Lia').click()
+    await expect(page.getByRole('checkbox', { name: 'Rex' })).toHaveCount(0)
+    await page.getByRole('checkbox', { name: 'Dano em área' }).check()
     await page.getByLabel('Tipo de dano').fill('cortante')
     await page.getByLabel('Dano', { exact: true }).fill('10')
     await page.getByRole('checkbox', { name: 'Esqueleto' }).check()
     await page.getByRole('checkbox', { name: 'Rex' }).check()
-    await expect(page.getByText('5 de dano (resistência a cortante)')).toBeVisible()
     await page.getByRole('button', { name: /Aplicar em 2/ }).click()
-    await expect.poll(() => nuvem.tabela('segredos_do_combate').find((x) => x.participante_id === 'esq')!.pv).toBe(25)
+    await expect.poll(() => pvDoEsqueleto(nuvem)).toBe(25)
     await expect.poll(() => pv(nuvem, 'rex')).toBe(10)
   })
 })

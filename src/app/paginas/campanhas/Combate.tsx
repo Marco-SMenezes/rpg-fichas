@@ -59,7 +59,6 @@ import { personagens, usePersonagens } from '../../estado'
 import { SeletorDeMonstro } from '../bestiario/Bestiario'
 import { DialogoAtaque, type Alvo } from './Ataque'
 import { DialogoDoAtaque } from './DanoDoAtaque'
-import { DialogoDeArea } from './DanoEmArea'
 import { papelDe } from '../../../bestiario/papeis'
 import { monstroMorto, mortoNaLinha } from '../../../combate/morte'
 
@@ -276,9 +275,11 @@ export function Combate({ c }: { c: MinhaCampanha }) {
       ))}
       {c.souMestre && <BarraDoMestre c={c} estado={estado} acao={acao} setAviso={setAviso} />}
       {c.souMestre && (
-        <DialogoDeArea
+        <DialogoDoAtaque
           aberto={areaAberta}
           aoFechar={() => setAreaAberta(false)}
+          atacante={null}
+          ataques={[]}
           acao={acao}
           aplicar={aplicarDano}
           alvos={estado.participantes
