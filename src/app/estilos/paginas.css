@@ -3195,10 +3195,10 @@ button.valor:hover .valor__pv strong {
     margin-inline-start: auto;
   }
 }
-/* Em telas largas, a vida fica mais ou menos a dois terços da linha, no meio do espaço livre. */
+/* Em telas largas, a vida fica perto da ponta direita, mas com um vão (24rem) antes dos botões de ação. */
 @media (min-width: 1100px) {
   .combate__vida {
-    padding-inline-start: min(58%, calc(100% - 22rem));
+    padding-inline-start: min(72%, calc(100% - 24rem));
   }
 }
 /* Largura fixa para "PV 135/135": os botões de menos e mais ficam no mesmo lugar em todas as linhas (e cabem numa linha no celular). */
