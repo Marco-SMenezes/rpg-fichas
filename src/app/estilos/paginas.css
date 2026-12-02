@@ -124,7 +124,6 @@
   display: grid;
   gap: var(--e-16);
   justify-items: start;
-  max-width: 52ch;
   padding: var(--e-32) 0;
 }
 
@@ -2704,7 +2703,6 @@ button.valor:hover .valor__pv strong {
 }
 .campanha__descricao {
   margin-block-start: var(--e-8);
-  max-inline-size: 70ch;
   white-space: pre-line;
   color: var(--tinta-suave);
 }
