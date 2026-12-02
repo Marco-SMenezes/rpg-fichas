@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type CSSProperties } from 'react'
 import { criarCampanha, entrarNaCampanha, listarCampanhas, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { LADO_DA_IMAGEM } from '../../../imagem/retrato'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
@@ -126,7 +126,14 @@ function Estante({ aoCriar, aoEntrar }: { aoCriar: () => void; aoEntrar: () => v
   )
 }
 
-/** Um livro da estante: a capa (ou a inicial), o nome e uma linha sobre a mesa. Tocar abre a campanha. */
+/** Cores de capa, em matiz (graus): cada livro ganha uma pelo nome, sempre a mesma. */
+const MATIZES = [25, 50, 90, 150, 190, 245, 295, 340]
+const matizDoNome = (nome: string) => MATIZES[[...nome].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % MATIZES.length]!
+
+/**
+ * Um livro da estante: a capa com o nome da história impresso, a lombada, a moldura dourada e as páginas aparecendo ao
+ * lado. Com imagem, ela vira a arte da capa. Quem mestra a campanha leva a fita marcadora. Tocar abre a campanha.
+ */
 function Livro({ c }: { c: MinhaCampanha }) {
   const lista = usePersonagens()
   const livres = useFichasLivres()
@@ -135,16 +142,17 @@ function Livro({ c }: { c: MinhaCampanha }) {
   return (
     <li>
       <a className="livro" href={caminho.campanha(c.id)}>
-        <span className="livro__capa">
-          {c.imagem ? (
-            <img src={c.imagem} alt="" />
-          ) : (
-            <span className="livro__inicial" aria-hidden="true">
-              {c.nome.trim()[0]?.toUpperCase()}
-            </span>
-          )}
+        <span className="livro__capa" style={{ '--matiz': matizDoNome(c.nome) } as CSSProperties}>
+          <span className="livro__paginas" aria-hidden="true" />
+          <span className={`livro__frente${c.imagem ? ' livro__frente--arte' : ''}`}>
+            {c.imagem && <img src={c.imagem} alt="" />}
+            <span className="livro__lombada" aria-hidden="true" />
+            <span className="livro__moldura" aria-hidden="true" />
+            <span className="livro__titulo">{c.nome}</span>
+            <span className="livro__enfeite" aria-hidden="true" />
+          </span>
+          {c.souMestre && <span className="livro__fita" aria-hidden="true" title="Você é o mestre" />}
         </span>
-        <span className="livro__nome">{c.nome}</span>
         <span className="livro__linha">{linha}</span>
       </a>
     </li>
