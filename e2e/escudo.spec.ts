@@ -95,3 +95,38 @@ test.describe('escudo com combate rolando', () => {
     await expect(page).toHaveURL(/#\/c\/c1\/combate/)
   })
 })
+
+test.describe('personalizar a Mesa do escudo', () => {
+  test.beforeEach(async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }] })
+    await page.goto('#/c/c1/escudo')
+  })
+  const titulos = (page: import('@playwright/test').Page) => page.locator('.escudo__parte:visible h2').allTextContents()
+
+  test('oculta um bloco e muda a ordem; a escolha fica depois de recarregar', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Anotações' })).toBeVisible()
+    expect(await titulos(page)).toEqual(['Rolagens secretas', 'Anotações'])
+    await page.getByRole('button', { name: 'Personalizar' }).click()
+    await page.getByRole('button', { name: 'Subir Anotações' }).click()
+    expect(await titulos(page)).toEqual(['Anotações', 'Rolagens secretas'])
+    await page.getByRole('button', { name: 'Ocultar Rolagens secretas' }).click()
+    // Em modo personalizar, o oculto continua à vista (apagado) para poder voltar.
+    await expect(page.getByRole('button', { name: 'Mostrar Rolagens secretas' })).toBeVisible()
+    await page.getByRole('button', { name: 'Pronto' }).click()
+    expect(await titulos(page)).toEqual(['Anotações'])
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Anotações' })).toBeVisible()
+    expect(await titulos(page)).toEqual(['Anotações'])
+    await page.getByRole('button', { name: 'Personalizar' }).click()
+    await page.getByRole('button', { name: 'Mostrar Rolagens secretas' }).click()
+    await page.getByRole('button', { name: 'Pronto' }).click()
+    expect(await titulos(page)).toEqual(['Anotações', 'Rolagens secretas'])
+  })
+
+  test('o primeiro não sobe e o último não desce', async ({ page }) => {
+    await page.getByRole('button', { name: 'Personalizar' }).click()
+    await expect(page.getByRole('button', { name: 'Subir Combate em andamento' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Descer Anotações' })).toBeDisabled()
+  })
+})
+

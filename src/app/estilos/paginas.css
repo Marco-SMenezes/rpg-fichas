@@ -3430,6 +3430,37 @@ button.valor:hover .valor__pv strong {
 .escudo__parte[hidden] {
   display: none;
 }
+.escudo__personalizar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8) var(--e-12);
+}
+.escudo__secao {
+  display: grid;
+  gap: var(--e-8);
+}
+.escudo__ajuste {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+  padding: var(--e-8) var(--e-12);
+  border-radius: var(--raio);
+  background: var(--acento-fundo);
+}
+.escudo__ajuste-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-4);
+}
+.escudo__secao--oculta > :not(.escudo__ajuste) {
+  opacity: 0.45;
+}
+.escudo__aviso-secao {
+  margin: 0;
+}
 .escudo__secretas {
   font-size: var(--t-16);
 }

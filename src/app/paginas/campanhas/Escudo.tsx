@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { alternarOculta, moverSecao, normalizarOrganizacao, SECOES, type IdDaSecao, type OrganizacaoDaMesa } from '../../../escudo/mesa'
 import { acrescentarNovosPadroes, blocosFiltrados, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao, type Bloco, type Cartao } from '../../../escudo/cartoes'
 import { lerEscudo, salvarCartoes, salvarNotasDoMestre, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { DetalheDados, useRolador } from '../../componentes/Rolador'
@@ -47,6 +48,67 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
   const secretas = historico.filter((r) => r.secreta).slice(0, 12)
   const visiveis = todas ? secretas : secretas.slice(0, 3)
 
+  // Os três blocos da Mesa. A organização (ordem e o que fica escondido) é uma preferência deste aparelho.
+  const chaveOrganizacao = `tomo:escudo-mesa:${c.id}`
+  const [organizacao, setOrganizacao] = useState<OrganizacaoDaMesa>(() => normalizarOrganizacao(lerLocal<unknown>(chaveOrganizacao, null)))
+  const [personalizando, setPersonalizando] = useState(false)
+  const mudarOrganizacao = (o: OrganizacaoDaMesa) => {
+    setOrganizacao(o)
+    gravarLocal(chaveOrganizacao, o)
+  }
+  const secoes: Record<IdDaSecao, ReactNode> = {
+    combate: personalizando ? <p className="suave escudo__aviso-secao">Aparece aqui, no alto da Mesa, quando houver um combate em andamento.</p> : <CombateAgora c={c} />,
+    rolagens: (
+<section className="bloco escudo__rolagens" aria-labelledby="t-secretas">
+        <h2 id="t-secretas">Rolagens secretas</h2>
+        <label className="alternar">
+          <input type="checkbox" checked={mostrar} onChange={(e) => setMostrar(e.target.checked)} />
+          Mostrar para a mesa
+        </label>
+        <p className="campo__ajuda">
+          {secretaPorPadrao ? 'Use o botão Dados: suas rolagens ficam só com você.' : 'Ligado: as próximas rolagens vão para a mesa.'}
+        </p>
+        {secretas.length === 0 ? (
+          <p className="suave">Nenhuma rolagem secreta ainda.</p>
+        ) : (
+          <>
+            <ol className="historico__lista escudo__secretas">
+              {visiveis.map((r, i) => (
+                <li key={i} className="historico__item">
+                  <span className="historico__texto">
+                    <strong>{r.rotulo || r.expressao}</strong>
+                    <DetalheDados r={r} />
+                  </span>
+                  <span className="historico__total numeros">{r.total}</span>
+                </li>
+              ))}
+            </ol>
+            {secretas.length > 3 && (
+              <button type="button" className="botao botao--fantasma escudo__ver-todas" aria-expanded={todas} onClick={() => setTodas(!todas)}>
+                {todas ? 'Ver menos' : `Ver todas (${secretas.length})`}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+    ),
+    notas: (
+<section className="bloco" aria-labelledby="t-notas-mestre">
+        <h2 id="t-notas-mestre">Anotações</h2>
+        {escudo.dados ? (
+          <CampoNotas
+            titulo="Só do mestre"
+            ajuda="Ninguém mais vê. Salva ao sair do campo."
+            inicial={escudo.dados.texto}
+            salvar={(t) => salvarNotasDoMestre(c.id, t)}
+          />
+        ) : (
+          <p className="suave">{escudo.erro || 'Carregando…'}</p>
+        )}
+      </section>
+    ),
+  }
+
   // As duas partes ficam montadas (a que não está à vista só se esconde): trocar de parte não perde o que foi digitado.
   return (
     <div className="escudo">
@@ -60,53 +122,60 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
       </div>
 
       <div className="escudo__parte" hidden={parte !== 'mesa'}>
-        <CombateAgora c={c} />
-        <section className="bloco escudo__rolagens" aria-labelledby="t-secretas">
-          <h2 id="t-secretas">Rolagens secretas</h2>
-          <label className="alternar">
-            <input type="checkbox" checked={mostrar} onChange={(e) => setMostrar(e.target.checked)} />
-            Mostrar para a mesa
-          </label>
-          <p className="campo__ajuda">
-            {secretaPorPadrao ? 'Use o botão Dados: suas rolagens ficam só com você.' : 'Ligado: as próximas rolagens vão para a mesa.'}
-          </p>
-          {secretas.length === 0 ? (
-            <p className="suave">Nenhuma rolagem secreta ainda.</p>
-          ) : (
-            <>
-              <ol className="historico__lista escudo__secretas">
-                {visiveis.map((r, i) => (
-                  <li key={i} className="historico__item">
-                    <span className="historico__texto">
-                      <strong>{r.rotulo || r.expressao}</strong>
-                      <DetalheDados r={r} />
-                    </span>
-                    <span className="historico__total numeros">{r.total}</span>
-                  </li>
-                ))}
-              </ol>
-              {secretas.length > 3 && (
-                <button type="button" className="botao botao--fantasma escudo__ver-todas" aria-expanded={todas} onClick={() => setTodas(!todas)}>
-                  {todas ? 'Ver menos' : `Ver todas (${secretas.length})`}
-                </button>
+        <div className="escudo__personalizar">
+          <button type="button" className="botao botao--fantasma" aria-pressed={personalizando} onClick={() => setPersonalizando(!personalizando)}>
+            <Icone nome="ajustes" />
+            {personalizando ? 'Pronto' : 'Personalizar'}
+          </button>
+          {personalizando && <span className="campo__ajuda">Esconda o que não usa e mude a ordem. Vale só neste aparelho.</span>}
+        </div>
+        {organizacao.ordem.map((id, posicao) => {
+          const oculta = organizacao.ocultos.includes(id)
+          if (oculta && !personalizando) return null
+          const titulo = SECOES.find((x) => x.id === id)!.titulo
+          return (
+            <div key={id} className={`escudo__secao${oculta ? ' escudo__secao--oculta' : ''}`}>
+              {personalizando && (
+                <div className="escudo__ajuste" role="group" aria-label={titulo}>
+                  <strong>{titulo}</strong>
+                  <span className="escudo__ajuste-botoes">
+                    <button
+                      type="button"
+                      className="botao botao--fantasma botao--icone"
+                      onClick={() => mudarOrganizacao(moverSecao(organizacao, id, -1))}
+                      disabled={posicao === 0}
+                      aria-label={`Subir ${titulo}`}
+                      title="Subir"
+                    >
+                      <Icone nome="subir" />
+                    </button>
+                    <button
+                      type="button"
+                      className="botao botao--fantasma botao--icone"
+                      onClick={() => mudarOrganizacao(moverSecao(organizacao, id, 1))}
+                      disabled={posicao === organizacao.ordem.length - 1}
+                      aria-label={`Descer ${titulo}`}
+                      title="Descer"
+                    >
+                      <Icone nome="baixar" />
+                    </button>
+                    <button
+                      type="button"
+                      className="botao botao--fantasma"
+                      aria-pressed={oculta}
+                      aria-label={`${oculta ? 'Mostrar' : 'Ocultar'} ${titulo}`}
+                      onClick={() => mudarOrganizacao(alternarOculta(organizacao, id))}
+                    >
+                      <Icone nome="olho" />
+                      {oculta ? 'Mostrar' : 'Ocultar'}
+                    </button>
+                  </span>
+                </div>
               )}
-            </>
-          )}
-        </section>
-
-        <section className="bloco" aria-labelledby="t-notas-mestre">
-          <h2 id="t-notas-mestre">Anotações</h2>
-          {escudo.dados ? (
-            <CampoNotas
-              titulo="Só do mestre"
-              ajuda="Ninguém mais vê. Salva ao sair do campo."
-              inicial={escudo.dados.texto}
-              salvar={(t) => salvarNotasDoMestre(c.id, t)}
-            />
-          ) : (
-            <p className="suave">{escudo.erro || 'Carregando…'}</p>
-          )}
-        </section>
+              {secoes[id]}
+            </div>
+          )
+        })}
       </div>
 
       <div className="escudo__parte" hidden={parte !== 'consulta'}>
