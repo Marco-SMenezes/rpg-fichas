@@ -116,7 +116,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
             <>
               <button type="button" className="botao botao--fantasma" onClick={() => setDialogo('descanso')} aria-label="Descansar">
                 <Icone nome="fogueira" />
-                Descansar
+                <span className="so-largo">Descansar</span>
               </button>
               {!jogando && (
                 <button type="button" className="botao" onClick={() => setDialogo('nivel')} disabled={p.nivel >= 20} aria-label="Subir de nível">

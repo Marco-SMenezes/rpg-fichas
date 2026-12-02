@@ -1404,6 +1404,12 @@ html.com-trilhas .pagina {
 .topo .botao {
   padding: 0 var(--e-12);
 }
+/* Celular estreito: os botões do topo da ficha só com o ícone, para o nome do personagem caber ao lado. */
+@media (max-width: 479px) {
+  .topo .so-estreito {
+    display: none;
+  }
+}
 
 /* ---------- Painel de blocos da ficha ---------- */
 /* Cada bloco fica com a própria altura: um bloco pequeno (iniciativa) ao lado de um grande (atributos) não estica. */

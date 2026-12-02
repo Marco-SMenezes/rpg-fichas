@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { aoRolarIniciativa } from '../combate/ponte'
 import { compartilharRolagemDaFicha, compartilharRolagemNaCampanha } from '../nuvem/campanhas'
 import type { Rolagem } from '../rolagem/rolagem'
@@ -26,6 +26,12 @@ import { caminho, useRota } from './rotas'
 export function App() {
   const rota = useRota()
   const rotaId = rota.nome === 'ficha' || rota.nome === 'campanha' || rota.nome === 'livre' ? rota.id : null
+  // Ao abrir outra página, a tela começa no topo (o celular mantinha a posição da página anterior). Trocar de aba dentro da
+  // mesma ficha ou campanha não conta como outra página.
+  const chaveDaPagina = rota.nome === 'ficha-mesa' ? `${rota.nome}/${rota.campanhaId}/${rota.personagemId}` : 'id' in rota ? `${rota.nome}/${rota.id}` : rota.nome
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [chaveDaPagina])
   // Rolagens na ficha vinculada vão para a mesa; na tela da campanha, o mestre rola para todos.
   const aoRolar = useCallback(
     (r: Rolagem) => {
