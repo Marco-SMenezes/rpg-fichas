@@ -246,6 +246,7 @@ function FormCriar() {
         rotulo="Imagem da campanha"
         ajuda="Opcional. Um mapa, uma arte, a capa… Aparece para todos da mesa."
         lado={LADO_DA_IMAGEM}
+        proporcao={3 / 4}
       />
       <label className="campo">
         <span className="rotulo">Nome</span>

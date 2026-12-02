@@ -637,3 +637,33 @@ html:has(dialog[open]) {
   padding: 0;
   min-inline-size: 0;
 }
+
+/* Recorte de imagem */
+.recorte {
+  display: grid;
+  gap: var(--e-12);
+  justify-items: center;
+}
+.recorte .segmentos {
+  justify-self: stretch;
+}
+.recorte__moldura {
+  display: block;
+  block-size: auto;
+  border-radius: var(--raio);
+  border: 2px solid var(--linha-forte);
+  background: var(--superficie-3);
+  cursor: grab;
+  touch-action: none;
+  outline-offset: 3px;
+}
+.recorte__moldura:active {
+  cursor: grabbing;
+}
+.recorte__zoom {
+  justify-self: stretch;
+}
+.recorte__zoom input {
+  inline-size: 100%;
+  accent-color: var(--acento);
+}

@@ -302,6 +302,7 @@ function CampoImagem({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampa
         rotulo="Imagem da campanha"
         ajuda="Opcional. Aparece para todos da mesa, no topo da campanha e na lista."
         lado={LADO_DA_IMAGEM}
+        proporcao={3 / 4}
         aoMudar={(imagem) => {
           setErro('')
           alterarCampanha(c.id, { imagem: imagem ?? null })

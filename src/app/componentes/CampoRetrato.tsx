@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { lerRetrato } from '../../imagem/retrato'
+import { LADO_MAXIMO } from '../../imagem/retrato'
 import { Icone } from './Icone'
+import { RecortarImagem } from './RecortarImagem'
 
 interface Props {
   valor: string | undefined
@@ -10,31 +11,42 @@ interface Props {
   ajuda?: string
   /** Lado maior da imagem salva, em pixels. */
   lado?: number
+  /** Formato com que o recorte abre (largura / altura): 1 é quadrado; 3/4, uma capa em pé. A pessoa pode trocar. */
+  proporcao?: number
 }
 
-/** Foto do personagem (opcional): escolhe do aparelho, reduz e mostra a prévia. */
+/** Foto do personagem (opcional): escolhe do aparelho, recorta do jeito que quiser, reduz e mostra a prévia. */
 export function CampoRetrato({
   valor,
   aoMudar,
   nome,
   rotulo = 'Foto do personagem',
   ajuda = 'Opcional. A imagem é reduzida e fica salva junto com a ficha.',
-  lado,
+  lado = LADO_MAXIMO,
+  proporcao = 1,
 }: Props) {
   const entrada = useRef<HTMLInputElement>(null)
   const [erro, setErro] = useState('')
-  const [lendo, setLendo] = useState(false)
+  const [recortando, setRecortando] = useState<Blob | null>(null)
 
-  async function escolher(arquivo: File | undefined) {
+  function escolher(arquivo: File | undefined) {
     if (!arquivo) return
+    if (!arquivo.type.startsWith('image/')) {
+      setErro('Escolha um arquivo de imagem.')
+      return
+    }
     setErro('')
-    setLendo(true)
+    setRecortando(arquivo)
+  }
+
+  /** Reabre o recorte com a imagem que já está salva (só dá para apertar o enquadramento, não recuperar o que ficou de fora). */
+  async function ajustar() {
+    if (!valor) return
+    setErro('')
     try {
-      aoMudar(await lerRetrato(arquivo, lado))
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não deu para usar essa imagem.')
-    } finally {
-      setLendo(false)
+      setRecortando(await (await fetch(valor)).blob())
+    } catch {
+      setErro('Não deu para abrir a imagem salva. Escolha outra foto.')
     }
   }
 
@@ -45,10 +57,15 @@ export function CampoRetrato({
         <Retrato src={valor} nome={nome} tamanho={96} />
         <div className="campo-retrato__acoes">
           <div className="acoes">
-            <button type="button" className="botao" onClick={() => entrada.current?.click()} disabled={lendo}>
+            <button type="button" className="botao" onClick={() => entrada.current?.click()}>
               <Icone nome="foto" />
-              {lendo ? 'Carregando…' : valor ? 'Trocar foto' : 'Escolher foto'}
+              {valor ? 'Trocar foto' : 'Escolher foto'}
             </button>
+            {valor && (
+              <button type="button" className="botao" onClick={() => void ajustar()}>
+                Recortar
+              </button>
+            )}
             {valor && (
               <button type="button" className="botao botao--fantasma" onClick={() => aoMudar(undefined)}>
                 Remover
@@ -71,8 +88,18 @@ export function CampoRetrato({
         tabIndex={-1}
         aria-hidden="true"
         onChange={(e) => {
-          void escolher(e.target.files?.[0])
+          escolher(e.target.files?.[0])
           e.target.value = ''
+        }}
+      />
+      <RecortarImagem
+        fonte={recortando}
+        proporcao={proporcao}
+        lado={lado}
+        aoCancelar={() => setRecortando(null)}
+        aoConfirmar={(imagem) => {
+          setRecortando(null)
+          aoMudar(imagem)
         }}
       />
     </div>

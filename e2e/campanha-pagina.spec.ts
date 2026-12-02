@@ -46,6 +46,12 @@ test.describe('página da campanha, para o mestre', () => {
     await abrirEdicao(page)
     const form = page.locator('section.campanha__dados')
     await form.locator('input[type="file"]').setInputFiles({ name: 'capa.png', mimeType: 'image/png', buffer: PNG })
+    // A imagem passa pela janela de recorte antes de entrar na campanha.
+    const recorte = page.getByRole('dialog', { name: 'Recortar imagem' })
+    await expect(recorte.getByRole('button', { name: 'Capa (em pé)' })).toHaveAttribute('aria-pressed', 'true')
+    await recorte.getByRole('button', { name: 'Largo' }).click()
+    await recorte.getByRole('button', { name: 'Usar este recorte' }).click()
+    await expect(recorte).toBeHidden()
     await expect(page.locator('header.campanha__cabeca img.campanha__imagem')).toBeVisible()
     expect(String(nuvem.tabela('campanhas')[0]!.imagem)).toMatch(/^data:image\//)
     await form.getByRole('button', { name: 'Remover' }).click()
