@@ -2205,16 +2205,136 @@ button.valor:hover .valor__pv strong {
 }
 
 /* ---------- Aba Dados ---------- */
+/* O resultado grande já está no alto: o aviso flutuante de rolagem fica de fora nesta aba. */
+html.na-aba-dados .resultado {
+  display: none;
+}
+.ultima {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-16);
+  padding: var(--e-16) var(--e-20, 20px);
+  margin-bottom: var(--e-16);
+  border: 1px solid var(--linha-forte);
+  border-left: 4px solid var(--acento);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  min-block-size: 8rem;
+}
+.ultima__texto {
+  display: grid;
+  gap: var(--e-4);
+  min-inline-size: 0;
+}
+.ultima__rotulo {
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-22);
+  font-weight: 700;
+}
+.ultima__total {
+  display: grid;
+  justify-items: end;
+  font-family: var(--fonte-titulo);
+  font-size: 5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--acento-forte);
+}
+.ultima__total.e-max {
+  color: var(--verde);
+}
+.ultima__total.e-min {
+  color: var(--sangue);
+}
+.dados__rolar {
+  display: grid;
+  gap: var(--e-24);
+  min-inline-size: 0;
+}
+.botao-dado--d20 {
+  grid-column: span 2;
+}
+.painel-dados__opcoes > summary {
+  cursor: pointer;
+  min-block-size: var(--toque);
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--tinta-2);
+}
+.painel-dados__opcoes-corpo {
+  display: grid;
+  gap: var(--e-16);
+  padding: var(--e-8) 0 var(--e-4);
+}
+.favoritas {
+  display: grid;
+  gap: var(--e-12);
+}
+.favoritas h2 {
+  font-size: var(--t-22);
+  margin: 0;
+}
+.favoritas__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e-8);
+}
+.favoritas__lista li {
+  display: flex;
+  gap: var(--e-4);
+}
+.favoritas__rolar {
+  flex: 1;
+  justify-content: flex-start;
+  gap: var(--e-8);
+  min-block-size: 52px;
+  min-inline-size: 0;
+}
+.favoritas__nome {
+  font-weight: 700;
+  font-size: var(--t-16);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.favoritas__rolar .numeros {
+  margin-inline-start: auto;
+}
+.favoritas__novo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e-8);
+  align-items: end;
+}
+.favoritas__novo .botao {
+  grid-column: 1 / -1;
+}
+.dados .historico__texto {
+  font-size: var(--t-16);
+}
+.dados .historico__total {
+  font-size: var(--t-36);
+}
 @media (min-width: 900px) {
   .dados__corpo {
     display: grid;
-    grid-template-columns: minmax(320px, 2fr) 3fr;
+    grid-template-columns: minmax(340px, 5fr) 6fr;
     gap: var(--e-32);
     align-items: start;
   }
   .dados__corpo .historico {
     border-top: 0;
     padding-top: 0;
+  }
+  .favoritas__novo {
+    grid-template-columns: 1fr 1fr auto;
+  }
+  .favoritas__novo .botao {
+    grid-column: auto;
   }
 }
 

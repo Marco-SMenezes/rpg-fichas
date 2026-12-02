@@ -1,4 +1,6 @@
-import { ConteudoRolador, useRolador } from '../componentes/Rolador'
+import { useEffect } from 'react'
+import { ConteudoRolador, Historico, UltimaRolagem, useRolador } from '../componentes/Rolador'
+import { RolagensFavoritas } from '../componentes/RolagensFavoritas'
 import { Topo } from '../componentes/Topo'
 
 const MODOS = [
@@ -7,9 +9,16 @@ const MODOS = [
   ['vantagem', 'Vantagem'],
 ] as const
 
-/** Aba Dados: o rolador completo, com o histórico grande. */
+/** Aba Dados: o resultado grande no alto, os dados a um toque, as favoritas e o histórico. */
 export function Dados() {
   const { rolar, modo, setModo, historico, limparHistorico } = useRolador()
+
+  // Aqui o resultado já aparece grande no alto: o aviso flutuante de rolagem não precisa repetir.
+  useEffect(() => {
+    document.documentElement.classList.add('na-aba-dados')
+    return () => document.documentElement.classList.remove('na-aba-dados')
+  }, [])
+
   return (
     <>
       <Topo />
@@ -27,8 +36,22 @@ export function Dados() {
             ))}
           </div>
         </div>
+
+        <UltimaRolagem rolagem={historico[0] ?? null} />
+
         <div className="dados__corpo">
-          <ConteudoRolador historico={historico} aoLimpar={limparHistorico} aoRolar={(e) => rolar(e, { rotulo: 'Rolagem livre' })} modo={modo} />
+          <div className="dados__rolar">
+            <ConteudoRolador
+              historico={historico}
+              aoLimpar={limparHistorico}
+              aoRolar={(e) => rolar(e, { rotulo: 'Rolagem livre' })}
+              modo={modo}
+              semHistorico
+              opcoesRecolhidas
+            />
+            <RolagensFavoritas aoRolar={(expressao, nome) => rolar(expressao, { rotulo: nome })} />
+          </div>
+          <Historico historico={historico} aoLimpar={limparHistorico} />
         </div>
       </main>
     </>

@@ -242,10 +242,14 @@ interface PropsConteudo {
   aoLimpar: () => void
   aoRolar: (expressao: string) => void
   modo: Modo
+  /** A aba Dados mostra o histórico em outro lugar. */
+  semHistorico?: boolean
+  /** Quantidade, modificador e modo de contar ficam atrás de "Opções". */
+  opcoesRecolhidas?: boolean
 }
 
 /** Dados, expressão livre e histórico: usado no painel do rodapé e na aba Dados. */
-export function ConteudoRolador({ historico, aoLimpar, aoRolar, modo }: PropsConteudo) {
+export function ConteudoRolador({ historico, aoLimpar, aoRolar, modo, semHistorico = false, opcoesRecolhidas = false }: PropsConteudo) {
   const [quantidade, setQuantidade] = useState(1)
   const [modificador, setModificador] = useState(0)
   const [resultado, setResultado] = useState<TipoResultado>('soma')
@@ -271,42 +275,85 @@ export function ConteudoRolador({ historico, aoLimpar, aoRolar, modo }: PropsCon
   return (
     <>
       <div className="painel-dados">
+        {opcoesRecolhidas ? (
+          <details className="painel-dados__opcoes">
+            <summary>Opções: quantidade, modificador e como contar</summary>
+            <div className="painel-dados__opcoes-corpo">
         <div className="painel-dados__ajustes">
-          <div className="campo">
-            <span className="rotulo">Quantidade</span>
-            <Contador rotulo="quantidade de dados" valor={quantidade} min={1} max={20} aoMudar={setQuantidade} />
-          </div>
-          <div className="campo">
-            <span className="rotulo">Modificador</span>
-            <Contador rotulo="modificador" valor={modificador} min={-20} max={20} aoMudar={setModificador} />
-          </div>
-        </div>
-        <div className="campo">
-          <span className="rotulo">Resultado</span>
-          <div className="segmentos segmentos--cheio" role="group" aria-label="Como contar o resultado">
-            {RESULTADOS.map(([id, nome]) => (
-              <button key={id} type="button" aria-pressed={resultado === id} onClick={() => setResultado(id)}>
-                {nome}
-              </button>
-            ))}
-          </div>
-          <span className="campo__ajuda">{AJUDA_RESULTADO[resultado]}</span>
-        </div>
-        {(resultado === 'maiores' || resultado === 'menores') && (
-          <div className="campo">
-            <span className="rotulo">Quantos dados ficam</span>
-            <Contador rotulo="quantos dados ficam" valor={quantos} min={1} max={20} aoMudar={setQuantos} />
-          </div>
-        )}
-        {resultado === 'sucessos' && (
-          <div className="campo">
-            <span className="rotulo">Sucesso a partir de</span>
-            <Contador rotulo="valor mínimo para sucesso" valor={alvo} min={1} max={100} aoMudar={setAlvo} />
-          </div>
+              <div className="campo">
+                <span className="rotulo">Quantidade</span>
+                <Contador rotulo="quantidade de dados" valor={quantidade} min={1} max={20} aoMudar={setQuantidade} />
+              </div>
+              <div className="campo">
+                <span className="rotulo">Modificador</span>
+                <Contador rotulo="modificador" valor={modificador} min={-20} max={20} aoMudar={setModificador} />
+              </div>
+            </div>
+            <div className="campo">
+              <span className="rotulo">Resultado</span>
+              <div className="segmentos segmentos--cheio" role="group" aria-label="Como contar o resultado">
+                {RESULTADOS.map(([id, nome]) => (
+                  <button key={id} type="button" aria-pressed={resultado === id} onClick={() => setResultado(id)}>
+                    {nome}
+                  </button>
+                ))}
+              </div>
+              <span className="campo__ajuda">{AJUDA_RESULTADO[resultado]}</span>
+            </div>
+            {(resultado === 'maiores' || resultado === 'menores') && (
+              <div className="campo">
+                <span className="rotulo">Quantos dados ficam</span>
+                <Contador rotulo="quantos dados ficam" valor={quantos} min={1} max={20} aoMudar={setQuantos} />
+              </div>
+            )}
+            {resultado === 'sucessos' && (
+              <div className="campo">
+                <span className="rotulo">Sucesso a partir de</span>
+                <Contador rotulo="valor mínimo para sucesso" valor={alvo} min={1} max={100} aoMudar={setAlvo} />
+              </div>
+            )}
+            </div>
+          </details>
+        ) : (
+          <>
+        <div className="painel-dados__ajustes">
+              <div className="campo">
+                <span className="rotulo">Quantidade</span>
+                <Contador rotulo="quantidade de dados" valor={quantidade} min={1} max={20} aoMudar={setQuantidade} />
+              </div>
+              <div className="campo">
+                <span className="rotulo">Modificador</span>
+                <Contador rotulo="modificador" valor={modificador} min={-20} max={20} aoMudar={setModificador} />
+              </div>
+            </div>
+            <div className="campo">
+              <span className="rotulo">Resultado</span>
+              <div className="segmentos segmentos--cheio" role="group" aria-label="Como contar o resultado">
+                {RESULTADOS.map(([id, nome]) => (
+                  <button key={id} type="button" aria-pressed={resultado === id} onClick={() => setResultado(id)}>
+                    {nome}
+                  </button>
+                ))}
+              </div>
+              <span className="campo__ajuda">{AJUDA_RESULTADO[resultado]}</span>
+            </div>
+            {(resultado === 'maiores' || resultado === 'menores') && (
+              <div className="campo">
+                <span className="rotulo">Quantos dados ficam</span>
+                <Contador rotulo="quantos dados ficam" valor={quantos} min={1} max={20} aoMudar={setQuantos} />
+              </div>
+            )}
+            {resultado === 'sucessos' && (
+              <div className="campo">
+                <span className="rotulo">Sucesso a partir de</span>
+                <Contador rotulo="valor mínimo para sucesso" valor={alvo} min={1} max={100} aoMudar={setAlvo} />
+              </div>
+            )}
+          </>
         )}
         <div className="painel-dados__grade">
           {DADOS.map((lados) => (
-            <button key={lados} type="button" className="botao botao-dado" onClick={() => aoRolar(montar(lados))}>
+            <button key={lados} type="button" className={`botao botao-dado${lados === 20 ? ' botao-dado--d20 botao--primario' : ''}`} onClick={() => aoRolar(montar(lados))}>
               <span className="numeros">d{lados}</span>
             </button>
           ))}
@@ -347,32 +394,64 @@ export function ConteudoRolador({ historico, aoLimpar, aoRolar, modo }: PropsCon
           {erro}
         </p>
       </div>
-      <section className="historico" aria-labelledby="titulo-historico">
-        <div className="bloco__cabeca">
-          <h3 id="titulo-historico">Histórico</h3>
-          {historico.length > 0 && (
-            <button type="button" className="botao botao--fantasma" onClick={aoLimpar}>
-              Limpar
-            </button>
-          )}
-        </div>
-        {historico.length === 0 ? (
-          <p className="suave">Nenhuma rolagem ainda.</p>
-        ) : (
-          <ol className="historico__lista">
-            {historico.map((r, i) => (
-              <li key={i} className="historico__item">
-                <div className="historico__texto">
-                  <span className="historico__rotulo">{r.rotulo || 'Rolagem'}</span>
-                  <span className="suave">{descricao(r)}</span>
-                  <DetalheDados r={r} />
-                </div>
-                <span className="historico__total numeros">{r.total}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      {!semHistorico && <Historico historico={historico} aoLimpar={aoLimpar} />}
     </>
+  )
+}
+
+/** A lista das últimas rolagens, com os dados de cada uma. */
+export function Historico({ historico, aoLimpar }: { historico: Rolagem[]; aoLimpar: () => void }) {
+  return (
+    <section className="historico" aria-labelledby="titulo-historico">
+      <div className="bloco__cabeca">
+        <h3 id="titulo-historico">Histórico</h3>
+        {historico.length > 0 && (
+          <button type="button" className="botao botao--fantasma" onClick={aoLimpar}>
+            Limpar
+          </button>
+        )}
+      </div>
+      {historico.length === 0 ? (
+        <p className="suave">Nenhuma rolagem ainda.</p>
+      ) : (
+        <ol className="historico__lista">
+          {historico.map((r, i) => (
+            <li key={i} className="historico__item">
+              <div className="historico__texto">
+                <span className="historico__rotulo">{r.rotulo || 'Rolagem'}</span>
+                <span className="suave">{descricao(r)}</span>
+                <DetalheDados r={r} />
+              </div>
+              <span className="historico__total numeros">{r.total}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
+}
+
+/** A última rolagem em destaque: o número grande e os dados que saíram. */
+export function UltimaRolagem({ rolagem }: { rolagem: Rolagem | null }) {
+  if (!rolagem)
+    return (
+      <section className="ultima" aria-label="Última rolagem">
+        <p className="suave">Role um dado: o resultado aparece aqui, grande.</p>
+      </section>
+    )
+  const natural = rolagem.d20 === 20 ? '20 natural' : rolagem.d20 === 1 ? '1 natural' : null
+  return (
+    <section className="ultima" aria-label="Última rolagem">
+      <div className="ultima__texto">
+        <span className="rotulo">Última rolagem</span>
+        <span className="ultima__rotulo">{rolagem.rotulo || 'Rolagem'}</span>
+        <span className="suave">{descricao(rolagem)}</span>
+        <DetalheDados r={rolagem} />
+      </div>
+      <div key={`${rolagem.total}-${rolagem.expressao}`} className={`ultima__total numeros ${natural ? (rolagem.d20 === 20 ? 'e-max' : 'e-min') : ''}`} role="status" aria-live="polite">
+        {rolagem.total}
+        {natural && <span className="resultado__natural">{natural}</span>}
+      </div>
+    </section>
   )
 }
