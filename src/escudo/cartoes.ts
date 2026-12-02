@@ -88,6 +88,27 @@ export function cartoesPadrao(sistema: SistemaDaCampanha): Cartao[] {
     ),
     c('condicoes', 'Condições', ['Condição | Efeito', ...CONDICOES.map((x) => `${x.nome} | ${x.resumo}`)].join('\n')),
     c(
+      'acoes',
+      'Ações em combate',
+      [
+        'Em cada turno: um movimento, uma ação e, se houver, uma ação bônus. Uma reação por rodada, a qualquer momento.',
+        '',
+        'Ação | O que faz',
+        'Atacar | faz um ataque com arma ou desarmado',
+        'Conjurar uma magia | usa o tempo de conjuração da magia; as de uma ação gastam a ação',
+        'Correr | ganha deslocamento extra, igual ao seu, até o fim do turno',
+        'Desengajar | seu movimento neste turno não provoca ataques de oportunidade',
+        'Esquivar | até o início do seu próximo turno, ataques contra você que você vê têm desvantagem e você tem vantagem em resistências de Des; acaba se ficar incapacitado ou com deslocamento 0',
+        'Ajudar | um aliado tem vantagem no próximo teste de habilidade, ou no próximo ataque contra uma criatura a 1,5 m de você',
+        'Esconder-se | teste de Destreza (Furtividade)',
+        'Procurar | teste de Sabedoria (Percepção) ou de Inteligência (Investigação)',
+        'Preparar uma ação | escolha um gatilho e uma ação; quando o gatilho acontecer, você a faz com a sua reação',
+        'Usar um objeto | interage com um objeto extra, ou usa um que peça uma ação',
+        '',
+        'Ataque de oportunidade: reação, quando uma criatura hostil que você vê sai do seu alcance. Um ataque corpo a corpo.',
+      ].join('\n'),
+    ),
+    c(
       'cobertura',
       'Cobertura e visibilidade',
       [
@@ -102,6 +123,21 @@ export function cartoesPadrao(sistema: SistemaDaCampanha): Cartao[] {
       ].join('\n'),
     ),
     c(
+      'luz',
+      'Luz e visão',
+      [
+        'Fonte de luz | Luz plena | Penumbra',
+        'Vela | 1,5 m | mais 1,5 m',
+        'Tocha | 6 m | mais 6 m',
+        'Lamparina | 4,5 m | mais 9 m',
+        'Lanterna coberta | 9 m | mais 9 m',
+        '',
+        'Visão no escuro | na penumbra, vê como se fosse luz plena; na escuridão, como se fosse penumbra, só em tons de cinza, até o alcance',
+        'Visão às cegas | percebe o entorno sem usar a visão, até o alcance',
+        'Visão verdadeira | vê na escuridão, vê criaturas invisíveis e enxerga a forma verdadeira, até o alcance',
+      ].join('\n'),
+    ),
+    c(
       'descanso',
       'Descanso e exaustão',
       [
@@ -112,7 +148,38 @@ export function cartoesPadrao(sistema: SistemaDaCampanha): Cartao[] {
         ...EXAUSTAO.slice(1).map((e, i) => `${i + 1} | ${e}`),
       ].join('\n'),
     ),
+    c(
+      'viagem',
+      'Viagem e ritmo',
+      [
+        'Ritmo | Por hora | Por dia | Efeito',
+        'Rápido | 6 km | 48 km | −5 na Sabedoria (Percepção) passiva',
+        'Normal | 4,5 km | 36 km | —',
+        'Lento | 3 km | 29 km | pode se mover em furtividade',
+        '',
+        'Um dia de viagem são 8 horas de marcha. Marcha forçada: depois dessas 8 horas, cada hora extra pede uma resistência de Constituição (CD 10 + 1 por hora extra); quem falha ganha 1 nível de exaustão.',
+        'Terreno difícil: cada metro andado custa o dobro de deslocamento.',
+      ].join('\n'),
+    ),
   ]
+}
+
+/** Cartões padrão que chegaram depois: quem já tinha uma lista salva os recebe uma vez, no fim, e pode apagá-los. */
+export const PADROES_NOVOS = ['padrao-acoes', 'padrao-luz', 'padrao-viagem'] as const
+
+/**
+ * Soma à lista salva os cartões novos que ainda não foram oferecidos (`oferecidos` guarda os que já foram, para um
+ * cartão apagado não voltar). Devolve a lista, os oferecidos agora e se a lista mudou.
+ */
+export function acrescentarNovosPadroes(
+  cartoes: Cartao[],
+  sistema: SistemaDaCampanha,
+  oferecidos: string[],
+): { cartoes: Cartao[]; oferecidos: string[]; mudou: boolean } {
+  const padrao = cartoesPadrao(sistema)
+  const faltam = padrao.filter((p) => (PADROES_NOVOS as readonly string[]).includes(p.id) && !oferecidos.includes(p.id) && !cartoes.some((c) => c.id === p.id))
+  const todosOsNovos = [...new Set([...oferecidos, ...padrao.filter((p) => (PADROES_NOVOS as readonly string[]).includes(p.id)).map((p) => p.id)])]
+  return { cartoes: faltam.length ? [...cartoes, ...faltam] : cartoes, oferecidos: todosOsNovos, mudou: faltam.length > 0 }
 }
 
 export function novoCartao(): Cartao {

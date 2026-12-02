@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { blocosFiltrados, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao, type Bloco, type Cartao } from '../../../escudo/cartoes'
+import { acrescentarNovosPadroes, blocosFiltrados, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao, type Bloco, type Cartao } from '../../../escudo/cartoes'
 import { lerEscudo, salvarCartoes, salvarNotasDoMestre, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { DetalheDados, useRolador } from '../../componentes/Rolador'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
-import { CampoNotas } from './Campanha'
+import { CampoNotas, CombateAgora } from './Campanha'
 import { useCarga } from './usarCarga'
 
 type Parte = 'mesa' | 'consulta'
@@ -60,6 +60,7 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
       </div>
 
       <div className="escudo__parte" hidden={parte !== 'mesa'}>
+        <CombateAgora c={c} />
         <section className="bloco escudo__rolagens" aria-labelledby="t-secretas">
           <h2 id="t-secretas">Rolagens secretas</h2>
           <label className="alternar">
@@ -149,6 +150,17 @@ function Cartoes({ c, inicial }: { c: MinhaCampanha; inicial: Cartao[] }) {
   }
   const trocar = (id: string, parte: Partial<Cartao>) => setCartoes((l) => l.map((x) => (x.id === id ? { ...x, ...parte } : x)))
   const visiveis = cartoes.filter((x) => editando || !x.oculto)
+
+  // Cartões padrão que chegaram depois entram uma vez na lista de quem já tinha a sua; apagar um não o traz de volta.
+  const chaveNovos = `tomo:escudo-novos:${c.id}`
+  const jaVerificou = useRef(false)
+  useEffect(() => {
+    if (jaVerificou.current) return
+    jaVerificou.current = true
+    const r = acrescentarNovosPadroes(cartoes, c.sistema, lerLocal<string[]>(chaveNovos, []))
+    gravarLocal(chaveNovos, r.oferecidos)
+    if (r.mudou) salvar(r.cartoes)
+  }, [])
 
   // Consulta: um cartão aberto por vez (mais até três fixos) e uma busca que mostra só o que bate.
   const chaveFixos = `tomo:escudo-fixos:${c.id}`

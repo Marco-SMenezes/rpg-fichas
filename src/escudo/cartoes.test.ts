@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { blocosDoCartao, blocosFiltrados, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao } from './cartoes'
+import { acrescentarNovosPadroes, blocosDoCartao, blocosFiltrados, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao } from './cartoes'
 
 describe('cartões padrão', () => {
-  it('D&D 5e tem os sete cartões, nesta ordem', () => {
+  it('D&D 5e tem os dez cartões, nesta ordem', () => {
     expect(cartoesPadrao('dnd5e').map((c) => c.id)).toEqual([
       'padrao-cds',
       'padrao-pericias',
       'padrao-armas',
       'padrao-armaduras',
       'padrao-condicoes',
+      'padrao-acoes',
       'padrao-cobertura',
+      'padrao-luz',
       'padrao-descanso',
+      'padrao-viagem',
     ])
     expect(cartoesPadrao('personalizada')).toEqual([])
   })
@@ -28,9 +31,9 @@ describe('cartões padrão', () => {
 
 describe('normalizar', () => {
   it('nunca salvo → padrões; apagou tudo → vazio; lixo → padrões', () => {
-    expect(normalizarCartoes(null, 'dnd5e')).toHaveLength(7)
+    expect(normalizarCartoes(null, 'dnd5e')).toHaveLength(10)
     expect(normalizarCartoes([], 'dnd5e')).toEqual([])
-    expect(normalizarCartoes('x', 'dnd5e')).toHaveLength(7)
+    expect(normalizarCartoes('x', 'dnd5e')).toHaveLength(10)
     expect(normalizarCartoes([{ id: 'a', titulo: 'T' }, { lixo: 1 }], 'dnd5e')).toEqual([{ id: 'a', titulo: 'T', texto: '', oculto: false }])
   })
 })
@@ -77,5 +80,27 @@ describe('busca nos cartões', () => {
     const c = { titulo: 'Notas', texto: 'Descanso longo: 8 horas.\nOutra coisa.' }
     expect(blocosFiltrados(c, 'descanso')).toEqual([{ tipo: 'paragrafo', texto: 'Descanso longo: 8 horas.' }])
     expect(blocosFiltrados(c, 'outra')).toEqual([{ tipo: 'paragrafo', texto: 'Outra coisa.' }])
+  })
+})
+
+describe('cartões novos para quem já tinha lista salva', () => {
+  const antigos = cartoesPadrao('dnd5e').filter((c) => !['padrao-acoes', 'padrao-luz', 'padrao-viagem'].includes(c.id))
+  it('os novos entram no fim, uma vez só', () => {
+    const r = acrescentarNovosPadroes(antigos, 'dnd5e', [])
+    expect(r.mudou).toBe(true)
+    expect(r.cartoes.slice(-3).map((c) => c.id)).toEqual(['padrao-acoes', 'padrao-luz', 'padrao-viagem'])
+    expect(r.oferecidos).toEqual(['padrao-acoes', 'padrao-luz', 'padrao-viagem'])
+    // Depois de oferecidos, apagar um não o traz de volta.
+    const sem = r.cartoes.filter((c) => c.id !== 'padrao-luz')
+    expect(acrescentarNovosPadroes(sem, 'dnd5e', r.oferecidos)).toMatchObject({ mudou: false, cartoes: sem })
+  })
+  it('lista que já tem todos, ou outro sistema, não muda', () => {
+    const todos = cartoesPadrao('dnd5e')
+    expect(acrescentarNovosPadroes(todos, 'dnd5e', []).mudou).toBe(false)
+    expect(acrescentarNovosPadroes([], 'personalizada', [])).toMatchObject({ mudou: false, cartoes: [] })
+  })
+  it('a lista vazia do mestre que apagou tudo ganha os novos uma vez', () => {
+    expect(acrescentarNovosPadroes([], 'dnd5e', []).cartoes).toHaveLength(3)
+    expect(acrescentarNovosPadroes([], 'dnd5e', ['padrao-acoes', 'padrao-luz', 'padrao-viagem']).cartoes).toHaveLength(0)
   })
 })

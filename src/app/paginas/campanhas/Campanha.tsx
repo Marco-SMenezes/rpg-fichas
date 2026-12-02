@@ -171,7 +171,7 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
 }
 
 /** Combate rolando nesta campanha: a rodada, de quem é a vez e a ordem, com o atalho para a aba. Some quando não há combate. */
-function CombateAgora({ c }: { c: MinhaCampanha }) {
+export function CombateAgora({ c }: { c: MinhaCampanha }) {
   const { dados, recarregar } = useCarga(() => carregarCombate(c.id), [c.id])
   useEffect(() => ouvirCombate(c.id, () => void recarregar()), [c.id, recarregar])
   if (!dados?.combate) return null

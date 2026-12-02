@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { EU, ligarNuvem } from './nuvem-simulada'
+import { EU, ligarNuvem, participante } from './nuvem-simulada'
 
 test.describe('escudo do mestre', () => {
   test.beforeEach(async ({ page }) => {
@@ -52,5 +52,46 @@ test.describe('escudo do mestre', () => {
     await expect(page.locator('.escudo__secretas li')).toHaveCount(3)
     await page.getByRole('button', { name: /Ver todas/ }).click()
     await expect(page.locator('.escudo__secretas li')).toHaveCount(5)
+  })
+
+  test('os cartões padrão incluem Ações em combate, Luz e visão e Viagem e ritmo', async ({ page }) => {
+    await page.getByRole('button', { name: 'Consulta', exact: true }).click()
+    for (const nome of ['Ações em combate', 'Luz e visão', 'Viagem e ritmo']) await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Ações em combate', exact: true }).click()
+    await expect(page.getByRole('cell', { name: 'Esquivar', exact: true })).toBeVisible()
+  })
+})
+
+test.describe('escudo de quem já tinha cartões salvos', () => {
+  test('recebe os cartões novos uma vez, no fim; apagar um não o traz de volta', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }] })
+    nuvem.tabela('notas_mestre').push({ campanha_id: 'c1', texto: '', cartoes: [{ id: 'padrao-cds', titulo: 'CDs típicas', texto: 'Dificuldade | CD\nFácil | 10', oculto: false }] })
+    await page.goto('#/c/c1/escudo')
+    await page.getByRole('button', { name: 'Consulta', exact: true }).click()
+    for (const nome of ['CDs típicas', 'Ações em combate', 'Luz e visão', 'Viagem e ritmo']) await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible()
+    await expect.poll(() => (nuvem.tabela('notas_mestre')[0]!.cartoes as { id: string }[]).map((x) => x.id)).toEqual(['padrao-cds', 'padrao-acoes', 'padrao-luz', 'padrao-viagem'])
+    // Apaga a Luz e visão e recarrega: ela não volta.
+    await page.getByRole('button', { name: 'Editar cartões' }).click()
+    await page.getByRole('button', { name: 'Apagar Luz e visão' }).click()
+    await expect.poll(() => (nuvem.tabela('notas_mestre')[0]!.cartoes as { id: string }[]).map((x) => x.id)).toEqual(['padrao-cds', 'padrao-acoes', 'padrao-viagem'])
+    await page.reload()
+    await page.getByRole('button', { name: 'Consulta', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Viagem e ritmo', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Luz e visão', exact: true })).toHaveCount(0)
+  })
+})
+
+test.describe('escudo com combate rolando', () => {
+  test('a Mesa mostra a rodada, a vez e o atalho para o combate', async ({ page }) => {
+    await ligarNuvem(page, {
+      campanhas: [{ id: 'c1', mestre: EU }],
+      combates: [{ vez: 'lia', rodada: 4 }],
+      participantes: [participante({ id: 'lia', nome: 'Capitã Lia', usuario: null, personagem_id: null, iniciativa: 15 })],
+    })
+    await page.goto('#/c/c1/escudo')
+    await expect(page.getByText('Combate em andamento')).toBeVisible()
+    await expect(page.getByText('Rodada 4 · vez de Capitã Lia')).toBeVisible()
+    await page.getByRole('link', { name: 'Ir para o combate' }).click()
+    await expect(page).toHaveURL(/#\/c\/c1\/combate/)
   })
 })
