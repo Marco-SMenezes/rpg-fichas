@@ -154,10 +154,24 @@
     max-width: 720px;
   }
 }
-/* Passo Atributos: o passo inteiro (número, título e formulário) numa coluna centralizada. */
+/* Passo Atributos: o passo inteiro (número, título e formulário) numa coluna centralizada, com letra e linhas maiores. */
 .criacao--atributos > :is(.rotulo, .criacao__titulo, .criacao__corpo) {
-  max-inline-size: 46rem;
+  max-inline-size: 58rem;
   margin-inline: auto;
+}
+.criacao--atributos .tabela-atributos {
+  max-width: none;
+  font-size: var(--t-18);
+}
+.criacao--atributos .tabela-atributos th,
+.criacao--atributos .tabela-atributos td {
+  padding-block: var(--e-12);
+}
+.criacao--atributos .tabela-atributos thead th {
+  font-size: var(--t-14);
+}
+.criacao--atributos .nota {
+  font-size: var(--t-16);
 }
 .passos {
   list-style: none;
