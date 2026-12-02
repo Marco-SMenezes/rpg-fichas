@@ -48,6 +48,8 @@ export function campanha(dados: Partial<Linha> = {}): Linha {
     tema: 'Fantasia',
     descricao: '',
     imagem: null,
+    capa_estilo: 'pano',
+    capa_matiz: null,
     criado_em: new Date().toISOString(),
     ...dados,
   }

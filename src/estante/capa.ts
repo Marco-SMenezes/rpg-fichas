@@ -1,8 +1,7 @@
 /**
- * Aparência do livro de cada campanha na estante: o estilo (pano ou couro) e a cor. Fica neste aparelho, só para quem
- * escolheu; sem escolha, a cor vem do nome da campanha (sempre a mesma). Puro, para testar.
+ * Aparência do livro de cada campanha na estante: o estilo (pano ou couro) e a cor. O mestre escolhe e vale para toda a
+ * mesa (colunas `capa_estilo` e `capa_matiz` da campanha); sem escolha, a cor vem do nome (sempre a mesma). Puro, para testar.
  */
-import { useSyncExternalStore } from 'react'
 
 export type EstiloDaCapa = 'pano' | 'couro'
 export interface Capa {
@@ -37,7 +36,7 @@ export function matizDoNome(nome: string): number {
 
 export const matizDaCapa = (capa: Capa, nome: string) => capa.matiz ?? matizDoNome(nome)
 
-/** Lixo no armazenamento vira a capa padrão; só entra o que é válido. */
+/** Lixo vira a capa padrão; só entra o que é válido. */
 export function normalizarCapa(x: unknown): Capa {
   if (!x || typeof x !== 'object') return CAPA_PADRAO
   const { estilo, matiz } = x as Record<string, unknown>
@@ -47,44 +46,6 @@ export function normalizarCapa(x: unknown): Capa {
   }
 }
 
-const CHAVE = 'tomo:capas-dos-livros'
-type Mapa = Record<string, Capa>
-let cache: Mapa | null = null
-const ouvintes = new Set<() => void>()
-
-function ler(): Mapa {
-  if (cache) return cache
-  let bruto: unknown = {}
-  try {
-    bruto = JSON.parse(localStorage.getItem(CHAVE) ?? '{}')
-  } catch {
-    // Sem armazenamento: usa as capas padrão.
-  }
-  cache = {}
-  if (bruto && typeof bruto === 'object')
-    for (const [id, v] of Object.entries(bruto)) cache[id] = normalizarCapa(v)
-  return cache
-}
-
-export function gravarCapa(campanhaId: string, capa: Capa) {
-  const novo = { ...ler() }
-  if (capa.estilo === 'pano' && capa.matiz === null) delete novo[campanhaId]
-  else novo[campanhaId] = capa
-  cache = novo
-  try {
-    localStorage.setItem(CHAVE, JSON.stringify(novo))
-  } catch {
-    // Vale só até recarregar.
-  }
-  ouvintes.forEach((f) => f())
-}
-
-export function useCapa(campanhaId: string): Capa {
-  return useSyncExternalStore(
-    (f) => {
-      ouvintes.add(f)
-      return () => void ouvintes.delete(f)
-    },
-    () => ler()[campanhaId] ?? CAPA_PADRAO,
-  )
-}
+/** A capa guardada na campanha. */
+export const capaDaCampanha = (c: { capa_estilo?: string | null; capa_matiz?: number | null }): Capa =>
+  normalizarCapa({ estilo: c.capa_estilo, matiz: c.capa_matiz })

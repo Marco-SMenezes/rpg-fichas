@@ -23,6 +23,9 @@ export interface Campanha {
   descricao: string
   /** Imagem da campanha (data URL), ou null. */
   imagem: string | null
+  /** Capa do livro na estante: 'pano' ou 'couro', e a cor em graus (null = automática, pelo nome). */
+  capa_estilo: 'pano' | 'couro'
+  capa_matiz: number | null
   criado_em: string
 }
 
@@ -53,7 +56,7 @@ export interface MinhaCampanha extends Campanha {
   meuPersonagem: string | null
 }
 
-const COLUNAS = 'id, nome, mestre, codigo, notas, sistema, tema, descricao, imagem, criado_em'
+const COLUNAS = 'id, nome, mestre, codigo, notas, sistema, tema, descricao, imagem, capa_estilo, capa_matiz, criado_em'
 
 export function erroLegivel(e: unknown): Error {
   const msg = e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e)
@@ -118,6 +121,8 @@ export async function listarCampanhas(): Promise<MinhaCampanha[]> {
     tema: c.tema ?? '',
     descricao: c.descricao ?? '',
     imagem: c.imagem ?? null,
+    capa_estilo: c.capa_estilo === 'couro' ? ('couro' as const) : ('pano' as const),
+    capa_matiz: c.capa_matiz ?? null,
     souMestre: c.mestre === eu,
     meuPersonagem: vinculo.get(c.id) ?? null,
   }))
@@ -204,7 +209,7 @@ export async function trocarCodigo(campanhaId: string): Promise<string> {
   return (await chamar((c) => c.rpc('trocar_codigo', { c: campanhaId }))) as string
 }
 
-export async function alterarCampanha(campanhaId: string, campos: Partial<Pick<Campanha, 'nome' | 'tema' | 'descricao' | 'imagem'>>) {
+export async function alterarCampanha(campanhaId: string, campos: Partial<Pick<Campanha, 'nome' | 'tema' | 'descricao' | 'imagem' | 'capa_estilo' | 'capa_matiz'>>) {
   await chamar((c) => c.from('campanhas').update(campos).eq('id', campanhaId))
 }
 

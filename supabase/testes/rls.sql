@@ -87,6 +87,27 @@ select pg_temp.esperar((select count(*) from notas_mestre where trilhas is not n
 update campanhas set nome = 'hackeada';
 reset role;
 select pg_temp.esperar((select nome from campanhas) = 'A Mina Perdida', 'jogadora não altera a campanha');
+-- Capa do livro: o mestre escolhe, a mesa lê, ninguém mais altera.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select capa_estilo || '/' || coalesce(capa_matiz::text, 'auto') from campanhas where nome = 'A Mina Perdida') = 'pano/auto', 'capa começa em pano, cor automática');
+update campanhas set capa_estilo = 'couro', capa_matiz = 190;
+reset role;
+select pg_temp.esperar((select capa_estilo from campanhas where nome = 'A Mina Perdida') = 'pano', 'jogadora não muda a capa');
+update campanhas set capa_estilo = 'couro', capa_matiz = 190 where nome = 'A Mina Perdida';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select capa_estilo || '/' || capa_matiz from campanhas where nome = 'A Mina Perdida') = 'couro/190', 'jogadora vê a capa que o mestre escolheu');
+reset role;
+do $$ begin
+  update campanhas set capa_estilo = 'madeira';
+  raise exception 'FALHOU: estilo de capa inválido aceito';
+exception when check_violation then raise notice 'ok: estilo de capa só aceita pano ou couro';
+end $$;
+do $$ begin
+  update campanhas set capa_matiz = 400;
+  raise exception 'FALHOU: cor de capa fora de 0 a 359 aceita';
+exception when check_violation then raise notice 'ok: cor da capa fica entre 0 e 359';
+end $$;
+update campanhas set capa_estilo = 'pano', capa_matiz = null where nome = 'A Mina Perdida';
 do $$ begin
   update campanhas set imagem = 'javascript:alert(1)';
   raise exception 'FALHOU: imagem inválida aceita';

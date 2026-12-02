@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type CSSProperties } from 'react'
-import { criarCampanha, entrarNaCampanha, listarCampanhas, type MinhaCampanha } from '../../../nuvem/campanhas'
+import { alterarCampanha, criarCampanha, entrarNaCampanha, listarCampanhas, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { LADO_DA_IMAGEM } from '../../../imagem/retrato'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { codigoValido, nomeDoSistema, SISTEMAS, type SistemaDaCampanha } from '../../../nuvem/mesa'
@@ -10,7 +10,7 @@ import { ConteudoConta } from '../../componentes/Conta'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
-import { CORES_DA_CAPA, ESTILOS_DA_CAPA, gravarCapa, matizDaCapa, useCapa, type Capa } from '../../../estante/capa'
+import { capaDaCampanha, CORES_DA_CAPA, ESTILOS_DA_CAPA, matizDaCapa, type Capa } from '../../../estante/capa'
 import { useNuvem, usePersonagens } from '../../estado'
 import { caminho, irPara } from '../../rotas'
 import { useCarga } from './usarCarga'
@@ -74,7 +74,8 @@ export function Campanhas() {
  * mesas que você mestra (com a capa de criar) e outra para as que você joga (com a de entrar com código).
  */
 function Estante({ aoCriar, aoEntrar }: { aoCriar: () => void; aoEntrar: () => void }) {
-  const { dados, erro, carregando } = useCarga(listarCampanhas, [])
+  const { dados, setDados, erro, carregando } = useCarga(listarCampanhas, [])
+  const mudar = (nova: MinhaCampanha) => setDados((d) => d?.map((x) => (x.id === nova.id ? nova : x)) ?? d)
   const mestra = (dados ?? []).filter((c) => c.souMestre)
   const joga = (dados ?? []).filter((c) => !c.souMestre)
   return (
@@ -92,7 +93,7 @@ function Estante({ aoCriar, aoEntrar }: { aoCriar: () => void; aoEntrar: () => v
             <p className="suave">{mestra.length ? 'As mesas que você conduz.' : 'Crie uma campanha e passe o código para os jogadores.'}</p>
             <ul className="prateleira__livros">
               {mestra.map((c) => (
-                <Livro key={c.id} c={c} />
+                <Livro key={c.id} c={c} aoMudar={mudar} />
               ))}
               <li>
                 <button type="button" className="livro livro--acao" onClick={aoCriar}>
@@ -109,7 +110,7 @@ function Estante({ aoCriar, aoEntrar }: { aoCriar: () => void; aoEntrar: () => v
             <p className="suave">{joga.length ? 'As mesas em que você entrou.' : 'Peça o código ao mestre da mesa para entrar.'}</p>
             <ul className="prateleira__livros">
               {joga.map((c) => (
-                <Livro key={c.id} c={c} />
+                <Livro key={c.id} c={c} aoMudar={mudar} />
               ))}
               <li>
                 <button type="button" className="livro livro--acao" onClick={aoEntrar}>
@@ -131,10 +132,10 @@ function Estante({ aoCriar, aoEntrar }: { aoCriar: () => void; aoEntrar: () => v
  * Um livro da estante: a capa com o nome da história impresso, a lombada, a moldura dourada e as páginas aparecendo ao
  * lado. Com imagem, ela vira a arte da capa. Quem mestra a campanha leva a fita marcadora. Tocar abre a campanha.
  */
-function Livro({ c }: { c: MinhaCampanha }) {
+function Livro({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void }) {
   const lista = usePersonagens()
   const livres = useFichasLivres()
-  const capa = useCapa(c.id)
+  const capa = capaDaCampanha(c)
   const [pintando, setPintando] = useState(false)
   const pj = lista.find((p) => p.id === c.meuPersonagem) ?? livres.find((f) => f.id === c.meuPersonagem)
   const linha = c.souMestre ? [nomeDoSistema(c.sistema), c.tema].filter(Boolean).join(' · ') : pj ? `com ${pj.nome}` : 'escolha a sua ficha'
@@ -144,21 +145,25 @@ function Livro({ c }: { c: MinhaCampanha }) {
         <CapaDoLivro nome={c.nome} imagem={c.imagem} capa={capa} mestre={c.souMestre} />
         <span className="livro__linha">{linha}</span>
       </a>
-      <button type="button" className="livro__pincel" aria-label={`Mudar a capa de ${c.nome}`} onClick={() => setPintando(true)}>
-        <Icone nome="paleta" tamanho={16} />
-      </button>
-      <Dialogo
-        aberto={pintando}
-        titulo="Capa do livro"
-        aoFechar={() => setPintando(false)}
-        rodape={
-          <button type="button" className="botao botao--primario" onClick={() => setPintando(false)}>
-            Pronto
+      {c.souMestre && (
+        <>
+          <button type="button" className="livro__pincel" aria-label={`Mudar a capa de ${c.nome}`} onClick={() => setPintando(true)}>
+            <Icone nome="paleta" tamanho={16} />
           </button>
-        }
-      >
-        <EditorDaCapa c={c} capa={capa} />
-      </Dialogo>
+          <Dialogo
+            aberto={pintando}
+            titulo="Capa do livro"
+            aoFechar={() => setPintando(false)}
+            rodape={
+              <button type="button" className="botao botao--primario" onClick={() => setPintando(false)}>
+                Pronto
+              </button>
+            }
+          >
+            <EditorDaCapa c={c} capa={capa} aoMudar={aoMudar} />
+          </Dialogo>
+        </>
+      )}
     </li>
   )
 }
@@ -194,9 +199,22 @@ function CapaDoLivro({ nome, imagem, capa, mestre }: { nome: string; imagem: str
   )
 }
 
-/** Escolhe o estilo e a cor do livro. Vale só neste aparelho. */
-function EditorDaCapa({ c, capa }: { c: MinhaCampanha; capa: Capa }) {
+/** Escolhe o estilo e a cor do livro. Fica salvo na campanha: toda a mesa vê, em qualquer aparelho. */
+function EditorDaCapa({ c, capa, aoMudar }: { c: MinhaCampanha; capa: Capa; aoMudar: (c: MinhaCampanha) => void }) {
   const matiz = matizDaCapa(capa, c.nome)
+  const [erro, setErro] = useState('')
+  /** Mostra a mudança na hora; `salvar` falso só mostra (o controle de tom salva ao soltar). */
+  const gravar = (nova: Capa, salvar = true) => {
+    setErro('')
+    const antes = c
+    aoMudar({ ...c, capa_estilo: nova.estilo, capa_matiz: nova.matiz })
+    if (salvar)
+      alterarCampanha(c.id, { capa_estilo: nova.estilo, capa_matiz: nova.matiz }).catch((e: Error) => {
+        aoMudar(antes)
+        setErro(e.message)
+      })
+  }
+  const salvarTom = () => void alterarCampanha(c.id, { capa_estilo: capa.estilo, capa_matiz: capa.matiz }).catch((e: Error) => setErro(e.message))
   return (
     <div className="capa-editor">
       <div className="capa-editor__previa">
@@ -208,7 +226,7 @@ function EditorDaCapa({ c, capa }: { c: MinhaCampanha; capa: Capa }) {
         <legend className="rotulo">Estilo</legend>
         <div className="segmentos">
           {ESTILOS_DA_CAPA.map((e) => (
-            <button key={e.id} type="button" aria-pressed={capa.estilo === e.id} onClick={() => gravarCapa(c.id, { ...capa, estilo: e.id })}>
+            <button key={e.id} type="button" aria-pressed={capa.estilo === e.id} onClick={() => gravar({ ...capa, estilo: e.id })}>
               {e.nome}
             </button>
           ))}
@@ -226,7 +244,7 @@ function EditorDaCapa({ c, capa }: { c: MinhaCampanha; capa: Capa }) {
               style={{ '--matiz': cor.matiz } as CSSProperties}
               aria-label={cor.nome}
               aria-pressed={capa.matiz === cor.matiz}
-              onClick={() => gravarCapa(c.id, { ...capa, matiz: cor.matiz })}
+              onClick={() => gravar({ ...capa, matiz: cor.matiz })}
             />
           ))}
         </div>
@@ -239,13 +257,21 @@ function EditorDaCapa({ c, capa }: { c: MinhaCampanha; capa: Capa }) {
             value={matiz}
             aria-label="Tom da cor"
             className="capa-editor__tom"
-            onChange={(e) => gravarCapa(c.id, { ...capa, matiz: Number(e.target.value) })}
+            onChange={(e) => gravar({ ...capa, matiz: Number(e.target.value) }, false)}
+            onPointerUp={salvarTom}
+            onKeyUp={salvarTom}
+            onBlur={salvarTom}
           />
         </label>
-        <button type="button" className="botao botao--fantasma" disabled={capa.matiz === null} onClick={() => gravarCapa(c.id, { ...capa, matiz: null })}>
+        <button type="button" className="botao botao--fantasma" disabled={capa.matiz === null} onClick={() => gravar({ ...capa, matiz: null })}>
           Cor automática (pelo nome)
         </button>
       </fieldset>
+      {erro && (
+        <p className="aviso" role="alert">
+          {erro}
+        </p>
+      )}
     </div>
   )
 }

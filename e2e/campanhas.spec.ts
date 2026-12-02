@@ -142,8 +142,8 @@ test.describe('Página da campanha', () => {
     expect(erros).toEqual([])
   })
 
-  test('o livro muda de estilo e de cor, e a escolha fica depois de recarregar', async ({ page }) => {
-    await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
+  test('o mestre muda estilo e cor do livro, a escolha vai para a campanha e vale depois de recarregar', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/campanhas')
     const capa = page.locator('.livro__capa').first()
     await expect(capa).not.toHaveClass(/livro__capa--couro/)
@@ -155,11 +155,22 @@ test.describe('Página da campanha', () => {
     await janela.getByRole('button', { name: 'Pronto' }).click()
     await expect(capa).toHaveClass(/livro__capa--couro/)
     await expect(capa).toHaveAttribute('style', /--matiz: 245/)
+    await expect.poll(() => `${nuvem.tabela('campanhas')[0]!.capa_estilo}/${nuvem.tabela('campanhas')[0]!.capa_matiz}`).toBe('couro/245')
     await page.reload()
     await expect(page.locator('.livro__capa').first()).toHaveClass(/livro__capa--couro/)
     // Voltar para a cor automática.
     await page.getByRole('button', { name: 'Mudar a capa de A Mina Perdida' }).click()
     await page.getByRole('button', { name: 'Cor automática (pelo nome)' }).click()
     await expect(page.getByRole('button', { name: 'Cor automática (pelo nome)' })).toBeDisabled()
+    await expect.poll(() => nuvem.tabela('campanhas')[0]!.capa_matiz).toBeNull()
+  })
+
+  test('quem joga vê a capa que o mestre escolheu, mas não tem o botão de mudar', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: OUTRO, capa_estilo: 'couro', capa_matiz: 190 }], membros: [{ campanha_id: 'c1', usuario: EU, apelido: 'Eu' }] })
+    await page.goto('#/campanhas')
+    const capa = page.locator('.livro:not(.livro--acao) .livro__capa').first()
+    await expect(capa).toHaveClass(/livro__capa--couro/)
+    await expect(capa).toHaveAttribute('style', /--matiz: 190/)
+    await expect(page.getByRole('button', { name: /Mudar a capa/ })).toHaveCount(0)
   })
 })
