@@ -202,6 +202,7 @@ Itens novos vão em `dados/equipamento.ts`. Pesos em kg e preços em peças de o
   sobe com uma cópia do modelo) e podem ser vinculadas a campanhas do sistema *Personalizada*: o mestre abre só para leitura, as rolagens dela vão
   para a mesa. Também saem/entram por arquivo JSON.
 - Aba **Guia** (antes Compêndio) para consultar magias (filtro por lista e nível), classes e subclasses, raças, antecedentes, talentos, condições e monstros, com busca sem acento e a página do livro.
+  Também traz o **equipamento do SRD 5.1** completo (moedas, armas, armaduras, equipamento de aventura, ferramentas, montarias e veículos, mercadorias, serviços e pacotes; CC BY 4.0, em metros e quilos), as regras rápidas, favoritos e uma busca em tudo.
 - **Bestiário**: os 322 monstros do SRD 5.1 em português (Guia → Monstros), com busca pelo nome em português ou inglês e
   filtros de tipo e nível de desafio. Os dados ficam em `src/regras/dnd5e/dados/monstros/srd/` e só são baixados quando alguém
   abre o bestiário. A tradução é feita por `scripts/bestiario/` (glossário automático + `frases.json`, frase a frase).

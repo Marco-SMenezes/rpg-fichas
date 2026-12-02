@@ -584,11 +584,15 @@ function CartoesDoGuia({
           <ConteudoDoCartao blocos={blocos} />
         </Item>
       ))}
+      {secao === 'equipamento' && !limite && <p className="suave compendio__credito">{CREDITO_EQUIPAMENTO}</p>}
     </Grupo>
   )
 }
 
 const NDS = ['0', '1/8', '1/4', '1/2', ...Array.from({ length: 30 }, (_, i) => String(i + 1))]
+
+export const CREDITO_EQUIPAMENTO =
+  'Tabelas de equipamento do SRD 5.1 (Wizards of the Coast), licença CC BY 4.0, traduzidas e convertidas para metros e quilos pelo Tomo.'
 
 export const CREDITO_SRD =
   'Monstros do SRD 5.1 (Wizards of the Coast), licença CC BY 4.0, traduzidos pelo Tomo. Ícones dos tipos: game-icons.net (Lorc, Delapouite e colaboradores), CC BY 3.0.'
