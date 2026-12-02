@@ -237,7 +237,7 @@ export function Criacao() {
           </button>
         }
       />
-      <main id="conteudo" tabIndex={-1} className="pagina criacao">
+      <main id="conteudo" tabIndex={-1} className={`pagina criacao${atual.id === 'atributos' ? ' criacao--atributos' : ''}`}>
         <ol className="passos" aria-label="Passos da criação">
           {PASSOS.map((p, i) => (
             <li

@@ -154,6 +154,11 @@
     max-width: 720px;
   }
 }
+/* Passo Atributos: o passo inteiro (número, título e formulário) numa coluna centralizada. */
+.criacao--atributos > :is(.rotulo, .criacao__titulo, .criacao__corpo) {
+  max-inline-size: 46rem;
+  margin-inline: auto;
+}
 .passos {
   list-style: none;
   margin: var(--e-8) 0 var(--e-16);
@@ -705,9 +710,14 @@
   --no: 44px;
   --haste: 2px;
   list-style: none;
-  margin: 0;
+  /* No meio do bloco; com o galho da subclasse (abaixo) fica mais larga, para as duas linhas terem espaço entre si. */
+  margin: 0 auto;
+  width: 100%;
   padding: 0;
   display: grid;
+}
+.trilha--ramo {
+  max-width: 62rem;
 }
 .trilha__linha,
 .trilha__vazio {
