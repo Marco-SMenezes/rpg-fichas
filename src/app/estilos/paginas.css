@@ -2252,9 +2252,6 @@ html.na-aba-dados .resultado {
   gap: var(--e-24);
   min-inline-size: 0;
 }
-.botao-dado--d20 {
-  grid-column: span 2;
-}
 .painel-dados__opcoes > summary {
   cursor: pointer;
   min-block-size: var(--toque);

@@ -18,10 +18,14 @@ test.describe('aba Dados', () => {
     await expect(page.locator('.historico__item')).toHaveCount(1)
   })
 
-  test('o d20 é maior que os outros e as opções avançadas ficam recolhidas até pedir', async ({ page }) => {
-    const d20 = page.getByRole('button', { name: 'd20', exact: true })
-    const d6 = page.getByRole('button', { name: 'd6', exact: true })
-    expect((await d20.boundingBox())!.width).toBeGreaterThan((await d6.boundingBox())!.width * 1.5)
+  test('todos os dados têm o mesmo tamanho e as opções avançadas ficam recolhidas até pedir', async ({ page }) => {
+    const tamanhos = await Promise.all(
+      ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'].map(async (d) => {
+        const caixa = (await page.getByRole('button', { name: d, exact: true }).boundingBox())!
+        return `${Math.round(caixa.width)}x${Math.round(caixa.height)}`
+      }),
+    )
+    expect(new Set(tamanhos).size).toBe(1)
     await expect(page.getByText('Modificador', { exact: true })).toBeHidden()
     await page.getByText('Opções: quantidade, modificador e como contar').click()
     await expect(page.getByText('Modificador', { exact: true })).toBeVisible()

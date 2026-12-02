@@ -353,7 +353,7 @@ export function ConteudoRolador({ historico, aoLimpar, aoRolar, modo, semHistori
         )}
         <div className="painel-dados__grade">
           {DADOS.map((lados) => (
-            <button key={lados} type="button" className={`botao botao-dado${lados === 20 ? ' botao-dado--d20 botao--primario' : ''}`} onClick={() => aoRolar(montar(lados))}>
+            <button key={lados} type="button" className="botao botao-dado" onClick={() => aoRolar(montar(lados))}>
               <span className="numeros">d{lados}</span>
             </button>
           ))}
