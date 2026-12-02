@@ -11,7 +11,7 @@ import { Campanha } from './paginas/campanhas/Campanha'
 import { Campanhas } from './paginas/campanhas/Campanhas'
 import { Dados } from './paginas/Dados'
 import { Contas } from './paginas/Contas'
-import { Compendio } from './paginas/Compendio'
+import { Guia } from './paginas/Guia'
 import { EditorModelo } from './paginas/livre/EditorModelo'
 import { PaginaFichaLivre } from './paginas/livre/FichaLivre'
 import { Modelos } from './paginas/livre/Modelos'
@@ -72,7 +72,7 @@ export function App() {
       {rota.nome === 'campanhas' && <Campanhas />}
       {rota.nome === 'dados' && <Dados />}
       {rota.nome === 'contas' && <Contas />}
-      {rota.nome === 'compendio' && <Compendio />}
+      {rota.nome === 'guia' && <Guia />}
       {rota.nome === 'modelos' && <Modelos />}
       {rota.nome === 'bestiario' && <Bestiario />}
       {rota.nome === 'monstro' && <EditorMonstro id={rota.id} />}

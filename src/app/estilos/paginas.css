@@ -3312,6 +3312,165 @@ button.valor:hover .valor__pv strong {
   align-self: center;
 }
 
+/* ---------- Guia (antes Compêndio) ---------- */
+/* Seções: uma fileira de botões maiores, com ícone; no celular ela rola de lado. */
+.guia__secoes {
+  display: flex;
+  gap: var(--e-8);
+  overflow-x: auto;
+  padding-bottom: var(--e-4);
+  margin-bottom: var(--e-12);
+  scrollbar-width: thin;
+}
+.guia__secoes button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-8);
+  min-block-size: 48px;
+  padding: 0 var(--e-16);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  color: var(--tinta-2);
+  font-size: var(--t-16);
+  font-weight: 700;
+  cursor: pointer;
+}
+.guia__secoes button[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+/* Só a busca fica presa logo abaixo do topo (que tem altura diferente no celular e no computador) enquanto a lista rola;
+   os filtros rolam junto com a página. */
+.guia__filtros {
+  display: contents;
+}
+.guia__busca {
+  position: sticky;
+  top: var(--topo-altura, 52px);
+  z-index: 10;
+  padding: var(--e-8) 0;
+  background: var(--fundo);
+}
+.guia__busca input {
+  inline-size: 100%;
+  font-size: var(--t-18);
+}
+.guia__opcoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e-8) var(--e-12);
+  align-items: end;
+  padding-bottom: var(--e-12);
+  margin-bottom: var(--e-8);
+  border-bottom: 1px solid var(--linha);
+}
+@media (min-width: 720px) {
+  .guia__opcoes {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+}
+.guia__so-fav {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-8);
+  font-weight: 700;
+}
+@media (min-width: 720px) {
+  .guia__so-fav {
+    grid-column: auto;
+  }
+}
+.guia__contagem {
+  font-size: var(--t-16);
+  margin: var(--e-4) 0 var(--e-8);
+}
+/* Cada linha: seta, nome (grande) com a segunda linha de detalhes, e a estrela. */
+.guia .compendio__item > summary {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--e-8);
+  padding: var(--e-12) 0;
+}
+.guia .compendio__item > summary::before {
+  content: none;
+}
+.guia__seta {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  color: var(--acento-forte);
+  transition: transform 0.15s;
+}
+.compendio__item[open] > summary > .guia__seta {
+  transform: rotate(90deg);
+}
+.guia__resumo {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  gap: 2px;
+}
+.guia .compendio__titulo {
+  font-size: var(--t-18);
+  line-height: 1.25;
+}
+.guia__detalhe {
+  color: var(--tinta-suave);
+  font-size: var(--t-16);
+}
+.guia__etiquetas {
+  display: inline-flex;
+  gap: var(--e-4);
+  margin-inline-start: var(--e-4);
+  vertical-align: middle;
+}
+.guia__etiquetas .etiqueta {
+  font-size: var(--t-12);
+}
+.guia__fav {
+  flex: none;
+}
+.guia__fav[aria-pressed='true'] {
+  color: var(--acento-forte);
+}
+.guia .compendio__corpo {
+  padding-inline-start: calc(24px + var(--e-8));
+  font-size: var(--t-16);
+}
+.guia .compendio__corpo :is(p, dd, dt, li, td) {
+  font-size: var(--t-16);
+}
+.guia .compendio__corpo .compendio__titulo {
+  font-size: var(--t-16);
+}
+/* A busca em "Tudo": um grupo por seção. */
+.guia__grupo {
+  margin-bottom: var(--e-24);
+}
+.guia__grupo-titulo {
+  font-size: var(--t-22);
+  margin: var(--e-16) 0 var(--e-4);
+}
+.guia__ver-todas {
+  margin-top: var(--e-8);
+}
+.guia__nada {
+  display: none;
+}
+.guia__tudo > .guia__nada:only-child {
+  display: block;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guia__seta {
+    transition: none;
+  }
+}
+
 /* ---------- Escudo do mestre ---------- */
 .escudo {
   display: grid;

@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test'
+import { ligarNuvem } from './nuvem-simulada'
+
+test.describe('guia', () => {
+  test.beforeEach(async ({ page }) => {
+    await ligarNuvem(page, {})
+    await page.goto('#/guia')
+  })
+
+  test('a aba se chama Guia e o endereço antigo ainda abre', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Guia', level: 1 })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Guia' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Compêndio' })).toHaveCount(0)
+    await page.goto('#/compendio')
+    await expect(page.getByRole('heading', { name: 'Guia', level: 1 })).toBeVisible()
+  })
+
+  test('as seções novas: Equipamento e Regras', async ({ page }) => {
+    await page.getByRole('button', { name: 'Equipamento', exact: true }).click()
+    await page.locator('summary', { hasText: 'Armas' }).click()
+    await expect(page.getByRole('cell', { name: 'Adaga', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Regras', exact: true }).click()
+    await expect(page.getByText('Ações em combate', { exact: true })).toBeVisible()
+  })
+
+  test('as magias dizem "Concentração" por extenso', async ({ page }) => {
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill('bênção')
+    await expect(page.getByText('Concentração', { exact: true }).first()).toBeVisible()
+  })
+
+  test('busca em Tudo: acha em várias seções e leva à seção inteira', async ({ page }) => {
+    await page.getByRole('button', { name: 'Tudo', exact: true }).click()
+    await expect(page.getByText('Digite pelo menos 2 letras')).toBeVisible()
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill('agarrado')
+    await expect(page.getByRole('heading', { name: /^Condições/ })).toBeVisible()
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill('esquivar')
+    await expect(page.getByRole('heading', { name: /^Regras/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Condições/ })).toHaveCount(0)
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill('zzzz-nada')
+    await expect(page.getByText('Nada encontrado para esta busca.')).toBeVisible()
+    await page.getByRole('searchbox', { name: 'Buscar' }).fill('a')
+    await expect(page.getByText('Digite pelo menos 2 letras')).toBeVisible()
+  })
+
+  test('favoritos: a estrela fixa no topo, vale depois de recarregar e "Só favoritos" filtra', async ({ page }) => {
+    await page.getByRole('button', { name: 'Condições', exact: true }).click()
+    const primeira = page.locator('details.compendio__item').first()
+    await expect(primeira).toContainText('Agarrado')
+    await page.getByRole('button', { name: 'Favoritar: Surdo' }).click()
+    await expect(page.locator('details.compendio__item').first()).toContainText('Surdo')
+    await page.reload()
+    await page.getByRole('button', { name: 'Condições', exact: true }).click()
+    await expect(page.locator('details.compendio__item').first()).toContainText('Surdo')
+    await page.getByRole('checkbox', { name: 'Só favoritos' }).check()
+    await expect(page.locator('details.compendio__item')).toHaveCount(1)
+  })
+
+  test('no celular as seções rolam de lado em uma fileira só', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 })
+    const fileira = page.locator('.guia__secoes')
+    const caixas = await fileira.locator('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)))
+    expect(new Set(caixas).size).toBe(1)
+    expect(await fileira.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true)
+  })
+})

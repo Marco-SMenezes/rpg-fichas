@@ -201,8 +201,8 @@ Itens novos vão em `dados/equipamento.ts`. Pesos em kg e preços em peças de o
   fichas sincronizam com a nuvem (mesma tabela `personagens`, com `dados.sistema` = `modelo` ou `livre`; cada ficha
   sobe com uma cópia do modelo) e podem ser vinculadas a campanhas do sistema *Personalizada*: o mestre abre só para leitura, as rolagens dela vão
   para a mesa. Também saem/entram por arquivo JSON.
-- Aba **Compêndio** para consultar magias (filtro por lista e nível), classes e subclasses, raças, antecedentes, talentos, condições e monstros, com busca sem acento e a página do livro.
-- **Bestiário**: os 322 monstros do SRD 5.1 em português (Compêndio → Monstros), com busca pelo nome em português ou inglês e
+- Aba **Guia** (antes Compêndio) para consultar magias (filtro por lista e nível), classes e subclasses, raças, antecedentes, talentos, condições e monstros, com busca sem acento e a página do livro.
+- **Bestiário**: os 322 monstros do SRD 5.1 em português (Guia → Monstros), com busca pelo nome em português ou inglês e
   filtros de tipo e nível de desafio. Os dados ficam em `src/regras/dnd5e/dados/monstros/srd/` e só são baixados quando alguém
   abre o bestiário. A tradução é feita por `scripts/bestiario/` (glossário automático + `frases.json`, frase a frase).
   **Meus personagens** (`#/bestiario`; antes "Meus monstros"): criar, copiar do SRD para editar, foto opcional, importar
@@ -213,5 +213,5 @@ Itens novos vão em `dados/equipamento.ts`. Pesos em kg e preços em peças de o
   **Imagens:** cada tipo de monstro tem um ícone do [game-icons.net](https://game-icons.net) (Lorc, Delapouite e
   colaboradores, licença [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); `iconesDeMonstros.ts`), usado quando não há foto.
   O mestre pode pôr foto em qualquer monstro do SRD sem copiá-lo (botão da câmera no bestiário); a foto fica na conta
-  (`dados.sistema = 'fotomonstro'`) e aparece no bestiário, no Compêndio e no combate.
+  (`dados.sistema = 'fotomonstro'`) e aparece no bestiário, no Guia e no combate.
   Crédito: Monstros do SRD 5.1 (Wizards of the Coast), licença [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), traduzidos pelo Tomo.

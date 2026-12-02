@@ -12,7 +12,7 @@ import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { caminho, irPara } from '../../rotas'
 import { baixarArquivo } from '../../util'
-import { CREDITO_SRD, SeletorOrdem, useMonstrosSRD, type OrdemDeMonstros } from '../Compendio'
+import { CREDITO_SRD, SeletorOrdem, useMonstrosSRD, type OrdemDeMonstros } from '../Guia'
 
 type Origem = 'meus' | 'srd'
 
@@ -161,7 +161,7 @@ export function SeletorDeMonstro({
       <Dialogo aberto={!!pondoFoto} titulo={pondoFoto ? `Foto · ${pondoFoto.nome}` : 'Foto'} aoFechar={() => setPondoFoto(null)}>
         {pondoFoto && (
           <>
-            <p className="suave">A foto fica na sua conta e aparece no bestiário, no Compêndio e no combate. Sem foto, aparece o ícone do tipo.</p>
+            <p className="suave">A foto fica na sua conta e aparece no bestiário, no Guia e no combate. Sem foto, aparece o ícone do tipo.</p>
             <CampoRetrato
               valor={fotos[pondoFoto.id]}
               nome={pondoFoto.nome}
@@ -189,7 +189,7 @@ export function Bestiario() {
 
   return (
     <>
-      <Topo voltarPara={caminho.compendio()} titulo="Bestiário" />
+      <Topo voltarPara={caminho.guia()} titulo="Bestiário" />
       <main id="conteudo" tabIndex={-1} className="pagina lista">
         <div className="lista__cabeca">
           <div>

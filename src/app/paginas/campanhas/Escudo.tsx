@@ -3,6 +3,7 @@ import { alternarOculta, moverSecao, normalizarOrganizacao, SECOES, type IdDaSec
 import { acrescentarNovosPadroes, blocosFiltrados, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao, type Bloco, type Cartao } from '../../../escudo/cartoes'
 import { lerEscudo, salvarCartoes, salvarNotasDoMestre, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { DetalheDados, useRolador } from '../../componentes/Rolador'
+import { ConteudoDoCartao } from '../../componentes/ConteudoDoCartao'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { CampoNotas, CombateAgora } from './Campanha'
@@ -410,43 +411,5 @@ function Cartoes({ c, inicial, editando }: { c: MinhaCampanha; inicial: Cartao[]
         <p>Os cartões voltam a ser os padrão do Tomo. Os que você criou ou editou somem.</p>
       </Dialogo>
     </section>
-  )
-}
-
-function ConteudoDoCartao({ blocos }: { blocos: Bloco[] }) {
-  if (!blocos.length) return <p className="suave">Vazio.</p>
-  return (
-    <>
-      {blocos.map((b, i) =>
-        b.tipo === 'paragrafo' ? (
-          <p key={i}>{b.texto}</p>
-        ) : (
-          <div key={i} className={`escudo__tabela${b.cabecalho.length >= 3 ? ' escudo__tabela--larga' : ''}`}>
-            <table>
-              <thead>
-                <tr>
-                  {b.cabecalho.map((h, j) => (
-                    <th key={j} scope="col">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {b.linhas.map((l, j) => (
-                  <tr key={j}>
-                    {l.map((cel, k) => (
-                      <td key={k} data-rotulo={b.cabecalho[k]}>
-                        {cel}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ),
-      )}
-    </>
   )
 }

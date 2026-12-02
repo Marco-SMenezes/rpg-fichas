@@ -37,7 +37,7 @@ const ABAS: { nome: string; icone: NomeIcone; href: string; ativa: (r: Rota) => 
   { nome: 'Personagens', icone: 'pessoa', href: caminho.lista(), ativa: (r) => r.nome === 'lista' },
   { nome: 'Campanhas', icone: 'mapa', href: caminho.campanhas(), ativa: (r) => r.nome === 'campanhas' || r.nome === 'campanha' },
   { nome: 'Dados', icone: 'dados', href: caminho.dados(), ativa: (r) => r.nome === 'dados' },
-  { nome: 'Compêndio', icone: 'livro', href: caminho.compendio(), ativa: (r) => r.nome === 'compendio' },
+  { nome: 'Guia', icone: 'livro', href: caminho.guia(), ativa: (r) => r.nome === 'guia' },
 ]
 
 /** Abas principais do topo (nas páginas de primeiro nível). */
