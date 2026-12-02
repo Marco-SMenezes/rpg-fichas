@@ -2978,7 +2978,7 @@ button.valor:hover .valor__pv strong {
   margin: 0;
   padding: 0;
   display: grid;
-  border-top: 1px solid var(--linha);
+  gap: 6px;
 }
 .combate__linha {
   display: grid;
@@ -2989,7 +2989,9 @@ button.valor:hover .valor__pv strong {
   align-items: center;
   gap: var(--e-4) var(--e-12);
   padding: 14px var(--e-8) 14px 0;
-  border-bottom: 1px solid var(--linha);
+  /* Toda linha é um bloco com fundo e cantos redondos (o inimigo e a vez só trocam a cor), sem filetes entre elas. */
+  background: var(--superficie);
+  border-radius: var(--raio);
 }
 @media (min-width: 720px) {
   .combate__linha {
