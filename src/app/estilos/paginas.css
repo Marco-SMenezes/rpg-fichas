@@ -3000,11 +3000,7 @@ button.valor:hover .valor__pv strong {
     grid-template-areas: 'seta foto texto inic vida';
   }
 }
-/* Inimigo: fundo avermelhado e ícone do monstro vermelho, para não se confundir com os aliados. A vez (abaixo) tem prioridade no fundo. */
-.combate__linha--inimigo {
-  background: color-mix(in srgb, var(--sangue) 8%, transparent);
-  border-radius: var(--raio);
-}
+/* Inimigo: só o ícone do monstro fica vermelho (e a etiqueta), para não se confundir com os aliados; o fundo é o mesmo das outras linhas. */
 .combate__linha--inimigo .retrato--monstro {
   color: var(--sangue);
   background: var(--sangue-fundo);
