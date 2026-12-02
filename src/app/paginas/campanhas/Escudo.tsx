@@ -33,6 +33,7 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
   const { historico, secretaPorPadrao, definirSecretaPorPadrao } = useRolador()
   const [mostrar, setMostrar] = useState(false)
   const [todas, setTodas] = useState(false)
+  const [personalizando, setPersonalizando] = useState(false)
   const [parte, setParte] = useState<Parte>(() => (lerLocal<string>('tomo:escudo-parte', 'mesa') === 'consulta' ? 'consulta' : 'mesa'))
   const escolherParte = (p: Parte) => {
     setParte(p)
@@ -51,7 +52,6 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
   // Os três blocos da Mesa. A organização (ordem e o que fica escondido) é uma preferência deste aparelho.
   const chaveOrganizacao = `tomo:escudo-mesa:${c.id}`
   const [organizacao, setOrganizacao] = useState<OrganizacaoDaMesa>(() => normalizarOrganizacao(lerLocal<unknown>(chaveOrganizacao, null)))
-  const [personalizando, setPersonalizando] = useState(false)
   const mudarOrganizacao = (o: OrganizacaoDaMesa) => {
     setOrganizacao(o)
     gravarLocal(chaveOrganizacao, o)
@@ -112,23 +112,30 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
   // As duas partes ficam montadas (a que não está à vista só se esconde): trocar de parte não perde o que foi digitado.
   return (
     <div className="escudo">
-      <div className="segmentos escudo__partes" role="group" aria-label="Parte do escudo">
-        <button type="button" aria-pressed={parte === 'mesa'} onClick={() => escolherParte('mesa')}>
-          Mesa
-        </button>
-        <button type="button" aria-pressed={parte === 'consulta'} onClick={() => escolherParte('consulta')}>
-          Consulta
+      <div className="escudo__topo">
+        <div className="segmentos escudo__partes" role="group" aria-label="Parte do escudo">
+          <button type="button" aria-pressed={parte === 'mesa'} onClick={() => escolherParte('mesa')}>
+            Mesa
+          </button>
+          <button type="button" aria-pressed={parte === 'consulta'} onClick={() => escolherParte('consulta')}>
+            Consulta
+          </button>
+        </div>
+        {/* O mesmo botão para as duas partes: o que dá para arrumar depende de onde você está. */}
+        <button type="button" className="botao" aria-pressed={personalizando} onClick={() => setPersonalizando(!personalizando)}>
+          <Icone nome="ajustes" />
+          {personalizando ? 'Pronto' : 'Personalizar'}
         </button>
       </div>
+      {personalizando && (
+        <p className="campo__ajuda">
+          {parte === 'mesa'
+            ? 'Esconda o que não usa e mude a ordem dos blocos. Vale só neste aparelho.'
+            : 'Esconda, mude a ordem, edite ou apague os cartões. Salva sozinho, na sua campanha.'}
+        </p>
+      )}
 
       <div className="escudo__parte" hidden={parte !== 'mesa'}>
-        <div className="escudo__personalizar">
-          <button type="button" className="botao botao--fantasma" aria-pressed={personalizando} onClick={() => setPersonalizando(!personalizando)}>
-            <Icone nome="ajustes" />
-            {personalizando ? 'Pronto' : 'Personalizar'}
-          </button>
-          {personalizando && <span className="campo__ajuda">Esconda o que não usa e mude a ordem. Vale só neste aparelho.</span>}
-        </div>
         {organizacao.ordem.map((id, posicao) => {
           const oculta = organizacao.ocultos.includes(id)
           if (oculta && !personalizando) return null
@@ -136,41 +143,16 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
           return (
             <div key={id} className={`escudo__secao${oculta ? ' escudo__secao--oculta' : ''}`}>
               {personalizando && (
-                <div className="escudo__ajuste" role="group" aria-label={titulo}>
-                  <strong>{titulo}</strong>
-                  <span className="escudo__ajuste-botoes">
-                    <button
-                      type="button"
-                      className="botao botao--fantasma botao--icone"
-                      onClick={() => mudarOrganizacao(moverSecao(organizacao, id, -1))}
-                      disabled={posicao === 0}
-                      aria-label={`Subir ${titulo}`}
-                      title="Subir"
-                    >
-                      <Icone nome="subir" />
-                    </button>
-                    <button
-                      type="button"
-                      className="botao botao--fantasma botao--icone"
-                      onClick={() => mudarOrganizacao(moverSecao(organizacao, id, 1))}
-                      disabled={posicao === organizacao.ordem.length - 1}
-                      aria-label={`Descer ${titulo}`}
-                      title="Descer"
-                    >
-                      <Icone nome="baixar" />
-                    </button>
-                    <button
-                      type="button"
-                      className="botao botao--fantasma"
-                      aria-pressed={oculta}
-                      aria-label={`${oculta ? 'Mostrar' : 'Ocultar'} ${titulo}`}
-                      onClick={() => mudarOrganizacao(alternarOculta(organizacao, id))}
-                    >
-                      <Icone nome="olho" />
-                      {oculta ? 'Mostrar' : 'Ocultar'}
-                    </button>
-                  </span>
-                </div>
+                <BarraDeAjuste
+                  rotulo={<strong>{titulo}</strong>}
+                  nome={titulo}
+                  podeSubir={posicao > 0}
+                  podeDescer={posicao < organizacao.ordem.length - 1}
+                  oculto={oculta}
+                  aoSubir={() => mudarOrganizacao(moverSecao(organizacao, id, -1))}
+                  aoDescer={() => mudarOrganizacao(moverSecao(organizacao, id, 1))}
+                  aoOcultar={() => mudarOrganizacao(alternarOculta(organizacao, id))}
+                />
               )}
               {secoes[id]}
             </div>
@@ -179,15 +161,59 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
       </div>
 
       <div className="escudo__parte" hidden={parte !== 'consulta'}>
-        {escudo.dados ? <Cartoes c={c} inicial={normalizarCartoes(escudo.dados.cartoes, c.sistema)} /> : <p className="suave">{escudo.erro || 'Carregando…'}</p>}
+        {escudo.dados ? <Cartoes c={c} inicial={normalizarCartoes(escudo.dados.cartoes, c.sistema)} editando={personalizando} /> : <p className="suave">{escudo.erro || 'Carregando…'}</p>}
       </div>
     </div>
   )
 }
 
-function Cartoes({ c, inicial }: { c: MinhaCampanha; inicial: Cartao[] }) {
+/** A barra de ajuste que os blocos da Mesa e os cartões da Consulta usam no modo Personalizar: subir, descer, ocultar (e apagar). */
+function BarraDeAjuste({
+  rotulo,
+  nome,
+  podeSubir,
+  podeDescer,
+  oculto,
+  aoSubir,
+  aoDescer,
+  aoOcultar,
+  aoApagar,
+}: {
+  rotulo: ReactNode
+  nome: string
+  podeSubir: boolean
+  podeDescer: boolean
+  oculto: boolean
+  aoSubir: () => void
+  aoDescer: () => void
+  aoOcultar: () => void
+  aoApagar?: () => void
+}) {
+  return (
+    <div className="escudo__ajuste" role="group" aria-label={`Ajustar ${nome}`}>
+      <span className="escudo__ajuste-rotulo">{rotulo}</span>
+      <span className="escudo__ajuste-botoes">
+        <button type="button" className="botao botao--fantasma botao--icone" onClick={aoSubir} disabled={!podeSubir} aria-label={`Subir ${nome}`} title="Subir">
+          <Icone nome="subir" />
+        </button>
+        <button type="button" className="botao botao--fantasma botao--icone" onClick={aoDescer} disabled={!podeDescer} aria-label={`Descer ${nome}`} title="Descer">
+          <Icone nome="baixar" />
+        </button>
+        <button type="button" className="botao botao--fantasma botao--icone" aria-pressed={oculto} onClick={aoOcultar} aria-label={`${oculto ? 'Mostrar' : 'Ocultar'} ${nome}`} title={oculto ? 'Mostrar' : 'Ocultar'}>
+          <Icone nome="olho" />
+        </button>
+        {aoApagar && (
+          <button type="button" className="botao botao--fantasma botao--icone" onClick={aoApagar} aria-label={`Apagar ${nome}`} title="Apagar">
+            <Icone nome="lixo" />
+          </button>
+        )}
+      </span>
+    </div>
+  )
+}
+
+function Cartoes({ c, inicial, editando }: { c: MinhaCampanha; inicial: Cartao[]; editando: boolean }) {
   const [cartoes, setCartoes] = useState(inicial)
-  const [editando, setEditando] = useState(false)
   const [restaurando, setRestaurando] = useState(false)
   const [estado, setEstado] = useState('')
 
@@ -247,10 +273,6 @@ function Cartoes({ c, inicial }: { c: MinhaCampanha; inicial: Cartao[] }) {
     <section className="bloco" aria-labelledby="t-cartoes">
       <div className="bloco__cabeca">
         <h2 id="t-cartoes">Consulta rápida</h2>
-        <button type="button" className="botao" aria-pressed={editando} onClick={() => setEditando(!editando)}>
-          <Icone nome="ajustes" />
-          {editando ? 'Pronto' : 'Editar cartões'}
-        </button>
       </div>
       {estado && (
         <p className="campo__ajuda" aria-live="polite">
@@ -268,7 +290,7 @@ function Cartoes({ c, inicial }: { c: MinhaCampanha; inicial: Cartao[] }) {
         />
       )}
       {cartoes.length === 0 && !editando && (
-        <p className="suave">Nenhum cartão. Toque em "Editar cartões" para criar os seus{c.sistema === 'dnd5e' ? ' ou restaurar os padrões' : ''}.</p>
+        <p className="suave">Nenhum cartão. Toque em "Personalizar" para criar os seus{c.sistema === 'dnd5e' ? ' ou restaurar os padrões' : ''}.</p>
       )}
 
       {editando ? (
@@ -276,12 +298,24 @@ function Cartoes({ c, inicial }: { c: MinhaCampanha; inicial: Cartao[] }) {
           {visiveis.map((x) => (
             <article key={x.id} className={`escudo__cartao${x.oculto ? ' escudo__cartao--oculto' : ''}`}>
               <>
-                <input
-                  className="escudo__titulo-edicao"
-                  value={x.titulo}
-                  aria-label={`Título do cartão ${x.titulo}`}
-                  onChange={(e) => trocar(x.id, { titulo: e.target.value })}
-                  onBlur={() => salvar(cartoes)}
+                <BarraDeAjuste
+                  rotulo={
+                    <input
+                      className="escudo__titulo-edicao"
+                      value={x.titulo}
+                      aria-label={`Título do cartão ${x.titulo}`}
+                      onChange={(e) => trocar(x.id, { titulo: e.target.value })}
+                      onBlur={() => salvar(cartoes)}
+                    />
+                  }
+                  nome={x.titulo}
+                  podeSubir={cartoes[0]?.id !== x.id}
+                  podeDescer={cartoes[cartoes.length - 1]?.id !== x.id}
+                  oculto={x.oculto}
+                  aoSubir={() => salvar(moverCartao(cartoes, x.id, -1))}
+                  aoDescer={() => salvar(moverCartao(cartoes, x.id, 1))}
+                  aoOcultar={() => salvar(cartoes.map((y) => (y.id === x.id ? { ...y, oculto: !y.oculto } : y)))}
+                  aoApagar={() => salvar(cartoes.filter((y) => y.id !== x.id))}
                 />
                 <textarea
                   rows={8}
@@ -290,44 +324,6 @@ function Cartoes({ c, inicial }: { c: MinhaCampanha; inicial: Cartao[] }) {
                   onChange={(e) => trocar(x.id, { texto: e.target.value })}
                   onBlur={() => salvar(cartoes)}
                 />
-                <div className="escudo__acoes">
-                  <button
-                    type="button"
-                    className="botao botao--fantasma botao--icone"
-                    onClick={() => salvar(moverCartao(cartoes, x.id, -1))}
-                    aria-label={`Subir ${x.titulo}`}
-                    title="Subir"
-                  >
-                    <Icone nome="subir" />
-                  </button>
-                  <button
-                    type="button"
-                    className="botao botao--fantasma botao--icone"
-                    onClick={() => salvar(moverCartao(cartoes, x.id, 1))}
-                    aria-label={`Descer ${x.titulo}`}
-                    title="Descer"
-                  >
-                    <Icone nome="baixar" />
-                  </button>
-                  <button
-                    type="button"
-                    className="botao botao--fantasma"
-                    aria-pressed={x.oculto}
-                    onClick={() => salvar(cartoes.map((y) => (y.id === x.id ? { ...y, oculto: !y.oculto } : y)))}
-                  >
-                    <Icone nome="olho" />
-                    {x.oculto ? 'Mostrar' : 'Ocultar'}
-                  </button>
-                  <button
-                    type="button"
-                    className="botao botao--fantasma botao--icone"
-                    onClick={() => salvar(cartoes.filter((y) => y.id !== x.id))}
-                    aria-label={`Apagar ${x.titulo}`}
-                    title="Apagar"
-                  >
-                    <Icone nome="lixo" />
-                  </button>
-                </div>
               </>
             </article>
           ))}

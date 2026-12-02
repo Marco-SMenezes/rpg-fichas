@@ -3436,11 +3436,22 @@ button.valor:hover .valor__pv strong {
 .escudo__parte[hidden] {
   display: none;
 }
-.escudo__personalizar {
+.escudo__topo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: var(--e-8) var(--e-12);
+}
+.escudo__topo .escudo__partes {
+  flex: 1 1 14rem;
+}
+.escudo__ajuste-rotulo {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.escudo__ajuste-rotulo input {
+  inline-size: 100%;
 }
 .escudo__secao {
   display: grid;
@@ -3460,6 +3471,7 @@ button.valor:hover .valor__pv strong {
   display: flex;
   flex-wrap: wrap;
   gap: var(--e-4);
+  margin-inline-start: auto;
 }
 .escudo__secao--oculta > :not(.escudo__ajuste) {
   opacity: 0.45;

@@ -71,7 +71,7 @@ test.describe('escudo de quem já tinha cartões salvos', () => {
     for (const nome of ['CDs típicas', 'Ações em combate', 'Luz e visão', 'Viagem e ritmo']) await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible()
     await expect.poll(() => (nuvem.tabela('notas_mestre')[0]!.cartoes as { id: string }[]).map((x) => x.id)).toEqual(['padrao-cds', 'padrao-acoes', 'padrao-luz', 'padrao-viagem'])
     // Apaga a Luz e visão e recarrega: ela não volta.
-    await page.getByRole('button', { name: 'Editar cartões' }).click()
+    await page.getByRole('button', { name: 'Personalizar' }).click()
     await page.getByRole('button', { name: 'Apagar Luz e visão' }).click()
     await expect.poll(() => (nuvem.tabela('notas_mestre')[0]!.cartoes as { id: string }[]).map((x) => x.id)).toEqual(['padrao-cds', 'padrao-acoes', 'padrao-viagem'])
     await page.reload()
@@ -127,6 +127,20 @@ test.describe('personalizar a Mesa do escudo', () => {
     await page.getByRole('button', { name: 'Personalizar' }).click()
     await expect(page.getByRole('button', { name: 'Subir Combate em andamento' })).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Descer Anotações' })).toBeDisabled()
+  })
+
+  test('o botão Personalizar é o mesmo nas duas partes e a barra de ajuste também', async ({ page }) => {
+    const botao = page.getByRole('button', { name: /^(Personalizar|Pronto)$/ })
+    await expect(botao).toHaveCount(1)
+    await botao.click()
+    await expect(page.getByRole('group', { name: 'Ajustar Rolagens secretas' }).getByRole('button', { name: 'Subir Rolagens secretas' })).toBeVisible()
+    // Na Consulta, o mesmo botão (ainda em "Pronto") liga os cartões no mesmo padrão: subir, descer, ocultar e apagar.
+    await page.getByRole('button', { name: 'Consulta', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Pronto' })).toHaveCount(1)
+    const barra = page.getByRole('group', { name: 'Ajustar CDs típicas' })
+    for (const nome of ['Subir CDs típicas', 'Descer CDs típicas', 'Ocultar CDs típicas', 'Apagar CDs típicas']) await expect(barra.getByRole('button', { name: nome })).toBeVisible()
+    await page.getByRole('button', { name: 'Pronto' }).click()
+    await expect(page.getByRole('group', { name: 'Ajustar CDs típicas' })).toHaveCount(0)
   })
 })
 
