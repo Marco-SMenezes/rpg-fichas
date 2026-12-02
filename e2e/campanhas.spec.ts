@@ -141,4 +141,25 @@ test.describe('Página da campanha', () => {
     }
     expect(erros).toEqual([])
   })
+
+  test('o livro muda de estilo e de cor, e a escolha fica depois de recarregar', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
+    await page.goto('#/campanhas')
+    const capa = page.locator('.livro__capa').first()
+    await expect(capa).not.toHaveClass(/livro__capa--couro/)
+    await page.getByRole('button', { name: 'Mudar a capa de A Mina Perdida' }).click()
+    const janela = page.getByRole('dialog', { name: 'Capa do livro' })
+    await janela.getByRole('button', { name: 'Couro' }).click()
+    await janela.getByRole('button', { name: 'Azul' }).click()
+    await expect(janela.locator('.livro__capa--couro')).toBeVisible()
+    await janela.getByRole('button', { name: 'Pronto' }).click()
+    await expect(capa).toHaveClass(/livro__capa--couro/)
+    await expect(capa).toHaveAttribute('style', /--matiz: 245/)
+    await page.reload()
+    await expect(page.locator('.livro__capa').first()).toHaveClass(/livro__capa--couro/)
+    // Voltar para a cor automática.
+    await page.getByRole('button', { name: 'Mudar a capa de A Mina Perdida' }).click()
+    await page.getByRole('button', { name: 'Cor automática (pelo nome)' }).click()
+    await expect(page.getByRole('button', { name: 'Cor automática (pelo nome)' })).toBeDisabled()
+  })
 })

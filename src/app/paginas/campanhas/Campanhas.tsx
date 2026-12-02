@@ -10,6 +10,7 @@ import { ConteudoConta } from '../../componentes/Conta'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
+import { CORES_DA_CAPA, ESTILOS_DA_CAPA, gravarCapa, matizDaCapa, useCapa, type Capa } from '../../../estante/capa'
 import { useNuvem, usePersonagens } from '../../estado'
 import { caminho, irPara } from '../../rotas'
 import { useCarga } from './usarCarga'
@@ -126,10 +127,6 @@ function Estante({ aoCriar, aoEntrar }: { aoCriar: () => void; aoEntrar: () => v
   )
 }
 
-/** Cores de capa, em matiz (graus): cada livro ganha uma pelo nome, sempre a mesma. */
-const MATIZES = [25, 50, 90, 150, 190, 245, 295, 340]
-const matizDoNome = (nome: string) => MATIZES[[...nome].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % MATIZES.length]!
-
 /**
  * Um livro da estante: a capa com o nome da história impresso, a lombada, a moldura dourada e as páginas aparecendo ao
  * lado. Com imagem, ela vira a arte da capa. Quem mestra a campanha leva a fita marcadora. Tocar abre a campanha.
@@ -137,25 +134,119 @@ const matizDoNome = (nome: string) => MATIZES[[...nome].reduce((h, c) => (h * 31
 function Livro({ c }: { c: MinhaCampanha }) {
   const lista = usePersonagens()
   const livres = useFichasLivres()
+  const capa = useCapa(c.id)
+  const [pintando, setPintando] = useState(false)
   const pj = lista.find((p) => p.id === c.meuPersonagem) ?? livres.find((f) => f.id === c.meuPersonagem)
   const linha = c.souMestre ? [nomeDoSistema(c.sistema), c.tema].filter(Boolean).join(' · ') : pj ? `com ${pj.nome}` : 'escolha a sua ficha'
   return (
-    <li>
+    <li className="livro__item">
       <a className="livro" href={caminho.campanha(c.id)}>
-        <span className="livro__capa" style={{ '--matiz': matizDoNome(c.nome) } as CSSProperties}>
-          <span className="livro__paginas" aria-hidden="true" />
-          <span className={`livro__frente${c.imagem ? ' livro__frente--arte' : ''}`}>
-            {c.imagem && <img src={c.imagem} alt="" />}
-            <span className="livro__lombada" aria-hidden="true" />
-            <span className="livro__moldura" aria-hidden="true" />
-            <span className="livro__titulo">{c.nome}</span>
-            <span className="livro__enfeite" aria-hidden="true" />
-          </span>
-          {c.souMestre && <span className="livro__fita" aria-hidden="true" title="Você é o mestre" />}
-        </span>
+        <CapaDoLivro nome={c.nome} imagem={c.imagem} capa={capa} mestre={c.souMestre} />
         <span className="livro__linha">{linha}</span>
       </a>
+      <button type="button" className="livro__pincel" aria-label={`Mudar a capa de ${c.nome}`} onClick={() => setPintando(true)}>
+        <Icone nome="paleta" tamanho={16} />
+      </button>
+      <Dialogo
+        aberto={pintando}
+        titulo="Capa do livro"
+        aoFechar={() => setPintando(false)}
+        rodape={
+          <button type="button" className="botao botao--primario" onClick={() => setPintando(false)}>
+            Pronto
+          </button>
+        }
+      >
+        <EditorDaCapa c={c} capa={capa} />
+      </Dialogo>
     </li>
+  )
+}
+
+/** A capa em si: serve para a estante e para a prévia da janela de personalizar. */
+function CapaDoLivro({ nome, imagem, capa, mestre }: { nome: string; imagem: string | null | undefined; capa: Capa; mestre: boolean }) {
+  const couro = capa.estilo === 'couro'
+  return (
+    <span className={`livro__capa${couro ? ' livro__capa--couro' : ''}`} style={{ '--matiz': matizDaCapa(capa, nome) } as CSSProperties}>
+      <span className="livro__paginas" aria-hidden="true" />
+      <span className={`livro__frente${imagem ? ' livro__frente--arte' : ''}`}>
+        {imagem && <img src={imagem} alt="" />}
+        <span className="livro__lombada" aria-hidden="true" />
+        {couro ? (
+          <>
+            <span className="livro__cinta" aria-hidden="true" />
+            <span className="livro__canto livro__canto--a" aria-hidden="true" />
+            <span className="livro__canto livro__canto--b" aria-hidden="true" />
+            <span className="livro__etiqueta">
+              <span className="livro__titulo">{nome}</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="livro__moldura" aria-hidden="true" />
+            <span className="livro__titulo">{nome}</span>
+            <span className="livro__enfeite" aria-hidden="true" />
+          </>
+        )}
+      </span>
+      {mestre && <span className="livro__fita" aria-hidden="true" title="Você é o mestre" />}
+    </span>
+  )
+}
+
+/** Escolhe o estilo e a cor do livro. Vale só neste aparelho. */
+function EditorDaCapa({ c, capa }: { c: MinhaCampanha; capa: Capa }) {
+  const matiz = matizDaCapa(capa, c.nome)
+  return (
+    <div className="capa-editor">
+      <div className="capa-editor__previa">
+        <div className="livro">
+          <CapaDoLivro nome={c.nome} imagem={c.imagem} capa={capa} mestre={c.souMestre} />
+        </div>
+      </div>
+      <fieldset className="capa-editor__grupo">
+        <legend className="rotulo">Estilo</legend>
+        <div className="segmentos">
+          {ESTILOS_DA_CAPA.map((e) => (
+            <button key={e.id} type="button" aria-pressed={capa.estilo === e.id} onClick={() => gravarCapa(c.id, { ...capa, estilo: e.id })}>
+              {e.nome}
+            </button>
+          ))}
+        </div>
+        <p className="campo__ajuda">{ESTILOS_DA_CAPA.find((e) => e.id === capa.estilo)?.ajuda}</p>
+      </fieldset>
+      <fieldset className="capa-editor__grupo">
+        <legend className="rotulo">Cor</legend>
+        <div className="capa-editor__cores">
+          {CORES_DA_CAPA.map((cor) => (
+            <button
+              key={cor.matiz}
+              type="button"
+              className="capa-editor__cor"
+              style={{ '--matiz': cor.matiz } as CSSProperties}
+              aria-label={cor.nome}
+              aria-pressed={capa.matiz === cor.matiz}
+              onClick={() => gravarCapa(c.id, { ...capa, matiz: cor.matiz })}
+            />
+          ))}
+        </div>
+        <label className="campo">
+          <span className="rotulo">Qualquer tom</span>
+          <input
+            type="range"
+            min={0}
+            max={359}
+            value={matiz}
+            aria-label="Tom da cor"
+            className="capa-editor__tom"
+            onChange={(e) => gravarCapa(c.id, { ...capa, matiz: Number(e.target.value) })}
+          />
+        </label>
+        <button type="button" className="botao botao--fantasma" disabled={capa.matiz === null} onClick={() => gravarCapa(c.id, { ...capa, matiz: null })}>
+          Cor automática (pelo nome)
+        </button>
+      </fieldset>
+    </div>
   )
 }
 

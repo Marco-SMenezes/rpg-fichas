@@ -2097,6 +2097,135 @@ button.valor:hover .valor__pv strong {
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
   z-index: 1;
 }
+/* Capa de couro: textura, cinta escura perto da borda, cantoneiras douradas e o nome numa etiqueta de papel. */
+.livro__capa--couro .livro__frente {
+  align-content: center;
+  padding: 24px 30px 24px 28px;
+  background:
+    radial-gradient(circle at 30% 20%, rgb(255 255 255 / 0.12), transparent 50%),
+    repeating-radial-gradient(circle at 20% 30%, rgb(0 0 0 / 0.08) 0 1px, transparent 1px 3px),
+    var(--pano);
+}
+.livro__capa--couro .livro__frente--arte {
+  background: oklch(0.2 0.03 var(--matiz, 40));
+  align-content: end;
+  padding-block-end: 26px;
+}
+.livro__capa--couro .livro__frente--arte::after {
+  display: none;
+}
+.livro__capa--couro .livro__lombada {
+  inline-size: 14px;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.15) 60%, rgb(255 255 255 / 0.1) 80%, rgb(0 0 0 / 0.25));
+}
+.livro__cinta {
+  position: absolute;
+  inset: 0 22px 0 auto;
+  inline-size: 10px;
+  background: #1b1512;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+  z-index: 2;
+}
+.livro__canto {
+  position: absolute;
+  inline-size: 26px;
+  block-size: 26px;
+  background: linear-gradient(135deg, #e6c97e, #a98835);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  z-index: 2;
+}
+.livro__canto--a {
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  transform: scaleX(-1);
+}
+.livro__canto--b {
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  transform: scale(-1);
+}
+.livro__etiqueta {
+  position: relative;
+  z-index: 3;
+  inline-size: 100%;
+  margin-inline-end: 16px;
+  padding: 12px 10px;
+  background: #ede0bf;
+  border: 1px solid #b79a58;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.livro__etiqueta .livro__titulo {
+  display: block;
+  color: #2b2218;
+  text-shadow: none;
+  font-size: clamp(0.95rem, 1rem + 0.2vw, 1.2rem);
+}
+.livro__item {
+  position: relative;
+}
+/* O pincel fica sobre o canto da capa, fora do link. */
+.livro__pincel {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 16px;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(15 12 10 / 0.6);
+  color: #f5ecd6;
+  cursor: pointer;
+}
+.livro__pincel:hover {
+  background: rgb(15 12 10 / 0.85);
+}
+.capa-editor {
+  display: grid;
+  gap: var(--e-16);
+}
+.capa-editor__previa {
+  display: grid;
+  justify-items: center;
+}
+.capa-editor__previa .livro {
+  inline-size: 150px;
+  pointer-events: none;
+}
+.capa-editor__grupo {
+  display: grid;
+  gap: var(--e-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.capa-editor__cores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8);
+}
+.capa-editor__cor {
+  inline-size: 40px;
+  block-size: 40px;
+  padding: 0;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: oklch(0.46 0.1 var(--matiz));
+  box-shadow: 0 0 0 1px var(--linha-forte);
+  cursor: pointer;
+}
+.capa-editor__cor[aria-pressed='true'] {
+  border-color: var(--superficie);
+  box-shadow: 0 0 0 2px var(--acento);
+}
+.capa-editor__tom {
+  inline-size: 100%;
+  accent-color: var(--acento);
+}
 @media (prefers-reduced-motion: no-preference) {
   .livro:hover .livro__capa {
     transform: translateY(-4px);
