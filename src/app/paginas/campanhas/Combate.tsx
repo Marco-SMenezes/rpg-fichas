@@ -921,7 +921,7 @@ function Linha({
 
       <span className="combate__vida">
         {monstroSemVida ? (
-          <span className="combate__morte">
+          <span className="combate__morte combate__morte--monstro">
             <span className="combate__morte-situacao combate__morte-situacao--morto">Morto</span>
           </span>
         ) : vida ? (

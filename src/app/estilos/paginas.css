@@ -3010,13 +3010,12 @@ button.valor:hover .valor__pv strong {
   border-radius: var(--raio);
 }
 .combate__linha--caido .combate__nome {
-  text-decoration: line-through;
   opacity: 0.7;
 }
 /* Morto neste combate: a linha inteira apagada e com a faixa de perigo, até o mestre trazer de volta */
 .combate__linha--morto {
-  border-left: 3px solid var(--sangue);
-  padding-left: var(--e-8);
+  /* A faixa é uma sombra por dentro, para a linha não ganhar largura nem sair do alinhamento das outras. */
+  box-shadow: inset 3px 0 0 var(--sangue);
 }
 .combate__linha--morto .combate__retrato,
 .combate__linha--morto .combate__texto,
@@ -3387,6 +3386,11 @@ button.combate__pv-valor:hover {
   justify-content: flex-end;
   /* Abaixo da vida e dos botões do mestre. */
   order: 1;
+}
+/* Monstro morto não tem vida para mostrar: o "Morto" fica na mesma linha, no lugar da vida, e a linha não cresce. */
+.combate__morte--monstro {
+  flex-basis: auto;
+  order: 0;
 }
 .combate__morte-situacao {
   font-weight: 700;
