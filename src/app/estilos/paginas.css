@@ -3395,7 +3395,6 @@ button.valor:hover .valor__pv strong {
 .escudo__partes {
   display: flex;
   inline-size: 100%;
-  max-inline-size: 24rem;
 }
 .escudo__partes button {
   flex: 1;
@@ -3417,13 +3416,11 @@ button.valor:hover .valor__pv strong {
 }
 .escudo__busca {
   inline-size: 100%;
-  max-inline-size: 36rem;
   font-size: var(--t-16);
 }
 .escudo__consulta {
   display: grid;
   gap: var(--e-8);
-  max-inline-size: 60rem;
 }
 .escudo__item {
   border: 1px solid var(--linha);
