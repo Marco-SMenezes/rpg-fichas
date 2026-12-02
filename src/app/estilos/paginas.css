@@ -3347,18 +3347,139 @@ button.valor:hover .valor__pv strong {
 .escudo__tabela table {
   inline-size: 100%;
   border-collapse: collapse;
-  font-size: var(--t-14);
+  font-size: var(--t-16);
+  line-height: 1.4;
 }
 .escudo__tabela th,
 .escudo__tabela td {
   text-align: start;
   vertical-align: top;
-  padding: var(--e-4) var(--e-8) var(--e-4) 0;
+  padding: var(--e-8) var(--e-12) var(--e-8) 0;
   border-bottom: 1px solid var(--linha);
 }
 .escudo__tabela th {
   font-weight: 700;
-  color: var(--tinta-suave);
+  font-size: var(--t-14);
+  color: var(--tinta-2);
+}
+/* Celular, tabelas de 3 colunas ou mais: cada linha vira um bloco (nome em cima, o resto com o rótulo da coluna). */
+@media (max-width: 599px) {
+  .escudo__tabela--larga thead {
+    display: none;
+  }
+  .escudo__tabela--larga table,
+  .escudo__tabela--larga tbody {
+    display: block;
+  }
+  .escudo__tabela--larga tr {
+    display: grid;
+    gap: 2px;
+    padding: var(--e-8) 0;
+    border-bottom: 1px solid var(--linha);
+  }
+  .escudo__tabela--larga td {
+    padding: 0;
+    border: 0;
+  }
+  .escudo__tabela--larga td:first-child {
+    font-weight: 700;
+    font-size: var(--t-18);
+  }
+  .escudo__tabela--larga td:not(:first-child)::before {
+    content: attr(data-rotulo) ': ';
+    color: var(--tinta-suave);
+  }
+}
+
+/* Escudo: duas partes (Mesa e Consulta) e cartões de consulta que abrem um de cada vez. */
+.escudo__partes {
+  display: flex;
+  inline-size: 100%;
+  max-inline-size: 24rem;
+}
+.escudo__partes button {
+  flex: 1;
+  min-block-size: 44px;
+  font-size: var(--t-16);
+}
+.escudo__parte {
+  display: grid;
+  gap: var(--e-16);
+}
+.escudo__parte[hidden] {
+  display: none;
+}
+.escudo__secretas {
+  font-size: var(--t-16);
+}
+.escudo__ver-todas {
+  justify-self: start;
+}
+.escudo__busca {
+  inline-size: 100%;
+  max-inline-size: 36rem;
+  font-size: var(--t-16);
+}
+.escudo__consulta {
+  display: grid;
+  gap: var(--e-8);
+  max-inline-size: 60rem;
+}
+.escudo__item {
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+.escudo__item--aberto {
+  border-color: var(--linha-forte);
+}
+.escudo__item-cabeca {
+  display: flex;
+  align-items: center;
+  gap: var(--e-4);
+  padding-inline-end: var(--e-4);
+}
+.escudo__item-cabeca h3 {
+  flex: 1;
+  margin: 0;
+  min-inline-size: 0;
+}
+.escudo__item-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: 52px;
+  padding: 0 var(--e-16);
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-22);
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+.escudo__item-titulo svg {
+  flex: none;
+  transition: transform 0.15s;
+}
+.escudo__item--aberto .escudo__item-titulo svg {
+  transform: rotate(90deg);
+}
+.escudo__item-corpo {
+  padding: 0 var(--e-16) var(--e-12);
+  display: grid;
+  gap: var(--e-8);
+  font-size: var(--t-16);
+}
+.escudo__item-corpo p {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .escudo__item-titulo svg {
+    transition: none;
+  }
 }
 button.combate__pv-valor {
   border: 1px dashed transparent;

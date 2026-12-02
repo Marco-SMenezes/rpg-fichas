@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocosDoCartao, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao } from './cartoes'
+import { blocosDoCartao, blocosFiltrados, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao } from './cartoes'
 
 describe('cartões padrão', () => {
   it('D&D 5e tem os sete cartões, nesta ordem', () => {
@@ -53,5 +53,29 @@ describe('ordem', () => {
     expect(moverCartao(l, '1', 1).map((c) => c.id)).toEqual(['0', '2', '1'])
     expect(moverCartao(l, '0', -1).map((c) => c.id)).toEqual(['0', '1', '2'])
     expect(moverCartao(l, '2', 1).map((c) => c.id)).toEqual(['0', '1', '2'])
+  })
+})
+
+describe('busca nos cartões', () => {
+  const condicoes = cartoesPadrao('dnd5e').find((c) => c.id === 'padrao-condicoes')!
+  it('sem busca ou com o título, mostra tudo', () => {
+    expect(blocosFiltrados(condicoes, '')).toEqual(blocosDoCartao(condicoes.texto))
+    expect(blocosFiltrados(condicoes, 'condições')).toEqual(blocosDoCartao(condicoes.texto))
+  })
+  it('acha a linha, sem acento nem maiúsculas', () => {
+    const r = blocosFiltrados(condicoes, 'AGARRADO')
+    expect(r).toHaveLength(1)
+    expect(r![0]).toMatchObject({ tipo: 'tabela' })
+    const linhas = (r![0] as { linhas: string[][] }).linhas
+    expect(linhas.length).toBeGreaterThan(0)
+    expect(linhas.every((l) => l.join(' ').toLowerCase().includes('agarrado'))).toBe(true)
+  })
+  it('nada que bata devolve null', () => {
+    expect(blocosFiltrados(condicoes, 'zzzz-nada')).toBeNull()
+  })
+  it('acha em parágrafo', () => {
+    const c = { titulo: 'Notas', texto: 'Descanso longo: 8 horas.\nOutra coisa.' }
+    expect(blocosFiltrados(c, 'descanso')).toEqual([{ tipo: 'paragrafo', texto: 'Descanso longo: 8 horas.' }])
+    expect(blocosFiltrados(c, 'outra')).toEqual([{ tipo: 'paragrafo', texto: 'Outra coisa.' }])
   })
 })

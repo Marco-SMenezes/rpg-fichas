@@ -156,6 +156,28 @@ export function blocosDoCartao(texto: string): Bloco[] {
   return blocos
 }
 
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/**
+ * O que o cartão mostra para uma busca: tudo, se a busca é vazia ou bate no título; senão só os parágrafos e as linhas
+ * de tabela que a contêm (sem acento nem maiúsculas). `null` quando nada bate.
+ */
+export function blocosFiltrados(c: Pick<Cartao, 'titulo' | 'texto'>, busca: string): Bloco[] | null {
+  const q = semAcento(busca.trim())
+  const todos = blocosDoCartao(c.texto)
+  if (!q || semAcento(c.titulo).includes(q)) return todos
+  const achados: Bloco[] = []
+  for (const b of todos) {
+    if (b.tipo === 'paragrafo') {
+      if (semAcento(b.texto).includes(q)) achados.push(b)
+    } else {
+      const linhas = b.linhas.filter((l) => l.some((cel) => semAcento(cel).includes(q)))
+      if (linhas.length) achados.push({ ...b, linhas })
+    }
+  }
+  return achados.length ? achados : null
+}
+
 export function moverCartao(l: Cartao[], id: string, direcao: -1 | 1): Cartao[] {
   const i = l.findIndex((c) => c.id === id)
   const j = i + direcao
