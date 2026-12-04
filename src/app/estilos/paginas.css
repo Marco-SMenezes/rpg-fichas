@@ -1902,6 +1902,7 @@ button.valor:hover .valor__pv strong {
 /* Na aba Campanha, cada parte é um cartão neutro (a campanha não é de um sistema só). */
 .campanha__faixas > .bloco,
 .campanha__dupla > .bloco,
+.bloco.campanha__combate,
 .campanha > .rolagens-vivo,
 .campanha > .campanha__perigo {
   padding: var(--e-16) var(--e-20, 20px) var(--e-20, 20px);
