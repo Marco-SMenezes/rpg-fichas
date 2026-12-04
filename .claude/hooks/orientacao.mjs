@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Hook SessionStart: ao abrir (ou retomar) uma sessão, imprime um quadro curto para o Claude já nascer orientado:
-// branch, últimos commits, o que está sem commit e o começo de docs/passagem.md (escrito pela skill /passagem).
-// A saída vai para o contexto, então fica enxuta de propósito (uns 25 linhas).
+// branch, últimos commits e o que está sem commit. O estado do projeto (status, pendências, decisões) vive no
+// segundo cérebro (Drive: SegundoCerebro/Projetos/site-fichas), não no repositório público.
+// A saída vai para o contexto, então fica enxuta de propósito (uns 15 linhas).
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const raiz = resolve(process.env.CLAUDE_PROJECT_DIR || process.cwd())
@@ -26,13 +26,7 @@ linhas.push(mudancas.length ? `Sem commit (${mudancas.length}):` : 'Árvore limp
 linhas.push(...mudancas.slice(0, 8).map((l) => `  ${l}`))
 if (mudancas.length > 8) linhas.push(`  … e mais ${mudancas.length - 8}`)
 
-const passagem = resolve(raiz, 'docs/passagem.md')
-if (existsSync(passagem)) {
-  const texto = readFileSync(passagem, 'utf8').split('\n').slice(0, 30).join('\n').trim()
-  linhas.push('', '### docs/passagem.md (começo)', texto)
-} else {
-  linhas.push('', 'Ainda não há docs/passagem.md. Ao fim do trabalho, o usuário pode pedir /passagem para criar.')
-}
+linhas.push('', 'Estado e decisões do projeto: leia Projetos/site-fichas/contexto.md no Drive (SegundoCerebro). Ao fim do trabalho, peça para atualizar o contexto.md.')
 linhas.push('', 'Arquivos grandes (magias.ts, frases.json, monstros/srd, paginas.css, Combate.tsx): use Grep ou leia por trecho.')
 
 process.stdout.write(linhas.join('\n') + '\n')
