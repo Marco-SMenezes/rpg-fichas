@@ -60,7 +60,9 @@ export function AcoesDeNivel({
   return (
     <div className="mesa__nivel">
       <p className="suave mesa__nivel-dados">
-        {[membro.nivel != null && `Nível ${membro.nivel}`, membro.xp != null && `${membro.xp.toLocaleString('pt-BR')} XP`].filter(Boolean).join(' · ')}
+        {[membro.nivel != null && `Nível ${membro.nivel}`, membro.xp != null && `${membro.xp.toLocaleString('pt-BR')} XP`]
+          .filter(Boolean)
+          .join(' · ')}
         {aguardando && <span> · aguardando o aparelho de {nome}</span>}
       </p>
       <div className="mesa__nivel-form">
