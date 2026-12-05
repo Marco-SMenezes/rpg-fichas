@@ -33,13 +33,13 @@ Em `travas.test.ts`: `em(classeId, nivel, subclasseId = null, magias: string[] =
 
 ---
 
-### Tarefa 0: Linha de base
+### Task 0: Linha de base
 
 - [ ] Criar a branch `travas-de-regra` no clone.
 - [ ] `npm ci` e `npx playwright install chromium`.
 - [ ] `npx tsc -b`, `npx vitest run`, `npm run e2e`. Esperado: tipos ok, 534 de regras, 340 no navegador (6 pulados). Anotar qualquer falha anterior à mudança.
 
-### Tarefa 1: Quantidades, grimório e Arcana Mística
+### Task 1: Quantidades, grimório e Arcana Mística
 
 **Files:** Create `src/regras/dnd5e/motor/travas.ts`, `travas.test.ts`. Modify `motor/magias.ts`, `tipos.ts` (`magias: { id; preparada; copiada?: boolean }[]`).
 
@@ -76,7 +76,7 @@ it('excessos aponta a categoria', () => {
 - [ ] Implementar. `magiasDisponiveis` passa a oferecer, acima do maior espaço, só os círculos de `circulosDeArcana`.
 - [ ] Rodar de novo e a suíte inteira → PASS. Commit.
 
-### Tarefa 2: Restrição de escola
+### Task 2: Restrição de escola
 
 **Files:** `motor/travas.ts`, `travas.test.ts`, `motor/progressao.ts` (`magiasTravadas`).
 
@@ -104,7 +104,7 @@ it('Trapaceiro Arcano não desmarca Mãos Mágicas', () => {
 
 - [ ] FAIL → implementar (`motivoParaMarcar` pode nascer aqui só com a escola) → PASS. Com Mãos Mágicas ausente, o último truque livre fica reservado para ela. Commit.
 
-### Tarefa 3: Marcar, desmarcar e preparar por contexto
+### Task 3: Marcar, desmarcar e preparar por contexto
 
 **Também cria** `src/regras/liberacoes.ts` (+ teste) e `liberacoes?: Record<string, number>` em `Personagem`: `temLiberacao(f, chave): boolean`, `somarLiberacao<T>(f: T, chave): T`, `gastarLiberacao<T>(f: T, chave): T`, `encerrarLiberacao<T>(f: T, chave): T`, com `T extends { liberacoes?: Record<string, number> }`. Teste: somar duas e gastar uma deixa uma; encerrar zera; gastar sem saldo não fica negativo.
 
@@ -168,7 +168,7 @@ it('Segredos Mágicos não passam do total', () => { /* bardo conhecimento 6º: 
 
 - [ ] FAIL → implementar → PASS. Conferir que os testes antigos de `magias.test.ts` e `classes-conjuradoras.test.ts` seguem verdes. Commit.
 
-### Tarefa 4: Subida de nível no motor
+### Task 4: Subida de nível no motor
 
 **Files:** `motor/progressao.ts`, `motor/travas.ts`, testes.
 
@@ -181,7 +181,7 @@ it('Segredos Mágicos não passam do total', () => { /* bardo conhecimento 6º: 
 
 - [ ] Testes: mago 3º aceita 2 magias de 2º círculo no grimório e recusa a 3ª (`/2º círculo/`); bardo 3º idem (1 nova + 1 troca); mago 1º→ sem restrição de 1º círculo; cópia não conta; magia marcada guarda `aprendidaNo`; Cavaleiro Arcano na subida não troca magia de abjuração só por uma de outra escola.
 
-### Tarefa 5: Cópia no grimório e recados (motor)
+### Task 5: Cópia no grimório e recados (motor)
 
 **Files:** `motor/travas.ts`, `motor/xp.ts`, Create `src/regras/dnd5e/campanha.ts`, `src/regras/sistemas.ts` (+ teste).
 
@@ -226,7 +226,7 @@ it('chave desconhecida não muda a ficha nem é reconhecida', () => {
 
 - [ ] FAIL → implementar → PASS. Commit.
 
-### Tarefa 6: Telas de magia
+### Task 6: Telas de magia
 
 **Files:** `ficha/blocos/Magias.tsx`, `ficha/Dialogos.tsx`, `criacao/Criacao.tsx`, `e2e/travas-magias.spec.ts`.
 
@@ -235,7 +235,7 @@ it('chave desconhecida não muda a ficha nem é reconhecida', () => {
 - [ ] E2E que falham: criação de mago não deixa marcar o 4º truque e mostra o motivo; na ficha do bardo a magia antiga vem desabilitada e a recém-marcada se desfaz; reabrir a janela trava a recém-marcada; subida de bardo troca uma só; checkbox "preparada" para no limite; ficha com excesso mostra aviso; com a liberação `editar-magias`, troca livre e "Concluir edição" trava de novo; com uma `copiar-magia`, "Copiar para o grimório" mostra custo, confirma e desconta o ouro.
 - [ ] FAIL → implementar → PASS nos dois projetos (celular e computador). Texto da criação "Dá para mudar tudo depois" passa a dizer o que muda depois. Commit.
 
-### Tarefa 7: Banco (0026)
+### Task 7: Banco (0026)
 
 **Files:** Create `supabase/migrations/0026_liberacoes_e_opcoes.sql`; modify `supabase/testes/rls.sql`.
 
@@ -245,7 +245,7 @@ it('chave desconhecida não muda a ficha nem é reconhecida', () => {
 - [ ] Migração idempotente: colunas `if not exists`, restrições `ajustes_de_nivel_um_tipo` e a das novas colunas recriadas, política de insert separando XP de liberação.
 - [ ] Esta máquina não tem Postgres: os testes rodam no job "banco" do `verificar.yml` ao abrir um PR (pedir autorização para o push). Esperado: "RLS: tudo certo". Commit.
 
-### Tarefa 8: Opções da campanha e liberações na mesa
+### Task 8: Opções da campanha e liberações na mesa
 
 **Files:** `nuvem/campanhas.ts` (campo `opcoes: Record<string, boolean>`), `campanhas/Campanhas.tsx`, `campanhas/Campanha.tsx`, `campanhas/OpcoesDeRegra.tsx` e `campanhas/AcoesDeLiberacao.tsx` (novos, desenhados a partir de `regrasDeCampanha(c.sistema)`), `nuvem/nivel.ts` (+ `nivel.test.ts`), `combate/ponte.ts` (só confirma recado `reconhecido`), `e2e/nuvem-simulada.ts`, `e2e/travas-mesa.spec.ts`.
 
@@ -254,7 +254,7 @@ it('chave desconhecida não muda a ficha nem é reconhecida', () => {
 - [ ] Testes: em D&D 5e a caixa "Trocar um truque ao subir de nível" nasce desmarcada e o mestre liga e desliga; campanha personalizada não mostra caixa nem botão; mestre vê "Liberar editar magias" sem XP automático; "Liberar cópia" só em mago; dois cliques dão duas cópias; a ficha do jogador ganha o botão; "aguardando" aparece também sem XP automático; chave desconhecida fica pendente; a simulação espelha a política nova.
 - [ ] FAIL → implementar → PASS. Commit.
 
-### Tarefa 9: Regras da campanha na ficha, subida e importação
+### Task 9: Regras da campanha na ficha, subida e importação
 
 **Files:** `nuvem/nivel.ts`, `ficha/useSobXp.ts`, `ficha/Ficha.tsx`, `ficha/Dialogos.tsx`, `ficha/blocos/Evolucao.tsx`, `ficha/contexto.ts`, `armazenamento/personagens.ts` (+ teste), `e2e/xp-ficha.spec.ts`.
 
@@ -263,14 +263,14 @@ it('chave desconhecida não muda a ficha nem é reconhecida', () => {
 - [ ] Testes: em campanha com a opção, a subida troca um truque; sem campanha ou sem resposta guardada, não troca; com resposta guardada e sem internet, vale a guardada. Importar e duplicar removem `subidaLiberada` e `liberacoes`; logado, sem guardado e nuvem lenta → botão desabilitado com "Conferindo a campanha…"; falha → mensagem de internet e nova tentativa em `focus`/`online`; guardado sem XP e nuvem fora → botão livre; sem conta → livre. Status `iniciando` conta como conferindo.
 - [ ] FAIL → implementar → PASS. Commit.
 
-### Tarefa 10: Confirmações
+### Task 10: Confirmações
 
 **Files:** `componentes/Confirmar.tsx` (novo, sobre `Dialogo`), `blocos/Vitais.tsx`, `blocos/Magias.tsx`, `blocos/Classe.tsx`, `e2e/travas-confirmar.spec.ts`.
 
 - [ ] Testes: "Encher vida", devolver espaço e devolver recurso pedem confirmação; cancelar não muda; gastar segue em um toque.
 - [ ] FAIL → implementar (sem reformatar `Vitais.tsx`) → PASS. Commit.
 
-### Tarefa 11: Conferência e entrega
+### Task 11: Conferência e entrega
 
 - [ ] `npx tsc -b`, `npx vitest run`, `npm run e2e`, `npm run build`: tudo verde, com os números anotados.
 - [ ] Revisão da branch inteira contra o spec.
