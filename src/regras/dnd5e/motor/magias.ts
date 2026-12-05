@@ -3,7 +3,7 @@ import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
 import type { Atributo, Magia, Personagem } from '../tipos'
 import { calcularFicha, regrasAtivas } from './ficha'
 import { talentosDe } from './talentos'
-import { circulosDeArcana, ehDaArcana } from './travas'
+import { circulosDeArcana, ehDaArcana, motivoParaDesmarcar, motivoParaMarcar, motivoParaPreparar, type ContextoDeMagias } from './travas'
 
 /** Lista de magias usada pelo personagem: a da classe ou, para Cavaleiro Arcano e Trapaceiro Arcano, a de mago. */
 export function listaDeMagias(p: Personagem): string | null {
@@ -78,13 +78,19 @@ export function magiasDoPersonagem(p: Personagem): (Magia & { preparada: boolean
     .sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome))
 }
 
-/** Marca ou desmarca a magia. Uma magia nova só entra preparada enquanto houver vaga (o resto fica no grimório). */
-export function alternarMagia(p: Personagem, id: string): Personagem {
-  if (p.magias.some((x) => x.id === id)) return { ...p, magias: p.magias.filter((x) => x.id !== id) }
-  const nivel = MAGIA_POR_ID[id]?.nivel ?? 0
+/**
+ * Marca ou desmarca a magia, se as regras deixarem (senão devolve a ficha como está).
+ * Uma magia nova só entra preparada enquanto houver vaga (o resto fica no grimório).
+ */
+export function alternarMagia(p: Personagem, id: string, ctx: ContextoDeMagias = { tipo: 'criacao' }): Personagem {
+  if (p.magias.some((x) => x.id === id)) {
+    return motivoParaDesmarcar(p, id, ctx) ? p : { ...p, magias: p.magias.filter((x) => x.id !== id) }
+  }
+  if (motivoParaMarcar(p, id, ctx)) return p
+  const m = MAGIA_POR_ID[id]!
   const vaga = limitesDeMagia(p).preparadas
-  const preparada = nivel === 0 || vaga === null || contagemDeMagias(p).preparadas < vaga
-  return { ...p, magias: [...p.magias, { id, preparada }] }
+  const preparada = m.nivel === 0 || vaga === null || ehDaArcana(p, m) || contagemDeMagias(p).preparadas < vaga
+  return { ...p, magias: [...p.magias, { id, preparada, aprendidaNo: p.nivel }] }
 }
 
 /** As magias escolhidas que ainda valem para este personagem (a classe, o nível ou a subclasse podem ter mudado depois da escolha). */
@@ -118,6 +124,7 @@ export function precisaEscolherMagias(p: Personagem): boolean {
 }
 
 export function alternarPreparada(p: Personagem, id: string): Personagem {
+  if (motivoParaPreparar(p, id)) return p
   return { ...p, magias: p.magias.map((x) => (x.id === id ? { ...x, preparada: !x.preparada } : x)) }
 }
 

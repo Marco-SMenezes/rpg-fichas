@@ -255,6 +255,10 @@ export interface RegrasDeClasse {
     truques?: number[]
     /** Nível de magia que pode escolher além dos espaços (Arcana Mística do bruxo). */
     nivelMaximoExtra?: (nivel: number) => number
+    /** Escolas permitidas às magias de 1º círculo ou mais, fora as vagas livres (Cavaleiro e Trapaceiro Arcano). */
+    escolas?: string[]
+    /** Truque que a subclasse obriga a conhecer (conta nos truques). */
+    truqueFixo?: string
   }
   /** Metros extras de deslocamento sem armadura (ou sem armadura pesada). */
   deslocamentoExtra?: (nivel: number) => { metros: number; semArmadura: 'nenhuma' | 'pesada' }
@@ -530,6 +534,8 @@ export interface Personagem {
   xp?: number
   /** O mestre liberou a subida de nível mesmo sem XP suficiente. */
   subidaLiberada?: boolean
+  /** Liberações do mestre ainda por usar, por chave (veja `regras/liberacoes.ts`). */
+  liberacoes?: Record<string, number>
   /** Ids dos recados de nível já aplicados (só os 50 mais recentes). */
   ajustesDeNivelAplicados?: number[]
   /** Foto do personagem (JPEG reduzido em data URL). Opcional. */

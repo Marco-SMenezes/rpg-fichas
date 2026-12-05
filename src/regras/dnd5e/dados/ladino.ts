@@ -126,6 +126,8 @@ export const LADINO: Classe = {
       magias: {
         truques: [0, 0, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
         conhecidas: [0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13],
+        escolas: ['encantamento', 'ilusão'],
+        truqueFixo: 'maos-magicas',
       },
       habilidades: [
         { nivel: 3, id: 'trapaceiro-conjuracao', nome: 'Conjuração', pagina: 93, resumo: 'Magias de mago com Inteligência, como um terço de conjurador. Conhece mãos mágicas e mais dois truques; as magias são quase todas de encantamento ou ilusão.' },

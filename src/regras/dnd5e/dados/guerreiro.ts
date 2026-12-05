@@ -156,6 +156,7 @@ export const GUERREIRO: Classe = {
       magias: {
         truques: [0, 0, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
         conhecidas: [0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13],
+        escolas: ['abjuração', 'evocação'],
       },
       habilidades: [
         { nivel: 3, id: 'ca-conjuracao', nome: 'Conjuração', pagina: 86, resumo: 'Magias de mago (sobretudo abjuração e evocação) com Inteligência, como um terço de conjurador.' },

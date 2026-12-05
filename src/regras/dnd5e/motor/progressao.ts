@@ -299,25 +299,7 @@ export function motivoDeBloqueio(o: OpcaoDeEscolha, nivel: number, escolhas: Rec
   return null
 }
 
-/**
- * As magias que uma opção já escolhida exige (id da magia → nome da opção). Essas magias
- * não podem ser desmarcadas enquanto a opção continuar escolhida.
- */
-export function magiasTravadas(
-  classeId: string,
-  subclasseId: string | null,
-  nivel: number,
-  escolhas: Record<string, string>,
-): Record<string, string> {
-  const classe = obterClasse(classeId)
-  const sub = nivel >= classe.nivelSubclasse ? (classe.subclasses.find((s) => s.id === subclasseId) ?? null) : null
-  const travadas: Record<string, string> = {}
-  for (const e of [...(classe.escolhas ?? []), ...(sub?.escolhas ?? [])]) {
-    const o = e.opcoes.find((x) => x.id === escolhas[e.id])
-    if (o?.exigeMagia && e.nivel <= nivel) travadas[o.exigeMagia] = o.nome
-  }
-  return travadas
-}
+export { magiasTravadas } from './travas'
 
 /**
  * Primeira opção ainda livre para uma escolha (sem repetir a mesma lista e

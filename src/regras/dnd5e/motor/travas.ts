@@ -1,12 +1,35 @@
 /** Travas do livro: quanto cabe em cada categoria de magia, o que pode entrar e sair, e quando. */
+import { MAGIA_POR_ID } from '../dados/magias'
+import { obterClasse } from '../dados'
+import { temLiberacao } from '../../liberacoes'
 import type { Magia, Personagem } from '../tipos'
-import { regrasAtivas } from './ficha'
-import { contagemDeMagias, limitesDeMagia, magiasDoPersonagem } from './magias'
+import { calcularFicha, regrasAtivas } from './ficha'
+import {
+  contagemDeMagias,
+  daListaDoPersonagem,
+  limitesDeMagia,
+  magiasDoPersonagem,
+  magiasValidas,
+  nivelMaximoDeMagia,
+  segredosMagicos,
+} from './magias'
+
+/** Chave da liberação do mestre para trocar e desmarcar magias. */
+export const LIBERAR_MAGIAS = 'editar-magias'
+
+/**
+ * De onde a mudança vem. `base` são as magias de quando a janela abriu: o que foi marcado depois disso ainda se desfaz.
+ * `trocaDeTruque` é a opção da campanha.
+ */
+export type ContextoDeMagias =
+  { tipo: 'criacao' } | { tipo: 'ficha'; base: Personagem['magias'] } | { tipo: 'nivel'; base: Personagem['magias']; trocaDeTruque?: boolean }
 
 /** Magias no grimório do mago por direito de nível: 6 no 1º e mais 2 por nível (LdJ p. 114). */
 export function limiteDoGrimorio(p: Personagem): number | null {
   return p.classeId === 'mago' ? 6 + 2 * (p.nivel - 1) : null
 }
+
+/* ---------- Arcana Mística ---------- */
 
 /** Círculos acima dos espaços de pacto: a Arcana Mística começa no 6º. */
 const PRIMEIRO_CIRCULO_DA_ARCANA = 6
@@ -22,11 +45,235 @@ export function ehDaArcana(p: Personagem, m: Magia): boolean {
   return m.nivel >= PRIMEIRO_CIRCULO_DA_ARCANA && regrasAtivas(p).some((r) => r.magias?.nivelMaximoExtra)
 }
 
+const arcanasNoCirculo = (p: Personagem, circulo: number) => magiasDoPersonagem(p).filter((m) => m.nivel === circulo && ehDaArcana(p, m)).length
+
+/* ---------- Escola (Cavaleiro Arcano e Trapaceiro Arcano) ---------- */
+
+/** Níveis em que uma magia pode vir de qualquer escola (LdJ p. 86 e 93). */
+const NIVEIS_DE_ESCOLA_LIVRE = [3, 8, 14, 20]
+
+export function regraDeEscola(p: Personagem): { escolas: string[]; livres: number } | null {
+  const escolas = regrasAtivas(p).flatMap((r) => r.magias?.escolas ?? [])
+  return escolas.length ? { escolas, livres: NIVEIS_DE_ESCOLA_LIVRE.filter((n) => n <= p.nivel).length } : null
+}
+
+const foraDaRegra = (p: Personagem, m: Magia) => {
+  const regra = regraDeEscola(p)
+  return !!regra && m.nivel > 0 && !regra.escolas.includes(m.escola)
+}
+
+/** Quantas magias de 1º círculo ou mais estão fora das escolas da subclasse. */
+export function foraDaEscola(p: Personagem): number {
+  return magiasDoPersonagem(p).filter((m) => foraDaRegra(p, m)).length
+}
+
+const nomesDasEscolas = (p: Personagem) => regraDeEscola(p)!.escolas.join(' e ')
+
+/* ---------- Magias exigidas ---------- */
+
+/**
+ * As magias que a ficha é obrigada a manter (id da magia → quem exige): as de uma opção de classe já escolhida
+ * e o truque que a subclasse sempre dá (Mãos Mágicas do Trapaceiro Arcano).
+ */
+export function magiasTravadas(
+  classeId: string,
+  subclasseId: string | null,
+  nivel: number,
+  escolhas: Record<string, string>,
+): Record<string, string> {
+  const classe = obterClasse(classeId)
+  const sub = nivel >= classe.nivelSubclasse ? (classe.subclasses.find((s) => s.id === subclasseId) ?? null) : null
+  const travadas: Record<string, string> = {}
+  if (sub?.magias?.truqueFixo) travadas[sub.magias.truqueFixo] = sub.nome
+  for (const e of [...(classe.escolhas ?? []), ...(sub?.escolhas ?? [])]) {
+    const o = e.opcoes.find((x) => x.id === escolhas[e.id])
+    if (o?.exigeMagia && e.nivel <= nivel) travadas[o.exigeMagia] = o.nome
+  }
+  return travadas
+}
+
+const exigidas = (p: Personagem) => magiasTravadas(p.classeId, p.subclasseId, p.nivel, p.escolhasDeClasse ?? {})
+
+/* ---------- Círculo pelo caminho dos níveis ---------- */
+
+/** Magias de direito e maior círculo em cada nível; só dependem da classe e da subclasse. */
+const caminhos = new Map<string, { quantas: number; circulo: number }>()
+
+function noNivel(p: Personagem, nivel: number): { quantas: number; circulo: number } {
+  if (nivel < 1) return { quantas: 0, circulo: 0 }
+  const chave = `${p.classeId}|${p.subclasseId}|${nivel}`
+  let achado = caminhos.get(chave)
+  if (!achado) {
+    const c = calcularFicha({ ...p, nivel }).conjuracao
+    achado = { quantas: p.classeId === 'mago' ? 6 + 2 * (nivel - 1) : (c?.conhecidas ?? 0), circulo: c?.espacos.length ?? 0 }
+    caminhos.set(chave, achado)
+  }
+  return achado
+}
+
+/** Quem conhece magias (ou tem grimório) ganha vagas aos poucos; quem prepara da lista inteira, não. */
+const ganhaAosPoucos = (p: Personagem) => p.classeId === 'mago' || limitesDeMagia(p).conhecidas !== null
+
+/**
+ * Quantas magias de cada círculo (ou mais) cabem, contando só as vagas abertas desde que o círculo apareceu
+ * e, para quem conhece magias, uma troca por subida de lá para cá. Copiadas e Arcana Mística ficam fora.
+ */
+export function excessoDeCirculo(p: Personagem): { circulo: number; tem: number; maximo: number }[] {
+  if (!ganhaAosPoucos(p)) return []
+  const copiadas = new Set(p.magias.filter((x) => x.copiada).map((x) => x.id))
+  const minhas = magiasDoPersonagem(p).filter((m) => m.nivel > 0 && !copiadas.has(m.id) && !ehDaArcana(p, m))
+  const maior = noNivel(p, p.nivel).circulo
+  const niveis = Array.from({ length: p.nivel }, (_, i) => i + 1)
+  const primeiroComVagas = niveis.find((n) => noNivel(p, n).quantas > 0) ?? p.nivel
+  const excesso: { circulo: number; tem: number; maximo: number }[] = []
+  for (let circulo = 2; circulo <= maior; circulo++) {
+    const desde = niveis.find((n) => noNivel(p, n).circulo >= circulo)!
+    const novas = noNivel(p, p.nivel).quantas - noNivel(p, desde - 1).quantas
+    const trocas = p.classeId === 'mago' ? 0 : Math.max(0, p.nivel - Math.max(desde, primeiroComVagas + 1) + 1)
+    const maximo = Math.min(noNivel(p, p.nivel).quantas, novas + trocas)
+    const tem = minhas.filter((m) => m.nivel >= circulo).length
+    if (tem > maximo) excesso.push({ circulo, tem, maximo })
+  }
+  return excesso
+}
+
+/* ---------- Marcar ---------- */
+
+/** Por que a magia não pode entrar agora, ou null se pode. */
+export function motivoParaMarcar(p: Personagem, id: string, ctx: ContextoDeMagias): string | null {
+  const m = MAGIA_POR_ID[id]
+  if (!m) return 'Magia desconhecida.'
+  if (p.magias.some((x) => x.id === id)) return null
+  const limite = limitesDeMagia(p)
+  const conta = contagemDeMagias(p)
+  const naLista = daListaDoPersonagem(p, m)
+
+  if (m.nivel === 0) {
+    const max = limite.truques ?? 0
+    if (!naLista && segredosMagicos(p) === 0) return 'Não é da sua lista de magias.'
+    if (conta.truques >= max) return `Você já tem os ${max} truques deste nível.`
+    const fixo = regrasAtivas(p).find((r) => r.magias?.truqueFixo)?.magias?.truqueFixo
+    if (fixo && id !== fixo && !p.magias.some((x) => x.id === fixo) && conta.truques >= max - 1) {
+      return `Guarde a última vaga de truque para ${MAGIA_POR_ID[fixo]?.nome ?? fixo}.`
+    }
+    return motivoDeSegredo(p, naLista, conta.segredos)
+  }
+
+  if (ehDaArcana(p, m)) {
+    if (!circulosDeArcana(p).includes(m.nivel)) return `Arcana Mística de ${m.nivel}º círculo ainda não liberada.`
+    if (!naLista) return 'Não é da sua lista de magias.'
+    return arcanasNoCirculo(p, m.nivel) >= 1 ? `Arcana Mística: já há uma magia de ${m.nivel}º círculo.` : null
+  }
+
+  if (m.nivel > nivelMaximoDeMagia(p)) return `Você ainda não conjura magias de ${m.nivel}º círculo.`
+  if (!naLista && segredosMagicos(p) === 0) return 'Não é da sua lista de magias.'
+  const segredo = motivoDeSegredo(p, naLista, conta.segredos)
+  if (segredo) return segredo
+  if (limite.conhecidas !== null && conta.conhecidas >= limite.conhecidas) return `Você já tem as ${limite.conhecidas} magias conhecidas deste nível.`
+  const grimorio = limiteDoGrimorio(p)
+  if (grimorio !== null && conta.grimorio >= grimorio) return `O grimório já tem as ${grimorio} magias deste nível.`
+  const regra = regraDeEscola(p)
+  if (regra && foraDaRegra(p, m) && foraDaEscola(p) >= regra.livres) {
+    return `Só ${regra.livres} ${regra.livres === 1 ? 'magia' : 'magias'} fora de ${nomesDasEscolas(p)} neste nível.`
+  }
+  const com = { ...p, magias: [...p.magias, { id, preparada: false }] }
+  const circulo = excessoDeCirculo(com).find((x) => x.circulo <= m.nivel)
+  if (circulo) return `Já são ${circulo.maximo} magias de ${circulo.circulo}º círculo ou mais, o máximo pelo caminho dos níveis.`
+  return motivoDeEscolaNaTroca(com, ctx)
+}
+
+function motivoDeSegredo(p: Personagem, naLista: boolean, usados: number): string | null {
+  const total = segredosMagicos(p)
+  return !naLista && usados >= total ? `Segredos Mágicos: você já escolheu as ${total} magias de outras listas.` : null
+}
+
+/** Trocar uma magia da escola obrigatória por outra: a nova (ou uma das novas) também tem de ser da escola. */
+function motivoDeEscolaNaTroca(depois: Personagem, ctx: ContextoDeMagias): string | null {
+  if (ctx.tipo !== 'nivel' || !regraDeEscola(depois) || temLiberacao(depois, LIBERAR_MAGIAS)) return null
+  const limite = limitesDeMagia(depois).conhecidas ?? 0
+  if (contagemDeMagias(depois).conhecidas < limite) return null
+  return trocaForaDaEscola(depois, ctx.base, depois.magias) ? `A magia que saiu era de ${nomesDasEscolas(depois)}: a nova também precisa ser.` : null
+}
+
+function trocaForaDaEscola(p: Personagem, antes: Personagem['magias'], novas: Personagem['magias']): boolean {
+  const ids = new Set(novas.map((x) => x.id))
+  const antigas = new Set(antes.map((x) => x.id))
+  const magia = (x: { id: string }) => MAGIA_POR_ID[x.id]
+  const saiuDaEscola = antes.some((x) => !ids.has(x.id) && (magia(x)?.nivel ?? 0) > 0 && !foraDaRegra(p, magia(x)!))
+  if (!saiuDaEscola) return false
+  return !novas.some((x) => !antigas.has(x.id) && (magia(x)?.nivel ?? 0) > 0 && !foraDaRegra(p, magia(x)!))
+}
+
+/* ---------- Desmarcar ---------- */
+
+type Categoria = 'truque' | 'arcana' | 'grimorio' | 'conhecida' | 'lista'
+
+function categoriaDe(p: Personagem, m: Magia): Categoria {
+  if (m.nivel === 0) return 'truque'
+  if (ehDaArcana(p, m)) return 'arcana'
+  if (p.classeId === 'mago') return 'grimorio'
+  return limitesDeMagia(p).conhecidas !== null ? 'conhecida' : 'lista'
+}
+
+/** A magia está sobrando (passa de um limite ou não vale para a ficha): pode sair em qualquer contexto. */
+function sobra(p: Personagem, m: Magia): boolean {
+  if (magiasValidas(p, [{ id: m.id, preparada: false }]).length === 0) return true
+  const limite = limitesDeMagia(p)
+  const conta = contagemDeMagias(p)
+  const categoria = categoriaDe(p, m)
+  if (!daListaDoPersonagem(p, m) && conta.segredos > segredosMagicos(p)) return true
+  if (categoria === 'truque') return conta.truques > (limite.truques ?? 0)
+  if (categoria === 'arcana') return arcanasNoCirculo(p, m.nivel) > 1
+  const regra = regraDeEscola(p)
+  if (regra && foraDaRegra(p, m) && foraDaEscola(p) > regra.livres) return true
+  if (excessoDeCirculo(p).some((x) => x.circulo <= m.nivel)) return true
+  if (categoria === 'grimorio') return conta.grimorio > limiteDoGrimorio(p)! && !p.magias.find((x) => x.id === m.id)?.copiada
+  return categoria === 'conhecida' && conta.conhecidas > limite.conhecidas!
+}
+
+/** Magias da referência que já saíram, na mesma categoria. */
+function jaSairam(p: Personagem, base: Personagem['magias'], categoria: Categoria): number {
+  const ids = new Set(p.magias.map((x) => x.id))
+  return base.filter((x) => !ids.has(x.id) && MAGIA_POR_ID[x.id] && categoriaDe(p, MAGIA_POR_ID[x.id]!) === categoria).length
+}
+
+/** Por que a magia não pode sair agora, ou null se pode. */
+export function motivoParaDesmarcar(p: Personagem, id: string, ctx: ContextoDeMagias): string | null {
+  const m = MAGIA_POR_ID[id]
+  if (!m || !p.magias.some((x) => x.id === id)) return null
+  const exigida = exigidas(p)[id]
+  if (exigida) return `Exigida por ${exigida}.`
+  if (ctx.tipo === 'criacao' || temLiberacao(p, LIBERAR_MAGIAS)) return null
+  if (!ctx.base.some((x) => x.id === id) || sobra(p, m)) return null
+  const categoria = categoriaDe(p, m)
+  if (categoria === 'lista') return null
+  if (categoria === 'grimorio') return 'O que está no grimório não sai.'
+  if (categoria === 'arcana') return 'A magia da Arcana Mística não se troca.'
+  if (categoria === 'truque') {
+    if (ctx.tipo !== 'nivel' || !ctx.trocaDeTruque) return 'Truque não se troca.'
+    return jaSairam(p, ctx.base, categoria) >= 1 ? 'Só um truque pode ser trocado por subida de nível.' : null
+  }
+  if (ctx.tipo !== 'nivel') return 'Magia conhecida só se troca ao subir de nível.'
+  return jaSairam(p, ctx.base, categoria) >= 1 ? 'Só uma troca de magia por subida de nível.' : null
+}
+
+/* ---------- Preparar ---------- */
+
+/** Por que a magia não pode ser preparada agora. Desfazer a preparação é sempre livre. */
+export function motivoParaPreparar(p: Personagem, id: string): string | null {
+  const atual = p.magias.find((x) => x.id === id)
+  const max = limitesDeMagia(p).preparadas
+  if (!atual || atual.preparada || max === null) return null
+  return contagemDeMagias(p).preparadas >= max ? `Você já preparou as ${max} magias deste nível.` : null
+}
+
+/* ---------- Excessos ---------- */
+
 function excessosDaArcana(p: Personagem): string[] {
   const liberados = circulosDeArcana(p)
   const minhas = magiasDoPersonagem(p).filter((m) => ehDaArcana(p, m))
   return Array.from(new Set(minhas.map((m) => m.nivel))).flatMap((circulo) => {
-    const tem = minhas.filter((m) => m.nivel === circulo).length
+    const tem = arcanasNoCirculo(p, circulo)
     const max = liberados.includes(circulo) ? 1 : 0
     return tem > max ? [`Arcana Mística (${circulo}º) ${tem}/${max}: há magias a mais.`] : []
   })
@@ -36,13 +283,18 @@ function excessosDaArcana(p: Personagem): string[] {
 export function excessos(p: Personagem): string[] {
   const limite = limitesDeMagia(p)
   const conta = contagemDeMagias(p)
-  const grimorio = limiteDoGrimorio(p)
   const passou = (nome: string, tem: number, max: number | null) => (max !== null && tem > max ? [`${nome} ${tem}/${max}: há magias a mais.`] : [])
+  const regra = regraDeEscola(p)
+  const invalidas = p.magias.length - magiasValidas(p, p.magias).length
   return [
     ...passou('Truques', conta.truques, limite.truques),
     ...passou('Conhecidas', conta.conhecidas, limite.conhecidas),
-    ...passou('Grimório', conta.grimorio, grimorio),
+    ...passou('Grimório', conta.grimorio, limiteDoGrimorio(p)),
     ...passou('Preparadas', conta.preparadas, limite.preparadas),
     ...excessosDaArcana(p),
+    ...(segredosMagicos(p) > 0 ? passou('Segredos Mágicos', conta.segredos, segredosMagicos(p)) : []),
+    ...(regra ? passou(`Fora de ${nomesDasEscolas(p)}`, foraDaEscola(p), regra.livres) : []),
+    ...excessoDeCirculo(p).map((x) => `${x.circulo}º círculo ou mais ${x.tem}/${x.maximo}: há magias a mais.`),
+    ...(invalidas > 0 ? [`${invalidas} ${invalidas === 1 ? 'magia não vale' : 'magias não valem'} para esta ficha.`] : []),
   ]
 }
