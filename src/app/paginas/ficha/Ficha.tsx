@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { sinal } from '../../../rolagem/rolagem'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
@@ -16,7 +16,7 @@ import { ABA_PERSONALIZADA, alternarOculto, definirTodosOcultos, type Layout } f
 import type { DialogoFicha } from './contexto'
 import { DialogoDescanso, DialogoNivel } from './Dialogos'
 import { BarraDeNivel, xpQueFalta } from './blocos/BarraDeNivel'
-import { podeSubirDeNivel } from '../../../regras/dnd5e/motor/xp'
+import { podeSubirDeNivel, xpEfetivo } from '../../../regras/dnd5e/motor/xp'
 import { useSobXp } from './useSobXp'
 import { Painel } from './Painel'
 import { useLayout, useTela } from './useLayout'
@@ -80,6 +80,16 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   const sobXp = useSobXp(p.id, !somenteLeitura)
   const travadoPeloXp = sobXp && p.nivel < 20 && !podeSubirDeNivel(p)
   const mostrarXp = sobXp && !somenteLeitura
+  // XP que chegou (recado do mestre aplicado) enquanto a ficha está aberta: aviso curto até o jogador dispensar.
+  const xpAgora = xpEfetivo(p)
+  const ultimoXp = useRef({ id: p.id, xp: xpAgora })
+  const [xpGanho, setXpGanho] = useState(0)
+  useEffect(() => {
+    const antes = ultimoXp.current
+    ultimoXp.current = { id: p.id, xp: xpAgora }
+    if (antes.id !== p.id) setXpGanho(0)
+    else if (xpAgora > antes.xp) setXpGanho((g) => g + xpAgora - antes.xp)
+  }, [p.id, xpAgora])
   const conjurador = f.conjuracao !== null
   // Recalcula a lista só quando muda o que define quais blocos existem.
   const blocos = useMemo(() => blocosDisponiveis(f), [conjurador, f.magiasDeTalento > 0])
@@ -153,6 +163,16 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
             {mostrarXp && (
               <div className="ficha__xp">
                 <BarraDeNivel p={p} />
+                <div role="status" aria-live="polite">
+                  {xpGanho > 0 && (
+                    <p className="ficha__xp-ganho numeros">
+                      +{xpGanho.toLocaleString('pt-BR')} XP{' '}
+                      <button type="button" className="botao botao--fantasma" onClick={() => setXpGanho(0)} aria-label="Dispensar aviso de XP">
+                        Ok
+                      </button>
+                    </p>
+                  )}
+                </div>
                 {travadoPeloXp && !jogando && <p className="ficha__xp-motivo">Faltam {xpQueFalta(p).toLocaleString('pt-BR')} XP, ou peça ao mestre.</p>}
               </div>
             )}

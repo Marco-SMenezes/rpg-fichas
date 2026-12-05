@@ -114,3 +114,21 @@ test.describe('o bloco Evolução respeita o travamento do XP', () => {
     await expect(page.getByRole('dialog', { name: /º nível/ })).toBeVisible()
   })
 })
+
+test('XP aplicado de um recado aparece como "+N XP" até ser dispensado', async ({ page }) => {
+  const ficha = guerreiro(1)
+  const nuvem = await ligarNuvem(page, {
+    campanhas: [campanha({ id: 'c1', xp_automatico: true })],
+    membros: [{ campanha_id: 'c1', usuario: EU, personagem_id: ficha.id }],
+  })
+  await guardarFichas(page, [ficha])
+  await page.goto(`#/p/${ficha.id}`)
+  await expect(page.getByRole('progressbar')).toBeVisible()
+  await expect(page.getByText(/^\+\d+ XP/)).toHaveCount(0)
+  nuvem.tabela('ajustes_de_nivel').push({ id: 1, campanha_id: 'c1', usuario: EU, personagem_id: ficha.id, xp: 80, liberar: null, aplicado: false })
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('status').getByText('+80 XP')).toBeVisible()
+  await expect(page.getByText('80 / 300 XP')).toBeVisible()
+  await page.getByRole('button', { name: 'Dispensar aviso de XP' }).click()
+  await expect(page.getByText('+80 XP')).toHaveCount(0)
+})
