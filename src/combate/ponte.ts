@@ -6,7 +6,9 @@
  * Recebe o armazenamento por configurarPonte para não criar ciclo de importação.
  */
 import { alterarParticipante, alterarSegredo, atualizarMeuParticipante, meusAjustesPendentes, meusParticipantes, ouvirMeusAjustes, pegarAjuste } from '../nuvem/combate'
+import { confirmarRecadoDeNivel, meusRecadosDeNivel, ouvirMeusRecadosDeNivel } from '../nuvem/nivel'
 import { nuvem } from '../nuvem/nuvem'
+import { aplicarRecadoDeNivel } from '../regras/dnd5e/motor/xp'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import type { FichaLivre, Modelo } from '../universal/modelo'
@@ -121,7 +123,11 @@ export function escutarAjustes() {
   if (escutando || !ativa()) return
   escutando = true
   ouvirMeusAjustes(() => void aplicarAjustesPendentes())
-  window.addEventListener('focus', () => void aplicarAjustesPendentes())
+  ouvirMeusRecadosDeNivel(() => void aplicarRecadosDeNivel())
+  window.addEventListener('focus', () => {
+    void aplicarAjustesPendentes()
+    void aplicarRecadosDeNivel()
+  })
 }
 
 /** Pega os ajustes do mestre e aplica nas fichas deste aparelho. Devolve quantos aplicou. */
@@ -161,6 +167,43 @@ export async function aplicarAjustesPendentes(): Promise<number> {
     if (deNovo) {
       deNovo = false
       void aplicarAjustesPendentes()
+    }
+  }
+}
+
+let aplicandoNivel = false
+let deNovoNivel = false
+
+/**
+ * Pega os recados de XP e de liberação do mestre e aplica nas fichas deste aparelho. Salva a ficha primeiro e só então confirma:
+ * se o app morrer no meio, o código já está anotado na ficha e o recado só é confirmado, sem somar de novo.
+ * Recado de ficha que não está neste aparelho fica pendente. Devolve quantos aplicou.
+ */
+export async function aplicarRecadosDeNivel(): Promise<number> {
+  if (!ativa() || !armazem) return 0
+  if (aplicandoNivel) {
+    deNovoNivel = true
+    return 0
+  }
+  aplicandoNivel = true
+  let aplicados = 0
+  try {
+    for (const r of await meusRecadosDeNivel()) {
+      const p = armazem.listarPersonagens().find((x) => x.id === r.personagem_id)
+      if (!p) continue // a ficha está em outro aparelho: ele aplica
+      const { ficha, mudou } = aplicarRecadoDeNivel(p, r)
+      if (mudou) armazem.salvarPersonagem(ficha)
+      await confirmarRecadoDeNivel(r.id)
+      if (mudou) aplicados++
+    }
+    return aplicados
+  } catch {
+    return aplicados
+  } finally {
+    aplicandoNivel = false
+    if (deNovoNivel) {
+      deNovoNivel = false
+      void aplicarRecadosDeNivel()
     }
   }
 }

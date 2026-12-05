@@ -13,9 +13,15 @@ const nuvemCombate = vi.hoisted(() => ({
   alterarSegredo: vi.fn(),
 }))
 vi.mock('../nuvem/combate', () => nuvemCombate)
+const nuvemNivel = vi.hoisted(() => ({
+  meusRecadosDeNivel: vi.fn(),
+  confirmarRecadoDeNivel: vi.fn(),
+  ouvirMeusRecadosDeNivel: vi.fn(),
+}))
+vi.mock('../nuvem/nivel', () => nuvemNivel)
 vi.mock('../nuvem/nuvem', () => ({ nuvem: { ler: () => ({ status: 'logado', aprovado: true }) } }))
 
-import { aoRolarIniciativa, aoSalvarFicha, aplicarAjustesPendentes, configurarPonte, reenviarPendentes, vidaParaEnviar } from './ponte'
+import { aoRolarIniciativa, aoSalvarFicha, aplicarAjustesPendentes, aplicarRecadosDeNivel, configurarPonte, reenviarPendentes, vidaParaEnviar } from './ponte'
 
 const escolhas: EscolhasDeCriacao = {
   nome: 'T',
@@ -130,5 +136,47 @@ describe('ponte ficha ↔ combate', () => {
     const { pv, pv_max, pv_temp, condicoes, ca } = vidaParaEnviar(fichas[0]!)
     // Na ficha escondida as marcas de morte não vão (o segredo não tem essas colunas).
     expect(nuvemCombate.alterarSegredo).toHaveBeenCalledWith('esc-1', { pv, pv_max, pv_temp, condicoes, ca })
+  })
+})
+
+describe('recados de nível do mestre', () => {
+  beforeEach(() => nuvemNivel.confirmarRecadoDeNivel.mockResolvedValue(undefined))
+
+  it('soma o XP, salva e só depois confirma', async () => {
+    const antes = fichas[0]!.xp ?? 0
+    nuvemNivel.meusRecadosDeNivel.mockResolvedValue([{ id: 7, personagem_id: 'pj-1', xp: 300, liberar: null }])
+    expect(await aplicarRecadosDeNivel()).toBe(1)
+    expect(fichas[0]!.xp).toBe(antes + 300)
+    expect(fichas[0]!.ajustesDeNivelAplicados).toEqual([7])
+    expect(nuvemNivel.confirmarRecadoDeNivel).toHaveBeenCalledWith(7)
+    expect(salvar.mock.invocationCallOrder[0]!).toBeLessThan(nuvemNivel.confirmarRecadoDeNivel.mock.invocationCallOrder[0]!)
+  })
+
+  it('recado de ficha de outro aparelho fica pendente', async () => {
+    nuvemNivel.meusRecadosDeNivel.mockResolvedValue([{ id: 8, personagem_id: 'outra', xp: 100, liberar: null }])
+    expect(await aplicarRecadosDeNivel()).toBe(0)
+    expect(nuvemNivel.confirmarRecadoDeNivel).not.toHaveBeenCalled()
+    expect(salvar).not.toHaveBeenCalled()
+  })
+
+  it('app morreu depois de salvar: não soma de novo e confirma', async () => {
+    fichas = [{ ...fichas[0]!, xp: 900, ajustesDeNivelAplicados: [9] }]
+    nuvemNivel.meusRecadosDeNivel.mockResolvedValue([{ id: 9, personagem_id: 'pj-1', xp: 300, liberar: null }])
+    await aplicarRecadosDeNivel()
+    expect(fichas[0]!.xp).toBe(900)
+    expect(salvar).not.toHaveBeenCalled()
+    expect(nuvemNivel.confirmarRecadoDeNivel).toHaveBeenCalledWith(9)
+  })
+
+  it('liberação marca subidaLiberada', async () => {
+    nuvemNivel.meusRecadosDeNivel.mockResolvedValue([{ id: 10, personagem_id: 'pj-1', xp: null, liberar: true }])
+    expect(await aplicarRecadosDeNivel()).toBe(1)
+    expect(fichas[0]!.subidaLiberada).toBe(true)
+    expect(nuvemNivel.confirmarRecadoDeNivel).toHaveBeenCalledWith(10)
+  })
+
+  it('falha da nuvem não estoura', async () => {
+    nuvemNivel.meusRecadosDeNivel.mockRejectedValue(new Error('sem rede'))
+    expect(await aplicarRecadosDeNivel()).toBe(0)
   })
 })
