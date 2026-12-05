@@ -523,6 +523,12 @@ export interface Personagem {
   /** PV ganhos (só o dado, sem Con) em cada nível a partir do 2º. */
   pvPorNivel: number[]
   estado: EstadoDeJogo
+  /** Pontos de experiência. Ausente em fichas antigas: vale o piso do nível. */
+  xp?: number
+  /** O mestre liberou a subida de nível mesmo sem XP suficiente. */
+  subidaLiberada?: boolean
+  /** Ids dos recados de nível já aplicados (só os 50 mais recentes). */
+  ajustesDeNivelAplicados?: number[]
   /** Foto do personagem (JPEG reduzido em data URL). Opcional. */
   retrato?: string
   /**
