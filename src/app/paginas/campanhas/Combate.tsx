@@ -61,6 +61,8 @@ import { DialogoAtaque, type Alvo } from './Ataque'
 import { DialogoDoAtaque } from './DanoDoAtaque'
 import { papelDe } from '../../../bestiario/papeis'
 import { monstroMorto, mortoNaLinha } from '../../../combate/morte'
+import { xpDosDerrotados } from '../../../combate/xpDoCombate'
+import { EncerrarComXp } from './EncerrarComXp'
 
 type Acao = (f: () => Promise<unknown>) => void
 
@@ -597,6 +599,20 @@ function BarraDoMestre({
           })
         }}
       />
+      {c.xp_automatico && xpDosDerrotados(estado.participantes, estado.segredos).total > 0 ? (
+        <EncerrarComXp
+          aberto={encerrando}
+          campanhaId={c.id}
+          combateId={cb.id}
+          participantes={estado.participantes}
+          segredos={estado.segredos}
+          aoContinuar={() => setEncerrando(false)}
+          aoEncerrar={() => {
+            setEncerrando(false)
+            acao(async () => {})
+          }}
+        />
+      ) : (
       <Dialogo
         aberto={encerrando}
         titulo="Encerrar o combate"
@@ -621,6 +637,7 @@ function BarraDoMestre({
       >
         <p>A ordem, os monstros e a vida deles somem. A vida dos jogadores continua nas fichas.</p>
       </Dialogo>
+      )}
     </div>
   )
 }
