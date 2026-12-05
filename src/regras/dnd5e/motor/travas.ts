@@ -298,3 +298,54 @@ export function excessos(p: Personagem): string[] {
     ...(invalidas > 0 ? [`${invalidas} ${invalidas === 1 ? 'magia não vale' : 'magias não valem'} para esta ficha.`] : []),
   ]
 }
+
+/* ---------- Subida de nível ---------- */
+
+/**
+ * Por que as magias não podem ficar assim depois da subida: `depois` é a ficha já no novo nível,
+ * `antes` as magias que ela tinha e `novas` as escolhidas. Null se está tudo certo.
+ */
+export function problemaNasMagiasDoNivel(
+  depois: Personagem,
+  antes: Personagem['magias'],
+  novas: Personagem['magias'],
+  trocaDeTruque = false,
+): string | null {
+  const antiga = { ...depois, magias: antes }
+  const nova = { ...depois, magias: novas }
+  const ids = new Set(novas.map((x) => x.id))
+  const antigas = new Set(antes.map((x) => x.id))
+  if (ids.size !== novas.length) return 'Há magia repetida.'
+  const livre = temLiberacao(depois, LIBERAR_MAGIAS)
+
+  if (!livre) {
+    const exigida = antes.find((x) => !ids.has(x.id) && exigidas(depois)[x.id])
+    if (exigida) return `Exigida por ${exigidas(depois)[exigida.id]}.`
+    // O que não vale mais para a ficha pode sair sem contar como troca.
+    const sairam = magiasValidas(depois, antes)
+      .filter((x) => !ids.has(x.id))
+      .map((x) => MAGIA_POR_ID[x.id]!)
+    const conta = contagemDeMagias(antiga)
+    const limite = limitesDeMagia(depois)
+    const quantas = (c: Categoria) => sairam.filter((m) => categoriaDe(antiga, m) === c).length
+    const excesso = (tem: number, max: number | null) => (max === null ? 0 : Math.max(0, tem - max))
+    if (quantas('truque') > excesso(conta.truques, limite.truques ?? 0) + (trocaDeTruque ? 1 : 0)) {
+      return trocaDeTruque ? 'Só um truque pode ser trocado por subida de nível.' : 'Truque não se troca.'
+    }
+    if (quantas('grimorio') > excesso(conta.grimorio, limiteDoGrimorio(depois))) return 'O que está no grimório não sai.'
+    if (quantas('conhecida') > excesso(conta.conhecidas, limite.conhecidas) + 1) return 'Só uma troca de magia por subida de nível.'
+    if (sairam.some((m) => categoriaDe(antiga, m) === 'arcana' && arcanasNoCirculo(antiga, m.nivel) <= 1)) {
+      return 'A magia da Arcana Mística não se troca.'
+    }
+  }
+
+  for (const x of novas.filter((n) => !antigas.has(n.id))) {
+    const motivo = motivoParaMarcar({ ...depois, magias: novas.filter((y) => y.id !== x.id) }, x.id, { tipo: 'criacao' })
+    if (motivo) return `${MAGIA_POR_ID[x.id]?.nome ?? x.id}: ${motivo}`
+  }
+  const max = limitesDeMagia(depois).preparadas
+  const preparadas = contagemDeMagias(nova).preparadas
+  if (max !== null && preparadas > max && preparadas > contagemDeMagias(antiga).preparadas) return `Só dá para preparar ${max} magias neste nível.`
+  if (!livre && trocaForaDaEscola(depois, antes, novas)) return `A magia que saiu era de ${nomesDasEscolas(depois)}: a nova também precisa ser.`
+  return null
+}

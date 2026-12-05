@@ -100,7 +100,7 @@ Nasce desligada; desligada, sem campanha ou sem resposta guardada vale o livro (
 
 ## Evolução
 
-- `subirDeNivel` passa a recusar subclasse que não é da classe, especialização repetida ou sem proficiência, incremento que passe de 20 e troca de magia fora da regra.
+- `subirDeNivel` passa a recusar subclasse que não é da classe, especialização repetida ou sem proficiência e troca de magia fora da regra.
 - Atributos, talentos, classe e subclasse continuam mudando só na criação e na subida. "Faltam escolhas" continua preenchendo o que está vazio.
 - Importar ou duplicar uma ficha apaga `subidaLiberada` e `liberacoes`.
 - "Subir de nível" com conta conectada e sem resposta guardada: desabilitado com "Conferindo a campanha…"; se a pergunta falhar, "Não deu para conferir a campanha. Verifique a internet." e nova tentativa ao voltar para a aba ou a conexão. Sem conta: livre. Com resposta guardada, vale a guardada.

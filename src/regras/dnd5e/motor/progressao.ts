@@ -14,7 +14,8 @@ import type {
   ValoresAtributos,
 } from '../tipos'
 import { dadosDeVidaRecuperados, pvMedioPorNivel } from './calculos'
-import { calcularAtributos, calcularFicha, NOME_CATEGORIA_ARMADURA, regrasAtivas } from './ficha'
+import { calcularAtributos, calcularFicha, especializacoesDe, NOME_CATEGORIA_ARMADURA, periciasProficientes, regrasAtivas } from './ficha'
+import { problemaNasMagiasDoNivel } from './travas'
 import { talentosDe } from './talentos'
 import { TALENTO_POR_ID } from '../dados/talentos'
 import { MAGIA_POR_ID } from '../dados/magias'
@@ -277,6 +278,10 @@ export interface EscolhasDeNivel {
   trocas?: Record<string, { sai: string; entra: string }>
   /** Ids das magias que a ficha terá ao fim deste nível, para conferir requisitos de magia (Lança Mística pede Rajada Mística). Sem isso vale a lista atual da ficha. */
   magias?: string[]
+  /** As magias da ficha depois deste nível; são conferidas e aplicadas. Sem isso, ficam as de antes. */
+  novasMagias?: Personagem['magias']
+  /** A campanha deixa trocar um truque ao subir de nível. */
+  trocaDeTruque?: boolean
 }
 
 /** Incremento válido: +2 em um atributo ou +1 em dois, sem passar de 20 (LdJ p. 91). */
@@ -315,11 +320,23 @@ export function primeiraOpcaoLivre(e: EscolhaDeClasse, escolhasAteAgora: Record<
   return e.opcoes.find((o) => !usadas.has(o.id) && !motivoDeBloqueio(o, e.nivel, escolhasAteAgora, magias))?.id
 }
 
+function problemaNasEspecializacoes(antes: Personagem, depois: Personagem, novas: Especializavel[]): string | null {
+  const ja = especializacoesDe(antes)
+  if (new Set(novas).size !== novas.length || novas.some((e) => ja.has(e))) return 'Especialização repetida.'
+  const pericias = periciasProficientes(depois)
+  const ferramentas = calcularFicha(depois).proficiencias.ferramentas.includes('Ferramentas de ladrão')
+  const sem = novas.some((e) => (e === 'ferramentasDeLadrao' ? !ferramentas : !pericias.has(e)))
+  return sem ? 'Especialização exige proficiência.' : null
+}
+
 export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personagem {
   const req = requisitosDoProximoNivel(p)
   if (!req) throw new Error('Nível máximo atingido.')
   if (escolhas.pv < 1 || escolhas.pv > req.dadoDeVida) throw new Error('Resultado do dado de vida inválido.')
   if (req.escolherSubclasse && !escolhas.subclasseId) throw new Error('Escolha o arquétipo.')
+  if (req.escolherSubclasse && !obterClasse(p.classeId).subclasses.some((s) => s.id === escolhas.subclasseId)) {
+    throw new Error('Esse arquétipo não é da sua classe.')
+  }
   if (req.incremento && escolhas.talento) {
     const erro = problemaNoTalento(p, escolhas.talento)
     if (erro) throw new Error(erro)
@@ -380,6 +397,16 @@ export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personag
     // Subir consome a liberação e leva o XP ao menos ao piso do novo nível.
     subidaLiberada: false,
     xp: Math.max(xpEfetivo(p), xpMinimoDoNivel(req.novoNivel)),
+  }
+  if (escolhas.especializacoes?.length) {
+    const erro = problemaNasEspecializacoes(p, novo, escolhas.especializacoes)
+    if (erro) throw new Error(erro)
+  }
+  if (escolhas.novasMagias) {
+    const erro = problemaNasMagiasDoNivel(novo, p.magias, escolhas.novasMagias, escolhas.trocaDeTruque)
+    if (erro) throw new Error(erro)
+    const antigas = new Map(p.magias.map((m) => [m.id, m]))
+    novo.magias = escolhas.novasMagias.map((m) => ({ ...(antigas.get(m.id) ?? { aprendidaNo: req.novoNivel }), id: m.id, preparada: m.preparada }))
   }
   const depois = calcularFicha(novo).pvMaximo
   // Os PV atuais sobem o mesmo tanto que o máximo.

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
 import { alternarMagia, alternarPreparada, contagemDeMagias, limitesDeMagia, magiasDisponiveis, magiasValidas } from './magias'
-import { magiasTravadas } from './progressao'
+import { criarEmNivel, magiasTravadas, requisitosDoNivel, subirDeNivel, type EscolhasDeNivel } from './progressao'
 import type { Personagem } from '../tipos'
 import {
   circulosDeArcana,
+  excessoDeCirculo,
   excessos,
   foraDaEscola,
   limiteDoGrimorio,
@@ -190,5 +191,88 @@ describe('marcar, desmarcar e preparar por contexto', () => {
   })
   it('magia marcada guarda o nível em que entrou', () => {
     expect(alternarMagia(em('mago', 3, 'evocacao'), 'sono').magias[0]).toEqual({ id: 'sono', preparada: true, aprendidaNo: 3 })
+  })
+})
+
+describe('círculo pelo caminho dos níveis', () => {
+  it('mago do 3º: duas magias de 2º no grimório, a terceira não', () => {
+    const p = em('mago', 3, 'evocacao', ['alterar-se', 'arrombar'])
+    expect(excessoDeCirculo(p)).toEqual([])
+    expect(motivoParaMarcar(p, 'aura-magica-de-nystul', criacao)).toMatch(/2º círculo/)
+    expect(motivoParaMarcar(p, 'sono', criacao)).toBeNull()
+  })
+  it('bardo do 3º: uma nova e uma trocada', () => {
+    const p = em('bardo', 3, 'conhecimento', ['arrombar', 'cativar'])
+    expect(motivoParaMarcar(p, 'despedacar', criacao)).toMatch(/2º círculo/)
+  })
+  it('cópia não conta e clérigo não tem essa conta', () => {
+    const base = em('mago', 3, 'evocacao', ['alterar-se', 'arrombar', 'aura-magica-de-nystul'])
+    expect(excessoDeCirculo(base)).toEqual([{ circulo: 2, tem: 3, maximo: 2 }])
+    const copiada = { ...base, magias: base.magias.map((m, i) => (i === 0 ? { ...m, copiada: true } : m)) }
+    expect(excessoDeCirculo(copiada)).toEqual([])
+    expect(excessoDeCirculo(em('clerigo', 3, 'vida', ['augurio', 'auxilio', 'silencio']))).toEqual([])
+  })
+})
+
+describe('subida de nível confere tudo', () => {
+  /** Escolhas válidas para o próximo nível da ficha. */
+  const passo = (p: Personagem, extra: Partial<EscolhasDeNivel> = {}): EscolhasDeNivel => ({
+    pv: requisitosDoNivel(p.classeId, p.nivel + 1, p.subclasseId).pvMedio,
+    incremento: { con: 2 },
+    ...extra,
+  })
+  const bardo = () => em('bardo', 4, 'conhecimento', ['luz', 'mensagem', 'enfeiticar-pessoa', 'sono'])
+  const sem = (p: Personagem, ...ids: string[]) => p.magias.filter((m) => !ids.includes(m.id))
+  const com = (lista: Personagem['magias'], ...ids: string[]) => [...lista, ...ids.map((id) => ({ id, preparada: true }))]
+
+  it('troca uma magia conhecida e aplica as novas magias', () => {
+    const p = bardo()
+    const novo = subirDeNivel(p, passo(p, { novasMagias: com(sem(p, 'sono'), 'queda-suave') }))
+    expect(novo.magias.map((m) => m.id)).toEqual(['luz', 'mensagem', 'enfeiticar-pessoa', 'queda-suave'])
+    expect(novo.magias.at(-1)!.aprendidaNo).toBe(5)
+  })
+  it('duas trocas não passam', () => {
+    const p = bardo()
+    const novas = com(sem(p, 'sono', 'enfeiticar-pessoa'), 'queda-suave', 'disfarcar-se')
+    expect(() => subirDeNivel(p, passo(p, { novasMagias: novas }))).toThrow(/uma troca/i)
+  })
+  it('truque só troca com a opção da campanha, e um só', () => {
+    const p = bardo()
+    const um = com(sem(p, 'luz'), 'consertar')
+    expect(() => subirDeNivel(p, passo(p, { novasMagias: um }))).toThrow(/truque/i)
+    expect(subirDeNivel(p, passo(p, { novasMagias: um, trocaDeTruque: true })).magias.map((m) => m.id)).toContain('consertar')
+    const dois = com(sem(p, 'luz', 'mensagem'), 'consertar', 'amizade')
+    expect(() => subirDeNivel(p, passo(p, { novasMagias: dois, trocaDeTruque: true }))).toThrow(/um truque/i)
+  })
+  it('magia nova de círculo sem espaço não passa', () => {
+    const p = bardo()
+    expect(() => subirDeNivel(p, passo(p, { novasMagias: com(sem(p, 'sono'), 'porta-dimensional') }))).toThrow(/círculo/)
+  })
+  it('ficha acima do limite sobe, mantém tudo e não ganha magia na categoria cheia', () => {
+    const p = em('mago', 3, 'evocacao', ['luz', 'mensagem', 'consertar', 'amizade', 'ilusao-menor'])
+    expect(subirDeNivel(p, passo(p)).magias).toHaveLength(5)
+    expect(() => subirDeNivel(p, passo(p, { novasMagias: com(p.magias, 'espirro-acido') }))).toThrow(/truques/)
+  })
+  it('Cavaleiro Arcano não troca magia da escola por uma de fora', () => {
+    const p = em('guerreiro', 4, 'cavaleiro-arcano', ['escudo-arcano', 'alarme', 'misseis-magicos'])
+    const fora = com(sem(p, 'alarme'), 'sono')
+    expect(() => subirDeNivel(p, passo(p, { incremento: undefined, novasMagias: fora }))).toThrow(/abjuração/)
+    const dentro = com(sem(p, 'alarme'), 'armadura-arcana')
+    expect(subirDeNivel(p, passo(p, { incremento: undefined, novasMagias: dentro })).nivel).toBe(5)
+  })
+  it('subclasse de outra classe e especialização repetida ou sem proficiência não passam', () => {
+    const mago = em('mago', 1)
+    expect(() => subirDeNivel(mago, passo(mago, { incremento: undefined, subclasseId: 'campeao' }))).toThrow(/subclasse|arquétipo/i)
+    const ladino = criarEmNivel(
+      {
+        ...base('ladino'),
+        periciasEscolhidas: ['furtividade', 'percepcao', 'acrobacia', 'enganacao'],
+        especializacoes: ['furtividade', 'percepcao'],
+      },
+      [],
+    )
+    const seis = { ...ladino, nivel: 5, subclasseId: 'ladrao' }
+    expect(() => subirDeNivel(seis, passo(seis, { incremento: undefined, especializacoes: ['furtividade', 'acrobacia'] }))).toThrow(/especializa/i)
+    expect(() => subirDeNivel(seis, passo(seis, { incremento: undefined, especializacoes: ['historia', 'acrobacia'] }))).toThrow(/proficiência/i)
   })
 })
