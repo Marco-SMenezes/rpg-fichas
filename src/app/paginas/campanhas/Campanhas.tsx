@@ -62,7 +62,7 @@ export function Campanhas() {
       <Dialogo aberto={entrando} titulo="Entrar com código" aoFechar={() => setEntrando(false)}>
         <FormEntrar />
       </Dialogo>
-      <Dialogo aberto={criando} titulo="Criar campanha" aoFechar={() => setCriando(false)}>
+      <Dialogo aberto={criando} titulo="Criar campanha" aoFechar={() => setCriando(false)} larga>
         <FormCriar />
       </Dialogo>
     </>
