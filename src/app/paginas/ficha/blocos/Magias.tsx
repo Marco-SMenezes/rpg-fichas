@@ -30,6 +30,7 @@ import {
 import { gastarEspaco, iniciarConcentracao, magiasTravadas, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
 import type { Magia, Personagem } from '../../../../regras/dnd5e/tipos'
 import { sinal } from '../../../../rolagem/rolagem'
+import { Confirmar } from '../../../componentes/Confirmar'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { Icone } from '../../../componentes/Icone'
 import type { PropsBloco } from '../contexto'
@@ -140,6 +141,8 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
   /** As magias de quando a janela de escolha abriu (null = fechada): o que for marcado depois ainda se desfaz. */
   const [base, setBase] = useState<Personagem['magias'] | null>(null)
   const [aberta, setAberta] = useState<string | null>(null)
+  /** Nível do espaço gasto que se quer devolver (pede confirmação), ou null. */
+  const [devolver, setDevolver] = useState<number | null>(null)
   const c = f.conjuracao!
   const minhas = magiasDoPersonagem(p)
   const limites = limitesDeMagia(p)
@@ -207,7 +210,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
                       type="button"
                       className={`espaco ${j < gastos ? 'espaco--gasto' : ''}`}
                       aria-label={`Espaço ${j + 1} de ${i + 1}º nível, ${j < gastos ? 'gasto' : 'disponível'}`}
-                      onClick={() => atualizar(gastarEspaco(p, i + 1, j < gastos ? -1 : 1))}
+                      onClick={() => (j < gastos ? setDevolver(i + 1) : atualizar(gastarEspaco(p, i + 1, 1)))}
                     />
                   ))}
                 </span>
@@ -218,6 +221,14 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
       ) : (
         <p className="suave">Ainda sem espaços de magia neste nível.</p>
       )}
+
+      <Confirmar
+        aberto={devolver !== null}
+        titulo="Devolver o espaço de magia?"
+        acao="Devolver"
+        aoConfirmar={() => atualizar(gastarEspaco(p, devolver!, -1))}
+        aoFechar={() => setDevolver(null)}
+      />
 
       <div className="contagem-magias numeros">
         {limites.truques !== null && (

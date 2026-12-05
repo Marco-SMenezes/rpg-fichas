@@ -3,6 +3,7 @@ import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
 import { ajustarPV, curar, definirVidaTotal, encerrarConcentracao, marcarMorte, salvamentoContraMorte, situacaoDaMorte } from '../../../../regras/dnd5e/motor/progressao'
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { Icone } from '../../../componentes/Icone'
+import { Confirmar } from '../../../componentes/Confirmar'
 import { useRolador } from '../../../componentes/Rolador'
 import { formatarNumero } from '../../../util'
 import type { PropsBloco } from '../contexto'
@@ -13,6 +14,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
   // Dano somado desde o último teste de concentração (vários toques no − contam juntos).
   const [danoConc, setDanoConc] = useState(0)
   const [resultadoConc, setResultadoConc] = useState('')
+  const [enchendo, setEnchendo] = useState(false)
   const { rolar } = useRolador()
 
   const sofrer = (dano: number) => {
@@ -108,11 +110,12 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
       <div className="pv__rodape">
         <span className="pv__ajuda">− dano · + cura; acima do máximo vira temporário. Toque no número para digitar.</span>
         {p.estado.pvAtual < f.pvMaximo && (
-          <button type="button" className="botao pv__encher" onClick={() => atualizar(curar(p, f.pvMaximo))}>
+          <button type="button" className="botao pv__encher" onClick={() => setEnchendo(true)}>
             Encher vida
           </button>
         )}
       </div>
+      <Confirmar aberto={enchendo} titulo="Encher a vida?" acao="Encher" aoConfirmar={() => atualizar(curar(p, f.pvMaximo))} aoFechar={() => setEnchendo(false)} />
     </div>
   )
   if (situacaoDaMorte(p) === 'consciente') return vida

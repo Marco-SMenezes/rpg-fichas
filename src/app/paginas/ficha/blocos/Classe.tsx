@@ -1,9 +1,13 @@
+import { useState } from 'react'
 import { usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
+import { Confirmar } from '../../../componentes/Confirmar'
 import { Contador } from '../../../componentes/Contador'
 import type { PropsBloco } from '../contexto'
 
 /** Recursos de classe (com quanto sobra) e valores de classe. */
 export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
+  /** Recurso cujo uso se quer devolver (pede confirmação), ou null. */
+  const [devolver, setDevolver] = useState<string | null>(null)
   const linhas = [
     ...(f.ataquesPorAcao > 1 ? [{ nome: 'Ataques por ação', valor: String(f.ataquesPorAcao) }] : []),
     ...(f.margemCritico < 20 ? [{ nome: 'Crítico', valor: `${f.margemCritico}–20` }] : []),
@@ -12,6 +16,13 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
   if (f.recursos.length === 0 && linhas.length === 0) return <p className="suave">Nada a controlar neste nível.</p>
   return (
     <>
+      <Confirmar
+        aberto={devolver !== null}
+        titulo="Devolver o uso?"
+        acao="Devolver"
+        aoConfirmar={() => atualizar(usarRecurso(p, devolver!, -1))}
+        aoFechar={() => setDevolver(null)}
+      />
       {f.recursos.length > 0 && (
         <ul className="recursos">
           {f.recursos.map((r) => {
@@ -33,7 +44,7 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
                       valor={restantes}
                       min={0}
                       max={r.maximo!}
-                      aoMudar={(v) => atualizar(usarRecurso(p, r.id, v < restantes ? 1 : -1))}
+                      aoMudar={(v) => (v < restantes ? atualizar(usarRecurso(p, r.id, 1)) : setDevolver(r.id))}
                     />
                     <span className="suave numeros">de {r.maximo}</span>
                   </div>
