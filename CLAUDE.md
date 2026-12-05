@@ -25,6 +25,7 @@ O estado do trabalho aparece sozinho ao abrir a sessão (hook `orientacao`, que 
 
 - `npx tsc -b` (tipos), `npx vitest run` (regras), `npm run e2e` (navegador, celular e computador), `npm run build`.
 - Banco: `PGHOST=/var/lib/postgresql PGPORT=5433 PGUSER=postgres supabase/testes/rodar.sh` deve terminar em "RLS: tudo certo". Se o Postgres local não existe (máquina nova) ou caiu (processo reiniciado), suba com `mkdir -p /var/lib/postgresql && chown postgres:postgres /var/lib/postgresql`, depois `su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /var/lib/postgresql/tomo -A trust"` e `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/tomo -o '-p 5433 -k /var/lib/postgresql' -l /var/lib/postgresql/tomo/log start"`.
+- Ao terminar uma tarefa, se o Postgres local estiver ligado nesta sessão, pergunte ao Marco: "Quer que eu desligue o Postgres local?". Se ele disser sim, desligue com `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/tomo stop"` e confirme que parou com `pg_ctl ... status`. Não desligue sem perguntar.
 - Skills do projeto: `/verificar` (tipos, regras e navegador, saída enxuta), `/publicar` (verifica, commita e publica), `/nova-migracao` (migração com testes de acesso) e `/passagem` (resumo para a próxima sessão).
 
 ## Formatação
