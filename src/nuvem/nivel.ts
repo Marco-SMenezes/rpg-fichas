@@ -71,12 +71,12 @@ export function ouvirMeusRecadosDeNivel(aoChegar: () => void): () => void {
 
 /**
  * Esta ficha está vinculada, para mim, a uma campanha com XP automático? (Então o nível não se edita à mão.)
- * Qualquer falha (sem internet, sem sessão, banco recusou) vale como falso: o botão fica livre e nada trava.
+ * Devolve nulo quando não deu para saber (sem sessão, sem internet, banco recusou): quem chama mantém a última resposta guardada.
  */
-export async function fichaSobXp(fichaId: string): Promise<boolean> {
+export async function perguntarSobXp(fichaId: string): Promise<boolean | null> {
   try {
     const eu = usuarioAtual()
-    if (!eu) return false
+    if (!eu) return null
     const meus = (await chamar((c) => c.from('membros').select('campanha_id').eq('usuario', eu).eq('personagem_id', fichaId))) as {
       campanha_id: string
     }[]
@@ -93,6 +93,11 @@ export async function fichaSobXp(fichaId: string): Promise<boolean> {
     )) as { id: string }[]
     return com.length > 0
   } catch {
-    return false
+    return null
   }
+}
+
+/** Como `perguntarSobXp`, mas qualquer falha vale como falso: o botão fica livre e nada trava. */
+export async function fichaSobXp(fichaId: string): Promise<boolean> {
+  return (await perguntarSobXp(fichaId)) ?? false
 }

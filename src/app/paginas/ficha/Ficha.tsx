@@ -77,8 +77,8 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   const [aba, setAba] = useState<string>(ABA_PERSONALIZADA)
   const [escolhendo, setEscolhendo] = useState(false)
   const tela = useTela()
-  const sobXp = useSobXp(p.id)
-  const travadoPeloXp = sobXp && !podeSubirDeNivel(p)
+  const sobXp = useSobXp(p.id, !somenteLeitura)
+  const travadoPeloXp = sobXp && p.nivel < 20 && !podeSubirDeNivel(p)
   const mostrarXp = sobXp && !somenteLeitura
   const conjurador = f.conjuracao !== null
   // Recalcula a lista só quando muda o que define quais blocos existem.

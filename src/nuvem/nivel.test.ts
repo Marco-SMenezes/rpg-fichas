@@ -46,6 +46,7 @@ import {
   enviarXp,
   fichaSobXp,
   meusRecadosDeNivel,
+  perguntarSobXp,
   ouvirMeusRecadosDeNivel,
   recadosPendentesDaCampanha,
 } from './nivel'
@@ -152,6 +153,17 @@ describe('fichaSobXp com falha', () => {
       { data: null, error: { message: 'JWT expired' } },
     ]
     expect(await fichaSobXp('f1')).toBe(false)
+  })
+  it('perguntarSobXp devolve nulo (não sei) na falha, e falso/verdadeiro quando a nuvem responde', async () => {
+    respostas = [{ data: null, error: { message: 'fetch failed' } }]
+    expect(await perguntarSobXp('f1')).toBeNull()
+    respostas = [
+      { data: [{ campanha_id: 'c1' }], error: null },
+      { data: null, error: { message: 'JWT expired' } },
+    ]
+    expect(await perguntarSobXp('f1')).toBeNull()
+    respostas = [{ data: [], error: null }]
+    expect(await perguntarSobXp('f1')).toBe(false)
   })
 })
 

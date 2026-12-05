@@ -46,15 +46,40 @@ test.describe('subir de nível sob XP automático', () => {
     await expect(page.getByRole('progressbar')).toHaveCount(0)
   })
 
-  test('nuvem fora do ar deixa livre e sem barra', async ({ page }) => {
-    await ligarNuvem(page, { campanhas: [campanha({ id: 'c1', xp_automatico: true })] })
+  test('nuvem fora do ar, sem resposta guardada, deixa livre e sem barra', async ({ page }) => {
+    await ligarNuvem(page, {
+      campanhas: [campanha({ id: 'c1', xp_automatico: true })],
+      membros: [{ campanha_id: 'c1', usuario: EU, personagem_id: 'guerreiro-1' }],
+    })
     await page.route(/\.supabase\.co\/rest\//, (route) => route.abort())
     await guardarFichas(page, [guerreiro(1)])
     await page.goto('#/p/guerreiro-1')
-    await expect(botaoSubir(page)).toBeEnabled()
     await page.waitForTimeout(500)
     await expect(botaoSubir(page)).toBeEnabled()
     await expect(page.getByRole('progressbar')).toHaveCount(0)
+  })
+
+  test('nuvem fora do ar mantém a última resposta guardada no aparelho', async ({ page }) => {
+    await ligarNuvem(page, {
+      campanhas: [campanha({ id: 'c1', xp_automatico: true })],
+      membros: [{ campanha_id: 'c1', usuario: EU, personagem_id: 'guerreiro-1' }],
+    })
+    await page.route(/\.supabase\.co\/rest\//, (route) => route.abort())
+    await page.addInitScript(() => localStorage.setItem('tomo:sob-xp:guerreiro-1', '1'))
+    await guardarFichas(page, [guerreiro(1)])
+    await page.goto('#/p/guerreiro-1')
+    await page.waitForTimeout(500)
+    await expect(botaoSubir(page)).toBeDisabled()
+    await expect(page.getByText('Faltam 300 XP')).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('tomo:sob-xp:guerreiro-1'))).toBe('1')
+  })
+
+  test('no nível 20 a barra diz Nível máximo e não há "Faltam"', async ({ page }) => {
+    await abrir(page, guerreiro(20))
+    await expect(page.getByRole('progressbar')).toBeVisible()
+    await expect(page.getByText('Nível máximo')).toBeVisible()
+    await expect(botaoSubir(page)).toBeDisabled()
+    await expect(page.getByText(/Faltam/)).toHaveCount(0)
   })
 
   test('a barra mostra o progresso dentro do nível', async ({ page }) => {
