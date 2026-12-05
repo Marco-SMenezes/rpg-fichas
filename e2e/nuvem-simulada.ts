@@ -51,6 +51,7 @@ export function campanha(dados: Partial<Linha> = {}): Linha {
     capa_estilo: 'pano',
     capa_matiz: null,
     xp_automatico: false,
+    opcoes: {},
     criado_em: new Date().toISOString(),
     ...dados,
   }
@@ -210,7 +211,7 @@ export class NuvemSimulada {
               personagem_id: m.personagem_id,
               personagem_nome: null,
               raca: null,
-              classe: null,
+              classe: m.classe ?? null,
               nivel: m.nivel ?? null,
               sistema: m.sistema ?? null,
               modelo_nome: null,
@@ -254,11 +255,15 @@ export class NuvemSimulada {
     const tabela = this.tabela(nome)
     if (metodo === 'GET' || metodo === 'HEAD') return this.filtrar(tabela, busca)
     if (metodo === 'POST') {
-      // Igual à política do banco (0025): recado de nível só com XP automático ligado e o membro vinculado a essa ficha.
+      // Igual ao banco (0025 e 0026): XP e subida só com XP automático; liberação com chave em qualquer campanha. Sempre para
+      // o membro vinculado a essa ficha, e um tipo por recado. (Aqui a restrição de tipo também sai como 403.)
       if (nome === 'ajustes_de_nivel')
         for (const n of (Array.isArray(corpo) ? corpo : [corpo]) as Linha[]) {
+          const chave = n.liberacao as string | undefined
+          const tipos = [n.xp, n.liberar, chave].filter((x) => x != null).length
           const vale =
-            this.tabela('campanhas').some((c) => c.id === n.campanha_id && c.xp_automatico) &&
+            tipos === 1 &&
+            (chave == null ? this.tabela('campanhas').some((c) => c.id === n.campanha_id && c.xp_automatico) : /^[a-z0-9-]{1,40}$/.test(chave)) &&
             this.tabela('membros').some((m) => m.campanha_id === n.campanha_id && m.usuario === n.usuario && m.personagem_id === n.personagem_id)
           if (!vale) throw new ErroRest(403, 'new row violates row-level security policy for table "ajustes_de_nivel"')
         }
@@ -271,7 +276,7 @@ export class NuvemSimulada {
           nome === 'campanhas'
             ? campanha({ mestre: EU, ...nova })
             : nome === 'ajustes_de_nivel'
-              ? { id: tabela.length + 1, xp: null, liberar: null, aplicado: false, criado_em: new Date().toISOString(), ...nova }
+              ? { id: tabela.length + 1, xp: null, liberar: null, liberacao: null, aplicado: false, criado_em: new Date().toISOString(), ...nova }
               : { id: `id-${tabela.length + 1}`, ...nova }
         tabela.push(linha)
         return linha

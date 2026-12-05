@@ -30,6 +30,9 @@ import { useFichasLivres, useModelos } from '../../../universal/armazenamento'
 import { caminho, irPara, type AbaDaCampanha } from '../../rotas'
 import { Combate } from './Combate'
 import { AcoesDeNivel } from './AcoesDeNivel'
+import { AcoesDeLiberacao } from './AcoesDeLiberacao'
+import { OpcoesDeRegra } from './OpcoesDeRegra'
+import { regrasDeCampanha } from '../../../regras/sistemas'
 import { Escudo } from './Escudo'
 import { Trilhas } from './Trilhas'
 import { useCarga } from './usarCarga'
@@ -288,6 +291,7 @@ function DadosDaCampanha({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaC
         />
       </label>
       <OpcaoXp c={c} aoMudar={aoMudar} />
+      <OpcoesDeRegra c={c} aoMudar={aoMudar} />
       <p className="campo__ajuda">
         Sistema: <strong>{nomeDoSistema(c.sistema)}</strong>. Ele é escolhido ao criar a campanha e não muda.
       </p>
@@ -493,7 +497,9 @@ function Mesa({
 }) {
   const [removendo, setRemovendo] = useState<MembroDaMesa | null>(null)
   const comXp = c.souMestre && c.xp_automatico
-  const pendentes = useCarga(() => (comXp ? recadosPendentesDaCampanha(c.id) : Promise.resolve([])), [c.id, comXp])
+  const liberacoes = c.souMestre ? regrasDeCampanha(c.sistema).liberacoes : []
+  const comRecados = comXp || liberacoes.length > 0
+  const pendentes = useCarga(() => (comRecados ? recadosPendentesDaCampanha(c.id) : Promise.resolve([])), [c.id, comRecados])
   return (
     <section className="bloco mesa-faixa" aria-labelledby="t-mesa">
       <div className="mesa-faixa__cabeca">
@@ -550,6 +556,17 @@ function Mesa({
             )}
             {comXp && m.personagem_id && m.sistema === 'dnd5e' && (
               <AcoesDeNivel membro={m} campanhaId={c.id} pendentes={pendentes.dados ?? []} aoMudar={pendentes.recarregar} />
+            )}
+            {m.personagem_id && m.sistema === c.sistema && (
+              <AcoesDeLiberacao
+                membro={m}
+                campanhaId={c.id}
+                liberacoes={liberacoes.filter((x) => x.valePara({ classe: m.classe }))}
+                pendentes={pendentes.dados ?? []}
+                // Com XP automático o aviso de "aguardando" já aparece junto do XP.
+                avisarEspera={!comXp}
+                aoMudar={pendentes.recarregar}
+              />
             )}
           </li>
         ))}

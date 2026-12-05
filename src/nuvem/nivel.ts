@@ -1,7 +1,7 @@
 /**
- * Recados de nível (XP automático da campanha). O mestre deixa um recado de XP ou de "liberar a subida" para um membro;
- * o aparelho do dono da ficha aplica na ficha, salva e só então confirma. As regras estão em
- * supabase/migrations/0025_xp.sql; aqui ficam só as chamadas.
+ * Recados do mestre para a ficha de um membro: XP, "liberar a subida" ou uma liberação com chave. O aparelho do dono
+ * aplica na ficha, salva e só então confirma. As regras estão em supabase/migrations/0025_xp.sql e
+ * 0026_liberacoes_e_opcoes.sql; aqui ficam só as chamadas.
  */
 import { chamar } from './campanhas'
 import { obterCliente, usuarioAtual } from './nuvem'
@@ -13,9 +13,11 @@ export interface RecadoDeNivel {
   personagem_id: string
   xp: number | null
   liberar: boolean | null
+  /** Chave de uma liberação do mestre; quais existem é decisão do sistema (regras/sistemas.ts). */
+  liberacao: string | null
 }
 
-const COLUNAS = 'id, campanha_id, usuario, personagem_id, xp, liberar'
+const COLUNAS = 'id, campanha_id, usuario, personagem_id, xp, liberar, liberacao'
 
 /** O mestre deixa XP para a ficha de um membro. */
 export async function enviarXp(campanhaId: string, usuario: string, personagemId: string, xp: number): Promise<void> {
@@ -25,6 +27,11 @@ export async function enviarXp(campanhaId: string, usuario: string, personagemId
 /** O mestre libera a subida de nível da ficha de um membro. */
 export async function enviarLiberacao(campanhaId: string, usuario: string, personagemId: string): Promise<void> {
   await chamar((c) => c.from('ajustes_de_nivel').insert({ campanha_id: campanhaId, usuario, personagem_id: personagemId, liberar: true }))
+}
+
+/** O mestre libera uma exceção de regra (ex.: editar magias) para a ficha de um membro. */
+export async function enviarLiberacaoDoMestre(campanhaId: string, usuario: string, personagemId: string, chave: string): Promise<void> {
+  await chamar((c) => c.from('ajustes_de_nivel').insert({ campanha_id: campanhaId, usuario, personagem_id: personagemId, liberacao: chave }))
 }
 
 /** Recados para mim que ainda não foram aplicados, do mais antigo para o mais novo. */

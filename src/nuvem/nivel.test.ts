@@ -43,6 +43,7 @@ vi.mock('./nuvem', () => ({
 import {
   confirmarRecadoDeNivel,
   enviarLiberacao,
+  enviarLiberacaoDoMestre,
   enviarXp,
   fichaSobXp,
   meusRecadosDeNivel,
@@ -69,12 +70,17 @@ describe('recados de nível', () => {
     expect(pedidos[1]!.passos).toEqual([['insert', { campanha_id: 'c1', usuario: 'u1', personagem_id: 'f1', liberar: true }]])
   })
 
+  it('enviarLiberacaoDoMestre grava só a chave', async () => {
+    await enviarLiberacaoDoMestre('c1', 'u1', 'f1', 'editar-magias')
+    expect(pedidos[0]!.passos).toEqual([['insert', { campanha_id: 'c1', usuario: 'u1', personagem_id: 'f1', liberacao: 'editar-magias' }]])
+  })
+
   it('meusRecadosDeNivel pede os não aplicados, meus, por id', async () => {
     const linhas = [{ id: 1, campanha_id: 'c1', usuario: 'eu', personagem_id: 'f1', xp: 5, liberar: null }]
     respostas = [{ data: linhas, error: null }]
     expect(await meusRecadosDeNivel()).toEqual(linhas)
     expect(pedidos[0]!.passos).toEqual([
-      ['select', 'id, campanha_id, usuario, personagem_id, xp, liberar'],
+      ['select', 'id, campanha_id, usuario, personagem_id, xp, liberar, liberacao'],
       ['eq', 'usuario', 'eu'],
       ['eq', 'aplicado', false],
       ['order', 'id'],

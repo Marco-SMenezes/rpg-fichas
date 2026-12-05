@@ -28,6 +28,8 @@ export interface Campanha {
   capa_matiz: number | null
   /** XP automático ligado (D&D 5e): o mestre dá XP e libera a subida. Depois de ligado, nunca desliga. */
   xp_automatico: boolean
+  /** Opções de regra ligadas pelo mestre, por chave (as de cada sistema estão em regras/sistemas.ts). */
+  opcoes: Record<string, boolean>
   criado_em: string
 }
 
@@ -62,7 +64,7 @@ export interface MinhaCampanha extends Campanha {
   meuPersonagem: string | null
 }
 
-const COLUNAS = 'id, nome, mestre, codigo, notas, sistema, tema, descricao, imagem, capa_estilo, capa_matiz, xp_automatico, criado_em'
+const COLUNAS = 'id, nome, mestre, codigo, notas, sistema, tema, descricao, imagem, capa_estilo, capa_matiz, xp_automatico, opcoes, criado_em'
 
 export function erroLegivel(e: unknown): Error {
   const msg = e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e)
@@ -111,6 +113,12 @@ function lembrarVinculos(lista: MinhaCampanha[]) {
 
 /* ---------- Campanhas ---------- */
 
+/** Só o que está ligado de verdade (`true`); qualquer outra coisa vinda do banco vale desligada. */
+export function lerOpcoes(bruto: unknown): Record<string, boolean> {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return {}
+  return Object.fromEntries(Object.entries(bruto).map(([chave, v]) => [chave, v === true]))
+}
+
 export async function listarCampanhas(): Promise<MinhaCampanha[]> {
   const eu = usuarioAtual()
   const [campanhas, meus] = await Promise.all([
@@ -132,6 +140,7 @@ export async function listarCampanhas(): Promise<MinhaCampanha[]> {
     capa_estilo: c.capa_estilo === 'couro' ? ('couro' as const) : ('pano' as const),
     capa_matiz: c.capa_matiz ?? null,
     xp_automatico: c.xp_automatico === true,
+    opcoes: lerOpcoes(c.opcoes),
     souMestre: c.mestre === eu,
     meuPersonagem: vinculo.get(c.id) ?? null,
   }))
@@ -220,7 +229,10 @@ export async function trocarCodigo(campanhaId: string): Promise<string> {
   return (await chamar((c) => c.rpc('trocar_codigo', { c: campanhaId }))) as string
 }
 
-export async function alterarCampanha(campanhaId: string, campos: Partial<Pick<Campanha, 'nome' | 'tema' | 'descricao' | 'imagem' | 'capa_estilo' | 'capa_matiz'>> & { xp_automatico?: true }) {
+export async function alterarCampanha(
+  campanhaId: string,
+  campos: Partial<Pick<Campanha, 'nome' | 'tema' | 'descricao' | 'imagem' | 'capa_estilo' | 'capa_matiz' | 'opcoes'>> & { xp_automatico?: true },
+) {
   await chamar((c) => c.from('campanhas').update(campos).eq('id', campanhaId))
 }
 
