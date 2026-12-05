@@ -600,8 +600,10 @@ function BarraDoMestre({
         }}
       />
       {c.xp_automatico && xpDosDerrotados(estado.participantes, estado.segredos).total > 0 ? (
+        // Só montado com o diálogo aberto: o total e as marcas nascem do estado do combate neste momento.
+        encerrando && (
         <EncerrarComXp
-          aberto={encerrando}
+          aberto
           campanhaId={c.id}
           combateId={cb.id}
           participantes={estado.participantes}
@@ -612,6 +614,7 @@ function BarraDoMestre({
             acao(async () => {})
           }}
         />
+        )
       ) : (
       <Dialogo
         aberto={encerrando}

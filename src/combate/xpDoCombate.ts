@@ -5,6 +5,8 @@
 import type { Participante, Segredo } from '../nuvem/combate'
 
 export interface CandidatoAXp {
+  /** Id da linha do participante: chave estável das marcas e dos recados enviados. */
+  id: string
   usuario: string | null
   personagemId: string | null
   nome: string
@@ -31,6 +33,6 @@ export function candidatosAXp(participantes: Participante[]): CandidatoAXp[] {
     .filter((p) => p.tipo === 'jogador' && p.usuario !== null)
     .map((p) => {
       const comFicha = p.personagem_id !== null
-      return { usuario: p.usuario, personagemId: p.personagem_id, nome: p.nome, marcado: comFicha, semFicha: !comFicha }
+      return { id: p.id, usuario: p.usuario, personagemId: p.personagem_id, nome: p.nome, marcado: comFicha, semFicha: !comFicha }
     })
 }

@@ -11,7 +11,7 @@ const jogador = (id: string, usuario: string, personagem_id: string | null) =>
 const goblin = (id: string, morto: boolean) =>
   participante({ id, nome: `Goblin ${id}`, tipo: 'monstro', usuario: null, personagem_id: null, pv: null, pv_max: null, ca: null, morto })
 
-async function mesa(page: Page, opcoes: { xp: boolean; membrosOk?: boolean; mortos?: number }): Promise<NuvemSimulada> {
+async function mesa(page: Page, opcoes: { xp: boolean; membrosOk?: boolean; mortos?: number; abrir?: boolean }): Promise<NuvemSimulada> {
   const mortos = opcoes.mortos ?? 2
   const nuvem = await ligarNuvem(page, {
     campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU, xp_automatico: opcoes.xp }],
@@ -21,20 +21,21 @@ async function mesa(page: Page, opcoes: { xp: boolean; membrosOk?: boolean; mort
       { campanha_id: 'c1', usuario: J4, personagem_id: opcoes.membrosOk === false ? 'outra' : 'f3' },
     ],
     combates: [{}],
-    participantes: [
-      jogador('a', OUTRO, 'f1'),
-      jogador('b', J3, 'f2'),
-      jogador('c', J4, 'f3'),
-      ...[1, 2, 3].map((n) => goblin(`g${n}`, n <= mortos)),
-    ],
+    participantes: [jogador('a', OUTRO, 'f1'), jogador('b', J3, 'f2'), jogador('c', J4, 'f3'), ...[1, 2, 3].map((n) => goblin(`g${n}`, n <= mortos))],
   })
   for (const n of [1, 2, 3]) {
     nuvem.tabela('segredos_do_combate').push({
-      participante_id: `g${n}`, pv: n <= mortos ? 0 : 7, pv_max: 7, pv_temp: 0, ca: 15, condicoes: [], monstro: personagemDoMestre('Goblin', 'inimigo', { xp: 225 }),
+      participante_id: `g${n}`,
+      pv: n <= mortos ? 0 : 7,
+      pv_max: 7,
+      pv_temp: 0,
+      ca: 15,
+      condicoes: [],
+      monstro: personagemDoMestre('Goblin', 'inimigo', { xp: 225 }),
     })
   }
   await page.goto('#/c/c1/combate')
-  await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+  if (opcoes.abrir !== false) await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
   return nuvem
 }
 
@@ -42,7 +43,9 @@ test.describe('Encerrar o combate dando XP', () => {
   test('dar XP aos marcados', async ({ page }) => {
     const nuvem = await mesa(page, { xp: true })
     await expect(janela(page).getByLabel('XP total')).toHaveValue('450')
-    await janela(page).getByRole('checkbox', { name: /Jogador c/ }).uncheck()
+    await janela(page)
+      .getByRole('checkbox', { name: /Jogador c/ })
+      .uncheck()
     await expect(janela(page).getByText('225 XP', { exact: false }).first()).toBeVisible()
     await janela(page).getByRole('button', { name: 'Encerrar e dar XP', exact: true }).click()
     await expect.poll(() => nuvem.tabela('combates').length, { timeout: 5000 }).toBe(0)
@@ -77,7 +80,10 @@ test.describe('Encerrar o combate dando XP', () => {
 
   test('sem marcados o botão de dar XP fica desabilitado, mas dá para encerrar sem XP', async ({ page }) => {
     const nuvem = await mesa(page, { xp: true })
-    for (const n of ['a', 'b', 'c']) await janela(page).getByRole('checkbox', { name: new RegExp(`Jogador ${n}`) }).uncheck()
+    for (const n of ['a', 'b', 'c'])
+      await janela(page)
+        .getByRole('checkbox', { name: new RegExp(`Jogador ${n}`) })
+        .uncheck()
     await expect(janela(page).getByRole('button', { name: 'Encerrar e dar XP', exact: true })).toBeDisabled()
     await janela(page).getByRole('button', { name: 'Encerrar sem XP', exact: true }).click()
     await expect.poll(() => nuvem.tabela('combates').length, { timeout: 5000 }).toBe(0)
@@ -88,5 +94,18 @@ test.describe('Encerrar o combate dando XP', () => {
     await mesa(page, { xp: true, mortos: 0 })
     await expect(janela(page).getByRole('button', { name: 'Encerrar e dar XP' })).toHaveCount(0)
     await expect(janela(page).getByRole('button', { name: 'Encerrar', exact: true })).toBeVisible()
+  })
+
+  test('monstro que morre antes de abrir o diálogo entra no total', async ({ page }) => {
+    const nuvem = await mesa(page, { xp: true, mortos: 1, abrir: false })
+    await expect(page.getByRole('button', { name: 'Encerrar', exact: true })).toBeVisible()
+    // O segundo goblin cai (o gatilho do banco marca a linha) com a tela já aberta.
+    nuvem.tabela('participantes').find((p) => p.id === 'g2')!.morto = true
+    nuvem.tabela('segredos_do_combate').find((x) => x.participante_id === 'g2')!.pv = 0
+    // Passar o turno faz a tela reler o combate, sem fechar nem recarregar a página.
+    await page.getByRole('button', { name: /Próximo turno/ }).click()
+    await expect(page.locator('li.combate__linha--morto')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+    await expect(janela(page).getByLabel('XP total')).toHaveValue('450')
   })
 })

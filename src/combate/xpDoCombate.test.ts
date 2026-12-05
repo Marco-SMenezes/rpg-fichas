@@ -55,7 +55,7 @@ describe('xpDosDerrotados', () => {
 describe('candidatosAXp', () => {
   it('jogador com ficha entra marcado', () => {
     const l = candidatosAXp([linha({ usuario: 'u1', personagem_id: 'f1', nome: 'Bruna' })])
-    expect(l).toEqual([{ usuario: 'u1', personagemId: 'f1', nome: 'Bruna', marcado: true, semFicha: false }])
+    expect(l).toEqual([{ id: 'x', usuario: 'u1', personagemId: 'f1', nome: 'Bruna', marcado: true, semFicha: false }])
   })
   it('aliado, NPC e monstro nunca entram', () => {
     const l = candidatosAXp([
@@ -66,6 +66,6 @@ describe('candidatosAXp', () => {
   })
   it('jogador sem ficha entra desmarcado e desabilitado', () => {
     const l = candidatosAXp([linha({ usuario: 'u2', nome: 'Caio' })])
-    expect(l).toEqual([{ usuario: 'u2', personagemId: null, nome: 'Caio', marcado: false, semFicha: true }])
+    expect(l).toEqual([{ id: 'x', usuario: 'u2', personagemId: null, nome: 'Caio', marcado: false, semFicha: true }])
   })
 })
