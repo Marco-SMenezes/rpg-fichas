@@ -3,8 +3,13 @@ import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
 import { alternarMagia, alternarPreparada, contagemDeMagias, limitesDeMagia, magiasDisponiveis, magiasValidas } from './magias'
 import { criarEmNivel, magiasTravadas, requisitosDoNivel, subirDeNivel, type EscolhasDeNivel } from './progressao'
 import type { Personagem } from '../tipos'
+import { temLiberacao } from '../../liberacoes'
+import { aplicarRecadoDeNivel } from './xp'
 import {
   circulosDeArcana,
+  copiarParaGrimorio,
+  custoDaCopia,
+  motivoParaCopiar,
   excessoDeCirculo,
   excessos,
   foraDaEscola,
@@ -274,5 +279,44 @@ describe('subida de nível confere tudo', () => {
     const seis = { ...ladino, nivel: 5, subclasseId: 'ladrao' }
     expect(() => subirDeNivel(seis, passo(seis, { incremento: undefined, especializacoes: ['furtividade', 'acrobacia'] }))).toThrow(/especializa/i)
     expect(() => subirDeNivel(seis, passo(seis, { incremento: undefined, especializacoes: ['historia', 'acrobacia'] }))).toThrow(/proficiência/i)
+  })
+})
+
+describe('cópia no grimório (LdJ p. 114)', () => {
+  const mago = (po: number, subclasseId = 'abjuracao') => ({
+    ...em('mago', 5, subclasseId),
+    liberacoes: { 'copiar-magia': 1 },
+    moedas: { pc: 0, pp: 0, pe: 0, po, pl: 0 },
+  })
+  it('custo: 50 po e 2 h por círculo, metade na escola', () => {
+    expect(custoDaCopia(mago(0), 'bola-de-fogo')).toEqual({ po: 150, horas: 6 })
+    expect(custoDaCopia(mago(0, 'evocacao'), 'bola-de-fogo')).toEqual({ po: 75, horas: 3 })
+  })
+  it('copiar gasta ouro e uma liberação, e não conta no grimório', () => {
+    const c = copiarParaGrimorio(mago(200), 'bola-de-fogo')
+    expect(c.moedas.po).toBe(50)
+    expect(temLiberacao(c, 'copiar-magia')).toBe(false)
+    expect(c.magias).toEqual([{ id: 'bola-de-fogo', preparada: true, copiada: true, aprendidaNo: 5 }])
+    expect(contagemDeMagias(c).grimorio).toBe(0)
+  })
+  it('recusa sem liberação, sem ouro, círculo alto ou repetida', () => {
+    expect(motivoParaCopiar({ ...mago(200), liberacoes: {} }, 'bola-de-fogo')).toMatch(/mestre/)
+    expect(motivoParaCopiar(mago(100), 'bola-de-fogo')).toMatch(/50 po/)
+    expect(motivoParaCopiar(mago(9000), 'portal-arcano')).toMatch(/6º círculo/)
+    const ja = copiarParaGrimorio(mago(900), 'bola-de-fogo')
+    expect(motivoParaCopiar({ ...ja, liberacoes: { 'copiar-magia': 1 } }, 'bola-de-fogo')).toMatch(/já está/i)
+    expect(copiarParaGrimorio(mago(100), 'bola-de-fogo').magias).toEqual([])
+  })
+})
+
+describe('recados de liberação', () => {
+  const recado = (id: number, liberacao: string) => ({ id, xp: null, liberar: null, liberacao })
+  it('o mesmo recado conta uma vez; dois recados contam duas', () => {
+    const um = aplicarRecadoDeNivel(em('mago', 5), recado(7, 'copiar-magia')).ficha
+    expect(aplicarRecadoDeNivel(um, recado(7, 'copiar-magia')).ficha.liberacoes).toEqual({ 'copiar-magia': 1 })
+    expect(aplicarRecadoDeNivel(um, recado(8, 'copiar-magia')).ficha.liberacoes).toEqual({ 'copiar-magia': 2 })
+  })
+  it('chave desconhecida não muda a ficha nem é reconhecida', () => {
+    expect(aplicarRecadoDeNivel(em('mago', 5), recado(9, 'coisa-nova'))).toMatchObject({ mudou: false, reconhecido: false })
   })
 })

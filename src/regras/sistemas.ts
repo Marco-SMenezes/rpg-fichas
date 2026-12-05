@@ -1,0 +1,28 @@
+/** O que cada sistema oferece à campanha. Um sistema novo entra aqui; o banco e as telas não conhecem as chaves. */
+import { CAMPANHA_DND5E } from './dnd5e/campanha'
+
+export interface OpcaoDeCampanha {
+  /** Chave guardada em `campanhas.opcoes`. Nasce desligada. */
+  chave: string
+  rotulo: string
+  ajuda: string
+}
+
+export interface LiberacaoDoMestre {
+  /** Chave enviada no recado e contada em `liberacoes` na ficha. */
+  chave: string
+  rotulo: string
+  valePara: (ficha: { classe: string | null }) => boolean
+}
+
+export interface RegrasDeCampanha {
+  opcoes: OpcaoDeCampanha[]
+  liberacoes: LiberacaoDoMestre[]
+}
+
+const SEM_REGRAS: RegrasDeCampanha = { opcoes: [], liberacoes: [] }
+const POR_SISTEMA: Record<string, RegrasDeCampanha> = { dnd5e: CAMPANHA_DND5E }
+
+export function regrasDeCampanha(sistema: string): RegrasDeCampanha {
+  return POR_SISTEMA[sistema] ?? SEM_REGRAS
+}

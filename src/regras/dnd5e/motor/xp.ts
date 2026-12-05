@@ -1,3 +1,5 @@
+import { somarLiberacao } from '../../liberacoes'
+import { regrasDeCampanha } from '../../sistemas'
 import type { Personagem } from '../tipos'
 
 /** XP mínimo de cada nível (índice = nível − 1), tabela do livro. */
@@ -41,13 +43,18 @@ export function somarXp(p: Personagem, xp: number): Personagem {
 
 export function aplicarRecadoDeNivel(
   p: Personagem,
-  r: { id: number; xp: number | null; liberar: boolean | null },
-): { ficha: Personagem; mudou: boolean } {
+  r: { id: number; xp: number | null; liberar: boolean | null; liberacao?: string | null },
+): { ficha: Personagem; mudou: boolean; reconhecido: boolean } {
   const aplicados = p.ajustesDeNivelAplicados ?? []
-  if (aplicados.includes(r.id)) return { ficha: p, mudou: false }
+  if (aplicados.includes(r.id)) return { ficha: p, mudou: false, reconhecido: true }
+  // Liberação que esta versão do app não conhece fica pendente: quem estiver atualizado aplica.
+  if (r.liberacao && !regrasDeCampanha(p.sistema).liberacoes.some((l) => l.chave === r.liberacao)) {
+    return { ficha: p, mudou: false, reconhecido: false }
+  }
   let ficha: Personagem = { ...p }
   if (r.xp !== null && r.xp !== 0) ficha = somarXp(ficha, r.xp)
   if (r.liberar === true) ficha.subidaLiberada = true
+  if (r.liberacao) ficha = somarLiberacao(ficha, r.liberacao)
   ficha.ajustesDeNivelAplicados = [...aplicados, r.id].slice(-50)
-  return { ficha, mudou: true }
+  return { ficha, mudou: true, reconhecido: true }
 }

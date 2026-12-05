@@ -203,7 +203,8 @@ async function recados(): Promise<number> {
     for (const r of await meusRecadosDeNivel()) {
       const p = armazem.listarPersonagens().find((x) => x.id === r.personagem_id)
       if (!p) continue // a ficha está em outro aparelho: ele aplica
-      const { ficha, mudou } = aplicarRecadoDeNivel(p, r)
+      const { ficha, mudou, reconhecido } = aplicarRecadoDeNivel(p, r)
+      if (!reconhecido) continue
       if (mudou) armazem.salvarPersonagem(ficha)
       await confirmarRecadoDeNivel(r.id)
       if (mudou) aplicados++

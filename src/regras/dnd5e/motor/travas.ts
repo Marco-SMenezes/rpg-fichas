@@ -1,7 +1,8 @@
 /** Travas do livro: quanto cabe em cada categoria de magia, o que pode entrar e sair, e quando. */
 import { MAGIA_POR_ID } from '../dados/magias'
 import { obterClasse } from '../dados'
-import { temLiberacao } from '../../liberacoes'
+import { encerrarLiberacao, gastarLiberacao, temLiberacao } from '../../liberacoes'
+import { LIBERAR_COPIA, LIBERAR_MAGIAS } from '../campanha'
 import type { Magia, Personagem } from '../tipos'
 import { calcularFicha, regrasAtivas } from './ficha'
 import {
@@ -13,9 +14,6 @@ import {
   nivelMaximoDeMagia,
   segredosMagicos,
 } from './magias'
-
-/** Chave da liberação do mestre para trocar e desmarcar magias. */
-export const LIBERAR_MAGIAS = 'editar-magias'
 
 /**
  * De onde a mudança vem. `base` são as magias de quando a janela abriu: o que foi marcado depois disso ainda se desfaz.
@@ -348,4 +346,47 @@ export function problemaNasMagiasDoNivel(
   if (max !== null && preparadas > max && preparadas > contagemDeMagias(antiga).preparadas) return `Só dá para preparar ${max} magias neste nível.`
   if (!livre && trocaForaDaEscola(depois, antes, novas)) return `A magia que saiu era de ${nomesDasEscolas(depois)}: a nova também precisa ser.`
   return null
+}
+
+/* ---------- Cópia no grimório (LdJ p. 114) ---------- */
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+/** Ouro e horas para copiar: 50 po e 2 h por círculo, metade na escola da tradição (a partir do 2º nível). */
+export function custoDaCopia(p: Personagem, id: string): { po: number; horas: number } {
+  const m = MAGIA_POR_ID[id]
+  const circulo = m?.nivel ?? 0
+  const daTradicao = !!m && p.nivel >= 2 && semAcento(m.escola) === p.subclasseId
+  return { po: (50 * circulo) / (daTradicao ? 2 : 1), horas: (2 * circulo) / (daTradicao ? 2 : 1) }
+}
+
+/** Por que a magia não pode ser copiada agora, ou null se pode. */
+export function motivoParaCopiar(p: Personagem, id: string): string | null {
+  const m = MAGIA_POR_ID[id]
+  if (p.classeId !== 'mago') return 'Só o mago copia magias para o grimório.'
+  if (!temLiberacao(p, LIBERAR_COPIA)) return 'Peça ao mestre para liberar a cópia.'
+  if (!m || m.nivel === 0 || !daListaDoPersonagem(p, m)) return 'Só dá para copiar magia de mago de 1º círculo ou mais.'
+  if (p.magias.some((x) => x.id === id)) return 'Essa magia já está no grimório.'
+  if (m.nivel > nivelMaximoDeMagia(p)) return `Você ainda não conjura magias de ${m.nivel}º círculo.`
+  const falta = custoDaCopia(p, id).po - p.moedas.po
+  return falta > 0 ? `Faltam ${falta} po. Troque outras moedas por ouro no inventário.` : null
+}
+
+export function copiarParaGrimorio(p: Personagem, id: string): Personagem {
+  if (motivoParaCopiar(p, id)) return p
+  const vaga = limitesDeMagia(p).preparadas
+  const preparada = vaga === null || contagemDeMagias(p).preparadas < vaga
+  return gastarLiberacao(
+    {
+      ...p,
+      moedas: { ...p.moedas, po: p.moedas.po - custoDaCopia(p, id).po },
+      magias: [...p.magias, { id, preparada, copiada: true, aprendidaNo: p.nivel }],
+    },
+    LIBERAR_COPIA,
+  )
+}
+
+/** O jogador termina a edição que o mestre liberou. */
+export function concluirEdicaoDeMagias(p: Personagem): Personagem {
+  return encerrarLiberacao(p, LIBERAR_MAGIAS)
 }
