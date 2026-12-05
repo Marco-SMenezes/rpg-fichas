@@ -1,0 +1,61 @@
+/* Barra de nível da ficha (provisória: só usa os tokens do tema; o visual final vem depois). */
+.barra-nivel {
+  display: flex;
+  align-items: center;
+  gap: var(--e-12);
+  max-inline-size: 28rem;
+}
+.barra-nivel__selo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 34px;
+  block-size: 38px;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-18);
+  font-weight: 800;
+  line-height: 1;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.barra-nivel__corpo {
+  flex: 1;
+  min-inline-size: 0;
+}
+.barra-nivel__trilho {
+  block-size: 10px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+  background: var(--superficie-3);
+  overflow: hidden;
+}
+.barra-nivel__preenchimento {
+  display: block;
+  block-size: 100%;
+  background: var(--acento-forte);
+  border-radius: inherit;
+  transition: inline-size 0.4s ease;
+}
+.barra-nivel--maximo .barra-nivel__preenchimento {
+  background: var(--verde);
+}
+.barra-nivel__texto {
+  margin: var(--e-4) 0 0;
+  font-size: var(--t-14);
+  color: var(--tinta-2);
+}
+.ficha__xp {
+  display: grid;
+  gap: var(--e-4);
+}
+.ficha__xp-motivo {
+  margin: 0;
+  font-size: var(--t-14);
+  color: var(--tinta-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra-nivel__preenchimento {
+    transition: none;
+  }
+}

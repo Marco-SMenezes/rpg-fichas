@@ -1,0 +1,70 @@
+import { expect, test, type Page } from '@playwright/test'
+import { guardarFichas, guerreiro } from './fichas'
+import { campanha, EU, ligarNuvem } from './nuvem-simulada'
+import type { Personagem } from '../src/regras/dnd5e/tipos'
+
+const botaoSubir = (page: Page) => page.getByRole('button', { name: 'Subir de nível' })
+
+async function abrir(page: Page, ficha: Personagem, opcoes: { xpAutomatico?: boolean; vinculada?: boolean } = {}) {
+  const { xpAutomatico = true, vinculada = true } = opcoes
+  await ligarNuvem(page, {
+    campanhas: [campanha({ id: 'c1', xp_automatico: xpAutomatico })],
+    membros: vinculada ? [{ campanha_id: 'c1', usuario: EU, personagem_id: ficha.id }] : [],
+  })
+  await guardarFichas(page, [ficha])
+  await page.goto(`#/p/${ficha.id}`)
+}
+
+test.describe('subir de nível sob XP automático', () => {
+  test('travado sem XP, com o motivo à vista', async ({ page }) => {
+    await abrir(page, guerreiro(1))
+    await expect(botaoSubir(page)).toBeDisabled()
+    await expect(page.getByText('Faltam 300 XP')).toBeVisible()
+  })
+
+  test('abre com XP suficiente', async ({ page }) => {
+    await abrir(page, { ...guerreiro(1), xp: 300 })
+    await expect(page.getByRole('progressbar')).toBeVisible()
+    await expect(botaoSubir(page)).toBeEnabled()
+  })
+
+  test('abre com a liberação do mestre', async ({ page }) => {
+    await abrir(page, { ...guerreiro(1), xp: 0, subidaLiberada: true })
+    await expect(page.getByRole('progressbar')).toBeVisible()
+    await expect(botaoSubir(page)).toBeEnabled()
+  })
+
+  test('campanha sem XP deixa livre e sem barra', async ({ page }) => {
+    await abrir(page, guerreiro(1), { xpAutomatico: false })
+    await expect(botaoSubir(page)).toBeEnabled()
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+  })
+
+  test('ficha fora de campanha deixa livre e sem barra', async ({ page }) => {
+    await abrir(page, guerreiro(1), { vinculada: false })
+    await expect(botaoSubir(page)).toBeEnabled()
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+  })
+
+  test('nuvem fora do ar deixa livre e sem barra', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [campanha({ id: 'c1', xp_automatico: true })] })
+    await page.route(/\.supabase\.co\/rest\//, (route) => route.abort())
+    await guardarFichas(page, [guerreiro(1)])
+    await page.goto('#/p/guerreiro-1')
+    await expect(botaoSubir(page)).toBeEnabled()
+    await page.waitForTimeout(500)
+    await expect(botaoSubir(page)).toBeEnabled()
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+  })
+
+  test('a barra mostra o progresso dentro do nível', async ({ page }) => {
+    // Nível 2 começa em 300 e o 3 em 900: meta 600; com 450 de XP, 150 dentro do nível.
+    await abrir(page, { ...guerreiro(2), xp: 450 })
+    const barra = page.getByRole('progressbar')
+    await expect(barra).toHaveAttribute('aria-valuenow', '150')
+    await expect(barra).toHaveAttribute('aria-valuemin', '0')
+    await expect(barra).toHaveAttribute('aria-valuemax', '600')
+    await expect(barra).toHaveAccessibleName(/nível/i)
+    await expect(page.getByText('150 / 600 XP')).toBeVisible()
+  })
+})

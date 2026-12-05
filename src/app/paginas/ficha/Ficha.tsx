@@ -15,6 +15,9 @@ import { blocosDisponiveis, SECOES, type Bloco } from './blocos'
 import { ABA_PERSONALIZADA, alternarOculto, definirTodosOcultos, type Layout } from '../../../layout/layout'
 import type { DialogoFicha } from './contexto'
 import { DialogoDescanso, DialogoNivel } from './Dialogos'
+import { BarraDeNivel, xpQueFalta } from './blocos/BarraDeNivel'
+import { podeSubirDeNivel } from '../../../regras/dnd5e/motor/xp'
+import { useSobXp } from './useSobXp'
 import { Painel } from './Painel'
 import { useLayout, useTela } from './useLayout'
 
@@ -74,6 +77,9 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   const [aba, setAba] = useState<string>(ABA_PERSONALIZADA)
   const [escolhendo, setEscolhendo] = useState(false)
   const tela = useTela()
+  const sobXp = useSobXp(p.id)
+  const travadoPeloXp = sobXp && !podeSubirDeNivel(p)
+  const mostrarXp = sobXp && !somenteLeitura
   const conjurador = f.conjuracao !== null
   // Recalcula a lista só quando muda o que define quais blocos existem.
   const blocos = useMemo(() => blocosDisponiveis(f), [conjurador, f.magiasDeTalento > 0])
@@ -119,7 +125,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
                 <span className="so-largo">Descansar</span>
               </button>
               {!jogando && (
-                <button type="button" className="botao" onClick={() => setDialogo('nivel')} disabled={p.nivel >= 20} aria-label="Subir de nível">
+                <button type="button" className="botao" onClick={() => setDialogo('nivel')} disabled={p.nivel >= 20 || travadoPeloXp} aria-label="Subir de nível">
                   <Icone nome="seta_cima" />
                   <span className="so-largo">Subir de nível</span>
                   <span className="so-estreito" aria-hidden="true">
@@ -144,6 +150,12 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
               </span>
             </div>
             {p.conceito && <p className="suave">{p.conceito}</p>}
+            {mostrarXp && (
+              <div className="ficha__xp">
+                <BarraDeNivel p={p} />
+                {travadoPeloXp && !jogando && <p className="ficha__xp-motivo">Faltam {xpQueFalta(p).toLocaleString('pt-BR')} XP, ou peça ao mestre.</p>}
+              </div>
+            )}
           </div>
           {somenteLeitura && <p className="etiqueta">Só leitura</p>}
           {!somenteLeitura && (
