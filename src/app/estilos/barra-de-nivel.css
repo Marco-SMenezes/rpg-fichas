@@ -1,4 +1,4 @@
-/* Barra de nível da ficha (provisória: só usa os tokens do tema; o visual final vem depois). */
+/* Barra de nível da ficha: selo hexagonal e barra fina (opção A, escolhida pelo usuário). */
 .barra-nivel {
   display: flex;
   align-items: center;

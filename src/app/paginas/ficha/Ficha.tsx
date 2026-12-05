@@ -82,14 +82,15 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   const mostrarXp = sobXp && !somenteLeitura
   // XP que chegou (recado do mestre aplicado) enquanto a ficha está aberta: aviso curto até o jogador dispensar.
   const xpAgora = xpEfetivo(p)
-  const ultimoXp = useRef({ id: p.id, xp: xpAgora })
+  const ultimoXp = useRef({ id: p.id, xp: xpAgora, nivel: p.nivel })
   const [xpGanho, setXpGanho] = useState(0)
   useEffect(() => {
     const antes = ultimoXp.current
-    ultimoXp.current = { id: p.id, xp: xpAgora }
+    ultimoXp.current = { id: p.id, xp: xpAgora, nivel: p.nivel }
     if (antes.id !== p.id) setXpGanho(0)
-    else if (xpAgora > antes.xp) setXpGanho((g) => g + xpAgora - antes.xp)
-  }, [p.id, xpAgora])
+    // Subir de nível eleva o XP até o piso do novo nível sem XP novo: não é ganho.
+    else if (antes.nivel === p.nivel && xpAgora > antes.xp) setXpGanho((g) => g + xpAgora - antes.xp)
+  }, [p.id, p.nivel, xpAgora])
   const conjurador = f.conjuracao !== null
   // Recalcula a lista só quando muda o que define quais blocos existem.
   const blocos = useMemo(() => blocosDisponiveis(f), [conjurador, f.magiasDeTalento > 0])
@@ -135,7 +136,13 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
                 <span className="so-largo">Descansar</span>
               </button>
               {!jogando && (
-                <button type="button" className="botao" onClick={() => setDialogo('nivel')} disabled={p.nivel >= 20 || travadoPeloXp} aria-label="Subir de nível">
+                <button
+                  type="button"
+                  className="botao"
+                  onClick={() => setDialogo('nivel')}
+                  disabled={p.nivel >= 20 || travadoPeloXp}
+                  aria-label="Subir de nível"
+                >
                   <Icone nome="seta_cima" />
                   <span className="so-largo">Subir de nível</span>
                   <span className="so-estreito" aria-hidden="true">
@@ -173,7 +180,9 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
                     </p>
                   )}
                 </div>
-                {travadoPeloXp && !jogando && <p className="ficha__xp-motivo">Faltam {xpQueFalta(p).toLocaleString('pt-BR')} XP, ou peça ao mestre.</p>}
+                {travadoPeloXp && !jogando && (
+                  <p className="ficha__xp-motivo">Faltam {xpQueFalta(p).toLocaleString('pt-BR')} XP, ou peça ao mestre.</p>
+                )}
               </div>
             )}
           </div>
