@@ -15,6 +15,7 @@ import {
   type MembroDaMesa,
   type MinhaCampanha,
 } from '../../../nuvem/campanhas'
+import { recadosPendentesDaCampanha } from '../../../nuvem/nivel'
 import { fichaServe, juntarRolagens, nomeDoSistema, type RolagemDaMesa } from '../../../nuvem/mesa'
 import { LADO_DA_IMAGEM } from '../../../imagem/retrato'
 import { sincronizar } from '../../../nuvem/nuvem'
@@ -28,6 +29,7 @@ import { useNuvem, usePersonagens } from '../../estado'
 import { useFichasLivres, useModelos } from '../../../universal/armazenamento'
 import { caminho, irPara, type AbaDaCampanha } from '../../rotas'
 import { Combate } from './Combate'
+import { AcoesDeNivel } from './AcoesDeNivel'
 import { Escudo } from './Escudo'
 import { Trilhas } from './Trilhas'
 import { useCarga } from './usarCarga'
@@ -490,6 +492,8 @@ function Mesa({
   aoMudar: (c: MinhaCampanha) => void
 }) {
   const [removendo, setRemovendo] = useState<MembroDaMesa | null>(null)
+  const comXp = c.souMestre && c.xp_automatico
+  const pendentes = useCarga(() => (comXp ? recadosPendentesDaCampanha(c.id) : Promise.resolve([])), [c.id, comXp])
   return (
     <section className="bloco mesa-faixa" aria-labelledby="t-mesa">
       <div className="mesa-faixa__cabeca">
@@ -543,6 +547,9 @@ function Mesa({
                   <Icone nome="fechar" />
                 </button>
               </span>
+            )}
+            {comXp && m.personagem_id && m.sistema === 'dnd5e' && (
+              <AcoesDeNivel membro={m} campanhaId={c.id} pendentes={pendentes.dados ?? []} aoMudar={pendentes.recarregar} />
             )}
           </li>
         ))}

@@ -211,8 +211,8 @@ export class NuvemSimulada {
               personagem_nome: null,
               raca: null,
               classe: null,
-              nivel: null,
-              sistema: null,
+              nivel: m.nivel ?? null,
+              sistema: m.sistema ?? null,
               modelo_nome: null,
               // Lidos da ficha no banco; aqui o membro pode trazer xp e subida_liberada para o teste.
               xp: m.xp ?? null,

@@ -2355,6 +2355,33 @@ button.valor:hover .valor__pv strong {
   display: flex;
   flex: none;
 }
+/* Dar XP e liberar subida: linha própria abaixo do nome, também no celular. */
+.mesa__membro:has(.mesa__nivel) {
+  flex-wrap: wrap;
+}
+.mesa__nivel {
+  flex: 1 1 100%;
+  display: grid;
+  gap: var(--e-8);
+  padding-block-end: var(--e-8);
+  padding-inline-start: 44px;
+}
+.mesa__nivel-dados {
+  margin: 0;
+  font-size: var(--t-14);
+}
+.mesa__nivel-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8);
+}
+.mesa__nivel-campo {
+  flex: 1 1 96px;
+  max-inline-size: 140px;
+}
+.mesa__nivel-campo input {
+  inline-size: 100%;
+}
 .mesa__texto {
   flex: 1;
   min-width: 0;
