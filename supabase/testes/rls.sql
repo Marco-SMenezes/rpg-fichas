@@ -690,6 +690,107 @@ select pg_temp.esperar((select xp is null and not subida_liberada from mesa_da_c
 reset role;
 update personagens set dados = dados - 'xp' - 'subidaLiberada' where id = 'pj-b';
 
+-- Opções da campanha e liberações do mestre (0026)
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select opcoes = '{}'::jsonb from campanhas where id = current_setting('tomo.campanha')::uuid), 'campanha começa sem opções');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update campanhas set opcoes = '{"troca-de-truques":true}' where id = current_setting('tomo.campanha')::uuid;
+reset role;
+select pg_temp.esperar((select opcoes = '{}'::jsonb from campanhas where id = current_setting('tomo.campanha')::uuid), 'jogadora não muda as opções');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update campanhas set opcoes = '{"troca-de-truques":true}' where id = current_setting('tomo.campanha')::uuid;
+select pg_temp.esperar((select opcoes ->> 'troca-de-truques' = 'true' from campanhas where id = current_setting('tomo.campanha')::uuid), 'mestre liga uma opção');
+update campanhas set opcoes = '{"troca-de-truques":false}' where id = current_setting('tomo.campanha')::uuid;
+select pg_temp.esperar((select opcoes ->> 'troca-de-truques' = 'false' from campanhas where id = current_setting('tomo.campanha')::uuid), 'mestre desliga a opção');
+do $$ declare v text; begin
+  foreach v in array array['[]', '"x"', '1', 'null'] loop
+    begin
+      update campanhas set opcoes = v::jsonb where id = current_setting('tomo.campanha')::uuid;
+      raise exception 'FALHOU: opções % aceitas', v;
+    exception when check_violation then raise notice 'ok: opções % são recusadas (só objeto)', v;
+    end;
+  end loop;
+end $$;
+
+-- Liberação vale em qualquer campanha: aqui uma sem XP automático e uma personalizada.
+insert into campanhas (nome) values ('Sem XP');
+select set_config('tomo.semxp', (select id::text from campanhas where nome = 'Sem XP'), false);
+select set_config('tomo.codigo_semxp', (select codigo from campanhas where nome = 'Sem XP'), false);
+insert into campanhas (nome, sistema) values ('Neon livre', 'personalizada');
+select set_config('tomo.livre', (select id::text from campanhas where nome = 'Neon livre'), false);
+select set_config('tomo.codigo_livre', (select codigo from campanhas where nome = 'Neon livre'), false);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select entrar_na_campanha(current_setting('tomo.codigo_semxp'));
+update membros set personagem_id = 'pj-b' where campanha_id = current_setting('tomo.semxp')::uuid;
+select entrar_na_campanha(current_setting('tomo.codigo_livre'));
+update membros set personagem_id = 'livre-b' where campanha_id = current_setting('tomo.livre')::uuid;
+
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 'editar-magias');
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 'editar-magias');
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', repeat('a', 40));
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where campanha_id = current_setting('tomo.semxp')::uuid) = 3, 'mestre libera sem XP automático, quantas vezes quiser');
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.livre')::uuid, '00000000-0000-0000-0000-00000000000b', 'livre-b', 'qualquer-coisa');
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid) = 1, 'campanha personalizada também aceita liberação');
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 'copiar-magia');
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where campanha_id = current_setting('tomo.campanha')::uuid and liberacao = 'copiar-magia') = 1, 'campanha com XP automático também aceita liberação');
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 100);
+  raise exception 'FALHOU: XP em campanha sem XP automático';
+exception when insufficient_privilege then raise notice 'ok: XP continua exigindo XP automático';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberar) values (current_setting('tomo.livre')::uuid, '00000000-0000-0000-0000-00000000000b', 'livre-b', true);
+  raise exception 'FALHOU: liberar subida em campanha personalizada';
+exception when insufficient_privilege then raise notice 'ok: liberar subida continua exigindo XP automático';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-c', 'editar-magias');
+  raise exception 'FALHOU: liberação para ficha não vinculada';
+exception when insufficient_privilege then raise notice 'ok: liberação só vale para a ficha vinculada';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao, aplicado) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 'editar-magias', true);
+  raise exception 'FALHOU: liberação nasceu aplicada';
+exception when insufficient_privilege then raise notice 'ok: liberação não nasce aplicada';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp, liberacao) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 100, 'editar-magias');
+  raise exception 'FALHOU: XP e liberação no mesmo recado';
+exception when check_violation then raise notice 'ok: recado não é XP e liberação ao mesmo tempo';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberar, liberacao) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', true, 'editar-magias');
+  raise exception 'FALHOU: subida e liberação no mesmo recado';
+exception when check_violation then raise notice 'ok: recado não é subida e liberação ao mesmo tempo';
+end $$;
+do $$ declare v text; begin
+  foreach v in array array['', 'Editar', 'com espaco', 'com_sublinhado', repeat('a', 41)] loop
+    begin
+      insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', v);
+      raise exception 'FALHOU: chave "%" aceita', v;
+    exception when check_violation then raise notice 'ok: chave "%" é recusada', v;
+    end;
+  end loop;
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 'editar-magias');
+  raise exception 'FALHOU: jogadora liberou para si';
+exception when insufficient_privilege then raise notice 'ok: jogadora não libera para si';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberacao) values (current_setting('tomo.semxp')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 'editar-magias');
+  raise exception 'FALHOU: intruso liberou';
+exception when insufficient_privilege then raise notice 'ok: quem não é o mestre não libera';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select confirmar_ajuste_de_nivel((select id from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid));
+select pg_temp.esperar((select aplicado from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid), 'a dona confirma a liberação');
+reset role;
+delete from campanhas where nome in ('Sem XP', 'Neon livre');
+
 -- Rolagens
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 insert into rolagens (campanha_id, quem, rotulo, expressao, total) values (current_setting('tomo.campanha')::uuid, 'Lia', 'Furtividade', '1d20+7', 19);
