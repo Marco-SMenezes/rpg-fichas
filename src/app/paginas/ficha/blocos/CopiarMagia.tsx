@@ -42,17 +42,28 @@ export function CopiarMagia({ p, atualizar }: { p: Personagem; atualizar: (novo:
         titulo="Copiar para o grimório"
         aoFechar={fechar}
         rodape={
-          <button
-            type="button"
-            className="botao botao--primario"
-            disabled={motivo !== null}
-            onClick={() => {
-              atualizar(copiarParaGrimorio(p, escolhida!))
-              fechar()
-            }}
-          >
-            Copiar
-          </button>
+          <>
+            {/* O custo e o motivo ficam junto do botão: a lista é longa e no celular o resto rola para fora. */}
+            <div role="status" style={{ flexBasis: '100%' }}>
+              {custo && (
+                <p className="numeros">
+                  Custa {custo.po} po e leva {custo.horas} h.
+                </p>
+              )}
+              {motivo && <p className="campo__ajuda">{motivo}</p>}
+            </div>
+            <button
+              type="button"
+              className="botao botao--primario"
+              disabled={motivo !== null}
+              onClick={() => {
+                atualizar(copiarParaGrimorio(p, escolhida!))
+                fechar()
+              }}
+            >
+              Copiar
+            </button>
+          </>
         }
       >
         <p className="suave numeros">
@@ -73,14 +84,6 @@ export function CopiarMagia({ p, atualizar }: { p: Personagem; atualizar: (novo:
               </span>
             </label>
           ))}
-        </div>
-        <div role="status">
-          {custo && (
-            <p className="numeros">
-              Custa {custo.po} po e leva {custo.horas} h.
-            </p>
-          )}
-          {motivo && <p className="campo__ajuda">{motivo}</p>}
         </div>
       </Dialogo>
     </>

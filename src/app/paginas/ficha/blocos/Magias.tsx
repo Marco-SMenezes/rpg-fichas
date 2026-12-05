@@ -264,7 +264,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
         </p>
       ))}
       {liberado && (
-        <div className="aviso">
+        <div className="nota">
           <p>O mestre liberou editar as magias.</p>
           <button type="button" className="botao so-edicao" onClick={() => atualizar(concluirEdicaoDeMagias(p))}>
             Concluir edição
@@ -478,11 +478,11 @@ export function SeletorDeMagias({
         ))}
       </div>
       {motivos.length > 0 && (
-        <ul className="campo__ajuda">
+        <div className="campo__ajuda">
           {motivos.map((x) => (
-            <li key={x}>{x}</li>
+            <p key={x}>{x}</p>
           ))}
-        </ul>
+        </div>
       )}
       {lista.length === 0 ? (
         <p className="suave">Nenhuma magia encontrada.</p>
