@@ -90,7 +90,7 @@ describe('recados de nível', () => {
   it('recadosPendentesDaCampanha pede os não aplicados da campanha', async () => {
     await recadosPendentesDaCampanha('c9')
     expect(pedidos[0]!.passos).toEqual([
-      ['select', 'id, campanha_id, usuario, personagem_id, xp, liberar'],
+      ['select', 'id, campanha_id, usuario, personagem_id, xp, liberar, liberacao'],
       ['eq', 'campanha_id', 'c9'],
       ['eq', 'aplicado', false],
       ['order', 'id'],
