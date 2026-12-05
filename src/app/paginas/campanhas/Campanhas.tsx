@@ -339,6 +339,7 @@ function FormCriar() {
   const [tema, setTema] = useState('')
   const [descricao, setDescricao] = useState('')
   const [imagem, setImagem] = useState<string | undefined>()
+  const [xpAutomatico, setXpAutomatico] = useState(false)
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
 
@@ -347,7 +348,11 @@ function FormCriar() {
     setOcupado(true)
     setErro('')
     try {
-      irPara(caminho.campanha(await criarCampanha({ nome, sistema, tema, descricao, imagem: imagem ?? null })))
+      irPara(
+        caminho.campanha(
+          await criarCampanha({ nome, sistema, tema, descricao, imagem: imagem ?? null, xp_automatico: sistema === 'dnd5e' && xpAutomatico }),
+        ),
+      )
     } catch (x) {
       setErro(x instanceof Error ? x.message : 'Não foi possível criar.')
       setOcupado(false)
@@ -371,7 +376,13 @@ function FormCriar() {
       </label>
       <label className="campo">
         <span className="rotulo">Sistema</span>
-        <select value={sistema} onChange={(e) => setSistema(e.target.value as SistemaDaCampanha)}>
+        <select
+          value={sistema}
+          onChange={(e) => {
+            setSistema(e.target.value as SistemaDaCampanha)
+            setXpAutomatico(false)
+          }}
+        >
           {SISTEMAS.map((s) => (
             <option key={s.id} value={s.id}>
               {s.nome}
@@ -380,6 +391,17 @@ function FormCriar() {
         </select>
         <span className="campo__ajuda">{SISTEMAS.find((s) => s.id === sistema)?.ajuda} Não dá para trocar depois.</span>
       </label>
+      {sistema === 'dnd5e' && (
+        <label className="opcao">
+          <input type="checkbox" checked={xpAutomatico} onChange={(e) => setXpAutomatico(e.target.checked)} />
+          <span className="opcao__texto">
+            <span className="opcao__titulo">O combate dá XP sozinho</span>
+            <span className="opcao__detalhe">
+              Ao encerrar o combate, os monstros derrotados rendem XP aos jogadores. Não dá para desligar depois.
+            </span>
+          </span>
+        </label>
+      )}
       <label className="campo">
         <span className="rotulo">Tema</span>
         <input value={tema} onChange={(e) => setTema(e.target.value)} maxLength={80} placeholder="Fantasia sombria, cyberpunk, terror…" />

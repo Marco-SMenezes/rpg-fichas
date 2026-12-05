@@ -285,6 +285,28 @@ function DadosDaCampanha({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaC
           }}
         />
       </label>
+      {c.xp_automatico ? (
+        <p className="campo__ajuda">O XP automático está ligado e não desliga.</p>
+      ) : (
+        c.sistema === 'dnd5e' && (
+          <label className="opcao">
+            <input
+              type="checkbox"
+              checked={false}
+              onChange={() => {
+                // Só liga: o banco não deixa desligar.
+                void alterarCampanha(c.id, { xp_automatico: true }).then(() => aoMudar({ ...c, xp_automatico: true }))
+              }}
+            />
+            <span className="opcao__texto">
+              <span className="opcao__titulo">O combate dá XP sozinho</span>
+              <span className="opcao__detalhe">
+                Ao encerrar o combate, os monstros derrotados rendem XP aos jogadores. Não dá para desligar depois.
+              </span>
+            </span>
+          </label>
+        )
+      )}
       <p className="campo__ajuda">
         Sistema: <strong>{nomeDoSistema(c.sistema)}</strong>. Ele é escolhido ao criar a campanha e não muda.
       </p>
