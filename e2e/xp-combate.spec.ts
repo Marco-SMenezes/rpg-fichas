@@ -3,6 +3,7 @@ import { EU, ligarNuvem, OUTRO, participante, type NuvemSimulada } from './nuvem
 import { personagemDoMestre } from './fichas'
 
 const J3 = '00000000-0000-0000-0000-00000000000c'
+const J5 = '00000000-0000-0000-0000-00000000000e'
 const J4 = '00000000-0000-0000-0000-00000000000d'
 const janela = (page: Page) => page.getByRole('dialog', { name: 'Encerrar o combate' })
 
@@ -11,7 +12,10 @@ const jogador = (id: string, usuario: string, personagem_id: string | null) =>
 const goblin = (id: string, morto: boolean) =>
   participante({ id, nome: `Goblin ${id}`, tipo: 'monstro', usuario: null, personagem_id: null, pv: null, pv_max: null, ca: null, morto })
 
-async function mesa(page: Page, opcoes: { xp: boolean; membrosOk?: boolean; mortos?: number; abrir?: boolean }): Promise<NuvemSimulada> {
+async function mesa(
+  page: Page,
+  opcoes: { xp: boolean; membrosOk?: boolean; mortos?: number; abrir?: boolean; extra?: boolean },
+): Promise<NuvemSimulada> {
   const mortos = opcoes.mortos ?? 2
   const nuvem = await ligarNuvem(page, {
     campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU, xp_automatico: opcoes.xp }],
@@ -19,6 +23,7 @@ async function mesa(page: Page, opcoes: { xp: boolean; membrosOk?: boolean; mort
       { campanha_id: 'c1', usuario: OUTRO, personagem_id: 'f1' },
       { campanha_id: 'c1', usuario: J3, personagem_id: 'f2' },
       { campanha_id: 'c1', usuario: J4, personagem_id: opcoes.membrosOk === false ? 'outra' : 'f3' },
+      ...(opcoes.extra ? [{ campanha_id: 'c1', usuario: J5, personagem_id: 'f5', apelido: 'Eva' }] : []),
     ],
     combates: [{}],
     participantes: [jogador('a', OUTRO, 'f1'), jogador('b', J3, 'f2'), jogador('c', J4, 'f3'), ...[1, 2, 3].map((n) => goblin(`g${n}`, n <= mortos))],
@@ -66,8 +71,29 @@ test.describe('Encerrar o combate dando XP', () => {
   test('falha ao enviar não encerra o combate e mostra a mensagem própria', async ({ page }) => {
     const nuvem = await mesa(page, { xp: true, membrosOk: false })
     await janela(page).getByRole('button', { name: 'Encerrar e dar XP', exact: true }).click()
-    await expect(janela(page).getByText('Não foi possível enviar o XP.')).toBeVisible()
+    await expect(janela(page).getByText('Não foi possível enviar o XP a Jogador c.')).toBeVisible()
     expect(nuvem.tabela('combates')).toHaveLength(1)
+    // Dois já receberam: valor e marcas ficam travados para ninguém receber diferente.
+    expect(nuvem.tabela('ajustes_de_nivel')).toHaveLength(2)
+    await expect(janela(page).getByLabel('XP total')).toBeDisabled()
+    await expect(janela(page).getByRole('checkbox', { name: /Jogador a/ })).toBeDisabled()
+  })
+
+  test('outro membro da mesa com ficha aparece desmarcado e recebe se o mestre marcar', async ({ page }) => {
+    const nuvem = await mesa(page, { xp: true, extra: true })
+    const eva = janela(page).getByRole('checkbox', { name: /Eva/ })
+    await expect(eva).not.toBeChecked()
+    await eva.check()
+    await janela(page)
+      .getByRole('checkbox', { name: /Jogador c/ })
+      .uncheck()
+    await janela(page).getByRole('button', { name: 'Encerrar e dar XP', exact: true }).click()
+    await expect.poll(() => nuvem.tabela('combates').length, { timeout: 5000 }).toBe(0)
+    expect(nuvem.tabela('ajustes_de_nivel').map((r) => [r.usuario, r.xp])).toEqual([
+      [OUTRO, 150],
+      [J3, 150],
+      [J5, 150],
+    ])
   })
 
   test('campanha sem XP mantém o diálogo antigo', async ({ page }) => {

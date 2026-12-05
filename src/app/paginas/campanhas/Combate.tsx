@@ -605,6 +605,7 @@ function BarraDoMestre({
         <EncerrarComXp
           aberto
           campanhaId={c.id}
+          mestre={c.mestre}
           combateId={cb.id}
           participantes={estado.participantes}
           segredos={estado.segredos}
