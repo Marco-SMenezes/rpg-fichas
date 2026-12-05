@@ -67,7 +67,7 @@ describe('escolha de magias', () => {
   it('adicionar e remover conta como preparada', () => {
     const p2 = criarEmNivel(paladino, [{ pv: 6, escolhas: { estiloDeLuta: 'defesa' } }])
     const com = alternarMagia(alternarMagia(p2, 'bencao'), 'escudo-da-fe')
-    expect(contagemDeMagias(com)).toEqual({ truques: 0, conhecidas: 2, preparadas: 2, segredos: 0 })
+    expect(contagemDeMagias(com)).toEqual({ truques: 0, conhecidas: 2, preparadas: 2, grimorio: 0, arcana: 0, segredos: 0 })
     expect(contagemDeMagias(alternarMagia(com, 'bencao')).conhecidas).toBe(1)
   })
 })

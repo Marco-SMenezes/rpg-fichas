@@ -3,6 +3,7 @@ import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
 import type { Atributo, Magia, Personagem } from '../tipos'
 import { calcularFicha, regrasAtivas } from './ficha'
 import { talentosDe } from './talentos'
+import { circulosDeArcana, ehDaArcana } from './travas'
 
 /** Lista de magias usada pelo personagem: a da classe ou, para Cavaleiro Arcano e Trapaceiro Arcano, a de mago. */
 export function listaDeMagias(p: Personagem): string | null {
@@ -36,10 +37,10 @@ export function daListaDoPersonagem(p: Personagem, m: Magia): boolean {
  */
 export function magiasDisponiveis(p: Personagem, deOutrasClasses = false): Magia[] {
   if (!listaDeMagias(p)) return []
-  const extra = Math.max(0, ...regrasAtivas(p).map((r) => r.magias?.nivelMaximoExtra?.(p.nivel) ?? 0))
-  const max = Math.max(nivelMaximoDeMagia(p), extra)
+  const max = nivelMaximoDeMagia(p)
+  const arcana = circulosDeArcana(p)
   const outras = deOutrasClasses && segredosMagicos(p) > 0
-  return MAGIAS.filter((m) => m.nivel <= max && (outras || daListaDoPersonagem(p, m)))
+  return MAGIAS.filter((m) => (m.nivel <= max || arcana.includes(m.nivel)) && (outras || daListaDoPersonagem(p, m)))
 }
 
 /** Magias sempre preparadas pelo nível atual (domínio, juramento, terreno…). */
@@ -90,9 +91,10 @@ export function alternarMagia(p: Personagem, id: string): Personagem {
 export function magiasValidas(p: Personagem, magias: Personagem['magias']): Personagem['magias'] {
   const max = nivelMaximoDeMagia(p)
   const segredos = segredosMagicos(p) > 0
+  const arcana = circulosDeArcana(p)
   return magias.filter((x) => {
     const m = MAGIA_POR_ID[x.id]
-    return m !== undefined && m.nivel <= max && (daListaDoPersonagem(p, m) || segredos)
+    return m !== undefined && (m.nivel <= max || arcana.includes(m.nivel)) && (daListaDoPersonagem(p, m) || segredos)
   })
 }
 
@@ -122,10 +124,16 @@ export function alternarPreparada(p: Personagem, id: string): Personagem {
 /** Contagem atual para comparar com os limites. */
 export function contagemDeMagias(p: Personagem) {
   const minhas = magiasDoPersonagem(p)
+  const copiadas = new Set(p.magias.filter((x) => x.copiada).map((x) => x.id))
+  // A magia da Arcana Mística não entra nas conhecidas: tem vaga própria, uma por círculo.
+  const deNivel = minhas.filter((m) => m.nivel > 0 && !ehDaArcana(p, m))
   return {
     truques: minhas.filter((m) => m.nivel === 0).length,
-    conhecidas: minhas.filter((m) => m.nivel > 0).length,
-    preparadas: minhas.filter((m) => m.nivel > 0 && m.preparada).length,
+    conhecidas: deNivel.length,
+    preparadas: deNivel.filter((m) => m.preparada).length,
+    /** No grimório por direito de nível: as copiadas ficam fora da conta. */
+    grimorio: p.classeId === 'mago' ? deNivel.filter((m) => !copiadas.has(m.id)).length : 0,
+    arcana: minhas.filter((m) => ehDaArcana(p, m)).length,
     segredos: minhas.filter((m) => !daListaDoPersonagem(p, m)).length,
   }
 }

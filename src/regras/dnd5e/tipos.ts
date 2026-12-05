@@ -511,8 +511,11 @@ export interface Personagem {
   incrementos: Incremento[]
   /** Escolhas da raça: atributos (+1 cada), perícias, ferramenta e ancestral. */
   escolhasRaciais: EscolhasRaciais
-  /** Magias do personagem: conhecidas ou no grimório, com a marcação de preparada. */
-  magias: { id: string; preparada: boolean }[]
+  /**
+   * Magias do personagem: conhecidas ou no grimório, com a marcação de preparada.
+   * `copiada`: entrou no grimório por cópia. `aprendidaNo`: nível do personagem quando a magia entrou.
+   */
+  magias: { id: string; preparada: boolean; copiada?: boolean; aprendidaNo?: number }[]
   /** Escolhas de classe e subclasse por id (estilo de luta, totem…). */
   escolhasDeClasse: Record<string, string>
   /** Perícias escolhidas na classe (e substitutas por sobreposição). */
