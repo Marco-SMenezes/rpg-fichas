@@ -3,6 +3,7 @@ import { guardarFichas, guerreiro } from './fichas'
 import { campanha, EU, ligarNuvem } from './nuvem-simulada'
 import type { Personagem } from '../src/regras/dnd5e/tipos'
 
+const REST = /\.supabase\.co\/rest\//
 const botaoSubir = (page: Page) => page.getByRole('button', { name: 'Subir de nível' })
 
 async function abrir(page: Page, ficha: Personagem, opcoes: { xpAutomatico?: boolean; vinculada?: boolean } = {}) {
@@ -46,17 +47,44 @@ test.describe('subir de nível sob XP automático', () => {
     await expect(page.getByRole('progressbar')).toHaveCount(0)
   })
 
-  test('nuvem fora do ar, sem resposta guardada, deixa livre e sem barra', async ({ page }) => {
-    await ligarNuvem(page, {
-      campanhas: [campanha({ id: 'c1', xp_automatico: true })],
-      membros: [{ campanha_id: 'c1', usuario: EU, personagem_id: 'guerreiro-1' }],
-    })
-    await page.route(/\.supabase\.co\/rest\//, (route) => route.abort())
+  test('conta conectada e nuvem sem responder: o botão espera, com o motivo à vista', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [], membros: [] })
+    await page.route(REST, () => {})
     await guardarFichas(page, [guerreiro(1)])
     await page.goto('#/p/guerreiro-1')
-    await page.waitForTimeout(500)
+    await expect(page.getByText('Conferindo a campanha…').first()).toBeVisible()
+    await expect(botaoSubir(page)).toBeDisabled()
+  })
+
+  test('falha sem resposta guardada: avisa e tenta de novo ao voltar para a aba', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [], membros: [] })
+    await page.route(REST, (route) => route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"fora do ar"}' }))
+    await guardarFichas(page, [guerreiro(1)])
+    await page.goto('#/p/guerreiro-1')
+    await expect(page.getByText('Não deu para conferir a campanha. Verifique a internet.').first()).toBeVisible()
+    await expect(botaoSubir(page)).toBeDisabled()
+    await page.unroute(REST)
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(botaoSubir(page)).toBeEnabled()
-    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    await expect(page.getByText(/conferir a campanha/)).toHaveCount(0)
+  })
+
+  test('com resposta guardada sem XP, a nuvem fora do ar deixa livre', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [], membros: [] })
+    await page.route(REST, (route) => route.abort())
+    await page.addInitScript(() => localStorage.setItem('tomo:sob-xp:guerreiro-1', '0'))
+    await guardarFichas(page, [guerreiro(1)])
+    await page.goto('#/p/guerreiro-1')
+    await expect(botaoSubir(page)).toBeEnabled()
+    await expect(page.getByText(/[Cc]onferi/)).toHaveCount(0)
+  })
+
+  test('sem conta o botão fica livre', async ({ page }) => {
+    await ligarNuvem(page, { logado: false })
+    await guardarFichas(page, [guerreiro(1)])
+    await page.goto('#/p/guerreiro-1')
+    await expect(botaoSubir(page)).toBeEnabled()
+    await expect(page.getByText(/[Cc]onferi/)).toHaveCount(0)
   })
 
   test('nuvem fora do ar mantém a última resposta guardada no aparelho', async ({ page }) => {

@@ -10,4 +10,6 @@ export interface PropsBloco {
   abrir: (dialogo: DialogoFicha) => void
   /** Sob XP automático e sem XP para o próximo nível (nem liberação do mestre): subir de nível fica travado. */
   travadoPeloXp: boolean
+  /** Por que subir de nível ainda espera a resposta da campanha, ou null. */
+  esperaDaCampanha: string | null
 }

@@ -52,9 +52,17 @@ export function excluirPersonagem(id: string, armazem = armazemPadrao()): void {
   )
 }
 
+/** O que o mestre liberou vale só para a ficha em que chegou: não viaja em cópia nem em arquivo. */
+function semLiberacoes(p: Personagem): Personagem {
+  const limpa = { ...p }
+  delete limpa.subidaLiberada
+  delete limpa.liberacoes
+  return limpa
+}
+
 export function duplicarPersonagem(p: Personagem): Personagem {
   const agora = new Date().toISOString()
-  return { ...structuredClone(p), id: novoId('pj'), nome: `${p.nome} (cópia)`, criadoEm: agora, atualizadoEm: agora }
+  return { ...semLiberacoes(structuredClone(p)), id: novoId('pj'), nome: `${p.nome} (cópia)`, criadoEm: agora, atualizadoEm: agora }
 }
 
 /* ---------- Exportar e importar ---------- */
@@ -105,7 +113,7 @@ export function importar(texto: string, existentes: Personagem[]): ResultadoImpo
   }
   const lista = (dados as ArquivoTomo | null)?.formato === 'tomo' ? (dados as ArquivoTomo).personagens : [dados]
   if (!Array.isArray(lista) || lista.length === 0) return { ok: false, erro: 'Nenhum personagem no arquivo.' }
-  const validos = lista.filter(pareceComPersonagem).map(normalizarPersonagem)
+  const validos = lista.filter(pareceComPersonagem).map(normalizarPersonagem).map(semLiberacoes)
   if (validos.length === 0) return { ok: false, erro: 'O arquivo não tem fichas do Tomo.' }
   const ids = new Set(existentes.map((p) => p.id))
   return {

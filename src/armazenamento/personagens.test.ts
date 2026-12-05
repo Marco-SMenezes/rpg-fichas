@@ -50,6 +50,24 @@ describe('armazenamento local', () => {
   })
 })
 
+describe('o que o mestre liberou não viaja com a ficha', () => {
+  const liberada = () => ({ ...pj(), subidaLiberada: true, liberacoes: { 'editar-magias': 1, 'copiar-magia': 2 } })
+
+  it('importar apaga a subida liberada e as liberações', () => {
+    const r = importar(exportar([liberada()]), [])
+    expect(r.ok && r.personagens[0]!.subidaLiberada).toBeFalsy()
+    expect(r.ok && r.personagens[0]!.liberacoes).toBeUndefined()
+  })
+
+  it('duplicar também, sem mexer na original', () => {
+    const p = liberada()
+    const c = duplicarPersonagem(p)
+    expect(c.subidaLiberada).toBeFalsy()
+    expect(c.liberacoes).toBeUndefined()
+    expect(p.liberacoes).toEqual({ 'editar-magias': 1, 'copiar-magia': 2 })
+  })
+})
+
 describe('exportar e importar', () => {
   it('ida e volta preserva a ficha', () => {
     const p = pj()

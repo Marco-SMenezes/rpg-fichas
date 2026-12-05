@@ -45,9 +45,8 @@ import {
   enviarLiberacao,
   enviarLiberacaoDoMestre,
   enviarXp,
-  fichaSobXp,
   meusRecadosDeNivel,
-  perguntarSobXp,
+  perguntarRegrasDaCampanha,
   ouvirMeusRecadosDeNivel,
   recadosPendentesDaCampanha,
 } from './nivel'
@@ -120,56 +119,42 @@ describe('recados de nível', () => {
   })
 })
 
-describe('fichaSobXp', () => {
-  it('é verdadeira quando alguma campanha com XP automático tem a ficha vinculada a mim', async () => {
+describe('perguntarRegrasDaCampanha', () => {
+  it('junta XP e opções das campanhas em que a ficha está vinculada a mim', async () => {
     respostas = [
       { data: [{ campanha_id: 'c1' }, { campanha_id: 'c2' }], error: null },
-      { data: [{ id: 'c2' }], error: null },
+      {
+        data: [
+          { id: 'c1', xp_automatico: false, opcoes: { 'troca-de-truques': true } },
+          { id: 'c2', xp_automatico: true, opcoes: { 'troca-de-truques': false } },
+        ],
+        error: null,
+      },
     ]
-    expect(await fichaSobXp('f1')).toBe(true)
+    expect(await perguntarRegrasDaCampanha('f1')).toEqual({ sobXp: true, opcoes: { 'troca-de-truques': true } })
     expect(pedidos[0]!.passos).toEqual([
       ['select', 'campanha_id'],
       ['eq', 'usuario', 'eu'],
       ['eq', 'personagem_id', 'f1'],
     ])
     expect(pedidos[1]!.passos).toEqual([
-      ['select', 'id'],
-      ['eq', 'xp_automatico', true],
+      ['select', 'id, xp_automatico, opcoes'],
       ['in', 'id', ['c1', 'c2']],
     ])
   })
-  it('é falsa sem vínculo (e nem consulta as campanhas) ou sem XP automático', async () => {
+  it('sem vínculo, nada vale (e nem consulta as campanhas)', async () => {
     respostas = [{ data: [], error: null }]
-    expect(await fichaSobXp('f1')).toBe(false)
+    expect(await perguntarRegrasDaCampanha('f1')).toEqual({ sobXp: false, opcoes: {} })
     expect(pedidos).toHaveLength(1)
-    respostas = [
-      { data: [{ campanha_id: 'c1' }], error: null },
-      { data: [], error: null },
-    ]
-    expect(await fichaSobXp('f1')).toBe(false)
   })
-})
-
-describe('fichaSobXp com falha', () => {
-  it('erro da nuvem vira falso em vez de rejeitar', async () => {
+  it('devolve nulo (não sei) quando a nuvem falha', async () => {
     respostas = [{ data: null, error: { message: 'fetch failed' } }]
-    expect(await fichaSobXp('f1')).toBe(false)
+    expect(await perguntarRegrasDaCampanha('f1')).toBeNull()
     respostas = [
       { data: [{ campanha_id: 'c1' }], error: null },
       { data: null, error: { message: 'JWT expired' } },
     ]
-    expect(await fichaSobXp('f1')).toBe(false)
-  })
-  it('perguntarSobXp devolve nulo (não sei) na falha, e falso/verdadeiro quando a nuvem responde', async () => {
-    respostas = [{ data: null, error: { message: 'fetch failed' } }]
-    expect(await perguntarSobXp('f1')).toBeNull()
-    respostas = [
-      { data: [{ campanha_id: 'c1' }], error: null },
-      { data: null, error: { message: 'JWT expired' } },
-    ]
-    expect(await perguntarSobXp('f1')).toBeNull()
-    respostas = [{ data: [], error: null }]
-    expect(await perguntarSobXp('f1')).toBe(false)
+    expect(await perguntarRegrasDaCampanha('f1')).toBeNull()
   })
 })
 

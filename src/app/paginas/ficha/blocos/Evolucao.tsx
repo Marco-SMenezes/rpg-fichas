@@ -249,7 +249,7 @@ function RamosPossiveis({ ramos }: { ramos: RamoDaArvore[] }) {
   )
 }
 
-export function BlocoEvolucao({ p, abrir, travadoPeloXp }: PropsBloco) {
+export function BlocoEvolucao({ p, abrir, travadoPeloXp, esperaDaCampanha }: PropsBloco) {
   const arvore = useMemo(() => montarArvore(p), [p])
   const linhas = useMemo(() => linhasDaArvore(arvore), [arvore])
   const [aberto, setAberto] = useState<string | null>(null)
@@ -265,11 +265,19 @@ export function BlocoEvolucao({ p, abrir, travadoPeloXp }: PropsBloco) {
           {ramo && <> · {ramo.nome}</>}
         </p>
         {arvore.nivel < 20 && (
-          <button type="button" className="botao botao--primario so-edicao" onClick={() => abrir('nivel')} disabled={travadoPeloXp}>
+          <button
+            type="button"
+            className="botao botao--primario so-edicao"
+            onClick={() => abrir('nivel')}
+            disabled={travadoPeloXp || !!esperaDaCampanha}
+          >
             Subir de nível
           </button>
         )}
-        {arvore.nivel < 20 && travadoPeloXp && <p className="campo__ajuda">Faltam {xpQueFalta(p).toLocaleString('pt-BR')} XP, ou peça ao mestre.</p>}
+        {esperaDaCampanha && <p className="campo__ajuda">{esperaDaCampanha}</p>}
+        {arvore.nivel < 20 && travadoPeloXp && !esperaDaCampanha && (
+          <p className="campo__ajuda">Faltam {xpQueFalta(p).toLocaleString('pt-BR')} XP, ou peça ao mestre.</p>
+        )}
       </div>
       <ol className={ramo ? 'trilha trilha--ramo' : 'trilha'} aria-label="Evolução por nível">
         {linhas.map((l) => (

@@ -17,9 +17,16 @@ import type { DialogoFicha } from './contexto'
 import { DialogoDescanso, DialogoNivel } from './Dialogos'
 import { BarraDeNivel, xpQueFalta } from './blocos/BarraDeNivel'
 import { podeSubirDeNivel, xpEfetivo } from '../../../regras/dnd5e/motor/xp'
-import { useSobXp } from './useSobXp'
+import { useRegrasDaCampanha } from './useRegrasDaCampanha'
+import { TROCA_DE_TRUQUES } from '../../../regras/dnd5e/campanha'
 import { Painel } from './Painel'
 import { useLayout, useTela } from './useLayout'
+
+const MOTIVO_DA_CONFERENCIA = {
+  ok: null,
+  conferindo: 'Conferindo a campanha…',
+  falhou: 'Não deu para conferir a campanha. Verifique a internet.',
+}
 
 export function Ficha({ id }: { id: string }) {
   const lista = usePersonagens()
@@ -77,8 +84,11 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   const [aba, setAba] = useState<string>(ABA_PERSONALIZADA)
   const [escolhendo, setEscolhendo] = useState(false)
   const tela = useTela()
-  const sobXp = useSobXp(p.id, !somenteLeitura)
+  const campanha = useRegrasDaCampanha(p.id, !somenteLeitura)
+  const sobXp = campanha.sobXp
   const travadoPeloXp = sobXp && p.nivel < 20 && !podeSubirDeNivel(p)
+  // Conta conectada e ainda sem saber o que a campanha impõe: subir de nível espera.
+  const esperaDaCampanha = somenteLeitura || p.nivel >= 20 ? null : MOTIVO_DA_CONFERENCIA[campanha.conferencia]
   const mostrarXp = sobXp && !somenteLeitura
   // XP que chegou (recado do mestre aplicado) enquanto a ficha está aberta: aviso curto até o jogador dispensar.
   const xpAgora = xpEfetivo(p)
@@ -96,7 +106,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   const blocos = useMemo(() => blocosDisponiveis(f), [conjurador, f.magiasDeTalento > 0])
   const atualizar = (novo: Personagem) => (somenteLeitura ? novo : personagens.salvar(novo))
   const fechar = () => setDialogo(null)
-  const props = { p, f, atualizar, abrir: setDialogo, travadoPeloXp }
+  const props = { p, f, atualizar, abrir: setDialogo, travadoPeloXp, esperaDaCampanha }
   const { layout, definir, restaurar, personalizado, minha, definirMinha, restaurarMinha, minhaAlterada } = useLayout(
     p,
     atualizar,
@@ -140,7 +150,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
                   type="button"
                   className="botao"
                   onClick={() => setDialogo('nivel')}
-                  disabled={p.nivel >= 20 || travadoPeloXp}
+                  disabled={p.nivel >= 20 || travadoPeloXp || esperaDaCampanha !== null}
                   aria-label="Subir de nível"
                 >
                   <Icone nome="seta_cima" />
@@ -167,6 +177,11 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
               </span>
             </div>
             {p.conceito && <p className="suave">{p.conceito}</p>}
+            {esperaDaCampanha && !jogando && (
+              <p className="campo__ajuda" role="status">
+                {esperaDaCampanha}
+              </p>
+            )}
             {mostrarXp && (
               <div className="ficha__xp">
                 <BarraDeNivel p={p} />
@@ -264,7 +279,15 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
       </main>
 
       <DialogoDescanso aberto={dialogo === 'descanso'} aoFechar={fechar} p={p} f={f} atualizar={atualizar} />
-      <DialogoNivel aberto={dialogo === 'nivel'} aoFechar={fechar} p={p} f={f} atualizar={atualizar} travadoPeloXp={travadoPeloXp} />
+      <DialogoNivel
+        aberto={dialogo === 'nivel'}
+        aoFechar={fechar}
+        p={p}
+        f={f}
+        atualizar={atualizar}
+        travadoPeloXp={travadoPeloXp}
+        trocaDeTruque={campanha.opcoes[TROCA_DE_TRUQUES] === true}
+      />
     </>
   )
 }

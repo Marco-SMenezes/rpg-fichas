@@ -3,7 +3,7 @@
  * aplica na ficha, salva e só então confirma. As regras estão em supabase/migrations/0025_xp.sql e
  * 0026_liberacoes_e_opcoes.sql; aqui ficam só as chamadas.
  */
-import { chamar } from './campanhas'
+import { chamar, lerOpcoes } from './campanhas'
 import { obterCliente, usuarioAtual } from './nuvem'
 
 export interface RecadoDeNivel {
@@ -76,35 +76,38 @@ export function ouvirMeusRecadosDeNivel(aoChegar: () => void): () => void {
   }
 }
 
+/** O que as campanhas desta ficha impõem a ela. */
+export interface RegrasDaFicha {
+  /** Alguma campanha tem XP automático: o nível não se edita à mão. */
+  sobXp: boolean
+  /** Opções de regra ligadas em alguma das campanhas, por chave. */
+  opcoes: Record<string, boolean>
+}
+
 /**
- * Esta ficha está vinculada, para mim, a uma campanha com XP automático? (Então o nível não se edita à mão.)
- * Devolve nulo quando não deu para saber (sem sessão, sem internet, banco recusou): quem chama mantém a última resposta guardada.
+ * Pergunta à nuvem o que vale nas campanhas em que esta ficha está vinculada a mim.
+ * Devolve nulo quando não deu para saber (sem sessão, sem internet, banco recusou): quem chama usa a última resposta guardada.
  */
-export async function perguntarSobXp(fichaId: string): Promise<boolean | null> {
+export async function perguntarRegrasDaCampanha(fichaId: string): Promise<RegrasDaFicha | null> {
   try {
     const eu = usuarioAtual()
     if (!eu) return null
     const meus = (await chamar((c) => c.from('membros').select('campanha_id').eq('usuario', eu).eq('personagem_id', fichaId))) as {
       campanha_id: string
     }[]
-    if (!meus.length) return false
-    const com = (await chamar((c) =>
+    if (!meus.length) return { sobXp: false, opcoes: {} }
+    const campanhas = (await chamar((c) =>
       c
         .from('campanhas')
-        .select('id')
-        .eq('xp_automatico', true)
+        .select('id, xp_automatico, opcoes')
         .in(
           'id',
           meus.map((m) => m.campanha_id),
         ),
-    )) as { id: string }[]
-    return com.length > 0
+    )) as { xp_automatico: boolean; opcoes: unknown }[]
+    const ligadas = campanhas.flatMap((c) => Object.entries(lerOpcoes(c.opcoes)).filter(([, v]) => v))
+    return { sobXp: campanhas.some((c) => c.xp_automatico === true), opcoes: Object.fromEntries(ligadas) }
   } catch {
     return null
   }
-}
-
-/** Como `perguntarSobXp`, mas qualquer falha vale como falso: o botão fica livre e nada trava. */
-export async function fichaSobXp(fichaId: string): Promise<boolean> {
-  return (await perguntarSobXp(fichaId)) ?? false
 }

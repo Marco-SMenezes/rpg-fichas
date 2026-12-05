@@ -151,3 +151,60 @@ test.describe('Nuvem simulada: política da 0026', () => {
     expect(await inserir({ campanha_id: 'c1', liberacao: 'Chave Ruim' })).toBe(403)
   })
 })
+
+test.describe('Opção de troca de truque na subida', () => {
+  const bardo = () => ({
+    ...criarPersonagem({
+      nome: 'Lira',
+      conceito: '',
+      jogador: '',
+      racaId: 'humano',
+      subracaId: null,
+      classeId: 'bardo',
+      antecedenteId: 'soldado',
+      metodoAtributos: 'manual',
+      atributosBase: { for: 10, des: 12, con: 12, int: 10, sab: 10, car: 15 },
+      periciasEscolhidas: [],
+      especializacoes: [],
+      ferramentasEscolhidas: [],
+      idiomasEscolhidos: [],
+      equipamento: {},
+    }),
+    id: 'f1',
+    magias: ['luz', 'mensagem', 'enfeiticar-pessoa', 'sono', 'curar-ferimentos', 'disfarcar-se'].map((id) => ({ id, preparada: true })),
+  })
+  const membro = { campanha_id: 'c1', usuario: EU, personagem_id: 'f1' }
+  const luz = (page: Page) => page.getByRole('checkbox', { name: 'Escolher Luz', exact: true })
+
+  async function subir(page: Page) {
+    await page.goto('#/p/f1')
+    await page.getByRole('button', { name: 'Subir de nível', exact: true }).first().click()
+  }
+
+  test('com a opção ligada na campanha, a subida deixa trocar um truque', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [campanha({ id: 'c1', mestre: OUTRO, opcoes: { 'troca-de-truques': true } })], membros: [membro] })
+    await guardarFichas(page, [bardo()])
+    await subir(page)
+    await expect(luz(page)).toBeEnabled()
+    await luz(page).uncheck()
+    await expect(page.getByRole('checkbox', { name: 'Escolher Mensagem', exact: true })).toBeDisabled()
+  })
+
+  test('com a opção desligada o truque não sai', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [campanha({ id: 'c1', mestre: OUTRO })], membros: [membro] })
+    await guardarFichas(page, [bardo()])
+    await subir(page)
+    await expect(luz(page)).toBeDisabled()
+  })
+
+  test('sem internet vale a resposta guardada no aparelho', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [], membros: [] })
+    await page.route(/\.supabase\.co\/rest\//, (route) => route.abort())
+    await page.addInitScript(() =>
+      localStorage.setItem('tomo:regras-campanha:f1', JSON.stringify({ sobXp: false, opcoes: { 'troca-de-truques': true } })),
+    )
+    await guardarFichas(page, [bardo()])
+    await subir(page)
+    await expect(luz(page)).toBeEnabled()
+  })
+})
