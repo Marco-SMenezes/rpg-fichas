@@ -494,6 +494,202 @@ delete from combates;
 reset role;
 select pg_temp.esperar((select count(*) from participantes) + (select count(*) from segredos_do_combate) + (select count(*) from ajustes_de_vida) + (select count(*) from historico_do_combate) = 0, 'encerrar o combate apaga participantes, segredos e ajustes');
 
+-- XP (0025)
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into campanhas (nome, sistema) values ('Neon XP', 'personalizada');
+do $$ begin
+  update campanhas set xp_automatico = true where nome = 'Neon XP';
+  raise exception 'FALHOU: XP automático ligou em campanha personalizada';
+exception when check_violation then raise notice 'ok: o XP automático só liga com o sistema dnd5e';
+end $$;
+do $$ begin
+  insert into campanhas (nome, sistema, xp_automatico) values ('Neon XP 2', 'personalizada', true);
+  raise exception 'FALHOU: campanha personalizada nasceu com XP automático';
+exception when check_violation then raise notice 'ok: campanha personalizada não nasce com XP automático';
+end $$;
+delete from campanhas where nome = 'Neon XP';
+-- Antes de ligar: recado recusado.
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 100);
+  raise exception 'FALHOU: recado em campanha sem XP automático';
+exception when insufficient_privilege then raise notice 'ok: campanha sem XP automático recusa recado de nível';
+end $$;
+-- A jogadora não liga a opção; o mestre liga.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update campanhas set xp_automatico = true where id = current_setting('tomo.campanha')::uuid;
+reset role;
+select pg_temp.esperar((select not xp_automatico from campanhas where id = current_setting('tomo.campanha')::uuid), 'jogadora não liga o XP automático');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update campanhas set xp_automatico = true where id = current_setting('tomo.campanha')::uuid;
+select pg_temp.esperar((select xp_automatico from campanhas where id = current_setting('tomo.campanha')::uuid), 'mestre liga o XP automático');
+-- Depois de ligado, ninguém desliga (nem o mestre, nem o dono do banco).
+do $$ begin
+  update campanhas set xp_automatico = false where id = current_setting('tomo.campanha')::uuid;
+  raise exception 'FALHOU: mestre desligou o XP automático';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: nem o mestre desliga o XP automático';
+end $$;
+update campanhas set xp_automatico = true, nome = 'A Mina Perdida' where id = current_setting('tomo.campanha')::uuid;
+select pg_temp.esperar((select xp_automatico from campanhas where id = current_setting('tomo.campanha')::uuid), 'ligar de novo e editar a campanha continua valendo');
+reset role;
+do $$ begin
+  update campanhas set xp_automatico = false where id = current_setting('tomo.campanha')::uuid;
+  raise exception 'FALHOU: o banco desligou o XP automático';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: nem direto no banco o XP automático desliga';
+end $$;
+
+-- Recados de nível: quem cria.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 100000);
+  raise exception 'FALHOU: jogadora criou recado de XP para si';
+exception when insufficient_privilege then raise notice 'ok: jogadora não cria recado de nível';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+insert into campanhas (nome) values ('Outra mesa');
+select set_config('tomo.outra', (select id::text from campanhas where nome = 'Outra mesa'), false);
+select set_config('tomo.codigo_outra', (select codigo from campanhas where nome = 'Outra mesa'), false);
+update campanhas set xp_automatico = true where nome = 'Outra mesa';
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 100);
+  raise exception 'FALHOU: mestre de outra campanha criou recado';
+exception when insufficient_privilege then raise notice 'ok: mestre de outra campanha não cria recado';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.outra')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 100);
+  raise exception 'FALHOU: recado para quem não é membro da campanha';
+exception when insufficient_privilege then raise notice 'ok: recado só vale para membro da campanha';
+end $$;
+
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-c', 100);
+  raise exception 'FALHOU: recado para ficha que não é a vinculada';
+exception when insufficient_privilege then raise notice 'ok: recado só vale para a ficha vinculada';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000c', 'pj-c', 100);
+  raise exception 'FALHOU: recado para alguém fora da mesa';
+exception when insufficient_privilege then raise notice 'ok: recado para quem está fora da mesa é recusado';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp, aplicado) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 100, true);
+  raise exception 'FALHOU: recado já nasceu aplicado';
+exception when insufficient_privilege then raise notice 'ok: recado novo não nasce aplicado';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp, liberar) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 100, true);
+  raise exception 'FALHOU: recado com XP e liberação juntos';
+exception when check_violation then raise notice 'ok: recado é XP ou liberação, nunca os dois';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b');
+  raise exception 'FALHOU: recado vazio';
+exception when check_violation then raise notice 'ok: recado vazio é recusado';
+end $$;
+do $$ begin
+  insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberar) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', false);
+  raise exception 'FALHOU: liberar falso aceito';
+exception when check_violation then raise notice 'ok: liberar só vale como verdadeiro';
+end $$;
+do $$ declare v int; begin
+  foreach v in array array[0, -5, 1000001] loop
+    begin
+      insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', v);
+      raise exception 'FALHOU: XP % aceito', v;
+    exception when check_violation then raise notice 'ok: XP % é recusado', v;
+    end;
+  end loop;
+end $$;
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 1000000);
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, liberar) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', true);
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 225);
+select set_config('tomo.recado', (select id::text from ajustes_de_nivel where xp = 225), false);
+select pg_temp.esperar((select count(*) from ajustes_de_nivel) = 3, 'mestre cria recados de XP (1.000.000 vale) e de liberação');
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where not aplicado) = 3, 'recados nascem pendentes');
+
+-- Quem lê.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from ajustes_de_nivel) = 3, 'a dona lê os recados dela');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.esperar((select count(*) from ajustes_de_nivel) = 0, 'quem não é dono nem mestre não lê recados');
+-- A dona não apaga nem edita; outros não confirmam.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update ajustes_de_nivel set xp = 999999, aplicado = true;
+delete from ajustes_de_nivel;
+reset role;
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where not aplicado and xp is distinct from 999999) = 3, 'a dona não edita nem apaga recados direto');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update ajustes_de_nivel set xp = 999999;
+delete from ajustes_de_nivel;
+select confirmar_ajuste_de_nivel(current_setting('tomo.recado')::bigint);
+reset role;
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where not aplicado and xp is distinct from 999999) = 3, 'o mestre não edita, apaga nem confirma recado da jogadora');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select confirmar_ajuste_de_nivel(current_setting('tomo.recado')::bigint);
+reset role;
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where not aplicado) = 3, 'só a dona confirma o recado (outra conta não consegue)');
+
+-- A dona confirma, duas vezes sem erro.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select confirmar_ajuste_de_nivel(current_setting('tomo.recado')::bigint);
+select confirmar_ajuste_de_nivel(current_setting('tomo.recado')::bigint);
+select pg_temp.esperar((select aplicado from ajustes_de_nivel where id = current_setting('tomo.recado')::bigint), 'a dona confirma o recado');
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where not aplicado) = 2, 'confirmar duas vezes não dá erro nem mexe nos outros');
+reset role;
+
+-- Conta pendente não confirma.
+delete from privado.aprovados where usuario = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select confirmar_ajuste_de_nivel((select min(id) from ajustes_de_nivel));
+reset role;
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where not aplicado) = 2, 'conta pendente não confirma recado');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from ajustes_de_nivel) = 0, 'conta pendente não lê recados');
+reset role;
+insert into privado.aprovados (usuario) values ('00000000-0000-0000-0000-00000000000b') on conflict do nothing;
+
+-- Quem saiu da campanha não confirma.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select entrar_na_campanha(current_setting('tomo.codigo_outra'));
+update membros set personagem_id = 'pj-b' where campanha_id = current_setting('tomo.outra')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+insert into ajustes_de_nivel (campanha_id, usuario, personagem_id, xp) values (current_setting('tomo.outra')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', 300);
+select set_config('tomo.recado_outra', (select id::text from ajustes_de_nivel), false);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+delete from membros where campanha_id = current_setting('tomo.outra')::uuid;
+select confirmar_ajuste_de_nivel(current_setting('tomo.recado_outra')::bigint);
+reset role;
+select pg_temp.esperar((select not aplicado from ajustes_de_nivel where id = current_setting('tomo.recado_outra')::bigint), 'quem saiu da campanha não confirma o recado');
+delete from campanhas where nome = 'Outra mesa';
+select pg_temp.esperar((select count(*) from ajustes_de_nivel where campanha_id = current_setting('tomo.outra')::uuid) = 0, 'apagar a campanha apaga os recados');
+
+-- Tempo real e contas aprovadas.
+select pg_temp.esperar(
+  (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'ajustes_de_nivel') = 1
+  or not exists (select 1 from pg_publication where pubname = 'supabase_realtime'),
+  'recados de nível entram na publicação em tempo real');
+select pg_temp.esperar((select count(*) from pg_policies where tablename = 'ajustes_de_nivel' and policyname = 'só contas aprovadas' and permissive = 'RESTRICTIVE') = 1, 'recados de nível só para contas aprovadas');
+
+-- A mesa mostra XP e liberação lidos da ficha.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select xp is null and not subida_liberada from mesa_da_campanha(current_setting('tomo.campanha')::uuid)), 'ficha sem XP: mesa devolve XP nulo e sem liberação');
+reset role;
+update personagens set dados = dados || '{"xp":1240,"subidaLiberada":true}' where id = 'pj-b';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select xp = 1240 and subida_liberada from mesa_da_campanha(current_setting('tomo.campanha')::uuid)), 'mesa devolve o XP e a liberação da ficha');
+update personagens set dados = '{}' where id = 'pj-b';
+reset role;
+select pg_temp.esperar((select dados ->> 'xp' from personagens where id = 'pj-b') = '1240', 'mestre continua sem alterar a ficha');
+update personagens set dados = dados || '{"xp":"muito","subidaLiberada":"sim"}' where id = 'pj-b';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select xp is null and not subida_liberada from mesa_da_campanha(current_setting('tomo.campanha')::uuid)), 'XP que não é número não quebra a mesa');
+reset role;
+update personagens set dados = dados - 'xp' - 'subidaLiberada' where id = 'pj-b';
+
 -- Rolagens
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 insert into rolagens (campanha_id, quem, rotulo, expressao, total) values (current_setting('tomo.campanha')::uuid, 'Lia', 'Furtividade', '1d20+7', 19);
