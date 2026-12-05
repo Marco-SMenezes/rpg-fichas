@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Personagem } from '../tipos'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
+import { subirDeNivel } from './progressao'
 import { aplicarRecadoDeNivel, dividirXp, podeSubirDeNivel, progressoDeNivel, somarXp, xpEfetivo, xpMinimoDoNivel } from './xp'
 
 const escolhas: EscolhasDeCriacao = {
@@ -81,5 +82,25 @@ describe('xp', () => {
     expect(f.ajustesDeNivelAplicados).toHaveLength(50)
     expect(f.ajustesDeNivelAplicados?.[49]).toBe(60)
     expect(f.ajustesDeNivelAplicados?.[0]).toBe(11)
+  })
+
+  describe('subir de nível', () => {
+    it('subir consome a liberação', () => {
+      const p = ficha({ nivel: 1, subidaLiberada: true })
+      expect(subirDeNivel(p, { pv: 5 }).subidaLiberada).toBe(false)
+    })
+
+    it('subir por liberação sem XP eleva ao piso', () => {
+      const p = ficha({ nivel: 1, xp: 0, subidaLiberada: true })
+      const novo = subirDeNivel(p, { pv: 5 })
+      expect(novo.nivel).toBe(2)
+      expect(novo.xp).toBe(300)
+    })
+
+    it('subir com XP de sobra mantém o excesso', () => {
+      const novo = subirDeNivel(ficha({ nivel: 1, xp: 500 }), { pv: 5 })
+      expect(novo.nivel).toBe(2)
+      expect(novo.xp).toBe(500)
+    })
   })
 })

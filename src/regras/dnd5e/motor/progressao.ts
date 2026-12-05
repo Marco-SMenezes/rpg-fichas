@@ -1,4 +1,5 @@
 /** Ficha em jogo: dano, cura, descansos e subida de nível. Tudo imutável. */
+import { xpEfetivo, xpMinimoDoNivel } from './xp'
 import { obterClasse } from '../dados'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
 import type {
@@ -394,6 +395,9 @@ export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personag
     especializacoes: [...p.especializacoes, ...(escolhas.especializacoes ?? [])],
     escolhasDeClasse: novasEscolhas,
     pvPorNivel: [...p.pvPorNivel.slice(0, p.nivel - 1), escolhas.pv],
+    // Subir consome a liberação e leva o XP ao menos ao piso do novo nível.
+    subidaLiberada: false,
+    xp: Math.max(xpEfetivo(p), xpMinimoDoNivel(req.novoNivel)),
   }
   const depois = calcularFicha(novo).pvMaximo
   // Os PV atuais sobem o mesmo tanto que o máximo.
