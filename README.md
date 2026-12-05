@@ -88,6 +88,9 @@ no segundo cérebro (Drive) e nos desenhos em `docs/superpowers/specs/`; aqui s�
   função `atacar` no banco (o jogador não vê a CA). O histórico é escrito por gatilhos no banco.
 - **Meus personagens do mestre** entram no combate com o papel escolhido: **inimigo** (vida escondida), **aliado** (a mesa
   vê a vida; linha de jogador sem `personagem_id`, `ehAliadoCriatura`, migração `0022`) ou **NPC** (nunca entra).
+- **XP automático** (opção da campanha D&D 5e, migração `0025`; liga e nunca desliga): o XP fica na ficha (`xp`) e chega
+  por recados na tabela `ajustes_de_nivel` (`src/nuvem/nivel.ts`), aplicados uma vez pelo aparelho do dono
+  (`src/combate/ponte.ts`). Sob XP o botão de subir de nível trava até o XP bastar ou o mestre liberar.
 - **Escudo do mestre** (migração `0014`): rolagens secretas, anotações só do mestre e cartões de consulta
   (`src/escudo/cartoes.ts`). **Trilhas sonoras:** `notas_mestre.trilhas`, player em `src/trilhas/PlayerDeTrilhas.tsx`.
 
