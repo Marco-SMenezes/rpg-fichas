@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   apagarCampanha,
   limparRolagens,
@@ -285,32 +285,90 @@ function DadosDaCampanha({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaC
           }}
         />
       </label>
-      {c.xp_automatico ? (
-        <p className="campo__ajuda">O XP automático está ligado e não desliga.</p>
-      ) : (
-        c.sistema === 'dnd5e' && (
-          <label className="opcao">
-            <input
-              type="checkbox"
-              checked={false}
-              onChange={() => {
-                // Só liga: o banco não deixa desligar.
-                void alterarCampanha(c.id, { xp_automatico: true }).then(() => aoMudar({ ...c, xp_automatico: true }))
-              }}
-            />
-            <span className="opcao__texto">
-              <span className="opcao__titulo">O combate dá XP sozinho</span>
-              <span className="opcao__detalhe">
-                Ao encerrar o combate, os monstros derrotados rendem XP aos jogadores. Não dá para desligar depois.
-              </span>
-            </span>
-          </label>
-        )
-      )}
+      <OpcaoXp c={c} aoMudar={aoMudar} />
       <p className="campo__ajuda">
         Sistema: <strong>{nomeDoSistema(c.sistema)}</strong>. Ele é escolhido ao criar a campanha e não muda.
       </p>
     </section>
+  )
+}
+
+/** O XP automático: só liga (o banco não deixa desligar), então pede confirmação antes de gravar. */
+function OpcaoXp({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void }) {
+  const [confirmando, setConfirmando] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+  const [focarTexto, setFocarTexto] = useState(false)
+  const texto = useRef<HTMLParagraphElement>(null)
+
+  useEffect(() => {
+    if (focarTexto && c.xp_automatico) {
+      texto.current?.focus()
+      setFocarTexto(false)
+    }
+  }, [focarTexto, c.xp_automatico])
+
+  function fechar() {
+    if (ocupado) return
+    setConfirmando(false)
+    setErro('')
+  }
+
+  async function ligar() {
+    if (ocupado) return
+    setOcupado(true)
+    setErro('')
+    try {
+      await alterarCampanha(c.id, { xp_automatico: true })
+      setConfirmando(false)
+      setFocarTexto(true)
+      aoMudar({ ...c, xp_automatico: true })
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível ligar o XP automático.')
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  if (c.xp_automatico)
+    return (
+      <p className="campo__ajuda" ref={texto} tabIndex={-1}>
+        O XP automático está ligado e não desliga.
+      </p>
+    )
+  if (c.sistema !== 'dnd5e') return null
+  return (
+    <div className="campo">
+      <span className="rotulo">XP automático</span>
+      <p className="campo__ajuda">Ao encerrar o combate, os monstros derrotados rendem XP aos jogadores. Não dá para desligar depois.</p>
+      <div>
+        <button type="button" className="botao" onClick={() => setConfirmando(true)}>
+          Ligar o XP automático
+        </button>
+      </div>
+      <Dialogo
+        aberto={confirmando}
+        titulo="Ligar o XP automático?"
+        aoFechar={fechar}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={fechar} disabled={ocupado}>
+              Cancelar
+            </button>
+            <button type="button" className="botao botao--primario" onClick={() => void ligar()} disabled={ocupado}>
+              {ocupado ? 'Ligando…' : 'Ligar'}
+            </button>
+          </>
+        }
+      >
+        <p>Não dá para desligar depois. Ligar?</p>
+        {erro && (
+          <p className="aviso" role="alert">
+            {erro}
+          </p>
+        )}
+      </Dialogo>
+    </div>
   )
 }
 

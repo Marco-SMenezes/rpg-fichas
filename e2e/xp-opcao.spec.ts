@@ -45,13 +45,53 @@ test.describe('XP automático: a opção da campanha', () => {
     await expect(janela.getByRole('checkbox', { name: CAIXA })).toHaveCount(0)
   })
 
-  test('desligada, o mestre pode ligar depois', async ({ page }) => {
+  test('desligada, o mestre pode ligar depois, com confirmação', async ({ page }) => {
     const nuvem = await ligarNuvem(page, { campanhas: [campanha({ id: 'c-xp' })] })
     await page.goto('#/c/c-xp')
     await page.getByRole('button', { name: 'Editar campanha' }).click()
     const janela = page.getByRole('dialog', { name: 'Editar campanha' })
-    await janela.getByRole('checkbox', { name: CAIXA }).click()
-    await expect(janela.getByText('O XP automático está ligado e não desliga.')).toBeVisible()
+    await expect(janela.getByRole('checkbox', { name: CAIXA })).toHaveCount(0)
+    await janela.getByRole('button', { name: 'Ligar o XP automático' }).click()
+    const confirmar = page.getByRole('dialog', { name: 'Ligar o XP automático?' })
+    await expect(confirmar.getByText('Não dá para desligar depois.')).toBeVisible()
+    // Só abrir a confirmação não grava.
+    expect(nuvem.tabela('campanhas')[0].xp_automatico).toBe(false)
+    await confirmar.getByRole('button', { name: 'Ligar', exact: true }).click()
+    await expect(confirmar).toBeHidden()
+    const texto = janela.getByText('O XP automático está ligado e não desliga.')
+    await expect(texto).toBeVisible()
+    await expect(texto).toBeFocused()
     expect(nuvem.tabela('campanhas')[0].xp_automatico).toBe(true)
+  })
+
+  test('Cancelar não grava', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [campanha({ id: 'c-xp' })] })
+    await page.goto('#/c/c-xp')
+    await page.getByRole('button', { name: 'Editar campanha' }).click()
+    const janela = page.getByRole('dialog', { name: 'Editar campanha' })
+    await janela.getByRole('button', { name: 'Ligar o XP automático' }).click()
+    const confirmar = page.getByRole('dialog', { name: 'Ligar o XP automático?' })
+    await confirmar.getByRole('button', { name: 'Cancelar', exact: true }).click()
+    await expect(confirmar).toBeHidden()
+    await expect(janela.getByRole('button', { name: 'Ligar o XP automático' })).toBeVisible()
+    expect(nuvem.tabela('campanhas')[0].xp_automatico).toBe(false)
+  })
+
+  test('se a gravação falha, a confirmação fica aberta com o aviso', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [campanha({ id: 'c-xp' })] })
+    // Rota registrada depois da nuvem simulada tem prioridade: só o PATCH da campanha falha.
+    await page.route(/\.supabase\.co\/rest\/v1\/campanhas/, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Falha de teste' }) })
+        : route.fallback(),
+    )
+    await page.goto('#/c/c-xp')
+    await page.getByRole('button', { name: 'Editar campanha' }).click()
+    await page.getByRole('dialog', { name: 'Editar campanha' }).getByRole('button', { name: 'Ligar o XP automático' }).click()
+    const confirmar = page.getByRole('dialog', { name: 'Ligar o XP automático?' })
+    await confirmar.getByRole('button', { name: 'Ligar', exact: true }).click()
+    await expect(confirmar.getByRole('alert')).toBeVisible()
+    await expect(confirmar.getByRole('button', { name: 'Ligar', exact: true })).toBeEnabled()
+    expect(nuvem.tabela('campanhas')[0].xp_automatico).toBe(false)
   })
 })
