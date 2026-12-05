@@ -130,26 +130,57 @@ export function escutarAjustes() {
   })
 }
 
-/** Pega os ajustes do mestre e aplica nas fichas deste aparelho. Devolve quantos aplicou. */
-export async function aplicarAjustesPendentes(): Promise<number> {
+/**
+ * Uma trava só para os ajustes de vida e os recados de nível: nunca rodam ao mesmo tempo (um salvaria a ficha velha por cima
+ * do outro). Chegou aviso no meio: ao terminar, roda os dois de novo, para não esperar a próxima sincronização.
+ */
+async function exclusivo(trabalho: () => Promise<number>): Promise<number> {
   if (!ativa() || !armazem) return 0
   if (aplicando) {
-    // Chegou outro aviso no meio: roda mais uma vez ao terminar, para não esperar a próxima sincronização.
     deNovo = true
     return 0
   }
   aplicando = true
   try {
+    return await trabalho()
+  } finally {
+    aplicando = false
+    if (deNovo) {
+      deNovo = false
+      void exclusivo(async () => {
+        await ajustes()
+        return recados()
+      })
+    }
+  }
+}
+
+/** Pega os ajustes do mestre e aplica nas fichas deste aparelho. Devolve quantos aplicou. */
+export const aplicarAjustesPendentes = () => exclusivo(ajustes)
+
+/**
+ * Pega os recados de XP e de liberação do mestre e aplica nas fichas deste aparelho. Salva a ficha primeiro e só então confirma:
+ * se o app morrer no meio, o código já está anotado na ficha e o recado só é confirmado, sem somar de novo.
+ * Recado de ficha que não está neste aparelho fica pendente. Devolve quantos aplicou.
+ */
+export const aplicarRecadosDeNivel = () => exclusivo(recados)
+
+async function ajustes(): Promise<number> {
+  if (!armazem) return 0
+  try {
     const [pendentes, meus] = await Promise.all([meusAjustesPendentes(), meusParticipantes()])
     let aplicados = 0
     for (const a of pendentes) {
       const fichaId = meus.find((m) => m.id === a.participante_id)?.personagem_id
-      const p = fichaId && armazem.listarPersonagens().find((x) => x.id === fichaId)
-      const f = fichaId && !p ? armazem.listarFichasLivres().find((x) => x.id === fichaId) : undefined
-      const modelo = f && armazem.listarModelos().find((m) => m.id === f.modeloId)
-      if (!p && !(f && modelo)) continue // a ficha não está neste aparelho: outro aparelho aplica
+      const existe = fichaId && armazem.listarPersonagens().some((x) => x.id === fichaId)
+      const livre = fichaId && !existe ? armazem.listarFichasLivres().find((x) => x.id === fichaId) : undefined
+      const modelo = livre && armazem.listarModelos().find((m) => m.id === livre.modeloId)
+      if (!existe && !(livre && modelo)) continue // a ficha não está neste aparelho: outro aparelho aplica
       const ajuste = await pegarAjuste(a.id)
       if (!ajuste) continue
+      // Lê a ficha de novo: durante a espera pode ter sido salva (ex.: XP), e salvar a velha apagaria isso.
+      const p = existe ? armazem.listarPersonagens().find((x) => x.id === fichaId) : undefined
+      const f = livre ? armazem.listarFichasLivres().find((x) => x.id === fichaId) : undefined
       if (ajuste.delta !== null) {
         if (p) armazem.salvarPersonagem(aplicarDeltas(p, [ajuste.delta]))
         else if (f && modelo) armazem.salvarFichaLivre(ajustarVidaLivre(modelo, f, ajuste.delta))
@@ -162,30 +193,11 @@ export async function aplicarAjustesPendentes(): Promise<number> {
     return aplicados
   } catch {
     return 0
-  } finally {
-    aplicando = false
-    if (deNovo) {
-      deNovo = false
-      void aplicarAjustesPendentes()
-    }
   }
 }
 
-let aplicandoNivel = false
-let deNovoNivel = false
-
-/**
- * Pega os recados de XP e de liberação do mestre e aplica nas fichas deste aparelho. Salva a ficha primeiro e só então confirma:
- * se o app morrer no meio, o código já está anotado na ficha e o recado só é confirmado, sem somar de novo.
- * Recado de ficha que não está neste aparelho fica pendente. Devolve quantos aplicou.
- */
-export async function aplicarRecadosDeNivel(): Promise<number> {
-  if (!ativa() || !armazem) return 0
-  if (aplicandoNivel) {
-    deNovoNivel = true
-    return 0
-  }
-  aplicandoNivel = true
+async function recados(): Promise<number> {
+  if (!armazem) return 0
   let aplicados = 0
   try {
     for (const r of await meusRecadosDeNivel()) {
@@ -199,11 +211,5 @@ export async function aplicarRecadosDeNivel(): Promise<number> {
     return aplicados
   } catch {
     return aplicados
-  } finally {
-    aplicandoNivel = false
-    if (deNovoNivel) {
-      deNovoNivel = false
-      void aplicarRecadosDeNivel()
-    }
   }
 }

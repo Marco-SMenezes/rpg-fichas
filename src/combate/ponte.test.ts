@@ -179,4 +179,55 @@ describe('recados de nível do mestre', () => {
     nuvemNivel.meusRecadosDeNivel.mockRejectedValue(new Error('sem rede'))
     expect(await aplicarRecadosDeNivel()).toBe(0)
   })
+
+  it('ajuste lento não apaga o XP salvo no meio da espera', async () => {
+    let soltar!: (v: { delta: number; condicao: null; ligar: null }) => void
+    nuvemCombate.meusAjustesPendentes.mockResolvedValue([{ id: 1, participante_id: 'part-1', delta: -2, condicao: null, ligar: null }])
+    nuvemCombate.pegarAjuste.mockReturnValueOnce(new Promise((r) => (soltar = r)))
+    const antes = fichas[0]!.xp ?? 0
+    const lento = aplicarAjustesPendentes()
+    await vi.waitFor(() => expect(nuvemCombate.pegarAjuste).toHaveBeenCalled())
+    nuvemNivel.meusRecadosDeNivel.mockResolvedValue([{ id: 7, personagem_id: 'pj-1', xp: 300, liberar: null }])
+    await aplicarRecadosDeNivel()
+    soltar({ delta: -2, condicao: null, ligar: null })
+    await lento
+    await vi.waitFor(() => expect(nuvemNivel.confirmarRecadoDeNivel).toHaveBeenCalledWith(7))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(fichas[0]!.xp).toBe(antes + 300)
+    expect(fichas[0]!.ajustesDeNivelAplicados).toEqual([7])
+  })
+
+  it('ajuste lento aplicado depois de um salvamento usa a ficha nova', async () => {
+    const max = calcularFicha(fichas[0]!).pvMaximo
+    let soltar!: (v: { delta: number; condicao: null; ligar: null }) => void
+    nuvemCombate.meusAjustesPendentes.mockResolvedValue([{ id: 1, participante_id: 'part-1', delta: -2, condicao: null, ligar: null }])
+    nuvemCombate.pegarAjuste.mockReturnValueOnce(new Promise((r) => (soltar = r)))
+    const lento = aplicarAjustesPendentes()
+    await vi.waitFor(() => expect(nuvemCombate.pegarAjuste).toHaveBeenCalled())
+    fichas = [{ ...fichas[0]!, xp: 555 }]
+    soltar({ delta: -2, condicao: null, ligar: null })
+    await lento
+    expect(fichas[0]!.xp).toBe(555)
+    expect(fichas[0]!.estado.pvAtual).toBe(max - 2)
+  })
+
+  it('se salvar falha, não confirma', async () => {
+    salvar.mockImplementationOnce(() => {
+      throw new Error('disco cheio')
+    })
+    nuvemNivel.meusRecadosDeNivel.mockResolvedValue([{ id: 11, personagem_id: 'pj-1', xp: 50, liberar: null }])
+    expect(await aplicarRecadosDeNivel()).toBe(0)
+    expect(nuvemNivel.confirmarRecadoDeNivel).not.toHaveBeenCalled()
+  })
+
+  it('confirmação que falha não estoura e a próxima rodada só confirma', async () => {
+    const antes = fichas[0]!.xp ?? 0
+    nuvemNivel.meusRecadosDeNivel.mockResolvedValue([{ id: 12, personagem_id: 'pj-1', xp: 50, liberar: null }])
+    nuvemNivel.confirmarRecadoDeNivel.mockRejectedValueOnce(new Error('sem rede'))
+    await expect(aplicarRecadosDeNivel()).resolves.toBe(0)
+    expect(fichas[0]!.xp).toBe(antes + 50)
+    await aplicarRecadosDeNivel()
+    expect(fichas[0]!.xp).toBe(antes + 50)
+    expect(nuvemNivel.confirmarRecadoDeNivel).toHaveBeenCalledTimes(2)
+  })
 })
