@@ -96,8 +96,8 @@ describe('recados de nível', () => {
   })
 
   it('erro do banco vira mensagem legível', async () => {
-    respostas = [{ data: null, error: { message: 'violates row-level security' } }]
-    await expect(enviarXp('c1', 'u1', 'f1', 1)).rejects.toThrow()
+    respostas = [{ data: null, error: { message: 'TypeError: fetch failed' } }]
+    await expect(enviarXp('c1', 'u1', 'f1', 1)).rejects.toThrow('Sem conexão com a nuvem. Verifique a internet.')
   })
 
   it('ouvirMeusRecadosDeNivel ouve INSERT e para de ouvir', async () => {
@@ -138,6 +138,18 @@ describe('fichaSobXp', () => {
     respostas = [
       { data: [{ campanha_id: 'c1' }], error: null },
       { data: [], error: null },
+    ]
+    expect(await fichaSobXp('f1')).toBe(false)
+  })
+})
+
+describe('fichaSobXp com falha', () => {
+  it('erro da nuvem vira falso em vez de rejeitar', async () => {
+    respostas = [{ data: null, error: { message: 'fetch failed' } }]
+    expect(await fichaSobXp('f1')).toBe(false)
+    respostas = [
+      { data: [{ campanha_id: 'c1' }], error: null },
+      { data: null, error: { message: 'JWT expired' } },
     ]
     expect(await fichaSobXp('f1')).toBe(false)
   })

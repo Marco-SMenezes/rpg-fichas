@@ -83,6 +83,7 @@ export function erroLegivel(e: unknown): Error {
   return new Error(msg || 'Algo deu errado.')
 }
 
+/** Compartilhada com nivel.ts. */
 export async function chamar<T>(f: (c: Awaited<ReturnType<typeof obterCliente>>) => PromiseLike<{ data: T; error: unknown }>): Promise<T> {
   try {
     const c = await obterCliente()

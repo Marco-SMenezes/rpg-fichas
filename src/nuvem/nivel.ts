@@ -69,23 +69,30 @@ export function ouvirMeusRecadosDeNivel(aoChegar: () => void): () => void {
   }
 }
 
-/** Esta ficha está vinculada, para mim, a uma campanha com XP automático? (Então o nível não se edita à mão.) */
+/**
+ * Esta ficha está vinculada, para mim, a uma campanha com XP automático? (Então o nível não se edita à mão.)
+ * Qualquer falha (sem internet, sem sessão, banco recusou) vale como falso: o botão fica livre e nada trava.
+ */
 export async function fichaSobXp(fichaId: string): Promise<boolean> {
-  const eu = usuarioAtual()
-  if (!eu) return false
-  const meus = (await chamar((c) => c.from('membros').select('campanha_id').eq('usuario', eu).eq('personagem_id', fichaId))) as {
-    campanha_id: string
-  }[]
-  if (!meus.length) return false
-  const com = (await chamar((c) =>
-    c
-      .from('campanhas')
-      .select('id')
-      .eq('xp_automatico', true)
-      .in(
-        'id',
-        meus.map((m) => m.campanha_id),
-      ),
-  )) as { id: string }[]
-  return com.length > 0
+  try {
+    const eu = usuarioAtual()
+    if (!eu) return false
+    const meus = (await chamar((c) => c.from('membros').select('campanha_id').eq('usuario', eu).eq('personagem_id', fichaId))) as {
+      campanha_id: string
+    }[]
+    if (!meus.length) return false
+    const com = (await chamar((c) =>
+      c
+        .from('campanhas')
+        .select('id')
+        .eq('xp_automatico', true)
+        .in(
+          'id',
+          meus.map((m) => m.campanha_id),
+        ),
+    )) as { id: string }[]
+    return com.length > 0
+  } catch {
+    return false
+  }
 }
