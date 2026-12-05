@@ -10,6 +10,7 @@ import {
   type RamoDaArvore,
 } from '../../../../regras/dnd5e/motor/arvore'
 import type { PropsBloco } from '../contexto'
+import { xpQueFalta } from './BarraDeNivel'
 
 const NOME_ESTADO: Record<EstadoDoNo, string> = {
   liberado: 'Liberado',
@@ -248,7 +249,7 @@ function RamosPossiveis({ ramos }: { ramos: RamoDaArvore[] }) {
   )
 }
 
-export function BlocoEvolucao({ p, abrir }: PropsBloco) {
+export function BlocoEvolucao({ p, abrir, travadoPeloXp }: PropsBloco) {
   const arvore = useMemo(() => montarArvore(p), [p])
   const linhas = useMemo(() => linhasDaArvore(arvore), [arvore])
   const [aberto, setAberto] = useState<string | null>(null)
@@ -264,10 +265,11 @@ export function BlocoEvolucao({ p, abrir }: PropsBloco) {
           {ramo && <> · {ramo.nome}</>}
         </p>
         {arvore.nivel < 20 && (
-          <button type="button" className="botao botao--primario so-edicao" onClick={() => abrir('nivel')}>
+          <button type="button" className="botao botao--primario so-edicao" onClick={() => abrir('nivel')} disabled={travadoPeloXp}>
             Subir de nível
           </button>
         )}
+        {arvore.nivel < 20 && travadoPeloXp && <p className="campo__ajuda">Faltam {xpQueFalta(p).toLocaleString('pt-BR')} XP, ou peça ao mestre.</p>}
       </div>
       <ol className={ramo ? 'trilha trilha--ramo' : 'trilha'} aria-label="Evolução por nível">
         {linhas.map((l) => (

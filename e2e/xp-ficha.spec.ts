@@ -90,6 +90,27 @@ test.describe('subir de nível sob XP automático', () => {
     await expect(barra).toHaveAttribute('aria-valuemin', '0')
     await expect(barra).toHaveAttribute('aria-valuemax', '600')
     await expect(barra).toHaveAccessibleName(/nível/i)
-    await expect(page.getByText('150 / 600 XP')).toBeVisible()
+    await expect(page.getByText('450 / 900 XP')).toBeVisible()
+  })
+})
+
+test.describe('o bloco Evolução respeita o travamento do XP', () => {
+  const irParaEvolucao = (page: Page) =>
+    page.getByRole('navigation', { name: 'Seções da ficha' }).getByRole('button', { name: 'Habilidades' }).click()
+  const naTrilha = (page: Page) => page.locator('.trilha__topo').getByRole('button', { name: 'Subir de nível' })
+
+  test('o botão do bloco fica travado com o motivo, e libera com XP', async ({ page }) => {
+    await abrir(page, guerreiro(1))
+    await irParaEvolucao(page)
+    await expect(naTrilha(page)).toBeDisabled()
+    await expect(page.locator('.trilha__topo').getByText('Faltam 300 XP, ou peça ao mestre.')).toBeVisible()
+  })
+
+  test('com XP suficiente o botão do bloco abre o diálogo', async ({ page }) => {
+    await abrir(page, { ...guerreiro(1), xp: 300 })
+    await irParaEvolucao(page)
+    await expect(naTrilha(page)).toBeEnabled()
+    await naTrilha(page).click()
+    await expect(page.getByRole('dialog', { name: /º nível/ })).toBeVisible()
   })
 })

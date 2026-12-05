@@ -23,6 +23,7 @@ import { SeletorTalento } from '../../componentes/SeletorTalento'
 import { Dialogo } from '../../componentes/Dialogo'
 import type { FichaCalculada } from '../../../regras/dnd5e/motor/ficha'
 import { SeletorDeMagias } from './blocos/Magias'
+import { podeSubirDeNivel } from '../../../regras/dnd5e/motor/xp'
 
 interface Base {
   aberto: boolean
@@ -102,7 +103,7 @@ export function DialogoDescanso({ aberto, aoFechar, p, f, atualizar }: Base) {
 }
 
 /* ---------- Subir de nível ---------- */
-export function DialogoNivel({ aberto, aoFechar, p, f, atualizar }: Base) {
+export function DialogoNivel({ aberto, aoFechar, p, f, atualizar, travadoPeloXp = false }: Base & { travadoPeloXp?: boolean }) {
   const req = requisitosDoProximoNivel(p)
   const classe = obterClasse(p.classeId)
   const [pv, setPv] = useState<number | null>(null)
@@ -155,6 +156,10 @@ export function DialogoNivel({ aberto, aoFechar, p, f, atualizar }: Base) {
   ]
 
   const confirmar = () => {
+    if (travadoPeloXp && !podeSubirDeNivel(p)) {
+      setErro('Falta XP para subir de nível. Peça ao mestre para liberar.')
+      return
+    }
     try {
       const novo = subirDeNivel(p, {
         pv: pv ?? req.pvMedio,

@@ -85,7 +85,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   const blocos = useMemo(() => blocosDisponiveis(f), [conjurador, f.magiasDeTalento > 0])
   const atualizar = (novo: Personagem) => (somenteLeitura ? novo : personagens.salvar(novo))
   const fechar = () => setDialogo(null)
-  const props = { p, f, atualizar, abrir: setDialogo }
+  const props = { p, f, atualizar, abrir: setDialogo, travadoPeloXp }
   const { layout, definir, restaurar, personalizado, minha, definirMinha, restaurarMinha, minhaAlterada } = useLayout(
     p,
     atualizar,
@@ -235,7 +235,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
       </main>
 
       <DialogoDescanso aberto={dialogo === 'descanso'} aoFechar={fechar} p={p} f={f} atualizar={atualizar} />
-      <DialogoNivel aberto={dialogo === 'nivel'} aoFechar={fechar} p={p} f={f} atualizar={atualizar} />
+      <DialogoNivel aberto={dialogo === 'nivel'} aoFechar={fechar} p={p} f={f} atualizar={atualizar} travadoPeloXp={travadoPeloXp} />
     </>
   )
 }

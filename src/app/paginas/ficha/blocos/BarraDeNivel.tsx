@@ -1,5 +1,5 @@
 import type { Personagem } from '../../../../regras/dnd5e/tipos'
-import { progressoDeNivel } from '../../../../regras/dnd5e/motor/xp'
+import { progressoDeNivel, xpEfetivo, xpMinimoDoNivel } from '../../../../regras/dnd5e/motor/xp'
 
 const numero = (n: number) => n.toLocaleString('pt-BR')
 
@@ -13,6 +13,9 @@ export function xpQueFalta(p: Personagem): number {
 export function BarraDeNivel({ p }: { p: Personagem }) {
   const { nivel, atual, meta, fracao } = progressoDeNivel(p)
   const maximo = meta === null
+  // O texto mostra os totais (como a Mesa); a barra e os atributos de acessibilidade medem dentro do nível.
+  const total = xpEfetivo(p)
+  const proximo = xpMinimoDoNivel(nivel + 1)
   return (
     <div className={`barra-nivel${maximo ? ' barra-nivel--maximo' : ''}`}>
       <span className="barra-nivel__selo numeros" aria-hidden="true">
@@ -26,11 +29,11 @@ export function BarraDeNivel({ p }: { p: Personagem }) {
           aria-valuemin={0}
           aria-valuemax={maximo ? 1 : meta}
           aria-valuenow={maximo ? 1 : atual}
-          aria-valuetext={maximo ? 'Nível máximo' : `${numero(atual)} de ${numero(meta)} XP`}
+          aria-valuetext={maximo ? 'Nível máximo' : `${numero(total)} de ${numero(proximo)} XP`}
         >
           <span className="barra-nivel__preenchimento" style={{ inlineSize: `${Math.round(fracao * 100)}%` }} />
         </div>
-        <p className="barra-nivel__texto numeros">{maximo ? 'Nível máximo' : `${numero(atual)} / ${numero(meta)} XP`}</p>
+        <p className="barra-nivel__texto numeros">{maximo ? 'Nível máximo' : `${numero(total)} / ${numero(proximo)} XP`}</p>
       </div>
     </div>
   )

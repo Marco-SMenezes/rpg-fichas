@@ -8,4 +8,6 @@ export interface PropsBloco {
   f: FichaCalculada
   atualizar: (novo: Personagem) => void
   abrir: (dialogo: DialogoFicha) => void
+  /** Sob XP automático e sem XP para o próximo nível (nem liberação do mestre): subir de nível fica travado. */
+  travadoPeloXp: boolean
 }

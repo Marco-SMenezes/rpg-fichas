@@ -282,7 +282,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
         <Icone nome="mais" />
         Escolher magias
       </button>
-      <DialogoMagias aberto={escolhendo} aoFechar={() => setEscolhendo(false)} p={p} f={f} atualizar={atualizar} abrir={() => {}} />
+      <DialogoMagias aberto={escolhendo} aoFechar={() => setEscolhendo(false)} p={p} f={f} atualizar={atualizar} abrir={() => {}} travadoPeloXp={false} />
     </>
   )
 }
