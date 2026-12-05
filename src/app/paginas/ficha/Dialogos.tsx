@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { NOME_PERICIA } from '../../../regras/dnd5e/dados/atributos'
 import { obterClasse } from '../../../regras/dnd5e/dados'
 import { rolarDado } from '../../../regras/dnd5e/motor/criacao'
 import { calcularFicha, especializacoesDe, periciasProficientes } from '../../../regras/dnd5e/motor/ficha'
-import { limitesDeMagia, magiasValidas, precisaEscolherMagias } from '../../../regras/dnd5e/motor/magias'
+import { limitesDeMagia, precisaEscolherMagias } from '../../../regras/dnd5e/motor/magias'
 import {
   descansoCurto,
   descansoLongo,
@@ -103,7 +103,15 @@ export function DialogoDescanso({ aberto, aoFechar, p, f, atualizar }: Base) {
 }
 
 /* ---------- Subir de nível ---------- */
-export function DialogoNivel({ aberto, aoFechar, p, f, atualizar, travadoPeloXp = false }: Base & { travadoPeloXp?: boolean }) {
+export function DialogoNivel({
+  aberto,
+  aoFechar,
+  p,
+  f,
+  atualizar,
+  travadoPeloXp = false,
+  trocaDeTruque = false,
+}: Base & { travadoPeloXp?: boolean; trocaDeTruque?: boolean }) {
   const req = requisitosDoProximoNivel(p)
   const classe = obterClasse(p.classeId)
   const [pv, setPv] = useState<number | null>(null)
@@ -116,6 +124,10 @@ export function DialogoNivel({ aberto, aoFechar, p, f, atualizar, travadoPeloXp 
   const [trocas, setTrocas] = useState<Record<string, { sai: string; entra: string }>>({})
   const [magias, setMagias] = useState<Personagem['magias'] | null>(null)
   const [erro, setErro] = useState('')
+  // Fechou sem confirmar: as marcações de magia não ficam para a próxima vez.
+  useEffect(() => {
+    if (!aberto) setMagias(null)
+  }, [aberto])
   /** As magias que a ficha terá ao confirmar: as de hoje mais as marcadas aqui. Servem para os requisitos de magia das invocações. */
   const idsDasMagias = (magias ?? p.magias).map((m) => m.id)
 
@@ -170,8 +182,10 @@ export function DialogoNivel({ aberto, aoFechar, p, f, atualizar, travadoPeloXp 
         escolhas,
         trocas,
         magias: idsDasMagias,
+        novasMagias: magias ?? undefined,
+        trocaDeTruque,
       })
-      atualizar({ ...novo, magias: magiasValidas(novo, magias ?? p.magias) })
+      atualizar(novo)
       setMagias(null)
       setPv(null)
       setIncremento({})
@@ -331,6 +345,7 @@ export function DialogoNivel({ aberto, aoFechar, p, f, atualizar, travadoPeloXp 
           <SeletorDeMagias
             p={{ ...previa, magias: magias ?? p.magias }}
             aoMudar={(novo) => setMagias(novo.magias)}
+            contexto={{ tipo: 'nivel', base: p.magias, trocaDeTruque }}
             travadas={magiasTravadas(p.classeId, req.escolherSubclasse ? subclasse : p.subclasseId, req.novoNivel, {
               ...p.escolhasDeClasse,
               ...escolhas,

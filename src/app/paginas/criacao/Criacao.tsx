@@ -3,7 +3,10 @@ import { obterAntecedente, obterClasse, obterRaca } from '../../../regras/dnd5e/
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import { criarPersonagem, ferramentasRepetidas, opcoesDePericiaDaClasse, periciasFixas, periciasRepetidas } from '../../../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
-import { faltaEscolherMagias, magiasDoPersonagem, magiasValidas, precisaEscolherMagias } from '../../../regras/dnd5e/motor/magias'
+import { faltaEscolherMagias, limitesDeMagia, magiasDoPersonagem, magiasValidas, precisaEscolherMagias } from '../../../regras/dnd5e/motor/magias'
+import { excessos } from '../../../regras/dnd5e/motor/travas'
+import { MAGIA_POR_ID } from '../../../regras/dnd5e/dados/magias'
+import type { Personagem } from '../../../regras/dnd5e/tipos'
 import { criarEmNivel, magiasTravadas, problemaNasEscolhasDoTalento, requisitoDoTalento } from '../../../regras/dnd5e/motor/progressao'
 import { TALENTO_POR_ID } from '../../../regras/dnd5e/dados/talentos'
 import { sinal } from '../../../rolagem/rolagem'
@@ -120,6 +123,12 @@ function pendencia(r: Rascunho, passo: IdPasso): string | null {
     }
     case 'niveis':
       return r.nivel > 1 ? (pendenciaNiveis(r) ?? erroAoMontar(r)) : null
+    case 'magias': {
+      const previa = previaDoPersonagem(r)
+      return excessoDeMagias(previa && comMagias(previa, r.magias ?? []))
+    }
+    case 'revisao':
+      return excessoDeMagias(montarComMagias(r))
     default:
       return null
   }
@@ -162,7 +171,28 @@ function montar(r: Rascunho) {
 /** O personagem pronto, já com as magias escolhidas (as que não servem mais para a classe ou o nível ficam de fora). */
 function montarComMagias(r: Rascunho) {
   const p = montar(r)
-  return p ? { ...p, magias: magiasValidas(p, r.magias ?? []) } : null
+  return p ? comMagias(p, r.magias ?? []) : null
+}
+
+/** Põe as magias que valem para a ficha; as preparadas que passam do limite ficam na lista, sem preparar. */
+function comMagias(p: Personagem, magias: Personagem['magias']): Personagem {
+  const validas = magiasValidas(p, magias)
+  const vaga = limitesDeMagia(p).preparadas
+  if (vaga === null) return { ...p, magias: validas }
+  let usadas = 0
+  return {
+    ...p,
+    magias: validas.map((x) => {
+      if (!x.preparada || (MAGIA_POR_ID[x.id]?.nivel ?? 0) === 0) return x
+      usadas++
+      return usadas > vaga ? { ...x, preparada: false } : x
+    }),
+  }
+}
+
+/** O que passa das regras de magia no rascunho: a primeira frase, ou null. */
+function excessoDeMagias(p: Personagem | null): string | null {
+  return p ? (excessos(p)[0] ?? null) : null
 }
 
 export function Criacao() {
@@ -291,7 +321,7 @@ export function Criacao() {
 function PassoMagias({ r, mudar }: PropsPasso) {
   const base = useMemo(() => previaDoPersonagem(r), [r])
   if (!base) return <p className="aviso">Falta completar os atributos. Volte a esse passo.</p>
-  const p = { ...base, magias: magiasValidas(base, r.magias ?? []) }
+  const p = comMagias(base, r.magias ?? [])
   const falta = faltaEscolherMagias(p)
   const partes = [
     falta.truques > 0 ? `${falta.truques} ${falta.truques === 1 ? 'truque' : 'truques'}` : null,
@@ -301,12 +331,13 @@ function PassoMagias({ r, mudar }: PropsPasso) {
   return (
     <div className="formulario">
       <p className="suave">
-        Marque os truques e as magias de {obterClasse(r.classeId).nome.toLowerCase()}. Os limites vêm da classe e do nível. Dá para mudar tudo depois,
-        na aba Magias da ficha.
+        Marque os truques e as magias de {obterClasse(r.classeId).nome.toLowerCase()}. Os limites vêm da classe e do nível. Depois de criada, a ficha
+        só troca magias quando a regra permite.
       </p>
       <SeletorDeMagias
         p={p}
         aoMudar={(novo) => mudar({ magias: novo.magias })}
+        contexto={{ tipo: 'criacao' }}
         travadas={magiasTravadas(r.classeId, r.subclasseId, r.nivel, r.escolhasDeClasse)}
       />
       <p className="campo__ajuda" role="status">

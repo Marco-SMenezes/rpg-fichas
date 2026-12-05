@@ -1,5 +1,19 @@
 import { useMemo, useState } from 'react'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
+import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
+import { LIBERAR_MAGIAS } from '../../../../regras/dnd5e/campanha'
+import {
+  circulosDeArcana,
+  concluirEdicaoDeMagias,
+  ehDaArcana,
+  excessos,
+  limiteDoGrimorio,
+  motivoParaDesmarcar,
+  motivoParaMarcar,
+  motivoParaPreparar,
+  type ContextoDeMagias,
+} from '../../../../regras/dnd5e/motor/travas'
+import { temLiberacao } from '../../../../regras/liberacoes'
 import {
   alternarMagia,
   alternarPreparada,
@@ -19,6 +33,7 @@ import { sinal } from '../../../../rolagem/rolagem'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { Icone } from '../../../componentes/Icone'
 import type { PropsBloco } from '../contexto'
+import { CopiarMagia } from './CopiarMagia'
 
 /** Minúsculas e sem acentos, para a busca achar "bencao" em "Bênção". */
 const semAcento = (t: string) =>
@@ -122,15 +137,28 @@ function MagiasDeTalento({ p, f, atualizar }: PropsBloco) {
 }
 
 function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
-  const [escolhendo, setEscolhendo] = useState(false)
+  /** As magias de quando a janela de escolha abriu (null = fechada): o que for marcado depois ainda se desfaz. */
+  const [base, setBase] = useState<Personagem['magias'] | null>(null)
   const [aberta, setAberta] = useState<string | null>(null)
   const c = f.conjuracao!
   const minhas = magiasDoPersonagem(p)
   const limites = limitesDeMagia(p)
   const conta = contagemDeMagias(p)
   const preparaDaLista = limites.preparadas !== null
+  const grimorio = limiteDoGrimorio(p)
+  const arcanas = circulosDeArcana(p).length
+  const liberado = temLiberacao(p, LIBERAR_MAGIAS)
+  const semVagaDePreparo = minhas.map((m) => motivoParaPreparar(p, m.id)).find(Boolean)
+
+  /** O recurso que paga a magia da Arcana Mística (uma por descanso longo, sem espaço). */
+  const recursoDaArcana = (m: Magia) => (ehDaArcana(p, m) ? f.recursos.find((r) => r.id === `arcana-${m.nivel}`) : undefined)
 
   const conjurar = (m: Magia) => {
+    const arcana = recursoDaArcana(m)
+    if (arcana) {
+      const gasto = usarRecurso(p, arcana.id, 1)
+      return atualizar(m.concentracao ? iniciarConcentracao(gasto, m.id) : gasto)
+    }
     // Truque não gasta espaço; só marca a concentração, se houver.
     if (m.nivel === 0) {
       if (m.concentracao) atualizar(iniciarConcentracao(p, m.id))
@@ -207,7 +235,32 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
             Preparadas {conta.preparadas}/{limites.preparadas}
           </span>
         )}
+        {grimorio !== null && (
+          <span className={conta.grimorio > grimorio ? 'excedido' : ''}>
+            Grimório {conta.grimorio}/{grimorio}
+          </span>
+        )}
+        {arcanas > 0 && (
+          <span className={conta.arcana > arcanas ? 'excedido' : ''}>
+            Arcana {conta.arcana}/{arcanas}
+          </span>
+        )}
       </div>
+
+      {excessos(p).map((frase) => (
+        <p key={frase} className="aviso">
+          {frase}
+        </p>
+      ))}
+      {liberado && (
+        <div className="aviso">
+          <p>O mestre liberou editar as magias.</p>
+          <button type="button" className="botao so-edicao" onClick={() => atualizar(concluirEdicaoDeMagias(p))}>
+            Concluir edição
+          </button>
+        </div>
+      )}
+      {preparaDaLista && semVagaDePreparo && <p className="campo__ajuda">{semVagaDePreparo}</p>}
 
       {magiasSempre(p).length > 0 && (
         <details className="magias-sempre">
@@ -241,48 +294,55 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
         <p className="suave">Nenhuma magia escolhida.</p>
       ) : (
         <ul className="magias">
-          {minhas.map((m, i) => (
-            <li key={m.id} className="magia">
-              {(i === 0 || minhas[i - 1]!.nivel !== m.nivel) && <h3 className="rotulo magia__grupo">{NOME_NIVEL(m.nivel)}</h3>}
-              <div className="magia__linha">
-                {preparaDaLista && m.nivel > 0 && (
-                  <input
-                    type="checkbox"
-                    checked={m.preparada}
-                    onChange={() => atualizar(alternarPreparada(p, m.id))}
-                    aria-label={`${m.nome} preparada`}
-                    className="magia__preparada"
-                  />
-                )}
-                <button
-                  type="button"
-                  className="magia__nome"
-                  aria-expanded={aberta === m.id}
-                  onClick={() => setAberta(aberta === m.id ? null : m.id)}
-                >
-                  {m.nome} <Etiquetas m={m} />
-                </button>
-                {m.nivel > 0 && (
+          {minhas.map((m, i) => {
+            const arcana = recursoDaArcana(m)
+            const usada = !!arcana && arcana.gastos >= (arcana.maximo ?? Infinity)
+            const prepara = preparaDaLista && m.nivel > 0 && !ehDaArcana(p, m)
+            return (
+              <li key={m.id} className="magia">
+                {(i === 0 || minhas[i - 1]!.nivel !== m.nivel) && <h3 className="rotulo magia__grupo">{NOME_NIVEL(m.nivel)}</h3>}
+                <div className="magia__linha">
+                  {prepara && (
+                    <input
+                      type="checkbox"
+                      checked={m.preparada}
+                      disabled={motivoParaPreparar(p, m.id) !== null}
+                      onChange={() => atualizar(alternarPreparada(p, m.id))}
+                      aria-label={`${m.nome} preparada`}
+                      className="magia__preparada"
+                    />
+                  )}
                   <button
                     type="button"
-                    className="botao botao--fantasma magia__conjurar"
-                    onClick={() => conjurar(m)}
-                    disabled={preparaDaLista && !m.preparada}
+                    className="magia__nome"
+                    aria-expanded={aberta === m.id}
+                    onClick={() => setAberta(aberta === m.id ? null : m.id)}
                   >
-                    Conjurar
+                    {m.nome} <Etiquetas m={m} />
                   </button>
-                )}
-              </div>
-              {aberta === m.id && <DetalheMagia m={m} />}
-            </li>
-          ))}
+                  {m.nivel > 0 && (
+                    <button
+                      type="button"
+                      className="botao botao--fantasma magia__conjurar"
+                      onClick={() => conjurar(m)}
+                      disabled={usada || (prepara && !m.preparada)}
+                    >
+                      {usada ? 'Usada' : 'Conjurar'}
+                    </button>
+                  )}
+                </div>
+                {aberta === m.id && <DetalheMagia m={m} />}
+              </li>
+            )
+          })}
         </ul>
       )}
-      <button type="button" className="botao so-edicao" onClick={() => setEscolhendo(true)}>
+      <button type="button" className="botao so-edicao" onClick={() => setBase(p.magias)}>
         <Icone nome="mais" />
         Escolher magias
       </button>
-      <DialogoMagias aberto={escolhendo} aoFechar={() => setEscolhendo(false)} p={p} f={f} atualizar={atualizar} abrir={() => {}} travadoPeloXp={false} />
+      {p.classeId === 'mago' && <CopiarMagia p={p} atualizar={atualizar} />}
+      <DialogoMagias base={base} aoFechar={() => setBase(null)} p={p} atualizar={atualizar} />
     </>
   )
 }
@@ -309,10 +369,20 @@ export function DetalheMagia({ m }: { m: Magia }) {
   )
 }
 
-function DialogoMagias({ aberto, aoFechar, p, atualizar }: PropsBloco & { aberto: boolean; aoFechar: () => void }) {
+function DialogoMagias({
+  base,
+  aoFechar,
+  p,
+  atualizar,
+}: Pick<PropsBloco, 'p' | 'atualizar'> & { base: Personagem['magias'] | null; aoFechar: () => void }) {
   return (
-    <Dialogo aberto={aberto} titulo="Escolher magias" aoFechar={aoFechar}>
-      <SeletorDeMagias p={p} aoMudar={atualizar} travadas={magiasTravadas(p.classeId, p.subclasseId, p.nivel, p.escolhasDeClasse)} />
+    <Dialogo aberto={base !== null} titulo="Escolher magias" aoFechar={aoFechar}>
+      <SeletorDeMagias
+        p={p}
+        aoMudar={atualizar}
+        contexto={{ tipo: 'ficha', base: base ?? p.magias }}
+        travadas={magiasTravadas(p.classeId, p.subclasseId, p.nivel, p.escolhasDeClasse)}
+      />
     </Dialogo>
   )
 }
@@ -321,10 +391,13 @@ function DialogoMagias({ aberto, aoFechar, p, atualizar }: PropsBloco & { aberto
 export function SeletorDeMagias({
   p,
   aoMudar,
+  contexto,
   travadas = {},
 }: {
   p: Personagem
   aoMudar: (novo: Personagem) => void
+  /** De onde a escolha vem (criação, ficha ou subida de nível): decide o que pode entrar e sair. */
+  contexto: ContextoDeMagias
   /** Magias que não podem ser desmarcadas porque uma escolha de classe as exige (id da magia → nome da opção). */
   travadas?: Record<string, string>
 }) {
@@ -337,11 +410,24 @@ export function SeletorDeMagias({
   const niveis = Array.from(new Set(disponiveis.map((m) => m.nivel))).sort((a, b) => a - b)
   const tem = new Set(p.magias.map((x) => x.id))
   const termo = semAcento(busca.trim())
-  const lista = disponiveis.filter(
+  // As que a ficha já tem aparecem sempre, mesmo fora da lista de agora: é daqui que o excesso sai.
+  const foraDaLista = p.magias.flatMap((x) => (disponiveis.some((m) => m.id === x.id) ? [] : (MAGIA_POR_ID[x.id] ?? [])))
+  const todas = foraDaLista.length ? [...disponiveis, ...foraDaLista].sort((a, b) => a.nivel - b.nivel) : disponiveis
+  const lista = todas.filter(
     (m) => (nivel === 'todos' || m.nivel === nivel) && (!termo || semAcento(m.nome).includes(termo) || semAcento(m.resumo).includes(termo)),
   )
   const limites = limitesDeMagia(p)
   const conta = contagemDeMagias(p)
+  const grimorio = limiteDoGrimorio(p)
+  const arcanas = circulosDeArcana(p).length
+  const linhas = lista.map((m) => {
+    const marcada = tem.has(m.id)
+    const exigida = marcada ? travadas[m.id] : undefined
+    const motivo = marcada ? (exigida ? `Exigida por ${exigida}.` : motivoParaDesmarcar(p, m.id, contexto)) : motivoParaMarcar(p, m.id, contexto)
+    return { m, marcada, exigida, motivo }
+  })
+  // Botão desabilitado sempre com o motivo à vista: no celular não há como passar o mouse.
+  const motivos = Array.from(new Set(linhas.flatMap((x) => (x.motivo && !x.exigida ? [x.motivo] : [])))).slice(0, 4)
 
   return (
     <>
@@ -350,6 +436,8 @@ export function SeletorDeMagias({
           limites.truques !== null ? `Truques ${conta.truques}/${limites.truques}` : null,
           limites.conhecidas !== null ? `Conhecidas ${conta.conhecidas}/${limites.conhecidas}` : null,
           limites.preparadas !== null ? `Preparadas ${conta.preparadas}/${limites.preparadas}` : null,
+          grimorio !== null ? `Grimório ${conta.grimorio}/${grimorio}` : null,
+          arcanas > 0 ? `Arcana ${conta.arcana}/${arcanas}` : null,
           segredos > 0 ? `Segredos mágicos ${conta.segredos}/${segredos}` : null,
         ]
           .filter(Boolean)
@@ -378,20 +466,26 @@ export function SeletorDeMagias({
           </button>
         ))}
       </div>
+      {motivos.length > 0 && (
+        <ul className="campo__ajuda">
+          {motivos.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
       {lista.length === 0 ? (
         <p className="suave">Nenhuma magia encontrada.</p>
       ) : (
         <ul className="magias">
-          {lista.map((m) => (
+          {linhas.map(({ m, marcada, exigida, motivo }) => (
             <li key={m.id} className="magia">
               <div className="magia__linha">
                 <input
                   type="checkbox"
-                  checked={tem.has(m.id)}
-                  disabled={
-                    (!tem.has(m.id) && !daListaDoPersonagem(p, m) && conta.segredos >= segredos) || (tem.has(m.id) && travadas[m.id] !== undefined)
-                  }
-                  onChange={() => aoMudar(alternarMagia(p, m.id))}
+                  checked={marcada}
+                  disabled={motivo !== null}
+                  title={motivo ?? undefined}
+                  onChange={() => aoMudar(alternarMagia(p, m.id, contexto))}
                   aria-label={`Escolher ${m.nome}`}
                   className="magia__preparada"
                 />
@@ -403,7 +497,8 @@ export function SeletorDeMagias({
                 >
                   {m.nome} <span className="suave">{m.nivel === 0 ? 'truque' : `${m.nivel}º`}</span> <Etiquetas m={m} />
                   {!daListaDoPersonagem(p, m) && <span className="etiqueta etiqueta--acento">Segredo</span>}
-                  {tem.has(m.id) && travadas[m.id] && <span className="etiqueta">Exigida por {travadas[m.id]}</span>}
+                  {exigida && <span className="etiqueta">Exigida por {exigida}</span>}
+                  {marcada && motivo && !exigida && <span className="etiqueta">Fixa</span>}
                 </button>
               </div>
               {aberta === m.id && <DetalheMagia m={m} />}
