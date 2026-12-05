@@ -41,6 +41,7 @@ vi.mock('./nuvem', () => ({
 }))
 
 import {
+  confirmarLiberacaoDoMestre,
   confirmarRecadoDeNivel,
   enviarLiberacao,
   enviarLiberacaoDoMestre,
@@ -99,6 +100,11 @@ describe('recados de nível', () => {
   it('confirmarRecadoDeNivel chama a rpc com o id', async () => {
     await confirmarRecadoDeNivel(7)
     expect(pedidos[0]!.passos).toEqual([['rpc', 'confirmar_ajuste_de_nivel', { a: 7 }]])
+  })
+
+  it('a liberação se confirma por uma rpc própria, que a versão antiga do app não chama', async () => {
+    await confirmarLiberacaoDoMestre(7)
+    expect(pedidos[0]!.passos).toEqual([['rpc', 'confirmar_liberacao_do_mestre', { a: 7 }]])
   })
 
   it('erro do banco vira mensagem legível', async () => {

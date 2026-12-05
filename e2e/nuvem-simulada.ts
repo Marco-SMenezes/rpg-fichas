@@ -220,9 +220,12 @@ export class NuvemSimulada {
               subida_liberada: m.subida_liberada ?? false,
             })),
         }
-      case 'confirmar_ajuste_de_nivel': {
+      case 'confirmar_ajuste_de_nivel':
+      case 'confirmar_liberacao_do_mestre': {
         // Igual ao banco: só marca o recado de quem chama (e que ainda é da mesa); confirmar de novo não faz nada.
-        const a = this.tabela('ajustes_de_nivel').find((x) => x.id === args.a)
+        // Cada rpc cuida do seu tipo: a de nível não consome liberação.
+        const deLiberacao = nome === 'confirmar_liberacao_do_mestre'
+        const a = this.tabela('ajustes_de_nivel').find((x) => x.id === args.a && (x.liberacao != null) === deLiberacao)
         if (a && a.usuario === EU && this.tabela('membros').some((m) => m.campanha_id === a.campanha_id && m.usuario === EU)) a.aplicado = true
         return { status: 200, corpo: null }
       }

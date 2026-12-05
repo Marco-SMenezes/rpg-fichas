@@ -45,7 +45,9 @@ export function aplicarRecadoDeNivel(
   p: Personagem,
   r: { id: number; xp: number | null; liberar: boolean | null; liberacao?: string | null },
 ): { ficha: Personagem; mudou: boolean; reconhecido: boolean } {
-  const aplicados = p.ajustesDeNivelAplicados ?? []
+  // Liberação tem lista própria: uma aba com a versão antiga do app anota o id nos recados de nível sem entregar nada.
+  const campo = r.liberacao ? 'liberacoesAplicadas' : 'ajustesDeNivelAplicados'
+  const aplicados = p[campo] ?? []
   if (aplicados.includes(r.id)) return { ficha: p, mudou: false, reconhecido: true }
   // Liberação que esta versão do app não conhece fica pendente: quem estiver atualizado aplica.
   if (r.liberacao && !regrasDeCampanha(p.sistema).liberacoes.some((l) => l.chave === r.liberacao)) {
@@ -55,6 +57,6 @@ export function aplicarRecadoDeNivel(
   if (r.xp !== null && r.xp !== 0) ficha = somarXp(ficha, r.xp)
   if (r.liberar === true) ficha.subidaLiberada = true
   if (r.liberacao) ficha = somarLiberacao(ficha, r.liberacao)
-  ficha.ajustesDeNivelAplicados = [...aplicados, r.id].slice(-50)
+  ficha[campo] = [...aplicados, r.id].slice(-50)
   return { ficha, mudou: true, reconhecido: true }
 }

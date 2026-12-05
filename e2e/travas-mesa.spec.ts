@@ -152,6 +152,25 @@ test.describe('Nuvem simulada: política da 0026', () => {
   })
 })
 
+test.describe('Nuvem simulada: confirmação de liberação', () => {
+  test('a confirmação antiga não consome a liberação', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [campanha({ id: 'c1' })], membros: [{ campanha_id: 'c1', usuario: EU, personagem_id: 'f9' }] })
+    nuvem
+      .tabela('ajustes_de_nivel')
+      .push({ id: 1, campanha_id: 'c1', usuario: EU, personagem_id: 'f9', xp: null, liberar: null, liberacao: 'editar-magias', aplicado: false })
+    await page.goto('#/campanhas')
+    const confirmar = (rpc: string) =>
+      page.evaluate(
+        async (u) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a":1}' })).status,
+        `${URL}/rpc/${rpc}`,
+      )
+    await confirmar('confirmar_ajuste_de_nivel')
+    expect(nuvem.tabela('ajustes_de_nivel')[0]!.aplicado).toBe(false)
+    await confirmar('confirmar_liberacao_do_mestre')
+    expect(nuvem.tabela('ajustes_de_nivel')[0]!.aplicado).toBe(true)
+  })
+})
+
 test.describe('Opção de troca de truque na subida', () => {
   const bardo = () => ({
     ...criarPersonagem({

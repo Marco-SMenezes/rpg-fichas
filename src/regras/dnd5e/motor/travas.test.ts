@@ -320,3 +320,39 @@ describe('recados de liberação', () => {
     expect(aplicarRecadoDeNivel(em('mago', 5), recado(9, 'coisa-nova'))).toMatchObject({ mudou: false, reconhecido: false })
   })
 })
+
+describe('truques que não vêm da tabela da classe', () => {
+  const alto = (classeId: string): Personagem => ({
+    ...em(classeId, 1, null, ['luz', 'mensagem', 'consertar']),
+    racaId: 'elfo',
+    subracaId: 'elfo-alto',
+  })
+
+  it('o alto elfo que usa a lista de mago tem mais um (LdJ p. 24)', () => {
+    expect(limitesDeMagia(alto('mago')).truques).toBe(4)
+    expect(motivoParaMarcar(alto('mago'), 'amizade', { tipo: 'criacao' })).toBeNull()
+    expect(excessos({ ...alto('mago'), magias: [...alto('mago').magias, { id: 'amizade', preparada: true }] })).toEqual([])
+  })
+
+  it('quem não usa a lista de mago não ganha o truque de mago na lista da classe', () => {
+    expect(limitesDeMagia(alto('clerigo')).truques).toBe(limitesDeMagia(em('clerigo', 1)).truques)
+  })
+
+  it('o Pacto do Tomo dá mais três, a partir do 3º nível (LdJ p. 59)', () => {
+    const tomo = (nivel: number): Personagem => ({ ...em('bruxo', nivel, 'corruptor'), escolhasDeClasse: { pacto: 'tomo' } })
+    expect(limitesDeMagia(tomo(3)).truques).toBe(limitesDeMagia(em('bruxo', 3, 'corruptor')).truques! + 3)
+    expect(limitesDeMagia(tomo(2)).truques).toBe(limitesDeMagia(em('bruxo', 2, 'corruptor')).truques)
+  })
+})
+
+describe('liberação e aba com a versão antiga do app', () => {
+  const recado = { id: 41, xp: null, liberar: null, liberacao: 'copiar-magia' }
+
+  it('o id anotado pela versão antiga (que não conhece liberação) não impede a entrega', () => {
+    const marcada = { ...em('mago', 5), ajustesDeNivelAplicados: [41] }
+    const r = aplicarRecadoDeNivel(marcada, recado)
+    expect(r).toMatchObject({ mudou: true, reconhecido: true })
+    expect(r.ficha.liberacoes).toEqual({ 'copiar-magia': 1 })
+    expect(aplicarRecadoDeNivel(r.ficha, recado).mudou).toBe(false)
+  })
+})

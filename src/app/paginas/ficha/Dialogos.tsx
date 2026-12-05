@@ -273,7 +273,16 @@ export function DialogoNivel({
           <div className="lista-opcoes">
             {classe.subclasses.map((s) => (
               <label key={s.id} className="opcao">
-                <input type="radio" name="subclasse" checked={subclasse === s.id} onChange={() => setSubclasse(s.id)} />
+                <input
+                  type="radio"
+                  name="subclasse"
+                  checked={subclasse === s.id}
+                  onChange={() => {
+                    setSubclasse(s.id)
+                    // As magias marcadas valiam para o outro caminho: sem limpar, a subida era recusada sem como desmarcar.
+                    setMagias(null)
+                  }}
+                />
                 <span className="opcao__texto">
                   <span className="opcao__titulo">{s.nome}</span>
                   <span className="opcao__detalhe">

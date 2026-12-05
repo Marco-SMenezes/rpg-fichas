@@ -6,7 +6,7 @@
  * Recebe o armazenamento por configurarPonte para não criar ciclo de importação.
  */
 import { alterarParticipante, alterarSegredo, atualizarMeuParticipante, meusAjustesPendentes, meusParticipantes, ouvirMeusAjustes, pegarAjuste } from '../nuvem/combate'
-import { confirmarRecadoDeNivel, meusRecadosDeNivel, ouvirMeusRecadosDeNivel } from '../nuvem/nivel'
+import { confirmarLiberacaoDoMestre, confirmarRecadoDeNivel, meusRecadosDeNivel, ouvirMeusRecadosDeNivel } from '../nuvem/nivel'
 import { nuvem } from '../nuvem/nuvem'
 import { aplicarRecadoDeNivel } from '../regras/dnd5e/motor/xp'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
@@ -206,7 +206,7 @@ async function recados(): Promise<number> {
       const { ficha, mudou, reconhecido } = aplicarRecadoDeNivel(p, r)
       if (!reconhecido) continue
       if (mudou) armazem.salvarPersonagem(ficha)
-      await confirmarRecadoDeNivel(r.id)
+      await (r.liberacao ? confirmarLiberacaoDoMestre(r.id) : confirmarRecadoDeNivel(r.id))
       if (mudou) aplicados++
     }
     return aplicados

@@ -58,6 +58,14 @@ export async function confirmarRecadoDeNivel(id: number): Promise<void> {
   await chamar((c) => c.rpc('confirmar_ajuste_de_nivel', { a: id }))
 }
 
+/**
+ * O mesmo para uma liberação do mestre. É outra rpc de propósito: a de cima, que uma aba com a versão antiga do app chama
+ * sem saber o que é liberação, não consome esses recados.
+ */
+export async function confirmarLiberacaoDoMestre(id: number): Promise<void> {
+  await chamar((c) => c.rpc('confirmar_liberacao_do_mestre', { a: id }))
+}
+
 /** Avisa quando chega um recado de nível (em qualquer tela do app). Devolve a função que para de ouvir. */
 export function ouvirMeusRecadosDeNivel(aoChegar: () => void): () => void {
   let parar = () => {}

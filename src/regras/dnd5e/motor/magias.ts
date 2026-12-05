@@ -68,7 +68,18 @@ export interface LimitesDeMagia {
 
 export function limitesDeMagia(p: Personagem): LimitesDeMagia {
   const c = calcularFicha(p).conjuracao
-  return { truques: c?.truques ?? null, conhecidas: c?.conhecidas ?? null, preparadas: c?.preparadas ?? null }
+  const truques = c?.truques ?? null
+  return { truques: truques === null ? null : truques + truquesExtras(p), conhecidas: c?.conhecidas ?? null, preparadas: c?.preparadas ?? null }
+}
+
+/**
+ * Truques que o livro dá fora da tabela da classe e que entram na mesma lista: o do alto elfo, que é de mago (LdJ p. 24),
+ * e os três do Pacto do Tomo (LdJ p. 59). Sem lugar próprio para eles, só aumentam o limite de quem os escolhe na lista da ficha.
+ */
+function truquesExtras(p: Personagem): number {
+  const doAltoElfo = p.subracaId === 'elfo-alto' && listaDeMagias(p) === 'mago' ? 1 : 0
+  const doTomo = p.classeId === 'bruxo' && p.nivel >= 3 && p.escolhasDeClasse?.pacto === 'tomo' ? 3 : 0
+  return doAltoElfo + doTomo
 }
 
 export function magiasDoPersonagem(p: Personagem): (Magia & { preparada: boolean })[] {

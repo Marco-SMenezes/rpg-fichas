@@ -37,3 +37,25 @@ create policy "mestre deixa recado de nível" on public.ajustes_de_nivel
       else privado.ficha_na_mesa(campanha_id, usuario, personagem_id)
     end
   );
+
+-- A liberação tem confirmação própria. Uma aba com a versão antiga do app não sabe o que é liberação: ela aplicaria "nada"
+-- e confirmaria pela rpc dos recados de nível, que por isso deixa de mexer nesses recados.
+create or replace function public.confirmar_ajuste_de_nivel(a bigint)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update public.ajustes_de_nivel n set aplicado = true
+  where n.id = a and n.liberacao is null and n.usuario = auth.uid() and privado.aprovado(auth.uid())
+    and exists (select 1 from public.membros m where m.campanha_id = n.campanha_id and m.usuario = auth.uid());
+end;
+$$;
+
+create or replace function public.confirmar_liberacao_do_mestre(a bigint)
+returns void language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update public.ajustes_de_nivel n set aplicado = true
+  where n.id = a and n.liberacao is not null and n.usuario = auth.uid() and privado.aprovado(auth.uid())
+    and exists (select 1 from public.membros m where m.campanha_id = n.campanha_id and m.usuario = auth.uid());
+end;
+$$;
+revoke execute on function public.confirmar_liberacao_do_mestre(bigint) from public, anon;
+grant execute on function public.confirmar_liberacao_do_mestre(bigint) to authenticated;

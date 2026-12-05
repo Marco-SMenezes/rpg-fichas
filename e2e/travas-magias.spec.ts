@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { guardarFichas } from './fichas'
+import { guardarFichas, guerreiro } from './fichas'
 import { ligarNuvem, vigiarErros } from './nuvem-simulada'
 import { criarPersonagem } from '../src/regras/dnd5e/motor/criacao'
 import { MAGIAS, MAGIA_POR_ID } from '../src/regras/dnd5e/dados/magias'
@@ -130,6 +130,21 @@ test.describe('travas de magia ao subir de nível e na criação', () => {
     const ids = (await guardada(page)).magias.map((m) => m.id)
     expect(ids).toContain('queda-suave')
     expect(ids).not.toContain('sono')
+  })
+
+  test('trocar de subclasse na janela não leva as magias marcadas para a outra', async ({ page }) => {
+    await ligarNuvem(page, { logado: false })
+    await guardarFichas(page, [guerreiro(2)])
+    await page.goto('#/p/guerreiro-2')
+    await page.getByRole('button', { name: 'Subir de nível', exact: true }).first().click()
+    await page.getByRole('radio', { name: /^Cavaleiro Arcano/ }).check()
+    const magias = page.locator('summary', { hasText: 'Magias' })
+    if (!(await caixa(page, 'luz').isVisible())) await magias.click()
+    await caixa(page, 'luz').check()
+    await page.getByRole('radio', { name: /^Campeão/ }).check()
+    await page.getByRole('button', { name: 'Subir para o 3º nível' }).click()
+    await expect.poll(async () => (await guardada(page)).nivel).toBe(3)
+    expect((await guardada(page)).magias).toEqual([])
   })
 
   test('na criação o mago não passa dos truques', async ({ page }) => {

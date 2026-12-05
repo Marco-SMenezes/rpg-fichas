@@ -786,8 +786,17 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok: quem não é o mestre não libera';
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+-- A confirmação dos recados de XP não consome liberação (uma aba com a versão antiga do app a chamaria sem entregar nada).
 select confirmar_ajuste_de_nivel((select id from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid));
-select pg_temp.esperar((select aplicado from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid), 'a dona confirma a liberação');
+select pg_temp.esperar((select not aplicado from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid), 'a confirmação de XP não consome liberação');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select confirmar_liberacao_do_mestre((select id from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid));
+reset role;
+select pg_temp.esperar((select not aplicado from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid), 'o mestre não confirma a liberação da jogadora');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select confirmar_liberacao_do_mestre((select id from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid));
+select confirmar_liberacao_do_mestre((select id from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid));
+select pg_temp.esperar((select aplicado from ajustes_de_nivel where campanha_id = current_setting('tomo.livre')::uuid), 'a dona confirma a liberação, duas vezes sem erro');
 reset role;
 delete from campanhas where nome in ('Sem XP', 'Neon livre');
 

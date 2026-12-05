@@ -69,6 +69,8 @@ Para um sistema novo entrar ainda será preciso: aceitá-lo em `campanhas.sistem
 
 **Quantidades.** Truques e magias conhecidas não passam de `limitesDeMagia`. Preparadas não passam do limite; o que sobra fica na lista sem preparar. Segredos Mágicos não passam do total do nível.
 
+**Truques fora da tabela.** O limite ganha 1 para o alto elfo que usa a lista de mago e 3 para o bruxo com Pacto do Tomo (do 3º nível em diante), escolhidos na lista da ficha. Truques de outras classes seguem sem lugar (não objetivo).
+
 **O que sai e quando.**
 
 | Contexto | Truques | Conhecidas (bardo, bruxo, feiticeiro, patrulheiro, Cavaleiro e Trapaceiro Arcano) | Grimório | Lista de clérigo, druida, paladino |
@@ -111,7 +113,7 @@ Nasce desligada; desligada, sem campanha ou sem resposta guardada vale o livro (
 - Chaves do 5e: `editar-magias` (qualquer ficha) e `copiar-magia` (só mago).
 - Mesa (só o mestre): um botão por liberação da lista do sistema que valha para a ficha do jogador: "Liberar editar magias", "Liberar cópia".
 - Ficha: `liberacoes` conta as liberações recebidas por chave. `editar-magias` vale até o jogador tocar em "Concluir edição", que zera a chave; `copiar-magia` gasta uma por cópia, e o botão "Copiar para o grimório" aparece enquanto houver.
-- Aplicação uma vez só, como os recados atuais (`ajustesDeNivelAplicados`). Chave que esta versão do app não conhece fica pendente, sem confirmar.
+- Aplicação uma vez só, anotada em `liberacoesAplicadas`, e confirmada por rpc própria (`confirmar_liberacao_do_mestre`): uma aba com a versão antiga do app não consome liberação. Chave que esta versão do app não conhece fica pendente, sem confirmar.
 
 ## Confirmações
 
