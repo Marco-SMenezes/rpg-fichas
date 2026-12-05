@@ -50,6 +50,7 @@ export function campanha(dados: Partial<Linha> = {}): Linha {
     imagem: null,
     capa_estilo: 'pano',
     capa_matiz: null,
+    xp_automatico: false,
     criado_em: new Date().toISOString(),
     ...dados,
   }
@@ -77,6 +78,15 @@ export function participante(dados: Partial<Linha> = {}): Linha {
     ca: 16,
     morto: false,
     ...dados,
+  }
+}
+
+class ErroRest extends Error {
+  constructor(
+    readonly status: number,
+    mensagem: string,
+  ) {
+    super(mensagem)
   }
 }
 
@@ -204,8 +214,17 @@ export class NuvemSimulada {
               nivel: null,
               sistema: null,
               modelo_nome: null,
+              // Lidos da ficha no banco; aqui o membro pode trazer xp e subida_liberada para o teste.
+              xp: m.xp ?? null,
+              subida_liberada: m.subida_liberada ?? false,
             })),
         }
+      case 'confirmar_ajuste_de_nivel': {
+        // Igual ao banco: só marca o recado de quem chama (e que ainda é da mesa); confirmar de novo não faz nada.
+        const a = this.tabela('ajustes_de_nivel').find((x) => x.id === args.a)
+        if (a && a.usuario === EU && this.tabela('membros').some((m) => m.campanha_id === a.campanha_id && m.usuario === EU)) a.aplicado = true
+        return { status: 200, corpo: null }
+      }
       default:
         return { status: 200, corpo: null }
     }
@@ -235,12 +254,25 @@ export class NuvemSimulada {
     const tabela = this.tabela(nome)
     if (metodo === 'GET' || metodo === 'HEAD') return this.filtrar(tabela, busca)
     if (metodo === 'POST') {
+      // Igual à política do banco (0025): recado de nível só com XP automático ligado e o membro vinculado a essa ficha.
+      if (nome === 'ajustes_de_nivel')
+        for (const n of (Array.isArray(corpo) ? corpo : [corpo]) as Linha[]) {
+          const vale =
+            this.tabela('campanhas').some((c) => c.id === n.campanha_id && c.xp_automatico) &&
+            this.tabela('membros').some((m) => m.campanha_id === n.campanha_id && m.usuario === n.usuario && m.personagem_id === n.personagem_id)
+          if (!vale) throw new ErroRest(403, 'new row violates row-level security policy for table "ajustes_de_nivel"')
+        }
       const novas = (Array.isArray(corpo) ? corpo : [corpo]) as Linha[]
       const chave = busca.get('on_conflict')?.split(',') ?? ['id']
       return novas.map((nova) => {
         const existente = /merge-duplicates/.test(prefer) ? tabela.find((l) => chave.every((k) => l[k] === nova[k])) : undefined
         if (existente) return Object.assign(existente, nova)
-        const linha = nome === 'campanhas' ? campanha({ mestre: EU, ...nova }) : { id: `id-${tabela.length + 1}`, ...nova }
+        const linha =
+          nome === 'campanhas'
+            ? campanha({ mestre: EU, ...nova })
+            : nome === 'ajustes_de_nivel'
+              ? { id: tabela.length + 1, xp: null, liberar: null, aplicado: false, criado_em: new Date().toISOString(), ...nova }
+              : { id: `id-${tabela.length + 1}`, ...nova }
         tabela.push(linha)
         return linha
       })
@@ -285,7 +317,13 @@ export class NuvemSimulada {
     }
 
     if (caminho.startsWith('/rest/v1/')) {
-      const linhas = this.rest(metodo, caminho.split('/').pop()!, url.searchParams, corpo, pedido.headers()['prefer'] ?? '')
+      let linhas: Linha[]
+      try {
+        linhas = this.rest(metodo, caminho.split('/').pop()!, url.searchParams, corpo, pedido.headers()['prefer'] ?? '')
+      } catch (e) {
+        if (e instanceof ErroRest) return json(e.status, { code: '42501', message: e.message })
+        throw e
+      }
       if ((pedido.headers()['accept'] ?? '').includes('vnd.pgrst.object')) {
         if (linhas.length !== 1)
           return json(406, { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned', details: '', hint: null })
