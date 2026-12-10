@@ -2,7 +2,8 @@
  * Dados dos livros guardados na nuvem (tabela `livros_dados`, migração 0027), lidos só por contas aprovadas.
  * Cada livro é baixado uma vez por versão e guardado no aparelho; sem internet vale a cópia guardada.
  */
-import type { LivroId } from '../regras/dnd5e/livros'
+import { LIVROS, type LivroId } from '../regras/dnd5e/livros'
+import { registrarLivro, type DadosDoLivro } from '../regras/dnd5e/registroDeLivros'
 import { chamar } from './campanhas'
 
 const CHAVE = (livro: LivroId) => `tomo:livro:${livro}`
@@ -47,5 +48,33 @@ export async function carregarLivro(
     return copia
   } catch {
     return copia
+  }
+}
+
+/* ---------- Do banco para as regras ---------- */
+
+let versao = 0
+const ouvintes = new Set<() => void>()
+export const versaoDosLivros = () => versao
+export const aoMudarOsLivros = (f: () => void) => {
+  ouvintes.add(f)
+  return () => void ouvintes.delete(f)
+}
+
+/**
+ * Baixa os livros que não são o base e os põe junto das regras. Chamar com a conta conectada.
+ * Quem não tem o livro na nuvem (ou está sem internet e sem cópia) continua só com o Livro do Jogador.
+ */
+export async function carregarLivrosDaNuvem(): Promise<void> {
+  let mudou = false
+  for (const l of LIVROS.filter((x) => !x.base)) {
+    const baixado = await carregarLivro(l.id)
+    if (!baixado || typeof baixado.dados !== 'object' || baixado.dados === null) continue
+    registrarLivro(l.id, baixado.dados as DadosDoLivro)
+    mudou = true
+  }
+  if (mudou) {
+    versao++
+    ouvintes.forEach((f) => f())
   }
 }
