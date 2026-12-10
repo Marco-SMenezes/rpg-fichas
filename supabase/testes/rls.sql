@@ -885,3 +885,29 @@ select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 select recusar_conta('00000000-0000-0000-0000-00000000000d');
 select pg_temp.como('00000000-0000-0000-0000-00000000000d');
 select pg_temp.esperar((select count(*) from personagens) = 0, 'tirar o acesso esconde as fichas de novo (sem apagar)');
+
+-- Dados dos livros (0027): só contas aprovadas leem; ninguém grava pelo app.
+reset role;
+insert into livros_dados (livro, versao, dados) values ('xge', 1, '{"subclasses":[]}');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from livros_dados) = 1, 'conta aprovada lê os dados dos livros');
+do $$ begin
+  insert into livros_dados (livro, versao, dados) values ('tce', 1, '{}');
+  raise exception 'FALHOU: conta comum gravou dados de livro';
+exception when insufficient_privilege then raise notice 'ok: conta aprovada não grava dados de livro';
+end $$;
+do $$ begin
+  update livros_dados set dados = '{}';
+  raise exception 'FALHOU: conta comum alterou dados de livro';
+exception when insufficient_privilege then raise notice 'ok: conta aprovada não altera dados de livro';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000d');
+select pg_temp.esperar((select count(*) from livros_dados) = 0, 'conta pendente não lê os dados dos livros');
+reset role;
+set role anon;
+do $$ begin
+  perform count(*) from livros_dados;
+  raise exception 'FALHOU: visitante leu dados de livro';
+exception when insufficient_privilege then raise notice 'ok: visitante sem conta não lê dados de livro';
+end $$;
+reset role;
