@@ -28,7 +28,8 @@ export function daListaDoPersonagem(p: Personagem, m: Magia): boolean {
   const lista = listaDeMagias(p)
   if (!lista) return false
   const expandida = new Set(regrasAtivas(p).flatMap((r) => Object.values(r.listaExpandida ?? {}).flat()))
-  return m.classes.includes(lista) || expandida.has(m.id)
+  const outras = regrasAtivas(p).flatMap((r) => r.listasDeClasseExtras ?? [])
+  return m.classes.includes(lista) || expandida.has(m.id) || outras.some((c) => m.classes.includes(c))
 }
 
 /**

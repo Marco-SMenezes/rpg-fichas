@@ -1,6 +1,7 @@
 import type { EscolhaDeClasse } from '../tipos'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { espacosDePacto } from '../dados/magia'
+import { descarregarLivro, registrarLivro } from '../registroDeLivros'
 import type { EscolhasDeCriacao } from './criacao'
 import { calcularFicha } from './ficha'
 import { magiasDisponiveis, magiasSempre } from './magias'
@@ -238,5 +239,66 @@ describe('pré-requisitos das invocações (LdJ p. 61)', () => {
     }
     expect(calcularFicha(p).avisos.some((a) => a.includes('Rajada Mística'))).toBe(true)
     expect(calcularFicha({ ...p, magias: [{ id: 'rajada-mistica', preparada: true }] }).avisos.some((a) => a.includes('Rajada Mística'))).toBe(false)
+  })
+})
+
+describe('subclasses de livro com magias (Xanathar)', () => {
+  const sub = (classe: string, extra: object) => ({
+    classe,
+    id: 'xge-teste',
+    nome: 'Teste',
+    pagina: 1,
+    resumo: 'Resumo.',
+    ferramentas: [],
+    habilidades: [{ nivel: 1, id: 'xge-teste-a', nome: 'A', pagina: 1, resumo: 'Faz algo.' }],
+    ...extra,
+  })
+  afterEach(() => descarregarLivro('xge'))
+
+  it('magias de domínio de um livro entram como sempre preparadas, por nível de classe', () => {
+    const r = registrarLivro('xge', {
+      subclasses: [sub('clerigo', { magiasSempre: { 1: ['identificacao', 'bencao'], 3: ['esquentar-metal', 'inexistente'] } })],
+    })
+    expect(r.ignorados.some((x) => x.includes('inexistente'))).toBe(true)
+    expect(
+      magiasSempre(ate('clerigo', 1, 'xge-teste'))
+        .map((m) => m.id)
+        .sort(),
+    ).toEqual(['bencao', 'identificacao'])
+    expect(magiasSempre(ate('clerigo', 3, 'xge-teste')).map((m) => m.id)).toContain('esquentar-metal')
+  })
+
+  it('lista expandida de um livro deixa o bruxo escolher magias de outras classes', () => {
+    registrarLivro('xge', { subclasses: [sub('bruxo', { listaExpandida: { 1: ['curar-ferimentos'] } })] })
+    expect(magiasDisponiveis(ate('bruxo', 1, 'xge-teste')).some((m) => m.id === 'curar-ferimentos')).toBe(true)
+  })
+
+  it('feiticeiro com lista de clérigo e afinidade escolhida (Alma Favorecida)', () => {
+    registrarLivro('xge', {
+      subclasses: [
+        sub('feiticeiro', {
+          listasDeClasseExtras: ['clerigo'],
+          escolhas: [
+            {
+              id: 'afinidade',
+              nivel: 1,
+              rotulo: 'Afinidade',
+              pagina: 1,
+              opcoes: [
+                { id: 'bom', nome: 'Bom', resumo: 'Curar ferimentos.' },
+                { id: 'mau', nome: 'Mau', resumo: 'Infringir ferimentos.' },
+              ],
+            },
+          ],
+          magiasPorEscolha: { escolha: 'afinidade', porOpcao: { bom: { 1: ['curar-ferimentos'] }, mau: { 1: ['infringir-ferimentos'] } } },
+        }),
+      ],
+    })
+    const p = ate('feiticeiro', 1, 'xge-teste', {}, { escolhasDeClasse: { afinidade: 'bom' } })
+    expect(magiasDisponiveis(p).some((m) => m.id === 'bencao')).toBe(true)
+    expect(magiasSempre(p).map((m) => m.id)).toEqual(['curar-ferimentos'])
+    expect(magiasSempre(ate('feiticeiro', 1, 'xge-teste', {}, { escolhasDeClasse: { afinidade: 'mau' } })).map((m) => m.id)).toEqual([
+      'infringir-ferimentos',
+    ])
   })
 })
