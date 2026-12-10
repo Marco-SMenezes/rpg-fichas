@@ -1,3 +1,4 @@
+import { siglaDaPagina } from '../../../../regras/dnd5e/livros'
 import { useState } from 'react'
 import type { PropsBloco } from '../contexto'
 
@@ -19,7 +20,7 @@ export function BlocoHabilidades({ p, f, atualizar }: PropsBloco) {
                 <span className="etiqueta">{h.origem}</span>
               </div>
               <p>{h.resumo}</p>
-              <p className="suave">{h.pagina ? `LdJ p. ${h.pagina}` : 'LdJ p. ?'}</p>
+              <p className="suave">{siglaDaPagina(h)}</p>
               {texto && !aberto && <p className="habilidade__texto">{texto}</p>}
               {aberto ? (
                 <label className="campo">

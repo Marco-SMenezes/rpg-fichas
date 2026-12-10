@@ -22,6 +22,7 @@ describe('registro de livros', () => {
     expect(r.subclasses).toBe(1)
     const s = obterClasse('barbaro').subclasses.find((x) => x.id === 'xge-teste')
     expect(s?.fonte).toBe('xge')
+    expect(s?.habilidades[0]?.fonte).toBe('xge')
     expect(obterClasse('barbaro').subclasses.length).toBe(antes + 1)
     expect(livrosCarregados()).toEqual(['xge'])
   })

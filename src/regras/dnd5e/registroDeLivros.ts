@@ -79,7 +79,7 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       continue
     }
     const { classe: _classe, ...resto } = s
-    classe.subclasses.push({ ...resto, fonte: livro } satisfies Subclasse)
+    classe.subclasses.push({ ...resto, habilidades: resto.habilidades.map((h) => ({ ...h, fonte: livro })), fonte: livro } satisfies Subclasse)
     relatorio.subclasses++
   }
 

@@ -34,6 +34,8 @@ export interface Habilidade {
   nome: string
   resumo: string
   pagina: Pagina
+  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
 }
 
 export type EscolaDeMagia =
