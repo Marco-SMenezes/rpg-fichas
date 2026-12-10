@@ -16,6 +16,8 @@ import {
   rolarDado,
   todasAsPericias,
 } from '../../../regras/dnd5e/motor/criacao'
+import { filtrarPorLivros, siglaDaPagina } from '../../../regras/dnd5e/livros'
+import { useLivrosAtivos } from '../../livros'
 import { somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
 import type { Atributo, Especializavel, Habilidade, PericiaId } from '../../../regras/dnd5e/tipos'
@@ -269,6 +271,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
 
 /* ---------- 3. Classe ---------- */
 export function PassoClasse({ r, mudar }: PropsPasso) {
+  const ativos = useLivrosAtivos()
   const classe = obterClasse(r.classeId)
   return (
     <div className="formulario">
@@ -338,14 +341,14 @@ export function PassoClasse({ r, mudar }: PropsPasso) {
         <fieldset className="grupo">
           <legend className="rotulo">{classe.nomeSubclasse}</legend>
           <div className="lista-opcoes">
-            {classe.subclasses.map((s) => (
+            {filtrarPorLivros(classe.subclasses, ativos, (s) => s.id === r.subclasseId).map((s) => (
               <Opcao
                 key={s.id}
                 nome="subclasse-inicial"
                 marcado={r.subclasseId === s.id}
                 aoMudar={() => mudar({ subclasseId: s.id })}
                 titulo={s.nome}
-                detalhe={`${s.resumo} ${pag(s.pagina)}`}
+                detalhe={`${s.resumo} ${siglaDaPagina(s)}`}
               />
             ))}
           </div>
@@ -781,6 +784,7 @@ export function PassoHistoria({ r, mudar }: PropsPasso) {
 
 /* ---------- Níveis (só quando o nível inicial é maior que 1) ---------- */
 export function PassoNiveis({ r, mudar }: PropsPasso) {
+  const ativos = useLivrosAtivos()
   const classe = obterClasse(r.classeId)
   const plano = planoDeNiveis(r)
   const reqSubclasse = plano.find((x) => x.escolherSubclasse)
@@ -844,14 +848,14 @@ export function PassoNiveis({ r, mudar }: PropsPasso) {
             {classe.nomeSubclasse} ({reqSubclasse.novoNivel}º nível)
           </legend>
           <div className="lista-opcoes">
-            {classe.subclasses.map((s) => (
+            {filtrarPorLivros(classe.subclasses, ativos, (s) => s.id === r.subclasseId).map((s) => (
               <Opcao
                 key={s.id}
                 nome="subclasse"
                 marcado={r.subclasseId === s.id}
                 aoMudar={() => mudar({ subclasseId: s.id })}
                 titulo={s.nome}
-                detalhe={`${s.resumo} ${pag(s.pagina)}`}
+                detalhe={`${s.resumo} ${siglaDaPagina(s)}`}
               />
             ))}
           </div>

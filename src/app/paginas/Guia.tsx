@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ANTECEDENTES, CLASSES, RACAS } from '../../regras/dnd5e/dados'
+import { filtrarPorLivros, siglaDaPagina } from '../../regras/dnd5e/livros'
+import { useLivrosAtivos } from '../livros'
 import { NOME_ATRIBUTO, NOME_PERICIA } from '../../regras/dnd5e/dados/atributos'
 import { CONDICOES, EXAUSTAO } from '../../regras/dnd5e/dados/condicoes'
 import { MAGIAS } from '../../regras/dnd5e/dados/magias'
@@ -408,12 +410,13 @@ function Magias({ termo, soFav, limite, aoVerTodas, lista, nivel }: PropsDeLista
 }
 
 function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
+  const ativos = useLivrosAtivos()
   const achadas = CLASSES.filter((c) =>
     casa(
       termo,
       c.nome,
       ...c.habilidades.flatMap((h) => [h.nome, h.resumo]),
-      ...c.subclasses.flatMap((s) => [s.nome, s.resumo, ...s.habilidades.map((h) => h.nome)]),
+      ...filtrarPorLivros(c.subclasses, ativos).flatMap((s) => [s.nome, s.resumo, ...s.habilidades.map((h) => h.nome)]),
     ),
   )
   const { n, mostrados } = usarRecorte(achadas, (c) => `classes:${c.id}`, soFav, limite)
@@ -430,8 +433,8 @@ function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
         >
           <ListaHabilidades itens={c.habilidades} nivel />
           <h3>{c.nomeSubclasse}</h3>
-          {c.subclasses.map((s) => (
-            <Item key={s.id} titulo={s.nome} detalhe={`${s.resumo}${pag(s.pagina)}`}>
+          {filtrarPorLivros(c.subclasses, ativos).map((s) => (
+            <Item key={s.id} titulo={s.nome} detalhe={`${s.resumo} (${siglaDaPagina(s)})`}>
               <ListaHabilidades itens={s.habilidades} nivel />
             </Item>
           ))}

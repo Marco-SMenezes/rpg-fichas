@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { caminho, useRota, type Rota } from '../rotas'
 import { Icone, type NomeIcone } from './Icone'
 import { BotaoConta } from './Conta'
+import { BotaoLivros } from './BotaoLivros'
 import { SeletorTema } from './Tema'
 
 interface Props {
@@ -26,6 +27,7 @@ export function Topo({ titulo, voltarPara, acoes }: Props) {
         )}
         {voltarPara ? <span className="topo__titulo">{titulo}</span> : <Abas />}
         {acoes}
+        {!voltarPara && <BotaoLivros />}
         <BotaoConta />
         <SeletorTema />
       </div>
