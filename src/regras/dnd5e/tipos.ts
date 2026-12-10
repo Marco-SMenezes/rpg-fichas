@@ -289,6 +289,8 @@ export interface RegrasDeClasse {
   magiasPorEscolha?: { escolha: string; porOpcao: Record<string, Record<number, string[]>> }
   /** Magias extras que entram na lista da classe, por nível de magia (patrono do bruxo). */
   listaExpandida?: Record<number, string[]>
+  /** Classes cuja lista de magias inteira também vale para este personagem (Alma Favorecida: clérigo). */
+  listasDeClasseExtras?: string[]
   /**
    * Segredos Mágicos (bardo): quantas magias podem vir da lista de qualquer classe
    * e quantas dessas são além do limite de magias conhecidas.

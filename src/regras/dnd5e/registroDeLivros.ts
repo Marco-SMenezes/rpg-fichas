@@ -7,7 +7,7 @@
 import { CLASSES } from './dados'
 import { MAGIAS } from './dados/magias'
 import type { LivroId } from './livros'
-import type { HabilidadeDeClasse, Magia, Subclasse } from './tipos'
+import type { EscolhaDeClasse, HabilidadeDeClasse, Magia, Subclasse } from './tipos'
 
 export interface SubclasseDeLivro {
   /** Id da classe a que pertence (ex.: `barbaro`). */
@@ -22,6 +22,12 @@ export interface SubclasseDeLivro {
   magiasSempre?: Record<number, string[]>
   /** Magias que entram na lista da classe, por nível de magia (patrono do bruxo). */
   listaExpandida?: Record<number, string[]>
+  /** Escolha da subclasse (ex.: afinidade da Alma Favorecida). */
+  escolhas?: EscolhaDeClasse[]
+  /** Magias sempre preparadas que dependem de uma escolha da subclasse. */
+  magiasPorEscolha?: { escolha: string; porOpcao: Record<string, Record<number, string[]>> }
+  /** Classes cuja lista de magias inteira também vale (Alma Favorecida: `clerigo`). */
+  listasDeClasseExtras?: string[]
 }
 
 export interface DadosDoLivro {
@@ -91,7 +97,7 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       relatorio.ignorados.push(`${s.id}: id já existe`)
       continue
     }
-    const { classe: _classe, magiasSempre, listaExpandida, ...resto } = s
+    const { classe: _classe, magiasSempre, listaExpandida, magiasPorEscolha, listasDeClasseExtras, ...resto } = s
     const existe = (id: string) => MAGIAS.some((x) => x.id === id)
     const limpar = (tabela: Record<number, string[]> | undefined) => {
       if (!tabela) return undefined
@@ -105,10 +111,22 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     }
     const sempre = limpar(magiasSempre)
     const expandida = limpar(listaExpandida)
+    const porEscolha =
+      magiasPorEscolha && resto.escolhas?.some((e) => e.id === magiasPorEscolha.escolha)
+        ? {
+            escolha: magiasPorEscolha.escolha,
+            porOpcao: Object.fromEntries(Object.entries(magiasPorEscolha.porOpcao ?? {}).map(([op, t]) => [op, limpar(t) ?? {}])),
+          }
+        : undefined
+    const classesExtras = (listasDeClasseExtras ?? []).filter((id) =>
+      CLASSES.some((c) => c.id === id) ? true : (relatorio.ignorados.push(`${s.id}: classe ${id} não existe`), false),
+    )
     classe.subclasses.push({
       ...resto,
       ...(sempre ? { magiasSempre: sempre } : {}),
       ...(expandida ? { listaExpandida: expandida } : {}),
+      ...(porEscolha ? { magiasPorEscolha: porEscolha } : {}),
+      ...(classesExtras.length ? { listasDeClasseExtras: classesExtras } : {}),
       habilidades: resto.habilidades.map((h) => ({ ...h, fonte: livro })),
       fonte: livro,
     } satisfies Subclasse)
