@@ -1,3 +1,4 @@
+import type { LivroId } from './livros'
 /** Tipos do sistema D&D 5e (Livro do Jogador, 2014). */
 
 export type Atributo = 'for' | 'des' | 'con' | 'int' | 'sab' | 'car'
@@ -46,6 +47,8 @@ export type EscolaDeMagia =
   | 'transmutação'
 
 export interface Magia {
+  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
   id: string
   nome: string
   /** 0 = truque. */
@@ -140,6 +143,8 @@ export interface TracosMecanicos {
 }
 
 export interface Raca extends TracosMecanicos {
+  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
   id: string
   nome: string
   pagina: Pagina
@@ -156,6 +161,8 @@ export interface Raca extends TracosMecanicos {
 }
 
 export interface Subraca extends TracosMecanicos {
+  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
   id: string
   nome: string
   pagina: Pagina
@@ -299,6 +306,8 @@ export interface RegrasDeClasse {
 }
 
 export interface Subclasse extends RegrasDeClasse {
+  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
   id: string
   nome: string
   pagina: Pagina
@@ -309,6 +318,8 @@ export interface Subclasse extends RegrasDeClasse {
 }
 
 export interface Classe extends RegrasDeClasse {
+  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
   id: string
   nome: string
   pagina: Pagina
@@ -333,6 +344,8 @@ export interface Classe extends RegrasDeClasse {
 }
 
 export interface Antecedente {
+  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
   id: string
   nome: string
   pagina: Pagina
@@ -408,6 +421,8 @@ export interface EscolhaDeTalento {
 }
 
 export interface Talento {
+  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
   id: string
   nome: string
   pagina: Pagina
@@ -498,6 +513,8 @@ export type LayoutsSalvos = Partial<Record<'estreita' | 'larga' | 'personalizada
 export interface Personagem {
   versao: 1
   sistema: 'dnd5e'
+  /** Livros ligados quando a ficha foi feita. Ausente = só o Livro do Jogador 2014. */
+  livros?: LivroId[]
   id: string
   nome: string
   conceito: string
