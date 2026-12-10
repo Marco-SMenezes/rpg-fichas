@@ -18,6 +18,10 @@ export interface SubclasseDeLivro {
   resumo: string
   ferramentas: string[]
   habilidades: HabilidadeDeClasse[]
+  /** Magias sempre preparadas (ou sempre conhecidas) por nível de classe, por id. Não contam no limite. */
+  magiasSempre?: Record<number, string[]>
+  /** Magias que entram na lista da classe, por nível de magia (patrono do bruxo). */
+  listaExpandida?: Record<number, string[]>
 }
 
 export interface DadosDoLivro {
@@ -64,6 +68,15 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
   descarregarLivro(livro)
   const relatorio: RelatorioDoRegistro = { subclasses: 0, magias: 0, ignorados: [] }
 
+  for (const m of dados.magias ?? []) {
+    if (MAGIAS.some((x) => x.id === m.id)) {
+      relatorio.ignorados.push(`${m.id}: id de magia já existe`)
+      continue
+    }
+    MAGIAS.push({ ...m, fonte: livro })
+    relatorio.magias++
+  }
+
   for (const s of dados.subclasses ?? []) {
     const classe = CLASSES.find((c) => c.id === s.classe)
     if (!classe) {
@@ -78,18 +91,28 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       relatorio.ignorados.push(`${s.id}: id já existe`)
       continue
     }
-    const { classe: _classe, ...resto } = s
-    classe.subclasses.push({ ...resto, habilidades: resto.habilidades.map((h) => ({ ...h, fonte: livro })), fonte: livro } satisfies Subclasse)
-    relatorio.subclasses++
-  }
-
-  for (const m of dados.magias ?? []) {
-    if (MAGIAS.some((x) => x.id === m.id)) {
-      relatorio.ignorados.push(`${m.id}: id de magia já existe`)
-      continue
+    const { classe: _classe, magiasSempre, listaExpandida, ...resto } = s
+    const existe = (id: string) => MAGIAS.some((x) => x.id === id)
+    const limpar = (tabela: Record<number, string[]> | undefined) => {
+      if (!tabela) return undefined
+      const saida: Record<number, string[]> = {}
+      for (const [n, ids] of Object.entries(tabela)) {
+        if (!Array.isArray(ids)) continue
+        const bons = ids.filter((id) => (existe(id) ? true : (relatorio.ignorados.push(`${s.id}: magia ${id} não existe`), false)))
+        if (bons.length) saida[Number(n)] = bons
+      }
+      return Object.keys(saida).length ? saida : undefined
     }
-    MAGIAS.push({ ...m, fonte: livro })
-    relatorio.magias++
+    const sempre = limpar(magiasSempre)
+    const expandida = limpar(listaExpandida)
+    classe.subclasses.push({
+      ...resto,
+      ...(sempre ? { magiasSempre: sempre } : {}),
+      ...(expandida ? { listaExpandida: expandida } : {}),
+      habilidades: resto.habilidades.map((h) => ({ ...h, fonte: livro })),
+      fonte: livro,
+    } satisfies Subclasse)
+    relatorio.subclasses++
   }
 
   for (const [magiaId, classes] of Object.entries(dados.listasExtras ?? {})) {
