@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
 import { LIBERAR_MAGIAS } from '../../../../regras/dnd5e/campanha'
+import { filtrarPorLivros, siglaDaPagina } from '../../../../regras/dnd5e/livros'
 import {
   circulosDeArcana,
   concluirEdicaoDeMagias,
@@ -34,6 +35,8 @@ import { Confirmar } from '../../../componentes/Confirmar'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { Icone } from '../../../componentes/Icone'
 import type { PropsBloco } from '../contexto'
+import { useRegrasDaCampanha } from '../useRegrasDaCampanha'
+import { useLivrosAtivos } from '../../../livros'
 import { CopiarMagia } from './CopiarMagia'
 
 /** Minúsculas e sem acentos, para a busca achar "bencao" em "Bênção". */
@@ -374,7 +377,7 @@ export function DetalheMagia({ m }: { m: Magia }) {
       </dl>
       <p className="suave">
         {m.escola[0]!.toUpperCase() + m.escola.slice(1)}
-        {m.ritual ? ', ritual' : ''} · LdJ p. {m.pagina}
+        {m.ritual ? ', ritual' : ''} · {siglaDaPagina(m)}
       </p>
     </div>
   )
@@ -417,7 +420,8 @@ export function SeletorDeMagias({
   const [aberta, setAberta] = useState<string | null>(null)
   const [outrasClasses, setOutrasClasses] = useState(false)
   const segredos = segredosMagicos(p)
-  const disponiveis = useMemo(() => magiasDisponiveis(p, outrasClasses), [p, outrasClasses])
+  const ativos = useLivrosAtivos(useRegrasDaCampanha(p.id, false).opcoes)
+  const disponiveis = useMemo(() => filtrarPorLivros(magiasDisponiveis(p, outrasClasses), ativos), [p, outrasClasses, ativos])
   const niveis = Array.from(new Set(disponiveis.map((m) => m.nivel))).sort((a, b) => a - b)
   const tem = new Set(p.magias.map((x) => x.id))
   const termo = semAcento(busca.trim())

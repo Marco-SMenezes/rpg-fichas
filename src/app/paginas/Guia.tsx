@@ -379,16 +379,18 @@ function EtiquetasDaMagia({ m }: { m: Magia }) {
 }
 
 function Magias({ termo, soFav, limite, aoVerTodas, lista, nivel }: PropsDeLista & { lista: string; nivel: number | '' }) {
+  const ativos = useLivrosAtivos()
+  const visiveis = useMemo(() => filtrarPorLivros(MAGIAS, ativos), [ativos])
   const achadas = useMemo(
     () =>
-      MAGIAS.filter(
+      visiveis.filter(
         (m: Magia) => (!lista || m.classes.includes(lista)) && (nivel === '' || m.nivel === nivel) && casa(termo, m.nome, m.resumo, m.escola),
       ),
-    [termo, lista, nivel],
+    [visiveis, termo, lista, nivel],
   )
   const { n, mostrados } = usarRecorte(achadas, (m) => `magias:${m.id}`, soFav, limite)
   return (
-    <Grupo n={n} totalGeral={MAGIAS.length} nome="magias" titulo="Magias" limite={limite} aoVerTodas={aoVerTodas}>
+    <Grupo n={n} totalGeral={visiveis.length} nome="magias" titulo="Magias" limite={limite} aoVerTodas={aoVerTodas}>
       {mostrados.map((m) => (
         <Item
           key={m.id}

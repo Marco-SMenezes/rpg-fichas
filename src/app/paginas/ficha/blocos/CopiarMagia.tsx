@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { LIBERAR_COPIA } from '../../../../regras/dnd5e/campanha'
+import { filtrarPorLivros } from '../../../../regras/dnd5e/livros'
 import { magiasDisponiveis } from '../../../../regras/dnd5e/motor/magias'
 import { copiarParaGrimorio, custoDaCopia, motivoParaCopiar } from '../../../../regras/dnd5e/motor/travas'
 import { temLiberacao } from '../../../../regras/liberacoes'
 import type { Personagem } from '../../../../regras/dnd5e/tipos'
 import { Dialogo } from '../../../componentes/Dialogo'
+import { useLivrosAtivos } from '../../../livros'
+import { useRegrasDaCampanha } from '../useRegrasDaCampanha'
 
 const semAcento = (t: string) =>
   t
@@ -17,10 +20,11 @@ export function CopiarMagia({ p, atualizar }: { p: Personagem; atualizar: (novo:
   const [aberto, setAberto] = useState(false)
   const [busca, setBusca] = useState('')
   const [escolhida, setEscolhida] = useState<string | null>(null)
+  const ativos = useLivrosAtivos(useRegrasDaCampanha(p.id, false).opcoes)
   const liberadas = p.liberacoes?.[LIBERAR_COPIA] ?? 0
   const tem = new Set(p.magias.map((x) => x.id))
   const termo = semAcento(busca.trim())
-  const lista = aberto ? magiasDisponiveis(p).filter((m) => m.nivel > 0 && !tem.has(m.id) && (!termo || semAcento(m.nome).includes(termo))) : []
+  const lista = aberto ? filtrarPorLivros(magiasDisponiveis(p), ativos).filter((m) => m.nivel > 0 && !tem.has(m.id) && (!termo || semAcento(m.nome).includes(termo))) : []
   const custo = escolhida ? custoDaCopia(p, escolhida) : null
   const motivo = escolhida ? motivoParaCopiar(p, escolhida) : 'Escolha a magia que vai copiar.'
 
