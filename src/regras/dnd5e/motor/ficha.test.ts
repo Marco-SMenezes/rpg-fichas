@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Personagem } from '../tipos'
 import { criarPersonagem, custoCompraPontos, compraPontosValida, ferramentasRepetidas, periciasRepetidas, rolar4d6, type EscolhasDeCriacao } from './criacao'
 import { calcularFicha } from './ficha'
-import { aplicarDano, criarEmNivel, curar, requisitosDoNivel, definirTemporario, descansoCurto, descansoLongo, incrementoValido, requisitosDoProximoNivel, subirDeNivel } from './progressao'
+import { aplicarDano, criarEmNivel, curar, requisitosDoNivel, definirTemporario, descansoCurto, descansoLongo, incrementoPassaDe20, incrementoValido, requisitosDoProximoNivel, subirDeNivel } from './progressao'
 
 /** Primeiro personagem de verdade: elfo da floresta, ladino, criminoso. */
 const escolhas: EscolhasDeCriacao = {
@@ -184,6 +184,14 @@ describe('subida de nível', () => {
     expect(incrementoValido({ des: 1, con: 1 })).toBe(true)
     expect(incrementoValido({ des: 1 })).toBe(false)
     expect(incrementoValido({ des: 3 })).toBe(false)
+  })
+
+  it('aponta o incremento que passaria de 20 (o ponto se perderia)', () => {
+    const atuais = { for: 8, des: 19, con: 20, int: 12, sab: 13, car: 10 }
+    expect(incrementoPassaDe20({ des: 2 }, atuais)).toEqual(['des'])
+    expect(incrementoPassaDe20({ des: 1, con: 1 }, atuais)).toEqual(['con'])
+    expect(incrementoPassaDe20({ des: 1, sab: 1 }, atuais)).toEqual([])
+    expect(incrementoPassaDe20({}, atuais)).toEqual([])
   })
 })
 

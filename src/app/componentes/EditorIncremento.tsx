@@ -1,5 +1,5 @@
-import { ATRIBUTOS } from '../../regras/dnd5e/dados/atributos'
-import { incrementoValido } from '../../regras/dnd5e/motor/progressao'
+import { ATRIBUTOS, NOME_ATRIBUTO } from '../../regras/dnd5e/dados/atributos'
+import { incrementoPassaDe20, incrementoValido } from '../../regras/dnd5e/motor/progressao'
 import type { Atributo, ValoresAtributos } from '../../regras/dnd5e/tipos'
 import { Contador } from './Contador'
 
@@ -14,6 +14,8 @@ interface Props {
 /** +2 em um atributo ou +1 em dois, sem passar de 20 (LdJ p. 91). */
 export function EditorIncremento({ titulo, atuais, incremento, aoMudar }: Props) {
   const soma = Object.values(incremento).reduce((a, b) => a + (b ?? 0), 0)
+  // Marcado antes e ainda guardado: se algo anterior mudou, o incremento pode ter passado de 20.
+  const acima = incrementoPassaDe20(incremento, atuais)
   return (
     <fieldset className="grupo">
       <legend className="rotulo numeros">
@@ -41,6 +43,11 @@ export function EditorIncremento({ titulo, atuais, incremento, aoMudar }: Props)
         })}
       </div>
       {soma === 2 && !incrementoValido(incremento) && <p className="aviso">Combinação inválida.</p>}
+      {acima.length > 0 && (
+        <p className="aviso">
+          Passa de 20 em {acima.map((a) => NOME_ATRIBUTO[a]).join(' e ')}: o ponto se perderia. Tire e escolha outro atributo.
+        </p>
+      )}
     </fieldset>
   )
 }

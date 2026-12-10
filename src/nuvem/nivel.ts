@@ -92,11 +92,27 @@ export interface RegrasDaFicha {
   opcoes: Record<string, boolean>
 }
 
+/** Quanto a ficha espera a resposta da campanha antes de dizer que não deu para conferir. */
+export const PRAZO_DA_CONFERENCIA = 12_000
+
 /**
  * Pergunta à nuvem o que vale nas campanhas em que esta ficha está vinculada a mim.
- * Devolve nulo quando não deu para saber (sem sessão, sem internet, banco recusou): quem chama usa a última resposta guardada.
+ * Devolve nulo quando não deu para saber (sem sessão, sem internet, banco recusou, ou sem resposta no prazo): quem chama
+ * usa a última resposta guardada. Sem o prazo, um pedido que nunca responde deixava "Conferindo a campanha…" preso.
  */
-export async function perguntarRegrasDaCampanha(fichaId: string): Promise<RegrasDaFicha | null> {
+export async function perguntarRegrasDaCampanha(fichaId: string, prazo = PRAZO_DA_CONFERENCIA): Promise<RegrasDaFicha | null> {
+  let relogio: ReturnType<typeof setTimeout> | undefined
+  const esgotou = new Promise<null>((resolver) => {
+    relogio = setTimeout(() => resolver(null), prazo)
+  })
+  try {
+    return await Promise.race([perguntarSemPrazo(fichaId), esgotou])
+  } finally {
+    clearTimeout(relogio)
+  }
+}
+
+async function perguntarSemPrazo(fichaId: string): Promise<RegrasDaFicha | null> {
   try {
     const eu = usuarioAtual()
     if (!eu) return null

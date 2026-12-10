@@ -2,7 +2,9 @@ import { obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
 import { somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
+import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import {
+  incrementoPassaDe20,
   incrementoValido,
   problemaNasEscolhasDoTalento,
   requisitosDoNivel,
@@ -39,8 +41,14 @@ export function pendenciaNiveis(r: Rascunho): string | null {
     if (req.incremento && talento) {
       const erro = problemaNasEscolhasDoTalento(talento)
       if (erro) return `${req.novoNivel}º nível: ${erro}`
-    } else if (req.incremento && !incrementoValido(r.incrementos[req.novoNivel] ?? {})) {
-      return `Complete o incremento de atributo do ${req.novoNivel}º nível.`
+    } else if (req.incremento) {
+      const inc = r.incrementos[req.novoNivel] ?? {}
+      if (!incrementoValido(inc)) return `Complete o incremento de atributo do ${req.novoNivel}º nível.`
+      // Uma escolha anterior (atributos, raça, outro nível) pode ter levado o incremento para cima de 20 depois de marcado.
+      const acima = incrementoPassaDe20(inc, atributosAntesDoNivel(r, req.novoNivel))
+      if (acima.length) {
+        return `O incremento do ${req.novoNivel}º nível passa de 20 em ${acima.map((a) => NOME_ATRIBUTO[a]).join(' e ')}: o ponto se perderia.`
+      }
     }
     for (const e of req.escolhas) {
       if (!r.escolhasDeClasse[e.id]) return `Escolha: ${e.rotulo} (${req.novoNivel}º nível).`

@@ -3,6 +3,7 @@ import { xpEfetivo, xpMinimoDoNivel } from './xp'
 import { obterClasse } from '../dados'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
 import type {
+  Atributo,
   EscolhaDeClasse,
   Especializavel,
   OpcaoDeEscolha,
@@ -289,6 +290,14 @@ export function incrementoValido(aumentos: Partial<ValoresAtributos>): boolean {
   const valores = Object.values(aumentos).filter((v): v is number => !!v)
   const soma = valores.reduce((a, b) => a + b, 0)
   return soma === 2 && valores.every((v) => v === 1 || v === 2)
+}
+
+/**
+ * Atributos que o incremento levaria acima de 20, dados os valores de antes dele. O que passa de 20 se perde (LdJ p. 91),
+ * então quem escolhe precisa ajustar: a ficha só limita o valor, não devolve o ponto.
+ */
+export function incrementoPassaDe20(aumentos: Partial<ValoresAtributos>, atuais: Record<Atributo, number>): Atributo[] {
+  return (Object.entries(aumentos) as [Atributo, number | undefined][]).filter(([id, v]) => !!v && atuais[id] + v > 20).map(([id]) => id)
 }
 
 /**

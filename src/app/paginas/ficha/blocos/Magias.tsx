@@ -186,7 +186,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
       <dl className="destaques numeros">
         <div>
           <dt className="rotulo">Atributo</dt>
-          <dd>{NOME_ATRIBUTO[c.atributo]}</dd>
+          <dd className="destaques__palavra">{NOME_ATRIBUTO[c.atributo]}</dd>
         </div>
         <div>
           <dt className="rotulo">CD</dt>

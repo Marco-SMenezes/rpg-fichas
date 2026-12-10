@@ -396,6 +396,14 @@
   font-size: var(--t-22);
   font-weight: 700;
 }
+/* Valor em palavra (ex.: "Inteligência" nas magias): no celular o quadro é estreito para o tamanho dos números. */
+@media (max-width: 479px) {
+  .destaques dd.destaques__palavra {
+    font-size: var(--t-16);
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+  }
+}
 
 /* Revisão da criação: números agrupados com título, sem quadradinhos soltos. */
 .criacao .formulario.revisao {

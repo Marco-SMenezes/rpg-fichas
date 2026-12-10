@@ -160,7 +160,14 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
             <CombateAgora c={c} />
             {/* A mesa é uma lista curta: fica estreita ao lado das anotações, as duas com a mesma altura. */}
             <div className="campanha__dupla">
-              <Mesa c={c} membros={mesa.dados ?? []} erro={mesa.erro} aoRemover={() => void mesa.recarregar()} aoMudar={aoMudar} />
+              <Mesa
+                c={c}
+                membros={mesa.dados ?? []}
+                erro={mesa.erro}
+                aoRemover={() => void mesa.recarregar()}
+                aoAtualizar={mesa.recarregar}
+                aoMudar={aoMudar}
+              />
               <Notas c={c} />
             </div>
           </div>
@@ -482,17 +489,23 @@ function MinhaFicha({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampan
   )
 }
 
+/** De quanto em quanto tempo a Mesa relê os recados enquanto algum está aguardando o aparelho do jogador. */
+const INTERVALO_DOS_PENDENTES = 20_000
+
 function Mesa({
   c,
   membros,
   erro,
   aoRemover,
+  aoAtualizar,
   aoMudar,
 }: {
   c: MinhaCampanha
   membros: MembroDaMesa[]
   erro: string
   aoRemover: () => void
+  /** Relê a mesa (nível e XP de cada ficha). */
+  aoAtualizar: () => Promise<void>
   aoMudar: (c: MinhaCampanha) => void
 }) {
   const [removendo, setRemovendo] = useState<MembroDaMesa | null>(null)
@@ -500,6 +513,26 @@ function Mesa({
   const liberacoes = c.souMestre ? regrasDeCampanha(c.sistema).liberacoes : []
   const comRecados = comXp || liberacoes.length > 0
   const pendentes = useCarga(() => (comRecados ? recadosPendentesDaCampanha(c.id) : Promise.resolve([])), [c.id, comRecados])
+  const recarregarPendentes = pendentes.recarregar
+  const temPendente = (pendentes.dados?.length ?? 0) > 0
+  // O "aguardando" some quando o aparelho do jogador aplica o recado, e o XP da mesa acompanha: relê ao voltar para a aba
+  // e, enquanto há recado pendente, de tempos em tempos.
+  useEffect(() => {
+    if (!comRecados) return
+    const atualizar = () => {
+      if (document.visibilityState !== 'visible') return
+      void recarregarPendentes()
+      void aoAtualizar()
+    }
+    document.addEventListener('visibilitychange', atualizar)
+    window.addEventListener('focus', atualizar)
+    const relogio = temPendente ? window.setInterval(atualizar, INTERVALO_DOS_PENDENTES) : undefined
+    return () => {
+      document.removeEventListener('visibilitychange', atualizar)
+      window.removeEventListener('focus', atualizar)
+      window.clearInterval(relogio)
+    }
+  }, [comRecados, temPendente, recarregarPendentes, aoAtualizar])
   return (
     <section className="bloco mesa-faixa" aria-labelledby="t-mesa">
       <div className="mesa-faixa__cabeca">
@@ -507,6 +540,14 @@ function Mesa({
         {c.souMestre && <Convite c={c} aoMudar={aoMudar} />}
       </div>
       {erro && <p className="aviso">{erro}</p>}
+      {comRecados && pendentes.erro && (
+        <p className="aviso" role="alert">
+          Não deu para conferir o que está aguardando os jogadores.{' '}
+          <button type="button" className="botao botao--fantasma" onClick={() => void recarregarPendentes()}>
+            Tentar de novo
+          </button>
+        </p>
+      )}
       {membros.length === 0 && !erro && (
         <p className="suave">{c.souMestre ? 'Ninguém entrou ainda. Passe o código para os jogadores.' : 'Ninguém entrou ainda.'}</p>
       )}

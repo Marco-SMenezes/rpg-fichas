@@ -37,8 +37,15 @@
   border-radius: inherit;
   transition: inline-size 0.4s ease;
 }
+/* Nível 20: barra cheia e dourada (desenho do XP). O ouro é o mesmo das capas; no tema claro, mais escuro para contrastar. */
+.barra-nivel--maximo {
+  --ouro-nivel: #d9b86a;
+}
+:root[data-tema='claro'] .barra-nivel--maximo {
+  --ouro-nivel: #a07a22;
+}
 .barra-nivel--maximo .barra-nivel__preenchimento {
-  background: var(--verde);
+  background: var(--ouro-nivel);
 }
 .barra-nivel__texto {
   margin: var(--e-4) 0 0;

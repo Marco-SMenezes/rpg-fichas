@@ -47,6 +47,43 @@ test.describe('Mesa: XP e subida de nível', () => {
     expect(nuvem.tabela('ajustes_de_nivel')).toHaveLength(1)
   })
 
+  test('aguardando some e o XP da mesa acompanha quando o jogador aplica o recado', async ({ page }) => {
+    const nuvem = await abrir(page)
+    await campo(page).fill('50')
+    await darXp(page).click()
+    await expect(page.getByText('aguardando o aparelho de Bia')).toBeVisible()
+    // O aparelho da Bia aplicou o recado e sincronizou a ficha.
+    nuvem.tabela('ajustes_de_nivel')[0]!.aplicado = true
+    nuvem.tabela('membros')[0]!.xp = 1290
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByText('aguardando o aparelho de Bia')).toHaveCount(0)
+    await expect(page.getByText('Nível 3 · 1.290 XP')).toBeVisible()
+  })
+
+  test('liberar de novo não duplica o recado', async ({ page }) => {
+    const nuvem = await abrir(page)
+    await liberar(page).click()
+    await expect.poll(() => nuvem.tabela('ajustes_de_nivel').length).toBe(1)
+    await expect(liberar(page)).toBeDisabled()
+    await expect(liberar(page)).toHaveText('Subida liberada')
+    expect(nuvem.tabela('ajustes_de_nivel')).toHaveLength(1)
+  })
+
+  test('subida já liberada na ficha não oferece liberar de novo', async ({ page }) => {
+    await abrir(page, { membros: [{ ...membroDnd, subida_liberada: true }] })
+    await expect(liberar(page)).toBeDisabled()
+  })
+
+  test('falha ao reler o que está aguardando aparece na mesa', async ({ page }) => {
+    await abrir(page)
+    await expect(campo(page)).toBeVisible()
+    await page.route('**/rest/v1/ajustes_de_nivel*', (rota) =>
+      rota.request().method() === 'GET' ? rota.fulfill({ status: 500, json: { message: 'falhou' } }) : rota.fallback(),
+    )
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.getByRole('alert').filter({ hasText: 'Não deu para conferir o que está aguardando' })).toBeVisible()
+  })
+
   test('valor inválido não envia', async ({ page }) => {
     const nuvem = await abrir(page)
     for (const v of ['0', '-5', '', '1.5', '1000001']) {

@@ -23,7 +23,10 @@ export function AcoesDeNivel({
   const campo = useRef<HTMLInputElement>(null)
   const nome = membro.apelido || membro.personagem_nome || 'jogador'
   const idAviso = `aviso-xp-${membro.usuario}`
-  const aguardando = pendentes.some((p) => p.usuario === membro.usuario && p.personagem_id === membro.personagem_id)
+  const doMembro = pendentes.filter((p) => p.usuario === membro.usuario && p.personagem_id === membro.personagem_id)
+  const aguardando = doMembro.length > 0
+  // Já liberada (na ficha ou num recado ainda não aplicado): outro toque só criaria um recado repetido.
+  const jaLiberada = membro.subida_liberada === true || doMembro.some((p) => p.liberar === true)
 
   async function enviar(tarefa: () => Promise<void>, falha: string) {
     setOcupado(true)
@@ -93,11 +96,12 @@ export function AcoesDeNivel({
         <button
           type="button"
           className="botao botao--fantasma"
-          disabled={ocupado}
+          disabled={ocupado || jaLiberada}
           aria-label={`Liberar subida de ${nome}`}
+          title={jaLiberada ? 'A subida já está liberada.' : undefined}
           onClick={() => void enviar(() => enviarLiberacao(campanhaId, membro.usuario, membro.personagem_id!), 'Não foi possível liberar a subida.')}
         >
-          Liberar subida
+          {jaLiberada ? 'Subida liberada' : 'Liberar subida'}
         </button>
       </div>
       {ocupado && (

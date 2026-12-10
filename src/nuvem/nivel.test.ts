@@ -162,6 +162,10 @@ describe('perguntarRegrasDaCampanha', () => {
     ]
     expect(await perguntarRegrasDaCampanha('f1')).toBeNull()
   })
+  it('devolve nulo quando a nuvem não responde no prazo (não fica conferindo para sempre)', async () => {
+    respostas = [new Promise(() => {}) as unknown as { data: unknown; error: unknown }]
+    expect(await perguntarRegrasDaCampanha('f1', 20)).toBeNull()
+  })
 })
 
 describe('erroLegivel do XP', () => {
