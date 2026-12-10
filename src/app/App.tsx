@@ -1,4 +1,6 @@
 import { useCallback, useEffect } from 'react'
+import { carregarLivrosDaNuvem } from '../nuvem/livros'
+import { useNuvem } from './estado'
 import { aoRolarIniciativa } from '../combate/ponte'
 import { compartilharRolagemDaFicha, compartilharRolagemNaCampanha } from '../nuvem/campanhas'
 import type { Rolagem } from '../rolagem/rolagem'
@@ -25,10 +27,16 @@ import { caminho, useRota } from './rotas'
 
 export function App() {
   const rota = useRota()
+  // Os livros além do Livro do Jogador vêm da nuvem, só para contas aprovadas.
+  const { status } = useNuvem()
+  useEffect(() => {
+    if (status === 'logado') void carregarLivrosDaNuvem()
+  }, [status])
   const rotaId = rota.nome === 'ficha' || rota.nome === 'campanha' || rota.nome === 'livre' ? rota.id : null
   // Ao abrir outra página, a tela começa no topo (o celular mantinha a posição da página anterior). Trocar de aba dentro da
   // mesma ficha ou campanha não conta como outra página.
-  const chaveDaPagina = rota.nome === 'ficha-mesa' ? `${rota.nome}/${rota.campanhaId}/${rota.personagemId}` : 'id' in rota ? `${rota.nome}/${rota.id}` : rota.nome
+  const chaveDaPagina =
+    rota.nome === 'ficha-mesa' ? `${rota.nome}/${rota.campanhaId}/${rota.personagemId}` : 'id' in rota ? `${rota.nome}/${rota.id}` : rota.nome
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [chaveDaPagina])
