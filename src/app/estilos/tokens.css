@@ -30,6 +30,11 @@
   --margem: var(--e-16);
   --barra-inferior: 64px;
 
+  /* Movimento: curto para resposta de toque, médio para barras e painéis. */
+  --mov-curto: 120ms;
+  --mov-medio: 200ms;
+  --mov-curva: ease;
+
   --acento: #d0783f;
   --sobre-acento: #ffffff;
 }

@@ -18,6 +18,10 @@ As quatro estão instaladas como skills neste repositório, em `.claude/skills/`
 
 Se uma delas faltar, tente abrir o original (WebFetch ou GitHub). Se não conseguir acessar, diga isso em uma linha e peça ao usuário que anexe o conteúdo. Nunca invente o que uma referência diz.
 
+## Padrão do Tomo (leia primeiro)
+
+Neste repositório o visual já está definido em `docs/padrao-visual.md` (cores, tipografia, espaçamento, componentes, tom e movimento) e nos tokens de `src/app/estilos/tokens.css`. Siga esse documento: use os tokens e componentes existentes, não escolha marca de referência do awesome-design-md e não repita as perguntas de direção que ele já responde. Para fugir do padrão em uma tela, use a seção "Exceções por tela" dele (`src/app/estilos/excecoes.css`) e registre a exceção. Mudou o padrão? Atualize o documento no mesmo commit.
+
 ## Fluxo
 
 ### 1. Direção (antes de qualquer código)

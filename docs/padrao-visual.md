@@ -1,0 +1,133 @@
+# Padrão visual do Tomo
+
+O visual do Tomo é original, criado por nós; não segue nenhuma marca. Este documento descreve o que **já existe** no código (nada aqui muda a aparência) e diz como mudar o padrão ou abrir uma exceção numa tela sem quebrar o resto.
+
+Fonte da verdade: os tokens em `src/app/estilos/tokens.css`. Se este texto e o CSS discordarem, vale o CSS: corrija o texto.
+
+## Como o padrão é montado
+
+| Arquivo | Papel |
+| --- | --- |
+| `src/app/estilos/tokens.css` | Variáveis: fontes, escalas, cores claro/escuro, pele de D&D, movimento |
+| `src/app/estilos/base.css` | Reset, corpo, títulos, campos de formulário, foco, `.rotulo`, `.suave`, movimento reduzido |
+| `src/app/estilos/componentes.css` | Peças reutilizáveis: botão, campo, segmentos, opção, contador, bloco, etiqueta, aviso, nota, diálogo, seletor de cor |
+| `src/app/estilos/rolador.css`, `barra-de-nivel.css` | Barra de dados e resultado de rolagem; barra de nível |
+| `src/app/estilos/paginas.css` | Estilo por tela (seções `/* ---------- Tela ---------- */`) |
+| `src/app/estilos/excecoes.css` | Exceções por tela, carregado por último |
+
+Regra de ouro: **cor, espaço, raio e movimento vêm de variáveis**. Valor solto (`22px`, `#fff`) só em detalhe único de uma tela, e se aparecer em três lugares vira token.
+
+## Cores
+
+A casca é neutra, e cada cinza leva 3 a 8% da cor de destaque (`color-mix`), então tudo acompanha a cor que a pessoa escolhe. Profundidade vem da escada de tons e de filetes, quase sem sombra.
+
+| Token | Papel | Escuro (padrão) | Claro |
+| --- | --- | --- | --- |
+| `--fundo` | fundo da página | `#0f0f11` | `#f7f7f6` |
+| `--superficie` | cartões, diálogos | `#151518` | `#ffffff` |
+| `--superficie-2` | campos, hover | `#1c1c20` | `#f0f0ee` |
+| `--superficie-3` | realce de terceiro nível | `#25252a` | `#e6e6e3` |
+| `--linha` / `--linha-forte` | filetes suaves / de campos e botões | `#26262b` / `#36363c` | `#e3e3e0` / `#cfcfcb` |
+| `--tinta` / `--tinta-2` / `--tinta-suave` | texto principal / secundário / apoio | `#ededf0` / `#c4c4cb` / `#8c8c95` | `#18181b` / `#45454d` / `#6e6e76` |
+| `--verde` | aliado, sucesso | `#7fbf73` | `#2f7d3f` |
+| `--sangue`, `--sangue-fundo` | perigo, inimigo, erro | `#e0705e`, `#2e1a17` | `#c2402e`, `#fbe9e6` |
+
+**Destaque.** `--acento` (padrão cobre `#d0783f`) é escolhido pela pessoa entre 18 cores prontas (`src/tema/tema.ts`) ou livre. Derivados: `--acento-forte` (hover, links, texto sobre fundo), `--acento-fundo` (selecionado, nota), `--foco` (anel de foco) e `--sobre-acento` (branco ou quase preto, o que contrastar mais). Nunca escreva uma cor de destaque fixa: use esses tokens.
+
+**Modo.** `data-tema="claro|escuro"` no `<html>`; a preferência "sistema" resolve por `prefers-color-scheme`. Escuro é o padrão.
+
+**Pele de D&D.** Para o que é do sistema (resumo do personagem, blocos da ficha): `--dnd-fundo`, `--dnd-placa`, `--dnd-placa-2`, `--dnd-guarnicao`, `--dnd-tinta`, `--dnd-suave`, `--dnd-luz`, `--dnd-perigo`. São apelidos dos tokens neutros, então não têm fundo próprio.
+
+**Uso de cor com sentido.** Destaque = ação principal, seleção e identidade do personagem. Verde = aliado/ok. Sangue = perigo, inimigo, erro. Não use cor só para enfeitar, e nunca como única pista (acompanhe de texto ou ícone).
+
+## Tipografia
+
+- Títulos (`h1`–`h3`, marca, números grandes): **Alegreya**, peso 600 e 700 (`--fonte-titulo`).
+- Texto e interface: **Alegreya Sans**, 400, 400 itálico e 700 (`--fonte-texto`).
+- Fontes locais via `@fontsource`, importadas em `src/app/main.tsx`; peso novo exige novo import.
+- Escala `--t-12/14/16/18/22/28/36` (rem). Corpo 16, entrelinha 1,5. `h1` 28, `h2` 22, `h3` 18, entrelinha 1,15.
+- `text-wrap: balance` nos títulos e `pretty` nos parágrafos.
+- Rótulo (`.rotulo`): 12px, 700, caixa alta, `letter-spacing: 0.08em`, cor `--tinta-suave`. Títulos de bloco da ficha: 11px, 800, 0,1em.
+- Números de jogo: `.numeros` (`tabular-nums`) para colunas e contadores não pularem.
+
+## Espaçamento, forma e tamanho
+
+- Escala de espaço `--e-4/8/12/16/24/32/48`. Entre itens relacionados 8–12; entre blocos 16–24; margem lateral da página `--margem` (16, e 32 a partir de 900px).
+- Raios: `--raio` 8px (botão, campo, cartão), `--raio-g` 12px (diálogo, painel), 999px só em pílulas, 3px em etiquetas. Evite arredondar tudo.
+- Alvo de toque mínimo `--toque` 44px (botões, campos, contadores).
+- Largura: `--largura` (`none`, a tela toda). A criação e as listas ganham colunas em tela larga (`auto-fill, minmax(...)`).
+- Pontos de quebra usados: 480, 600, 720, 900 e 1100px (`max-width: 599px` para celular). Celular primeiro; diálogos viram folha de baixo abaixo de 600px.
+- Camadas (`z-index`): topo 20, barra de dados 30, resultado de rolagem 31, pular-para-o-conteúdo 100; dentro de componentes use 1–3.
+- Forma de objeto (ficha de D&D): cantos cortados com `--corte` (10–14px) e guarnição interna na cor `--dnd-guarnicao`; selo de nível hexagonal. Só em telas de sistema, não em formulários gerais.
+
+## Componentes
+
+Todos já existem em `componentes.css`; reuse antes de criar.
+
+- **Botão** `.botao` + variações `--primario` (um por área), `--perigo`, `--fantasma`, `--icone`, `--bloco`. Altura mínima 44px, peso 600, hover só troca fundo e borda.
+- **Campo** `.campo` (rótulo + controle + `.campo__ajuda`), controles com fundo `--superficie-2` e borda `--linha-forte`. Grades: `.grade-campos`, `.grade-textos`.
+- **Segmentos** `.segmentos` para 2–5 opções exclusivas curtas; **Opção** `.opcao` para escolhas com título e detalhe; **Contador** `.contador` (− valor +).
+- **Bloco** `.bloco`: filete em cima, título e conteúdo; separa seções sem cartão.
+- **Etiqueta** `.etiqueta` (`--acento`, `--aliado`, `--inimigo`).
+- **Aviso** `.aviso` (perigo/erro) e **nota** `.nota` (informação): barra de 3px à esquerda.
+- **Diálogo** `.dialogo`: cabeça e rodapé fixos, só o corpo rola; `--larga` em tela larga.
+- **Vazio** `.vazio`: título + uma frase + a ação que resolve.
+- **Ícones**: SVG de traço em `src/app/componentes/Icone.tsx`, sem emoji.
+- **Foco**: `:focus-visible` com anel de 2px em `--foco`, nunca removido.
+
+## Tom dos textos
+
+- Português do Brasil, direto, na voz de quem joga: "Descanso longo", "Criar personagem", "Salvo.", "Não foi possível salvar."
+- Botão é verbo no infinitivo ou nome da ação; sem "Clique aqui".
+- Estado vazio explica o que acontece e como começar: "Nenhuma. Ao conjurar uma magia de concentração, ela aparece aqui."
+- Carregando: "Carregando…" (reticências reais). Erro diz o que falhou e o que fazer; nunca só "Erro".
+- Regras do jogo usam os termos do PHB em português. Sem frases de efeito de marketing, sem exclamações.
+
+## Movimento
+
+- Curto e funcional: `--mov-curto` 120ms (botão, amostra), `--mov-medio` 200ms (barras), curva `--mov-curva` (`ease`). Animações de entrada usam `@keyframes surgir`.
+- Só `transform` e `opacity` (e cor) animam; nada de `transition: all`.
+- Decoração de hover (como o livro que sobe 4px) fica dentro de `@media (prefers-reduced-motion: no-preference)`. Em `base.css`, movimento reduzido corta durações para 0,01ms.
+
+## Como mudar o padrão
+
+1. **Mudança global** (ex.: raio maior, outro tom de cinza, outra fonte): edite o token em `tokens.css`. Componentes e telas seguem sozinhos. Confira nos dois modos e em duas cores de destaque.
+2. **Componente novo**: em `componentes.css`, só com tokens. Atualize a seção "Componentes" acima.
+3. **Estilo de uma tela**: em `paginas.css`, na seção da tela, escopado pela classe do `<main class="pagina nome-da-tela">`.
+4. Rode `/verificar` e olhe celular e computador antes de publicar.
+5. Mudou token, escala ou componente: atualize este documento no mesmo commit.
+
+## Exceções por tela
+
+Uma tela pode fugir do padrão sem mexer no global. O padrão é: **sobrescreva tokens dentro do escopo da tela**; como os componentes leem os tokens, a tela inteira muda de forma coerente.
+
+```css
+/* src/app/estilos/excecoes.css */
+.pagina.combate {
+  --margem: var(--e-8); /* menos folga lateral, mais espaço para a mesa */
+}
+```
+
+Regras:
+
+1. Escopo pela classe da tela (a do `<main>`), nunca em `:root` (isso viraria mudança global).
+2. Token primeiro; regra de componente só se o token não bastar.
+3. Escreva em `excecoes.css` (carregado por último) ou na seção da tela em `paginas.css` para ajustes finos de layout.
+4. Registre aqui, com o motivo. Exceção sem registro é bug.
+5. Se três telas pedirem a mesma exceção, ela deve virar padrão (volte à seção anterior).
+
+### Registro de exceções
+
+| Tela (classe) | O que foge do padrão | Motivo | Onde |
+| --- | --- | --- | --- |
+| Criação de personagem (`:root.sem-barra-dados`) | Sem a barra de dados: `--barra-inferior: 0px` | Não há rolagem durante a criação | `tokens.css` |
+| Ficha de D&D (`.ficha--dnd`) | Blocos com cantos cortados e guarnição; selo hexagonal de nível; títulos de bloco 11px | Pele de objeto do sistema | `paginas.css` ("Ficha de D&D") |
+| Resumo do personagem (`.resumo`) | `--corte: 14px` e variáveis `--r-*` | Mesma pele, em outro contêiner | `paginas.css` |
+| Diálogo largo (`.dialogo--larga`) | Largura de 880px em tela larga | Ficha do monstro precisa de espaço | `componentes.css` |
+| Resultado de rolagem (`.resultado--topo`) | Posição no topo em vez de acima da barra | Telas sem barra de dados | `rolador.css` |
+
+(Acrescente linhas conforme surgirem. Hoje `excecoes.css` está vazio de regras.)
+
+## Para quem for criar ou mexer em tela
+
+A skill `site-sem-cara-de-ia` manda ler este documento primeiro: ele substitui a escolha de uma marca de referência. Perguntas de direção só valem para o que este padrão não cobre.
