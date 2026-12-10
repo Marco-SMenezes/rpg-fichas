@@ -6,6 +6,7 @@ import { LIBERAR_COPIA, LIBERAR_MAGIAS } from '../campanha'
 import type { Magia, Personagem } from '../tipos'
 import { calcularFicha, regrasAtivas } from './ficha'
 import {
+  comMagias,
   contagemDeMagias,
   daListaDoPersonagem,
   limitesDeMagia,
@@ -174,7 +175,7 @@ export function motivoParaMarcar(p: Personagem, id: string, ctx: ContextoDeMagia
   if (regra && foraDaRegra(p, m) && foraDaEscola(p) >= regra.livres) {
     return `Só ${regra.livres} ${regra.livres === 1 ? 'magia' : 'magias'} fora de ${nomesDasEscolas(p)} neste nível.`
   }
-  const com = { ...p, magias: [...p.magias, { id, preparada: false }] }
+  const com = comMagias(p, [...p.magias, { id, preparada: false }])
   const circulo = excessoDeCirculo(com).find((x) => x.circulo <= m.nivel)
   if (circulo) return `Já são ${circulo.maximo} magias de ${circulo.circulo}º círculo ou mais, o máximo pelo caminho dos níveis.`
   return motivoDeEscolaNaTroca(com, ctx)

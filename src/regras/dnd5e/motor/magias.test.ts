@@ -3,6 +3,8 @@ import { MAGIAS } from '../dados/magias'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
 import {
   alternarMagia,
+  comMagias,
+  conjuracaoDe,
   contagemDeMagias,
   faltaEscolherMagias,
   limitesDeMagia,
@@ -177,5 +179,44 @@ describe('escolha de magias na criação e ao subir de nível', () => {
     const com = alternarMagia(alternarMagia(p, truque.id), magia.id)
     expect(magiasValidas(com, com.magias)).toHaveLength(2)
     expect(faltaEscolherMagias(com).truques).toBe(l.truques! - 1)
+  })
+})
+
+describe('conjuração guardada (a lista de magias não recalcula a ficha a cada linha)', () => {
+  const base = (classeId: string): EscolhasDeCriacao => ({
+    nome: 'T',
+    conceito: '',
+    jogador: '',
+    racaId: 'humano',
+    subracaId: null,
+    classeId,
+    antecedenteId: 'soldado',
+    metodoAtributos: 'manual',
+    atributosBase: { for: 10, des: 12, con: 12, int: 15, sab: 14, car: 10 },
+    periciasEscolhidas: [],
+    especializacoes: [],
+    ferramentasEscolhidas: [],
+    idiomasEscolhidos: [],
+    equipamento: {},
+  })
+  it('é a mesma da ficha calculada e não muda com as magias escolhidas', () => {
+    const mago = criarPersonagem(base('mago'))
+    expect(conjuracaoDe(mago)).toEqual(calcularFicha(mago).conjuracao)
+    const com = alternarMagia(alternarMagia(mago, 'raio-de-fogo'), 'misseis-magicos')
+    expect(conjuracaoDe(com)).toEqual(conjuracaoDe(mago))
+    expect(limitesDeMagia(com)).toEqual(limitesDeMagia(mago))
+  })
+  it('a personagem com outras magias aproveita a conjuração já calculada', () => {
+    const mago = criarPersonagem(base('mago'))
+    const antes = conjuracaoDe(mago)
+    const com = comMagias(mago, [{ id: 'raio-de-fogo', preparada: true }])
+    expect(com.magias).toEqual([{ id: 'raio-de-fogo', preparada: true }])
+    expect(mago.magias).toEqual([])
+    expect(conjuracaoDe(com)).toBe(antes)
+  })
+  it('quem não conjura guarda nulo e continua sem conjuração', () => {
+    const guerreiro = criarPersonagem(base('guerreiro'))
+    expect(conjuracaoDe(guerreiro)).toBeNull()
+    expect(conjuracaoDe(guerreiro)).toBeNull()
   })
 })

@@ -1,7 +1,7 @@
 /** Escolha de magias: o que cada personagem pode pegar e quantas. */
 import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
 import type { Atributo, Magia, Personagem } from '../tipos'
-import { calcularFicha, regrasAtivas } from './ficha'
+import { calcularFicha, regrasAtivas, type FichaCalculada } from './ficha'
 import { talentosDe } from './talentos'
 import { circulosDeArcana, ehDaArcana, motivoParaDesmarcar, motivoParaMarcar, motivoParaPreparar, type ContextoDeMagias } from './travas'
 
@@ -13,9 +13,32 @@ export function listaDeMagias(p: Personagem): string | null {
   return null
 }
 
+/**
+ * A conjuração da ficha (espaços e limites) não depende das magias escolhidas, e a lista de magias pergunta por ela em toda
+ * linha: fica guardada por personagem para não recalcular a ficha inteira a cada vez. A personagem nunca é alterada no
+ * lugar (cada mudança cria outra), então a resposta guardada não envelhece.
+ */
+const conjuracoes = new WeakMap<Personagem, FichaCalculada['conjuracao']>()
+
+export function conjuracaoDe(p: Personagem): FichaCalculada['conjuracao'] {
+  const guardada = conjuracoes.get(p)
+  if (guardada !== undefined) return guardada
+  const c = calcularFicha(p).conjuracao
+  conjuracoes.set(p, c)
+  return c
+}
+
+/** A mesma personagem com outras magias, aproveitando a conjuração já calculada (ela não depende das magias). */
+export function comMagias(p: Personagem, magias: Personagem['magias']): Personagem {
+  const nova = { ...p, magias }
+  const guardada = conjuracoes.get(p)
+  if (guardada !== undefined) conjuracoes.set(nova, guardada)
+  return nova
+}
+
 /** Maior nível de magia que o personagem já conjura (0 se só truques). */
 export function nivelMaximoDeMagia(p: Personagem): number {
-  return calcularFicha(p).conjuracao?.espacos.length ?? 0
+  return conjuracaoDe(p)?.espacos.length ?? 0
 }
 
 /** Quantas magias de qualquer classe o personagem pode ter (Segredos Mágicos do bardo). */
@@ -68,7 +91,7 @@ export interface LimitesDeMagia {
 }
 
 export function limitesDeMagia(p: Personagem): LimitesDeMagia {
-  const c = calcularFicha(p).conjuracao
+  const c = conjuracaoDe(p)
   const truques = c?.truques ?? null
   return { truques: truques === null ? null : truques + truquesExtras(p), conhecidas: c?.conhecidas ?? null, preparadas: c?.preparadas ?? null }
 }

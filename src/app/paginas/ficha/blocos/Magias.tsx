@@ -48,6 +48,17 @@ const semAcento = (t: string) =>
 
 const NOME_NIVEL = (n: number) => (n === 0 ? 'Truques' : `${n}º nível`)
 
+/** Nível do personagem em que a magia entrou na ficha. Fichas de antes das travas de regra não guardam: aí não aparece nada. */
+function AprendidaNo({ p, id }: { p: Personagem; id: string }) {
+  const n = p.magias.find((x) => x.id === id)?.aprendidaNo
+  if (!n) return null
+  return (
+    <span className="etiqueta numeros" title="Nível do personagem quando a magia entrou na ficha">
+      aprendida no nível {n}
+    </span>
+  )
+}
+
 export function Etiquetas({ m }: { m: Magia }) {
   return (
     <span className="magia__etiquetas">
@@ -332,7 +343,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
                     aria-expanded={aberta === m.id}
                     onClick={() => setAberta(aberta === m.id ? null : m.id)}
                   >
-                    {m.nome} <Etiquetas m={m} />
+                    {m.nome} <Etiquetas m={m} /> <AprendidaNo p={p} id={m.id} />
                   </button>
                   {m.nivel > 0 && (
                     <button
@@ -514,6 +525,8 @@ export function SeletorDeMagias({
                   {!daListaDoPersonagem(p, m) && <span className="etiqueta etiqueta--acento">Segredo</span>}
                   {exigida && <span className="etiqueta">Exigida por {exigida}</span>}
                   {marcada && motivo && !exigida && <span className="etiqueta">Fixa</span>}
+                  {/* Na criação todas entram no mesmo nível: só ajuda na ficha e ao subir de nível, onde se decide o que trocar. */}
+                  {marcada && contexto.tipo !== 'criacao' && <AprendidaNo p={p} id={m.id} />}
                 </button>
               </div>
               {aberta === m.id && <DetalheMagia m={m} />}
