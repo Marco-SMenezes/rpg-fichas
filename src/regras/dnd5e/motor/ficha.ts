@@ -212,9 +212,24 @@ export function estilosDeLuta(p: Personagem): EstiloDeLuta[] {
     .map(([, v]) => v as EstiloDeLuta)
 }
 
-/** Atributos finais: base + raça/sub-raça + incrementos (máximo 20 pelos incrementos). */
+/**
+ * Aumentos do antecedente de 2024: +2 e +1 em dois atributos da lista dele, ou +1 em três. Escolha que não confere
+ * (atributo fora da lista, soma errada) não vale; antecedente de 2014 não tem atributos e nunca soma.
+ */
+export function aumentoDoAntecedente(p: Personagem): Partial<ValoresAtributos> {
+  const lista = obterAntecedente(p.antecedenteId).atributos
+  const escolha = p.aumentosDoAntecedente
+  if (!lista || !escolha) return {}
+  const itens = Object.entries(escolha).filter(([, v]) => (v ?? 0) !== 0) as [Atributo, number][]
+  if (itens.some(([a]) => !lista.includes(a))) return {}
+  const valores = itens.map(([, v]) => v).sort()
+  const confere = (valores.length === 2 && valores[0] === 1 && valores[1] === 2) || (valores.length === 3 && valores.every((v) => v === 1))
+  return confere ? Object.fromEntries(itens) : {}
+}
+
+/** Atributos finais: base + raça/sub-raça + antecedente + incrementos (máximo 20 pelos incrementos). */
 export function calcularAtributos(p: Personagem): Record<Atributo, ValorAtributo> {
-  const racial = mecanicasRaciais(p).aumentos
+  const racial = somarAumentos(mecanicasRaciais(p).aumentos, aumentoDoAntecedente(p))
   const aumentoDeClasse = obterClasse(p.classeId).aumentosDeClasse?.(p.nivel) ?? null
   const incrementos = somarAumentos(
     ...p.incrementos.filter((i) => i.nivel <= p.nivel).map((i) => (i.talento ? aumentosDoTalento(i.talento) : i.aumentos)),

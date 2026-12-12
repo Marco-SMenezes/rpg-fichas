@@ -4,7 +4,7 @@
  * As telas escondem o que é de livro desligado (`filtrarPorLivros`).
  * Só entra dado simples (texto e números); regras que exigem cálculo próprio ficam como texto até terem código.
  */
-import { CLASSES } from './dados'
+import { ANTECEDENTES, CLASSES, RACAS } from './dados'
 import { NOME_ATRIBUTO } from './dados/atributos'
 import { escolhasEmSerie } from './dados/escolhas'
 import { FERRAMENTAS_DE_ARTESAO, INSTRUMENTOS, KITS_DE_JOGO } from './dados/ferramentas'
@@ -15,6 +15,7 @@ import { MAGIAS, MAGIA_POR_ID } from './dados/magias'
 import { TALENTOS, TALENTO_POR_ID } from './dados/talentos'
 import type { LivroId } from './livros'
 import type {
+  Antecedente,
   Atributo,
   CategoriaArma,
   CategoriaArmadura,
@@ -26,6 +27,7 @@ import type {
   Magia,
   MagiaDoTalento,
   OpcaoDeEscolha,
+  Raca,
   Recurso,
   Subclasse,
   Talento,
@@ -170,6 +172,9 @@ export interface DadosDoLivro {
   subclasses?: SubclasseDeLivro[]
   magias?: Magia[]
   talentos?: TalentoDeLivro[]
+  /** Espécies e antecedentes (livros de 2024): entram nas listas de raça e de antecedente com a fonte do livro. */
+  especies?: Raca[]
+  antecedentes?: Antecedente[]
   /** Classes que passam a ter uma magia que já existe (ex.: Tasha acrescenta o artífice). */
   listasExtras?: Record<string, string[]>
   opcoesExtras?: OpcoesExtrasDeLivro[]
@@ -182,6 +187,8 @@ export interface RelatorioDoRegistro {
   subclasses: number
   magias: number
   talentos: number
+  especies: number
+  antecedentes: number
   /** Itens recusados, com o motivo. */
   ignorados: string[]
 }
@@ -195,6 +202,8 @@ export const livrosCarregados = (): LivroId[] => [...carregados]
 
 /** Tira do site tudo o que veio deste livro. */
 export function descarregarLivro(livro: LivroId): void {
+  for (let i = RACAS.length - 1; i >= 0; i--) if (RACAS[i]!.fonte === livro) RACAS.splice(i, 1)
+  for (let i = ANTECEDENTES.length - 1; i >= 0; i--) if (ANTECEDENTES[i]!.fonte === livro) ANTECEDENTES.splice(i, 1)
   for (let i = CLASSES.length - 1; i >= 0; i--) if (CLASSES[i]!.fonte === livro) CLASSES.splice(i, 1)
   for (const c of CLASSES) {
     for (let i = c.subclasses.length - 1; i >= 0; i--) if (c.subclasses[i]!.fonte === livro) c.subclasses.splice(i, 1)
@@ -226,13 +235,30 @@ export function descarregarLivro(livro: LivroId): void {
   carregados.delete(livro)
 }
 
+const texto = (v: unknown) => typeof v === 'string' && v.length > 0
+const especieValida = (e: Raca) =>
+  texto(e?.id) &&
+  texto(e.nome) &&
+  Array.isArray(e.tracos) &&
+  Array.isArray(e.subracas) &&
+  Array.isArray(e.idiomas) &&
+  !!e.aumentos &&
+  typeof e.deslocamento === 'number'
+const antecedenteValido = (a: Antecedente) =>
+  texto(a?.id) &&
+  texto(a.nome) &&
+  Array.isArray(a.pericias) &&
+  Array.isArray(a.equipamento) &&
+  texto(a.caracteristica?.nome) &&
+  (a.atributos === undefined || (Array.isArray(a.atributos) && a.atributos.length === 3))
+
 const subclasseValida = (s: SubclasseDeLivro) =>
   typeof s.id === 'string' && !!s.id && typeof s.nome === 'string' && !!s.nome && Array.isArray(s.habilidades) && s.habilidades.length > 0
 
 /** Registra (ou troca) o conteúdo do livro. Item inválido é recusado e listado no relatório; o resto entra. */
 export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDoRegistro {
   descarregarLivro(livro)
-  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, ignorados: [] }
+  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, especies: 0, antecedentes: 0, ignorados: [] }
 
   for (const c of dados.classes ?? []) {
     if (!classeValida(c)) {
@@ -245,6 +271,32 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     }
     CLASSES.push(montarClasse(c, livro))
     relatorio.classes++
+  }
+
+  for (const e of dados.especies ?? []) {
+    if (!especieValida(e)) {
+      relatorio.ignorados.push(`${e?.id ?? '?'}: espécie com dados incompletos`)
+      continue
+    }
+    if (RACAS.some((x) => x.id === e.id)) {
+      relatorio.ignorados.push(`${e.id}: id de espécie já existe`)
+      continue
+    }
+    RACAS.push({ ...e, fonte: livro, subracas: e.subracas.map((s) => ({ ...s, fonte: livro })) })
+    relatorio.especies++
+  }
+
+  for (const a of dados.antecedentes ?? []) {
+    if (!antecedenteValido(a)) {
+      relatorio.ignorados.push(`${a?.id ?? '?'}: antecedente com dados incompletos`)
+      continue
+    }
+    if (ANTECEDENTES.some((x) => x.id === a.id)) {
+      relatorio.ignorados.push(`${a.id}: id de antecedente já existe`)
+      continue
+    }
+    ANTECEDENTES.push({ ...a, fonte: livro })
+    relatorio.antecedentes++
   }
 
   for (const m of dados.magias ?? []) {

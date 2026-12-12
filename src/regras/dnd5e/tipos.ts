@@ -387,6 +387,10 @@ export interface Antecedente {
   equipamentoLivre?: { nome: string; quantidade: number; peso: number }[]
   moedasPo: number
   caracteristica: Habilidade
+  /** Livros de 2024: os três atributos do antecedente (+2/+1 ou +1/+1/+1). Ausente = antecedente de 2014, sem aumento. */
+  atributos?: Atributo[]
+  /** Livros de 2024: id do talento de Origem que o antecedente dá. */
+  talento?: string
 }
 
 /* ---------- Personagem salvo (só escolhas e estado, nada calculado) ---------- */
@@ -572,6 +576,8 @@ export interface Personagem {
   incrementos: Incremento[]
   /** Escolhas da raça: atributos (+1 cada), perícias, ferramenta e ancestral. */
   escolhasRaciais: EscolhasRaciais
+  /** Aumentos do antecedente de 2024 (+2/+1 ou +1/+1/+1 entre os atributos dele). Só vale se a soma e a lista conferem. */
+  aumentosDoAntecedente?: Partial<ValoresAtributos>
   /**
    * Magias do personagem: conhecidas ou no grimório, com a marcação de preparada.
    * `copiada`: entrou no grimório por cópia. `aprendidaNo`: nível do personagem quando a magia entrou.
