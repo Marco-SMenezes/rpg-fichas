@@ -439,7 +439,7 @@ export interface EfeitosDeTalento {
   resistenciasDano?: string[]
   especializacoes?: PericiaId[]
   ferramentas?: string[]
-  /** CA sem armadura (Couro Dracônico: 13 + Des). */
+  /** CA sem armadura dada pelo talento (ex.: base 13 + Des). */
   defesaSemArmadura?: { base?: number; atributo?: Atributo; permiteEscudo: boolean }
   /** Valores calculados para mostrar na ficha (CD, dano…). */
   extras?: { nome: string; valor: string }[]
