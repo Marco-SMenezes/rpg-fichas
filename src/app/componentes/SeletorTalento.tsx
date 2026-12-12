@@ -1,7 +1,7 @@
 import { TALENTOS, TALENTO_POR_ID } from '../../regras/dnd5e/dados/talentos'
 import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../regras/dnd5e/livros'
 import { semIdiomasConhecidos } from '../../regras/dnd5e/motor/idiomas'
-import type { Talento, TalentoEscolhido } from '../../regras/dnd5e/tipos'
+import type { CategoriaDeTalento, Talento, TalentoEscolhido } from '../../regras/dnd5e/tipos'
 import { useLivrosAtivos } from '../livros'
 import { EscolhaEmPainel } from './EscolhaEmPainel'
 
@@ -15,13 +15,15 @@ interface Props {
   idiomasConhecidos?: readonly string[]
   /** Livros ligados (os da campanha, quando houver). Sem isto, valem os ligados neste aparelho. */
   ativos?: LivroId[]
+  /** Regras de 2024: mostra só os talentos desta categoria (o já escolhido continua à vista). */
+  categoria?: CategoriaDeTalento
 }
 
 /**
  * Escolha de um talento e das opções dele. A lista mostra o que cada talento faz antes da escolha,
  * para quem está começando não escolher no escuro.
  */
-export function SeletorTalento({ valor, aoMudar, bloqueio = () => null, rotulo = 'Talento', idiomasConhecidos = [], ativos }: Props) {
+export function SeletorTalento({ valor, aoMudar, bloqueio = () => null, rotulo = 'Talento', idiomasConhecidos = [], ativos, categoria }: Props) {
   const doAparelho = useLivrosAtivos()
   const livros = ativos ?? doAparelho
   const t = valor?.id ? TALENTO_POR_ID[valor.id] : undefined
@@ -35,7 +37,11 @@ export function SeletorTalento({ valor, aoMudar, bloqueio = () => null, rotulo =
     aoMudar({ id: valor!.id, escolhas: novas })
   }
 
-  const opcoes = filtrarPorLivros(TALENTOS, livros, (x) => x.id === valor?.id).map((x) => ({
+  const opcoes = filtrarPorLivros(
+    categoria ? TALENTOS.filter((x) => x.categoria === categoria || x.id === valor?.id) : TALENTOS,
+    livros,
+    (x) => x.id === valor?.id,
+  ).map((x) => ({
     id: x.id,
     nome: x.nome,
     antes: x.requisito ? `Pré-requisito: ${x.requisito.texto}` : undefined,

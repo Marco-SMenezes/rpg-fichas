@@ -463,6 +463,7 @@ export function requisitoDoTalento(p: Personagem, t: Talento): string | null {
   if (!r) return null
   const raca = faltaRacaDoTalento(t, p.racaId, p.subracaId)
   if (raca) return raca
+  if (r.nivel && p.nivel < r.nivel) return `Requer ${r.texto.toLowerCase()}.`
   if (r.atributos && r.minimo) {
     const at = calcularAtributos(p)
     if (!r.atributos.some((a) => at[a].valor >= r.minimo!)) return `Requer ${r.texto}.`

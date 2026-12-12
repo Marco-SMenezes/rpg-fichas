@@ -465,6 +465,8 @@ export interface EscolhaDeTalento {
   idioma?: boolean
 }
 
+export type CategoriaDeTalento = 'origem' | 'geral' | 'estilo-de-luta' | 'epica'
+
 export interface Talento {
   /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
   fonte?: LivroId
@@ -472,8 +474,12 @@ export interface Talento {
   nome: string
   pagina: Pagina
   resumo: string
+  /** Regras de 2024. Ausente nos talentos de 2014. */
+  categoria?: CategoriaDeTalento
   requisito?: {
     texto: string
+    /** Nível mínimo do personagem. */
+    nivel?: number
     /** Basta um destes atributos com o mínimo. */
     atributos?: Atributo[]
     minimo?: number

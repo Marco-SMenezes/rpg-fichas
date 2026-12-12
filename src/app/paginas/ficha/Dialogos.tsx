@@ -320,6 +320,7 @@ export function DialogoNivel({
             bloqueio={(t) => requisitoDoTalento(p, t)}
             idiomasConhecidos={f.proficiencias.idiomas}
             ativos={ativos}
+            categoria={p.edicao === '2024' ? 'geral' : undefined}
           />
         </>
       )}
