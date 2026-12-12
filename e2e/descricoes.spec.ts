@@ -25,7 +25,7 @@ test('a lista de talentos do humano variante mostra o que cada talento faz antes
   await expect(lista.getByRole('radio', { name: /^Poliglota/ })).toHaveCount(0)
 
   // Escolhido, o talento aparece com a descrição e pode ser trocado.
-  await lista.getByRole('radio', { name: /^Alerta/ }).check()
+  await lista.getByRole('radio', { name: /^Alerta/ }).click()
   await expect(grupo.getByRole('radiogroup')).toHaveCount(0)
   await expect(grupo.getByText(/\+5 na iniciativa/)).toBeVisible()
   await grupo.getByRole('button', { name: 'Trocar talento' }).click()
