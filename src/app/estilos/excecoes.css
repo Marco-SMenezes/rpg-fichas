@@ -1,0 +1,15 @@
+/*
+ * Exceções por tela. Carregado por último, então ganha de tokens.css, componentes.css e paginas.css
+ * com a mesma especificidade. Regras de uso em docs/padrao-visual.md (seção "Exceções por tela").
+ *
+ * Como fazer uma exceção sem quebrar o padrão:
+ *   1. Escope pela classe da tela (a do <main>, como `.pagina.combate`), nunca em :root.
+ *   2. Troque primeiro os tokens (`--raio`, `--margem`, `--e-16`, `--acento`…): os componentes seguem sozinhos.
+ *   3. Só escreva regra de componente (`.botao`, `.bloco`…) se o token não bastar.
+ *   4. Registre a linha na tabela de exceções do documento, com o motivo.
+ *
+ * Exemplo (desligado):
+ *   .pagina.combate {
+ *     --margem: var(--e-8);   // combate usa a tela toda, com menos folga lateral
+ *   }
+ */

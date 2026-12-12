@@ -19,7 +19,8 @@ O estado do trabalho (status, pendências, decisões) fica no segundo cérebro, 
 - Publique direto em `main` e também na branch `ccr-2018480f-o7pb8z` (e na branch da sessão). Commits pequenos, em português, terminando com as linhas de atribuição que o lembrete da sessão pedir (`Co-Authored-By` e `Claude-Session`).
 - Nunca peça nem commite a chave `service_role` ou secret do Supabase. Só vale a URL do projeto e a chave publicável (`sb_publishable_…`). O hook `guarda-vazamento` barra o commit se achar uma chave, um e-mail em `supabase/`, um PDF ou um `.env`.
 - O repositório é público: só conteúdo SRD (nada do Livro dos Monstros), sem PDFs, sem e-mail do dono em migração ou código. Não use o e-mail do usuário em pedidos a serviços externos.
-- Antes de criar algo novo, use a skill `superpowers:brainstorming`. Para o visual, a skill `site-sem-cara-de-ia` (com `web-interface-guidelines` e `awesome-design-md`).
+- Antes de criar algo novo, use a skill `superpowers:brainstorming`. Para o visual, a skill `site-sem-cara-de-ia` (com `web-interface-guidelines`).
+- O visual segue `docs/padrao-visual.md` (tokens em `src/app/estilos/tokens.css`). Mudança global: edite o token e o documento. Exceção numa tela: sobrescreva tokens em `src/app/estilos/excecoes.css`, escopado pela classe da tela, e registre no documento. Não mude o visual sem o Marco pedir.
 
 ## Comandos
 
