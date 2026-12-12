@@ -162,7 +162,7 @@ describe('classe, opções e regras opcionais vindas de livro', () => {
     series: [{ prefixo: 'truque-teste', rotulo: 'Opção', pagina: 9, niveis: [2, 2, 6], opcoes: [{ id: 'x', nome: 'X', resumo: 'x' }] }],
     recursos: [
       { id: 'lampejo', nome: 'Lampejo', recarga: 'longo' as const, detalhe: 'x', pagina: 9, apartirDe: 7, atributo: 'int' as const },
-      { id: 'itens', nome: 'Itens', recarga: 'longo' as const, detalhe: 'x', pagina: 9, porNivel: [0, 2, 2, 2, 2, 3] },
+      { id: 'itens', nome: 'Itens', recarga: 'longo' as const, detalhe: 'x', pagina: 9, porNivel: [0, 2, 2, 2, 2, 3, 3] },
     ],
     extras: [{ nome: 'Itens com infusão', porNivel: ['', '2', '2'] }],
   }
