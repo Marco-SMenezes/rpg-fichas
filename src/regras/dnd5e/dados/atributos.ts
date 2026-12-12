@@ -39,6 +39,31 @@ export const NOME_PERICIA: Record<PericiaId, string> = Object.fromEntries(
   PERICIAS.map((p) => [p.id, p.nome]),
 ) as Record<PericiaId, string>
 
+/**
+ * Para que serve cada perícia, em palavras próprias (para quem está começando escolher sabendo).
+ * Os textos evitam citar o nome de outra perícia, para não confundir a busca por nome nas telas.
+ */
+export const DESCRICAO_PERICIA: Record<PericiaId, string> = {
+  acrobacia: 'Equilíbrio, cambalhotas e escapar de agarrões com agilidade; não cair em gelo ou corda bamba.',
+  adestrarAnimais: 'Acalmar, guiar e montar animais, e perceber o que um bicho vai fazer.',
+  arcanismo: 'Conhecer magia, itens mágicos, símbolos arcanos e criaturas de outros planos.',
+  atletismo: 'Escalar, nadar, saltar longe e agarrar ou empurrar alguém na força.',
+  atuacao: 'Encantar uma plateia com música, dança, teatro ou histórias.',
+  enganacao: 'Mentir de forma convincente, blefar e esconder suas reais intenções.',
+  furtividade: 'Andar sem ser visto nem ouvido e se esconder dos inimigos.',
+  historia: 'Lembrar fatos de reinos, guerras, lendas, pessoas famosas e povos antigos.',
+  intimidacao: 'Assustar ou pressionar alguém com ameaças, presença ou violência.',
+  intuicao: 'Saber se alguém está mentindo e adivinhar o que a pessoa sente ou pretende.',
+  investigacao: 'Procurar pistas, deduzir o que aconteceu e achar passagens e mecanismos escondidos.',
+  medicina: 'Estabilizar um aliado caído, tratar ferimentos e reconhecer doenças.',
+  natureza: 'Conhecer plantas, animais, clima e terrenos.',
+  percepcao: 'Notar o que está ao redor: ouvir passos, ver emboscadas e coisas fora do lugar.',
+  persuasao: 'Convencer com conversa honesta, negociar e fazer amizades.',
+  prestidigitacao: 'Mãos rápidas: bater carteiras, esconder objetos e fazer truques com as mãos.',
+  religiao: 'Conhecer deuses, cultos, rituais, símbolos sagrados e mortos-vivos.',
+  sobrevivencia: 'Seguir rastros, caçar, achar o caminho e evitar perigos da natureza.',
+}
+
 /** Compra de pontos: custo de cada valor (LdJ p. 13). */
 export const CUSTO_COMPRA_PONTOS: Record<number, number> = {
   8: 0,

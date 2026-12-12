@@ -14,7 +14,7 @@ async function criarGuerreiro(page: Page) {
   await page.getByRole('radio', { name: /^Defesa/ }).check()
   await proximo()
   await page.getByRole('radio', { name: /^Soldado/ }).check()
-  await page.getByLabel('Um tipo de kit de jogo').selectOption({ label: 'Conjunto de dados' })
+  await page.getByRole('group', { name: 'Um tipo de kit de jogo' }).getByRole('radio', { name: /^Conjunto de dados/ }).check()
   await page.getByLabel('Idioma 1').selectOption({ label: 'Anão' })
   await proximo()
   await proximo()

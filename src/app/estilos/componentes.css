@@ -524,6 +524,20 @@
   display: grid;
   gap: var(--e-12);
 }
+.talento__escolhido {
+  display: grid;
+  gap: var(--e-4);
+}
+.talento__escolhido p {
+  margin: 0;
+}
+/* Lista de talentos com o que cada um faz: rola dentro da caixa para não empurrar o resto da tela. */
+.talento__lista {
+  max-height: min(60vh, 28rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: var(--e-4);
+}
 
 /* ---------- Foto do personagem ---------- */
 .retrato {
@@ -683,4 +697,41 @@ html:has(dialog[open]) {
 .recorte__zoom input {
   inline-size: 100%;
   accent-color: var(--acento);
+}
+
+/* Lista curta com nome e explicação (ferramentas do antecedente) */
+.lista-simples {
+  display: grid;
+  gap: var(--e-4);
+  margin: 0;
+  padding-left: var(--e-16);
+}
+.definicoes__item {
+  display: block;
+}
+
+/* Descrições das opções de uma lista longa (aberta sob o seletor) */
+.campo-e-descricoes {
+  display: grid;
+  gap: var(--e-8);
+}
+.descricoes summary {
+  cursor: pointer;
+  font-size: var(--t-14);
+  color: var(--acento);
+}
+.descricoes dl {
+  display: grid;
+  gap: var(--e-8);
+  margin: var(--e-8) 0 0;
+  max-height: min(50vh, 24rem);
+  overflow-y: auto;
+}
+.descricoes dt {
+  font-weight: 700;
+}
+.descricoes dd {
+  margin: 0;
+  font-size: var(--t-14);
+  color: var(--tinta-2);
 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { ATRIBUTOS, NOME_ATRIBUTO, NOME_PERICIA, PONTOS_DISPONIVEIS } from '../../../regras/dnd5e/dados/atributos'
+import { ATRIBUTOS, DESCRICAO_PERICIA, NOME_ATRIBUTO, NOME_PERICIA, PONTOS_DISPONIVEIS } from '../../../regras/dnd5e/dados/atributos'
+import { descricaoDaFerramenta } from '../../../regras/dnd5e/dados/ferramentas'
 import { ANTECEDENTES, CLASSES, RACAS, obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { buscarItem, PACOTES } from '../../../regras/dnd5e/dados/equipamento'
 import { IDIOMAS } from '../../../regras/dnd5e/dados/racas'
@@ -229,6 +230,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
                   desativado={!esc.pericias.includes(p) && esc.pericias.length >= qtdPericias}
                   aoMudar={() => mudarEscolhas({ pericias: alternar(esc.pericias, p, qtdPericias) })}
                   titulo={NOME_PERICIA[p]}
+                  detalhe={DESCRICAO_PERICIA[p]}
                 />
               ))}
           </div>
@@ -246,15 +248,21 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
       )}
 
       {escolhaFerramenta && (
-        <label className="campo">
-          <span className="rotulo">{escolhaFerramenta.rotulo}</span>
-          <select value={esc.ferramenta} onChange={(e) => mudarEscolhas({ ferramenta: e.target.value })}>
-            <option value="">Escolha…</option>
+        <fieldset className="grupo">
+          <legend className="rotulo">{escolhaFerramenta.rotulo}</legend>
+          <div className="lista-opcoes">
             {escolhaFerramenta.opcoes.map((o) => (
-              <option key={o}>{o}</option>
+              <Opcao
+                key={o}
+                nome="ferramenta-racial"
+                marcado={esc.ferramenta === o}
+                aoMudar={() => mudarEscolhas({ ferramenta: o })}
+                titulo={o}
+                detalhe={descricaoDaFerramenta(o)}
+              />
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
       )}
 
       <section className="bloco">
@@ -330,7 +338,17 @@ export function PassoClasse({ r, mudar }: PropsPasso) {
             ].join(', ')}
           </dd>
           <dt>Ferramentas</dt>
-          <dd>{classe.ferramentas.join(', ') || (classe.escolhas?.some((e) => e.id === 'ferramenta') ? 'uma à escolha' : 'nenhuma')}</dd>
+          <dd>
+            {classe.ferramentas.length
+              ? classe.ferramentas.map((nome) => (
+                  <span key={nome} className="definicoes__item">
+                    {nome} <span className="suave">({descricaoDaFerramenta(nome)})</span>
+                  </span>
+                ))
+              : classe.escolhas?.some((e) => e.id === 'ferramenta')
+                ? 'uma à escolha'
+                : 'nenhuma'}
+          </dd>
           <dt>Perícias</dt>
           <dd>
             {classe.pericias.quantidade} entre {classe.pericias.opcoes.map((p) => NOME_PERICIA[p]).join(', ')}
@@ -413,18 +431,33 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
         <p>
           {antecedente.caracteristica.resumo} <span className="suave">({pag(antecedente.caracteristica.pagina)})</span>
         </p>
+        {antecedente.ferramentas.length > 0 && (
+          <ul className="lista-simples">
+            {antecedente.ferramentas.map((nome) => (
+              <li key={nome}>
+                <strong>{nome}:</strong> <span className="suave">{descricaoDaFerramenta(nome)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <p className="suave">Ferramentas: {[...antecedente.ferramentas, escolha?.rotulo].filter(Boolean).join(', ')}.</p>
       </section>
       {escolha && (
-        <label className="campo">
-          <span className="rotulo">{escolha.rotulo}</span>
-          <select value={ferramentas[0] ?? ''} onChange={(e) => definirFerramenta(0, e.target.value)}>
-            <option value="">Escolha…</option>
+        <fieldset className="grupo">
+          <legend className="rotulo">{escolha.rotulo}</legend>
+          <div className="lista-opcoes">
             {escolha.opcoes.map((o) => (
-              <option key={o}>{o}</option>
+              <Opcao
+                key={o}
+                nome="ferramenta-antecedente"
+                marcado={ferramentas[0] === o}
+                aoMudar={() => definirFerramenta(0, o)}
+                titulo={o}
+                detalhe={descricaoDaFerramenta(o)}
+              />
             ))}
-          </select>
-        </label>
+          </div>
+        </fieldset>
       )}
       {repetidas.map((f, i) => {
         const indice = (escolha ? 1 : 0) + i
@@ -637,6 +670,7 @@ export function PassoPericias({ r, mudar }: PropsPasso) {
                 escolherPericias(alternar(daClasse, p, classe.pericias.quantidade), livres)
               }}
               titulo={NOME_PERICIA[p]}
+              detalhe={DESCRICAO_PERICIA[p]}
             />
           ))}
         </div>
@@ -659,6 +693,7 @@ export function PassoPericias({ r, mudar }: PropsPasso) {
                   desativado={!livres.includes(p) && livres.length >= extras}
                   aoMudar={() => escolherPericias(daClasse, alternar(livres, p, extras))}
                   titulo={NOME_PERICIA[p]}
+                  detalhe={DESCRICAO_PERICIA[p]}
                 />
               ))}
           </div>

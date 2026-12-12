@@ -25,19 +25,34 @@ export function SeletorEscolha({ escolha, valor, aoMudar, bloqueadas = [], escol
   const selecionada = opcoes.find((o) => o.id === valor)
   if (opcoes.length > 8) {
     return (
-      <label className="campo">
-        <span className="rotulo">{titulo}</span>
-        <select value={valor ?? ''} onChange={(e) => aoMudar(e.target.value)}>
-          <option value="">Escolha…</option>
-          {opcoes.map((o) => (
-            <option key={o.id} value={o.id} disabled={indisponivel(o)}>
-              {o.nome}
-              {motivo(o) ? ` (${motivo(o)})` : ''}
-            </option>
-          ))}
-        </select>
-        {selecionada && <span className="campo__ajuda">{selecionada.resumo}</span>}
-      </label>
+      <div className="campo-e-descricoes">
+        <label className="campo">
+          <span className="rotulo">{titulo}</span>
+          <select value={valor ?? ''} onChange={(e) => aoMudar(e.target.value)}>
+            <option value="">Escolha…</option>
+            {opcoes.map((o) => (
+              <option key={o.id} value={o.id} disabled={indisponivel(o)}>
+                {o.nome}
+                {motivo(o) ? ` (${motivo(o)})` : ''}
+              </option>
+            ))}
+          </select>
+          {selecionada && <span className="campo__ajuda">{selecionada.resumo}</span>}
+        </label>
+        {opcoes.some((o) => o.resumo) && (
+          <details className="descricoes">
+            <summary>Ver o que cada opção faz</summary>
+            <dl>
+              {opcoes.map((o) => (
+                <div key={o.id}>
+                  <dt>{o.nome}</dt>
+                  <dd>{o.resumo}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
+      </div>
     )
   }
   return (

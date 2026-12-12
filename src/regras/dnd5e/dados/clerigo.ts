@@ -1,5 +1,5 @@
 import type { Classe, PericiaId, Subclasse } from '../tipos'
-import { NOME_PERICIA } from './atributos'
+import { DESCRICAO_PERICIA, NOME_PERICIA } from './atributos'
 import { escolhasEmSerie, valoresDaSerie } from './escolhas'
 import { MAGIAS } from './magias'
 import { IDIOMAS } from './racas'
@@ -207,7 +207,7 @@ export const CLERIGO: Classe = {
           nivel: 1,
           rotulo: 'Acólito da Natureza: perícia',
           pagina: 69,
-          opcoes: (['adestrarAnimais', 'natureza', 'sobrevivencia'] as const).map((id) => ({ id, nome: NOME_PERICIA[id], resumo: 'Proficiência.' })),
+          opcoes: (['adestrarAnimais', 'natureza', 'sobrevivencia'] as const).map((id) => ({ id, nome: NOME_PERICIA[id], resumo: DESCRICAO_PERICIA[id] })),
         },
         {
           id: 'acolitoTruque',

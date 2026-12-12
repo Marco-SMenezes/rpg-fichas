@@ -318,6 +318,7 @@ export function DialogoNivel({
             aoMudar={setTalento}
             bloqueio={(t) => requisitoDoTalento(p, t)}
             idiomasConhecidos={f.proficiencias.idiomas}
+            ativos={ativos}
           />
         </>
       )}

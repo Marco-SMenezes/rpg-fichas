@@ -1,6 +1,6 @@
 import { escolhasEmSerie, escolhidosDaSerie } from './escolhas'
 import type { EscolhaDeClasse, Classe } from '../tipos'
-import { FERRAMENTAS_DE_ARTESAO, INSTRUMENTOS } from './ferramentas'
+import { FERRAMENTAS_DE_ARTESAO, INSTRUMENTOS, descricaoDaFerramenta } from './ferramentas'
 
 /** Dado de artes marciais (LdJ p. 103). */
 export function dadoArtesMarciais(nivel: number): string {
@@ -75,7 +75,7 @@ export const MONGE: Classe = {
       nivel: 1,
       rotulo: 'Ferramenta de artesão ou instrumento musical',
       pagina: 103,
-      opcoes: [...FERRAMENTAS_DE_ARTESAO, ...INSTRUMENTOS].map((x) => ({ id: x.nome, nome: x.nome, resumo: 'Proficiência.' })),
+      opcoes: [...FERRAMENTAS_DE_ARTESAO, ...INSTRUMENTOS].map((x) => ({ id: x.nome, nome: x.nome, resumo: descricaoDaFerramenta(x.nome) })),
     },
   ],
   habilidades: [

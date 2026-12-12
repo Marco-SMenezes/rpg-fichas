@@ -1,7 +1,7 @@
 import type { Classe, EscolhaDeClasse, PericiaId } from '../tipos'
 import { escolhasEmSerie, valoresDaSerie } from './escolhas'
-import { INSTRUMENTOS } from './ferramentas'
-import { PERICIAS } from './atributos'
+import { INSTRUMENTOS, descricaoDaFerramenta } from './ferramentas'
+import { DESCRICAO_PERICIA, PERICIAS } from './atributos'
 
 export function dadoDeInspiracao(nivel: number): string {
   return nivel >= 15 ? 'd12' : nivel >= 10 ? 'd10' : nivel >= 5 ? 'd8' : 'd6'
@@ -17,7 +17,7 @@ const instrumento = (n: number): EscolhaDeClasse => ({
   nivel: 1,
   rotulo: `Instrumento musical ${n} de 3`,
   pagina: 52,
-  opcoes: INSTRUMENTOS.map((x) => ({ id: x.nome, nome: x.nome, resumo: 'Proficiência.' })),
+  opcoes: INSTRUMENTOS.map((x) => ({ id: x.nome, nome: x.nome, resumo: descricaoDaFerramenta(x.nome) })),
 })
 
 /** Bardo (LdJ p. 51–55). Resumos em palavras próprias. */
@@ -108,7 +108,7 @@ export const BARDO: Classe = {
         'Proficiência Adicional (perícia)',
         54,
         [3, 3, 3],
-        PERICIAS.map((x) => ({ id: x.id, nome: x.nome, resumo: 'Proficiência.' })),
+        PERICIAS.map((x) => ({ id: x.id, nome: x.nome, resumo: DESCRICAO_PERICIA[x.id] })),
       ),
       periciasExtras: ({ escolhas }) => valoresDaSerie('periciaConhecimento', escolhas) as PericiaId[],
       habilidades: [
