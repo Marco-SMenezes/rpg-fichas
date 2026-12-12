@@ -148,6 +148,25 @@ describe('perguntarRegrasDaCampanha', () => {
       ['in', 'id', ['c1', 'c2']],
     ])
   })
+  it('leva à ficha a edição que a campanha bloqueia; com duas campanhas, vale a que aceita', async () => {
+    respostas = [
+      { data: [{ campanha_id: 'c1' }], error: null },
+      { data: [{ id: 'c1', xp_automatico: false, opcoes: { 'edicao-2024': false } }], error: null },
+    ]
+    expect(await perguntarRegrasDaCampanha('f1')).toEqual({ sobXp: false, opcoes: { 'edicao-2024': false } })
+    respostas = [
+      { data: [{ campanha_id: 'c1' }, { campanha_id: 'c2' }], error: null },
+      {
+        data: [
+          { id: 'c1', xp_automatico: false, opcoes: { 'edicao-2024': false } },
+          { id: 'c2', xp_automatico: false, opcoes: {} },
+        ],
+        error: null,
+      },
+    ]
+    expect(await perguntarRegrasDaCampanha('f1')).toEqual({ sobXp: false, opcoes: {} })
+  })
+
   it('sem vínculo, nada vale (e nem consulta as campanhas)', async () => {
     respostas = [{ data: [], error: null }]
     expect(await perguntarRegrasDaCampanha('f1')).toEqual({ sobXp: false, opcoes: {} })

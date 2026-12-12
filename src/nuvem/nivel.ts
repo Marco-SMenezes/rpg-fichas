@@ -3,6 +3,7 @@
  * aplica na ficha, salva e só então confirma. As regras estão em supabase/migrations/0025_xp.sql e
  * 0026_liberacoes_e_opcoes.sql; aqui ficam só as chamadas.
  */
+import { EDICOES, chaveDaEdicao, edicoesAceitas } from '../regras/dnd5e/edicoes'
 import { chamar, lerOpcoes } from './campanhas'
 import { obterCliente, usuarioAtual } from './nuvem'
 
@@ -129,8 +130,13 @@ async function perguntarSemPrazo(fichaId: string): Promise<RegrasDaFicha | null>
           meus.map((m) => m.campanha_id),
         ),
     )) as { xp_automatico: boolean; opcoes: unknown }[]
-    const ligadas = campanhas.flatMap((c) => Object.entries(lerOpcoes(c.opcoes)).filter(([, v]) => v))
-    return { sobXp: campanhas.some((c) => c.xp_automatico === true), opcoes: Object.fromEntries(ligadas) }
+    const ligadas = campanhas.flatMap((c) =>
+      Object.entries(lerOpcoes(c.opcoes)).filter(([k, v]) => v && !EDICOES.some((e) => chaveDaEdicao(e) === k)),
+    )
+    // A edição vale se alguma campanha da ficha a aceita; só a bloqueada por todas chega como `false`.
+    const aceitas = new Set(campanhas.flatMap((c) => edicoesAceitas(lerOpcoes(c.opcoes))))
+    const bloqueadas = EDICOES.filter((e) => !aceitas.has(e)).map((e) => [chaveDaEdicao(e), false] as const)
+    return { sobXp: campanhas.some((c) => c.xp_automatico === true), opcoes: { ...Object.fromEntries(ligadas), ...Object.fromEntries(bloqueadas) } }
   } catch {
     return null
   }

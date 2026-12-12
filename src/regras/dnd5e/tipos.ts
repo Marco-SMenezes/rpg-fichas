@@ -1,3 +1,4 @@
+import type { Edicao } from './edicoes'
 import type { LivroId } from './livros'
 /** Tipos do sistema D&D 5e (Livro do Jogador, 2014). */
 
@@ -392,6 +393,10 @@ export interface Antecedente {
   equipamentoLivre?: { nome: string; quantidade: number; peso: number }[]
   moedasPo: number
   caracteristica: Habilidade
+  /** Livros de 2024: os três atributos do antecedente (+2/+1 ou +1/+1/+1). Ausente = antecedente de 2014, sem aumento. */
+  atributos?: Atributo[]
+  /** Livros de 2024: id do talento de Origem que o antecedente dá. */
+  talento?: string
 }
 
 /* ---------- Personagem salvo (só escolhas e estado, nada calculado) ---------- */
@@ -558,6 +563,8 @@ export interface Personagem {
   sistema: 'dnd5e'
   /** Livros ligados quando a ficha foi feita. Ausente = só o Livro do Jogador 2014. */
   livros?: LivroId[]
+  /** Edição das regras da ficha. Ausente = 2014. */
+  edicao?: Edicao
   id: string
   nome: string
   conceito: string
@@ -575,6 +582,8 @@ export interface Personagem {
   incrementos: Incremento[]
   /** Escolhas da raça: atributos (+1 cada), perícias, ferramenta e ancestral. */
   escolhasRaciais: EscolhasRaciais
+  /** Aumentos do antecedente de 2024 (+2/+1 ou +1/+1/+1 entre os atributos dele). Só vale se a soma e a lista conferem. */
+  aumentosDoAntecedente?: Partial<ValoresAtributos>
   /**
    * Magias do personagem: conhecidas ou no grimório, com a marcação de preparada.
    * `copiada`: entrou no grimório por cópia. `aprendidaNo`: nível do personagem quando a magia entrou.
