@@ -5,6 +5,8 @@
  * Só entra dado simples (texto e números); regras que exigem cálculo próprio ficam como texto até terem código.
  */
 import { ANTECEDENTES, CLASSES, RACAS } from './dados'
+import { ARMAS } from './dados/equipamento'
+import { MAESTRIAS, propriedadeDeMaestria } from './maestrias'
 import { NOME_ATRIBUTO } from './dados/atributos'
 import { escolhasEmSerie } from './dados/escolhas'
 import { FERRAMENTAS_DE_ARTESAO, INSTRUMENTOS, KITS_DE_JOGO } from './dados/ferramentas'
@@ -183,6 +185,8 @@ export interface DadosDoLivro {
   /** Espécies e antecedentes (livros de 2024): entram nas listas de raça e de antecedente com a fonte do livro. */
   especies?: Raca[]
   antecedentes?: Antecedente[]
+  /** Maestria em arma (2024): id da arma → id da propriedade (afligir, agil, derrubar…). */
+  maestrias?: Record<string, string>
   /** Classes que passam a ter uma magia que já existe (ex.: Tasha acrescenta o artífice). */
   listasExtras?: Record<string, string[]>
   opcoesExtras?: OpcoesExtrasDeLivro[]
@@ -197,12 +201,15 @@ export interface RelatorioDoRegistro {
   talentos: number
   especies: number
   antecedentes: number
+  maestrias: number
   /** Itens recusados, com o motivo. */
   ignorados: string[]
 }
 
 const originais = new Map<string, string[]>()
 const carregados = new Set<LivroId>()
+/** Armas cuja maestria veio de cada livro (para tirar ao descarregar). */
+const maestriasDoLivro = new Map<LivroId, string[]>()
 /** Listas de opções que receberam opções de algum livro (para tirar ao descarregar). */
 const listasComExtras = new Set<OpcaoDeEscolha[]>()
 
@@ -210,6 +217,8 @@ export const livrosCarregados = (): LivroId[] => [...carregados]
 
 /** Tira do site tudo o que veio deste livro. */
 export function descarregarLivro(livro: LivroId): void {
+  for (const arma of maestriasDoLivro.get(livro) ?? []) delete MAESTRIAS[arma]
+  maestriasDoLivro.delete(livro)
   for (let i = RACAS.length - 1; i >= 0; i--) if (RACAS[i]!.fonte === livro) RACAS.splice(i, 1)
   for (let i = ANTECEDENTES.length - 1; i >= 0; i--) if (ANTECEDENTES[i]!.fonte === livro) ANTECEDENTES.splice(i, 1)
   for (let i = CLASSES.length - 1; i >= 0; i--) if (CLASSES[i]!.fonte === livro) CLASSES.splice(i, 1)
@@ -266,7 +275,7 @@ const subclasseValida = (s: SubclasseDeLivro) =>
 /** Registra (ou troca) o conteúdo do livro. Item inválido é recusado e listado no relatório; o resto entra. */
 export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDoRegistro {
   descarregarLivro(livro)
-  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, especies: 0, antecedentes: 0, ignorados: [] }
+  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, especies: 0, antecedentes: 0, maestrias: 0, ignorados: [] }
 
   for (const c of dados.classes ?? []) {
     if (!classeValida(c)) {
@@ -279,6 +288,20 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     }
     CLASSES.push(montarClasse(c, livro))
     relatorio.classes++
+  }
+
+  for (const [arma, propriedade] of Object.entries(dados.maestrias ?? {})) {
+    if (!ARMAS.some((a) => a.id === arma)) {
+      relatorio.ignorados.push(`${arma}: arma desconhecida na maestria`)
+      continue
+    }
+    if (!propriedadeDeMaestria(propriedade)) {
+      relatorio.ignorados.push(`${arma}: propriedade de maestria desconhecida (${propriedade})`)
+      continue
+    }
+    MAESTRIAS[arma] = propriedade
+    maestriasDoLivro.set(livro, [...(maestriasDoLivro.get(livro) ?? []), arma])
+    relatorio.maestrias++
   }
 
   for (const e of dados.especies ?? []) {
