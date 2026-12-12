@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { TALENTO_POR_ID } from './dados/talentos'
 import { criarPersonagem, type EscolhasDeCriacao } from './motor/criacao'
 import { calcularFicha } from './motor/ficha'
-import { descarregarLivro, registrarLivro } from './registroDeLivros'
+import { descarregarLivro, registrarLivro, type SubclasseDeLivro } from './registroDeLivros'
 import type { Personagem } from './tipos'
 
 // Dados inventados: o conteúdo de verdade dos livros fica só na nuvem.
@@ -15,10 +15,10 @@ const em = (classeId: string, nivel: number, subclasseId: string | null, escolha
   ...criarPersonagem(base(classeId)), nivel, subclasseId, escolhasDeClasse: escolhas,
 })
 
-const subclasse = {
+const subclasse: SubclasseDeLivro = {
   classe: 'guerreiro', id: 'xge-caminho-inventado', nome: 'Caminho Inventado', pagina: 1, resumo: 'x', ferramentas: [],
   habilidades: [{ id: 'xge-caminho-inventado-a', nome: 'A', nivel: 3, pagina: 1, resumo: 'x' }],
-  escolhas: [{ id: 'elementoInventado', nivel: 3, rotulo: 'Elemento', opcoes: [{ id: 'gelo', nome: 'Gelo', resumo: 'x' }, { id: 'brasa', nome: 'Brasa', resumo: 'x' }] }],
+  escolhas: [{ id: 'elementoInventado', nivel: 3, pagina: 1, rotulo: 'Elemento', opcoes: [{ id: 'gelo', nome: 'Gelo', resumo: 'x' }, { id: 'brasa', nome: 'Brasa', resumo: 'x' }] }],
   mecanicas: [
     { nivel: 3, recurso: { id: 'xge-impulso', nome: 'Impulso', recarga: 'curto', maximo: 'max(1,int)' } },
     { nivel: 3, extra: { nome: 'Golpe inventado', valor: '{degrau(3,1,10,2)}d6 + {prof}' } },

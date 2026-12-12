@@ -16,6 +16,8 @@ import { TALENTOS, TALENTO_POR_ID } from './dados/talentos'
 import type { LivroId } from './livros'
 import type {
   Atributo,
+  CategoriaArma,
+  CategoriaArmadura,
   Classe,
   EfeitosDeTalento,
   EscolhaDeClasse,
@@ -52,6 +54,9 @@ export interface SubclasseDeLivro {
   magiasPorEscolha?: { escolha: string; porOpcao: Record<string, Record<number, string[]>> }
   /** Classes cuja lista de magias inteira também vale (Alma Favorecida: `clerigo`). */
   listasDeClasseExtras?: string[]
+  /** Proficiências de armadura e de categoria de arma que a subclasse dá. */
+  armaduras?: CategoriaArmadura[]
+  armasCategorias?: CategoriaArma[]
   /** Regras que viram contas na ficha (recursos, CD, dano, resistências…). */
   mecanicas?: MecanicaDeLivro[]
 }
