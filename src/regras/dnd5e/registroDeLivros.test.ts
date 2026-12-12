@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { obterClasse } from './dados'
 import { MAGIAS } from './dados/magias'
+import { TALENTOS, TALENTO_POR_ID } from './dados/talentos'
+import { faltaRacaDoTalento } from './motor/progressao'
 import { descarregarLivro, livrosCarregados, registrarLivro } from './registroDeLivros'
 
 const sub = (id: string, classe = 'barbaro') => ({
@@ -80,5 +82,53 @@ describe('registro de livros', () => {
     descarregarLivro('xge')
     expect(MAGIAS).toHaveLength(total)
     expect(MAGIAS[0]!.classes).toEqual(classesAntes)
+  })
+
+  it('acrescenta talentos do livro, com +1 fixo ou à escolha, e os tira ao descarregar', () => {
+    const total = TALENTOS.length
+    const r = registrarLivro('xge', {
+      talentos: [
+        { id: 'xge-fixo', nome: 'Talento Fixo', pagina: 74, resumo: 'Faz algo.', aumento: ['con'] },
+        { id: 'xge-escolha', nome: 'Talento à Escolha', pagina: 75, resumo: 'Faz outra coisa.', aumento: ['for', 'des'] },
+        { id: 'xge-texto', nome: 'Só Texto', pagina: 75, resumo: 'Sem números.', requisito: { texto: 'Anão', racas: ['anao'] } },
+      ],
+    })
+    expect(r.talentos).toBe(3)
+    expect(TALENTOS).toHaveLength(total + 3)
+    const fixo = TALENTO_POR_ID['xge-fixo']!
+    expect(fixo.fonte).toBe('xge')
+    expect(fixo.efeitos?.({}).aumentos).toEqual({ con: 1 })
+    const escolha = TALENTO_POR_ID['xge-escolha']!
+    expect(escolha.escolhas?.[0]?.opcoes({}).map((o) => o.id)).toEqual(['for', 'des'])
+    expect(escolha.efeitos?.({ atributo: 'des' }).aumentos).toEqual({ des: 1 })
+    expect(escolha.efeitos?.({ atributo: 'car' }).aumentos).toBeUndefined()
+    expect(TALENTO_POR_ID['xge-texto']!.efeitos).toBeUndefined()
+    descarregarLivro('xge')
+    expect(TALENTOS).toHaveLength(total)
+    expect(TALENTO_POR_ID['xge-fixo']).toBeUndefined()
+  })
+
+  it('recusa talento com id do livro-base ou atributo desconhecido, sem estragar o original', () => {
+    const original = TALENTO_POR_ID['sortudo']
+    const r = registrarLivro('xge', {
+      talentos: [
+        { id: 'sortudo', nome: 'Outro', pagina: 1, resumo: 'x' },
+        { id: 'xge-ruim', nome: 'Ruim', pagina: 1, resumo: 'x', aumento: ['forca' as never] },
+      ],
+    })
+    expect(r.talentos).toBe(0)
+    expect(r.ignorados).toHaveLength(2)
+    descarregarLivro('xge')
+    expect(TALENTO_POR_ID['sortudo']).toBe(original)
+  })
+
+  it('talento racial só serve para a raça ou sub-raça do pré-requisito', () => {
+    registrarLivro('xge', {
+      talentos: [{ id: 'xge-drow', nome: 'Drow', pagina: 74, resumo: 'x', requisito: { texto: 'Elfo (drow)', racas: ['elfo-drow'] } }],
+    })
+    const t = TALENTO_POR_ID['xge-drow']!
+    expect(faltaRacaDoTalento(t, 'elfo', 'elfo-drow')).toBeNull()
+    expect(faltaRacaDoTalento(t, 'elfo', 'elfo-alto')).toBe('Requer Elfo (drow).')
+    expect(faltaRacaDoTalento(t, 'anao', null)).toBe('Requer Elfo (drow).')
   })
 })

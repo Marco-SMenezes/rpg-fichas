@@ -32,6 +32,7 @@ import { SeletorTalento } from '../../componentes/SeletorTalento'
 import { Contador } from '../../componentes/Contador'
 import { atributosAntesDoNivel, planoDeNiveis } from './niveis'
 import { semIdiomasConhecidos } from '../../../regras/dnd5e/motor/idiomas'
+import { faltaRacaDoTalento } from '../../../regras/dnd5e/motor/progressao'
 import { idiomasDoRascunho } from './previa'
 import { atributosBase, conjuntoDeValores, type Rascunho } from './rascunho'
 
@@ -243,7 +244,12 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
           <p className="campo__ajuda">
             Regra opcional (LdJ p. 31): combine com o Mestre. Pré-requisitos de atributo e classe são conferidos no passo Atributos.
           </p>
-          <SeletorTalento valor={esc.talento} aoMudar={(talento) => mudarEscolhas({ talento })} idiomasConhecidos={idiomasDoRascunho(r)} />
+          <SeletorTalento
+            valor={esc.talento}
+            aoMudar={(talento) => mudarEscolhas({ talento })}
+            bloqueio={(t) => faltaRacaDoTalento(t, r.racaId, r.subracaId)}
+            idiomasConhecidos={idiomasDoRascunho(r)}
+          />
         </fieldset>
       )}
 
@@ -937,7 +943,9 @@ export function PassoNiveis({ r, mudar }: PropsPasso) {
                   rotulo={`Talento do ${x.novoNivel}º nível`}
                   valor={talento.id ? talento : null}
                   aoMudar={(t) => mudar({ talentosDeNivel: { ...r.talentosDeNivel, [x.novoNivel]: t ?? { id: '', escolhas: {} } } })}
-                  bloqueio={(t) => (outrosTalentos(r, x.novoNivel).includes(t.id) && !t.repetivel ? 'Já escolhido em outro nível.' : null)}
+                  bloqueio={(t) =>
+                    outrosTalentos(r, x.novoNivel).includes(t.id) && !t.repetivel ? 'Já escolhido em outro nível.' : faltaRacaDoTalento(t, r.racaId, r.subracaId)
+                  }
                   idiomasConhecidos={idiomasDoRascunho(r)}
                 />
               ) : (

@@ -518,10 +518,12 @@ function Antecedentes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
 }
 
 function Talentos({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
-  const achados = TALENTOS.filter((t) => casa(termo, t.nome, t.resumo, t.requisito?.texto))
+  const ativos = useLivrosAtivos()
+  const disponiveis = filtrarPorLivros(TALENTOS, ativos)
+  const achados = disponiveis.filter((t) => casa(termo, t.nome, t.resumo, t.requisito?.texto))
   const { n, mostrados } = usarRecorte(achados, (t) => `talentos:${t.id}`, soFav, limite)
   return (
-    <Grupo n={n} totalGeral={TALENTOS.length} nome="talentos" titulo="Talentos" limite={limite} aoVerTodas={aoVerTodas}>
+    <Grupo n={n} totalGeral={disponiveis.length} nome="talentos" titulo="Talentos" limite={limite} aoVerTodas={aoVerTodas}>
       {!limite && <p className="campo__ajuda">Regra opcional (LdJ p. 167): troca um incremento de atributo por um talento.</p>}
       {mostrados.map((t) => (
         <Item
@@ -530,7 +532,7 @@ function Talentos({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           nome={t.nome}
           aberto={termo !== ''}
           titulo={t.nome}
-          detalhe={`${t.requisito ? `requer ${t.requisito.texto.toLowerCase()} · ` : ''}LdJ p. ${t.pagina}`}
+          detalhe={`${t.requisito ? `requer ${t.requisito.texto.toLowerCase()} · ` : ''}${siglaDaPagina(t)}`}
         >
           <p>{t.resumo}</p>
         </Item>

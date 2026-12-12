@@ -443,11 +443,20 @@ export function escolhasPendentes(p: Personagem): EscolhaDeClasse[] {
 /* ---------- Talentos (regra opcional, LdJ p. 167) ---------- */
 
 /** Por que o personagem não pode pegar o talento agora (ou null se pode). Não olha as escolhas do talento. */
+/** Motivo para a raça não poder pegar o talento (talentos raciais), ou null. */
+export function faltaRacaDoTalento(t: Talento, racaId: string, subracaId: string | null): string | null {
+  const racas = t.requisito?.racas
+  if (!racas?.length || racas.includes(racaId) || (subracaId !== null && racas.includes(subracaId))) return null
+  return `Requer ${t.requisito!.texto}.`
+}
+
 export function requisitoDoTalento(p: Personagem, t: Talento): string | null {
   const jaTem = talentosDe(p).filter((x) => x.talento.id === t.id)
   if (jaTem.length > 0 && !t.repetivel) return 'Você já tem este talento.'
   const r = t.requisito
   if (!r) return null
+  const raca = faltaRacaDoTalento(t, p.racaId, p.subracaId)
+  if (raca) return raca
   if (r.atributos && r.minimo) {
     const at = calcularAtributos(p)
     if (!r.atributos.some((a) => at[a].valor >= r.minimo!)) return `Requer ${r.texto}.`

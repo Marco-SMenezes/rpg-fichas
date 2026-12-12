@@ -438,6 +438,8 @@ export interface Talento {
     minimo?: number
     conjurador?: boolean
     armadura?: CategoriaArmadura
+    /** Basta ser de uma destas raças ou sub-raças (ids). */
+    racas?: string[]
   }
   repetivel?: boolean
   escolhas?: EscolhaDeTalento[]
