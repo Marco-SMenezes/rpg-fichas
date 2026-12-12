@@ -24,7 +24,37 @@ function achar<T extends { id: string }>(lista: T[], id: string, tipo: string): 
 }
 
 export const obterRaca = (id: string): Raca => achar(RACAS, id, 'Raça')
-export const obterClasse = (id: string): Classe => achar(CLASSES, id, 'Classe')
+/**
+ * Classe de livro que ainda não baixou (sem internet, ou conta sem o livro): a ficha abre com uma classe vazia
+ * em vez de quebrar, e volta ao normal quando o livro carregar.
+ */
+const classesAusentes = new Map<string, Classe>()
+function classeAusente(id: string): Classe {
+  const pronta = classesAusentes.get(id)
+  if (pronta) return pronta
+  const vazia: Classe = {
+    id,
+    nome: 'Classe de livro (carregando)',
+    pagina: null,
+    dadoDeVida: 8,
+    resistencias: [],
+    armaduras: [],
+    armas: { categorias: [], especificas: [] },
+    ferramentas: [],
+    pericias: { quantidade: 0, opcoes: [] },
+    equipamentoFixo: [],
+    equipamentoEscolhas: [],
+    habilidades: [],
+    niveisIncremento: [4, 8, 12, 16, 19],
+    nivelSubclasse: 3,
+    nomeSubclasse: 'Subclasse',
+    subclasses: [],
+  }
+  classesAusentes.set(id, vazia)
+  return vazia
+}
+
+export const obterClasse = (id: string): Classe => CLASSES.find((c) => c.id === id) ?? classeAusente(id)
 export const obterAntecedente = (id: string): Antecedente => achar(ANTECEDENTES, id, 'Antecedente')
 
 export function obterSubraca(raca: Raca, id: string | null): Subraca | null {

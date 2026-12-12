@@ -6,10 +6,11 @@
  */
 import { CLASSES } from './dados'
 import { NOME_ATRIBUTO } from './dados/atributos'
+import { escolhasEmSerie } from './dados/escolhas'
 import { MAGIAS, MAGIA_POR_ID } from './dados/magias'
 import { TALENTOS, TALENTO_POR_ID } from './dados/talentos'
 import type { LivroId } from './livros'
-import type { Atributo, EscolhaDeClasse, HabilidadeDeClasse, Magia, Subclasse, Talento } from './tipos'
+import type { Atributo, Classe, EscolhaDeClasse, HabilidadeDeClasse, Magia, OpcaoDeEscolha, Recurso, Subclasse, Talento, TipoConjurador } from './tipos'
 
 export interface SubclasseDeLivro {
   /** Id da classe a que pertence (ex.: `barbaro`). */
@@ -44,15 +45,90 @@ export interface TalentoDeLivro {
   repetivel?: boolean
 }
 
+/** Recurso de classe de livro: o máximo vem de uma tabela por nível, de um atributo ou do bônus de proficiência. */
+export interface RecursoDeLivro {
+  id: string
+  nome: string
+  recarga: 'curto' | 'longo'
+  detalhe: string
+  pagina: number | null
+  /** Nível de classe em que aparece (padrão 1). */
+  apartirDe?: number
+  /** Máximo por nível de classe (índice 0 = 1º nível). */
+  porNivel?: number[]
+  /** Máximo = modificador deste atributo (com `minimo`, padrão 1). */
+  atributo?: Atributo
+  minimo?: number
+  /** Máximo = bônus de proficiência. */
+  proficiencia?: boolean
+}
+
+/** Valor mostrado na ficha por nível de classe (texto vazio esconde). */
+export interface ExtraDeLivro {
+  nome: string
+  porNivel: string[]
+}
+
+/** Várias escolhas da mesma lista, uma por vaga (infusões do artífice). */
+export interface SerieDeLivro {
+  prefixo: string
+  rotulo: string
+  pagina: number | null
+  niveis: number[]
+  opcoes: OpcaoDeEscolha[]
+}
+
+/** Classe inteira vinda de livro, só com dados: as contas da ficha saem das tabelas. */
+export interface ClasseDeLivro {
+  id: string
+  nome: string
+  pagina: number | null
+  dadoDeVida: number
+  resistencias: Atributo[]
+  armaduras: Classe['armaduras']
+  armas: Classe['armas']
+  ferramentas: string[]
+  pericias: Classe['pericias']
+  equipamentoFixo: Classe['equipamentoFixo']
+  equipamentoEscolhas: Classe['equipamentoEscolhas']
+  habilidades: HabilidadeDeClasse[]
+  niveisIncremento: number[]
+  nivelSubclasse: number
+  nomeSubclasse: string
+  conjuracao?: { tipo: TipoConjurador; atributo: Atributo }
+  /** Magias preparadas = atributo + nível ÷ divisor (para baixo), mínimo `minimo` (padrão 1). */
+  preparadas?: { atributo: Atributo; divisor: number; minimo?: number; apartirDe?: number }
+  /** Truques conhecidos por nível (índice 0 = 1º nível). */
+  truques?: number[]
+  escolhas?: EscolhaDeClasse[]
+  series?: SerieDeLivro[]
+  trocas?: Classe['trocas']
+  recursos?: RecursoDeLivro[]
+  extras?: ExtraDeLivro[]
+}
+
+/** Opções novas numa escolha que já existe (estilos de luta, invocações, manobras, metamágicas). */
+export interface OpcoesExtrasDeLivro {
+  classe: string
+  /** Id da escolha, ou o prefixo de uma série (`invocacao` vale para `invocacao1`, `invocacao2`…). */
+  escolha: string
+  opcoes: OpcaoDeEscolha[]
+}
+
 export interface DadosDoLivro {
+  classes?: ClasseDeLivro[]
   subclasses?: SubclasseDeLivro[]
   magias?: Magia[]
   talentos?: TalentoDeLivro[]
   /** Classes que passam a ter uma magia que já existe (ex.: Tasha acrescenta o artífice). */
   listasExtras?: Record<string, string[]>
+  opcoesExtras?: OpcoesExtrasDeLivro[]
+  /** Regras opcionais de classe: aparecem na ficha como habilidade marcada como opcional. */
+  habilidadesOpcionais?: { classe: string; habilidades: HabilidadeDeClasse[] }[]
 }
 
 export interface RelatorioDoRegistro {
+  classes: number
   subclasses: number
   magias: number
   talentos: number
@@ -62,13 +138,20 @@ export interface RelatorioDoRegistro {
 
 const originais = new Map<string, string[]>()
 const carregados = new Set<LivroId>()
+/** Listas de opções que receberam opções de algum livro (para tirar ao descarregar). */
+const listasComExtras = new Set<OpcaoDeEscolha[]>()
 
 export const livrosCarregados = (): LivroId[] => [...carregados]
 
 /** Tira do site tudo o que veio deste livro. */
 export function descarregarLivro(livro: LivroId): void {
+  for (let i = CLASSES.length - 1; i >= 0; i--) if (CLASSES[i]!.fonte === livro) CLASSES.splice(i, 1)
   for (const c of CLASSES) {
     for (let i = c.subclasses.length - 1; i >= 0; i--) if (c.subclasses[i]!.fonte === livro) c.subclasses.splice(i, 1)
+    for (let i = c.habilidades.length - 1; i >= 0; i--) if (c.habilidades[i]!.fonte === livro) c.habilidades.splice(i, 1)
+  }
+  for (const lista of listasComExtras) {
+    for (let i = lista.length - 1; i >= 0; i--) if (lista[i]!.fonte === livro) lista.splice(i, 1)
   }
   for (let i = MAGIAS.length - 1; i >= 0; i--) {
     const m = MAGIAS[i]!
@@ -99,7 +182,20 @@ const subclasseValida = (s: SubclasseDeLivro) =>
 /** Registra (ou troca) o conteúdo do livro. Item inválido é recusado e listado no relatório; o resto entra. */
 export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDoRegistro {
   descarregarLivro(livro)
-  const relatorio: RelatorioDoRegistro = { subclasses: 0, magias: 0, talentos: 0, ignorados: [] }
+  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, ignorados: [] }
+
+  for (const c of dados.classes ?? []) {
+    if (!classeValida(c)) {
+      relatorio.ignorados.push(`${c?.id ?? '?'}: classe com dados incompletos`)
+      continue
+    }
+    if (CLASSES.some((x) => x.id === c.id)) {
+      relatorio.ignorados.push(`${c.id}: id de classe já existe`)
+      continue
+    }
+    CLASSES.push(montarClasse(c, livro))
+    relatorio.classes++
+  }
 
   for (const m of dados.magias ?? []) {
     if (MAGIAS.some((x) => x.id === m.id)) {
@@ -179,6 +275,42 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     relatorio.talentos++
   }
 
+  for (const extra of dados.opcoesExtras ?? []) {
+    const classe = CLASSES.find((c) => c.id === extra?.classe)
+    if (!classe || typeof extra.escolha !== 'string' || !Array.isArray(extra.opcoes)) {
+      relatorio.ignorados.push(`${extra?.escolha ?? '?'}: opções extras sem classe ou escolha`)
+      continue
+    }
+    const alvo = (e: EscolhaDeClasse) => e.id === extra.escolha || e.id.replace(/\d+$/, '') === extra.escolha
+    // Escolhas em série dividem a mesma lista: cada lista recebe as opções uma vez só.
+    const listas = new Set([...(classe.escolhas ?? []), ...classe.subclasses.flatMap((s) => s.escolhas ?? [])].filter(alvo).map((e) => e.opcoes))
+    if (!listas.size) {
+      relatorio.ignorados.push(`${extra.escolha}: escolha não existe em ${classe.id}`)
+      continue
+    }
+    for (const lista of listas) {
+      for (const o of extra.opcoes) {
+        if (!o || typeof o.id !== 'string' || typeof o.nome !== 'string' || lista.some((x) => x.id === o.id)) continue
+        lista.push({ ...o, fonte: livro })
+      }
+      listasComExtras.add(lista)
+    }
+  }
+
+  for (const grupo of dados.habilidadesOpcionais ?? []) {
+    const classe = CLASSES.find((c) => c.id === grupo?.classe)
+    if (!classe || !Array.isArray(grupo.habilidades)) {
+      relatorio.ignorados.push(`${grupo?.classe ?? '?'}: regras opcionais de classe desconhecida`)
+      continue
+    }
+    for (const h of grupo.habilidades) {
+      if (!h || typeof h.id !== 'string' || typeof h.nome !== 'string' || typeof h.nivel !== 'number') continue
+      if (classe.habilidades.some((x) => x.id === h.id)) continue
+      classe.habilidades.push({ ...h, fonte: livro, opcional: true })
+    }
+    classe.habilidades.sort((a, b) => a.nivel - b.nivel)
+  }
+
   for (const [magiaId, classes] of Object.entries(dados.listasExtras ?? {})) {
     const m = MAGIAS.find((x) => x.id === magiaId)
     if (!m) {
@@ -191,6 +323,82 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
 
   carregados.add(livro)
   return relatorio
+}
+
+const classeValida = (c: ClasseDeLivro) =>
+  !!c &&
+  typeof c.id === 'string' &&
+  !!c.id &&
+  typeof c.nome === 'string' &&
+  !!c.nome &&
+  typeof c.dadoDeVida === 'number' &&
+  Array.isArray(c.habilidades) &&
+  Array.isArray(c.resistencias) &&
+  typeof c.nivelSubclasse === 'number' &&
+  Array.isArray(c.niveisIncremento)
+
+/** Monta a classe com as contas tiradas das tabelas do livro. */
+function montarClasse(c: ClasseDeLivro, livro: LivroId): Classe {
+  const { preparadas, truques, series, recursos, extras, escolhas, ...resto } = c
+  const todas = [...(escolhas ?? []), ...(series ?? []).flatMap((s) => escolhasEmSerie(s.prefixo, s.rotulo, s.pagina ?? 0, s.niveis, s.opcoes))]
+  const porNivel = <T>(tabela: T[] | undefined, nivel: number): T | undefined => tabela?.[Math.min(Math.max(nivel, 1), 20) - 1]
+  return {
+    ...resto,
+    armaduras: resto.armaduras ?? [],
+    armas: resto.armas ?? { categorias: [], especificas: [] },
+    ferramentas: resto.ferramentas ?? [],
+    pericias: resto.pericias ?? { quantidade: 0, opcoes: [] },
+    equipamentoFixo: resto.equipamentoFixo ?? [],
+    equipamentoEscolhas: resto.equipamentoEscolhas ?? [],
+    habilidades: c.habilidades.map((h) => ({ ...h, fonte: livro })),
+    subclasses: [],
+    fonte: livro,
+    ...(todas.length ? { escolhas: todas } : {}),
+    ...(preparadas || truques
+      ? {
+          magias: {
+            ...(preparadas
+              ? {
+                  preparadas: ({ nivel, mod }) =>
+                    nivel >= (preparadas.apartirDe ?? 1)
+                      ? Math.max(preparadas.minimo ?? 1, mod[preparadas.atributo] + Math.floor(nivel / preparadas.divisor))
+                      : 0,
+                }
+              : {}),
+            ...(truques ? { truques } : {}),
+          },
+        }
+      : {}),
+    ...(recursos?.length
+      ? {
+          recursos: ({ nivel, mod, proficiencia }) =>
+            recursos
+              .filter((r) => nivel >= (r.apartirDe ?? 1))
+              .map(
+                (r): Recurso => ({
+                  id: r.id,
+                  nome: r.nome,
+                  recarga: r.recarga,
+                  detalhe: r.detalhe,
+                  pagina: r.pagina,
+                  maximo: r.porNivel
+                    ? (porNivel(r.porNivel, nivel) ?? 0)
+                    : r.atributo
+                      ? Math.max(r.minimo ?? 1, mod[r.atributo])
+                      : r.proficiencia
+                        ? proficiencia
+                        : null,
+                }),
+              ),
+        }
+      : {}),
+    ...(extras?.length
+      ? {
+          extras: ({ nivel }) =>
+            extras.map((e) => ({ nome: e.nome, valor: porNivel(e.porNivel, nivel) ?? '' })).filter((e) => e.valor),
+        }
+      : {}),
+  }
 }
 
 const ATRIBUTOS = Object.keys(NOME_ATRIBUTO) as Atributo[]

@@ -75,7 +75,7 @@ const TERCO: number[][] = [
   [4, 3, 3, 1],
 ]
 
-const TABELAS: Record<Exclude<TipoConjurador, 'pacto'>, number[][]> = { completo: COMPLETO, meio: MEIO, terco: TERCO }
+const TABELAS: Record<Exclude<TipoConjurador, 'pacto' | 'artifice'>, number[][]> = { completo: COMPLETO, meio: MEIO, terco: TERCO }
 
 /**
  * Magia de pacto do bruxo (LdJ p. 57): poucos espaços, todos do mesmo nível,
@@ -90,5 +90,7 @@ export function espacosDePacto(nivel: number): number[] {
 export function espacosDeMagia(tipo: TipoConjurador, nivelDeClasse: number): number[] {
   const nivel = Math.min(Math.max(nivelDeClasse, 1), 20)
   if (tipo === 'pacto') return espacosDePacto(nivel)
+  // Artífice: espaços do conjurador completo com metade do nível, arredondada para cima (CTT p. 10).
+  if (tipo === 'artifice') return [...(COMPLETO[Math.ceil(nivel / 2) - 1] ?? [])]
   return [...(TABELAS[tipo][nivel - 1] ?? [])]
 }

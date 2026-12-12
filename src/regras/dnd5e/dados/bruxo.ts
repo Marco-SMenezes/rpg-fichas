@@ -168,7 +168,7 @@ export const BRUXO: Classe = {
   ],
   extras: ({ nivel, escolhas }) => [
     ...(nivel >= 2 ? [{ nome: 'Invocações conhecidas', valor: String(invocacoesConhecidas(nivel)) }] : []),
-    ...(escolhas.pacto ? [{ nome: 'Dádiva do pacto', valor: { corrente: 'Corrente', lamina: 'Lâmina', tomo: 'Tomo' }[escolhas.pacto] ?? escolhas.pacto }] : []),
+    ...(escolhas.pacto ? [{ nome: 'Dádiva do pacto', valor: ({ corrente: 'Corrente', lamina: 'Lâmina', tomo: 'Tomo', talisma: 'Talismã' } as Record<string, string>)[escolhas.pacto] ?? escolhas.pacto }] : []),
     ...(nivel >= 2
       ? [
           {

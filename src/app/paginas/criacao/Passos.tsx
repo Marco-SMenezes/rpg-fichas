@@ -293,7 +293,7 @@ export function PassoClasse({ r, mudar }: PropsPasso) {
       <fieldset className="grupo">
         <legend className="rotulo">Classe</legend>
         <div className="lista-opcoes">
-          {CLASSES.map((c) => (
+          {filtrarPorLivros(CLASSES, ativos, (c) => c.id === r.classeId).map((c) => (
             <Opcao
               key={c.id}
               nome="classe"
@@ -312,7 +312,7 @@ export function PassoClasse({ r, mudar }: PropsPasso) {
                 })
               }
               titulo={c.nome}
-              detalhe={`Dado de vida d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')} · ${pag(c.pagina)}`}
+              detalhe={`Dado de vida d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')} · ${siglaDaPagina(c)}`}
             />
           ))}
         </div>

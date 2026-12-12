@@ -36,6 +36,8 @@ export interface Habilidade {
   pagina: Pagina
   /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
   fonte?: LivroId
+  /** Regra opcional de livro (Caldeirão de Tasha): só aparece com o livro ligado, e o mestre decide se vale. */
+  opcional?: boolean
 }
 
 export type EscolaDeMagia =
@@ -194,7 +196,8 @@ export interface EscolhaEquipamento {
   opcoes: OpcaoEquipamento[]
 }
 
-export type TipoConjurador = 'completo' | 'meio' | 'terco' | 'pacto'
+/** `artifice`: meio conjurador que arredonda para cima e conjura desde o 1º nível (Caldeirão de Tasha). */
+export type TipoConjurador = 'completo' | 'meio' | 'terco' | 'pacto' | 'artifice'
 
 /** Contexto que as regras de uma classe usam para calcular recursos e bônus. */
 /** O mínimo para regras que só dependem do nível e das escolhas. */
@@ -220,6 +223,8 @@ export interface Recurso {
 
 /** Escolha feita ao ganhar um nível (estilo de luta, totem…). */
 export interface OpcaoDeEscolha {
+  /** Livro de onde vem a opção. Ausente = Livro do Jogador 2014. */
+  fonte?: LivroId
   id: string
   nome: string
   resumo: string

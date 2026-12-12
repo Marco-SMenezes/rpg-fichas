@@ -1,6 +1,8 @@
+import { filtrarPorLivros, type LivroId } from '../../regras/dnd5e/livros'
 import { semIdiomasConhecidos } from '../../regras/dnd5e/motor/idiomas'
 import { motivoDeBloqueio } from '../../regras/dnd5e/motor/progressao'
 import type { EscolhaDeClasse, OpcaoDeEscolha } from '../../regras/dnd5e/tipos'
+import { useLivrosAtivos } from '../livros'
 import { EscolhaEmPainel } from './EscolhaEmPainel'
 
 interface Props {
@@ -15,11 +17,15 @@ interface Props {
   magias?: string[]
   /** Idiomas que o personagem já fala: somem das escolhas de idioma. */
   idiomasConhecidos?: readonly string[]
+  /** Livros ligados (da campanha). Sem isto, valem os do aparelho. Opções de livro desligado somem, menos a já escolhida. */
+  livros?: LivroId[]
 }
 
 /** Uma escolha de classe: lista de opções com resumo, ou um botão que abre o painel com todas quando há muitas. */
-export function SeletorEscolha({ escolha, valor, aoMudar, bloqueadas = [], escolhas = {}, magias = [], idiomasConhecidos = [] }: Props) {
-  const opcoes = escolha.idioma ? semIdiomasConhecidos(escolha.opcoes, idiomasConhecidos, valor) : escolha.opcoes
+export function SeletorEscolha({ escolha, valor, aoMudar, bloqueadas = [], escolhas = {}, magias = [], idiomasConhecidos = [], livros }: Props) {
+  const doAparelho = useLivrosAtivos()
+  const doLivro = filtrarPorLivros(escolha.opcoes, livros ?? doAparelho, (o) => o.id === valor)
+  const opcoes = escolha.idioma ? semIdiomasConhecidos(doLivro, idiomasConhecidos, valor) : doLivro
   const titulo = `${escolha.rotulo}${escolha.pagina ? ` (LdJ p. ${escolha.pagina})` : ''}`
   const motivo = (o: OpcaoDeEscolha) => motivoDeBloqueio(o, escolha.nivel, escolhas, magias)
   const indisponivel = (o: OpcaoDeEscolha) => bloqueadas.includes(o.id) || motivo(o) !== null

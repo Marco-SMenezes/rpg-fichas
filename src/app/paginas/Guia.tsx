@@ -38,6 +38,7 @@ const SECOES = [
 type Secao = (typeof SECOES)[number][0]
 
 const LISTAS = [
+  ['artifice', 'Artífice'],
   ['bardo', 'Bardo'],
   ['bruxo', 'Bruxo'],
   ['clerigo', 'Clérigo'],
@@ -117,9 +118,10 @@ function ListaHabilidades({ itens, nivel = false }: { itens: (Habilidade & { niv
         <li key={h.id}>
           <strong>
             {nivel && h.nivel ? `${h.nivel}º · ` : ''}
-            {h.nome}.
+            {h.nome}
+            {h.opcional ? ' (opcional)' : ''}.
           </strong>{' '}
-          {h.resumo} <span className="suave">{pag(h.pagina)}</span>
+          {h.resumo} <span className="suave">{h.fonte ? ` (${siglaDaPagina(h)})` : pag(h.pagina)}</span>
         </li>
       ))}
     </ul>
@@ -413,7 +415,7 @@ function Magias({ termo, soFav, limite, aoVerTodas, lista, nivel }: PropsDeLista
 
 function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
   const ativos = useLivrosAtivos()
-  const achadas = CLASSES.filter((c) =>
+  const achadas = filtrarPorLivros(CLASSES, ativos).filter((c) =>
     casa(
       termo,
       c.nome,
@@ -431,9 +433,9 @@ function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           nome={c.nome}
           aberto={termo !== ''}
           titulo={c.nome}
-          detalhe={`d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')}${pag(c.pagina)}`}
+          detalhe={`d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')}${c.fonte ? ` (${siglaDaPagina(c)})` : pag(c.pagina)}`}
         >
-          <ListaHabilidades itens={c.habilidades} nivel />
+          <ListaHabilidades itens={filtrarPorLivros(c.habilidades, ativos)} nivel />
           <h3>{c.nomeSubclasse}</h3>
           {filtrarPorLivros(c.subclasses, ativos).map((s) => (
             <Item key={s.id} titulo={s.nome} detalhe={`${s.resumo} (${siglaDaPagina(s)})`}>

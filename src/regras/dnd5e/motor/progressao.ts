@@ -262,7 +262,7 @@ export function requisitosDoNivel(classeId: string, novoNivel: number, subclasse
     escolherSubclasse: novoNivel === classe.nivelSubclasse,
     incremento: classe.niveisIncremento.includes(novoNivel),
     especializacoes: classe.especializacao?.find((e) => e.nivel === novoNivel)?.quantidade ?? 0,
-    novasHabilidades: classe.habilidades.filter((h) => h.nivel === novoNivel).map((h) => h.nome),
+    novasHabilidades: classe.habilidades.filter((h) => h.nivel === novoNivel && !h.opcional).map((h) => h.nome),
   }
 }
 

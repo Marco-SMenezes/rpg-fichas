@@ -255,6 +255,7 @@ export function DialogoNivel({
           escolhas={{ ...p.escolhasDeClasse, ...escolhas }}
           magias={idsDasMagias}
           idiomasConhecidos={f.proficiencias.idiomas}
+          livros={ativos}
           aoMudar={(v) => setEscolhas({ ...escolhas, [e.id]: v })}
         />
       ))}
