@@ -584,6 +584,8 @@ export interface Personagem {
   escolhasRaciais: EscolhasRaciais
   /** Aumentos do antecedente de 2024 (+2/+1 ou +1/+1/+1 entre os atributos dele). Só vale se a soma e a lista conferem. */
   aumentosDoAntecedente?: Partial<ValoresAtributos>
+  /** Armas escolhidas para a Maestria em Arma (2024), por id da arma. */
+  maestriasEscolhidas?: string[]
   /**
    * Magias do personagem: conhecidas ou no grimório, com a marcação de preparada.
    * `copiada`: entrou no grimório por cópia. `aprendidaNo`: nível do personagem quando a magia entrou.
