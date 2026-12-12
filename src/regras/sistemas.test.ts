@@ -8,7 +8,7 @@ describe('opções e liberações por sistema', () => {
   })
   it('D&D 5e: troca de truques, editar magias e cópia só para mago', () => {
     const r = regrasDeCampanha('dnd5e')
-    expect(r.opcoes.map((o) => o.chave)).toEqual(['troca-de-truques', 'livro-xge'])
+    expect(r.opcoes.map((o) => o.chave)).toEqual(['troca-de-truques', 'livro-xge', 'livro-tce'])
     const para = (classe: string) => r.liberacoes.filter((l) => l.valePara({ classe })).map((l) => l.chave)
     expect(para('mago')).toEqual(['editar-magias', 'copiar-magia'])
     expect(para('bardo')).toEqual(['editar-magias'])
