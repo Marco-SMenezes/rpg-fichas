@@ -7,6 +7,7 @@ import { obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../dados
 import { HISTORIA_VAZIA, PERSONALIDADE_VAZIA } from '../dados/historia'
 import type { EscolhasRaciais, Especializavel, Historia, ItemInventario, Personagem, Personalidade, PericiaId, ValoresAtributos } from '../tipos'
 import { modificador, pvPrimeiroNivel } from './calculos'
+import { aumentosValidosDoAntecedente } from './ficha'
 
 export type Aleatorio = () => number
 
@@ -148,6 +149,8 @@ export interface EscolhasDeCriacao {
   /** Índice da opção escolhida em cada escolha de equipamento da classe. */
   equipamento: Record<string, number>
   escolhasRaciais?: Partial<EscolhasRaciais>
+  /** Antecedente de 2024: +2/+1 ou +1/+1/+1 entre os atributos dele. Escolha que não confere é ignorada. */
+  aumentosDoAntecedente?: Partial<ValoresAtributos>
   historia?: Partial<Historia>
   personalidade?: Partial<Personalidade>
   /** Escolhas de classe do 1º nível (ex.: estilo de luta do guerreiro). */
@@ -199,8 +202,10 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
   const antecedente = obterAntecedente(escolhas.antecedenteId)
   const raca = obterRaca(escolhas.racaId)
   const subraca = obterSubraca(raca, escolhas.subracaId)
+  const doAntecedente = aumentosValidosDoAntecedente(antecedente, escolhas.aumentosDoAntecedente)
   const con =
     escolhas.atributosBase.con +
+    (doAntecedente.con ?? 0) +
     (raca.aumentos.con ?? 0) +
     (subraca?.aumentos.con ?? 0) +
     (escolhas.escolhasRaciais?.aumentos?.includes('con') ? 1 : 0)
@@ -224,6 +229,7 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
     escolhasDeClasse: { ...escolhas.escolhasDeClasse },
     magias: [],
     antecedenteId: escolhas.antecedenteId,
+    ...(Object.keys(doAntecedente).length ? { aumentosDoAntecedente: doAntecedente } : {}),
     nivel: 1,
     metodoAtributos: escolhas.metodoAtributos,
     atributosBase: { ...escolhas.atributosBase },

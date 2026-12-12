@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { obterAntecedente, obterClasse, obterRaca } from '../../../regras/dnd5e/dados'
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
+import { aumentosValidosDoAntecedente } from '../../../regras/dnd5e/motor/ficha'
 import { criarPersonagem, ferramentasRepetidas, opcoesDePericiaDaClasse, periciasFixas, periciasRepetidas } from '../../../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { faltaEscolherMagias, limitesDeMagia, magiasDoPersonagem, magiasValidas, precisaEscolherMagias } from '../../../regras/dnd5e/motor/magias'
@@ -101,6 +102,10 @@ function pendencia(r: Rascunho, passo: IdPasso): string | null {
     }
     case 'antecedente': {
       const antecedente = obterAntecedente(r.antecedenteId)
+      if (antecedente.atributos) {
+        const valem = aumentosValidosDoAntecedente(antecedente, r.aumentosDoAntecedente)
+        if (Object.keys(valem).length === 0) return 'Escolha os aumentos de atributo do antecedente.'
+      }
       const precisa = (antecedente.escolhaFerramenta ? 1 : 0) + ferramentasRepetidas(r.classeId, r.antecedenteId).length
       const feitas = r.ferramentasEscolhidas.slice(0, precisa).filter((f) => f?.trim()).length
       if (feitas < precisa) return 'Escolha as ferramentas que faltam.'

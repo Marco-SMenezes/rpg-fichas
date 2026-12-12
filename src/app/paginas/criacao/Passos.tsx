@@ -21,7 +21,7 @@ import { filtrarPorLivros, siglaDaPagina } from '../../../regras/dnd5e/livros'
 import { useLivrosAtivos } from '../../livros'
 import { somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
-import type { Atributo, Especializavel, Habilidade, PericiaId } from '../../../regras/dnd5e/tipos'
+import type { Atributo, Especializavel, Habilidade, PericiaId, ValoresAtributos } from '../../../regras/dnd5e/tipos'
 import { sinal } from '../../../rolagem/rolagem'
 import { CamposHistoria } from '../../componentes/CamposHistoria'
 import { EditorIncremento } from '../../componentes/EditorIncremento'
@@ -405,6 +405,71 @@ export function PassoClasse({ r, mudar }: PropsPasso) {
   )
 }
 
+/** Antecedente de 2024: +2 e +1 em dois atributos dele, ou +1 em cada um dos três. */
+function AumentosDoAntecedente({ r, mudar, atributos }: PropsPasso & { atributos: Atributo[] }) {
+  const atual = r.aumentosDoAntecedente ?? {}
+  const tres = Object.keys(atual).length === 3
+  const em = (valor: number) => atributos.find((a) => atual[a] === valor) ?? ''
+  const definir = (valor: number, atributo: string) => {
+    const novo: Partial<ValoresAtributos> = {}
+    for (const a of atributos) if (atual[a] && atual[a] !== valor) novo[a] = atual[a]
+    // O mesmo atributo não leva +2 e +1: quem foi escolhido agora sai do outro valor.
+    if (atributo) {
+      delete novo[atributo as Atributo]
+      novo[atributo as Atributo] = valor
+    }
+    mudar({ aumentosDoAntecedente: novo })
+  }
+  const modo = (como: 'dois' | 'tres') => mudar({ aumentosDoAntecedente: como === 'tres' ? Object.fromEntries(atributos.map((a) => [a, 1])) : {} })
+  return (
+    <fieldset className="grupo">
+      <legend className="rotulo">Aumento de atributo do antecedente</legend>
+      <div className="lista-opcoes">
+        <Opcao
+          nome="aumento-antecedente"
+          marcado={!tres}
+          aoMudar={() => modo('dois')}
+          titulo="+2 em um e +1 em outro"
+          detalhe={atributos.map((a) => NOME_ATRIBUTO[a]).join(', ')}
+        />
+        <Opcao
+          nome="aumento-antecedente"
+          marcado={tres}
+          aoMudar={() => modo('tres')}
+          titulo="+1 em cada um dos três"
+          detalhe={atributos.map((a) => NOME_ATRIBUTO[a]).join(', ')}
+        />
+      </div>
+      {!tres && (
+        <>
+          <label className="campo">
+            <span className="rotulo">+2 em</span>
+            <select aria-label="+2 em" value={em(2)} onChange={(e) => definir(2, e.target.value)}>
+              <option value="">Escolha…</option>
+              {atributos.map((a) => (
+                <option key={a} value={a}>
+                  {NOME_ATRIBUTO[a]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="campo">
+            <span className="rotulo">+1 em</span>
+            <select aria-label="+1 em" value={em(1)} onChange={(e) => definir(1, e.target.value)}>
+              <option value="">Escolha…</option>
+              {atributos.map((a) => (
+                <option key={a} value={a}>
+                  {NOME_ATRIBUTO[a]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+    </fieldset>
+  )
+}
+
 /* ---------- 4. Antecedente ---------- */
 export function PassoAntecedente({ r, mudar }: PropsPasso) {
   const antecedente = obterAntecedente(r.antecedenteId)
@@ -426,7 +491,15 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
               key={a.id}
               nome="antecedente"
               marcado={a.id === r.antecedenteId}
-              aoMudar={() => mudar({ antecedenteId: a.id, ferramentasEscolhidas: [], periciasEscolhidas: [], especializacoes: [] })}
+              aoMudar={() =>
+                mudar({
+                  antecedenteId: a.id,
+                  ferramentasEscolhidas: [],
+                  periciasEscolhidas: [],
+                  especializacoes: [],
+                  aumentosDoAntecedente: undefined,
+                })
+              }
               titulo={a.nome}
               detalhe={`${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${pag(a.pagina)}`}
             />
@@ -449,6 +522,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
         )}
         <p className="suave">Ferramentas: {[...antecedente.ferramentas, escolha?.rotulo].filter(Boolean).join(', ')}.</p>
       </section>
+      {antecedente.atributos && <AumentosDoAntecedente r={r} mudar={mudar} atributos={antecedente.atributos} />}
       {escolha && (
         <fieldset className="grupo">
           <legend className="rotulo">{escolha.rotulo}</legend>
@@ -955,7 +1029,9 @@ export function PassoNiveis({ r, mudar }: PropsPasso) {
                   valor={talento.id ? talento : null}
                   aoMudar={(t) => mudar({ talentosDeNivel: { ...r.talentosDeNivel, [x.novoNivel]: t ?? { id: '', escolhas: {} } } })}
                   bloqueio={(t) =>
-                    outrosTalentos(r, x.novoNivel).includes(t.id) && !t.repetivel ? 'Já escolhido em outro nível.' : faltaRacaDoTalento(t, r.racaId, r.subracaId)
+                    outrosTalentos(r, x.novoNivel).includes(t.id) && !t.repetivel
+                      ? 'Já escolhido em outro nível.'
+                      : faltaRacaDoTalento(t, r.racaId, r.subracaId)
                   }
                   idiomasConhecidos={idiomasDoRascunho(r)}
                 />
