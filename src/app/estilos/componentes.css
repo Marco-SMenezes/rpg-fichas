@@ -52,6 +52,23 @@
   text-overflow: ellipsis;
 }
 
+/* Livros do topo: com nome, para ser achado; o número diz quantos livros extras estão ligados. */
+.botao-livros__conta {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+  font-size: var(--t-12);
+  font-weight: 700;
+  line-height: 1.4;
+}
+@media (max-width: 359px) {
+  .botao-livros__nome {
+    display: none;
+  }
+}
+
 /* ---------- Botões ---------- */
 .botao {
   display: inline-flex;

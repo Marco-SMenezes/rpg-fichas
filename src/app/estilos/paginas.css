@@ -155,7 +155,7 @@
   }
 }
 /* Passo Atributos: o passo inteiro (número, título e formulário) numa coluna centralizada, com letra e linhas maiores. */
-.criacao--atributos > :is(.rotulo, .criacao__titulo, .criacao__corpo) {
+.criacao--atributos > :is(.faixa-livros, .rotulo, .criacao__titulo, .criacao__corpo) {
   max-inline-size: 58rem;
   margin-inline: auto;
 }
@@ -222,6 +222,48 @@
   background: var(--acento);
   border-color: var(--acento);
   color: var(--sobre-acento);
+}
+/* Livros em uso na criação: uma faixa discreta, mas sempre à vista, com o botão de escolher. */
+.faixa-livros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8) var(--e-12);
+  margin: 0 0 var(--e-16);
+  padding: var(--e-8) var(--e-8) var(--e-8) var(--e-16);
+  border: 1px solid var(--linha);
+  border-left: 3px solid var(--acento);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+.faixa-livros > svg {
+  flex: none;
+  color: var(--acento);
+}
+.faixa-livros__texto {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.faixa-livros__nomes {
+  font-weight: 600;
+}
+.faixa-livros--aberta {
+  display: grid;
+  gap: var(--e-12);
+  padding: var(--e-16);
+}
+.faixa-livros__titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--e-8);
+  margin: 0;
+  font-size: var(--t-18);
+}
+.faixa-livros__titulo svg {
+  color: var(--acento);
 }
 .criacao__titulo {
   font-size: var(--t-36);

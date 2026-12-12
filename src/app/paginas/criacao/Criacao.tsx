@@ -12,6 +12,7 @@ import { TALENTO_POR_ID } from '../../../regras/dnd5e/dados/talentos'
 import { sinal } from '../../../rolagem/rolagem'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
+import { FaixaLivros } from '../../componentes/BotaoLivros'
 import { SeletorDeMagias } from '../ficha/blocos/Magias'
 import { personagens } from '../../estado'
 import { caminho, irPara } from '../../rotas'
@@ -282,12 +283,14 @@ export function Criacao() {
             </li>
           ))}
         </ol>
+        {atual.id !== 'nome' && <FaixaLivros />}
         <p className="rotulo numeros">
           Passo {passo + 1} de {PASSOS.length}
         </p>
         <h1 ref={titulo} tabIndex={-1} className="criacao__titulo">
           {atual.titulo}
         </h1>
+        {atual.id === 'nome' && <FaixaLivros aberta />}
 
         <form
           className="criacao__corpo"
