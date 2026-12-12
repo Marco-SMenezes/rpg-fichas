@@ -15,7 +15,7 @@ import type {
   ValoresAtributos,
 } from '../tipos'
 import { dadosDeVidaRecuperados, pvMedioPorNivel } from './calculos'
-import { calcularAtributos, calcularFicha, especializacoesDe, NOME_CATEGORIA_ARMADURA, periciasProficientes, regrasAtivas, regrasComOpcionais, substituidasPorOpcionais } from './ficha'
+import { calcularAtributos, calcularFicha, especializacoesDe, NOME_CATEGORIA_ARMADURA, periciasProficientes, regrasComOpcionais, substituidasPorOpcionais } from './ficha'
 import { problemaNasMagiasDoNivel } from './travas'
 import { talentosDe } from './talentos'
 import { TALENTO_POR_ID } from '../dados/talentos'
