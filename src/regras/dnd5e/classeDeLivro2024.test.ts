@@ -28,7 +28,15 @@ afterEach(() => descarregarLivro('phb24'))
 describe('classe de livro com mecânicas (Ataque Extra e afins)', () => {
   it('as mecânicas viram contas da classe: ataques por ação por nível', () => {
     const r = registrarLivro('phb24', {
-      classes: [classe({ mecanicas: [{ nivel: 5, ataquesPorAcao: 2 }, { nivel: 11, ataquesPorAcao: 3 }, { nivel: 20, ataquesPorAcao: 4 }] })],
+      classes: [
+        classe({
+          mecanicas: [
+            { nivel: 5, ataquesPorAcao: 2 },
+            { nivel: 11, ataquesPorAcao: 3 },
+            { nivel: 20, ataquesPorAcao: 4 },
+          ],
+        }),
+      ],
     })
     expect(r.classes).toBe(1)
     const c = obterClasse('classe-teste')
