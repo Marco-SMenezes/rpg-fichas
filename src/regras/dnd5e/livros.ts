@@ -22,7 +22,7 @@ export interface Livro {
 export const LIVROS: Livro[] = [
   { id: 'phb14', nome: 'Livro do Jogador (2014)', sigla: 'LdJ', edicao: '2014', base: true, conteudo: true },
   { id: 'xge', nome: 'Guia de Xanathar para Todas as Coisas', sigla: 'GXT', edicao: '2014', base: false, conteudo: true },
-  { id: 'tce', nome: 'Caldeirão de Tasha para Tudo', sigla: 'CTT', edicao: '2014', base: false, conteudo: false },
+  { id: 'tce', nome: 'Caldeirão de Tasha para Tudo', sigla: 'CTT', edicao: '2014', base: false, conteudo: true },
   { id: 'phb24', nome: 'Livro do Jogador (2024)', sigla: 'LdJ24', edicao: '2024', base: false, conteudo: false },
 ]
 

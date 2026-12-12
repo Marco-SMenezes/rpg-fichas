@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { obterClasse } from './dados'
-import { MAGIAS } from './dados/magias'
+import { MAGIAS, MAGIA_POR_ID } from './dados/magias'
 import { TALENTOS, TALENTO_POR_ID } from './dados/talentos'
 import { faltaRacaDoTalento } from './motor/progressao'
 import { descarregarLivro, livrosCarregados, registrarLivro } from './registroDeLivros'
@@ -78,9 +78,11 @@ describe('registro de livros', () => {
     })
     expect(MAGIAS).toHaveLength(total + 1)
     expect(MAGIAS.find((m) => m.id === 'xge-magia-teste')?.fonte).toBe('xge')
+    expect(MAGIA_POR_ID['xge-magia-teste']?.fonte).toBe('xge')
     expect(MAGIAS[0]!.classes).toContain('artifice')
     descarregarLivro('xge')
     expect(MAGIAS).toHaveLength(total)
+    expect(MAGIA_POR_ID['xge-magia-teste']).toBeUndefined()
     expect(MAGIAS[0]!.classes).toEqual(classesAntes)
   })
 

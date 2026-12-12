@@ -6,7 +6,7 @@
  */
 import { CLASSES } from './dados'
 import { NOME_ATRIBUTO } from './dados/atributos'
-import { MAGIAS } from './dados/magias'
+import { MAGIAS, MAGIA_POR_ID } from './dados/magias'
 import { TALENTOS, TALENTO_POR_ID } from './dados/talentos'
 import type { LivroId } from './livros'
 import type { Atributo, EscolhaDeClasse, HabilidadeDeClasse, Magia, Subclasse, Talento } from './tipos'
@@ -70,7 +70,12 @@ export function descarregarLivro(livro: LivroId): void {
   for (const c of CLASSES) {
     for (let i = c.subclasses.length - 1; i >= 0; i--) if (c.subclasses[i]!.fonte === livro) c.subclasses.splice(i, 1)
   }
-  for (let i = MAGIAS.length - 1; i >= 0; i--) if (MAGIAS[i]!.fonte === livro) MAGIAS.splice(i, 1)
+  for (let i = MAGIAS.length - 1; i >= 0; i--) {
+    const m = MAGIAS[i]!
+    if (m.fonte !== livro) continue
+    MAGIAS.splice(i, 1)
+    if (MAGIA_POR_ID[m.id] === m) delete MAGIA_POR_ID[m.id]
+  }
   for (let i = TALENTOS.length - 1; i >= 0; i--) {
     const t = TALENTOS[i]!
     if (t.fonte !== livro) continue
@@ -101,7 +106,10 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       relatorio.ignorados.push(`${m.id}: id de magia já existe`)
       continue
     }
-    MAGIAS.push({ ...m, fonte: livro })
+    const nova = { ...m, fonte: livro }
+    MAGIAS.push(nova)
+    // A ficha procura magias pelo id: sem isto, magia de livro escolhida sumiria da lista do personagem.
+    MAGIA_POR_ID[nova.id] = nova
     relatorio.magias++
   }
 
