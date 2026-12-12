@@ -234,6 +234,8 @@ export interface OpcaoDeEscolha {
   exigeEscolha?: { id: string; valor: string; nivel: number; nome: string }
   /** Magia que precisa conhecer (ex.: rajada mística); vira aviso na ficha. */
   exigeMagia?: string
+  /** Contas que a opção muda quando escolhida (estilos de luta de livro). */
+  regras?: RegrasDeClasse
 }
 
 export interface EscolhaDeClasse {
@@ -312,6 +314,22 @@ export interface RegrasDeClasse {
   idiomasExtras?: (c: ContextoEscolhas) => string[]
   /** Valores extras para mostrar na ficha (dano de fúria, CD do chi…). */
   extras?: (c: ContextoClasse) => { nome: string; valor: string }[]
+  /** Somado à iniciativa (Audácia Devassa, Astúcia Tática…). */
+  iniciativaExtra?: (c: ContextoClasse) => number
+  /** Bônus na CA conforme a armadura vestida (Alma da Forja: +1 com armadura pesada). */
+  caExtra?: (c: ContextoClasse, veste: { armadura: CategoriaArmadura | null; escudo: boolean }) => { bonus: number; nome: string }[]
+  /** Resistências e imunidades a tipos de dano. */
+  resistenciasDanoExtras?: (c: ContextoEscolhas) => string[]
+  imunidadesDano?: (c: ContextoEscolhas) => string[]
+  /** Visão no escuro: `metros` se não tiver; com `soma`, quem já tem ganha esse tanto a mais. */
+  visaoNoEscuroExtra?: (nivel: number) => { metros: number; soma?: number } | null
+  /** Proficiências em resistências que dependem de escolhas ou do nível. */
+  resistenciasDinamicas?: (c: ContextoEscolhas) => Atributo[]
+  ferramentasExtras?: (c: ContextoEscolhas) => string[]
+  /** Metros a mais de deslocamento ('qualquer': vale com qualquer armadura). */
+  deslocamentosExtras?: (c: ContextoEscolhas) => { metros: number; semArmadura: 'nenhuma' | 'pesada' | 'qualquer' }[]
+  /** PV máximos a mais (total, já multiplicado pelo nível). */
+  pvExtra?: (c: ContextoClasse) => number
 }
 
 export interface Subclasse extends RegrasDeClasse {
@@ -418,6 +436,13 @@ export interface EfeitosDeTalento {
   recursos?: Recurso[]
   /** Escolhas para mostrar na ficha ("Truques: Luz, Mãos Mágicas"). */
   detalhes?: string[]
+  resistenciasDano?: string[]
+  especializacoes?: PericiaId[]
+  ferramentas?: string[]
+  /** CA sem armadura (Couro Dracônico: 13 + Des). */
+  defesaSemArmadura?: { base?: number; atributo?: Atributo; permiteEscudo: boolean }
+  /** Valores calculados para mostrar na ficha (CD, dano…). */
+  extras?: { nome: string; valor: string }[]
 }
 
 export interface EscolhaDeTalento {
@@ -448,7 +473,8 @@ export interface Talento {
   }
   repetivel?: boolean
   escolhas?: EscolhaDeTalento[]
-  efeitos?: (escolhas: Record<string, string>) => EfeitosDeTalento
+  /** `ctx` (nível, proficiência e modificadores) só vem no cálculo da ficha; sem ele, contas usam zero. */
+  efeitos?: (escolhas: Record<string, string>, ctx?: ContextoClasse) => EfeitosDeTalento
   /** Magias que o talento dá e como se usam (vão para a lista de magias da ficha). */
   magias?: (escolhas: Record<string, string>) => MagiaDoTalento[]
 }

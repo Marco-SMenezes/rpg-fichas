@@ -30,6 +30,7 @@ import type {
   ItemInventario,
   Personagem,
   PericiaId,
+  RegrasDeClasse,
   ValoresAtributos,
 } from '../tipos'
 import {
@@ -122,6 +123,7 @@ export interface FichaCalculada {
   margemCritico: number
   estilosDeLuta: EstiloDeLuta[]
   resistenciasDano: string[]
+  imunidadesDano: string[]
   visaoNoEscuro: number | null
   /** Arma de sopro do draconato. */
   sopro: { dano: string; tipo: string; area: string; teste: Atributo; cd: number } | null
@@ -190,6 +192,20 @@ export function regrasAtivas(p: Personagem) {
   return [classe, ...(subclasse ? [subclasse] : [])] as const
 }
 
+/** As regras ativas e as das opções escolhidas que mudam contas (estilos de luta de livro…). */
+export function regrasDeCalculo(p: Personagem): RegrasDeClasse[] {
+  const base = regrasAtivas(p)
+  const escolhas = p.escolhasDeClasse ?? {}
+  const dasOpcoes = base.flatMap((r) =>
+    (r.escolhas ?? []).flatMap((e) => {
+      if (e.nivel > p.nivel) return []
+      const o = e.opcoes.find((x) => x.id === escolhas[e.id])
+      return o?.regras ? [o.regras] : []
+    }),
+  )
+  return [...base, ...dasOpcoes]
+}
+
 export function estilosDeLuta(p: Personagem): EstiloDeLuta[] {
   return Object.entries(p.escolhasDeClasse ?? {})
     .filter(([k]) => k.startsWith('estiloDeLuta'))
@@ -228,7 +244,7 @@ export function periciasProficientes(p: Personagem): Set<PericiaId> {
     ...mecanicasRaciais(p).pericias,
     ...antecedente.pericias,
     ...p.periciasEscolhidas,
-    ...regrasAtivas(p).flatMap((r) => r.periciasExtras?.(c) ?? []),
+    ...regrasDeCalculo(p).flatMap((r) => r.periciasExtras?.(c) ?? []),
     ...efeitosDosTalentos(p).pericias,
   ])
 }
@@ -236,7 +252,11 @@ export function periciasProficientes(p: Personagem): Set<PericiaId> {
 /** Especializações: as escolhidas (ladino, bardo) e as que vêm de escolhas da subclasse. */
 export function especializacoesDe(p: Personagem): Set<string> {
   const c = { nivel: p.nivel, escolhas: p.escolhasDeClasse ?? {} }
-  return new Set<string>([...p.especializacoes, ...regrasAtivas(p).flatMap((r) => r.especializacoesExtras?.(c) ?? [])])
+  return new Set<string>([
+    ...p.especializacoes,
+    ...regrasDeCalculo(p).flatMap((r) => r.especializacoesExtras?.(c) ?? []),
+    ...efeitosDosTalentos(p).especializacoes,
+  ])
 }
 
 export function habilidadesDeClasseAte(classe: Classe, subclasseId: string | null, nivel: number): HabilidadeDeClasse[] {
@@ -336,23 +356,25 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const nivel = p.nivel
   const prof = bonusProficiencia(nivel)
   const atributos = calcularAtributos(p)
-  const talentos = efeitosDosTalentos(p)
-
-  // Testes de resistência
-  const resistenciasProf = new Set<Atributo>([
-    ...classe.resistencias,
-    ...(classe.resistenciasPorNivel ?? []).filter((r) => r.nivel <= nivel).map((r) => r.atributo),
-    ...regrasAtivas(p).flatMap((r) => r.resistenciasExtras ?? []).filter((r) => r.nivel <= nivel).map((r) => r.atributo),
-    ...talentos.resistencias,
-  ])
-  const resistencias = {} as FichaCalculada['resistencias']
-  const ctxResistencias: ContextoClasse = {
+  const ctx: ContextoClasse = {
     nivel,
     proficiencia: prof,
     mod: Object.fromEntries(ATRIBUTOS.map(({ id }) => [id, atributos[id].modificador])) as Record<Atributo, number>,
     escolhas: p.escolhasDeClasse ?? {},
   }
-  const bonusResist = regrasAtivas(p).reduce((n, r) => n + (r.bonusResistencias?.(ctxResistencias) ?? 0), 0)
+  const regras = regrasDeCalculo(p)
+  const talentos = efeitosDosTalentos(p, ctx)
+
+  // Testes de resistência
+  const resistenciasProf = new Set<Atributo>([
+    ...classe.resistencias,
+    ...(classe.resistenciasPorNivel ?? []).filter((r) => r.nivel <= nivel).map((r) => r.atributo),
+    ...regras.flatMap((r) => r.resistenciasExtras ?? []).filter((r) => r.nivel <= nivel).map((r) => r.atributo),
+    ...regras.flatMap((r) => r.resistenciasDinamicas?.(ctx) ?? []),
+    ...talentos.resistencias,
+  ])
+  const resistencias = {} as FichaCalculada['resistencias']
+  const bonusResist = regras.reduce((n, r) => n + (r.bonusResistencias?.(ctx) ?? 0), 0)
   for (const { id } of ATRIBUTOS) {
     const proficiente = resistenciasProf.has(id)
     resistencias[id] = {
@@ -385,19 +407,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     .filter((x): x is Armadura => x?.tipo === 'armadura')
   const armadura = armaduras.find((a) => a.categoria !== 'escudo') ?? null
   const escudo = armaduras.some((a) => a.categoria === 'escudo')
-  const regras = regrasAtivas(p)
   const estilos = estilosDeLuta(p)
-  const ctx: ContextoClasse = {
-    nivel,
-    proficiencia: prof,
-    mod: Object.fromEntries(ATRIBUTOS.map(({ id }) => [id, atributos[id].modificador])) as Record<Atributo, number>,
-    escolhas: p.escolhasDeClasse ?? {},
-  }
   let ca = classeDeArmadura(atributos.des.modificador, armadura, escudo, talentos.desMaxArmaduraMedia || undefined)
   let descricaoCa = [armadura ? armadura.nome : 'Sem armadura', escudo ? 'escudo' : null].filter(Boolean).join(' + ')
   if (!armadura) {
-    for (const r of regras) {
-      const d = r.defesaSemArmadura
+    for (const d of [...regras.map((r) => r.defesaSemArmadura), talentos.defesaSemArmadura]) {
       if (!d || (escudo && !d.permiteEscudo)) continue
       const valor = (d.base ?? 10) + atributos.des.modificador + (d.atributo ? atributos[d.atributo].modificador : 0) + (escudo ? 2 : 0)
       if (valor > ca) {
@@ -409,6 +423,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   if (armadura && estilos.includes('defesa')) {
     ca += 1
     descricaoCa += ' + Defesa'
+  }
+  for (const b of regras.flatMap((r) => r.caExtra?.(ctx, { armadura: armadura?.categoria ?? null, escudo }) ?? [])) {
+    if (!b.bonus) continue
+    ca += b.bonus
+    descricaoCa += ` + ${b.nome}`
   }
   // Ambidestro: +1 na CA com uma arma corpo a corpo em cada mão (LdJ p. 167).
   const ambidestro = talentosDe(p).some((t) => t.talento.id === 'ambidestro')
@@ -449,6 +468,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     const extra = r.deslocamentoExtra?.(nivel)
     if (!extra || !extra.metros) continue
     const permitido = extra.semArmadura === 'pesada' ? armadura?.categoria !== 'pesada' : !armadura && !escudo
+    if (permitido) deslocamento += extra.metros
+  }
+  for (const extra of regras.flatMap((r) => r.deslocamentosExtras?.(ctx) ?? [])) {
+    const permitido =
+      extra.semArmadura === 'qualquer' || (extra.semArmadura === 'pesada' ? armadura?.categoria !== 'pesada' : !armadura && !escudo)
     if (permitido) deslocamento += extra.metros
   }
 
@@ -533,6 +557,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       ...antecedente.ferramentas,
       ...ferramentasSubclasse,
       ...racial.ferramentas,
+      ...regras.flatMap((r) => r.ferramentasExtras?.(ctx) ?? []),
+      ...talentos.ferramentas,
       ...p.ferramentasEscolhidas,
       ...Object.entries(p.escolhasDeClasse ?? {})
         .filter(([k, v]) => v && (k === 'ferramenta' || k.startsWith('instrumento')))
@@ -540,7 +566,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ]),
   )
   const nomesArmas = [
-    ...Array.from(new Set([...classe.armas.categorias, ...regrasAtivas(p).flatMap((r) => r.armasCategorias ?? [])])).map((c) =>
+    ...Array.from(new Set([...classe.armas.categorias, ...regras.flatMap((r) => r.armasCategorias ?? [])])).map((c) =>
       c === 'simples' ? 'Armas simples' : 'Armas marciais',
     ),
     ...[...classe.armas.especificas, ...armasExtras].map((id) => buscarItem(id)?.nome ?? id),
@@ -566,6 +592,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       }
     : null
 
+  const imunidadesDano = Array.from(new Set(regras.flatMap((r) => r.imunidadesDano?.(ctx) ?? [])))
+
   const { carga: capacidade, arrastar } = capacidadeDeCarga(atributos.for.valor)
   const peso = pesoTotal(p.inventario)
   if (peso > capacidade) avisos.push('Carga acima da capacidade.')
@@ -578,14 +606,15 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     pericias,
     percepcaoPassiva: percepcaoPassiva(percepcao.bonus) + talentos.passivas,
     ca: { valor: ca, descricao: descricaoCa },
-    iniciativa: atributos.des.modificador + talentos.iniciativa,
+    iniciativa: atributos.des.modificador + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0),
     deslocamento,
     exaustao,
     ambidestro,
     magiasDeTalento: talentosDe(p).reduce((n, t) => n + (t.talento.magias?.(t.escolhas).length ?? 0), 0),
     pvMaximo: (exaustao >= 4 ? (x: number) => Math.floor(x / 2) : (x: number) => x)(
       pvMaximo(classe.dadoDeVida, atributos.con.modificador, p.pvPorNivel.slice(0, nivel - 1)) +
-      (racial.pvPorNivel + talentos.pvPorNivel + regras.reduce((n, r) => n + (r.pvPorNivel ?? 0), 0)) * nivel,
+      (racial.pvPorNivel + talentos.pvPorNivel + regras.reduce((n, r) => n + (r.pvPorNivel ?? 0), 0)) * nivel +
+      regras.reduce((n, r) => n + (r.pvExtra?.(ctx) ?? 0), 0),
     ),
     dadoDeVida: classe.dadoDeVida,
     dadosDeVidaTotal: nivel,
@@ -606,12 +635,19 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     },
     conjuracao,
     recursos: [...regras.flatMap((r) => r.recursos?.(ctx) ?? []), ...talentos.recursos].map((r) => ({ ...r, gastos: Math.min(p.estado.recursosGastos?.[r.id] ?? 0, r.maximo ?? Infinity) })),
-    extras: regras.flatMap((r) => r.extras?.(ctx) ?? []),
+    extras: [...regras.flatMap((r) => r.extras?.(ctx) ?? []), ...talentos.extras],
     ataquesPorAcao: Math.max(1, ...regras.map((r) => r.ataquesPorAcao?.(nivel) ?? 1)),
     margemCritico: Math.min(20, ...regras.map((r) => r.margemCritico?.(nivel) ?? 20)),
     estilosDeLuta: estilos,
-    resistenciasDano: Array.from(new Set(racial.resistenciasDano)),
-    visaoNoEscuro: racial.visaoNoEscuro,
+    resistenciasDano: Array.from(
+      new Set([...racial.resistenciasDano, ...talentos.resistenciasDano, ...regras.flatMap((r) => r.resistenciasDanoExtras?.(ctx) ?? [])]),
+    ).filter((x) => !imunidadesDano.includes(x)),
+    imunidadesDano,
+    visaoNoEscuro: regras.reduce<number | null>((v, r) => {
+      const extra = r.visaoNoEscuroExtra?.(nivel)
+      if (!extra) return v
+      return v ? Math.max(v, v + (extra.soma ?? 0), extra.soma ? 0 : extra.metros) : extra.metros
+    }, racial.visaoNoEscuro),
     sopro: racial.ancestral
       ? {
           dano: `${dadosSopro(nivel)}d6`,

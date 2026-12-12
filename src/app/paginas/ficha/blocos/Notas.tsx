@@ -25,6 +25,12 @@ export function BlocoProficiencias({ f }: PropsBloco) {
           <dd>{f.resistenciasDano.join(', ')}</dd>
         </>
       )}
+      {f.imunidadesDano.length > 0 && (
+        <>
+          <dt>Imunidades</dt>
+          <dd>{f.imunidadesDano.join(', ')}</dd>
+        </>
+      )}
     </dl>
   )
 }

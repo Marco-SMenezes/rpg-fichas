@@ -1,7 +1,7 @@
 /** Talentos do personagem e a soma dos efeitos deles (sem depender da ficha calculada). */
 import { obterRaca } from '../dados'
 import { TALENTO_POR_ID } from '../dados/talentos'
-import type { EfeitosDeTalento, Personagem, Talento, TalentoEscolhido, ValoresAtributos } from '../tipos'
+import type { ContextoClasse, EfeitosDeTalento, Personagem, Talento, TalentoEscolhido, ValoresAtributos } from '../tipos'
 
 export interface TalentoDoPersonagem {
   talento: Talento
@@ -31,7 +31,10 @@ export function aumentosDoTalento(t: TalentoEscolhido | undefined | null): Parti
 }
 
 /** Soma dos efeitos de todos os talentos (sem os aumentos, que entram nos atributos). */
-export function efeitosDosTalentos(p: Personagem): Required<Omit<EfeitosDeTalento, 'aumentos' | 'detalhes'>> {
+export function efeitosDosTalentos(
+  p: Personagem,
+  ctx?: ContextoClasse,
+): Required<Omit<EfeitosDeTalento, 'aumentos' | 'detalhes' | 'defesaSemArmadura'>> & Pick<EfeitosDeTalento, 'defesaSemArmadura'> {
   const soma = {
     iniciativa: 0,
     pvPorNivel: 0,
@@ -44,9 +47,14 @@ export function efeitosDosTalentos(p: Personagem): Required<Omit<EfeitosDeTalent
     armas: [] as string[],
     desMaxArmaduraMedia: 0,
     recursos: [] as EfeitosDeTalento['recursos'] & {},
+    resistenciasDano: [] as string[],
+    especializacoes: [] as EfeitosDeTalento['especializacoes'] & {},
+    ferramentas: [] as string[],
+    extras: [] as EfeitosDeTalento['extras'] & {},
+    defesaSemArmadura: undefined as EfeitosDeTalento['defesaSemArmadura'],
   }
   for (const { talento, escolhas } of talentosDe(p)) {
-    const e = talento.efeitos?.(escolhas) ?? {}
+    const e = talento.efeitos?.(escolhas, ctx) ?? {}
     soma.iniciativa += e.iniciativa ?? 0
     soma.pvPorNivel += e.pvPorNivel ?? 0
     soma.deslocamento += e.deslocamento ?? 0
@@ -58,6 +66,11 @@ export function efeitosDosTalentos(p: Personagem): Required<Omit<EfeitosDeTalent
     soma.armas.push(...(e.armas ?? []))
     soma.desMaxArmaduraMedia = Math.max(soma.desMaxArmaduraMedia, e.desMaxArmaduraMedia ?? 0)
     soma.recursos.push(...(e.recursos ?? []))
+    soma.resistenciasDano.push(...(e.resistenciasDano ?? []))
+    soma.especializacoes.push(...(e.especializacoes ?? []))
+    soma.ferramentas.push(...(e.ferramentas ?? []))
+    soma.extras.push(...(e.extras ?? []))
+    soma.defesaSemArmadura ??= e.defesaSemArmadura
   }
   return soma
 }
