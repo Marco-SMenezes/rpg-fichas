@@ -15,7 +15,7 @@ import type {
   ValoresAtributos,
 } from '../tipos'
 import { dadosDeVidaRecuperados, pvMedioPorNivel } from './calculos'
-import { calcularAtributos, calcularFicha, especializacoesDe, NOME_CATEGORIA_ARMADURA, periciasProficientes, regrasAtivas } from './ficha'
+import { calcularAtributos, calcularFicha, especializacoesDe, NOME_CATEGORIA_ARMADURA, periciasProficientes, regrasAtivas, regrasComOpcionais, substituidasPorOpcionais } from './ficha'
 import { problemaNasMagiasDoNivel } from './travas'
 import { talentosDe } from './talentos'
 import { TALENTO_POR_ID } from '../dados/talentos'
@@ -238,16 +238,21 @@ export interface TrocaPermitida {
 
 export function requisitosDoProximoNivel(p: Personagem): RequisitosDeNivel | null {
   if (p.nivel >= 20) return null
-  return requisitosDoNivel(p.classeId, p.nivel + 1, p.subclasseId)
+  return requisitosDoNivel(p.classeId, p.nivel + 1, p.subclasseId, substituidasPorOpcionais(p))
 }
 
-/** O que a classe pede ao chegar em `novoNivel` (2 a 20). */
-export function requisitosDoNivel(classeId: string, novoNivel: number, subclasseId: string | null = null): RequisitosDeNivel {
+/** O que a classe pede ao chegar em `novoNivel` (2 a 20). `fora`: escolhas substituídas por regras opcionais em uso. */
+export function requisitosDoNivel(
+  classeId: string,
+  novoNivel: number,
+  subclasseId: string | null = null,
+  fora: ReadonlySet<string> = new Set(),
+): RequisitosDeNivel {
   const classe = obterClasse(classeId)
   const subclasse = classe.subclasses.find((s) => s.id === subclasseId)
   const todas = [...(classe.escolhas ?? []), ...(subclasse?.escolhas ?? [])]
   return {
-    escolhas: todas.filter((e) => e.nivel === novoNivel),
+    escolhas: todas.filter((e) => e.nivel === novoNivel && !fora.has(e.id)),
     trocas: [...(classe.trocas ?? []), ...(subclasse?.trocas ?? [])]
       .filter((t) => t.niveis.includes(novoNivel))
       .map((t) => ({
@@ -357,7 +362,7 @@ export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personag
   }
 
   const magiasDaFicha = escolhas.magias ?? p.magias.map((m) => m.id)
-  const reqComSubclasse = requisitosDoNivel(p.classeId, req.novoNivel, req.escolherSubclasse ? (escolhas.subclasseId ?? null) : p.subclasseId)
+  const reqComSubclasse = requisitosDoNivel(p.classeId, req.novoNivel, req.escolherSubclasse ? (escolhas.subclasseId ?? null) : p.subclasseId, substituidasPorOpcionais(p))
   for (const e of reqComSubclasse.escolhas) {
     const valor = escolhas.escolhas?.[e.id]
     const opcao = e.opcoes.find((o) => o.id === valor)
@@ -435,9 +440,10 @@ export function criarEmNivel(escolhas: EscolhasDeCriacao, niveis: EscolhasDeNive
  * (ex.: fichas criadas antes de uma escolha existir no Tomo).
  */
 export function escolhasPendentes(p: Personagem): EscolhaDeClasse[] {
-  return regrasAtivas(p)
+  const substituidas = substituidasPorOpcionais(p)
+  return regrasComOpcionais(p)
     .flatMap((r) => r.escolhas ?? [])
-    .filter((e) => e.nivel <= p.nivel && !p.escolhasDeClasse?.[e.id])
+    .filter((e) => e.nivel <= p.nivel && !p.escolhasDeClasse?.[e.id] && !substituidas.has(e.id))
 }
 
 /* ---------- Talentos (regra opcional, LdJ p. 167) ---------- */

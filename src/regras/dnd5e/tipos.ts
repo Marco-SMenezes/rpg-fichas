@@ -183,6 +183,12 @@ export interface AncestralDraconico {
 
 export interface HabilidadeDeClasse extends Habilidade {
   nivel: number
+  /** Regra opcional de livro: contas que valem quando a ficha usa esta habilidade. */
+  regras?: RegrasDeClasse
+  /** Regra opcional de livro: ids de habilidades e de escolhas da classe que ela substitui. */
+  substitui?: string[]
+  /** Regra opcional de livro: nomes de valores e recursos da classe que somem quando ela está em uso. */
+  tira?: string[]
 }
 
 export interface OpcaoEquipamento {
@@ -576,6 +582,8 @@ export interface Personagem {
   magias: { id: string; preparada: boolean; copiada?: boolean; aprendidaNo?: number }[]
   /** Escolhas de classe e subclasse por id (estilo de luta, totem…). */
   escolhasDeClasse: Record<string, string>
+  /** Regras opcionais de classe (livros) que a ficha usa, por id da habilidade. */
+  opcionaisEmUso?: string[]
   /** Perícias escolhidas na classe (e substitutas por sobreposição). */
   periciasEscolhidas: PericiaId[]
   especializacoes: Especializavel[]

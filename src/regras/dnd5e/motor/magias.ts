@@ -1,7 +1,7 @@
 /** Escolha de magias: o que cada personagem pode pegar e quantas. */
 import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
 import type { Atributo, Magia, Personagem } from '../tipos'
-import { calcularFicha, regrasAtivas, type FichaCalculada } from './ficha'
+import { calcularFicha, regrasAtivas, regrasComOpcionais, type FichaCalculada } from './ficha'
 import { talentosDe } from './talentos'
 import { circulosDeArcana, ehDaArcana, motivoParaDesmarcar, motivoParaMarcar, motivoParaPreparar, type ContextoDeMagias } from './travas'
 
@@ -69,7 +69,7 @@ export function magiasDisponiveis(p: Personagem, deOutrasClasses = false): Magia
 
 /** Magias sempre preparadas pelo nível atual (domínio, juramento, terreno…). */
 export function magiasSempre(p: Personagem): Magia[] {
-  const ids = regrasAtivas(p).flatMap((r) => {
+  const ids = regrasComOpcionais(p).flatMap((r) => {
     const porNivel = (tabela: Record<number, string[]> | undefined) =>
       Object.entries(tabela ?? {})
         .filter(([n]) => Number(n) <= p.nivel)

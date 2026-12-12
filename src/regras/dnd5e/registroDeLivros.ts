@@ -27,12 +27,20 @@ import type {
   MagiaDoTalento,
   OpcaoDeEscolha,
   Recurso,
+  RegrasDeClasse,
   Subclasse,
   Talento,
   TipoConjurador,
 } from './tipos'
 
 /** Opção de escolha vinda do livro: pode trazer contas que valem quando é a escolhida. */
+/** Regra opcional de classe: o texto e, se houver, as contas que valem quando a ficha a usa. */
+export type HabilidadeOpcionalDeLivro = Omit<HabilidadeDeClasse, 'regras'> & {
+  mecanicas?: MecanicaDeLivro[]
+  magiasSempre?: Record<number, string[]>
+  escolhas?: EscolhaDeClasse[]
+}
+
 export type OpcaoDeLivro = Omit<OpcaoDeEscolha, 'regras'> & { mecanicas?: MecanicaDeLivro[] }
 
 export interface SubclasseDeLivro {
@@ -174,7 +182,7 @@ export interface DadosDoLivro {
   listasExtras?: Record<string, string[]>
   opcoesExtras?: OpcoesExtrasDeLivro[]
   /** Regras opcionais de classe: aparecem na ficha como habilidade marcada como opcional. */
-  habilidadesOpcionais?: { classe: string; habilidades: HabilidadeDeClasse[] }[]
+  habilidadesOpcionais?: { classe: string; habilidades: HabilidadeOpcionalDeLivro[] }[]
 }
 
 export interface RelatorioDoRegistro {
@@ -363,7 +371,26 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     for (const h of grupo.habilidades) {
       if (!h || typeof h.id !== 'string' || typeof h.nome !== 'string' || typeof h.nivel !== 'number') continue
       if (classe.habilidades.some((x) => x.id === h.id)) continue
-      classe.habilidades.push({ ...h, fonte: livro, opcional: true })
+      const { mecanicas, magiasSempre, escolhas, regras: _regras, substitui, tira, ...texto } = h as HabilidadeOpcionalDeLivro & { regras?: unknown }
+      const regras: RegrasDeClasse = { ...regrasDasMecanicas(mecanicasValidas(mecanicas, h.id, relatorio)) }
+      if (Array.isArray(escolhas) && escolhas.length) regras.escolhas = converterEscolhas(escolhas, h.id, relatorio)
+      const sempre: Record<number, string[]> = {}
+      for (const [n, ids] of Object.entries(magiasSempre ?? {})) {
+        const bons = (Array.isArray(ids) ? ids : []).filter((id) =>
+          MAGIAS.some((x) => x.id === id) ? true : (relatorio.ignorados.push(`${h.id}: magia ${id} não existe`), false),
+        )
+        if (bons.length) sempre[Number(n)] = bons
+      }
+      if (Object.keys(sempre).length) regras.magiasSempre = sempre
+      const textos = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string') : undefined)
+      classe.habilidades.push({
+        ...texto,
+        fonte: livro,
+        opcional: true,
+        ...(Object.keys(regras).length ? { regras } : {}),
+        ...(textos(substitui)?.length ? { substitui: textos(substitui) } : {}),
+        ...(textos(tira)?.length ? { tira: textos(tira) } : {}),
+      })
     }
     classe.habilidades.sort((a, b) => a.nivel - b.nivel)
   }

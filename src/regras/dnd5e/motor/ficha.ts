@@ -192,9 +192,26 @@ export function regrasAtivas(p: Personagem) {
   return [classe, ...(subclasse ? [subclasse] : [])] as const
 }
 
+/** Regras opcionais de classe (livros) que a ficha usa e que já valem no nível dela. */
+export function opcionaisEmUso(p: Personagem): HabilidadeDeClasse[] {
+  const ligadas = new Set(p.opcionaisEmUso ?? [])
+  if (ligadas.size === 0) return []
+  return obterClasse(p.classeId).habilidades.filter((h) => h.opcional && h.nivel <= p.nivel && ligadas.has(h.id))
+}
+
+/** Ids de habilidades e escolhas da classe que uma regra opcional em uso substitui. */
+export function substituidasPorOpcionais(p: Personagem): Set<string> {
+  return new Set(opcionaisEmUso(p).flatMap((h) => h.substitui ?? []))
+}
+
+/** As regras ativas mais as das regras opcionais em uso (escolhas, magias sempre preparadas e contas). */
+export function regrasComOpcionais(p: Personagem): RegrasDeClasse[] {
+  return [...regrasAtivas(p), ...opcionaisEmUso(p).flatMap((h) => (h.regras ? [h.regras] : []))]
+}
+
 /** As regras ativas e as das opções escolhidas que mudam contas (estilos de luta de livro…). */
 export function regrasDeCalculo(p: Personagem): RegrasDeClasse[] {
-  const base = regrasAtivas(p)
+  const base = regrasComOpcionais(p)
   const escolhas = p.escolhasDeClasse ?? {}
   const dasOpcoes = base.flatMap((r) =>
     (r.escolhas ?? []).flatMap((e) => {
@@ -455,7 +472,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
 
   // Escolhas que pedem uma magia conhecida (ex.: Explosão Agonizante pede rajada mística).
   const conhecidas = new Set(p.magias.map((x) => x.id))
-  for (const r of regrasAtivas(p)) {
+  for (const r of regrasComOpcionais(p)) {
     for (const e of r.escolhas ?? []) {
       const o = e.opcoes.find((x) => x.id === p.escolhasDeClasse?.[e.id])
       if (o?.exigeMagia && !conhecidas.has(o.exigeMagia)) {
@@ -532,10 +549,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
 
   // Habilidades
+  const substituidas = substituidasPorOpcionais(p)
+  const tiradas = new Set(opcionaisEmUso(p).flatMap((h) => h.tira ?? []))
   const habilidades: HabilidadeNaFicha[] = [
     ...raca.tracos.map((t) => ({ ...t, origem: raca.nome })),
     ...(subraca?.tracos ?? []).map((t) => ({ ...t, origem: subraca!.nome })),
-    ...habilidadesDeClasseAte(classe, p.subclasseId, nivel).map((h) => ({
+    ...habilidadesDeClasseAte(classe, p.subclasseId, nivel).filter((h) => !substituidas.has(h.id)).map((h) => ({
       ...h,
       origem: classe.habilidades.includes(h) ? `${classe.nome} ${h.nivel}º` : `${subclasse?.nome} ${h.nivel}º`,
     })),
@@ -634,8 +653,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       ),
     },
     conjuracao,
-    recursos: [...regras.flatMap((r) => r.recursos?.(ctx) ?? []), ...talentos.recursos].map((r) => ({ ...r, gastos: Math.min(p.estado.recursosGastos?.[r.id] ?? 0, r.maximo ?? Infinity) })),
-    extras: [...regras.flatMap((r) => r.extras?.(ctx) ?? []), ...talentos.extras],
+    recursos: [...regras.flatMap((r) => r.recursos?.(ctx) ?? []), ...talentos.recursos].filter((r) => !tiradas.has(r.nome) && !tiradas.has(r.id)).map((r) => ({ ...r, gastos: Math.min(p.estado.recursosGastos?.[r.id] ?? 0, r.maximo ?? Infinity) })),
+    extras: [...regras.flatMap((r) => r.extras?.(ctx) ?? []), ...talentos.extras].filter((x) => !tiradas.has(x.nome)),
     ataquesPorAcao: Math.max(1, ...regras.map((r) => r.ataquesPorAcao?.(nivel) ?? 1)),
     margemCritico: Math.min(20, ...regras.map((r) => r.margemCritico?.(nivel) ?? 20)),
     estilosDeLuta: estilos,

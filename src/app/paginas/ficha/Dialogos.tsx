@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { NOME_PERICIA } from '../../../regras/dnd5e/dados/atributos'
 import { obterClasse } from '../../../regras/dnd5e/dados'
 import { rolarDado } from '../../../regras/dnd5e/motor/criacao'
-import { calcularFicha, especializacoesDe, periciasProficientes } from '../../../regras/dnd5e/motor/ficha'
+import { calcularFicha, especializacoesDe, periciasProficientes, substituidasPorOpcionais } from '../../../regras/dnd5e/motor/ficha'
 import { limitesDeMagia, precisaEscolherMagias } from '../../../regras/dnd5e/motor/magias'
 import {
   descansoCurto,
@@ -246,7 +246,7 @@ export function DialogoNivel({
         {pv !== null && <Contador rotulo="resultado do dado de vida" valor={pv} min={1} max={req.dadoDeVida} aoMudar={setPv} />}
       </fieldset>
 
-      {requisitosDoNivel(p.classeId, req.novoNivel, req.escolherSubclasse ? subclasse : p.subclasseId).escolhas.map((e) => (
+      {requisitosDoNivel(p.classeId, req.novoNivel, req.escolherSubclasse ? subclasse : p.subclasseId, substituidasPorOpcionais(p)).escolhas.map((e) => (
         <SeletorEscolha
           key={e.id}
           escolha={e}
