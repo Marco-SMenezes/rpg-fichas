@@ -7,6 +7,7 @@
 import { ANTECEDENTES, CLASSES, RACAS } from './dados'
 import { ARMAS } from './dados/equipamento'
 import { MAESTRIAS, propriedadeDeMaestria } from './maestrias'
+import { ehCategoriaDeTalento } from './talentosPorCategoria'
 import { NOME_ATRIBUTO } from './dados/atributos'
 import { escolhasEmSerie } from './dados/escolhas'
 import { FERRAMENTAS_DE_ARTESAO, INSTRUMENTOS, KITS_DE_JOGO } from './dados/ferramentas'
@@ -19,6 +20,7 @@ import type { LivroId } from './livros'
 import type {
   Antecedente,
   Atributo,
+  CategoriaDeTalento,
   CategoriaArma,
   CategoriaArmadura,
   Classe,
@@ -98,7 +100,9 @@ export interface TalentoDeLivro {
   nome: string
   pagina: number | null
   resumo: string
-  requisito?: { texto: string; racas?: string[]; atributos?: Atributo[]; minimo?: number; conjurador?: boolean }
+  /** Regras de 2024: origem, geral, estilo-de-luta ou epica. */
+  categoria?: CategoriaDeTalento
+  requisito?: { texto: string; nivel?: number; racas?: string[]; atributos?: Atributo[]; minimo?: number; conjurador?: boolean }
   /** +1 num destes atributos (com um só, entra direto; com vários, a pessoa escolhe). */
   aumento?: Atributo[]
   repetivel?: boolean
@@ -565,6 +569,7 @@ const ehAtributo = (a: unknown): a is Atributo => ATRIBUTOS.includes(a as Atribu
 
 function problemaNoTalento(t: TalentoDeLivro): string | null {
   if (!t || typeof t.id !== 'string' || !t.id || typeof t.nome !== 'string' || !t.nome || typeof t.resumo !== 'string') return 'dados incompletos'
+  if (t.categoria !== undefined && !ehCategoriaDeTalento(t.categoria)) return 'categoria desconhecida'
   if (t.aumento !== undefined && (!Array.isArray(t.aumento) || !t.aumento.length || !t.aumento.every(ehAtributo))) return 'atributo desconhecido'
   const r = t.requisito
   if (r !== undefined) {
@@ -638,10 +643,12 @@ function montarTalento(t: TalentoDeLivro, livro: LivroId, relatorio: RelatorioDo
     pagina: t.pagina,
     resumo: t.resumo,
     fonte: livro,
+    ...(t.categoria ? { categoria: t.categoria } : {}),
     ...(t.requisito
       ? {
           requisito: {
             texto: t.requisito.texto,
+            ...(typeof t.requisito.nivel === 'number' ? { nivel: t.requisito.nivel } : {}),
             ...(t.requisito.racas?.length ? { racas: [...t.requisito.racas] } : {}),
             ...(t.requisito.atributos?.length && typeof t.requisito.minimo === 'number'
               ? { atributos: [...t.requisito.atributos], minimo: t.requisito.minimo }
