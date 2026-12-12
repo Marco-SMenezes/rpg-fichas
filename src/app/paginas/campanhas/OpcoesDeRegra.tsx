@@ -21,11 +21,17 @@ export function OpcoesDeRegra({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: M
     }
   }
 
+  const opcoes = regrasDeCampanha(c.sistema).opcoes
+  const ligada = (o: (typeof opcoes)[number]) => c.opcoes[o.chave] ?? o.padrao ?? false
+  // Em um grupo, a última opção ligada não pode ser desligada: a campanha precisa aceitar alguma edição.
+  const ultimaDoGrupo = (o: (typeof opcoes)[number]) =>
+    !!o.grupoComUma && ligada(o) && opcoes.filter((x) => x.grupoComUma === o.grupoComUma && ligada(x)).length === 1
+
   return (
     <>
-      {regrasDeCampanha(c.sistema).opcoes.map((o) => (
+      {opcoes.map((o) => (
         <label key={o.chave} className="opcao">
-          <input type="checkbox" checked={c.opcoes[o.chave] === true} disabled={ocupado} onChange={(e) => void mudar(o.chave, e.target.checked)} />
+          <input type="checkbox" checked={ligada(o)} disabled={ocupado || ultimaDoGrupo(o)} onChange={(e) => void mudar(o.chave, e.target.checked)} />
           <span className="opcao__texto">
             <span className="opcao__titulo">{o.rotulo}</span>
             <span className="opcao__detalhe">{o.ajuda}</span>

@@ -6,7 +6,8 @@
 export type Edicao = '2014' | '2024'
 
 export const EDICAO_PADRAO: Edicao = '2014'
-const TODAS: Edicao[] = ['2014', '2024']
+export const EDICOES: Edicao[] = ['2014', '2024']
+const TODAS = EDICOES
 
 /** Chave da opção da campanha: `false` bloqueia a edição, ausente aceita. */
 export const chaveDaEdicao = (e: Edicao): string => `edicao-${e}`

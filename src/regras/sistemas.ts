@@ -2,10 +2,14 @@
 import { CAMPANHA_DND5E } from './dnd5e/campanha'
 
 export interface OpcaoDeCampanha {
-  /** Chave guardada em `campanhas.opcoes`. Nasce desligada. */
+  /** Chave guardada em `campanhas.opcoes`. Nasce desligada, a menos que `padrao` diga o contrário. */
   chave: string
   rotulo: string
   ajuda: string
+  /** Valor de quem nunca mexeu na opção (ausente = desligada). */
+  padrao?: boolean
+  /** Grupo de opções em que ao menos uma precisa ficar ligada (ex.: edições aceitas). */
+  grupoComUma?: string
 }
 
 export interface LiberacaoDoMestre {

@@ -19,6 +19,7 @@ import { BarraDeNivel, xpQueFalta } from './blocos/BarraDeNivel'
 import { podeSubirDeNivel, xpEfetivo } from '../../../regras/dnd5e/motor/xp'
 import { useRegrasDaCampanha } from './useRegrasDaCampanha'
 import { TROCA_DE_TRUQUES } from '../../../regras/dnd5e/campanha'
+import { avisoDeEdicao } from '../../../regras/dnd5e/edicoes'
 import { Painel } from './Painel'
 import { useLayout, useTela } from './useLayout'
 
@@ -90,6 +91,8 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   // Conta conectada e ainda sem saber o que a campanha impõe: subir de nível espera.
   const esperaDaCampanha = somenteLeitura || p.nivel >= 20 ? null : MOTIVO_DA_CONFERENCIA[campanha.conferencia]
   const mostrarXp = sobXp && !somenteLeitura
+  // Edição que a campanha não aceita: só avisa, a ficha continua onde está.
+  const avisoDaEdicao = avisoDeEdicao(p, campanha.opcoes)
   // XP que chegou (recado do mestre aplicado) enquanto a ficha está aberta: aviso curto até o jogador dispensar.
   const xpAgora = xpEfetivo(p)
   const ultimoXp = useRef({ id: p.id, xp: xpAgora, nivel: p.nivel })
@@ -241,6 +244,12 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
               </button>
             </div>
           </div>
+        )}
+
+        {avisoDaEdicao && (
+          <p className="aviso" role="status">
+            {avisoDaEdicao}
+          </p>
         )}
 
         {f.avisos.map((a) => (
