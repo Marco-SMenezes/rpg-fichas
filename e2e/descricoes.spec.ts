@@ -19,6 +19,13 @@ test('a lista de talentos do humano variante mostra o que cada talento faz antes
   const lista = grupo.getByRole('radiogroup')
   await expect(lista.getByText(/\+5 na iniciativa/)).toBeVisible()
 
+  // Com a lista cheia (rolando dentro da caixa), a descrição fica dentro do próprio cartão.
+  const cartoes = lista.locator('label.opcao')
+  const [c1, c2] = [await cartoes.nth(0).boundingBox(), await cartoes.nth(1).boundingBox()]
+  const detalhe = await cartoes.nth(0).locator('.opcao__detalhe').last().boundingBox()
+  expect(detalhe!.y + detalhe!.height).toBeLessThanOrEqual(c1!.y + c1!.height + 1)
+  expect(c1!.y + c1!.height).toBeLessThanOrEqual(c2!.y + 1)
+
   // A busca filtra pelo nome ou pelo efeito.
   await grupo.getByLabel('Procurar talento').fill('iniciativa')
   await expect(lista.getByRole('radio', { name: /^Alerta/ })).toBeVisible()
