@@ -1,3 +1,4 @@
+import type { Edicao } from './edicoes'
 import type { LivroId } from './livros'
 /** Tipos do sistema D&D 5e (Livro do Jogador, 2014). */
 
@@ -552,6 +553,8 @@ export interface Personagem {
   sistema: 'dnd5e'
   /** Livros ligados quando a ficha foi feita. Ausente = só o Livro do Jogador 2014. */
   livros?: LivroId[]
+  /** Edição das regras da ficha. Ausente = 2014. */
+  edicao?: Edicao
   id: string
   nome: string
   conceito: string
