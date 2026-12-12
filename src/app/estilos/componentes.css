@@ -537,6 +537,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: var(--e-4);
+  /* Sem isto, a grade espreme as linhas na altura da caixa e a descrição vaza por cima do próximo cartão. */
+  grid-auto-rows: max-content;
 }
 
 /* ---------- Foto do personagem ---------- */
@@ -726,6 +728,7 @@ html:has(dialog[open]) {
   margin: var(--e-8) 0 0;
   max-height: min(50vh, 24rem);
   overflow-y: auto;
+  grid-auto-rows: max-content;
 }
 .descricoes dt {
   font-weight: 700;
