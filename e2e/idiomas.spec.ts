@@ -35,8 +35,9 @@ test('o talento Poliglota do humano variante não oferece Comum', async ({ page 
   await irParaRaca(page)
   await page.getByRole('radio', { name: /^Humano \(variante\)/ }).check()
   const grupo = page.getByRole('group', { name: 'Talento do humano variante' })
-  // Escolher fecha a lista, por isso clique (e não check, que espera ver o rádio marcado).
-  await grupo.getByRole('radio', { name: /^Poliglota/ }).click()
+  await grupo.getByRole('button', { name: 'Escolher talento' }).click()
+  // Escolher fecha o painel, por isso clique (e não check, que espera ver o rádio marcado).
+  await page.getByRole('dialog', { name: 'Escolher talento' }).getByRole('radio', { name: /^Poliglota/ }).click()
   // O nome do campo inclui a opção marcada ("Idioma 1 Escolha…"), por isso o começo do nome.
   const idioma1 = grupo.getByLabel(/^Idioma 1/)
   await expect(idioma1).toBeVisible()

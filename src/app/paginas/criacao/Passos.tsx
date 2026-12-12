@@ -29,6 +29,7 @@ import { opcoesJaUsadas, SeletorEscolha } from '../../componentes/SeletorEscolha
 import { SeletorGenero } from '../../componentes/SeletorGenero'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { SeletorTalento } from '../../componentes/SeletorTalento'
+import { EscolhaEmPainel } from '../../componentes/EscolhaEmPainel'
 import { Contador } from '../../componentes/Contador'
 import { atributosAntesDoNivel, planoDeNiveis } from './niveis'
 import { semIdiomasConhecidos } from '../../../regras/dnd5e/motor/idiomas'
@@ -451,18 +452,28 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
       {escolha && (
         <fieldset className="grupo">
           <legend className="rotulo">{escolha.rotulo}</legend>
-          <div className="lista-opcoes">
-            {escolha.opcoes.map((o) => (
-              <Opcao
-                key={o}
-                nome="ferramenta-antecedente"
-                marcado={ferramentas[0] === o}
-                aoMudar={() => definirFerramenta(0, o)}
-                titulo={o}
-                detalhe={descricaoDaFerramenta(o)}
-              />
-            ))}
-          </div>
+          {escolha.opcoes.length > 8 ? (
+            <EscolhaEmPainel
+              titulo={escolha.rotulo}
+              opcoes={escolha.opcoes.map((o) => ({ id: o, nome: o, detalhe: descricaoDaFerramenta(o) }))}
+              valor={ferramentas[0]}
+              aoEscolher={(o) => definirFerramenta(0, o)}
+              textoEscolher={`Escolher ${escolha.rotulo.toLowerCase()}`}
+            />
+          ) : (
+            <div className="lista-opcoes">
+              {escolha.opcoes.map((o) => (
+                <Opcao
+                  key={o}
+                  nome="ferramenta-antecedente"
+                  marcado={ferramentas[0] === o}
+                  aoMudar={() => definirFerramenta(0, o)}
+                  titulo={o}
+                  detalhe={descricaoDaFerramenta(o)}
+                />
+              ))}
+            </div>
+          )}
         </fieldset>
       )}
       {repetidas.map((f, i) => {

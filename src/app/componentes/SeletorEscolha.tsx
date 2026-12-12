@@ -1,6 +1,7 @@
 import { semIdiomasConhecidos } from '../../regras/dnd5e/motor/idiomas'
 import { motivoDeBloqueio } from '../../regras/dnd5e/motor/progressao'
 import type { EscolhaDeClasse, OpcaoDeEscolha } from '../../regras/dnd5e/tipos'
+import { EscolhaEmPainel } from './EscolhaEmPainel'
 
 interface Props {
   escolha: EscolhaDeClasse
@@ -16,43 +17,48 @@ interface Props {
   idiomasConhecidos?: readonly string[]
 }
 
-/** Uma escolha de classe: lista de opções com resumo, ou um seletor quando há muitas. */
+/** Uma escolha de classe: lista de opções com resumo, ou um botão que abre o painel com todas quando há muitas. */
 export function SeletorEscolha({ escolha, valor, aoMudar, bloqueadas = [], escolhas = {}, magias = [], idiomasConhecidos = [] }: Props) {
   const opcoes = escolha.idioma ? semIdiomasConhecidos(escolha.opcoes, idiomasConhecidos, valor) : escolha.opcoes
   const titulo = `${escolha.rotulo}${escolha.pagina ? ` (LdJ p. ${escolha.pagina})` : ''}`
   const motivo = (o: OpcaoDeEscolha) => motivoDeBloqueio(o, escolha.nivel, escolhas, magias)
   const indisponivel = (o: OpcaoDeEscolha) => bloqueadas.includes(o.id) || motivo(o) !== null
-  const selecionada = opcoes.find((o) => o.id === valor)
+  // Lista longa sem descrição (idiomas): o seletor do aparelho basta.
+  if (opcoes.length > 8 && !opcoes.some((o) => o.resumo)) {
+    return (
+      <label className="campo">
+        <span className="rotulo">{titulo}</span>
+        <select value={valor ?? ''} onChange={(e) => aoMudar(e.target.value)}>
+          <option value="">Escolha…</option>
+          {opcoes.map((o) => (
+            <option key={o.id} value={o.id} disabled={indisponivel(o)}>
+              {o.nome}
+              {motivo(o) ? ` (${motivo(o)})` : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+    )
+  }
+  // Lista longa com descrição: botão que abre o painel com o que cada opção faz.
   if (opcoes.length > 8) {
     return (
-      <div className="campo-e-descricoes">
-        <label className="campo">
-          <span className="rotulo">{titulo}</span>
-          <select value={valor ?? ''} onChange={(e) => aoMudar(e.target.value)}>
-            <option value="">Escolha…</option>
-            {opcoes.map((o) => (
-              <option key={o.id} value={o.id} disabled={indisponivel(o)}>
-                {o.nome}
-                {motivo(o) ? ` (${motivo(o)})` : ''}
-              </option>
-            ))}
-          </select>
-          {selecionada && <span className="campo__ajuda">{selecionada.resumo}</span>}
-        </label>
-        {opcoes.some((o) => o.resumo) && (
-          <details className="descricoes">
-            <summary>Ver o que cada opção faz</summary>
-            <dl>
-              {opcoes.map((o) => (
-                <div key={o.id}>
-                  <dt>{o.nome}</dt>
-                  <dd>{o.resumo}</dd>
-                </div>
-              ))}
-            </dl>
-          </details>
-        )}
-      </div>
+      <fieldset className="grupo">
+        <legend className="rotulo">{titulo}</legend>
+        <EscolhaEmPainel
+          titulo={escolha.rotulo}
+          opcoes={opcoes.map((o) => ({
+            id: o.id,
+            nome: o.nome,
+            detalhe: o.resumo,
+            motivo: motivo(o),
+            desativada: indisponivel(o),
+          }))}
+          valor={valor}
+          aoEscolher={aoMudar}
+          textoEscolher={`Escolher ${escolha.rotulo.toLowerCase()}`}
+        />
+      </fieldset>
     )
   }
   return (

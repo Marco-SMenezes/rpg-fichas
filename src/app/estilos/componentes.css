@@ -531,13 +531,17 @@
 .talento__escolhido p {
   margin: 0;
 }
-/* Lista de talentos com o que cada um faz: rola dentro da caixa para não empurrar o resto da tela. */
-.talento__lista {
-  max-height: min(60vh, 28rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: var(--e-4);
-  /* Sem isto, a grade espreme as linhas na altura da caixa e a descrição vaza por cima do próximo cartão. */
+/* Botão que abre o painel com as opções de uma lista longa, e a escolha feita acima dele */
+.escolha-painel {
+  display: grid;
+  gap: var(--e-8);
+}
+.escolha-painel__escolhida {
+  display: grid;
+  gap: 2px;
+}
+/* No painel a lista cresce à vontade; quem rola é o corpo do painel. */
+.escolha-painel__lista {
   grid-auto-rows: max-content;
 }
 
@@ -712,29 +716,3 @@ html:has(dialog[open]) {
   display: block;
 }
 
-/* Descrições das opções de uma lista longa (aberta sob o seletor) */
-.campo-e-descricoes {
-  display: grid;
-  gap: var(--e-8);
-}
-.descricoes summary {
-  cursor: pointer;
-  font-size: var(--t-14);
-  color: var(--acento);
-}
-.descricoes dl {
-  display: grid;
-  gap: var(--e-8);
-  margin: var(--e-8) 0 0;
-  max-height: min(50vh, 24rem);
-  overflow-y: auto;
-  grid-auto-rows: max-content;
-}
-.descricoes dt {
-  font-weight: 700;
-}
-.descricoes dd {
-  margin: 0;
-  font-size: var(--t-14);
-  color: var(--tinta-2);
-}

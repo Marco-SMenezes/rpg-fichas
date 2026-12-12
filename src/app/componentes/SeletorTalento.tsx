@@ -1,9 +1,9 @@
-import { useId, useState } from 'react'
 import { TALENTOS, TALENTO_POR_ID } from '../../regras/dnd5e/dados/talentos'
 import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../regras/dnd5e/livros'
 import { semIdiomasConhecidos } from '../../regras/dnd5e/motor/idiomas'
 import type { Talento, TalentoEscolhido } from '../../regras/dnd5e/tipos'
 import { useLivrosAtivos } from '../livros'
+import { EscolhaEmPainel } from './EscolhaEmPainel'
 
 interface Props {
   valor: TalentoEscolhido | null | undefined
@@ -17,12 +17,6 @@ interface Props {
   ativos?: LivroId[]
 }
 
-const semAcento = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-
 /**
  * Escolha de um talento e das opções dele. A lista mostra o que cada talento faz antes da escolha,
  * para quem está começando não escolher no escuro.
@@ -30,13 +24,9 @@ const semAcento = (s: string) =>
 export function SeletorTalento({ valor, aoMudar, bloqueio = () => null, rotulo = 'Talento', idiomasConhecidos = [], ativos }: Props) {
   const doAparelho = useLivrosAtivos()
   const livros = ativos ?? doAparelho
-  const nomeDoGrupo = useId()
-  const [busca, setBusca] = useState('')
-  const [trocando, setTrocando] = useState(false)
   const t = valor?.id ? TALENTO_POR_ID[valor.id] : undefined
   const escolhas = valor?.escolhas ?? {}
   const daSerie = (id: string) => id.replace(/\d+$/, '')
-  const listaAberta = !t || trocando
 
   const mudarEscolha = (id: string, v: string) => {
     const novas = { ...escolhas, [id]: v }
@@ -45,20 +35,22 @@ export function SeletorTalento({ valor, aoMudar, bloqueio = () => null, rotulo =
     aoMudar({ id: valor!.id, escolhas: novas })
   }
 
-  const escolher = (id: string) => {
-    if (id !== valor?.id) aoMudar({ id, escolhas: {} })
-    setTrocando(false)
-    setBusca('')
-  }
-
-  const termo = semAcento(busca.trim())
-  const visiveis = filtrarPorLivros(TALENTOS, livros, (x) => x.id === valor?.id).filter(
-    (x) => !termo || semAcento(`${x.nome} ${x.resumo} ${x.requisito?.texto ?? ''}`).includes(termo),
-  )
+  const opcoes = filtrarPorLivros(TALENTOS, livros, (x) => x.id === valor?.id).map((x) => ({
+    id: x.id,
+    nome: x.nome,
+    antes: x.requisito ? `Pré-requisito: ${x.requisito.texto}` : undefined,
+    detalhe: (
+      <>
+        {x.resumo} <span className="suave">({siglaDaPagina(x)})</span>
+      </>
+    ),
+    motivo: bloqueio(x),
+    busca: `${x.resumo} ${x.requisito?.texto ?? ''}`,
+  }))
 
   return (
     <div className="talento">
-      {t && !trocando && (
+      {t && (
         <div className="talento__escolhido">
           <span className="rotulo">{rotulo}</span>
           <p>
@@ -69,54 +61,18 @@ export function SeletorTalento({ valor, aoMudar, bloqueio = () => null, rotulo =
             {t.resumo}
             {bloqueio(t) && <strong> {bloqueio(t)}</strong>}
           </p>
-          <div>
-            <button type="button" className="botao botao--fantasma" onClick={() => setTrocando(true)}>
-              Trocar talento
-            </button>
-          </div>
         </div>
       )}
-
-      {listaAberta && (
-        <>
-          <label className="campo">
-            <span className="rotulo">Procurar talento</span>
-            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome ou efeito…" autoComplete="off" />
-          </label>
-          <div className="lista-opcoes talento__lista" role="radiogroup" aria-label={rotulo}>
-            {visiveis.map((x) => {
-              const motivo = bloqueio(x)
-              return (
-                <label key={x.id} className="opcao">
-                  <input
-                    type="radio"
-                    name={nomeDoGrupo}
-                    checked={x.id === valor?.id}
-                    disabled={!!motivo && x.id !== valor?.id}
-                    onChange={() => escolher(x.id)}
-                  />
-                  <span className="opcao__texto">
-                    <span className="opcao__titulo">{x.nome}</span>
-                    {x.requisito && <span className="opcao__detalhe">Pré-requisito: {x.requisito.texto}</span>}
-                    <span className="opcao__detalhe">
-                      {x.resumo} <span className="suave">({siglaDaPagina(x)})</span>
-                    </span>
-                    {motivo && <span className="opcao__detalhe opcao__motivo">{motivo}</span>}
-                  </span>
-                </label>
-              )
-            })}
-            {visiveis.length === 0 && <p className="suave">Nenhum talento com esse nome ou efeito.</p>}
-          </div>
-          {t && (
-            <div>
-              <button type="button" className="botao botao--fantasma" onClick={() => setTrocando(false)}>
-                Manter {t.nome}
-              </button>
-            </div>
-          )}
-        </>
-      )}
+      <EscolhaEmPainel
+        titulo="Escolher talento"
+        opcoes={opcoes}
+        valor={valor?.id}
+        aoEscolher={(id) => aoMudar({ id, escolhas: {} })}
+        textoEscolher="Escolher talento"
+        textoTrocar="Trocar talento"
+        rotuloBusca="Procurar talento"
+        mostrarEscolhida={false}
+      />
 
       {t &&
         (t.escolhas ?? []).map((e) => {
