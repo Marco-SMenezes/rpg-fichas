@@ -59,6 +59,10 @@ export function maestriaDaArma(armaId: string): PropriedadeDeMaestria | null {
 }
 
 /** A propriedade da arma, só se o personagem escolheu essa arma para a maestria. */
-export function maestriaEscolhida(armaId: string, p: { maestriasEscolhidas?: string[] }): PropriedadeDeMaestria | null {
-  return p.maestriasEscolhidas?.includes(armaId) ? maestriaDaArma(armaId) : null
+export function maestriaEscolhida(
+  armaId: string,
+  p: { maestriasEscolhidas?: string[]; escolhasDeClasse?: Record<string, string> },
+): PropriedadeDeMaestria | null {
+  const naClasse = Object.entries(p.escolhasDeClasse ?? {}).some(([k, v]) => k.startsWith('maestria') && v === armaId)
+  return naClasse || p.maestriasEscolhidas?.includes(armaId) ? maestriaDaArma(armaId) : null
 }

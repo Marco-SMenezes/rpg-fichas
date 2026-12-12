@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EDICAO_PADRAO, avisoDeEdicao, edicaoAceita, edicaoDaFicha, edicoesAceitas } from './edicoes'
+import { EDICAO_PADRAO, avisoDeEdicao, edicaoAceita, edicaoDaFicha, edicaoDoItem, edicoesAceitas } from './edicoes'
 
 describe('edições aceitas pela campanha', () => {
   it('sem opções, aceita as duas (padrão)', () => {
@@ -28,5 +28,12 @@ describe('edições aceitas pela campanha', () => {
     expect(edicaoAceita({}, so2014)).toBe(true)
     expect(avisoDeEdicao({ edicao: '2024' }, so2014)).toMatch(/2024/)
     expect(avisoDeEdicao({}, so2014)).toBeNull()
+  })
+
+  it('a edição de um item vem do livro de onde ele veio; sem fonte vale 2014', () => {
+    expect(edicaoDoItem({})).toBe('2014')
+    expect(edicaoDoItem({ fonte: 'xge' })).toBe('2014')
+    expect(edicaoDoItem({ fonte: 'tce' })).toBe('2014')
+    expect(edicaoDoItem({ fonte: 'phb24' })).toBe('2024')
   })
 })
