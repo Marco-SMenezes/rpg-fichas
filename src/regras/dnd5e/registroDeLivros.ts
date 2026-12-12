@@ -171,6 +171,8 @@ export interface ClasseDeLivro {
   trocas?: Classe['trocas']
   recursos?: RecursoDeLivro[]
   extras?: ExtraDeLivro[]
+  /** Regras da classe que viram contas (Ataque Extra, recursos, CA…), como nas subclasses. */
+  mecanicas?: MecanicaDeLivro[]
 }
 
 /** Opções novas numa escolha que já existe (estilos de luta, invocações, manobras, metamágicas). */
@@ -290,7 +292,7 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       relatorio.ignorados.push(`${c.id}: id de classe já existe`)
       continue
     }
-    CLASSES.push(montarClasse(c, livro))
+    CLASSES.push(montarClasse(c, livro, relatorio))
     relatorio.classes++
   }
 
@@ -501,12 +503,14 @@ const classeValida = (c: ClasseDeLivro) =>
   Array.isArray(c.niveisIncremento)
 
 /** Monta a classe com as contas tiradas das tabelas do livro. */
-function montarClasse(c: ClasseDeLivro, livro: LivroId): Classe {
-  const { preparadas, truques, series, recursos, extras, escolhas, ...resto } = c
+function montarClasse(c: ClasseDeLivro, livro: LivroId, relatorio: RelatorioDoRegistro): Classe {
+  const { preparadas, truques, series, recursos, extras, escolhas, mecanicas, ...resto } = c
+  const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, c.id, relatorio))
   const todas = [...(escolhas ?? []), ...(series ?? []).flatMap((s) => escolhasEmSerie(s.prefixo, s.rotulo, s.pagina ?? 0, s.niveis, s.opcoes))]
   const porNivel = <T>(tabela: T[] | undefined, nivel: number): T | undefined => tabela?.[Math.min(Math.max(nivel, 1), 20) - 1]
   return {
     ...resto,
+    ...regras,
     armaduras: resto.armaduras ?? [],
     armas: resto.armas ?? { categorias: [], especificas: [] },
     ferramentas: resto.ferramentas ?? [],

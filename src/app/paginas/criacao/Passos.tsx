@@ -17,6 +17,7 @@ import {
   rolarDado,
   todasAsPericias,
 } from '../../../regras/dnd5e/motor/criacao'
+import { edicaoDoItem, type Edicao } from '../../../regras/dnd5e/edicoes'
 import { filtrarPorLivros, siglaDaPagina } from '../../../regras/dnd5e/livros'
 import { useLivrosAtivos } from '../../livros'
 import { somarAumentos } from '../../../regras/dnd5e/motor/ficha'
@@ -86,8 +87,40 @@ function Opcao({
 
 /* ---------- 1. Nome e conceito ---------- */
 export function PassoNome({ r, mudar }: PropsPasso) {
+  const ativos = useLivrosAtivos()
+  // A escolha só aparece quando o livro de 2024 está ligado e já baixou.
+  const tem2024 = ativos.includes('phb24') && CLASSES.some((c) => edicaoDoItem(c) === '2024')
+  const edicao = r.edicao ?? '2014'
+  const mudarEdicao = (nova: Edicao) =>
+    mudar({
+      edicao: nova,
+      classeId: CLASSES.find((c) => edicaoDoItem(c) === nova)?.id ?? r.classeId,
+      periciasEscolhidas: [],
+      especializacoes: [],
+      equipamento: {},
+      subclasseId: null,
+      incrementos: {},
+      especializacoesExtras: [],
+      escolhasDeClasse: {},
+      armasEscolhidas: {},
+    })
   return (
     <div className="formulario">
+      {tem2024 && (
+        <fieldset className="grupo">
+          <legend className="rotulo">Regras desta ficha</legend>
+          <div className="segmentos" role="group" aria-label="Regras desta ficha">
+            {(['2014', '2024'] as const).map((e) => (
+              <button key={e} type="button" aria-pressed={edicao === e} onClick={() => mudarEdicao(e)}>
+                Regras de {e}
+              </button>
+            ))}
+          </div>
+          <span className="campo__ajuda">
+            A edição define a lista de classes. Espécie e antecedente de livros antigos continuam valendo, como o Livro do Jogador de 2024 explica.
+          </span>
+        </fieldset>
+      )}
       <CampoRetrato valor={r.retrato} nome={r.nome} aoMudar={(retrato) => mudar({ retrato })} />
       <label className="campo">
         <span className="rotulo">Nome do personagem</span>
@@ -293,28 +326,30 @@ export function PassoClasse({ r, mudar }: PropsPasso) {
       <fieldset className="grupo">
         <legend className="rotulo">Classe</legend>
         <div className="lista-opcoes">
-          {filtrarPorLivros(CLASSES, ativos, (c) => c.id === r.classeId).map((c) => (
-            <Opcao
-              key={c.id}
-              nome="classe"
-              marcado={c.id === r.classeId}
-              aoMudar={() =>
-                mudar({
-                  classeId: c.id,
-                  periciasEscolhidas: [],
-                  especializacoes: [],
-                  equipamento: {},
-                  subclasseId: null,
-                  incrementos: {},
-                  especializacoesExtras: [],
-                  escolhasDeClasse: {},
-                  armasEscolhidas: {},
-                })
-              }
-              titulo={c.nome}
-              detalhe={`Dado de vida d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')} · ${siglaDaPagina(c)}`}
-            />
-          ))}
+          {filtrarPorLivros(CLASSES, ativos, (c) => c.id === r.classeId)
+            .filter((c) => edicaoDoItem(c) === (r.edicao ?? '2014') || c.id === r.classeId)
+            .map((c) => (
+              <Opcao
+                key={c.id}
+                nome="classe"
+                marcado={c.id === r.classeId}
+                aoMudar={() =>
+                  mudar({
+                    classeId: c.id,
+                    periciasEscolhidas: [],
+                    especializacoes: [],
+                    equipamento: {},
+                    subclasseId: null,
+                    incrementos: {},
+                    especializacoesExtras: [],
+                    escolhasDeClasse: {},
+                    armasEscolhidas: {},
+                  })
+                }
+                titulo={c.nome}
+                detalhe={`Dado de vida d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')} · ${siglaDaPagina(c)}`}
+              />
+            ))}
         </div>
       </fieldset>
       <label className="campo campo--curto">

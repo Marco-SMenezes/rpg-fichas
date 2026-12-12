@@ -3,6 +3,8 @@
  * a campanha diz quais edições aceita, em `campanhas.opcoes` (ausente = aceita as duas).
  * Ficha de edição não aceita é só avisada: nada é removido sozinho.
  */
+import { LIVROS, fonteDe, type LivroId } from './livros'
+
 export type Edicao = '2014' | '2024'
 
 export const EDICAO_PADRAO: Edicao = '2014'
@@ -26,3 +28,6 @@ export function avisoDeEdicao(f: { edicao?: Edicao }, opcoes: Record<string, boo
   if (edicaoAceita(f, opcoes)) return null
   return `Esta ficha usa as regras de ${edicaoDaFicha(f)}, que a campanha não aceita. Ela fica na campanha até o mestre mudar a opção.`
 }
+
+/** Edição das regras de um item, pelo livro de onde veio. */
+export const edicaoDoItem = (item: { fonte?: LivroId }): Edicao => LIVROS.find((l) => l.id === fonteDe(item))?.edicao ?? EDICAO_PADRAO

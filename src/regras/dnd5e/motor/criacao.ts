@@ -7,6 +7,7 @@ import { obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../dados
 import { HISTORIA_VAZIA, PERSONALIDADE_VAZIA } from '../dados/historia'
 import type { EscolhasRaciais, Especializavel, Historia, ItemInventario, Personagem, Personalidade, PericiaId, ValoresAtributos } from '../tipos'
 import { modificador, pvPrimeiroNivel } from './calculos'
+import type { Edicao } from '../edicoes'
 import { aumentosValidosDoAntecedente } from './ficha'
 
 export type Aleatorio = () => number
@@ -149,6 +150,8 @@ export interface EscolhasDeCriacao {
   /** Índice da opção escolhida em cada escolha de equipamento da classe. */
   equipamento: Record<string, number>
   escolhasRaciais?: Partial<EscolhasRaciais>
+  /** Regras da ficha. Ausente ou 2014: a ficha não guarda nada, como sempre foi. */
+  edicao?: Edicao
   /** Antecedente de 2024: +2/+1 ou +1/+1/+1 entre os atributos dele. Escolha que não confere é ignorada. */
   aumentosDoAntecedente?: Partial<ValoresAtributos>
   historia?: Partial<Historia>
@@ -214,6 +217,7 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
   return {
     versao: 1,
     sistema: 'dnd5e',
+    ...(escolhas.edicao === '2024' ? { edicao: '2024' as const } : {}),
     id: novoId('pj'),
     nome: escolhas.nome.trim() || 'Sem nome',
     conceito: escolhas.conceito.trim(),
