@@ -196,14 +196,6 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
               </span>
             </div>
             {p.conceito && <p className="suave">{p.conceito}</p>}
-            {!somenteLeitura && !jogando && (
-              <p>
-                <a className="botao botao--fantasma" href={caminho.editarFicha(p.id)}>
-                  <Icone nome="editar" />
-                  Editar ficha
-                </a>
-              </p>
-            )}
             {esperaDaCampanha && !jogando && (
               <p className="campo__ajuda" role="status">
                 {esperaDaCampanha}
@@ -235,6 +227,12 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
                 <Icone nome="d20" />
                 {jogando ? 'Sair do modo de jogo' : 'Modo de jogo'}
               </button>
+              {!editando && !jogando && (
+                <a className="botao" href={caminho.editarFicha(p.id)}>
+                  <Icone nome="editar" />
+                  Editar ficha
+                </a>
+              )}
               {!editando && !jogando && (
                 <button type="button" className="botao" onClick={() => setEditando(true)}>
                   <Icone nome="grade" />
