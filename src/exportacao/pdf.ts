@@ -77,6 +77,8 @@ const CAIXAS_DA_PERSONALIDADE: Record<string, [number, number, number, number]> 
   Vínculos: [419, 486, 154, 42],
   Fraquezas: [419, 433, 154, 40],
   'Características e Traços': [414, 46, 162, 358],
+  'História do Personagem': [37, 42, 158, 360],
+  'Características & Traços Adicionais': [229, 218, 344, 192],
 }
 
 function ajustarCaixas(form: PDFForm) {
