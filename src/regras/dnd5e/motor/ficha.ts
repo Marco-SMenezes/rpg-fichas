@@ -28,6 +28,7 @@ import type {
   EstiloDeLuta,
   Habilidade,
   Recurso,
+  RecursoDeEspecie,
   HabilidadeDeClasse,
   ItemInventario,
   Personagem,
@@ -184,7 +185,15 @@ export function mecanicasRaciais(p: Personagem) {
     visaoNoEscuro: subraca?.visaoNoEscuro ?? raca.visaoNoEscuro ?? null,
     pvPorNivel: fontes.reduce((n, x) => n + (x.pvPorNivel ?? 0), 0),
     deslocamento: subraca?.deslocamento ?? raca.deslocamento,
+    recursos: fontes.flatMap((x) => x.recursos ?? []),
   }
+}
+
+/** Usos limitados da espécie que já valem neste nível, com o máximo calculado. */
+export function recursosDaEspecie(lista: RecursoDeEspecie[], nivel: number, proficiencia: number): Recurso[] {
+  return lista
+    .filter((r) => nivel >= (r.apartirDe ?? 1))
+    .map((r) => ({ id: r.id, nome: r.nome, maximo: r.maximo === 'proficiencia' ? proficiencia : r.maximo, recarga: r.recarga, detalhe: r.detalhe, pagina: r.pagina }))
 }
 
 /** Classe e subclasse (se já alcançada) com as regras que valem neste nível. */
@@ -678,7 +687,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       ),
     },
     conjuracao,
-    recursos: [...regras.flatMap((r) => r.recursos?.(ctx) ?? []), ...talentos.recursos].filter((r) => !tiradas.has(r.nome) && !tiradas.has(r.id)).map((r) => ({ ...r, gastos: Math.min(p.estado.recursosGastos?.[r.id] ?? 0, r.maximo ?? Infinity) })),
+    recursos: [...recursosDaEspecie(racial.recursos, nivel, prof), ...regras.flatMap((r) => r.recursos?.(ctx) ?? []), ...talentos.recursos].filter((r) => !tiradas.has(r.nome) && !tiradas.has(r.id)).map((r) => ({ ...r, gastos: Math.min(p.estado.recursosGastos?.[r.id] ?? 0, r.maximo ?? Infinity) })),
     extras: [...regras.flatMap((r) => r.extras?.(ctx) ?? []), ...talentos.extras].filter((x) => !tiradas.has(x.nome)),
     ataquesPorAcao: Math.max(1, ...regras.map((r) => r.ataquesPorAcao?.(nivel) ?? 1)),
     margemCritico: Math.min(20, ...regras.map((r) => r.margemCritico?.(nivel) ?? 20)),

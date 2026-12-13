@@ -230,3 +230,29 @@ describe('dádiva épica e pré-requisito de armadura', () => {
     expect(requisitoDoTalento({ ...p, classeId: 'mago', nivel: 4 }, TALENTO_POR_ID['mestre-teste']!)).toMatch(/treinamento com armadura pesada/i)
   })
 })
+
+describe('usos limitados da espécie', () => {
+  it('viram recursos da ficha, com máximo pela proficiência e pelo nível', () => {
+    registrarLivro('phb24', {
+      antecedentes: [origem],
+      especies: [
+        {
+          ...especie,
+          recursos: [
+            { id: 'esp-sopro', nome: 'Sopro', maximo: 'proficiencia', recarga: 'longo', detalhe: 'Teste', pagina: 1 },
+            { id: 'esp-voo', nome: 'Voo', maximo: 1, recarga: 'longo', detalhe: 'Teste', pagina: 1, apartirDe: 5 },
+            { id: 'esp-ruim', nome: 'Ruim', maximo: 'muito' as never, recarga: 'longo', detalhe: '', pagina: 1 },
+          ],
+        },
+      ],
+    })
+    const p = criarPersonagem({ ...base, edicao: '2024' })
+    const f1 = calcularFicha(p)
+    expect(f1.recursos.filter((r) => r.id.startsWith('esp-')).map((r) => [r.id, r.maximo])).toEqual([['esp-sopro', 2]])
+    const f5 = calcularFicha({ ...p, nivel: 5 })
+    expect(f5.recursos.filter((r) => r.id.startsWith('esp-')).map((r) => [r.id, r.maximo])).toEqual([
+      ['esp-sopro', 3],
+      ['esp-voo', 1],
+    ])
+  })
+})

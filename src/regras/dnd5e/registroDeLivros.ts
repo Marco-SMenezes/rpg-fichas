@@ -33,6 +33,7 @@ import type {
   OpcaoDeEscolha,
   Raca,
   Recurso,
+  RecursoDeEspecie,
   RegrasDeClasse,
   Subclasse,
   Talento,
@@ -277,6 +278,16 @@ const especieValida = (e: Raca) =>
   Array.isArray(e.idiomas) &&
   !!e.aumentos &&
   typeof e.deslocamento === 'number'
+/** Só entram usos de espécie bem formados; o resto é descartado sem derrubar a espécie. */
+const recursosDeEspecieValidos = (lista: unknown): RecursoDeEspecie[] =>
+  (Array.isArray(lista) ? lista : []).filter(
+    (r): r is RecursoDeEspecie =>
+      !!r &&
+      texto(r.id) &&
+      texto(r.nome) &&
+      (r.maximo === 'proficiencia' || (typeof r.maximo === 'number' && r.maximo > 0)) &&
+      (r.recarga === 'curto' || r.recarga === 'longo'),
+  )
 const antecedenteValido = (a: Antecedente) =>
   texto(a?.id) &&
   texto(a.nome) &&
@@ -329,7 +340,12 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       relatorio.ignorados.push(`${e.id}: id de espécie já existe`)
       continue
     }
-    RACAS.push({ ...e, fonte: livro, subracas: e.subracas.map((s) => ({ ...s, fonte: livro })) })
+    RACAS.push({
+      ...e,
+      fonte: livro,
+      recursos: recursosDeEspecieValidos(e.recursos),
+      subracas: e.subracas.map((s) => ({ ...s, fonte: livro, recursos: recursosDeEspecieValidos(s.recursos) })),
+    })
     relatorio.especies++
   }
 

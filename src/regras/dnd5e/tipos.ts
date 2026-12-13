@@ -146,7 +146,21 @@ export interface TracosMecanicos {
   resistenciasDano?: string[]
   /** Alcance da visão no escuro em metros. */
   visaoNoEscuro?: number
+  /** Usos limitados da espécie ou linhagem (Sopro, Mãos Curativas…), contados na ficha. */
+  recursos?: RecursoDeEspecie[]
   tracos: Habilidade[]
+}
+
+export interface RecursoDeEspecie {
+  id: string
+  nome: string
+  /** Número fixo de usos ou `proficiencia` (usos iguais ao bônus de proficiência). */
+  maximo: number | 'proficiencia'
+  recarga: 'curto' | 'longo'
+  detalhe: string
+  pagina: Pagina
+  /** Nível de personagem em que passa a valer (padrão 1). */
+  apartirDe?: number
 }
 
 export interface Raca extends TracosMecanicos {
