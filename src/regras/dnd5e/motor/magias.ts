@@ -1,7 +1,7 @@
 /** Escolha de magias: o que cada personagem pode pegar e quantas. */
 import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
 import type { Atributo, Magia, Personagem } from '../tipos'
-import { calcularFicha, regrasAtivas, regrasComOpcionais, type FichaCalculada } from './ficha'
+import { calcularFicha, mecanicasRaciais, regrasAtivas, regrasComOpcionais, type FichaCalculada } from './ficha'
 import { talentosDe } from './talentos'
 import { circulosDeArcana, ehDaArcana, motivoParaDesmarcar, motivoParaMarcar, motivoParaPreparar, type ContextoDeMagias } from './travas'
 
@@ -190,11 +190,28 @@ export interface MagiaDeTalento {
 
 /** Magias que vêm de talentos (Iniciado em Magia, Atirador de Magia, Conjurador de Ritual). */
 export function magiasDeTalentos(p: Personagem): MagiaDeTalento[] {
-  return talentosDe(p).flatMap(({ talento, escolhas }) =>
-    (talento.magias?.(escolhas) ?? []).flatMap((x): MagiaDeTalento[] => {
-      const magia = MAGIA_POR_ID[x.id]
-      if (!magia) return []
-      return [{ magia, talento: talento.nome, uso: x.uso, atributo: x.atributo, ...(x.recursoId ? { recursoId: x.recursoId } : {}) }]
-    }),
-  )
+  const racial = mecanicasRaciais(p)
+  const daEspecie = racial.magias.flatMap((m): MagiaDeTalento[] => {
+    const magia = MAGIA_POR_ID[m.id]
+    if (!magia || p.nivel < (m.apartirDe ?? 1)) return []
+    return [
+      {
+        magia,
+        talento: m.origem,
+        uso: m.uso,
+        atributo: m.atributo === 'conjuracao' ? racial.conjuracao : m.atributo,
+        ...(m.recursoId ? { recursoId: m.recursoId } : {}),
+      },
+    ]
+  })
+  return [
+    ...daEspecie,
+    ...talentosDe(p).flatMap(({ talento, escolhas }) =>
+      (talento.magias?.(escolhas) ?? []).flatMap((x): MagiaDeTalento[] => {
+        const magia = MAGIA_POR_ID[x.id]
+        if (!magia) return []
+        return [{ magia, talento: talento.nome, uso: x.uso, atributo: x.atributo, ...(x.recursoId ? { recursoId: x.recursoId } : {}) }]
+      }),
+    ),
+  ]
 }

@@ -91,6 +91,7 @@ function pendencia(r: Rascunho, passo: IdPasso): string | null {
       const qtdPericias = fontes.reduce((n, x) => n + (x.periciasEscolha ?? 0), 0)
       if (esc.pericias.length < qtdPericias) return `Escolha ${qtdPericias} perícias.`
       if (fontes.some((x) => x.escolhaFerramenta) && !esc.ferramenta) return 'Escolha a ferramenta.'
+      if (new Set(fontes.flatMap((x) => x.conjuracao ?? [])).size > 1 && !esc.conjuracao) return 'Escolha o atributo de conjuração da espécie.'
       if (raca.talento) return esc.talento ? problemaNasEscolhasDoTalento(esc.talento) : 'Escolha o talento.'
       return null
     }

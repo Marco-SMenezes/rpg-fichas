@@ -4,6 +4,8 @@ import { criarPersonagem, type EscolhasDeCriacao } from './motor/criacao'
 import { aumentoDoAntecedente, aumentosValidosDoAntecedente, calcularFicha } from './motor/ficha'
 import { descarregarLivro, registrarLivro, type TalentoDeLivro } from './registroDeLivros'
 import { TALENTO_POR_ID } from './dados/talentos'
+import { MAGIAS } from './dados/magias'
+import { magiasDeTalentos } from './motor/magias'
 import { talentosDe } from './motor/talentos'
 import { problemaNasEscolhasDoTalento, requisitoDoTalento } from './motor/progressao'
 import type { Antecedente, Raca } from './tipos'
@@ -254,5 +256,38 @@ describe('usos limitados da espécie', () => {
       ['esp-sopro', 3],
       ['esp-voo', 1],
     ])
+  })
+})
+
+describe('magias de espécie', () => {
+  it('usam o atributo escolhido, só valem a partir do nível indicado e entram na lista de magias', () => {
+    const [truque, diaria] = [MAGIAS.find((m) => m.nivel === 0)!.id, MAGIAS.find((m) => m.nivel === 1)!.id]
+    registrarLivro('phb24', {
+      antecedentes: [origem],
+      especies: [
+        {
+          ...especie,
+          conjuracao: ['int', 'sab', 'car'],
+          magias: [
+            { id: truque, uso: 'truque', atributo: 'conjuracao' },
+            { id: diaria, uso: 'diaria', atributo: 'conjuracao', apartirDe: 3, recursoId: 'esp-m3' },
+            { id: 'magia-que-nao-existe', uso: 'truque', atributo: 'conjuracao' },
+            { id: truque, uso: 'voo' as never, atributo: 'conjuracao' },
+          ],
+          recursos: [{ id: 'esp-m3', nome: 'M3', maximo: 1, recarga: 'longo', detalhe: 'x', pagina: 1, apartirDe: 3 }],
+        },
+      ],
+    })
+    const sem = criarPersonagem({ ...base, edicao: '2024' })
+    expect(magiasDeTalentos(sem).map((x) => [x.magia.id, x.uso, x.atributo])).toEqual([[truque, 'truque', null]])
+    const p = criarPersonagem({ ...base, edicao: '2024', escolhasRaciais: { aumentos: [], pericias: [], ferramenta: '', ancestral: '', conjuracao: 'sab' } })
+    expect(magiasDeTalentos(p).map((x) => [x.magia.id, x.atributo, x.talento])).toEqual([[truque, 'sab', 'Espécie de Teste']])
+    expect(calcularFicha(p).magiasDeTalento).toBe(1)
+    const n3 = { ...p, nivel: 3 }
+    expect(magiasDeTalentos(n3).map((x) => [x.magia.id, x.uso, x.recursoId])).toEqual([
+      [truque, 'truque', undefined],
+      [diaria, 'diaria', 'esp-m3'],
+    ])
+    expect(calcularFicha(n3).magiasDeTalento).toBe(2)
   })
 })
