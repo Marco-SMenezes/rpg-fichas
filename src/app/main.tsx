@@ -12,6 +12,7 @@ import './estilos/rolador.css'
 import './estilos/paginas.css'
 import './estilos/barra-de-nivel.css'
 import { App } from './App'
+import { LimiteDeErro } from './componentes/LimiteDeErro'
 import { iniciarTema } from './componentes/Tema'
 import { depoisDeSincronizar, iniciarNuvem } from '../nuvem/nuvem'
 // Registra modelos e fichas personalizadas na sincronização antes do primeiro envio.
@@ -43,6 +44,8 @@ void iniciarNuvem()
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
-    <App />
+    <LimiteDeErro>
+      <App />
+    </LimiteDeErro>
   </StrictMode>,
 )
