@@ -84,7 +84,7 @@ export function FaixaLivros({ aberta = false }: { aberta?: boolean }) {
       </section>
     )
   }
-  const base = 'Livro do Jogador'
+  const base = 'Livro do Jogador (2014)'
   const nomes = [base, ...escolhidos.map((l) => l.nome)]
   return (
     <section className="faixa-livros" aria-label="Livros desta ficha">
