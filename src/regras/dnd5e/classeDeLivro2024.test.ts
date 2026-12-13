@@ -63,3 +63,16 @@ describe('Maestria em arma escolhida na classe', () => {
     expect(maestriaEscolhida('machadinha', p)).toBeNull()
   })
 })
+
+describe('classe de livro com magias preparadas por tabela', () => {
+  it('lê o número de magias preparadas direto da tabela, nível a nível', () => {
+    registrarLivro('phb24', {
+      classes: [classe({ conjuracao: { tipo: 'completo', atributo: 'car' }, preparadasPorNivel: [4, 5, 6, 7], truques: [2, 2, 2, 3] })],
+    })
+    const m = obterClasse('classe-teste').magias
+    const ctx = (nivel: number) => ({ nivel, mod: { for: 0, des: 0, con: 0, int: 0, sab: 0, car: 3 }, proficiencia: 2 }) as never
+    expect(m?.preparadas?.(ctx(1))).toBe(4)
+    expect(m?.preparadas?.(ctx(4))).toBe(7)
+    expect(m?.truques?.[3]).toBe(3)
+  })
+})
