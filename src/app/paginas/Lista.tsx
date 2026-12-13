@@ -25,6 +25,7 @@ export function Lista() {
   const conectado = useNuvem().status === 'logado'
   const entrada = useRef<HTMLInputElement>(null)
   const [mensagem, setMensagem] = useState('')
+  const [tutorialAberto, setTutorialAberto] = useState(false)
   const [excluindo, setExcluindo] = useState<ItemDoGrupo | null>(null)
   const resumo = useRef<HTMLDivElement>(null)
   const entradaModelo = useRef<HTMLInputElement>(null)
@@ -48,8 +49,7 @@ export function Lista() {
     const modelo = await modeloGuardado()
     if (modelo) return gerarPdf(p, modelo)
     aguardandoModelo.current = p
-    setMensagem('Escolha o PDF do modelo de ficha editável de D&D. Ele fica guardado só neste aparelho.')
-    entradaModelo.current?.click()
+    setTutorialAberto(true)
   }
   const aoEscolherModelo = async (arquivo: File | undefined) => {
     const p = aguardandoModelo.current
@@ -140,7 +140,11 @@ export function Lista() {
               <Icone nome="subir" />
               Importar
             </button>
-            <button type="button" className="botao botao--fantasma" onClick={() => entradaModelo.current?.click()}>
+            <button type="button" className="botao botao--fantasma" onClick={() => {
+                aguardandoModelo.current = null
+                setTutorialAberto(true)
+              }}
+            >
               <Icone nome="subir" />
               Trocar modelo do PDF
             </button>
@@ -302,6 +306,42 @@ export function Lista() {
           </div>
         )}
       </main>
+
+      <Dialogo
+        aberto={tutorialAberto}
+        titulo="Escolha o modelo da ficha em PDF"
+        aoFechar={() => setTutorialAberto(false)}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={() => setTutorialAberto(false)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="botao botao--primario"
+              onClick={() => {
+                setTutorialAberto(false)
+                entradaModelo.current?.click()
+              }}
+            >
+              <Icone nome="subir" />
+              Escolher o PDF
+            </button>
+          </>
+        }
+      >
+        <p>Para exportar, o Tomo preenche a ficha editável de D&D em português. Ela não vem no site, então você escolhe o arquivo uma vez.</p>
+        <ol>
+          <li>
+            Toque em <strong>Escolher o PDF</strong>.
+          </li>
+          <li>
+            Selecione o modelo base, o arquivo <strong>A-d.pdf</strong> (a ficha em branco com os campos editáveis).
+          </li>
+          <li>O Tomo preenche a ficha e baixa o PDF. O modelo fica guardado só neste aparelho, e você não precisa escolher de novo.</li>
+        </ol>
+        <p className="suave">Para trocar o modelo depois, use o botão "Trocar modelo do PDF".</p>
+      </Dialogo>
 
       <Dialogo
         aberto={!!excluindo}
