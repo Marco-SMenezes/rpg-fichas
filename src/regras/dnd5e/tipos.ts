@@ -230,6 +230,8 @@ export interface HabilidadeDeClasse extends Habilidade {
 
 export interface OpcaoEquipamento {
   rotulo: string
+  /** Moedas de ouro (po) que a opção dá junto com o equipamento; entram na ficha na criação. */
+  moedasPo?: number
   /** itemId pode ser um coringa: 'qualquer:simples', 'qualquer:marcial', 'qualquer:marcial-corpo', 'qualquer:simples-corpo'. */
   itens: { itemId: string; quantidade: number }[]
 }

@@ -202,6 +202,14 @@ export function equipamentoInicial(
   return [...itensDoCatalogo([...classe.equipamentoFixo, ...escolhidos, ...antecedente.equipamento]), ...livres]
 }
 
+/** Ouro da opção de equipamento escolhida na classe (livros de 2024: ex. Ladino A = 8 po). */
+export function moedasDoEquipamentoDaClasse(classeId: string, equipamento: Record<string, number>): number {
+  return obterClasse(classeId).equipamentoEscolhas.reduce(
+    (soma, escolha) => soma + (escolha.opcoes[equipamento[escolha.id] ?? 0]?.moedasPo ?? 0),
+    0,
+  )
+}
+
 export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date()): Personagem {
   const classe = obterClasse(escolhas.classeId)
   const antecedente = obterAntecedente(escolhas.antecedenteId)
@@ -261,7 +269,7 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
       concentracao: null,
     },
     inventario: equipamentoInicial(escolhas),
-    moedas: { pc: 0, pp: 0, pe: 0, po: antecedente.moedasPo, pl: 0 },
+    moedas: { pc: 0, pp: 0, pe: 0, po: antecedente.moedasPo + moedasDoEquipamentoDaClasse(escolhas.classeId, escolhas.equipamento), pl: 0 },
     historia: aparar({ ...HISTORIA_VAZIA, ...escolhas.historia }),
     personalidade: aparar({ ...PERSONALIDADE_VAZIA, ...escolhas.personalidade }),
     anotacoes: '',
