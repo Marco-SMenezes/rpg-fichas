@@ -1,7 +1,28 @@
 import { obterClasse, obterRaca, obterSubclasse, obterSubraca } from '../regras/dnd5e/dados'
+import { calcularFicha } from '../regras/dnd5e/motor/ficha'
 import type { Personagem } from '../regras/dnd5e/tipos'
 
+/** A ficha só abre quando todos os itens dela (raça, classe, antecedente…) estão carregados. */
+export function fichaDisponivel(p: Personagem): boolean {
+  try {
+    calcularFicha(p)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const TEXTO_LIVRO_NAO_CARREGADO = 'Livro ainda não carregado'
+
 export function resumoPersonagem(p: Personagem): string {
+  try {
+    return resumoCompleto(p)
+  } catch {
+    return TEXTO_LIVRO_NAO_CARREGADO
+  }
+}
+
+function resumoCompleto(p: Personagem): string {
   const raca = obterRaca(p.racaId)
   const subraca = obterSubraca(raca, p.subracaId)
   const classe = obterClasse(p.classeId)

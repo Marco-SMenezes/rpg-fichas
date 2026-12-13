@@ -13,9 +13,11 @@ import { ResumoFichaLivre, ResumoPersonagem } from '../componentes/ResumoPersona
 import { Retrato } from '../componentes/CampoRetrato'
 import { personagens, useNuvem, usePersonagens } from '../estado'
 import { caminho } from '../rotas'
-import { baixarArquivo, nomeDeArquivo, resumoPersonagem } from '../util'
+import { useLivrosAtivos } from '../livros'
+import { baixarArquivo, fichaDisponivel, nomeDeArquivo, resumoPersonagem } from '../util'
 
 export function Lista() {
+  useLivrosAtivos() // redesenha quando um livro termina de baixar
   const lista = usePersonagens()
   const livresDoAparelho = useFichasLivres()
   const modelosDoAparelho = useModelos()
@@ -296,8 +298,8 @@ type ItemDoGrupo = { id: string; nome: string; resumo: string; vida: { pv: numbe
 /** Os personagens de D&D e as fichas personalizadas numa lista só, na ordem em que estão guardados. */
 function itensDoGrupo(lista: Personagem[], livres: FichaLivre[], modelos: Modelo[]): ItemDoGrupo[] {
   const dnd: ItemDoGrupo[] = lista.map((p) => {
-    const ficha = calcularFicha(p)
-    return { tipo: 'dnd', id: p.id, nome: p.nome, resumo: resumoPersonagem(p), vida: { pv: p.estado.pvAtual, max: ficha.pvMaximo }, sistema: DND, p }
+    const ficha = fichaDisponivel(p) ? calcularFicha(p) : null
+    return { tipo: 'dnd', id: p.id, nome: p.nome, resumo: resumoPersonagem(p), vida: ficha ? { pv: p.estado.pvAtual, max: ficha.pvMaximo } : null, sistema: DND, p }
   })
   const outros: ItemDoGrupo[] = livres.map((f) => {
     const modelo = modelos.find((m) => m.id === f.modeloId)

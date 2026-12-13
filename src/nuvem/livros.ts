@@ -25,6 +25,23 @@ export function lerCopiaDoLivro(livro: LivroId, armazenamento: Pick<Storage, 'ge
   }
 }
 
+/**
+ * Põe junto das regras, na hora e sem rede, os livros que já estão guardados neste aparelho.
+ * Chamar antes de desenhar a primeira tela: uma ficha de livro não pode abrir antes de o livro estar registrado.
+ */
+export function registrarCopiasGuardadas(armazenamento: Pick<Storage, 'getItem'> = localStorage): void {
+  for (const l of LIVROS.filter((x) => !x.base)) {
+    const copia = lerCopiaDoLivro(l.id, armazenamento)
+    if (!copia || typeof copia.dados !== 'object' || copia.dados === null) continue
+    try {
+      registrarLivro(l.id, copia.dados as DadosDoLivro)
+      versao++
+    } catch {
+      /* cópia estragada: o download seguinte refaz */
+    }
+  }
+}
+
 /** Baixa a versão mais nova do livro. Se a nuvem não responde, devolve a cópia do aparelho (ou nulo). */
 export async function carregarLivro(
   livro: LivroId,
