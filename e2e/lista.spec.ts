@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { PDFDocument } from 'pdf-lib'
 import { calcularFicha } from '../src/regras/dnd5e/motor/ficha'
 import { guardarFichaLivre, guardarFichas, guerreiro } from './fichas'
 
@@ -28,6 +29,25 @@ test.describe('lista de personagens em grupo', () => {
     await expect(resumo(page).getByRole('heading', { name: 'Bruna da Muralha' })).toBeVisible()
     await expect(resumo(page)).toContainText(`3 / ${f.pvMaximo}`)
     await expect(resumo(page)).toContainText(String(f.ca.valor))
+  })
+
+  test('exportar uma ficha de D&D pede o modelo uma vez e baixa o PDF preenchido', async ({ page }) => {
+    // Modelo inventado só com dois campos: o PDF de verdade nunca entra no repositório.
+    const doc = await PDFDocument.create()
+    const pagina = doc.addPage()
+    doc.getForm().createTextField('Nome do Personagem').addToPage(pagina, { x: 20, y: 700, width: 150, height: 20 })
+    const modelo = Buffer.from(await doc.save())
+
+    const escolhendo = page.waitForEvent('filechooser')
+    await resumo(page).getByRole('button', { name: 'Exportar' }).click()
+    const baixando = page.waitForEvent('download')
+    await (await escolhendo).setFiles({ name: 'modelo.pdf', mimeType: 'application/pdf', buffer: modelo })
+    expect((await baixando).suggestedFilename()).toBe('thorin-pedrafunda.pdf')
+
+    // Na segunda vez o modelo já está guardado: baixa direto, sem pedir arquivo.
+    const direto = page.waitForEvent('download')
+    await resumo(page).getByRole('button', { name: 'Exportar' }).click()
+    expect((await direto).suggestedFilename()).toBe('thorin-pedrafunda.pdf')
   })
 
   test('"Abrir ficha" leva à ficha do escolhido', async ({ page }) => {
