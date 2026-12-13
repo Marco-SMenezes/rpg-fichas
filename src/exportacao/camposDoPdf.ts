@@ -6,6 +6,7 @@ import { obterAntecedente, obterClasse, obterRaca, obterSubclasse, obterSubraca 
 import { ATRIBUTOS } from '../regras/dnd5e/dados/atributos'
 import { MAGIA_POR_ID } from '../regras/dnd5e/dados/magias'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import { xpEfetivo } from '../regras/dnd5e/motor/xp'
 import type { Atributo, Personagem } from '../regras/dnd5e/tipos'
 
 export interface CamposDoPdf {
@@ -13,6 +14,23 @@ export interface CamposDoPdf {
   texto: Record<string, string>
   /** Caixas a marcar. */
   marcadas: string[]
+  /** Texto da seção Aparência da ficha. O modelo tem ali só uma caixa de imagem, então é escrito por cima da página. */
+  aparencia: string
+}
+
+/** Todos os campos da seção Aparência do site, um por linha, e a descrição por último. */
+export function textoDeAparencia(h: Personagem['historia']): string {
+  const linhas: [string, string][] = [
+    ['Gênero', h.genero],
+    ['Idade', h.idade],
+    ['Altura', h.altura],
+    ['Peso', h.peso],
+    ['Olhos', h.olhos],
+    ['Cabelo', h.cabelo],
+    ['Pele', h.pele],
+  ]
+  const campos = linhas.filter(([, v]) => v.trim()).map(([n, v]) => `${n}: ${v.trim()}`)
+  return [campos.join('\n'), h.aparencia.trim()].filter(Boolean).join('\n\n')
 }
 
 const NOME_DO_ATRIBUTO: Record<Atributo, string> = {
@@ -56,7 +74,7 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
   t('Antecedentes', antecedente.nome)
   t('Tendência', p.historia.tendencia)
   t('Nome do Jogador', p.jogador)
-  t('Experiência', p.xp)
+  t('Experiência', xpEfetivo(p))
 
   t('Traços de Personalidade', p.personalidade.tracos)
   t('Ideais', p.personalidade.ideais)
@@ -95,7 +113,17 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
     t(`Bônus de Ataque ${i + 1}`, sinal(a.bonusAtaque))
     t(`Dano / Tipo ${i + 1}`, `${a.dano} ${a.tipoDano}`)
   })
-  t('Ataques & Magias', textoDeAtaques(f.ataques.slice(3)))
+  t(
+    'Ataques & Magias',
+    [
+      textoDeAtaques(f.ataques.slice(3)),
+      f.ataquesPorAcao > 1 ? `Ataques por ação: ${f.ataquesPorAcao}` : '',
+      f.ataqueFurtivo ? `Ataque Furtivo: ${f.ataqueFurtivo}` : '',
+      f.sopro ? `Sopro: ${f.sopro.dano} ${f.sopro.tipo}, ${f.sopro.area} (CD ${f.sopro.cd} de ${NOME_DO_ATRIBUTO[f.sopro.teste]})` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  )
 
   t('Peças de Cobre', p.moedas.pc || '')
   t('Peças de Prata', p.moedas.pp || '')
@@ -116,7 +144,7 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
       .filter(Boolean)
       .join('\n'),
   )
-  t('Características e Traços', f.habilidades.map((h) => h.nome).join(', '))
+  t('Características e Traços', f.habilidades.map((h) => `${h.nome}: ${h.resumo}`).join('\n'))
 
   t('Idade', p.historia.idade)
   t('Altura', p.historia.altura)
@@ -158,7 +186,22 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
       } else sobra.push(`${nivel}º nível: ${nome}`)
     })
   }
-  if (sobra.length) t('Características & Traços Adicionais', `Magias que não couberam na página 3:\n${sobra.join('\n')}`)
+  const adicionais = [
+    ...f.recursos.map(
+      (r) =>
+        `${r.nome}: ${r.maximo === null ? 'ilimitado' : `${Math.max(0, r.maximo - r.gastos)}/${r.maximo}`} (${r.recarga === 'curto' ? 'descanso curto' : 'descanso longo'})`,
+    ),
+    ...f.extras.map((e) => `${e.nome}: ${e.valor}`),
+    f.resistenciasDano.length ? `Resistências a dano: ${f.resistenciasDano.join(', ')}` : '',
+    f.imunidadesDano.length ? `Imunidades a dano: ${f.imunidadesDano.join(', ')}` : '',
+    f.visaoNoEscuro ? `Visão no escuro: ${f.visaoNoEscuro} m` : '',
+    f.ferramentasDeLadrao !== null ? `Ferramentas de ladrão: ${sinal(f.ferramentasDeLadrao)}` : '',
+    p.estado.condicoes?.length ? `Condições: ${p.estado.condicoes.join(', ')}` : '',
+    f.exaustao ? `Exaustão: nível ${f.exaustao}` : '',
+    p.anotacoes.trim() ? `Anotações:\n${p.anotacoes.trim()}` : '',
+    sobra.length ? `Magias que não couberam na página 3:\n${sobra.join('\n')}` : '',
+  ].filter(Boolean)
+  t('Características & Traços Adicionais', adicionais.join('\n'))
 
-  return { texto, marcadas }
+  return { texto, marcadas, aparencia: textoDeAparencia(p.historia) }
 }

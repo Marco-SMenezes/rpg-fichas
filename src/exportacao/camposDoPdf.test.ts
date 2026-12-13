@@ -48,3 +48,23 @@ describe('campos do PDF editável', () => {
     expect(sinal(-1)).toBe('-1')
   })
 })
+
+describe('texto de aparência', () => {
+  it('junta todos os campos da seção Aparência e a descrição', async () => {
+    const { textoDeAparencia } = await import('./camposDoPdf')
+    const base = {
+      idade: '19',
+      genero: 'Masculino',
+      altura: '',
+      peso: '45',
+      olhos: 'cinzentos',
+      cabelo: '',
+      pele: '',
+      aparencia: 'Magro.',
+      tendencia: '',
+      objetivo: '',
+      passado: '',
+    }
+    expect(textoDeAparencia(base)).toBe('Gênero: Masculino\nIdade: 19\nPeso: 45\nOlhos: cinzentos\n\nMagro.')
+  })
+})
