@@ -164,6 +164,8 @@ export interface ClasseDeLivro {
   conjuracao?: { tipo: TipoConjurador; atributo: Atributo }
   /** Magias preparadas = atributo + nível ÷ divisor (para baixo), mínimo `minimo` (padrão 1). */
   preparadas?: { atributo: Atributo; divisor: number; minimo?: number; apartirDe?: number }
+  /** Magias preparadas lidas direto da tabela da classe (livros de 2024); vale no lugar de `preparadas`. */
+  preparadasPorNivel?: number[]
   /** Truques conhecidos por nível (índice 0 = 1º nível). */
   truques?: number[]
   escolhas?: EscolhaDeClasse[]
@@ -504,7 +506,7 @@ const classeValida = (c: ClasseDeLivro) =>
 
 /** Monta a classe com as contas tiradas das tabelas do livro. */
 function montarClasse(c: ClasseDeLivro, livro: LivroId, relatorio: RelatorioDoRegistro): Classe {
-  const { preparadas, truques, series, recursos, extras, escolhas, mecanicas, ...resto } = c
+  const { preparadas, preparadasPorNivel, truques, series, recursos, extras, escolhas, mecanicas, ...resto } = c
   const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, c.id, relatorio))
   const todas = [...(escolhas ?? []), ...(series ?? []).flatMap((s) => escolhasEmSerie(s.prefixo, s.rotulo, s.pagina ?? 0, s.niveis, s.opcoes))]
   const porNivel = <T>(tabela: T[] | undefined, nivel: number): T | undefined => tabela?.[Math.min(Math.max(nivel, 1), 20) - 1]
@@ -521,10 +523,12 @@ function montarClasse(c: ClasseDeLivro, livro: LivroId, relatorio: RelatorioDoRe
     subclasses: [],
     fonte: livro,
     ...(todas.length ? { escolhas: todas } : {}),
-    ...(preparadas || truques
+    ...(preparadas || preparadasPorNivel || truques
       ? {
           magias: {
-            ...(preparadas
+            ...(preparadasPorNivel?.length
+              ? { preparadas: ({ nivel }: { nivel: number }) => porNivel(preparadasPorNivel, nivel) ?? 0 }
+              : preparadas
               ? {
                   preparadas: ({ nivel, mod }) =>
                     nivel >= (preparadas.apartirDe ?? 1)
