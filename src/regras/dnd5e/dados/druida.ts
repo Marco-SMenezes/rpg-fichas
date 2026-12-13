@@ -110,20 +110,5 @@ export const DRUIDA: Classe = {
         { nivel: 14, id: 'terra-santuario', nome: 'Santuário Natural', pagina: 76, resumo: 'Bestas e plantas precisam passar numa resistência de Sab para atacá-lo.' },
       ],
     },
-    {
-      id: 'lua',
-      nome: 'Círculo da Lua',
-      pagina: 76,
-      resumo: 'Mestres da Forma Selvagem.',
-      ferramentas: [],
-      extras: ({ nivel }) => [{ nome: 'ND máximo da Forma Selvagem (Lua)', valor: ndFormaSelvagem(nivel, true) }],
-      habilidades: [
-        { nivel: 2, id: 'lua-combate', nome: 'Forma Selvagem de Combate', pagina: 76, resumo: 'Forma Selvagem como ação bônus; na forma, gasta espaços para curar 1d8 por nível do espaço.' },
-        { nivel: 2, id: 'lua-formas', nome: 'Formas de Círculo', pagina: 76, resumo: 'Bestas de ND 1; a partir do 6º, ND igual a um terço do nível.' },
-        { nivel: 6, id: 'lua-primordial', nome: 'Ataque Primordial', pagina: 76, resumo: 'Ataques na forma de besta contam como mágicos.' },
-        { nivel: 10, id: 'lua-elemental', nome: 'Forma Selvagem de Elemental', pagina: 76, resumo: 'Gasta dois usos para virar um elemental do ar, terra, fogo ou água.' },
-        { nivel: 14, id: 'lua-mil-formas', nome: 'Mil Formas', pagina: 76, resumo: 'Conjura alterar-se à vontade.' },
-      ],
-    },
   ],
 }

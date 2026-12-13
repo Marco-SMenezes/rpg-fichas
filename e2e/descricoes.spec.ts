@@ -19,7 +19,7 @@ test('o talento do humano variante abre um painel que mostra o que cada talento 
   await grupo.getByRole('button', { name: 'Escolher talento' }).click()
   const painel = page.getByRole('dialog', { name: 'Escolher talento' })
   const lista = painel.getByRole('radiogroup')
-  await expect(lista.getByText(/\+5 na iniciativa/)).toBeVisible()
+  await expect(lista.getByText('Alerta', { exact: true })).toBeVisible()
 
   // A descrição fica dentro do próprio cartão (também com duas colunas no computador).
   const cartoes = lista.locator('label.opcao')
@@ -29,15 +29,15 @@ test('o talento do humano variante abre um painel que mostra o que cada talento 
     expect(detalhe.y + detalhe.height).toBeLessThanOrEqual(cartao.y + cartao.height + 1)
   }
 
-  // A busca filtra pelo nome ou pelo efeito.
-  await painel.getByLabel('Procurar talento').fill('iniciativa')
+  // A busca filtra pelo nome ou pelo efeito (o livro de teste só tem nomes; o texto de verdade vem da nuvem).
+  await painel.getByLabel('Procurar talento').fill('alert')
   await expect(lista.getByRole('radio', { name: /^Alerta/ })).toBeVisible()
   await expect(lista.getByRole('radio', { name: /^Poliglota/ })).toHaveCount(0)
 
   // Escolher fecha o painel; o talento aparece com a descrição e pode ser trocado.
   await lista.getByRole('radio', { name: /^Alerta/ }).click()
   await expect(painel).toBeHidden()
-  await expect(grupo.getByText(/\+5 na iniciativa/)).toBeVisible()
+  await expect(grupo.getByText(/Texto de teste/)).toBeVisible()
   await grupo.getByRole('button', { name: 'Trocar talento' }).click()
   await expect(page.getByRole('dialog', { name: 'Escolher talento' })).toBeVisible()
 })

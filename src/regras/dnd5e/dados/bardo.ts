@@ -118,21 +118,5 @@ export const BARDO: Classe = {
         { nivel: 14, id: 'conhecimento-pericia', nome: 'Perícia Inigualável', pagina: 55, resumo: 'Gasta uma Inspiração para somar o dado ao próprio teste de habilidade.' },
       ],
     },
-    {
-      id: 'bravura',
-      nome: 'Colégio da Bravura',
-      pagina: 55,
-      resumo: 'Bardos que inspiram nas batalhas.',
-      ferramentas: [],
-      armaduras: ['media', 'escudo'],
-      armasCategorias: ['marcial'],
-      ataquesPorAcao: (nivel) => (nivel >= 6 ? 2 : 1),
-      habilidades: [
-        { nivel: 3, id: 'bravura-proficiencia', nome: 'Proficiência Adicional', pagina: 55, resumo: 'Armaduras médias, escudos e armas marciais.' },
-        { nivel: 3, id: 'bravura-combate', nome: 'Inspiração em Combate', pagina: 55, resumo: 'Quem tem sua Inspiração pode somar o dado ao dano ou à CA contra um ataque.' },
-        { nivel: 6, id: 'bravura-ataque-extra', nome: 'Ataque Extra', pagina: 55, resumo: 'Dois ataques ao usar a ação de Ataque.' },
-        { nivel: 14, id: 'bravura-magia', nome: 'Magia de Batalha', pagina: 55, resumo: 'Ao usar a ação para uma magia, pode atacar com arma como ação bônus.' },
-      ],
-    },
   ],
 }
