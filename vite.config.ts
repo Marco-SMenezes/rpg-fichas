@@ -11,5 +11,6 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 700 },
   test: {
     include: ['src/**/*.test.ts'],
+    setupFiles: ['src/regras/dnd5e/testes/preparar.ts'],
   },
 })

@@ -1,11 +1,12 @@
 /**
  * Livros de onde vêm as regras. Cada item de dados pode dizer de qual livro veio (`fonte`);
- * sem `fonte`, vale o Livro do Jogador 2014. A campanha liga os outros livros pelas opções.
- * Aqui ficam só nomes e siglas; o conteúdo de cada livro entra nas etapas seguintes.
+ * sem `fonte`, vale o SRD 5.1 (o único conteúdo que mora no código aberto). Todo o resto, inclusive o
+ * Livro do Jogador 2014 além do SRD, vem da nuvem (tabela `livros_dados`) e a campanha liga pelas opções.
+ * Aqui ficam só nomes e siglas.
  */
 import type { Pagina } from './tipos'
 
-export type LivroId = 'phb14' | 'xge' | 'tce' | 'phb24'
+export type LivroId = 'srd' | 'phb14' | 'xge' | 'tce' | 'phb24'
 
 export interface Livro {
   id: LivroId
@@ -17,25 +18,30 @@ export interface Livro {
   base: boolean
   /** Já tem conteúdo no site. Só estes aparecem como opção na campanha. */
   conteudo: boolean
+  /** Vale ligado quando a campanha (ou a pessoa) não disse nada; só uma opção explícita desliga. */
+  padrao?: boolean
 }
 
 export const LIVROS: Livro[] = [
-  { id: 'phb14', nome: 'Livro do Jogador (2014)', sigla: 'LdJ', edicao: '2014', base: true, conteudo: true },
+  // O SRD guarda páginas do Livro do Jogador, por isso a sigla é a mesma.
+  { id: 'srd', nome: 'Regras básicas (SRD 5.1)', sigla: 'LdJ', edicao: '2014', base: true, conteudo: true },
+  { id: 'phb14', nome: 'Livro do Jogador (2014)', sigla: 'LdJ', edicao: '2014', base: false, conteudo: true, padrao: true },
   { id: 'xge', nome: 'Guia de Xanathar para Todas as Coisas', sigla: 'GXT', edicao: '2014', base: false, conteudo: true },
   { id: 'tce', nome: 'Caldeirão de Tasha para Tudo', sigla: 'CTT', edicao: '2014', base: false, conteudo: true },
   { id: 'phb24', nome: 'Livro do Jogador (2024)', sigla: 'LdJ24', edicao: '2024', base: false, conteudo: true },
 ]
 
-export const LIVRO_BASE: LivroId = 'phb14'
+export const LIVRO_BASE: LivroId = 'srd'
 
 /** Chave da opção da campanha que liga o livro (guardada em `campanhas.opcoes`). */
 export const chaveDoLivro = (id: LivroId): string => `livro-${id}`
 
 export const fonteDe = (item: { fonte?: LivroId }): LivroId => item.fonte ?? LIVRO_BASE
 
-/** Livros ativos: o base sempre, mais os que a campanha ligou. Chave desconhecida é ignorada. */
+/** Livros ativos: o base sempre, mais os de `padrao` (salvo se desligados) e os que a campanha ligou. Chave desconhecida é ignorada. */
 export function livrosAtivos(opcoes: Record<string, boolean> | undefined): LivroId[] {
-  const ligados = LIVROS.filter((l) => l.id !== LIVRO_BASE && opcoes?.[chaveDoLivro(l.id)] === true).map((l) => l.id)
+  const valor = (l: Livro) => opcoes?.[chaveDoLivro(l.id)]
+  const ligados = LIVROS.filter((l) => l.id !== LIVRO_BASE && (l.padrao ? valor(l) !== false : valor(l) === true)).map((l) => l.id)
   return [LIVRO_BASE, ...ligados]
 }
 

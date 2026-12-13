@@ -8,31 +8,36 @@ describe('livros', () => {
   it('tem ids únicos e o livro-base é o Livro do Jogador 2014', () => {
     const ids = LIVROS.map((l) => l.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(LIVRO_BASE).toBe('phb14')
+    expect(LIVRO_BASE).toBe('srd')
     expect(LIVROS.find((l) => l.id === LIVRO_BASE)?.edicao).toBe('2014')
   })
 
   it('item sem fonte vale como livro-base', () => {
-    expect(fonteDe({})).toBe('phb14')
+    expect(fonteDe({})).toBe('srd')
     expect(fonteDe({ fonte: 'xge' })).toBe('xge')
   })
 
-  it('o livro-base está sempre ativo, mesmo sem opções', () => {
-    expect(livrosAtivos(undefined)).toEqual(['phb14'])
-    expect(livrosAtivos({})).toEqual(['phb14'])
+  it('o livro-base está sempre ativo, e o Livro do Jogador vale ligado sem opções', () => {
+    expect(livrosAtivos(undefined)).toEqual(['srd', 'phb14'])
+    expect(livrosAtivos({})).toEqual(['srd', 'phb14'])
+  })
+
+  it('só uma opção explícita desliga o Livro do Jogador; o base nunca sai', () => {
+    expect(livrosAtivos({ [chaveDoLivro('phb14')]: false })).toEqual(['srd'])
+    expect(livrosAtivos({ [chaveDoLivro('srd')]: false })).toEqual(['srd', 'phb14'])
   })
 
   it('liga um livro pela opção da campanha e ignora chave desconhecida', () => {
-    expect(livrosAtivos({ [chaveDoLivro('xge')]: true })).toEqual(['phb14', 'xge'])
-    expect(livrosAtivos({ [chaveDoLivro('tce')]: false })).toEqual(['phb14'])
-    expect(livrosAtivos({ 'livro-inexistente': true })).toEqual(['phb14'])
+    expect(livrosAtivos({ [chaveDoLivro('xge')]: true })).toEqual(['srd', 'phb14', 'xge'])
+    expect(livrosAtivos({ [chaveDoLivro('tce')]: false })).toEqual(['srd', 'phb14'])
+    expect(livrosAtivos({ 'livro-inexistente': true })).toEqual(['srd', 'phb14'])
   })
 
   it('filtra por livros ativos, mas mantém o que o personagem já tem', () => {
     const lista = [{ id: 'a' }, { id: 'b', fonte: 'xge' as const }, { id: 'c', fonte: 'tce' as const }]
-    expect(filtrarPorLivros(lista, ['phb14']).map((x) => x.id)).toEqual(['a'])
-    expect(filtrarPorLivros(lista, ['phb14', 'xge']).map((x) => x.id)).toEqual(['a', 'b'])
-    expect(filtrarPorLivros(lista, ['phb14'], (x) => x.id === 'c').map((x) => x.id)).toEqual(['a', 'c'])
+    expect(filtrarPorLivros(lista, ['srd']).map((x) => x.id)).toEqual(['a'])
+    expect(filtrarPorLivros(lista, ['srd', 'xge']).map((x) => x.id)).toEqual(['a', 'b'])
+    expect(filtrarPorLivros(lista, ['srd'], (x) => x.id === 'c').map((x) => x.id)).toEqual(['a', 'c'])
   })
 
   it('mostra a sigla do livro junto da página', () => {

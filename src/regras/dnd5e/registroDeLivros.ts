@@ -81,6 +81,14 @@ export interface SubclasseDeLivro {
   preparadasPorNivel?: number[]
   /** Truques conhecidos por nível de classe. */
   truques?: number[]
+  /** Magias conhecidas (de 1º círculo em diante) por nível de classe (2014: Cavaleiro Arcano, Trapaceiro Arcano). */
+  magiasConhecidas?: number[]
+  /** Escolas das magias de 1º círculo ou mais, fora as vagas livres (Cavaleiro e Trapaceiro Arcano). */
+  escolasDeMagia?: string[]
+  /** Truque que a subclasse obriga a conhecer (conta nos truques). */
+  truqueFixo?: string
+  /** Ao aprender uma opção nova numa série, a pessoa pode trocar uma que já tinha. */
+  trocas?: Subclasse['trocas']
 }
 
 /** Escolha de talento de livro: lista pronta (`tipo`) ou opções escritas no livro. */
@@ -405,11 +413,11 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       relatorio.ignorados.push(`${s.id}: dados incompletos`)
       continue
     }
-    if (CLASSES.some((c) => c.subclasses.some((x) => x.id === s.id))) {
+    if (classe.subclasses.some((x) => x.id === s.id)) {
       relatorio.ignorados.push(`${s.id}: id já existe`)
       continue
     }
-    const { classe: _classe, magiasSempre, listaExpandida, magiasPorEscolha, listasDeClasseExtras, mecanicas, preparadasPorNivel, truques, ...resto } = s
+    const { classe: _classe, magiasSempre, listaExpandida, magiasPorEscolha, listasDeClasseExtras, mecanicas, preparadasPorNivel, truques, magiasConhecidas, escolasDeMagia, truqueFixo, ...resto } = s
     const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, s.id, relatorio))
     const existe = (id: string) => MAGIAS.some((x) => x.id === id)
     const limpar = (tabela: Record<number, string[]> | undefined) => {
@@ -446,13 +454,16 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       ...(expandida ? { listaExpandida: expandida } : {}),
       ...(porEscolha ? { magiasPorEscolha: porEscolha } : {}),
       ...(classesExtras.length ? { listasDeClasseExtras: classesExtras } : {}),
-      ...(resto.conjuracao && (preparadasPorNivel?.length || truques?.length)
+      ...(resto.conjuracao && (preparadasPorNivel?.length || truques?.length || magiasConhecidas?.length)
         ? {
             magias: {
               ...(preparadasPorNivel?.length
                 ? { preparadas: ({ nivel }: { nivel: number }) => preparadasPorNivel[Math.min(Math.max(nivel, 1), 20) - 1] ?? 0 }
                 : {}),
               ...(truques?.length ? { truques } : {}),
+              ...(magiasConhecidas?.length ? { conhecidas: magiasConhecidas } : {}),
+              ...(escolasDeMagia?.length ? { escolas: escolasDeMagia } : {}),
+              ...(truqueFixo && existe(truqueFixo) ? { truqueFixo } : {}),
             },
           }
         : {}),

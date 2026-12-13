@@ -35,7 +35,7 @@ export interface Habilidade {
   nome: string
   resumo: string
   pagina: Pagina
-  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   /** Regra opcional de livro (Caldeirão de Tasha): só aparece com o livro ligado, e o mestre decide se vale. */
   opcional?: boolean
@@ -52,7 +52,7 @@ export type EscolaDeMagia =
   | 'transmutação'
 
 export interface Magia {
-  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   id: string
   nome: string
@@ -180,7 +180,7 @@ export interface RecursoDeEspecie {
 }
 
 export interface Raca extends TracosMecanicos {
-  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   id: string
   nome: string
@@ -200,7 +200,7 @@ export interface Raca extends TracosMecanicos {
 }
 
 export interface Subraca extends TracosMecanicos {
-  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   id: string
   nome: string
@@ -268,7 +268,7 @@ export interface Recurso {
 
 /** Escolha feita ao ganhar um nível (estilo de luta, totem…). */
 export interface OpcaoDeEscolha {
-  /** Livro de onde vem a opção. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem a opção. Ausente = SRD 5.1. */
   fonte?: LivroId
   id: string
   nome: string
@@ -378,7 +378,7 @@ export interface RegrasDeClasse {
 }
 
 export interface Subclasse extends RegrasDeClasse {
-  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   id: string
   nome: string
@@ -390,7 +390,7 @@ export interface Subclasse extends RegrasDeClasse {
 }
 
 export interface Classe extends RegrasDeClasse {
-  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   id: string
   nome: string
@@ -416,7 +416,7 @@ export interface Classe extends RegrasDeClasse {
 }
 
 export interface Antecedente {
-  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   id: string
   nome: string
@@ -508,7 +508,7 @@ export interface EscolhaDeTalento {
 export type CategoriaDeTalento = 'origem' | 'geral' | 'estilo-de-luta' | 'epica'
 
 export interface Talento {
-  /** Livro de onde vem. Ausente = Livro do Jogador 2014. */
+  /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   id: string
   nome: string
@@ -609,7 +609,7 @@ export type LayoutsSalvos = Partial<Record<'estreita' | 'larga' | 'personalizada
 export interface Personagem {
   versao: 1
   sistema: 'dnd5e'
-  /** Livros ligados quando a ficha foi feita. Ausente = só o Livro do Jogador 2014. */
+  /** Livros ligados quando a ficha foi feita. Ausente = SRD mais o Livro do Jogador 2014. */
   livros?: LivroId[]
   /** Edição das regras da ficha. Ausente = 2014. */
   edicao?: Edicao

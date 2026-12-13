@@ -39,5 +39,5 @@ export function ligarLivro(id: LivroId, ligado: boolean): void {
   ouvintes.forEach((f) => f())
 }
 
-/** Livros com conteúdo no site, além do base: os que podem ser ligados. */
-export const livrosLigaveis = () => LIVROS.filter((l) => !l.base && l.conteudo)
+/** Livros com conteúdo no site, além do base e dos de `padrao`: os que podem ser ligados. */
+export const livrosLigaveis = () => LIVROS.filter((l) => !l.base && l.conteudo && !l.padrao)

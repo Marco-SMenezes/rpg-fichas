@@ -65,7 +65,7 @@ export function converterPara2024(p: Personagem): ConversaoPara2024 | null {
   })
   if (semPar) avisos.push(`${semPar} magia(s) não têm versão de 2024 e ficaram como estavam; confira a lista.`)
 
-  const livros = Array.from(new Set([...(p.livros ?? ['phb14']), 'phb24' as const]))
+  const livros = Array.from(new Set([...(p.livros ?? ['srd', 'phb14']), 'phb24' as const]))
   const copia: Personagem = {
     ...structuredClone(p),
     edicao: '2024',

@@ -29,6 +29,7 @@ export const CAMPANHA_DND5E: RegrasDeCampanha = {
       chave: chaveDoLivro(l.id),
       rotulo: l.nome,
       ajuda: 'Libera as opções deste livro na criação e na evolução das fichas da campanha.',
+      ...(l.padrao ? { padrao: true } : {}),
     })),
   ],
   liberacoes: [
