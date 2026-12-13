@@ -6,7 +6,7 @@ import { sinal } from '../../rolagem/rolagem'
 import type { FichaLivre, Modelo } from '../../universal/modelo'
 import { camposDoResumo } from '../../universal/resumo'
 import { caminho } from '../rotas'
-import { formatarNumero, resumoPersonagem } from '../util'
+import { fichaDisponivel, formatarNumero, resumoPersonagem } from '../util'
 import { Retrato } from './CampoRetrato'
 import { Icone } from './Icone'
 
@@ -73,6 +73,24 @@ export function ResumoPersonagem({
   aoExportar: () => void
   aoExcluir: () => void
 }) {
+  // Livro que ainda não carregou: mostra só o que não depende dele, com as ações que não mexem na ficha.
+  if (!fichaDisponivel(p)) {
+    return (
+      <article className="resumo resumo--objeto resumo--dnd" aria-labelledby="resumo-nome">
+        <header className="resumo__cabeca">
+          <Retrato src={p.retrato} nome={p.nome} tamanho={72} />
+          <div className="resumo__titulo">
+            <h2 id="resumo-nome" className="resumo__nome">
+              {p.nome}
+            </h2>
+            <p className="resumo__sub">{resumoPersonagem(p)}</p>
+          </div>
+        </header>
+        <p className="suave">Esta ficha usa um livro que ainda não terminou de baixar. Nada foi alterado.</p>
+        <Acoes href={caminho.ficha(p.id)} nome={p.nome} aoDuplicar={aoDuplicar} aoExportar={aoExportar} aoExcluir={aoExcluir} />
+      </article>
+    )
+  }
   const ficha = calcularFicha(p)
   const maior = Math.max(...ATRIBUTOS.map((a) => ficha.atributos[a.id].valor))
   return (

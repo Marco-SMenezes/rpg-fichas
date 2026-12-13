@@ -63,6 +63,7 @@ import { papelDe } from '../../../bestiario/papeis'
 import { monstroMorto, mortoNaLinha } from '../../../combate/morte'
 import { xpDosDerrotados } from '../../../combate/xpDoCombate'
 import { EncerrarComXp } from './EncerrarComXp'
+import { fichaOuNulo } from '../../util'
 
 type Acao = (f: () => Promise<unknown>) => void
 
@@ -359,7 +360,8 @@ function vidaAtualDoAlvo(
 ): Vida | null {
   const minha = alvo.usuario !== null && alvo.usuario === usuarioAtual()
   const ficha = minha ? fichas.find((x) => x.id === alvo.personagem_id) : undefined
-  if (ficha) return { pv: ficha.estado.pvAtual, pv_max: calcularFicha(ficha).pvMaximo, pv_temp: ficha.estado.pvTemporario }
+  const calculada = ficha ? fichaOuNulo(ficha) : null
+  if (ficha && calculada) return { pv: ficha.estado.pvAtual, pv_max: calculada.pvMaximo, pv_temp: ficha.estado.pvTemporario }
   const livre = minha ? fichasLivres.find((x) => x.id === alvo.personagem_id) : undefined
   const modelo = livre && modelos.find((m) => m.id === livre.modeloId)
   if (livre && modelo) {
@@ -771,7 +773,8 @@ function Linha({
 
   // Vida mostrada: a ficha local (se for minha), o segredo (monstro, mestre) ou a linha pública (jogador).
   const vidaReal: Vida | null = useMemo(() => {
-    if (fichaMinha) return { pv: fichaMinha.estado.pvAtual, pv_max: calcularFicha(fichaMinha).pvMaximo, pv_temp: fichaMinha.estado.pvTemporario }
+    const calculada = fichaMinha ? fichaOuNulo(fichaMinha) : null
+    if (fichaMinha && calculada) return { pv: fichaMinha.estado.pvAtual, pv_max: calculada.pvMaximo, pv_temp: fichaMinha.estado.pvTemporario }
     if (livreMinha && modeloMeu) {
       const v = vidaDaFichaLivre(modeloMeu, livreMinha)
       return v ? { pv: v.pv, pv_max: v.max, pv_temp: 0 } : null
