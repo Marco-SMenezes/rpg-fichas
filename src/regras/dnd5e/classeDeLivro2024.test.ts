@@ -76,3 +76,31 @@ describe('classe de livro com magias preparadas por tabela', () => {
     expect(m?.truques?.[3]).toBe(3)
   })
 })
+
+describe('subclasse de livro conjuradora (terço de conjurador)', () => {
+  it('lê magias preparadas e truques da tabela da subclasse', () => {
+    registrarLivro('phb24', {
+      classes: [classe()],
+      subclasses: [
+        {
+          classe: 'classe-teste',
+          id: 'sub-conjuradora',
+          nome: 'Sub Conjuradora',
+          pagina: 1,
+          resumo: 'Conjura.',
+          ferramentas: [],
+          habilidades: [{ nivel: 3, id: 'sc1', nome: 'Conjuração', pagina: 1, resumo: 'Conjura.' }],
+          conjuracao: { tipo: 'terco', atributo: 'int' },
+          preparadasPorNivel: [0, 0, 3, 4, 4],
+          truques: [0, 0, 2, 2, 2],
+        },
+      ],
+    })
+    const s = obterClasse('classe-teste').subclasses.find((x) => x.id === 'sub-conjuradora')!
+    expect(s.conjuracao?.tipo).toBe('terco')
+    const ctx = (nivel: number) => ({ nivel, mod: { for: 0, des: 0, con: 0, int: 2, sab: 0, car: 0 }, proficiencia: 2 }) as never
+    expect(s.magias?.preparadas?.(ctx(3))).toBe(3)
+    expect(s.magias?.preparadas?.(ctx(4))).toBe(4)
+    expect(s.magias?.truques?.[2]).toBe(2)
+  })
+})
