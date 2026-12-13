@@ -91,11 +91,11 @@ export interface EscolhaDeTalentoDeLivro {
   opcoes?: OpcaoDeEscolha[]
 }
 
-/** Magia dada pelo talento. `id` pode ser `escolha:ID`; `atributo` pode ser `aumento` (o atributo que o talento aumentou). */
+/** Magia dada pelo talento. `id` pode ser `escolha:ID`; `atributo` pode ser `aumento` (o atributo que o talento aumentou) ou `conjuracao` (o atributo escolhido para conjurar). */
 export interface MagiaDeTalentoDeLivro {
   id: string
   uso: 'truque' | 'diaria' | 'ritual'
-  atributo?: Atributo | 'aumento'
+  atributo?: Atributo | 'aumento' | 'conjuracao'
   /** Para uso diário: quando volta (padrão: descanso longo). */
   recarga?: 'curto' | 'longo'
 }
@@ -111,6 +111,8 @@ export interface TalentoDeLivro {
   requisito?: { texto: string; nivel?: number; racas?: string[]; atributos?: Atributo[]; minimo?: number; conjurador?: boolean }
   /** +1 num destes atributos (com um só, entra direto; com vários, a pessoa escolhe). */
   aumento?: Atributo[]
+  /** Atributos que podem servir de atributo de conjuração das magias do talento (sem aumentar o atributo). Com vários, a pessoa escolhe. */
+  conjuracao?: Atributo[]
   repetivel?: boolean
   escolhas?: EscolhaDeTalentoDeLivro[]
   mecanicas?: MecanicaDeLivro[]
@@ -687,14 +689,19 @@ function montarTalento(t: TalentoDeLivro, livro: LivroId, relatorio: RelatorioDo
   if (aumento.length > 1) {
     escolhas.push({ id: 'atributo', rotulo: 'Atributo (+1)', opcoes: () => aumento.map((a) => ({ id: a, nome: NOME_ATRIBUTO[a], resumo: '' })) })
   }
+  const conjuracao = (t.conjuracao ?? []).filter(ehAtributo)
+  if (conjuracao.length > 1) {
+    escolhas.push({ id: 'conjuracao', rotulo: 'Atributo de conjuração', opcoes: () => conjuracao.map((a) => ({ id: a, nome: NOME_ATRIBUTO[a], resumo: '' })) })
+  }
   const proprias: EscolhaDeTalento[] = (t.escolhas ?? [])
-    .filter((e) => e && typeof e.id === 'string' && typeof e.rotulo === 'string' && e.id !== 'atributo')
+    .filter((e) => e && typeof e.id === 'string' && typeof e.rotulo === 'string' && e.id !== 'atributo' && e.id !== 'conjuracao')
     .map((e) => ({ id: e.id, rotulo: e.rotulo, opcoes: opcoesDaEscolhaDeTalento(e), ...(e.tipo === 'idioma' ? { idioma: true } : {}) }))
   escolhas.push(...proprias)
   const mecanicas = mecanicasValidas(t.mecanicas, t.id, relatorio)
   const magias = (t.magias ?? []).filter((m) => m && typeof m.id === 'string' && ['truque', 'diaria', 'ritual'].includes(m.uso))
   const atributoDe = (m: MagiaDeTalentoDeLivro, e: Record<string, string>): Atributo | null => {
     if (m.atributo === 'aumento') return aumento.length === 1 ? aumento[0]! : ehAtributo(e.atributo) ? e.atributo : null
+    if (m.atributo === 'conjuracao') return conjuracao.length === 1 ? conjuracao[0]! : ehAtributo(e.conjuracao) && conjuracao.includes(e.conjuracao) ? e.conjuracao : null
     return ehAtributo(m.atributo) ? m.atributo : null
   }
   const idDaMagia = (m: MagiaDeTalentoDeLivro, e: Record<string, string>) => (m.id.startsWith('escolha:') ? e[m.id.slice(8)] : m.id)
@@ -711,10 +718,13 @@ function montarTalento(t: TalentoDeLivro, livro: LivroId, relatorio: RelatorioDo
     })
     if (recursos.length) saida.recursos = [...(saida.recursos ?? []), ...recursos]
     const detalhes = proprias.filter((x) => e[x.id]).map((x) => `${x.rotulo}: ${nomeDaOpcao(x, e[x.id]!, e)}`)
+    if (conjuracao.length > 1 && ehAtributo(e.conjuracao) && conjuracao.includes(e.conjuracao)) {
+      detalhes.push(`Atributo de conjuração: ${NOME_ATRIBUTO[e.conjuracao]}`)
+    }
     if (detalhes.length) saida.detalhes = detalhes
     return saida
   }
-  const temEfeitos = aumento.length > 0 || mecanicas.length > 0 || magias.length > 0 || proprias.length > 0
+  const temEfeitos = aumento.length > 0 || mecanicas.length > 0 || magias.length > 0 || proprias.length > 0 || conjuracao.length > 1
   return {
     ...base,
     ...(escolhas.length ? { escolhas } : {}),

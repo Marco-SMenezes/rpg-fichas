@@ -154,6 +154,8 @@ export interface EscolhasDeCriacao {
   edicao?: Edicao
   /** Antecedente de 2024: +2/+1 ou +1/+1/+1 entre os atributos dele. Escolha que não confere é ignorada. */
   aumentosDoAntecedente?: Partial<ValoresAtributos>
+  /** Escolhas do talento de Origem do antecedente (2024). */
+  talentoDoAntecedente?: Record<string, string>
   historia?: Partial<Historia>
   personalidade?: Partial<Personalidade>
   /** Escolhas de classe do 1º nível (ex.: estilo de luta do guerreiro). */
@@ -234,6 +236,9 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
     magias: [],
     antecedenteId: escolhas.antecedenteId,
     ...(Object.keys(doAntecedente).length ? { aumentosDoAntecedente: doAntecedente } : {}),
+    ...(antecedente.talento && escolhas.talentoDoAntecedente && Object.keys(escolhas.talentoDoAntecedente).length
+      ? { talentoDoAntecedente: { ...escolhas.talentoDoAntecedente } }
+      : {}),
     nivel: 1,
     metodoAtributos: escolhas.metodoAtributos,
     atributosBase: { ...escolhas.atributosBase },

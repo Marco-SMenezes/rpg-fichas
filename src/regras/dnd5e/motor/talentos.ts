@@ -1,18 +1,22 @@
 /** Talentos do personagem e a soma dos efeitos deles (sem depender da ficha calculada). */
-import { obterRaca } from '../dados'
+import { obterAntecedente, obterRaca } from '../dados'
 import { TALENTO_POR_ID } from '../dados/talentos'
 import type { ContextoClasse, EfeitosDeTalento, Personagem, Talento, TalentoEscolhido, ValoresAtributos } from '../tipos'
 
 export interface TalentoDoPersonagem {
   talento: Talento
   escolhas: Record<string, string>
-  /** 'raça' (humano variante) ou o nível do incremento trocado. */
-  origem: 'raça' | number
+  /** 'raça' (humano variante), 'antecedente' (talento de Origem de 2024) ou o nível do incremento trocado. */
+  origem: 'raça' | 'antecedente' | number
 }
 
-/** Talentos que valem no nível atual: o do humano variante e os trocados por incremento. */
+/** Talentos que valem no nível atual: o do antecedente (2024), o do humano variante e os trocados por incremento. */
 export function talentosDe(p: Personagem): TalentoDoPersonagem[] {
   const lista: TalentoDoPersonagem[] = []
+  const doAntecedente = obterAntecedente(p.antecedenteId).talento
+  if (doAntecedente && TALENTO_POR_ID[doAntecedente]) {
+    lista.push({ talento: TALENTO_POR_ID[doAntecedente]!, escolhas: p.talentoDoAntecedente ?? {}, origem: 'antecedente' })
+  }
   const racial = p.escolhasRaciais?.talento
   if (racial && obterRaca(p.racaId).talento && TALENTO_POR_ID[racial.id]) {
     lista.push({ talento: TALENTO_POR_ID[racial.id]!, escolhas: racial.escolhas ?? {}, origem: 'raça' })
