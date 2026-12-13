@@ -22,8 +22,6 @@ import {
 import { edicaoDoItem, type Edicao } from '../../../regras/dnd5e/edicoes'
 import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../../regras/dnd5e/livros'
 import { useLivrosAtivos } from '../../livros'
-import { somarAumentos } from '../../../regras/dnd5e/motor/ficha'
-import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
 import type { Atributo, Especializavel, Habilidade, PericiaId, ValoresAtributos } from '../../../regras/dnd5e/tipos'
 import { sinal } from '../../../rolagem/rolagem'
 import { CamposHistoria } from '../../componentes/CamposHistoria'
@@ -34,7 +32,7 @@ import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { SeletorTalento } from '../../componentes/SeletorTalento'
 import { EscolhaEmPainel } from '../../componentes/EscolhaEmPainel'
 import { Contador } from '../../componentes/Contador'
-import { atributosAntesDoNivel, planoDeNiveis } from './niveis'
+import { atributosAntesDoNivel, aumentosDaCriacao, planoDeNiveis } from './niveis'
 import { semIdiomasConhecidos } from '../../../regras/dnd5e/motor/idiomas'
 import { faltaRacaDoTalento } from '../../../regras/dnd5e/motor/progressao'
 import { idiomasDoRascunho } from './previa'
@@ -663,13 +661,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
 
 /* ---------- 5. Atributos ---------- */
 export function PassoAtributos({ r, mudar }: PropsPasso) {
-  const raca = obterRaca(r.racaId)
-  const racial = somarAumentos(
-    raca.aumentos,
-    obterSubraca(raca, r.subracaId)?.aumentos ?? {},
-    Object.fromEntries(r.escolhasRaciais.aumentos.map((a) => [a, 1])),
-    raca.talento ? aumentosDoTalento(r.escolhasRaciais.talento) : {},
-  )
+  const racial = aumentosDaCriacao(r)
   const gastos = custoCompraPontos(r.compra) ?? 0
   const base = atributosBase(r)
   const valores = conjuntoDeValores(r)
