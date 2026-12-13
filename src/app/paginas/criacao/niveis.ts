@@ -1,6 +1,6 @@
-import { obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
+import { obterAntecedente, obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
-import { somarAumentos } from '../../../regras/dnd5e/motor/ficha'
+import { aumentosValidosDoAntecedente, somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import {
@@ -60,15 +60,21 @@ export function pendenciaNiveis(r: Rascunho): string | null {
   return null
 }
 
-/** Atributos (base + raça + incrementos anteriores) logo antes do incremento de `nivel`. */
-export function atributosAntesDoNivel(r: Rascunho, nivel: number): Record<Atributo, number> {
+/** Aumentos da espécie, da sub-raça, das escolhas raciais, do talento da espécie e do antecedente (2024). */
+export function aumentosDaCriacao(r: Rascunho): Record<Atributo, number> {
   const raca = obterRaca(r.racaId)
-  const racial = somarAumentos(
+  return somarAumentos(
     raca.aumentos,
     obterSubraca(raca, r.subracaId)?.aumentos ?? {},
     Object.fromEntries(r.escolhasRaciais.aumentos.map((a) => [a, 1])),
     raca.talento ? aumentosDoTalento(r.escolhasRaciais.talento) : {},
+    aumentosValidosDoAntecedente(obterAntecedente(r.antecedenteId), r.aumentosDoAntecedente),
   )
+}
+
+/** Atributos (base + raça + incrementos anteriores) logo antes do incremento de `nivel`. */
+export function atributosAntesDoNivel(r: Rascunho, nivel: number): Record<Atributo, number> {
+  const racial = aumentosDaCriacao(r)
   const base = atributosBase(r) ?? r.compra
   const valores = Object.fromEntries(ATRIBUTOS.map(({ id }) => [id, base[id] + racial[id]])) as Record<Atributo, number>
   for (const req of planoDeNiveis(r)) {
