@@ -108,7 +108,7 @@ export interface TalentoDeLivro {
   resumo: string
   /** Regras de 2024: origem, geral, estilo-de-luta ou epica. */
   categoria?: CategoriaDeTalento
-  requisito?: { texto: string; nivel?: number; racas?: string[]; atributos?: Atributo[]; minimo?: number; conjurador?: boolean }
+  requisito?: { texto: string; nivel?: number; racas?: string[]; atributos?: Atributo[]; minimo?: number; conjurador?: boolean; armadura?: CategoriaArmadura }
   /** +1 num destes atributos (com um só, entra direto; com vários, a pessoa escolhe). */
   aumento?: Atributo[]
   /** Atributos que podem servir de atributo de conjuração das magias do talento (sem aumentar o atributo). Com vários, a pessoa escolhe. */
@@ -680,6 +680,7 @@ function montarTalento(t: TalentoDeLivro, livro: LivroId, relatorio: RelatorioDo
               ? { atributos: [...t.requisito.atributos], minimo: t.requisito.minimo }
               : {}),
             ...(t.requisito.conjurador ? { conjurador: true } : {}),
+            ...(t.requisito.armadura && ['leve', 'media', 'pesada', 'escudo'].includes(t.requisito.armadura) ? { armadura: t.requisito.armadura } : {}),
           },
         }
       : {}),

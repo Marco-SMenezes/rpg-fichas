@@ -5,7 +5,7 @@ import { aumentoDoAntecedente, aumentosValidosDoAntecedente, calcularFicha } fro
 import { descarregarLivro, registrarLivro, type TalentoDeLivro } from './registroDeLivros'
 import { TALENTO_POR_ID } from './dados/talentos'
 import { talentosDe } from './motor/talentos'
-import { problemaNasEscolhasDoTalento } from './motor/progressao'
+import { problemaNasEscolhasDoTalento, requisitoDoTalento } from './motor/progressao'
 import type { Antecedente, Raca } from './tipos'
 
 // Dados inventados: só testam o motor, nada do livro.
@@ -182,5 +182,51 @@ describe('talento de Origem do antecedente', () => {
     registrarLivro('phb24', { especies: [especie], antecedentes: [{ ...origem, talento: undefined }] })
     const p = criarPersonagem({ ...base, talentoDoAntecedente: { x: 'y' } })
     expect(p.talentoDoAntecedente).toBeUndefined()
+  })
+})
+
+describe('dádiva épica e pré-requisito de armadura', () => {
+  const epica = {
+    id: 'dadiva-teste',
+    nome: 'Dádiva Inventada',
+    pagina: 1,
+    resumo: 'Algo.',
+    categoria: 'epica',
+    aumento: ['for'],
+  } as unknown as TalentoDeLivro
+  const comArmadura = {
+    id: 'mestre-teste',
+    nome: 'Mestre Inventado',
+    pagina: 1,
+    resumo: 'Algo.',
+    categoria: 'geral',
+    requisito: { texto: 'Treinamento com Armadura Pesada', nivel: 4, armadura: 'pesada' },
+  } as unknown as TalentoDeLivro
+  const com = (nivel: number, forca: number) => {
+    registrarLivro('phb24', { especies: [especie], antecedentes: [origem], talentos: [epica, comArmadura] })
+    const p = criarPersonagem({ ...base, atributosBase: { ...base.atributosBase, for: forca } }, new Date('2026-01-01T00:00:00Z'))
+    return { ...p, nivel, incrementos: [{ nivel, aumentos: {}, talento: { id: 'dadiva-teste', escolhas: {} } }] }
+  }
+
+  it('a dádiva épica passa do limite de 20 até 30', () => {
+    expect(calcularFicha(com(19, 20)).atributos.for.valor).toBe(21)
+    expect(calcularFicha(com(19, 29)).atributos.for.valor).toBe(30)
+  })
+
+  it('talento comum continua parando em 20', () => {
+    registrarLivro('phb24', { especies: [especie], antecedentes: [origem], talentos: [{ ...epica, categoria: 'geral' } as TalentoDeLivro] })
+    const p = criarPersonagem(
+      { ...base, atributosBase: { ...base.atributosBase, for: 20 }, aumentosDoAntecedente: undefined },
+      new Date('2026-01-01T00:00:00Z'),
+    )
+    const f = calcularFicha({ ...p, nivel: 4, incrementos: [{ nivel: 4, aumentos: {}, talento: { id: 'dadiva-teste', escolhas: {} } }] })
+    expect(f.atributos.for.valor).toBe(20)
+  })
+
+  it('o pré-requisito de armadura vale quando o personagem não tem o treinamento', () => {
+    registrarLivro('phb24', { especies: [especie], antecedentes: [origem], talentos: [epica, comArmadura] })
+    const p = criarPersonagem(base, new Date('2026-01-01T00:00:00Z'))
+    expect(requisitoDoTalento({ ...p, nivel: 4 }, TALENTO_POR_ID['mestre-teste']!)).toBeNull() // guerreiro tem armadura pesada
+    expect(requisitoDoTalento({ ...p, classeId: 'mago', nivel: 4 }, TALENTO_POR_ID['mestre-teste']!)).toMatch(/treinamento com armadura pesada/i)
   })
 })
