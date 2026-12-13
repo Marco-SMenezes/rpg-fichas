@@ -88,54 +88,5 @@ export const BARBARO: Classe = {
         { nivel: 14, id: 'furioso-retaliacao', nome: 'Retaliação', pagina: 50, resumo: 'Ao sofrer dano de uma criatura a até 1,5 m, pode usar a reação para atacá-la corpo a corpo.' },
       ],
     },
-    {
-      id: 'totemico',
-      nome: 'Caminho do Guerreiro Totêmico',
-      pagina: 50,
-      resumo: 'Um espírito animal (urso, águia ou lobo) guia e fortalece sua fúria.',
-      ferramentas: [],
-      escolhas: [
-        {
-          id: 'totem',
-          nivel: 3,
-          rotulo: 'Totem Espiritual',
-          pagina: 50,
-          opcoes: [
-            { id: 'urso', nome: 'Urso', resumo: 'Na fúria, resistência a todo dano exceto psíquico.' },
-            { id: 'aguia', nome: 'Águia', resumo: 'Na fúria, ataques de oportunidade contra você têm desvantagem e você pode usar Disparada como ação bônus.' },
-            { id: 'lobo', nome: 'Lobo', resumo: 'Na fúria, aliados têm vantagem em ataques corpo a corpo contra inimigos a 1,5 m de você.' },
-          ],
-        },
-        {
-          id: 'aspecto',
-          nivel: 6,
-          rotulo: 'Aspecto da Besta',
-          pagina: 50,
-          opcoes: [
-            { id: 'urso', nome: 'Urso', resumo: 'Capacidade de carga dobrada e vantagem em testes de Força para empurrar, puxar e levantar.' },
-            { id: 'aguia', nome: 'Águia', resumo: 'Enxerga a até 1,6 km com detalhes e luz fraca não atrapalha Percepção.' },
-            { id: 'lobo', nome: 'Lobo', resumo: 'Rastreia em ritmo rápido e se move furtivamente em ritmo normal.' },
-          ],
-        },
-        {
-          id: 'sintonia',
-          nivel: 14,
-          rotulo: 'Sintonia Totêmica',
-          pagina: 50,
-          opcoes: [
-            { id: 'urso', nome: 'Urso', resumo: 'Na fúria, inimigos a 1,5 m têm desvantagem para atacar outros que não você.' },
-            { id: 'aguia', nome: 'Águia', resumo: 'Na fúria, ganha deslocamento de voo igual ao de caminhada.' },
-            { id: 'lobo', nome: 'Lobo', resumo: 'Na fúria, ao acertar um ataque corpo a corpo, pode derrubar uma criatura Grande ou menor como ação bônus.' },
-          ],
-        },
-      ],
-      habilidades: [
-        { nivel: 3, id: 'totemico-conselheiro', nome: 'Conselheiro Espiritual', pagina: 50, resumo: 'Conjura sentido bestial e falar com animais como rituais.' },
-        { nivel: 3, id: 'totemico-totem', nome: 'Totem Espiritual', pagina: 50, resumo: 'Benefício na fúria conforme o animal escolhido.' },
-        { nivel: 6, id: 'totemico-aspecto', nome: 'Aspecto da Besta', pagina: 50, resumo: 'Benefício permanente conforme o animal escolhido.' },
-        { nivel: 10, id: 'totemico-andarilho', nome: 'Andarilho Espiritual', pagina: 50, resumo: 'Conjura comunhão com a natureza como ritual.' },
-        { nivel: 14, id: 'totemico-sintonia', nome: 'Sintonia Totêmica', pagina: 50, resumo: 'Benefício poderoso na fúria conforme o animal escolhido.' },
-      ],
-    },
   ],
 }

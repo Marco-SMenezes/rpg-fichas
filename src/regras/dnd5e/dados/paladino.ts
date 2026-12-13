@@ -99,43 +99,5 @@ export const PALADINO: Classe = {
         { nivel: 20, id: 'devocao-halo', nome: 'Halo Sagrado', pagina: 112, resumo: 'Por 1 minuto, aura de luz que causa 10 radiante a inimigos que começam o turno nela e dá vantagem em resistências contra corruptores e mortos-vivos. Uma vez por descanso longo.' },
       ],
     }),
-    juramento({
-      id: 'ancioes',
-      nome: 'Juramento dos Anciões',
-      pagina: 112,
-      resumo: 'Defender a luz, a vida e a alegria do mundo contra as trevas.',
-      magiasDeJuramento: {
-        3: ['golpe constritor', 'falar com animais'],
-        5: ['raio lunar', 'passo nebuloso'],
-        9: ['ampliar plantas', 'proteção contra energia'],
-        13: ['tempestade de gelo', 'pele de pedra'],
-        17: ['comunhão com a natureza', 'caminhar em árvores'],
-      },
-      habilidades: [
-        { nivel: 3, id: 'ancioes-canalizar', nome: 'Canalizar Divindade', pagina: 113, resumo: 'Ira da Natureza: vinhas impedem uma criatura a 3 m (resistência de For ou Des). Expulsar os Infiéis: fadas e corruptores a 9 m fazem resistência de Sab ou ficam expulsos.' },
-        { nivel: 7, id: 'ancioes-aura', nome: 'Aura de Vigilância', pagina: 113, resumo: 'Você e aliados a 3 m têm resistência a dano de magias (9 m no 18º).' },
-        { nivel: 15, id: 'ancioes-sentinela', nome: 'Sentinela Imortal', pagina: 113, resumo: 'Ao cair a 0 PV sem morrer, fica com 1 PV, uma vez por descanso longo. Não sofre a velhice.' },
-        { nivel: 20, id: 'ancioes-campeao', nome: 'Campeão dos Anciões', pagina: 113, resumo: 'Por 1 minuto: recupera 10 PV por turno, conjura magias de paladino como ação bônus e inimigos a 3 m têm desvantagem contra suas magias. Uma vez por descanso longo.' },
-      ],
-    }),
-    juramento({
-      id: 'vinganca',
-      nome: 'Juramento de Vingança',
-      pagina: 114,
-      resumo: 'Punir quem comete pecados graves, a qualquer custo.',
-      magiasDeJuramento: {
-        3: ['perdição', 'marca do caçador'],
-        5: ['imobilizar pessoa', 'passo nebuloso'],
-        9: ['velocidade', 'proteção contra energia'],
-        13: ['banimento', 'porta dimensional'],
-        17: ['imobilizar monstro', 'vidência'],
-      },
-      habilidades: [
-        { nivel: 3, id: 'vinganca-canalizar', nome: 'Canalizar Divindade', pagina: 114, resumo: 'Abjurar Inimigo: uma criatura a 18 m faz resistência de Sab ou fica amedrontada e com deslocamento 0. Voto de Inimizade: vantagem nos ataques contra uma criatura a 3 m por 1 minuto.' },
-        { nivel: 7, id: 'vinganca-incansavel', nome: 'Vingador Implacável', pagina: 114, resumo: 'Ao acertar um ataque de oportunidade, pode se mover metade do deslocamento sem provocar ataques.' },
-        { nivel: 15, id: 'vinganca-alma', nome: 'Alma de Vingança', pagina: 114, resumo: 'Reação: ataca corpo a corpo a criatura do seu Voto de Inimizade quando ela atacar.' },
-        { nivel: 20, id: 'vinganca-anjo', nome: 'Anjo Vingador', pagina: 114, resumo: 'Por 1 hora: asas com voo de 18 m e aura de 9 m que amedronta inimigos (resistência de Sab). Uma vez por descanso longo.' },
-      ],
-    }),
   ],
 }

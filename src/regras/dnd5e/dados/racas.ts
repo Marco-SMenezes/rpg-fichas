@@ -43,16 +43,6 @@ export const ANAO: Raca = {
       pvPorNivel: 1,
       tracos: [t('anao-colina-tenacidade', 'Tenacidade Anã', '+1 PV máximo por nível de personagem.', 21)],
     },
-    {
-      id: 'anao-montanha',
-      nome: 'Anão da montanha',
-      pagina: 21,
-      aumentos: { for: 2 },
-      pericias: [],
-      armas: [],
-      armaduras: ['leve', 'media'],
-      tracos: [t('anao-montanha-armaduras', 'Treinamento Anão com Armaduras', 'Proficiência em armaduras leves e médias.', 21)],
-    },
   ],
 }
 
@@ -90,45 +80,6 @@ export const ELFO: Raca = {
         t('elfo-alto-idioma', 'Idioma Adicional', 'Um idioma a mais, à escolha.', 24),
       ],
     },
-    {
-      id: 'elfo-floresta',
-      nome: 'Elfo da floresta',
-      pagina: 24,
-      aumentos: { sab: 1 },
-      deslocamento: 10.5,
-      pericias: [],
-      armas: ARMAS_ELFICAS,
-      tracos: [
-        t('elfo-floresta-armas', 'Treinamento Élfico com Armas', 'Proficiência com espada longa, espada curta, arco longo e arco curto.', 24),
-        t('elfo-floresta-pes', 'Pés Ligeiros', 'Deslocamento base de 10,5 m.', 24),
-        t(
-          'elfo-floresta-mascara',
-          'Máscara da Natureza',
-          'Pode tentar se esconder quando só está levemente encoberto por fenômenos naturais (folhagem, chuva, neve, névoa).',
-          24,
-        ),
-      ],
-    },
-    {
-      id: 'elfo-drow',
-      nome: 'Elfo negro (drow)',
-      pagina: 24,
-      aumentos: { car: 1 },
-      pericias: [],
-      armas: ['rapieira', 'espadaCurta', 'bestaDeMao'],
-      visaoNoEscuro: 36,
-      tracos: [
-        t('elfo-drow-visao', 'Visão no Escuro Superior', 'A visão no escuro chega a 36 m.', 24),
-        t('elfo-drow-sol', 'Sensibilidade à Luz Solar', 'Desvantagem em ataques e em Percepção pela visão sob luz solar direta.', 24),
-        t(
-          'elfo-drow-magia',
-          'Magia Drow',
-          'Truque globos de luz; fogo das fadas no 3º nível e escuridão no 5º, uma vez por descanso longo. Conjura com Carisma.',
-          24,
-        ),
-        t('elfo-drow-armas', 'Treinamento Drow com Armas', 'Proficiência com rapieira, espada curta e besta de mão.', 24),
-      ],
-    },
   ],
 }
 
@@ -157,16 +108,6 @@ export const HALFLING: Raca = {
       armas: [],
       tracos: [t('halfling-furtividade', 'Furtividade Natural', 'Pode tentar se esconder atrás de uma criatura ao menos um tamanho maior.', 28)],
     },
-    {
-      id: 'halfling-robusto',
-      nome: 'Robusto',
-      pagina: 28,
-      aumentos: { con: 1 },
-      pericias: [],
-      armas: [],
-      resistenciasDano: ['veneno'],
-      tracos: [t('halfling-resiliencia', 'Resiliência dos Robustos', 'Vantagem em resistências contra veneno e resistência a dano de veneno.', 28)],
-    },
   ],
 }
 
@@ -183,30 +124,6 @@ export const HUMANO: Raca = {
   armas: [],
   tracos: [
     t('humano-atributos', 'Aumento no Valor de Habilidade', '+1 em todos os atributos.', 31),
-    t('humano-idioma', 'Idiomas', 'Comum e mais um idioma à escolha.', 31),
-  ],
-  subracas: [],
-}
-
-/** Humano variante: traços alternativos da regra opcional de talentos (LdJ p. 31). */
-const HUMANO_VARIANTE: Raca = {
-  id: 'humano-variante',
-  nome: 'Humano (variante)',
-  pagina: 31,
-  tamanho: 'Médio',
-  deslocamento: 9,
-  aumentos: {},
-  aumentosEscolha: { quantidade: 2, excluir: [] },
-  periciasEscolha: 1,
-  talento: true,
-  idiomas: ['Comum'],
-  idiomasExtras: 1,
-  pericias: [],
-  armas: [],
-  tracos: [
-    t('humano-variante-atributos', 'Aumento no Valor de Habilidade', '+1 em dois atributos à escolha.', 31),
-    t('humano-variante-pericia', 'Perícia', 'Proficiência numa perícia à escolha.', 31),
-    t('humano-variante-talento', 'Talento', 'Um talento à escolha (regra opcional; combine com o Mestre).', 31),
     t('humano-idioma', 'Idiomas', 'Comum e mais um idioma à escolha.', 31),
   ],
   subracas: [],
@@ -270,18 +187,6 @@ export const GNOMO: Raca = {
     t('gnomo-esperteza', 'Esperteza Gnômica', 'Vantagem em resistências de Inteligência, Sabedoria e Carisma contra magia.', 36),
   ],
   subracas: [
-    {
-      id: 'gnomo-floresta',
-      nome: 'Gnomo da floresta',
-      pagina: 37,
-      aumentos: { des: 1 },
-      pericias: [],
-      armas: [],
-      tracos: [
-        t('gnomo-ilusionista', 'Ilusionista Nato', 'Conhece o truque ilusão menor; conjura com Inteligência.', 37),
-        t('gnomo-bestas', 'Falar com Bestas Pequenas', 'Comunica ideias simples a bestas pequenas ou menores.', 37),
-      ],
-    },
     {
       id: 'gnomo-rochas',
       nome: 'Gnomo das rochas',
@@ -367,7 +272,7 @@ export const TIEFLING: Raca = {
   subracas: [],
 }
 
-export const RACAS: Raca[] = [ANAO, ELFO, HALFLING, HUMANO, HUMANO_VARIANTE, DRACONATO, GNOMO, MEIO_ELFO, MEIO_ORC, TIEFLING]
+export const RACAS: Raca[] = [ANAO, ELFO, HALFLING, HUMANO, DRACONATO, GNOMO, MEIO_ELFO, MEIO_ORC, TIEFLING]
 
 /** Idiomas do Livro do Jogador (p. 125). */
 export const IDIOMAS = {

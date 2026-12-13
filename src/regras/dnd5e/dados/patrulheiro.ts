@@ -1,6 +1,5 @@
 import type { Classe, EscolhaDeClasse } from '../tipos'
 import { escolhaDeEstilo } from './guerreiro'
-import { magias as m } from './nomesDeMagias'
 
 const opcoes = (lista: [string, string][]) => lista.map(([nome, resumo]) => ({ id: nome, nome, resumo }))
 
@@ -106,20 +105,6 @@ export const PATRULHEIRO: Classe = {
   ],
   subclasses: [
     {
-      id: 'besta',
-      nome: 'Conclave da Besta',
-      pagina: 119,
-      resumo: 'Um companheiro animal luta ao seu lado.',
-      ferramentas: [],
-      habilidades: [
-        { nivel: 3, id: 'besta-companheiro', nome: 'Companheiro Animal', pagina: 119, resumo: '8 horas e 50 po para atrair um animal companheiro (lobo, pantera, javali…), que age no seu turno e soma sua proficiência.' },
-        { nivel: 5, id: 'besta-coordenado', nome: 'Ataque Coordenado', pagina: 120, resumo: 'Ao usar a ação de Ataque, o companheiro pode atacar corpo a corpo com a reação.' },
-        { nivel: 7, id: 'besta-defesa', nome: 'Defesa da Besta', pagina: 120, resumo: 'Se puder ver você, o companheiro tem vantagem em todas as resistências.' },
-        { nivel: 11, id: 'besta-tempestade', nome: 'Tempestade de Garras e Presas', pagina: 120, resumo: 'O companheiro pode atacar cada criatura a 1,5 m dele com uma ação.' },
-        { nivel: 15, id: 'besta-superior', nome: 'Defesa da Besta Superior', pagina: 120, resumo: 'Reação do companheiro: reduz à metade o dano de um ataque que o atinge.' },
-      ],
-    },
-    {
       id: 'cacador',
       nome: 'Conclave do Caçador',
       pagina: 120,
@@ -153,30 +138,6 @@ export const PATRULHEIRO: Classe = {
         { nivel: 7, id: 'cacador-taticas', nome: 'Táticas Defensivas', pagina: 120, resumo: 'Defesa escolhida.' },
         { nivel: 11, id: 'cacador-multiplo', nome: 'Ataque Múltiplo', pagina: 121, resumo: 'Ataque em área escolhido.' },
         { nivel: 15, id: 'cacador-superior', nome: 'Defesa de Caçador Superior', pagina: 121, resumo: 'Defesa avançada escolhida.' },
-      ],
-    },
-    {
-      id: 'rastreador',
-      nome: 'Conclave do Rastreador Subterrâneo',
-      pagina: 121,
-      resumo: 'Caçadores das profundezas e da escuridão.',
-      ferramentas: [],
-      ataquesPorAcao: (nivel) => (nivel >= 5 ? 2 : 1),
-      resistenciasExtras: [{ nivel: 7, atributo: 'sab' }],
-      magiasSempre: {
-        3: m('disfarçar-se'),
-        5: m('truque de corda'),
-        9: m('glifo de vigilância'),
-        13: m('invisibilidade maior'),
-        17: m('similaridade'),
-      },
-      habilidades: [
-        { nivel: 3, id: 'rastreador-batedor', nome: 'Batedor do Subterrâneo', pagina: 121, resumo: 'No primeiro turno do combate, +3 m de deslocamento e um ataque a mais. Criaturas com visão no escuro não ganham vantagem para notá-lo no escuro.' },
-        { nivel: 3, id: 'rastreador-magias', nome: 'Magia do Rastreador Subterrâneo', pagina: 121, resumo: 'Magias extras sempre conhecidas: disfarçar-se (3º), truque de corda (5º), glifo de vigilância (9º), invisibilidade maior (13º), similaridade (17º).' },
-        { nivel: 5, id: 'rastreador-ataque-extra', nome: 'Ataque Extra', pagina: 121, resumo: 'Dois ataques ao usar a ação de Ataque.' },
-        { nivel: 7, id: 'rastreador-mente', nome: 'Mente de Aço', pagina: 121, resumo: 'Proficiência em resistências de Sabedoria.' },
-        { nivel: 11, id: 'rastreador-rajada', nome: 'Rajada do Rastreador', pagina: 121, resumo: 'Uma vez por turno, ao errar um ataque, pode fazer outro.' },
-        { nivel: 15, id: 'rastreador-esquiva', nome: 'Esquiva do Rastreador', pagina: 121, resumo: 'Reação: impõe desvantagem num ataque contra você que não tenha vantagem.' },
       ],
     },
   ],

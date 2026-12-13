@@ -1,5 +1,3 @@
-import { escolhasEmSerie, escolhidosDaSerie } from './escolhas'
-import { MANOBRAS, NIVEIS_DE_MANOBRA } from './manobras'
 import type { Classe, EscolhaDeClasse, EstiloDeLuta } from '../tipos'
 
 const ESTILOS: Record<EstiloDeLuta, { nome: string; resumo: string }> = {
@@ -17,17 +15,6 @@ export function escolhaDeEstilo(id: string, nivel: number, pagina: number, estil
 }
 
 const TODOS: EstiloDeLuta[] = ['arquearia', 'defesa', 'duelismo', 'armasGrandes', 'protecao', 'duasArmas']
-
-export function dadosDeSuperioridade(nivel: number): { quantidade: number; dado: string } {
-  return {
-    quantidade: nivel >= 15 ? 6 : nivel >= 7 ? 5 : 4,
-    dado: nivel >= 18 ? 'd12' : nivel >= 10 ? 'd10' : 'd8',
-  }
-}
-
-export function manobrasConhecidas(nivel: number): number {
-  return nivel >= 15 ? 9 : nivel >= 10 ? 7 : nivel >= 7 ? 5 : 3
-}
 
 /** Guerreiro (LdJ p. 83–88). Resumos em palavras próprias. */
 export const GUERREIRO: Classe = {
@@ -119,52 +106,6 @@ export const GUERREIRO: Classe = {
         { nivel: 10, id: 'campeao-estilo', nome: 'Estilo de Luta Adicional', pagina: 86, resumo: 'Um segundo estilo de luta.' },
         { nivel: 15, id: 'campeao-superior', nome: 'Crítico Superior', pagina: 86, resumo: 'Críticos com 18, 19 ou 20.' },
         { nivel: 18, id: 'campeao-sobrevivente', nome: 'Sobrevivente', pagina: 86, resumo: 'Com até metade dos PV (e mais de 0), recupera 5 + Con PV no início de cada turno.' },
-      ],
-    },
-    {
-      id: 'mestre-de-batalha',
-      nome: 'Mestre de Batalha',
-      pagina: 87,
-      resumo: 'Tática e técnica: manobras alimentadas por dados de superioridade.',
-      ferramentas: [],
-      recursos: ({ nivel }) => {
-        const d = dadosDeSuperioridade(nivel)
-        return [{ id: 'superioridade', nome: 'Dados de superioridade', maximo: d.quantidade, recarga: 'curto', detalhe: d.dado, pagina: 87 }]
-      },
-      escolhas: escolhasEmSerie('manobra', 'Manobra', 88, NIVEIS_DE_MANOBRA, MANOBRAS),
-      // Ao aprender manobras novas, pode trocar uma que já conhecia (LdJ p. 87).
-      trocas: [{ prefixo: 'manobra', nome: 'manobra', pagina: 87, niveis: [7, 10, 15] }],
-      extras: ({ nivel, proficiencia, mod, escolhas }) => [
-        { nome: 'CD das manobras', valor: String(8 + proficiencia + Math.max(mod.for, mod.des)) },
-        { nome: `Manobras (${manobrasConhecidas(nivel)})`, valor: escolhidosDaSerie('manobra', escolhas, MANOBRAS) },
-      ],
-      habilidades: [
-        { nivel: 3, id: 'mb-superioridade', nome: 'Superioridade em Combate', pagina: 87, resumo: 'Aprende três manobras e tem quatro dados de superioridade (d8). Mais manobras no 7º, 10º e 15º; mais dados no 7º e 15º.' },
-        { nivel: 3, id: 'mb-estudioso', nome: 'Estudioso da Guerra', pagina: 87, resumo: 'Proficiência com um tipo de ferramenta de artesão à escolha.' },
-        { nivel: 7, id: 'mb-inimigo', nome: 'Conheça seu Inimigo', pagina: 88, resumo: 'Observando uma criatura por 1 minuto, descobre se ela é melhor, pior ou igual a você em duas características.' },
-        { nivel: 10, id: 'mb-aprimorada', nome: 'Superioridade em Combate Aprimorada', pagina: 88, resumo: 'Os dados viram d10 (d12 no 18º nível).' },
-        { nivel: 15, id: 'mb-implacavel', nome: 'Implacável', pagina: 88, resumo: 'Ao rolar iniciativa sem dados de superioridade, recupera um.' },
-      ],
-    },
-    {
-      id: 'cavaleiro-arcano',
-      nome: 'Cavaleiro Arcano',
-      pagina: 86,
-      resumo: 'Combina luta com magias de abjuração e evocação do mago.',
-      ferramentas: [],
-      conjuracao: { tipo: 'terco', atributo: 'int' },
-      magias: {
-        truques: [0, 0, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-        conhecidas: [0, 0, 3, 4, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 11, 11, 12, 13],
-        escolas: ['abjuração', 'evocação'],
-      },
-      habilidades: [
-        { nivel: 3, id: 'ca-conjuracao', nome: 'Conjuração', pagina: 86, resumo: 'Magias de mago (sobretudo abjuração e evocação) com Inteligência, como um terço de conjurador.' },
-        { nivel: 3, id: 'ca-vinculo', nome: 'Vínculo com Arma', pagina: 86, resumo: 'Ritual de 1 hora vincula até duas armas: não pode ser desarmado e as invoca para a mão com uma ação bônus.' },
-        { nivel: 7, id: 'ca-magia-guerra', nome: 'Magia de Guerra', pagina: 86, resumo: 'Ao usar a ação para um truque, pode atacar com arma como ação bônus.' },
-        { nivel: 10, id: 'ca-golpe', nome: 'Golpe Místico', pagina: 87, resumo: 'Ao acertar com arma, o alvo tem desvantagem na próxima resistência contra sua magia até o fim do seu próximo turno.' },
-        { nivel: 15, id: 'ca-investida', nome: 'Investida Arcana', pagina: 87, resumo: 'Ao usar Surto de Ação, pode se teletransportar até 9 m.' },
-        { nivel: 18, id: 'ca-magia-aprimorada', nome: 'Magia de Guerra Aprimorada', pagina: 87, resumo: 'Ao usar a ação para uma magia, pode atacar com arma como ação bônus.' },
       ],
     },
   ],

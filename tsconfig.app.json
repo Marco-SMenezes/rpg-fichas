@@ -16,6 +16,7 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "exactOptionalPropertyTypes": false,
+    "resolveJsonModule": true,
     "types": ["vite/client"]
   },
   "include": ["src"]

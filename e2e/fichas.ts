@@ -9,6 +9,10 @@ import type { EscolhaDeClasse, Personagem } from '../src/regras/dnd5e/tipos'
 import { normalizarMonstro } from '../src/regras/dnd5e/dados/monstros/busca'
 import type { PapelDePersonagem } from '../src/regras/dnd5e/dados/monstros/tipos'
 import { modeloDeExemplo, valoresIniciais } from '../src/universal/modelo'
+import { usarLivroDeTeste } from '../src/regras/dnd5e/testes/livroDeTeste'
+
+// O motor usa o Livro do Jogador além do SRD (antecedente Soldado, subclasses…): aqui ele vem do livro de teste.
+usarLivroDeTeste()
 
 const CRIACAO: EscolhasDeCriacao = {
   escolhasDeClasse: { estiloDeLuta: 'defesa' },

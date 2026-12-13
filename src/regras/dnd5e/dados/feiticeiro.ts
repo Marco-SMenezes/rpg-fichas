@@ -103,20 +103,5 @@ export const FEITICEIRO: Classe = {
         { nivel: 18, id: 'draconica-presenca', nome: 'Presença Dracônica', pagina: 81, resumo: '5 pontos: aura de 18 m que amedronta ou encanta (Sab evita) por 1 minuto.' },
       ],
     },
-    {
-      id: 'selvagem',
-      nome: 'Magia Selvagem',
-      pagina: 81,
-      resumo: 'Magia caótica e imprevisível.',
-      ferramentas: [],
-      recursos: () => [{ id: 'mares-caos', nome: 'Marés do Caos', maximo: 1, recarga: 'longo', detalhe: 'vantagem numa jogada', pagina: 81 }],
-      habilidades: [
-        { nivel: 1, id: 'selvagem-surto', nome: 'Surto de Magia Selvagem', pagina: 81, resumo: 'Após conjurar magia de 1º nível ou mais, o Mestre pode pedir um d20: com 1, rola na tabela de Surto de Magia Selvagem.' },
-        { nivel: 1, id: 'selvagem-mares', nome: 'Marés do Caos', pagina: 81, resumo: 'Vantagem num ataque, teste ou resistência; volta no descanso longo ou quando o Mestre provoca um surto.' },
-        { nivel: 6, id: 'selvagem-sorte', nome: 'Dobrar a Sorte', pagina: 81, resumo: 'Reação e 2 pontos: soma ou subtrai 1d4 da jogada de outra criatura.' },
-        { nivel: 14, id: 'selvagem-caos', nome: 'Caos Controlado', pagina: 81, resumo: 'Rola duas vezes na tabela de surto e escolhe.' },
-        { nivel: 18, id: 'selvagem-bombardeio', nome: 'Bombardeio de Magia', pagina: 81, resumo: 'Ao tirar o máximo num dado de dano de magia, rola mais um daquele dado, uma vez por turno.' },
-      ],
-    },
   ],
 }

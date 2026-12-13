@@ -14,6 +14,7 @@ import type {
   ContextoClasse,
   ContextoEscolhas,
   EfeitosDeTalento,
+  EscolhaDeClasse,
   PericiaId,
   Recurso,
   RegrasDeClasse,
@@ -28,8 +29,11 @@ export interface MecanicaDeLivro {
   se?: Record<string, string>
   /** Recurso que se gasta e volta no descanso; `maximo` é número ou conta (null = ilimitado). */
   recurso?: { id: string; nome: string; recarga: 'curto' | 'longo'; detalhe?: string; pagina?: number | null; maximo: number | string | null }
-  /** Valor mostrado na ficha; o texto pode ter contas entre chaves. */
-  extra?: { nome: string; valor: string }
+  /**
+   * Valor mostrado na ficha; nome e valor podem ter contas entre chaves.
+   * Com `serie` (prefixo de uma série de escolhas da classe ou subclasse), `$serie` no valor vira os nomes das opções escolhidas.
+   */
+  extra?: { nome: string; valor: string; serie?: string }
   ataquesPorAcao?: number
   margemCritico?: number
   /** Número ou conta somado à iniciativa. */
@@ -59,6 +63,8 @@ export interface MecanicaDeLivro {
   armas?: string[]
   /** Soma na Percepção passiva (só talentos). */
   passivas?: number
+  /** Destreza máxima na CA com armadura média (só talentos). */
+  desMaxArmaduraMedia?: number
 }
 
 const IDS_PERICIA = new Set<string>(PERICIAS.map((p) => p.id))
@@ -102,8 +108,17 @@ const ctxSemMod = (c: ContextoEscolhas): ContextoClasse => ({
   mod: { for: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 },
 })
 
+/** Nomes das opções escolhidas numa série (`manobra1`, `manobra2`…), na ordem das vagas; `—` se não houver nenhuma. */
+function nomesEscolhidos(serie: string | undefined, fonte: EscolhaDeClasse[], escolhas: Record<string, string>): string {
+  if (!serie) return '—'
+  const nomes = fonte
+    .filter((e) => e.id.replace(/\d+$/, '') === serie && escolhas[e.id])
+    .map((e) => e.opcoes.find((o) => o.id === escolhas[e.id])?.nome ?? escolhas[e.id]!)
+  return nomes.join(', ') || '—'
+}
+
 /** Monta os ganchos de regras (os mesmos das classes do Livro do Jogador) a partir das mecânicas. */
-export function regrasDasMecanicas(lista: MecanicaDeLivro[]): RegrasDeClasse {
+export function regrasDasMecanicas(lista: MecanicaDeLivro[], escolhasDaFonte: EscolhaDeClasse[] = []): RegrasDeClasse {
   if (!lista.length) return {}
   const ativas = (c: ContextoEscolhas) => lista.filter((m) => vale(m, c.nivel, c.escolhas))
   const tem = (chave: keyof MecanicaDeLivro) => lista.some((m) => m[chave] !== undefined)
@@ -113,7 +128,12 @@ export function regrasDasMecanicas(lista: MecanicaDeLivro[]): RegrasDeClasse {
   if (tem('extra'))
     regras.extras = (c) =>
       ativas(c)
-        .flatMap((m) => (m.extra ? [{ nome: m.extra.nome, valor: preencher(m.extra.valor, variaveisDe(c)) }] : []))
+        .flatMap((m) => {
+          const e = m.extra
+          if (!e) return []
+          const valor = preencher(e.valor, variaveisDe(c)).replace('$serie', () => nomesEscolhidos(e.serie, escolhasDaFonte, c.escolhas))
+          return [{ nome: preencher(e.nome, variaveisDe(c)), valor }]
+        })
         .filter((e) => e.valor)
   if (tem('ataquesPorAcao'))
     regras.ataquesPorAcao = (nivel) => Math.max(1, ...lista.filter((m) => m.ataquesPorAcao && vale({ ...m, se: undefined }, nivel, {})).map((m) => m.ataquesPorAcao!))
@@ -174,6 +194,8 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
   if (desl) e.deslocamento = desl
   const passivas = ativas.reduce((n, m) => n + (m.passivas ?? 0), 0)
   if (passivas) e.passivas = passivas
+  const desMax = ativas.reduce((n, m) => Math.max(n, m.desMaxArmaduraMedia ?? 0), 0)
+  if (desMax) e.desMaxArmaduraMedia = desMax
   const res = atributos(juntar((m) => m.resistencias))
   if (res.length) e.resistencias = res
   const per = pericias(juntar((m) => m.pericias))
@@ -188,7 +210,7 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
   if (dano.length) e.resistenciasDano = dano
   const arm = ativas.flatMap((m) => m.armaduras ?? [])
   if (arm.length) e.armaduras = arm
-  const armas = ativas.flatMap((m) => m.armas ?? [])
+  const armas = juntar((m) => m.armas)
   if (armas.length) e.armas = armas
   const defesa = ativas.find((m) => m.defesaSemArmadura)?.defesaSemArmadura
   if (defesa) e.defesaSemArmadura = defesa
@@ -202,7 +224,7 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
 const CHAVES = new Set([
   'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'ca', 'defesaSemArmadura', 'deslocamento',
   'pvPorNivel', 'pvFixo', 'bonusResistencias', 'visaoNoEscuro', 'resistencias', 'resistenciasDano', 'imunidades', 'pericias', 'especializacoes',
-  'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas',
+  'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas', 'desMaxArmaduraMedia',
 ])
 const listaDeTexto = (x: unknown) => x === undefined || (Array.isArray(x) && x.every((y) => typeof y === 'string'))
 
@@ -226,6 +248,8 @@ export function problemaNaMecanica(m: MecanicaDeLivro): string | null {
   }
   if (m.extra) {
     if (typeof m.extra.nome !== 'string' || typeof m.extra.valor !== 'string') return 'valor extra incompleto'
+    const pn = problemaNaFormula(m.extra.nome, true)
+    if (pn) return `${m.extra.nome}: ${pn}`
     const p = problemaNaFormula(m.extra.valor, true)
     if (p) return `${m.extra.nome}: ${p}`
   }

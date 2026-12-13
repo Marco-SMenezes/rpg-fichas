@@ -183,21 +183,6 @@ export const BRUXO: Classe = {
   ],
   subclasses: [
     {
-      id: 'arquifada',
-      nome: 'A Arquifada',
-      pagina: 59,
-      resumo: 'Um senhor ou senhora das fadas.',
-      ferramentas: [],
-      listaExpandida: expandida(['fogo das fadas', 'sono'], ['acalmar emoções', 'força fantasmagórica'], ['piscar', 'ampliar plantas'], ['dominar besta', 'invisibilidade maior'], ['dominar pessoa', 'similaridade']),
-      recursos: () => [{ id: 'presenca-feerica', nome: 'Presença Feérica', maximo: 1, recarga: 'curto', detalhe: 'encanta ou amedronta em cubo de 3 m', pagina: 60 }],
-      habilidades: [
-        { nivel: 1, id: 'arquifada-presenca', nome: 'Presença Feérica', pagina: 60, resumo: 'Ação: criaturas num cubo de 3 m fazem resistência de Sab ou ficam enfeitiçadas ou amedrontadas até o fim do seu próximo turno. Uma vez por descanso.' },
-        { nivel: 6, id: 'arquifada-nevoa', nome: 'Névoa de Fuga', pagina: 60, resumo: 'Reação ao sofrer dano: fica invisível e se teletransporta 18 m. Uma vez por descanso.' },
-        { nivel: 10, id: 'arquifada-defesa', nome: 'Defesa Sedutora', pagina: 60, resumo: 'Imune a ser enfeitiçado; pode virar o encanto contra quem tentou.' },
-        { nivel: 14, id: 'arquifada-delirio', nome: 'Delírio Sombrio', pagina: 60, resumo: 'Ação: uma criatura faz resistência de Sab ou fica enfeitiçada ou amedrontada num reino ilusório por 1 minuto.' },
-      ],
-    },
-    {
       id: 'corruptor',
       nome: 'O Corruptor',
       pagina: 60,
@@ -210,20 +195,6 @@ export const BRUXO: Classe = {
         { nivel: 6, id: 'corruptor-sorte', nome: 'Sorte do Próprio Obscuro', pagina: 60, resumo: 'Soma 1d10 a um teste ou resistência. Uma vez por descanso.' },
         { nivel: 10, id: 'corruptor-resistencia', nome: 'Resistência Demoníaca', pagina: 60, resumo: 'Após um descanso, escolhe um tipo de dano para ter resistência.' },
         { nivel: 14, id: 'corruptor-inferno', nome: 'Lançar no Inferno', pagina: 60, resumo: 'Ao acertar, manda o alvo ao inferno até o fim do próximo turno; volta com 10d10 psíquico se não for corruptor.' },
-      ],
-    },
-    {
-      id: 'grande-antigo',
-      nome: 'O Grande Antigo',
-      pagina: 60,
-      resumo: 'Uma entidade misteriosa e alienígena.',
-      ferramentas: [],
-      listaExpandida: expandida(['sussurros dissonantes', 'riso histérico de Tasha'], ['detectar pensamentos', 'força fantasmagórica'], ['clarividência', 'enviar mensagem'], ['dominar besta', 'tentáculos negros de Evard'], ['dominar pessoa', 'telecinésia']),
-      habilidades: [
-        { nivel: 1, id: 'antigo-mente', nome: 'Despertar a Mente', pagina: 61, resumo: 'Fala telepaticamente com qualquer criatura a 9 m.' },
-        { nivel: 6, id: 'antigo-entropica', nome: 'Proteção Entrópica', pagina: 61, resumo: 'Reação: impõe desvantagem num ataque contra você; se errar, você tem vantagem no próximo ataque contra o atacante. Uma vez por descanso.' },
-        { nivel: 10, id: 'antigo-escudo', nome: 'Escudo de Pensamentos', pagina: 61, resumo: 'Mente protegida contra leitura, resistência a dano psíquico e reflete o dano psíquico recebido.' },
-        { nivel: 14, id: 'antigo-lacaio', nome: 'Criar Lacaio', pagina: 61, resumo: 'Toque num humanoide incapacitado: ele fica enfeitiçado por você até ser livrado.' },
       ],
     },
   ],

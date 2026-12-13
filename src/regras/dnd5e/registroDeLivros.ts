@@ -37,6 +37,7 @@ import type {
   RecursoDeEspecie,
   RegrasDeClasse,
   Subclasse,
+  Subraca,
   Talento,
   TipoConjurador,
 } from './tipos'
@@ -95,9 +96,10 @@ export interface SubclasseDeLivro {
 export interface EscolhaDeTalentoDeLivro {
   id: string
   rotulo: string
-  /** pericia, idioma, ferramenta (qualquer), artesao (ferramenta de artesão) ou magia (com o filtro `magia`). */
-  tipo?: 'pericia' | 'idioma' | 'ferramenta' | 'artesao' | 'magia'
-  magia?: { nivel: number; classe?: string; escolas?: string[] }
+  /** pericia, idioma, ferramenta (qualquer), artesao (ferramenta de artesão), arma (qualquer), lista (lista de magias de conjurador) ou magia (com o filtro `magia`). */
+  tipo?: 'pericia' | 'idioma' | 'ferramenta' | 'artesao' | 'arma' | 'lista' | 'magia'
+  /** Filtro das magias: `classe` pode ser `escolha:ID` (a lista escolhida em outra escolha do talento); `ids` limita a estas magias. */
+  magia?: { nivel: number; classe?: string; escolas?: string[]; ritual?: boolean; ids?: string[] }
   opcoes?: OpcaoDeEscolha[]
 }
 
@@ -105,9 +107,11 @@ export interface EscolhaDeTalentoDeLivro {
 export interface MagiaDeTalentoDeLivro {
   id: string
   uso: 'truque' | 'diaria' | 'ritual'
-  atributo?: Atributo | 'aumento' | 'conjuracao'
+  atributo?: Atributo | 'aumento' | 'conjuracao' | 'lista'
   /** Para uso diário: quando volta (padrão: descanso longo). */
   recarga?: 'curto' | 'longo'
+  /** Id do recurso do uso diário (padrão: gerado pelo talento). Fichas antigas guardam os usos por este id. */
+  recursoId?: string
 }
 
 /** Talento de livro: texto, pré-requisito e, se houver, +1 num atributo. O resto do efeito fica no resumo. */
@@ -214,6 +218,8 @@ export interface DadosDoLivro {
   talentos?: TalentoDeLivro[]
   /** Espécies e antecedentes (livros de 2024): entram nas listas de raça e de antecedente com a fonte do livro. */
   especies?: Raca[]
+  /** Sub-raças novas de uma espécie que já existe (2014: anão da montanha, elfo da floresta, drow…). */
+  subespecies?: { especie: string; subespecie: Subraca }[]
   antecedentes?: Antecedente[]
   /** Maestria em arma (2024): id da arma → id da propriedade (afligir, agil, derrubar…). */
   maestrias?: Record<string, string>
@@ -230,6 +236,7 @@ export interface RelatorioDoRegistro {
   magias: number
   talentos: number
   especies: number
+  subespecies: number
   antecedentes: number
   maestrias: number
   /** Itens recusados, com o motivo. */
@@ -250,6 +257,7 @@ export function descarregarLivro(livro: LivroId): void {
   for (const arma of maestriasDoLivro.get(livro) ?? []) delete MAESTRIAS[arma]
   maestriasDoLivro.delete(livro)
   for (let i = RACAS.length - 1; i >= 0; i--) if (RACAS[i]!.fonte === livro) RACAS.splice(i, 1)
+  for (const r of RACAS) for (let i = r.subracas.length - 1; i >= 0; i--) if (r.subracas[i]!.fonte === livro) r.subracas.splice(i, 1)
   for (let i = ANTECEDENTES.length - 1; i >= 0; i--) if (ANTECEDENTES[i]!.fonte === livro) ANTECEDENTES.splice(i, 1)
   for (let i = CLASSES.length - 1; i >= 0; i--) if (CLASSES[i]!.fonte === livro) CLASSES.splice(i, 1)
   for (const c of CLASSES) {
@@ -322,7 +330,7 @@ const subclasseValida = (s: SubclasseDeLivro) =>
 /** Registra (ou troca) o conteúdo do livro. Item inválido é recusado e listado no relatório; o resto entra. */
 export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDoRegistro {
   descarregarLivro(livro)
-  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, especies: 0, antecedentes: 0, maestrias: 0, ignorados: [] }
+  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, especies: 0, subespecies: 0, antecedentes: 0, maestrias: 0, ignorados: [] }
 
   // As magias entram primeiro: classes e subclasses conferem os ids delas.
   for (const m of dados.magias ?? []) {
@@ -390,6 +398,21 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     relatorio.especies++
   }
 
+  for (const x of dados.subespecies ?? []) {
+    const especie = RACAS.find((r) => r.id === x?.especie)
+    const sub = x?.subespecie
+    if (!especie || !sub || !texto(sub.id) || !texto(sub.nome) || !Array.isArray(sub.tracos)) {
+      relatorio.ignorados.push(`${sub?.id ?? '?'}: sub-raça sem espécie ou com dados incompletos`)
+      continue
+    }
+    if (especie.subracas.some((s) => s.id === sub.id)) {
+      relatorio.ignorados.push(`${sub.id}: id de sub-raça já existe`)
+      continue
+    }
+    especie.subracas.push({ ...sub, fonte: livro, recursos: recursosDeEspecieValidos(sub.recursos), magias: magiasDeEspecieValidas(sub.magias), conjuracao: atributosDeConjuracaoValidos(sub.conjuracao) })
+    relatorio.subespecies++
+  }
+
   for (const a of dados.antecedentes ?? []) {
     if (!antecedenteValido(a)) {
       relatorio.ignorados.push(`${a?.id ?? '?'}: antecedente com dados incompletos`)
@@ -418,7 +441,7 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       continue
     }
     const { classe: _classe, magiasSempre, listaExpandida, magiasPorEscolha, listasDeClasseExtras, mecanicas, preparadasPorNivel, truques, magiasConhecidas, escolasDeMagia, truqueFixo, ...resto } = s
-    const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, s.id, relatorio))
+    const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, s.id, relatorio), s.escolhas ?? [])
     const existe = (id: string) => MAGIAS.some((x) => x.id === id)
     const limpar = (tabela: Record<number, string[]> | undefined) => {
       if (!tabela) return undefined
@@ -579,7 +602,7 @@ function montarClasse(c: ClasseDeLivro, livro: LivroId, relatorio: RelatorioDoRe
     const bons = ids.filter((id) => (MAGIAS.some((x) => x.id === id) ? true : (relatorio.ignorados.push(`${c.id}: magia ${id} não existe`), false)))
     if (bons.length) sempre[Number(n)] = bons
   }
-  const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, c.id, relatorio))
+  const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, c.id, relatorio), c.escolhas ?? [])
   const todas = [...(escolhas ?? []), ...(series ?? []).flatMap((s) => escolhasEmSerie(s.prefixo, s.rotulo, s.pagina ?? 0, s.niveis, s.opcoes))]
   const porNivel = <T>(tabela: T[] | undefined, nivel: number): T | undefined => tabela?.[Math.min(Math.max(nivel, 1), 20) - 1]
   return {
@@ -686,6 +709,15 @@ function converterEscolhas(escolhas: EscolhaDeClasse[], dono: string, relatorio:
 }
 
 const opcaoSimples = (nome: string): OpcaoDeEscolha => ({ id: nome, nome, resumo: '' })
+/** Listas de magias de conjurador que talentos de 2014 deixam escolher, com o atributo de conjuração de cada uma. */
+const LISTAS_DE_CONJURADOR: [string, string, Atributo][] = [
+  ['bardo', 'Bardo', 'car'],
+  ['bruxo', 'Bruxo', 'car'],
+  ['clerigo', 'Clérigo', 'sab'],
+  ['druida', 'Druida', 'sab'],
+  ['feiticeiro', 'Feiticeiro', 'car'],
+  ['mago', 'Mago', 'int'],
+]
 const OUTRAS_FERRAMENTAS = ['Ferramentas de ladrão', 'Ferramentas de navegador', 'Kit de disfarce', 'Kit de falsificação', 'Kit de herbalismo', 'Kit de venenos']
 
 function opcoesDaEscolhaDeTalento(e: EscolhaDeTalentoDeLivro): EscolhaDeTalento['opcoes'] {
@@ -696,14 +728,26 @@ function opcoesDaEscolhaDeTalento(e: EscolhaDeTalentoDeLivro): EscolhaDeTalento[
       return () => [...IDIOMAS.padrao, ...IDIOMAS.exoticos].map(opcaoSimples)
     case 'artesao':
       return () => FERRAMENTAS_DE_ARTESAO.map((x) => opcaoSimples(x.nome))
+    case 'arma':
+      return () => ARMAS.map((a) => ({ id: a.id, nome: a.nome, resumo: '' }))
+    case 'lista':
+      return () => LISTAS_DE_CONJURADOR.map(([id, nome, atributo]) => ({ id, nome, resumo: `Conjura com ${NOME_ATRIBUTO[atributo]}.` }))
     case 'ferramenta':
       return () => [...FERRAMENTAS_DE_ARTESAO, ...INSTRUMENTOS, ...KITS_DE_JOGO].map((x) => x.nome).concat(OUTRAS_FERRAMENTAS).map(opcaoSimples)
     case 'magia': {
       const f = e.magia ?? { nivel: 0 }
-      return () =>
-        MAGIAS.filter(
-          (m) => m.nivel === f.nivel && (!f.classe || m.classes.includes(f.classe)) && (!f.escolas?.length || f.escolas.includes(m.escola)),
+      return (escolhas) => {
+        const classe = f.classe?.startsWith('escolha:') ? escolhas[f.classe.slice(8)] : f.classe
+        // Filtro que depende de uma escolha ainda não feita (a lista): mostra as magias de todas as listas.
+        return MAGIAS.filter(
+          (m) =>
+            m.nivel === f.nivel &&
+            (!classe || m.classes.includes(classe)) &&
+            (!f.escolas?.length || f.escolas.includes(m.escola)) &&
+            (f.ritual === undefined || m.ritual === f.ritual) &&
+            (!f.ids?.length || f.ids.includes(m.id)),
         ).map((m) => ({ id: m.id, nome: m.nome, resumo: m.resumo }))
+      }
     }
     default: {
       const opcoes = e.opcoes ?? []
@@ -757,11 +801,12 @@ function montarTalento(t: TalentoDeLivro, livro: LivroId, relatorio: RelatorioDo
   const magias = (t.magias ?? []).filter((m) => m && typeof m.id === 'string' && ['truque', 'diaria', 'ritual'].includes(m.uso))
   const atributoDe = (m: MagiaDeTalentoDeLivro, e: Record<string, string>): Atributo | null => {
     if (m.atributo === 'aumento') return aumento.length === 1 ? aumento[0]! : ehAtributo(e.atributo) ? e.atributo : null
+    if (m.atributo === 'lista') return LISTAS_DE_CONJURADOR.find(([id]) => id === e.lista)?.[2] ?? null
     if (m.atributo === 'conjuracao') return conjuracao.length === 1 ? conjuracao[0]! : ehAtributo(e.conjuracao) && conjuracao.includes(e.conjuracao) ? e.conjuracao : null
     return ehAtributo(m.atributo) ? m.atributo : null
   }
   const idDaMagia = (m: MagiaDeTalentoDeLivro, e: Record<string, string>) => (m.id.startsWith('escolha:') ? e[m.id.slice(8)] : m.id)
-  const recursoId = (i: number) => `talento-${t.id}-${i}`
+  const recursoId = (i: number) => magias[i]?.recursoId ?? `talento-${t.id}-${i}`
 
   const efeitos = (e: Record<string, string>, ctx?: Parameters<NonNullable<Talento['efeitos']>>[1]): EfeitosDeTalento => {
     const saida: EfeitosDeTalento = efeitosDasMecanicas(mecanicas, e, ctx)
