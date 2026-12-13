@@ -1,0 +1,164 @@
+/**
+ * Da ficha do Tomo para os campos do PDF editável de D&D em português (modelo de 3 páginas, 353 campos).
+ * Só monta nomes de campo e valores: não conhece a biblioteca de PDF nem o arquivo do modelo.
+ */
+import { obterAntecedente, obterClasse, obterRaca, obterSubclasse, obterSubraca } from '../regras/dnd5e/dados'
+import { ATRIBUTOS } from '../regras/dnd5e/dados/atributos'
+import { MAGIA_POR_ID } from '../regras/dnd5e/dados/magias'
+import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import type { Atributo, Personagem } from '../regras/dnd5e/tipos'
+
+export interface CamposDoPdf {
+  /** Campos de texto: nome do campo → valor. */
+  texto: Record<string, string>
+  /** Caixas a marcar. */
+  marcadas: string[]
+}
+
+const NOME_DO_ATRIBUTO: Record<Atributo, string> = {
+  for: 'Força',
+  des: 'Destreza',
+  con: 'Constituição',
+  int: 'Inteligência',
+  sab: 'Sabedoria',
+  car: 'Carisma',
+}
+
+export const sinal = (n: number) => (n >= 0 ? `+${n}` : String(n))
+
+/** Linhas de magia por nível no modelo (1º ao 9º). Os rótulos seguem o nome dos campos do PDF. */
+const LINHAS_DE_MAGIA = [12, 13, 13, 13, 9, 9, 9, 7, 7]
+const LINHAS_DE_TRUQUE = 8
+
+function textoDeAtaques(ataques: ReturnType<typeof calcularFicha>['ataques']): string {
+  return ataques.map((a) => `${a.nome}: ${sinal(a.bonusAtaque)}, ${a.dano} ${a.tipoDano}${a.alcance ? ` (${a.alcance})` : ''}`).join('\n')
+}
+
+export function camposDoPdf(p: Personagem): CamposDoPdf {
+  const f = calcularFicha(p)
+  const classe = obterClasse(p.classeId)
+  const subclasse = obterSubclasse(classe, p.subclasseId)
+  const raca = obterRaca(p.racaId)
+  const subraca = obterSubraca(raca, p.subracaId)
+  const antecedente = obterAntecedente(p.antecedenteId)
+
+  const texto: Record<string, string> = {}
+  const marcadas: string[] = []
+  const t = (campo: string, valor: string | number | null | undefined) => {
+    if (valor === null || valor === undefined || valor === '') return
+    texto[campo] = String(valor)
+  }
+
+  t('Nome do Personagem', p.nome)
+  t('Nome do Personagem 2', p.nome)
+  t('Classe & Nível', `${classe.nome}${subclasse ? ` (${subclasse.nome})` : ''} ${p.nivel}`)
+  t('Raça', subraca?.nome ?? raca.nome)
+  t('Antecedentes', antecedente.nome)
+  t('Tendência', p.historia.tendencia)
+  t('Nome do Jogador', p.jogador)
+  t('Experiência', p.xp)
+
+  t('Traços de Personalidade', p.personalidade.tracos)
+  t('Ideais', p.personalidade.ideais)
+  t('Vínculos', p.personalidade.vinculos)
+  t('Fraquezas', p.personalidade.defeitos)
+
+  for (const { id } of ATRIBUTOS) {
+    const v = f.atributos[id]
+    t(NOME_DO_ATRIBUTO[id], v.valor)
+    t(`Modificador de ${NOME_DO_ATRIBUTO[id]}`, sinal(v.modificador))
+    const r = f.resistencias[id]
+    t(`Teste de Resistência - ${NOME_DO_ATRIBUTO[id]}`, sinal(r.bonus))
+    if (r.proficiente) marcadas.push(`Check Box - Teste de Resistência - ${NOME_DO_ATRIBUTO[id]}`)
+  }
+  for (const per of f.pericias) {
+    t(`Perícia - ${per.nome}`, sinal(per.bonus))
+    if (per.grau >= 1) marcadas.push(`Check Box -Perícia - ${per.nome}`)
+  }
+
+  t('Bônus de Proficiência', sinal(f.proficiencia))
+  t('Bônus de Inspiração', p.estado.inspiracao ? '1' : '')
+  t('Sabedoria Passiva', f.percepcaoPassiva)
+  t('Classe de Armadura', f.ca.valor)
+  t('Iniciativa', sinal(f.iniciativa))
+  t('Deslocamento', `${String(f.deslocamento).replace('.', ',')} m`)
+  t('Pontos de Vida Máximo', f.pvMaximo)
+  t('Pontos de Vida Atual', p.estado.pvAtual)
+  t('Pontos de Vida Temporário', p.estado.pvTemporario || '')
+  t('Dados de Vida Total', `${f.dadosDeVidaTotal}d${f.dadoDeVida}`)
+  t('Dados de Vida', f.dadosDeVidaRestantes)
+  for (let i = 0; i < Math.min(p.estado.morte.sucessos, 3); i++) marcadas.push(`Teste Contra a Morte - Sucesso ${i + 1}`)
+  for (let i = 0; i < Math.min(p.estado.morte.falhas, 3); i++) marcadas.push(`Teste Contra a Morte - Falha ${i + 1}`)
+
+  f.ataques.slice(0, 3).forEach((a, i) => {
+    t(`Arma ${i + 1}`, a.nome)
+    t(`Bônus de Ataque ${i + 1}`, sinal(a.bonusAtaque))
+    t(`Dano / Tipo ${i + 1}`, `${a.dano} ${a.tipoDano}`)
+  })
+  t('Ataques & Magias', textoDeAtaques(f.ataques.slice(3)))
+
+  t('Peças de Cobre', p.moedas.pc || '')
+  t('Peças de Prata', p.moedas.pp || '')
+  t('Peças de Electrum', p.moedas.pe || '')
+  t('Peças de Ouro', p.moedas.po || '')
+  t('Peças de Platina', p.moedas.pl || '')
+  t('Equipamento', p.inventario.map((i) => (i.quantidade > 1 ? `${i.nome} (${i.quantidade})` : i.nome)).join('\n'))
+
+  const prof = f.proficiencias
+  t(
+    'Outras Proficiências & Idiomas',
+    [
+      prof.idiomas.length ? `Idiomas: ${prof.idiomas.join(', ')}` : '',
+      prof.armaduras.length ? `Armaduras: ${prof.armaduras.join(', ')}` : '',
+      prof.armas.length ? `Armas: ${prof.armas.join(', ')}` : '',
+      prof.ferramentas.length ? `Ferramentas: ${prof.ferramentas.join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  )
+  t('Características e Traços', f.habilidades.map((h) => h.nome).join(', '))
+
+  t('Idade', p.historia.idade)
+  t('Altura', p.historia.altura)
+  t('Peso', p.historia.peso)
+  t('Olhos', p.historia.olhos)
+  t('Pele', p.historia.pele)
+  t('Cabelo', p.historia.cabelo)
+  t('História do Personagem', [p.historia.objetivo && `Objetivo: ${p.historia.objetivo}`, p.historia.passado].filter(Boolean).join('\n\n'))
+
+  // Magias
+  if (f.conjuracao) {
+    t('Nome e Classe Conjuradora', classe.nome)
+    t('Habilidade de Conjuração', NOME_DO_ATRIBUTO[f.conjuracao.atributo])
+    t('CD da Magia', f.conjuracao.cd)
+    t('Bônus de Ataque de Magia', sinal(f.conjuracao.ataque))
+    f.conjuracao.espacos.forEach((n, i) => {
+      if (i < 9 && n > 0) {
+        t(`Espaços Totais ${i + 1}`, n)
+        t(`Espaços Gastos ${i + 1}`, p.estado.espacosGastos[i] || '')
+      }
+    })
+  }
+  const porNivel: string[][] = Array.from({ length: 10 }, () => [])
+  const preparadasPorNivel: boolean[][] = Array.from({ length: 10 }, () => [])
+  for (const m of p.magias) {
+    const magia = MAGIA_POR_ID[m.id]
+    if (!magia) continue
+    porNivel[magia.nivel]!.push(magia.nome)
+    preparadasPorNivel[magia.nivel]!.push(m.preparada)
+  }
+  const sobra: string[] = []
+  porNivel[0]!.forEach((nome, i) => (i < LINHAS_DE_TRUQUE ? t(`Preces e Truques ${i + 1}`, nome) : sobra.push(`Truque: ${nome}`)))
+  for (let nivel = 1; nivel <= 9; nivel++) {
+    const limite = LINHAS_DE_MAGIA[nivel - 1]!
+    porNivel[nivel]!.forEach((nome, i) => {
+      if (i < limite) {
+        t(`Nome da Magia ${nivel}.${i + 1}`, nome)
+        if (preparadasPorNivel[nivel]![i]) marcadas.push(`Check Box Nome da Magia ${nivel}.${i + 1}`)
+      } else sobra.push(`${nivel}º nível: ${nome}`)
+    })
+  }
+  if (sobra.length) t('Características & Traços Adicionais', `Magias que não couberam na página 3:\n${sobra.join('\n')}`)
+
+  return { texto, marcadas }
+}

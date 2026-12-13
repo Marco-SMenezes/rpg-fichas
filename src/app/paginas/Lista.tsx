@@ -13,6 +13,7 @@ import { ResumoFichaLivre, ResumoPersonagem } from '../componentes/ResumoPersona
 import { Retrato } from '../componentes/CampoRetrato'
 import { personagens, useNuvem, usePersonagens } from '../estado'
 import { caminho } from '../rotas'
+import { baixarPdf, esquecerModelo, guardarModelo, modeloGuardado, preencherModelo } from '../../exportacao/pdf'
 import { useLivrosAtivos } from '../livros'
 import { baixarArquivo, fichaDisponivel, nomeDeArquivo, resumoPersonagem } from '../util'
 
@@ -26,6 +27,34 @@ export function Lista() {
   const [mensagem, setMensagem] = useState('')
   const [excluindo, setExcluindo] = useState<ItemDoGrupo | null>(null)
   const resumo = useRef<HTMLDivElement>(null)
+  const entradaModelo = useRef<HTMLInputElement>(null)
+  const aguardandoModelo = useRef<Personagem | null>(null)
+
+  const gerarPdf = async (p: Personagem, modelo: Uint8Array) => {
+    try {
+      baixarPdf(`${nomeDeArquivo(p.nome)}.pdf`, await preencherModelo(modelo, p))
+      setMensagem(`${p.nome} exportado em PDF.`)
+    } catch {
+      await esquecerModelo()
+      setMensagem('Não consegui preencher este PDF. Escolha de novo o modelo de ficha editável de D&D.')
+    }
+  }
+  /** Exporta no PDF editável. Na primeira vez pede o modelo, que fica guardado neste aparelho. */
+  const exportarPdf = async (p: Personagem) => {
+    const modelo = await modeloGuardado()
+    if (modelo) return gerarPdf(p, modelo)
+    aguardandoModelo.current = p
+    setMensagem('Escolha o PDF do modelo de ficha editável de D&D. Ele fica guardado só neste aparelho.')
+    entradaModelo.current?.click()
+  }
+  const aoEscolherModelo = async (arquivo: File | undefined) => {
+    const p = aguardandoModelo.current
+    aguardandoModelo.current = null
+    if (!arquivo || !p) return
+    const bytes = new Uint8Array(await arquivo.arrayBuffer())
+    await guardarModelo(bytes)
+    await gerarPdf(p, bytes)
+  }
   const itens = useMemo(() => itensDoGrupo(lista, livresDoAparelho, modelosDoAparelho), [lista, livresDoAparelho, modelosDoAparelho])
   const sistemas = useMemo(() => sistemasDoGrupo(itens), [itens])
   const [filtroGuardado, setFiltro] = useState<string | null>(() => lerSessao(CHAVE_FILTRO))
@@ -117,6 +146,18 @@ export function Lista() {
               Novo personagem
             </a>
           </div>
+          <input
+            ref={entradaModelo}
+            type="file"
+            accept="application/pdf,.pdf"
+            className="visualmente-oculto"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              void aoEscolherModelo(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
           <input
             ref={entrada}
             type="file"
@@ -218,7 +259,7 @@ export function Lista() {
                         }
                       : undefined
                   }
-                  aoExportar={() => baixarArquivo(`${nomeDeArquivo(escolhido.p.nome)}.json`, exportar([escolhido.p]))}
+                  aoExportar={() => void exportarPdf(escolhido.p)}
                   aoExcluir={() => setExcluindo(escolhido)}
                 />
               ) : escolhido?.tipo === 'livre' ? (
