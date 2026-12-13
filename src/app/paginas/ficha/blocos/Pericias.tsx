@@ -1,6 +1,9 @@
 import { ATRIBUTOS, NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { useRolador } from '../../../componentes/Rolador'
+import { useState } from 'react'
+import { especializacoesDe } from '../../../../regras/dnd5e/motor/ficha'
+import { alternarEspecializacao, especializacoesDaClasse } from '../../../../regras/dnd5e/motor/progressao'
 import type { PropsBloco } from '../contexto'
 
 export function BlocoAtributos({ f }: PropsBloco) {
@@ -53,14 +56,31 @@ export function BlocoResistencias({ f }: PropsBloco) {
   )
 }
 
-export function BlocoPericias({ f }: PropsBloco) {
+export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
   const { rolar } = useRolador()
+  const [editando, setEditando] = useState(false)
+  const limite = especializacoesDaClasse(p)
+  const usadas = p.especializacoes.length
+  const deFora = especializacoesDe(p)
+  // Só mostra o ajuste para quem tem Especialização na classe ou já marcou alguma.
+  const podeAjustar = limite > 0 || usadas > 0
   return (
     <>
       <p className="suave numeros">Percepção passiva {f.percepcaoPassiva}</p>
       <ul className="linhas">
         {f.pericias.map((x) => (
-          <li key={x.id}>
+          <li key={x.id} className={editando ? 'linha--com-controle' : undefined}>
+            {editando && x.grau > 0 && (
+              <label className="linha__controle">
+                <input
+                  type="checkbox"
+                  checked={p.especializacoes.includes(x.id)}
+                  disabled={deFora.has(x.id) && !p.especializacoes.includes(x.id)}
+                  onChange={() => atualizar(alternarEspecializacao(p, x.id))}
+                />
+                <span className="visualmente-oculto">Especialização em {x.nome}</span>
+              </label>
+            )}
             <button type="button" className="linha" onClick={() => rolar(expressaoTeste(x.bonus), { rotulo: x.nome })}>
               <span
                 className={`marca ${x.grau >= 1 ? 'marca--cheia' : ''} ${x.grau === 2 ? 'marca--dupla' : ''}`}
@@ -75,7 +95,17 @@ export function BlocoPericias({ f }: PropsBloco) {
           </li>
         ))}
         {f.ferramentasDeLadrao !== null && (
-          <li>
+          <li className={editando ? 'linha--com-controle' : undefined}>
+            {editando && (
+              <label className="linha__controle">
+                <input
+                  type="checkbox"
+                  checked={p.especializacoes.includes('ferramentasDeLadrao')}
+                  onChange={() => atualizar(alternarEspecializacao(p, 'ferramentasDeLadrao'))}
+                />
+                <span className="visualmente-oculto">Especialização em ferramentas de ladrão</span>
+              </label>
+            )}
             <button
               type="button"
               className="linha"
@@ -98,6 +128,24 @@ export function BlocoPericias({ f }: PropsBloco) {
           <span className="marca marca--cheia marca--dupla" aria-hidden="true" /> especialização
         </span>
       </p>
+      {podeAjustar && (
+        <div className="pericias__ajuste">
+          <button type="button" className="botao botao--fantasma" aria-pressed={editando} onClick={() => setEditando(!editando)}>
+            {editando ? 'Concluir especialização' : 'Marcar especialização'}
+          </button>
+          {editando && (
+            <p className="campo__ajuda">
+              Marque a caixa nas perícias em que o personagem tem Especialização (só vale para as que ele já domina). A classe dá {limite}{' '}
+              até este nível; marcadas: {usadas}.
+            </p>
+          )}
+          {usadas > limite && (
+            <p className="campo__ajuda" role="status">
+              Atenção: há mais Especializações marcadas ({usadas}) do que a classe dá até este nível ({limite}).
+            </p>
+          )}
+        </div>
+      )}
     </>
   )
 }

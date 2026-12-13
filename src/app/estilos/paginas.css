@@ -585,6 +585,25 @@
 .linha__nome {
   flex: 1;
 }
+.linha--com-controle {
+  display: flex;
+  align-items: center;
+}
+.linha--com-controle > .linha {
+  flex: 1;
+}
+.linha__controle {
+  display: grid;
+  place-items: center;
+  min-width: var(--toque);
+  min-height: var(--toque);
+  border-bottom: 1px solid var(--linha);
+}
+.pericias__ajuste {
+  margin-top: var(--e-12);
+  display: grid;
+  gap: var(--e-8);
+}
 .linha__valor {
   font-family: var(--fonte-titulo);
   font-size: var(--t-18);

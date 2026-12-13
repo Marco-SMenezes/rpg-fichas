@@ -236,6 +236,17 @@ export interface TrocaPermitida {
   opcoes: EscolhaDeClasse['opcoes']
 }
 
+/** Quantas Especializações a classe dá até o nível atual (perícias e ferramentas de ladrão contam juntas). */
+export function especializacoesDaClasse(p: Personagem): number {
+  return (obterClasse(p.classeId).especializacao ?? []).filter((e) => e.nivel <= p.nivel).reduce((t, e) => t + e.quantidade, 0)
+}
+
+/** Liga ou desliga uma Especialização na ficha já criada. Não mexe em mais nada. */
+export function alternarEspecializacao(p: Personagem, alvo: Especializavel): Personagem {
+  const tem = p.especializacoes.includes(alvo)
+  return { ...p, especializacoes: tem ? p.especializacoes.filter((e) => e !== alvo) : [...p.especializacoes, alvo] }
+}
+
 export function requisitosDoProximoNivel(p: Personagem): RequisitosDeNivel | null {
   if (p.nivel >= 20) return null
   return requisitosDoNivel(p.classeId, p.nivel + 1, p.subclasseId, substituidasPorOpcionais(p))

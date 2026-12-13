@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Personagem } from '../tipos'
 import { criarPersonagem, custoCompraPontos, compraPontosValida, ferramentasRepetidas, periciasRepetidas, rolar4d6, type EscolhasDeCriacao } from './criacao'
 import { calcularFicha } from './ficha'
-import { aplicarDano, criarEmNivel, curar, requisitosDoNivel, definirTemporario, descansoCurto, descansoLongo, incrementoPassaDe20, incrementoValido, requisitosDoProximoNivel, subirDeNivel } from './progressao'
+import { aplicarDano, criarEmNivel, curar, requisitosDoNivel, definirTemporario, descansoCurto, descansoLongo, incrementoPassaDe20, incrementoValido, requisitosDoProximoNivel, subirDeNivel, alternarEspecializacao, especializacoesDaClasse } from './progressao'
 
 /** Primeiro personagem de verdade: elfo da floresta, ladino, criminoso. */
 const escolhas: EscolhasDeCriacao = {
@@ -286,5 +286,16 @@ describe('criar já num nível acima do 1º', () => {
     expect(requisitosDoNivel('ladino', 4).incremento).toBe(true)
     expect(requisitosDoNivel('ladino', 6).especializacoes).toBe(2)
     expect(requisitosDoNivel('ladino', 7)).toMatchObject({ incremento: false, especializacoes: 0, pvMedio: 5 })
+  })
+})
+
+describe('Especialização marcada depois da criação', () => {
+  it('liga e desliga sem mexer no resto, e conta o limite da classe', () => {
+    const base = { ...novo(), especializacoes: [] as Personagem['especializacoes'] }
+    expect(especializacoesDaClasse(base)).toBe(2)
+    const p = alternarEspecializacao(alternarEspecializacao(base, 'prestidigitacao'), 'furtividade')
+    expect(p.periciasEscolhidas).toEqual(base.periciasEscolhidas)
+    expect(calcularFicha(p).pericias.find((x) => x.id === 'furtividade')!.grau).toBe(2)
+    expect(calcularFicha(alternarEspecializacao(p, 'furtividade')).pericias.find((x) => x.id === 'furtividade')!.grau).toBe(1)
   })
 })
