@@ -100,6 +100,10 @@ no banco). O Supabase limita tentativas de cadastro e login por endereço (Authe
 
 As regras de acesso são testadas num Postgres local com `supabase/testes/rodar.sh`, que deve terminar em "RLS: tudo certo".
 
+## Livros extras (Xanathar, Livro do Jogador 2024)
+
+O conteúdo desses livros não fica no repositório (que é público e só tem SRD). Ele mora na tabela `livros_dados` do Supabase (`livro`, `versao`, `dados` em JSON), lida só por contas aprovadas. O app baixa só os livros ligados na campanha e guarda em cache; vale a **maior versão** de cada livro, e cada versão é cumulativa (correção = versão nova). O código que lê esses dados está em `src/regras/dnd5e/registroDeLivros.ts` e `mecanicas.ts`. A ficha guarda a edição (`Personagem.edicao`; ausente = 2014) e a campanha escolhe as edições aceitas.
+
 ## Estrutura de pastas
 
 ```
