@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { criarPersonagem, type EscolhasDeCriacao } from '../regras/dnd5e/motor/criacao'
-import { fichaDisponivel, resumoPersonagem, TEXTO_LIVRO_NAO_CARREGADO } from './util'
+import { fichaDisponivel, fichaOuNulo, resumoPersonagem, TEXTO_LIVRO_NAO_CARREGADO } from './util'
 
 const escolhas: EscolhasDeCriacao = {
   nome: 'Teste',
@@ -32,5 +32,11 @@ describe('ficha de livro que ainda não carregou', () => {
     expect(() => resumoPersonagem(p)).not.toThrow()
     expect(() => resumoPersonagem({ ...p, racaId: 'raca-que-nao-carregou-24' })).not.toThrow()
     expect(resumoPersonagem({ ...p, racaId: 'raca-que-nao-carregou-24' })).toBe(TEXTO_LIVRO_NAO_CARREGADO)
+  })
+
+  it('fichaOuNulo devolve nulo em vez de lançar', () => {
+    const p = criarPersonagem(escolhas, new Date('2026-01-01T00:00:00Z'))
+    expect(fichaOuNulo(p)).not.toBeNull()
+    expect(fichaOuNulo({ ...p, antecedenteId: 'criminoso-24' })).toBeNull()
   })
 })

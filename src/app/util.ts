@@ -12,6 +12,15 @@ export function fichaDisponivel(p: Personagem): boolean {
   }
 }
 
+/** A ficha calculada, ou nulo se algum livro dela ainda não carregou (para telas que não podem quebrar). */
+export function fichaOuNulo(p: Personagem): ReturnType<typeof calcularFicha> | null {
+  try {
+    return calcularFicha(p)
+  } catch {
+    return null
+  }
+}
+
 export const TEXTO_LIVRO_NAO_CARREGADO = 'Livro ainda não carregado'
 
 export function resumoPersonagem(p: Personagem): string {
