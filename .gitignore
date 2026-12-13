@@ -1,0 +1,8 @@
+node_modules
+dist
+*.tsbuildinfo
+.DS_Store
+*.pdf
+scripts/bestiario/fonte/
+test-results/
+playwright-report/

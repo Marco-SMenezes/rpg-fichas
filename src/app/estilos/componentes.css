@@ -1,0 +1,718 @@
+/* ---------- Layout ---------- */
+.pagina {
+  width: 100%;
+  max-width: var(--largura);
+  margin: 0 auto;
+  padding: var(--e-16) var(--margem) calc(var(--barra-inferior) + var(--e-48) + env(safe-area-inset-bottom));
+}
+@media (min-width: 900px) {
+  :root {
+    --margem: var(--e-32);
+  }
+}
+
+.topo {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--fundo) 92%, transparent);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--linha);
+}
+.topo__dentro {
+  max-width: var(--largura);
+  margin: 0 auto;
+  min-height: 52px;
+  padding: 0 calc(var(--margem) - var(--e-8)) 0 var(--margem);
+  display: flex;
+  align-items: center;
+  gap: var(--e-8);
+}
+.topo__marca {
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-22);
+  font-weight: 700;
+  color: var(--tinta);
+  text-decoration: none;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-8);
+}
+.topo__marca svg {
+  color: var(--acento);
+}
+.topo__titulo {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-18);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Livros do topo: com nome, para ser achado; o número diz quantos livros extras estão ligados. */
+.botao-livros__conta {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+  font-size: var(--t-12);
+  font-weight: 700;
+  line-height: 1.4;
+}
+@media (max-width: 359px) {
+  .botao-livros__nome {
+    display: none;
+  }
+}
+
+/* ---------- Botões ---------- */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-8);
+  min-height: var(--toque);
+  padding: 0 var(--e-16);
+  border-radius: var(--raio);
+  border: 1px solid var(--linha-forte);
+  background: var(--superficie);
+  color: var(--tinta);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--mov-curto) var(--mov-curva),
+    border-color var(--mov-curto) var(--mov-curva);
+}
+.botao:hover {
+  background: var(--superficie-2);
+}
+.botao:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.botao--primario {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--sobre-acento);
+}
+.botao--primario:hover {
+  background: var(--acento-forte);
+  border-color: var(--acento-forte);
+}
+.botao--perigo {
+  color: var(--sangue);
+  border-color: color-mix(in srgb, var(--sangue) 45%, var(--linha-forte));
+}
+.botao--fantasma {
+  background: transparent;
+  border-color: transparent;
+}
+.botao--fantasma:hover {
+  background: var(--superficie-2);
+}
+.botao--icone {
+  width: var(--toque);
+  padding: 0;
+}
+.botao--bloco {
+  width: 100%;
+}
+.botao svg {
+  flex: none;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8);
+}
+
+/* ---------- Campos ---------- */
+.campo {
+  display: grid;
+  gap: 6px;
+}
+.campo__ajuda {
+  font-size: var(--t-14);
+  color: var(--tinta-suave);
+}
+
+/* Seletor segmentado */
+.segmentos {
+  display: inline-flex;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  overflow: hidden;
+  max-width: 100%;
+}
+.segmentos button {
+  /* Quando o grupo ocupa a linha (dentro de um campo), as opções dividem o espaço. */
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 var(--e-12);
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--linha-forte);
+  color: var(--tinta-2);
+  font-weight: 600;
+  font-size: var(--t-14);
+}
+.segmentos button:last-child {
+  border-right: 0;
+}
+.segmentos button[aria-pressed='true'] {
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+
+/* Opção marcável (radio/checkbox com área grande) */
+.opcao {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-12);
+  padding: var(--e-12) var(--e-16);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  cursor: pointer;
+  min-height: var(--toque);
+}
+.opcao:has(input:checked) {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+}
+.opcao:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.opcao input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 2px 0 0;
+  accent-color: var(--acento);
+  flex: none;
+}
+.opcao__texto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.opcao__titulo {
+  font-weight: 700;
+}
+.opcao__detalhe {
+  font-size: var(--t-14);
+  color: var(--tinta-2);
+}
+.lista-opcoes {
+  display: grid;
+  gap: var(--e-8);
+}
+
+/* Contador (− valor +) */
+.contador {
+  display: inline-flex;
+  align-items: center;
+  /* Só o tamanho de − número +, sem esticar dentro de um campo. */
+  justify-self: start;
+  align-self: start;
+  width: max-content;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  overflow: hidden;
+}
+.contador button {
+  width: var(--toque);
+  height: var(--toque);
+  border: 0;
+  background: var(--superficie-2);
+  font-size: var(--t-22);
+  line-height: 1;
+}
+.contador button:disabled {
+  opacity: 0.35;
+}
+.contador output {
+  min-width: 3ch;
+  text-align: center;
+  font-weight: 700;
+  font-size: var(--t-18);
+}
+
+/* Bloco com título */
+.bloco {
+  border-top: 1px solid var(--linha);
+  padding-top: var(--e-16);
+  display: grid;
+  gap: var(--e-12);
+}
+.bloco__cabeca {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e-8);
+}
+
+/* Etiqueta pequena */
+.etiqueta {
+  display: inline-block;
+  font-size: var(--t-12);
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--linha-forte);
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+.etiqueta--acento {
+  border-color: var(--acento);
+  color: var(--acento-forte);
+}
+.etiqueta--aliado {
+  margin-right: var(--e-4);
+  border-color: var(--verde);
+  color: var(--verde);
+}
+.etiqueta--inimigo {
+  margin-right: var(--e-4);
+  border-color: var(--sangue);
+  background: var(--sangue-fundo);
+  color: var(--sangue);
+}
+
+/* Aviso */
+.aviso {
+  border-left: 3px solid var(--sangue);
+  background: var(--sangue-fundo);
+  padding: var(--e-8) var(--e-12);
+  font-size: var(--t-14);
+  border-radius: 0 var(--raio) var(--raio) 0;
+}
+.nota {
+  border-left: 3px solid var(--acento);
+  background: var(--acento-fundo);
+  padding: var(--e-8) var(--e-12);
+  font-size: var(--t-14);
+  border-radius: 0 var(--raio) var(--raio) 0;
+}
+
+/* ---------- Diálogo ---------- */
+.dialogo {
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+  color: var(--tinta);
+  padding: 0;
+  width: min(520px, calc(100vw - 2 * var(--e-16)));
+  max-height: calc(100dvh - 2 * var(--e-32));
+}
+/* Título e rodapé ficam presos; só o corpo rola (funciona com o dedo no celular). */
+.dialogo[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* Mais larga no computador; no celular segue a folha de baixo, igual às outras */
+@media (min-width: 900px) {
+  .dialogo--larga {
+    width: min(880px, calc(100vw - 2 * var(--e-32)));
+  }
+  /* A ficha do monstro acompanha a largura da janela em vez de parar nos 72 caracteres */
+  .dialogo--larga .bloco-monstro {
+    max-inline-size: none;
+  }
+}
+.dialogo__cabeca,
+.dialogo__rodape {
+  flex: none;
+}
+.dialogo::backdrop {
+  background: rgb(10 12 16 / 0.55);
+}
+.dialogo__cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+  padding: var(--e-12) var(--e-8) var(--e-12) var(--e-16);
+  border-bottom: 1px solid var(--linha);
+}
+.dialogo__corpo {
+  padding: var(--e-16);
+  display: grid;
+  align-content: start;
+  gap: var(--e-16);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+.dialogo__rodape {
+  padding: var(--e-12) var(--e-16) var(--e-16);
+  display: flex;
+  gap: var(--e-8);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+@media (max-width: 599px) {
+  .dialogo {
+    margin: auto 0 0;
+    width: 100vw;
+    max-width: 100vw;
+    border-radius: var(--raio-g) var(--raio-g) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.grade-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e-12);
+}
+@media (min-width: 720px) {
+  .grade-campos {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.grade-textos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--e-12);
+}
+
+/* Seletor de tema */
+.amostras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: var(--e-8);
+}
+.amostra {
+  display: grid;
+  place-items: center;
+  height: var(--toque);
+  cursor: pointer;
+  position: relative;
+}
+.amostra__cor {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  transition: transform var(--mov-curto) var(--mov-curva);
+}
+.amostra:hover .amostra__cor {
+  transform: scale(1.08);
+}
+.amostra input:checked + .amostra__cor,
+.amostra__cor--livre.ativa {
+  box-shadow:
+    0 0 0 2px var(--superficie),
+    0 0 0 4px var(--tinta);
+}
+.amostra input:focus-visible + .amostra__cor {
+  outline: 2px solid var(--foco);
+  outline-offset: 4px;
+}
+.amostra__cor--livre {
+  background: conic-gradient(#d64a32, #d99a1e, #4f9a4a, #1a9fa0, #4a6fe0, #9452cc, #d9487f, #d64a32);
+  color: #fff;
+}
+.amostra__cor--livre.ativa svg {
+  display: none;
+}
+.amostra--livre input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+}
+.previa-tema {
+  display: flex;
+  align-items: center;
+  gap: var(--e-12);
+  padding: var(--e-12);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+}
+.previa-tema__link {
+  color: var(--acento-forte);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.campo--curto select {
+  max-width: 220px;
+}
+.lista-niveis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--e-8) var(--e-16);
+}
+.lista-niveis li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+}
+
+/* ---------- Conta (nuvem) ---------- */
+.conta {
+  display: grid;
+  gap: var(--e-12);
+  justify-items: start;
+}
+.conta > p {
+  margin: 0;
+}
+.conta .campo {
+  justify-self: stretch;
+}
+.conta__codigo {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.25em;
+  font-size: 1.25rem;
+}
+.conta__divisor {
+  justify-self: stretch;
+  border: 0;
+  border-top: 1px solid var(--linha);
+  margin: var(--e-4) 0;
+}
+.botao--icone {
+  position: relative;
+}
+.conta__ponto {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--superficie);
+}
+.conta__ponto--ok {
+  background: var(--acento);
+}
+.conta__ponto--ocupado {
+  background: var(--tinta-suave);
+}
+.conta__ponto--atencao {
+  background: var(--sangue);
+}
+
+/* Talento escolhido e suas opções */
+.talento {
+  display: grid;
+  gap: var(--e-12);
+}
+.talento__escolhido {
+  display: grid;
+  gap: var(--e-4);
+}
+.talento__escolhido p {
+  margin: 0;
+}
+/* Botão que abre o painel com as opções de uma lista longa, e a escolha feita acima dele */
+.escolha-painel {
+  display: grid;
+  gap: var(--e-8);
+}
+.escolha-painel__escolhida {
+  display: grid;
+  gap: 2px;
+}
+/* No painel a lista cresce à vontade; quem rola é o corpo do painel. */
+.escolha-painel__lista {
+  grid-auto-rows: max-content;
+}
+
+/* ---------- Foto do personagem ---------- */
+.retrato {
+  flex: none;
+  border-radius: var(--raio-g);
+  object-fit: cover;
+  background: var(--superficie-2);
+  border: 1px solid var(--linha);
+}
+.retrato--vazio {
+  display: grid;
+  place-items: center;
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-28);
+  font-weight: 700;
+  color: var(--tinta-suave);
+}
+.campo-retrato__linha {
+  display: flex;
+  gap: var(--e-16);
+  align-items: center;
+}
+.campo-retrato__acoes {
+  display: grid;
+  gap: var(--e-8);
+}
+
+/* ---------- Abas do topo ---------- */
+.abas {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--e-4);
+  margin-left: var(--e-24);
+  align-self: stretch;
+}
+.abas__aba {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-8);
+  padding: 0 var(--e-12);
+  color: var(--tinta-suave);
+  font-weight: 700;
+  font-size: var(--t-16);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.abas__aba:hover {
+  color: var(--tinta);
+}
+.abas__aba[aria-current='page'] {
+  color: var(--acento-forte);
+  border-bottom-color: var(--acento);
+}
+/* No celular as abas descem para uma linha própria, dividida em três. */
+@media (max-width: 599px) {
+  .topo__dentro:has(.abas) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .topo__dentro:has(.abas) .topo__marca {
+    flex: 1;
+  }
+  .abas {
+    order: 3;
+    flex-basis: 100%;
+    margin: 0;
+    min-height: var(--toque);
+  }
+  /* No celular o ícone fica em cima do nome, como numa barra de abas, para caberem as quatro. */
+  .abas__aba {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: var(--e-4) var(--e-4) 6px;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Segmentos que ocupam a linha toda, em partes iguais (ex.: tipo de resultado dos dados). */
+.segmentos--cheio {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  width: 100%;
+}
+.segmentos--cheio button {
+  padding: 0 var(--e-8);
+}
+/* Na tela estreita: duas linhas de três. */
+@media (max-width: 479px) {
+  .segmentos--cheio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .segmentos--cheio button:nth-child(3n) {
+    border-right: 0;
+  }
+  .segmentos--cheio button:nth-child(n + 4) {
+    border-top: 1px solid var(--linha-forte);
+  }
+}
+
+/* Com uma janela aberta, a página de trás não rola (no celular ela "roubava" o arrastar do dedo). */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.conta--form {
+  justify-self: stretch;
+}
+.conta__senha {
+  display: flex;
+  gap: var(--e-4);
+  align-items: center;
+}
+.conta__senha input {
+  flex: 1;
+  min-width: 0;
+}
+.conta > .segmentos {
+  justify-self: stretch;
+}
+
+/* Agrupa controles só para travá-los (ficha livre vista pelo mestre). */
+.sem-moldura {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+/* Recorte de imagem */
+.recorte {
+  display: grid;
+  gap: var(--e-12);
+  justify-items: center;
+}
+.recorte .segmentos {
+  justify-self: stretch;
+}
+.recorte__moldura {
+  display: block;
+  block-size: auto;
+  border-radius: var(--raio);
+  border: 2px solid var(--linha-forte);
+  background: var(--superficie-3);
+  cursor: grab;
+  touch-action: none;
+  outline-offset: 3px;
+}
+.recorte__moldura:active {
+  cursor: grabbing;
+}
+.recorte__zoom {
+  justify-self: stretch;
+}
+.recorte__zoom input {
+  inline-size: 100%;
+  accent-color: var(--acento);
+}
+
+/* Lista curta com nome e explicação (ferramentas do antecedente) */
+.lista-simples {
+  display: grid;
+  gap: var(--e-4);
+  margin: 0;
+  padding-left: var(--e-16);
+}
+.definicoes__item {
+  display: block;
+}
+
