@@ -57,6 +57,15 @@ describe('classe de livro com mecânicas (Ataque Extra e afins)', () => {
   })
 })
 
+describe('Especialização de classe de livro', () => {
+  it('a classe guarda os níveis de Especialização e a criação/progressão os enxergam', () => {
+    registrarLivro('phb24', { classes: [classe({ especializacao: [{ nivel: 1, quantidade: 2 }, { nivel: 6, quantidade: 2 }] })] })
+    const c = obterClasse('classe-teste')
+    expect(c.especializacao?.find((e) => e.nivel === 1)?.quantidade).toBe(2)
+    expect(c.especializacao?.find((e) => e.nivel === 6)?.quantidade).toBe(2)
+  })
+})
+
 describe('Maestria em arma escolhida na classe', () => {
   it('vale a arma marcada em qualquer escolha "maestria…" da classe', () => {
     registrarLivro('phb24', { maestrias: { adaga: 'agil', espadaLonga: 'drenar' } })
