@@ -14,6 +14,7 @@ import {
   periciasFixas,
   periciasRepetidas,
   armasDoCoringa,
+  moedasDoEquipamentoDaClasse,
   rolar4d6,
   rolarDado,
   todasAsPericias,
@@ -969,7 +970,7 @@ export function PassoEquipamento({ r, mudar }: PropsPasso) {
           ]
             .filter(Boolean)
             .join(', ')}{' '}
-          e {antecedente.moedasPo} po
+          e {antecedente.moedasPo + moedasDoEquipamentoDaClasse(classe.id, r.equipamento)} po
         </p>
         <p className="suave">Equipamento inicial: LdJ p. {classe.pagina} em diante. Pacotes: LdJ p. 153.</p>
       </section>
