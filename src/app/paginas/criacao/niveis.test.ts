@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { descarregarLivro, registrarLivro } from '../../../regras/dnd5e/registroDeLivros'
 import type { Antecedente, Atributo, Raca } from '../../../regras/dnd5e/tipos'
-import { aumentosDaCriacao, atributosAntesDoNivel } from './niveis'
+import { aumentosAEscolher, aumentosDaCriacao, atributosAntesDoNivel } from './niveis'
 import { rascunhoInicial } from './rascunho'
 
 // Dados inventados: só testam o motor, nada do livro.
@@ -76,5 +76,11 @@ describe('totais de atributo na criação', () => {
     const a = aumentosDaCriacao(montar('2014', 'humano'))
     expect(a.des).toBe(1)
     expect(a.con).toBe(1)
+  })
+
+  it('só pede atributos à escolha quando a espécie os oferece na edição da ficha', () => {
+    expect(aumentosAEscolher(montar('2014', 'humano-variante'))).toBe(2)
+    expect(aumentosAEscolher(montar('2024', 'humano-variante'))).toBe(0)
+    expect(aumentosAEscolher(montar('2024', 'especie-soma'))).toBe(0)
   })
 })
