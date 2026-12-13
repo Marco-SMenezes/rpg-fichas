@@ -68,7 +68,7 @@ export class ModeloDiferente extends Error {
 }
 
 /**
- * Os quatro campos de personalidade do modelo ficam um pouco fora das molduras desenhadas (o de Fraquezas
+ * Os campos de personalidade e o de características do modelo ficam um pouco fora das molduras desenhadas (o de Fraquezas
  * vem com o retângulo invertido e some). Repõe cada um dentro da sua moldura.
  */
 const CAIXAS_DA_PERSONALIDADE: Record<string, [number, number, number, number]> = {
@@ -76,6 +76,7 @@ const CAIXAS_DA_PERSONALIDADE: Record<string, [number, number, number, number]> 
   Ideais: [419, 542, 154, 42],
   Vínculos: [419, 486, 154, 42],
   Fraquezas: [419, 433, 154, 40],
+  'Características e Traços': [414, 46, 162, 358],
 }
 
 function ajustarCaixas(form: PDFForm) {
