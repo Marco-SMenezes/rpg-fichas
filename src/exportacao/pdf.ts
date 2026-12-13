@@ -58,7 +58,10 @@ export async function preencherModelo(modelo: Uint8Array, p: Personagem): Promis
   const { texto, marcadas } = camposDoPdf(p)
   for (const [nome, valor] of Object.entries(texto)) {
     try {
-      form.getTextField(nome).setText(valor)
+      const campo = form.getTextField(nome)
+      // Campo de várias linhas vem com letra automática enorme: fixa um tamanho que cabe muito texto.
+      if (campo.isMultiline()) campo.setFontSize(valor.length > 500 || valor.split('\n').length > 16 ? 6 : valor.length > 250 ? 7 : 8)
+      campo.setText(valor)
     } catch {
       /* o modelo não tem esse campo */
     }
