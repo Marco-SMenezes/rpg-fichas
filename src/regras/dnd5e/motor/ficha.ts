@@ -15,9 +15,11 @@ import { dadosAtaqueFurtivo } from '../dados/ladino'
 import { dadosSopro } from '../dados/racas'
 import { espacosDeMagia } from '../dados/magia'
 import { MAGIA_POR_ID } from '../dados/magias'
+import { TALENTO_POR_ID } from '../dados/talentos'
 import { CONDICAO_POR_ID, EXAUSTAO } from '../dados/condicoes'
 import { aumentosDoTalento, descricaoDoTalento, efeitosDosTalentos, talentosDe } from './talentos'
 import type {
+  Incremento,
   Arma,
   Armadura,
   Atributo,
@@ -253,15 +255,18 @@ export const aumentoDoAntecedente = (p: Personagem): Partial<ValoresAtributos> =
 export function calcularAtributos(p: Personagem): Record<Atributo, ValorAtributo> {
   const racial = somarAumentos(mecanicasRaciais(p).aumentos, aumentoDoAntecedente(p))
   const aumentoDeClasse = obterClasse(p.classeId).aumentosDeClasse?.(p.nivel) ?? null
-  const incrementos = somarAumentos(
-    ...p.incrementos.filter((i) => i.nivel <= p.nivel).map((i) => (i.talento ? aumentosDoTalento(i.talento) : i.aumentos)),
-  )
+  // Dádivas Épicas (2024) levam o atributo até 30; os demais incrementos param em 20.
+  const ehEpico = (i: Incremento) => !!i.talento && TALENTO_POR_ID[i.talento.id]?.categoria === 'epica'
+  const feitos = p.incrementos.filter((i) => i.nivel <= p.nivel)
+  const incrementos = somarAumentos(...feitos.filter((i) => !ehEpico(i)).map((i) => (i.talento ? aumentosDoTalento(i.talento) : i.aumentos)))
+  const epicos = somarAumentos(...feitos.filter(ehEpico).map((i) => aumentosDoTalento(i.talento)))
   const resultado = {} as Record<Atributo, ValorAtributo>
   for (const { id } of ATRIBUTOS) {
     const semIncremento = p.atributosBase[id] + racial[id]
     let valor = Math.max(semIncremento, Math.min(20, semIncremento + incrementos[id]))
     const deClasse = aumentoDeClasse?.aumentos[id]
     if (deClasse) valor = Math.max(valor, Math.min(aumentoDeClasse!.maximo, valor + deClasse))
+    if (epicos[id]) valor = Math.max(valor, Math.min(30, valor + epicos[id]))
     resultado[id] = {
       valor,
       modificador: modificador(valor),
