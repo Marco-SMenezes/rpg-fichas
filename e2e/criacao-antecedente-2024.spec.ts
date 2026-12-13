@@ -18,6 +18,30 @@ const LIVRO = {
         moedasPo: 50,
         caracteristica: { id: 'origem-a', nome: 'Característica de Teste', resumo: 'Nada.', pagina: null },
       },
+      {
+        id: 'origem-talento',
+        nome: 'Origem com Talento',
+        pagina: null,
+        atributos: ['for', 'con', 'sab'],
+        talento: 'talento-de-teste',
+        pericias: ['atletismo', 'intuicao'],
+        ferramentas: [],
+        idiomasExtras: 0,
+        equipamento: [],
+        moedasPo: 50,
+        caracteristica: { id: 'origem-b', nome: 'Outra Característica', resumo: 'Nada.', pagina: null },
+      },
+    ],
+    talentos: [
+      {
+        id: 'talento-de-teste',
+        nome: 'Talento de Teste',
+        pagina: null,
+        resumo: 'Dá uma perícia à escolha.',
+        categoria: 'origem',
+        escolhas: [{ id: 'pericia1', rotulo: 'Perícia do talento', tipo: 'pericia' }],
+        mecanicas: [{ pericias: ['escolha:pericia1'] }],
+      },
     ],
   },
 }
@@ -58,5 +82,18 @@ test.describe('criação: antecedente de 2024', () => {
     await ateOAntecedente(page)
     await page.getByRole('radio', { name: /^Acólito/ }).check()
     await expect(page.getByText('Aumento de atributo do antecedente')).toHaveCount(0)
+  })
+
+  test('antecedente com talento de Origem pede as escolhas do talento', async ({ page }) => {
+    await ateOAntecedente(page)
+    await page.getByRole('radio', { name: /^Origem com Talento/ }).check()
+    await expect(page.getByText('Talento de Teste').first()).toBeVisible()
+    await page.getByLabel('+2 em', { exact: true }).selectOption('con')
+    await page.getByLabel('+1 em', { exact: true }).selectOption('for')
+    await proximo(page)
+    await expect(page.getByRole('alert').filter({ hasText: 'Talento de Teste: escolha perícia do talento' })).toBeVisible()
+    await page.getByLabel('Perícia do talento').selectOption('religiao')
+    await proximo(page)
+    await expect(page.getByRole('alert').filter({ hasText: 'Talento de Teste' })).toHaveCount(0)
   })
 })

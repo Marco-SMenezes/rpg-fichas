@@ -584,7 +584,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       nome: talento.nome,
       pagina: talento.pagina,
       resumo: descricaoDoTalento(talento, escolhas),
-      origem: origem === 'raça' ? 'Talento (raça)' : `Talento ${origem}º`,
+      origem: origem === 'raça' ? 'Talento (raça)' : origem === 'antecedente' ? 'Talento (antecedente)' : `Talento ${origem}º`,
     })),
   ]
 

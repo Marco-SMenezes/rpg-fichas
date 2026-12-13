@@ -134,6 +134,8 @@ export interface TracosMecanicos {
   pericias: PericiaId[]
   /** Perícias livres à escolha (meio-elfo). */
   periciasEscolha?: number
+  /** Restringe a lista da escolha acima (Sentidos Aguçados do elfo de 2024). Ausente = qualquer perícia. */
+  periciasEscolhaOpcoes?: PericiaId[]
   armas: string[]
   armaduras?: CategoriaArmadura[]
   ferramentas?: string[]
@@ -160,8 +162,10 @@ export interface Raca extends TracosMecanicos {
   idiomas: string[]
   /** Escolha que muda mecânicas (ancestral dracônico). */
   ancestrais?: AncestralDraconico[]
-  /** Ganha um talento no 1º nível (humano variante). */
+  /** Ganha um talento no 1º nível (humano variante; Versátil, em 2024). */
   talento?: boolean
+  /** Nome da escolha das subespécies, quando não é "Sub-raça" (Linhagem Élfica, Legado Ínfero…). */
+  rotuloDaSubraca?: string
   subracas: Subraca[]
 }
 
@@ -172,6 +176,8 @@ export interface Subraca extends TracosMecanicos {
   nome: string
   pagina: Pagina
   deslocamento?: number
+  /** Uma linha para a lista de escolha (linhagens e legados de 2024). */
+  resumo?: string
 }
 
 export interface AncestralDraconico {
@@ -590,6 +596,8 @@ export interface Personagem {
   escolhasRaciais: EscolhasRaciais
   /** Aumentos do antecedente de 2024 (+2/+1 ou +1/+1/+1 entre os atributos dele). Só vale se a soma e a lista conferem. */
   aumentosDoAntecedente?: Partial<ValoresAtributos>
+  /** Escolhas do talento de Origem do antecedente de 2024 (o talento em si vem do antecedente). */
+  talentoDoAntecedente?: Record<string, string>
   /** Armas escolhidas para a Maestria em Arma (2024), por id da arma. */
   maestriasEscolhidas?: string[]
   /**

@@ -17,13 +17,24 @@ interface Props {
   ativos?: LivroId[]
   /** Regras de 2024: mostra só os talentos desta categoria (o já escolhido continua à vista). */
   categoria?: CategoriaDeTalento
+  /** O talento já vem definido (antecedente de 2024): só as escolhas dele aparecem. */
+  fixo?: boolean
 }
 
 /**
  * Escolha de um talento e das opções dele. A lista mostra o que cada talento faz antes da escolha,
  * para quem está começando não escolher no escuro.
  */
-export function SeletorTalento({ valor, aoMudar, bloqueio = () => null, rotulo = 'Talento', idiomasConhecidos = [], ativos, categoria }: Props) {
+export function SeletorTalento({
+  valor,
+  aoMudar,
+  bloqueio = () => null,
+  rotulo = 'Talento',
+  idiomasConhecidos = [],
+  ativos,
+  categoria,
+  fixo,
+}: Props) {
   const doAparelho = useLivrosAtivos()
   const livros = ativos ?? doAparelho
   const t = valor?.id ? TALENTO_POR_ID[valor.id] : undefined
@@ -69,16 +80,18 @@ export function SeletorTalento({ valor, aoMudar, bloqueio = () => null, rotulo =
           </p>
         </div>
       )}
-      <EscolhaEmPainel
-        titulo="Escolher talento"
-        opcoes={opcoes}
-        valor={valor?.id}
-        aoEscolher={(id) => aoMudar({ id, escolhas: {} })}
-        textoEscolher="Escolher talento"
-        textoTrocar="Trocar talento"
-        rotuloBusca="Procurar talento"
-        mostrarEscolhida={false}
-      />
+      {!fixo && (
+        <EscolhaEmPainel
+          titulo="Escolher talento"
+          opcoes={opcoes}
+          valor={valor?.id}
+          aoEscolher={(id) => aoMudar({ id, escolhas: {} })}
+          textoEscolher="Escolher talento"
+          textoTrocar="Trocar talento"
+          rotuloBusca="Procurar talento"
+          mostrarEscolhida={false}
+        />
+      )}
 
       {t &&
         (t.escolhas ?? []).map((e) => {

@@ -106,6 +106,10 @@ function pendencia(r: Rascunho, passo: IdPasso): string | null {
         const valem = aumentosValidosDoAntecedente(antecedente, r.aumentosDoAntecedente)
         if (Object.keys(valem).length === 0) return 'Escolha os aumentos de atributo do antecedente.'
       }
+      if (antecedente.talento) {
+        const erro = problemaNasEscolhasDoTalento({ id: antecedente.talento, escolhas: r.talentoDoAntecedente ?? {} })
+        if (erro) return erro
+      }
       const precisa = (antecedente.escolhaFerramenta ? 1 : 0) + ferramentasRepetidas(r.classeId, r.antecedenteId).length
       const feitas = r.ferramentasEscolhidas.slice(0, precisa).filter((f) => f?.trim()).length
       if (feitas < precisa) return 'Escolha as ferramentas que faltam.'

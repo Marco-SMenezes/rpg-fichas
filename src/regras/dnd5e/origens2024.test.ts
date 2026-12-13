@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ANTECEDENTES, RACAS, obterAntecedente } from './dados'
 import { criarPersonagem, type EscolhasDeCriacao } from './motor/criacao'
 import { aumentoDoAntecedente, aumentosValidosDoAntecedente, calcularFicha } from './motor/ficha'
-import { descarregarLivro, registrarLivro } from './registroDeLivros'
+import { descarregarLivro, registrarLivro, type TalentoDeLivro } from './registroDeLivros'
+import { TALENTO_POR_ID } from './dados/talentos'
+import { talentosDe } from './motor/talentos'
+import { problemaNasEscolhasDoTalento } from './motor/progressao'
 import type { Antecedente, Raca } from './tipos'
 
 // Dados inventados: só testam o motor, nada do livro.
@@ -132,5 +135,52 @@ describe('criação com antecedente de 2024', () => {
     expect(aumentosValidosDoAntecedente(origem, { for: 2, con: 1 })).toEqual({ for: 2, con: 1 })
     expect(aumentosValidosDoAntecedente(origem, { for: 2 })).toEqual({})
     expect(aumentosValidosDoAntecedente(undefined, { for: 2, con: 1 })).toEqual({})
+  })
+})
+
+describe('talento de Origem do antecedente', () => {
+  const talentoDeOrigem = {
+    id: 'origem-iniciado',
+    nome: 'Iniciado Inventado',
+    pagina: 1,
+    resumo: 'Um truque e proficiência numa perícia.',
+    categoria: 'origem',
+    conjuracao: ['int', 'sab', 'car'],
+    escolhas: [{ id: 'truque1', rotulo: 'Truque', tipo: 'magia', magia: { nivel: 0 } }],
+    mecanicas: [{ pericias: ['escolha:pericia1'] }],
+    magias: [{ id: 'escolha:truque1', uso: 'truque', atributo: 'conjuracao' }],
+  } as unknown as TalentoDeLivro
+  const preparar = () =>
+    registrarLivro('phb24', {
+      especies: [especie],
+      antecedentes: [{ ...origem, talento: 'origem-iniciado' }],
+      talentos: [{ ...talentoDeOrigem, escolhas: [...talentoDeOrigem.escolhas!, { id: 'pericia1', rotulo: 'Perícia', tipo: 'pericia' }] }],
+    })
+
+  it('entra na ficha, com as escolhas, como talento do antecedente', () => {
+    preparar()
+    const p = criarPersonagem(
+      { ...base, talentoDoAntecedente: { conjuracao: 'sab', truque1: 'luz', pericia1: 'religiao' } },
+      new Date('2026-01-01T00:00:00Z'),
+    )
+    expect(p.talentoDoAntecedente).toMatchObject({ conjuracao: 'sab', truque1: 'luz' })
+    expect(talentosDe(p).map((t) => [t.talento.id, t.origem])).toEqual([['origem-iniciado', 'antecedente']])
+    const f = calcularFicha(p)
+    expect(f.habilidades.some((h) => h.origem === 'Talento (antecedente)' && h.nome === 'Iniciado Inventado')).toBe(true)
+    expect(f.pericias.find((x) => x.id === 'religiao')?.grau).toBe(1)
+  })
+
+  it('o atributo de conjuração é uma escolha e a falta dela é apontada', () => {
+    preparar()
+    const t = TALENTO_POR_ID['origem-iniciado']!
+    expect(t.escolhas?.map((e) => e.id)).toContain('conjuracao')
+    expect(problemaNasEscolhasDoTalento({ id: 'origem-iniciado', escolhas: {} })).toMatch(/atributo de conjuração/i)
+    expect(problemaNasEscolhasDoTalento({ id: 'origem-iniciado', escolhas: { conjuracao: 'sab', truque1: 'luz', pericia1: 'religiao' } })).toBeNull()
+  })
+
+  it('sem talento no antecedente, nada é guardado', () => {
+    registrarLivro('phb24', { especies: [especie], antecedentes: [{ ...origem, talento: undefined }] })
+    const p = criarPersonagem({ ...base, talentoDoAntecedente: { x: 'y' } })
+    expect(p.talentoDoAntecedente).toBeUndefined()
   })
 })

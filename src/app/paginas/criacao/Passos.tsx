@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ATRIBUTOS, DESCRICAO_PERICIA, NOME_ATRIBUTO, NOME_PERICIA, PONTOS_DISPONIVEIS } from '../../../regras/dnd5e/dados/atributos'
 import { descricaoDaFerramenta } from '../../../regras/dnd5e/dados/ferramentas'
+import { TALENTO_POR_ID } from '../../../regras/dnd5e/dados/talentos'
 import { ANTECEDENTES, CLASSES, RACAS, obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { buscarItem, PACOTES } from '../../../regras/dnd5e/dados/equipamento'
 import { IDIOMAS } from '../../../regras/dnd5e/dados/racas'
@@ -16,9 +17,10 @@ import {
   rolar4d6,
   rolarDado,
   todasAsPericias,
+  ESCOLHAS_RACIAIS_VAZIAS,
 } from '../../../regras/dnd5e/motor/criacao'
 import { edicaoDoItem, type Edicao } from '../../../regras/dnd5e/edicoes'
-import { filtrarPorLivros, siglaDaPagina } from '../../../regras/dnd5e/livros'
+import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../../regras/dnd5e/livros'
 import { useLivrosAtivos } from '../../livros'
 import { somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
@@ -44,6 +46,12 @@ export interface PropsPasso {
 }
 
 const pag = (n: number | null) => (n ? `LdJ p. ${n}` : 'LdJ p. ?')
+
+/** Itens da edição da ficha primeiro; os de livros antigos continuam na lista, logo depois. */
+const ordenarPorEdicao = <T extends { fonte?: LivroId }>(lista: T[], edicao: Edicao | undefined): T[] => {
+  const alvo = edicao ?? '2014'
+  return [...lista].sort((a, b) => Number(edicaoDoItem(b) === alvo) - Number(edicaoDoItem(a) === alvo))
+}
 
 function ListaHabilidades({ itens }: { itens: Habilidade[] }) {
   return (
@@ -91,9 +99,19 @@ export function PassoNome({ r, mudar }: PropsPasso) {
   // A escolha só aparece quando o livro de 2024 está ligado e já baixou.
   const tem2024 = ativos.includes('phb24') && CLASSES.some((c) => edicaoDoItem(c) === '2024')
   const edicao = r.edicao ?? '2014'
-  const mudarEdicao = (nova: Edicao) =>
+  const mudarEdicao = (nova: Edicao) => {
+    // Espécie e antecedente de livros antigos continuam valendo; ao ir para 2024 só sugerimos os do livro novo.
+    const raca2024 = nova === '2024' && edicaoDoItem(obterRaca(r.racaId)) !== '2024' ? RACAS.find((x) => edicaoDoItem(x) === '2024') : undefined
+    const origem2024 =
+      nova === '2024' && edicaoDoItem(obterAntecedente(r.antecedenteId)) !== '2024' ? ANTECEDENTES.find((x) => edicaoDoItem(x) === '2024') : undefined
     mudar({
       edicao: nova,
+      ...(raca2024
+        ? { racaId: raca2024.id, subracaId: raca2024.subracas[0]?.id ?? null, escolhasRaciais: { ...ESCOLHAS_RACIAIS_VAZIAS }, idiomasEscolhidos: [] }
+        : {}),
+      ...(origem2024
+        ? { antecedenteId: origem2024.id, aumentosDoAntecedente: undefined, talentoDoAntecedente: undefined, ferramentasEscolhidas: [] }
+        : {}),
       classeId: CLASSES.find((c) => edicaoDoItem(c) === nova)?.id ?? r.classeId,
       periciasEscolhidas: [],
       especializacoes: [],
@@ -104,6 +122,7 @@ export function PassoNome({ r, mudar }: PropsPasso) {
       escolhasDeClasse: {},
       armasEscolhidas: {},
     })
+  }
   return (
     <div className="formulario">
       {tem2024 && (
@@ -117,7 +136,8 @@ export function PassoNome({ r, mudar }: PropsPasso) {
             ))}
           </div>
           <span className="campo__ajuda">
-            A edição define a lista de classes. Espécie e antecedente de livros antigos continuam valendo, como o Livro do Jogador de 2024 explica.
+            A edição define a lista de classes e sugere espécie e antecedente de 2024. Os de livros antigos continuam valendo, como o Livro do Jogador
+            de 2024 explica.
           </span>
         </fieldset>
       )}
@@ -163,6 +183,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
   const qtdPericias = fontes.reduce((n, x) => n + (x.periciasEscolha ?? 0), 0)
   const escolhaFerramenta = fontes.find((x) => x.escolhaFerramenta)?.escolhaFerramenta
   const periciasDaRaca = fontes.flatMap((x) => x.pericias)
+  const opcoesDePericia = fontes.find((x) => x.periciasEscolhaOpcoes)?.periciasEscolhaOpcoes
   const alternar = <T,>(lista: T[], item: T, limite: number) =>
     lista.includes(item) ? lista.filter((x) => x !== item) : lista.length < limite ? [...lista, item] : lista
 
@@ -171,7 +192,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
       <fieldset className="grupo">
         <legend className="rotulo">Raça</legend>
         <div className="lista-opcoes lista-opcoes--duas">
-          {RACAS.map((x) => (
+          {ordenarPorEdicao(RACAS, r.edicao).map((x) => (
             <Opcao
               key={x.id}
               nome="raca"
@@ -185,14 +206,14 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
                 })
               }
               titulo={x.nome}
-              detalhe={`${textoAumentos(x.aumentos) || 'à escolha'} · ${String(x.deslocamento).replace('.', ',')} m · ${pag(x.pagina)}`}
+              detalhe={`${textoAumentos(x.aumentos) || (edicaoDoItem(x) === '2024' ? 'sem aumento de atributo' : 'à escolha')} · ${String(x.deslocamento).replace('.', ',')} m · ${siglaDaPagina(x)}`}
             />
           ))}
         </div>
       </fieldset>
       {raca.subracas.length > 0 && (
         <fieldset className="grupo">
-          <legend className="rotulo">Sub-raça</legend>
+          <legend className="rotulo">{raca.rotuloDaSubraca ?? 'Sub-raça'}</legend>
           <div className="lista-opcoes">
             {raca.subracas.map((s) => (
               <Opcao
@@ -201,7 +222,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
                 marcado={s.id === r.subracaId}
                 aoMudar={() => mudar({ subracaId: s.id, idiomasEscolhidos: [] })}
                 titulo={s.nome}
-                detalhe={`${textoAumentos(s.aumentos)} · ${pag(s.pagina)}`}
+                detalhe={[textoAumentos(s.aumentos), s.resumo, siglaDaPagina(s)].filter(Boolean).join(' · ')}
               />
             ))}
           </div>
@@ -255,7 +276,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
           </legend>
           <div className="lista-opcoes lista-opcoes--duas">
             {todasAsPericias()
-              .filter((p) => !periciasDaRaca.includes(p))
+              .filter((p) => !periciasDaRaca.includes(p) && (!opcoesDePericia || opcoesDePericia.includes(p)))
               .map((p) => (
                 <Opcao
                   key={p}
@@ -274,11 +295,14 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
 
       {raca.talento && (
         <fieldset className="grupo">
-          <legend className="rotulo">Talento do humano variante</legend>
+          <legend className="rotulo">{edicaoDoItem(raca) === '2024' ? 'Talento de Origem (Versátil)' : 'Talento do humano variante'}</legend>
           <p className="campo__ajuda">
-            Regra opcional (LdJ p. 31): combine com o Mestre. Pré-requisitos de atributo e classe são conferidos no passo Atributos.
+            {edicaoDoItem(raca) === '2024'
+              ? 'O traço Versátil dá um talento de Origem à escolha; Habilidoso é o recomendado pelo livro.'
+              : 'Regra opcional (LdJ p. 31): combine com o Mestre. Pré-requisitos de atributo e classe são conferidos no passo Atributos.'}
           </p>
           <SeletorTalento
+            categoria={edicaoDoItem(raca) === '2024' ? 'origem' : undefined}
             valor={esc.talento}
             aoMudar={(talento) => mudarEscolhas({ talento })}
             bloqueio={(t) => faltaRacaDoTalento(t, r.racaId, r.subracaId)}
@@ -521,7 +545,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
       <fieldset className="grupo">
         <legend className="rotulo">Antecedente</legend>
         <div className="lista-opcoes">
-          {ANTECEDENTES.map((a) => (
+          {ordenarPorEdicao(ANTECEDENTES, r.edicao).map((a) => (
             <Opcao
               key={a.id}
               nome="antecedente"
@@ -533,10 +557,11 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
                   periciasEscolhidas: [],
                   especializacoes: [],
                   aumentosDoAntecedente: undefined,
+                  talentoDoAntecedente: undefined,
                 })
               }
               titulo={a.nome}
-              detalhe={`${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${pag(a.pagina)}`}
+              detalhe={`${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${siglaDaPagina(a)}`}
             />
           ))}
         </div>
@@ -558,6 +583,18 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
         <p className="suave">Ferramentas: {[...antecedente.ferramentas, escolha?.rotulo].filter(Boolean).join(', ')}.</p>
       </section>
       {antecedente.atributos && <AumentosDoAntecedente r={r} mudar={mudar} atributos={antecedente.atributos} />}
+      {antecedente.talento && TALENTO_POR_ID[antecedente.talento] && (
+        <fieldset className="grupo">
+          <legend className="rotulo">Talento de Origem do antecedente</legend>
+          <SeletorTalento
+            fixo
+            rotulo="Talento"
+            valor={{ id: antecedente.talento, escolhas: r.talentoDoAntecedente ?? {} }}
+            aoMudar={(t) => mudar({ talentoDoAntecedente: t?.escolhas ?? {} })}
+            idiomasConhecidos={idiomasDoRascunho(r)}
+          />
+        </fieldset>
+      )}
       {escolha && (
         <fieldset className="grupo">
           <legend className="rotulo">{escolha.rotulo}</legend>
