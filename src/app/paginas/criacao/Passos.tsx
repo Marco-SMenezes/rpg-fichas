@@ -3,7 +3,7 @@ import { ATRIBUTOS, DESCRICAO_PERICIA, NOME_ATRIBUTO, NOME_PERICIA, PONTOS_DISPO
 import { descricaoDaFerramenta } from '../../../regras/dnd5e/dados/ferramentas'
 import { TALENTO_POR_ID } from '../../../regras/dnd5e/dados/talentos'
 import { ANTECEDENTES, CLASSES, RACAS, obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
-import { buscarItem, PACOTES } from '../../../regras/dnd5e/dados/equipamento'
+import { buscarItem } from '../../../regras/dnd5e/dados/equipamento'
 import { IDIOMAS } from '../../../regras/dnd5e/dados/racas'
 import { modificador } from '../../../regras/dnd5e/motor/calculos'
 import {
@@ -33,6 +33,7 @@ import { SeletorTalento } from '../../componentes/SeletorTalento'
 import { EscolhaEmPainel } from '../../componentes/EscolhaEmPainel'
 import { Contador } from '../../componentes/Contador'
 import { aumentosDaEspecieValem } from '../../../regras/dnd5e/motor/ficha'
+import { detalheDaOpcaoDeEquipamento, nomeItens } from './equipamento'
 import { atributosAntesDoNivel, aumentosDaCriacao, planoDeNiveis } from './niveis'
 import { semIdiomasConhecidos } from '../../../regras/dnd5e/motor/idiomas'
 import { faltaRacaDoTalento } from '../../../regras/dnd5e/motor/progressao'
@@ -907,15 +908,6 @@ export function PassoPericias({ r, mudar }: PropsPasso) {
 }
 
 /* ---------- 7. Equipamento ---------- */
-function nomeItens(itens: { itemId: string; quantidade: number }[]) {
-  return itens
-    .map(({ itemId, quantidade }) => {
-      const nome = PACOTES[itemId]?.nome ?? buscarItem(itemId)?.nome ?? (itemId.startsWith('qualquer:') ? 'arma à escolha' : itemId)
-      return quantidade > 1 ? `${nome} (${quantidade})` : nome
-    })
-    .join(', ')
-}
-
 export function PassoEquipamento({ r, mudar }: PropsPasso) {
   const classe = obterClasse(r.classeId)
   const antecedente = obterAntecedente(r.antecedenteId)
@@ -932,7 +924,7 @@ export function PassoEquipamento({ r, mudar }: PropsPasso) {
                 marcado={(r.equipamento[escolha.id] ?? 0) === i}
                 aoMudar={() => mudar({ equipamento: { ...r.equipamento, [escolha.id]: i } })}
                 titulo={op.rotulo}
-                detalhe={PACOTES[op.itens[0]!.itemId] ? nomeItens(PACOTES[op.itens[0]!.itemId]!.itens) : undefined}
+                detalhe={detalheDaOpcaoDeEquipamento(op)}
               />
             ))}
           </div>

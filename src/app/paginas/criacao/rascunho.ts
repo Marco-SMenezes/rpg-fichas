@@ -110,13 +110,31 @@ export function lerRascunho(): Rascunho {
     const bruto = localStorage.getItem(CHAVE)
     if (bruto) {
       const inicial = rascunhoInicial()
-      const salvo = JSON.parse(bruto) as Partial<Rascunho>
+      const lido: unknown = JSON.parse(bruto)
+      if (typeof lido !== 'object' || lido === null || Array.isArray(lido)) return rascunhoInicial()
+      const salvo = lido as Partial<Rascunho>
+      const sane = <T>(valor: unknown, padrao: T): T =>
+        typeof valor === typeof padrao && valor !== null && Array.isArray(valor) === Array.isArray(padrao) ? (valor as T) : padrao
       return {
         ...inicial,
         ...salvo,
         historia: { ...inicial.historia, ...salvo.historia },
         personalidade: { ...inicial.personalidade, ...salvo.personalidade },
         escolhasRaciais: { ...inicial.escolhasRaciais, ...salvo.escolhasRaciais },
+        // campos que as telas percorrem: um valor de tipo errado derrubaria a tela
+        equipamento: sane(salvo.equipamento, inicial.equipamento),
+        armasEscolhidas: sane(salvo.armasEscolhidas, inicial.armasEscolhidas),
+        escolhasDeClasse: sane(salvo.escolhasDeClasse, inicial.escolhasDeClasse),
+        incrementos: sane(salvo.incrementos, inicial.incrementos),
+        talentosDeNivel: sane(salvo.talentosDeNivel, inicial.talentosDeNivel),
+        periciasEscolhidas: sane(salvo.periciasEscolhidas, inicial.periciasEscolhidas),
+        especializacoes: sane(salvo.especializacoes, inicial.especializacoes),
+        ferramentasEscolhidas: sane(salvo.ferramentasEscolhidas, inicial.ferramentasEscolhidas),
+        idiomasEscolhidos: sane(salvo.idiomasEscolhidos, inicial.idiomasEscolhidos),
+        magias: sane(salvo.magias, inicial.magias),
+        pvRolagens: sane(salvo.pvRolagens, inicial.pvRolagens),
+        passo: sane(salvo.passo, inicial.passo),
+        alcancado: sane(salvo.alcancado, inicial.alcancado),
       }
     }
   } catch {
