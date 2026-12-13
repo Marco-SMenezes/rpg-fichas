@@ -30,7 +30,7 @@ import {
   PassoRaca,
   type PropsPasso,
 } from './Passos'
-import { niveisDoRascunho, pendenciaNiveis } from './niveis'
+import { aumentosAEscolher, niveisDoRascunho, pendenciaNiveis } from './niveis'
 import { previaDoPersonagem } from './previa'
 import { atributosBase, gravarRascunho, lerRascunho, rascunhoInicial, type Rascunho } from './rascunho'
 
@@ -86,7 +86,7 @@ function pendencia(r: Rascunho, passo: IdPasso): string | null {
       const fontes = [raca, ...raca.subracas.filter((x) => x.id === r.subracaId)]
       const esc = r.escolhasRaciais
       if (raca.ancestrais && !esc.ancestral) return 'Escolha o ancestral dracônico.'
-      const qtdAumentos = fontes.reduce((n, x) => n + (x.aumentosEscolha?.quantidade ?? 0), 0)
+      const qtdAumentos = aumentosAEscolher(r)
       if (esc.aumentos.length < qtdAumentos) return `Escolha ${qtdAumentos} atributos para +1.`
       const qtdPericias = fontes.reduce((n, x) => n + (x.periciasEscolha ?? 0), 0)
       if (esc.pericias.length < qtdPericias) return `Escolha ${qtdPericias} perícias.`

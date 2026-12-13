@@ -61,6 +61,13 @@ export function pendenciaNiveis(r: Rascunho): string | null {
   return null
 }
 
+/** Quantos atributos o jogador ainda escolhe para +1 pela espécie (0 numa ficha 2024 com espécie de 2014). */
+export function aumentosAEscolher(r: Rascunho): number {
+  const raca = obterRaca(r.racaId)
+  if (!aumentosDaEspecieValem(r, raca)) return 0
+  return [raca, obterSubraca(raca, r.subracaId)].reduce((n, x) => n + (x?.aumentosEscolha?.quantidade ?? 0), 0)
+}
+
 /** Aumentos da espécie, da sub-raça, das escolhas raciais, do talento da espécie e do antecedente (2024). */
 export function aumentosDaCriacao(r: Rascunho): Record<Atributo, number> {
   const raca = obterRaca(r.racaId)
