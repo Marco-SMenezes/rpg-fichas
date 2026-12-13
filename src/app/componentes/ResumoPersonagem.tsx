@@ -62,11 +62,14 @@ function Placa({ rotulo, curto, children, larga = false }: { rotulo: string; cur
 export function ResumoPersonagem({
   p,
   aoDuplicar,
+  aoConverter,
   aoExportar,
   aoExcluir,
 }: {
   p: Personagem
   aoDuplicar: () => void
+  /** Presente só em ficha de 2014 quando o livro de 2024 está carregado. */
+  aoConverter?: () => void
   aoExportar: () => void
   aoExcluir: () => void
 }) {
@@ -122,7 +125,14 @@ export function ResumoPersonagem({
         })}
       </ul>
 
-      <Acoes href={caminho.ficha(p.id)} nome={p.nome} aoDuplicar={aoDuplicar} aoExportar={aoExportar} aoExcluir={aoExcluir} />
+      <Acoes
+        href={caminho.ficha(p.id)}
+        nome={p.nome}
+        aoDuplicar={aoDuplicar}
+        aoConverter={aoConverter}
+        aoExportar={aoExportar}
+        aoExcluir={aoExcluir}
+      />
     </article>
   )
 }
@@ -132,12 +142,14 @@ function Acoes({
   href,
   nome,
   aoDuplicar,
+  aoConverter,
   aoExportar,
   aoExcluir,
 }: {
   href: string
   nome: string
   aoDuplicar: () => void
+  aoConverter?: () => void
   aoExportar: (() => void) | null
   aoExcluir: () => void
 }) {
@@ -150,6 +162,12 @@ function Acoes({
         <Icone nome="copiar" />
         Duplicar
       </button>
+      {aoConverter && (
+        <button type="button" className="botao" onClick={aoConverter}>
+          <Icone nome="copiar" />
+          Duplicar como 2024
+        </button>
+      )}
       <button
         type="button"
         className="botao"

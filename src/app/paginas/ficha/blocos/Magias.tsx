@@ -29,7 +29,8 @@ import {
   type MagiaDeTalento,
 } from '../../../../regras/dnd5e/motor/magias'
 import { gastarEspaco, iniciarConcentracao, magiasTravadas, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
-import type { Magia, Personagem } from '../../../../regras/dnd5e/tipos'
+import { mecanicasRaciais } from '../../../../regras/dnd5e/motor/ficha'
+import type { Atributo, Magia, Personagem } from '../../../../regras/dnd5e/tipos'
 import { sinal } from '../../../../rolagem/rolagem'
 import { Confirmar } from '../../../componentes/Confirmar'
 import { Dialogo } from '../../../componentes/Dialogo'
@@ -92,6 +93,16 @@ function MagiasDeTalento({ p, f, atualizar }: PropsBloco) {
   const lista = magiasDeTalentos(p)
   if (lista.length === 0) return null
   const grupos = Array.from(new Set(lista.map((x) => x.talento)))
+  const racial = mecanicasRaciais(p)
+  const opcoesDeConjuracao = Array.from(new Set([racial.raca, ...(racial.subraca ? [racial.subraca] : [])].flatMap((x) => x.conjuracao ?? [])))
+  const escolherConjuracao = (a: string) =>
+    atualizar({
+      ...p,
+      escolhasRaciais: {
+        ...(p.escolhasRaciais ?? { aumentos: [], pericias: [], ferramenta: '', ancestral: '' }),
+        conjuracao: (a || undefined) as Atributo | undefined,
+      },
+    })
 
   const conjurar = (x: MagiaDeTalento) => {
     let novo = p
@@ -102,7 +113,20 @@ function MagiasDeTalento({ p, f, atualizar }: PropsBloco) {
 
   return (
     <section className="magias-talento" aria-labelledby="t-magias-talento">
-      <h3 id="t-magias-talento">Magias de talentos</h3>
+      <h3 id="t-magias-talento">Magias de talentos e da espécie</h3>
+      {opcoesDeConjuracao.length > 1 && (
+        <label className="campo">
+          <span className="rotulo">Atributo de conjuração da espécie</span>
+          <select value={racial.conjuracao ?? ''} onChange={(e) => escolherConjuracao(e.target.value)}>
+            <option value="">Escolha um atributo</option>
+            {opcoesDeConjuracao.map((a) => (
+              <option key={a} value={a}>
+                {NOME_ATRIBUTO[a]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {grupos.map((nome) => {
         const doTalento = lista.filter((x) => x.talento === nome)
         const at = doTalento[0]?.atributo
