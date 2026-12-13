@@ -186,7 +186,16 @@ export function mecanicasRaciais(p: Personagem) {
     pvPorNivel: fontes.reduce((n, x) => n + (x.pvPorNivel ?? 0), 0),
     deslocamento: subraca?.deslocamento ?? raca.deslocamento,
     recursos: fontes.flatMap((x) => x.recursos ?? []),
+    magias: fontes.flatMap((x) => (x.magias ?? []).map((m) => ({ ...m, origem: x.nome }))),
+    conjuracao: atributoDeConjuracaoDaEspecie(fontes.flatMap((x) => x.conjuracao ?? []), escolhas.conjuracao),
   }
+}
+
+/** Atributo de conjuração das magias da espécie: o único possível ou o escolhido. */
+export function atributoDeConjuracaoDaEspecie(opcoes: Atributo[], escolhido?: Atributo): Atributo | null {
+  const unicas = Array.from(new Set(opcoes))
+  if (unicas.length === 1) return unicas[0]!
+  return escolhido && unicas.includes(escolhido) ? escolhido : null
 }
 
 /** Usos limitados da espécie que já valem neste nível, com o máximo calculado. */
@@ -663,10 +672,13 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     deslocamento,
     exaustao,
     ambidestro,
-    magiasDeTalento: talentosDe(p).reduce((n, t) => n + (t.talento.magias?.(t.escolhas).length ?? 0), 0),
+    magiasDeTalento:
+      talentosDe(p).reduce((n, t) => n + (t.talento.magias?.(t.escolhas).length ?? 0), 0) +
+      racial.magias.filter((m) => nivel >= (m.apartirDe ?? 1) && MAGIA_POR_ID[m.id]).length,
     pvMaximo: (exaustao >= 4 ? (x: number) => Math.floor(x / 2) : (x: number) => x)(
       pvMaximo(classe.dadoDeVida, atributos.con.modificador, p.pvPorNivel.slice(0, nivel - 1)) +
       (racial.pvPorNivel + talentos.pvPorNivel + regras.reduce((n, r) => n + (r.pvPorNivel ?? 0), 0)) * nivel +
+      talentos.pvFixo +
       regras.reduce((n, r) => n + (r.pvExtra?.(ctx) ?? 0), 0),
     ),
     dadoDeVida: classe.dadoDeVida,

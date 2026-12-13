@@ -182,6 +182,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
   const aumentosEscolha = fontes.find((x) => x.aumentosEscolha)?.aumentosEscolha
   const qtdPericias = fontes.reduce((n, x) => n + (x.periciasEscolha ?? 0), 0)
   const escolhaFerramenta = fontes.find((x) => x.escolhaFerramenta)?.escolhaFerramenta
+  const atributosDeConjuracao = Array.from(new Set(fontes.flatMap((x) => x.conjuracao ?? [])))
   const periciasDaRaca = fontes.flatMap((x) => x.pericias)
   const opcoesDePericia = fontes.find((x) => x.periciasEscolhaOpcoes)?.periciasEscolhaOpcoes
   const alternar = <T,>(lista: T[], item: T, limite: number) =>
@@ -308,6 +309,24 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
             bloqueio={(t) => faltaRacaDoTalento(t, r.racaId, r.subracaId)}
             idiomasConhecidos={idiomasDoRascunho(r)}
           />
+        </fieldset>
+      )}
+
+      {atributosDeConjuracao.length > 1 && (
+        <fieldset className="grupo">
+          <legend className="rotulo">Atributo de conjuração da espécie</legend>
+          <div className="lista-opcoes">
+            {atributosDeConjuracao.map((a) => (
+              <Opcao
+                key={a}
+                nome="conjuracao-racial"
+                marcado={esc.conjuracao === a}
+                aoMudar={() => mudarEscolhas({ conjuracao: a })}
+                titulo={NOME_ATRIBUTO[a]}
+              />
+            ))}
+          </div>
+          <p className="campo__ajuda">Vale para as magias que a espécie ou a linhagem dá.</p>
         </fieldset>
       )}
 

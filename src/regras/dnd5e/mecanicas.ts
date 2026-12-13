@@ -40,6 +40,8 @@ export interface MecanicaDeLivro {
   deslocamento?: { metros: number; semArmadura?: 'nenhuma' | 'pesada' | 'qualquer' }
   /** PV máximos a mais por nível de classe. */
   pvPorNivel?: number
+  /** PV máximos a mais, de uma vez só (Dádiva da Fortitude: 40). */
+  pvFixo?: number
   /** Somado a todas as resistências (número ou conta). */
   bonusResistencias?: number | string
   visaoNoEscuro?: { metros: number; soma?: number }
@@ -135,7 +137,8 @@ export function regrasDasMecanicas(lista: MecanicaDeLivro[]): RegrasDeClasse {
   if (tem('deslocamento'))
     regras.deslocamentosExtras = (c) =>
       ativas(c).flatMap((m) => (m.deslocamento ? [{ metros: m.deslocamento.metros, semArmadura: m.deslocamento.semArmadura ?? 'qualquer' }] : []))
-  if (tem('pvPorNivel')) regras.pvExtra = (c) => ativas(c).reduce((n, m) => n + (m.pvPorNivel ?? 0), 0) * c.nivel
+  if (tem('pvPorNivel') || tem('pvFixo'))
+    regras.pvExtra = (c) => ativas(c).reduce((n, m) => n + (m.pvPorNivel ?? 0), 0) * c.nivel + ativas(c).reduce((n, m) => n + (m.pvFixo ?? 0), 0)
   if (tem('bonusResistencias'))
     regras.bonusResistencias = (c) => ativas(c).reduce((n, m) => n + (m.bonusResistencias !== undefined ? valorDe(m.bonusResistencias, variaveisDe(c)) : 0), 0)
   if (tem('visaoNoEscuro'))
@@ -165,6 +168,8 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
   if (iniciativa) e.iniciativa = iniciativa
   const pv = ativas.reduce((n, m) => n + (m.pvPorNivel ?? 0), 0)
   if (pv) e.pvPorNivel = pv
+  const pvFixo = ativas.reduce((n, m) => n + (m.pvFixo ?? 0), 0)
+  if (pvFixo) e.pvFixo = pvFixo
   const desl = ativas.reduce((n, m) => n + (m.deslocamento?.metros ?? 0), 0)
   if (desl) e.deslocamento = desl
   const passivas = ativas.reduce((n, m) => n + (m.passivas ?? 0), 0)
@@ -196,7 +201,7 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
 
 const CHAVES = new Set([
   'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'ca', 'defesaSemArmadura', 'deslocamento',
-  'pvPorNivel', 'bonusResistencias', 'visaoNoEscuro', 'resistencias', 'resistenciasDano', 'imunidades', 'pericias', 'especializacoes',
+  'pvPorNivel', 'pvFixo', 'bonusResistencias', 'visaoNoEscuro', 'resistencias', 'resistenciasDano', 'imunidades', 'pericias', 'especializacoes',
   'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas',
 ])
 const listaDeTexto = (x: unknown) => x === undefined || (Array.isArray(x) && x.every((y) => typeof y === 'string'))

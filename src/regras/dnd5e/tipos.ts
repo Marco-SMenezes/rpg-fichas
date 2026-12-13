@@ -146,9 +146,25 @@ export interface TracosMecanicos {
   resistenciasDano?: string[]
   /** Alcance da visão no escuro em metros. */
   visaoNoEscuro?: number
+  /** Atributos que podem servir de atributo de conjuração das magias da espécie. Com vários, a pessoa escolhe na criação. */
+  conjuracao?: Atributo[]
+  /** Magias que a espécie ou linhagem dá e como se usam (vão para a lista de magias da ficha). */
+  magias?: MagiaDeEspecie[]
   /** Usos limitados da espécie ou linhagem (Sopro, Mãos Curativas…), contados na ficha. */
   recursos?: RecursoDeEspecie[]
   tracos: Habilidade[]
+}
+
+export interface MagiaDeEspecie {
+  id: string
+  /** truque: à vontade; diaria: uma vez por descanso longo sem espaço. */
+  uso: 'truque' | 'diaria'
+  /** Atributo fixo ou `conjuracao` (o escolhido entre os da espécie). */
+  atributo: Atributo | 'conjuracao'
+  /** Nível de personagem em que passa a valer (padrão 1). */
+  apartirDe?: number
+  /** Recurso de espécie que conta os usos da magia diária. */
+  recursoId?: string
 }
 
 export interface RecursoDeEspecie {
@@ -453,6 +469,8 @@ export interface EfeitosDeTalento {
   aumentos?: Partial<ValoresAtributos>
   iniciativa?: number
   pvPorNivel?: number
+  /** PV máximos a mais, fixos (Dádiva da Fortitude). */
+  pvFixo?: number
   deslocamento?: number
   /** Soma na Percepção passiva (e Investigação passiva). */
   passivas?: number
@@ -552,6 +570,8 @@ export interface EscolhasRaciais {
   pericias: PericiaId[]
   ferramenta: string
   ancestral: string
+  /** Atributo de conjuração das magias da espécie (Elfo, Gnomo, Tiferino de 2024). */
+  conjuracao?: Atributo
   /** Talento do humano variante. */
   talento?: TalentoEscolhido | null
 }

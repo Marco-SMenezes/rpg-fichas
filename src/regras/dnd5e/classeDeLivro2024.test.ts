@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { obterClasse } from './dados'
+import { MAGIAS } from './dados/magias'
+import { criarPersonagem } from './motor/criacao'
+import { magiasSempre } from './motor/magias'
 import { maestriaEscolhida } from './maestrias'
 import { descarregarLivro, registrarLivro, type ClasseDeLivro } from './registroDeLivros'
 
@@ -102,5 +105,20 @@ describe('subclasse de livro conjuradora (terço de conjurador)', () => {
     expect(s.magias?.preparadas?.(ctx(3))).toBe(3)
     expect(s.magias?.preparadas?.(ctx(4))).toBe(4)
     expect(s.magias?.truques?.[2]).toBe(2)
+  })
+})
+
+describe('magias sempre preparadas da própria classe', () => {
+  it('entram pelo nível e não contam no limite; magia inexistente vai para o relatório', () => {
+    const [a, b] = [MAGIAS[0]!.id, MAGIAS[1]!.id]
+    const r = registrarLivro('phb24', { classes: [classe({ magiasSempre: { 1: [a], 5: [b, 'magia-que-nao-existe-24'] } })] })
+    expect(r.ignorados).toEqual(['classe-teste: magia magia-que-nao-existe-24 não existe'])
+    const p = criarPersonagem({
+      nome: 'T', conceito: '', jogador: '', racaId: 'humano', subracaId: null, classeId: 'classe-teste', antecedenteId: 'soldado',
+      metodoAtributos: 'manual', atributosBase: { for: 14, des: 14, con: 14, int: 16, sab: 12, car: 10 },
+      periciasEscolhidas: ['atletismo', 'percepcao'], especializacoes: [], ferramentasEscolhidas: [], idiomasEscolhidos: [], equipamento: {},
+    })
+    expect(magiasSempre({ ...p, nivel: 4 }).map((m) => m.id)).toEqual([a])
+    expect(magiasSempre({ ...p, nivel: 5 }).map((m) => m.id).sort()).toEqual([a, b].sort())
   })
 })

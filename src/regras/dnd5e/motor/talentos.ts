@@ -42,6 +42,7 @@ export function efeitosDosTalentos(
   const soma = {
     iniciativa: 0,
     pvPorNivel: 0,
+    pvFixo: 0,
     deslocamento: 0,
     passivas: 0,
     resistencias: [] as EfeitosDeTalento['resistencias'] & {},
@@ -61,6 +62,7 @@ export function efeitosDosTalentos(
     const e = talento.efeitos?.(escolhas, ctx) ?? {}
     soma.iniciativa += e.iniciativa ?? 0
     soma.pvPorNivel += e.pvPorNivel ?? 0
+    soma.pvFixo += e.pvFixo ?? 0
     soma.deslocamento += e.deslocamento ?? 0
     soma.passivas += e.passivas ?? 0
     soma.resistencias.push(...(e.resistencias ?? []))

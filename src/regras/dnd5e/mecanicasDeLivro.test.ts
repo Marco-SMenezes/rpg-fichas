@@ -105,3 +105,16 @@ describe('mecânicas de livro na ficha', () => {
     expect(f.extras).toContainEqual({ nome: 'Soco inventado', valor: '1d6+2' })
   })
 })
+
+describe('PV fixos de mecânica de livro', () => {
+  beforeEach(() => descarregarLivro('xge'))
+  it('somam uma vez só, sem multiplicar pelo nível', () => {
+    const r = registrarLivro('xge', {
+      subclasses: [{ classe: 'guerreiro', id: 'xge-pv-fixo', nome: 'PV', pagina: 1, resumo: 'x', ferramentas: [], habilidades: [{ id: 'xge-pv-fixo-a', nome: 'A', nivel: 3, pagina: 1, resumo: 'x' }], mecanicas: [{ nivel: 3, pvFixo: 10 }] }],
+    })
+    expect(r.ignorados).toEqual([])
+    const sem = calcularFicha(em('guerreiro', 8, null)).pvMaximo
+    expect(calcularFicha(em('guerreiro', 8, 'xge-pv-fixo')).pvMaximo).toBe(sem + 10)
+    expect(calcularFicha(em('guerreiro', 12, 'xge-pv-fixo')).pvMaximo - calcularFicha(em('guerreiro', 12, null)).pvMaximo).toBe(10)
+  })
+})

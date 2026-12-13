@@ -29,6 +29,7 @@ import type {
   EscolhaDeTalento,
   HabilidadeDeClasse,
   Magia,
+  MagiaDeEspecie,
   MagiaDoTalento,
   OpcaoDeEscolha,
   Raca,
@@ -184,6 +185,8 @@ export interface ClasseDeLivro {
   extras?: ExtraDeLivro[]
   /** Regras da classe que viram contas (Ataque Extra, recursos, CA…), como nas subclasses. */
   mecanicas?: MecanicaDeLivro[]
+  /** Magias sempre preparadas da própria classe por nível (Marca do Predador, Destruição Divina…), por id. Não contam no limite. */
+  magiasSempre?: Record<number, string[]>
 }
 
 /** Opções novas numa escolha que já existe (estilos de luta, invocações, manobras, metamágicas). */
@@ -288,6 +291,13 @@ const recursosDeEspecieValidos = (lista: unknown): RecursoDeEspecie[] =>
       (r.maximo === 'proficiencia' || (typeof r.maximo === 'number' && r.maximo > 0)) &&
       (r.recarga === 'curto' || r.recarga === 'longo'),
   )
+/** Só entram magias de espécie bem formadas e atributos de conjuração válidos. */
+const magiasDeEspecieValidas = (lista: unknown): MagiaDeEspecie[] =>
+  (Array.isArray(lista) ? lista : []).filter(
+    (m): m is MagiaDeEspecie =>
+      !!m && texto(m.id) && (m.uso === 'truque' || m.uso === 'diaria') && (m.atributo === 'conjuracao' || ehAtributo(m.atributo)),
+  )
+const atributosDeConjuracaoValidos = (lista: unknown): Atributo[] => (Array.isArray(lista) ? lista.filter(ehAtributo) : [])
 const antecedenteValido = (a: Antecedente) =>
   texto(a?.id) &&
   texto(a.nome) &&
@@ -344,7 +354,15 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       ...e,
       fonte: livro,
       recursos: recursosDeEspecieValidos(e.recursos),
-      subracas: e.subracas.map((s) => ({ ...s, fonte: livro, recursos: recursosDeEspecieValidos(s.recursos) })),
+      magias: magiasDeEspecieValidas(e.magias),
+      conjuracao: atributosDeConjuracaoValidos(e.conjuracao),
+      subracas: e.subracas.map((s) => ({
+        ...s,
+        fonte: livro,
+        recursos: recursosDeEspecieValidos(s.recursos),
+        magias: magiasDeEspecieValidas(s.magias),
+        conjuracao: atributosDeConjuracaoValidos(s.conjuracao),
+      })),
     })
     relatorio.especies++
   }
@@ -540,13 +558,20 @@ const classeValida = (c: ClasseDeLivro) =>
 
 /** Monta a classe com as contas tiradas das tabelas do livro. */
 function montarClasse(c: ClasseDeLivro, livro: LivroId, relatorio: RelatorioDoRegistro): Classe {
-  const { preparadas, preparadasPorNivel, truques, series, recursos, extras, escolhas, mecanicas, ...resto } = c
+  const { preparadas, preparadasPorNivel, truques, series, recursos, extras, escolhas, mecanicas, magiasSempre: sempreBruto, ...resto } = c
+  const sempre: Record<number, string[]> = {}
+  for (const [n, ids] of Object.entries(sempreBruto ?? {})) {
+    if (!Array.isArray(ids)) continue
+    const bons = ids.filter((id) => (MAGIAS.some((x) => x.id === id) ? true : (relatorio.ignorados.push(`${c.id}: magia ${id} não existe`), false)))
+    if (bons.length) sempre[Number(n)] = bons
+  }
   const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, c.id, relatorio))
   const todas = [...(escolhas ?? []), ...(series ?? []).flatMap((s) => escolhasEmSerie(s.prefixo, s.rotulo, s.pagina ?? 0, s.niveis, s.opcoes))]
   const porNivel = <T>(tabela: T[] | undefined, nivel: number): T | undefined => tabela?.[Math.min(Math.max(nivel, 1), 20) - 1]
   return {
     ...resto,
     ...regras,
+    ...(Object.keys(sempre).length ? { magiasSempre: sempre } : {}),
     armaduras: resto.armaduras ?? [],
     armas: resto.armas ?? { categorias: [], especificas: [] },
     ferramentas: resto.ferramentas ?? [],
