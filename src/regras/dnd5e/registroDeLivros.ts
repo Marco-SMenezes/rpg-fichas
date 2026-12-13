@@ -73,6 +73,12 @@ export interface SubclasseDeLivro {
   armasCategorias?: CategoriaArma[]
   /** Regras que viram contas na ficha (recursos, CD, dano, resistências…). */
   mecanicas?: MecanicaDeLivro[]
+  /** Subclasse conjuradora (Cavaleiro Místico, Trapaceiro Arcano): espaços como um terço de conjurador. */
+  conjuracao?: { tipo: TipoConjurador; atributo: Atributo }
+  /** Magias preparadas lidas da tabela da subclasse (índice 0 = 1º nível de classe). */
+  preparadasPorNivel?: number[]
+  /** Truques conhecidos por nível de classe. */
+  truques?: number[]
 }
 
 /** Escolha de talento de livro: lista pronta (`tipo`) ou opções escritas no livro. */
@@ -364,7 +370,7 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       relatorio.ignorados.push(`${s.id}: id já existe`)
       continue
     }
-    const { classe: _classe, magiasSempre, listaExpandida, magiasPorEscolha, listasDeClasseExtras, mecanicas, ...resto } = s
+    const { classe: _classe, magiasSempre, listaExpandida, magiasPorEscolha, listasDeClasseExtras, mecanicas, preparadasPorNivel, truques, ...resto } = s
     const regras = regrasDasMecanicas(mecanicasValidas(mecanicas, s.id, relatorio))
     const existe = (id: string) => MAGIAS.some((x) => x.id === id)
     const limpar = (tabela: Record<number, string[]> | undefined) => {
@@ -401,6 +407,16 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       ...(expandida ? { listaExpandida: expandida } : {}),
       ...(porEscolha ? { magiasPorEscolha: porEscolha } : {}),
       ...(classesExtras.length ? { listasDeClasseExtras: classesExtras } : {}),
+      ...(resto.conjuracao && (preparadasPorNivel?.length || truques?.length)
+        ? {
+            magias: {
+              ...(preparadasPorNivel?.length
+                ? { preparadas: ({ nivel }: { nivel: number }) => preparadasPorNivel[Math.min(Math.max(nivel, 1), 20) - 1] ?? 0 }
+                : {}),
+              ...(truques?.length ? { truques } : {}),
+            },
+          }
+        : {}),
       habilidades: resto.habilidades.map((h) => ({ ...h, fonte: livro })),
       fonte: livro,
     } satisfies Subclasse)
