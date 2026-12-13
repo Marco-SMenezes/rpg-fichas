@@ -20,7 +20,7 @@ import { Modelos } from './paginas/livre/Modelos'
 import { Bestiario } from './paginas/bestiario/Bestiario'
 import { EditorMonstro } from './paginas/bestiario/EditorMonstro'
 import { FichaMesa } from './paginas/campanhas/FichaMesa'
-import { Criacao } from './paginas/criacao/Criacao'
+import { Criacao, EditarFicha } from './paginas/criacao/Criacao'
 import { Ficha } from './paginas/ficha/Ficha'
 import { Lista } from './paginas/Lista'
 import { caminho, useRota } from './rotas'
@@ -77,6 +77,7 @@ export function App() {
       {rota.nome === 'lista' && <Lista />}
       {rota.nome === 'criacao' && <Criacao />}
       {rota.nome === 'ficha' && <Ficha id={rota.id} />}
+      {rota.nome === 'editar-ficha' && <EditarFicha id={rota.id} />}
       {rota.nome === 'campanhas' && <Campanhas />}
       {rota.nome === 'dados' && <Dados />}
       {rota.nome === 'contas' && <Contas />}

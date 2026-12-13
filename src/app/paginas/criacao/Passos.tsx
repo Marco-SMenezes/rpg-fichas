@@ -43,6 +43,8 @@ import { atributosBase, conjuntoDeValores, type Rascunho } from './rascunho'
 export interface PropsPasso {
   r: Rascunho
   mudar: (parcial: Partial<Rascunho>) => void
+  /** Editando uma ficha que já existe: a edição das regras e o nível não mudam por aqui. */
+  editando?: boolean
 }
 
 const pag = (n: number | null) => (n ? `LdJ p. ${n}` : 'LdJ p. ?')
@@ -94,10 +96,10 @@ function Opcao({
 }
 
 /* ---------- 1. Nome e conceito ---------- */
-export function PassoNome({ r, mudar }: PropsPasso) {
+export function PassoNome({ r, mudar, editando }: PropsPasso) {
   const ativos = useLivrosAtivos()
   // A escolha só aparece quando o livro de 2024 está ligado e já baixou.
-  const tem2024 = ativos.includes('phb24') && CLASSES.some((c) => edicaoDoItem(c) === '2024')
+  const tem2024 = !editando && ativos.includes('phb24') && CLASSES.some((c) => edicaoDoItem(c) === '2024')
   const edicao = r.edicao ?? '2014'
   const mudarEdicao = (nova: Edicao) => {
     // Espécie e antecedente de livros antigos continuam valendo; ao ir para 2024 só sugerimos os do livro novo.
@@ -361,7 +363,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
 }
 
 /* ---------- 3. Classe ---------- */
-export function PassoClasse({ r, mudar }: PropsPasso) {
+export function PassoClasse({ r, mudar, editando }: PropsPasso) {
   const ativos = useLivrosAtivos()
   const classe = obterClasse(r.classeId)
   return (
@@ -387,6 +389,8 @@ export function PassoClasse({ r, mudar }: PropsPasso) {
                     especializacoesExtras: [],
                     escolhasDeClasse: {},
                     armasEscolhidas: {},
+                    pvModo: 'media',
+                    pvRolagens: [],
                   })
                 }
                 titulo={c.nome}
@@ -396,15 +400,19 @@ export function PassoClasse({ r, mudar }: PropsPasso) {
         </div>
       </fieldset>
       <label className="campo campo--curto">
-        <span className="rotulo">Nível inicial</span>
-        <select value={r.nivel} onChange={(e) => mudar({ nivel: Number(e.target.value) })}>
+        <span className="rotulo">{editando ? 'Nível' : 'Nível inicial'}</span>
+        <select value={r.nivel} disabled={editando} onChange={(e) => mudar({ nivel: Number(e.target.value) })}>
           {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
             <option key={n} value={n}>
               {n}º nível
             </option>
           ))}
         </select>
-        <span className="campo__ajuda">Para campanhas que começam acima do 1º nível. As escolhas de cada nível aparecem num passo próprio.</span>
+        <span className="campo__ajuda">
+          {editando
+            ? 'O nível muda pelo botão Subir de nível, na ficha. As escolhas de cada nível aparecem no passo Níveis.'
+            : 'Para campanhas que começam acima do 1º nível. As escolhas de cada nível aparecem num passo próprio.'}
+        </span>
       </label>
       <section className="bloco">
         <h3>Proficiências</h3>

@@ -15,7 +15,7 @@ import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { FaixaLivros } from '../../componentes/BotaoLivros'
 import { SeletorDeMagias } from '../ficha/blocos/Magias'
-import { personagens } from '../../estado'
+import { personagens, usePersonagens } from '../../estado'
 import { caminho, irPara } from '../../rotas'
 import { formatarNumero, resumoPersonagem } from '../../util'
 import {
@@ -32,6 +32,7 @@ import {
 } from './Passos'
 import { aumentosAEscolher, niveisDoRascunho, pendenciaNiveis } from './niveis'
 import { previaDoPersonagem } from './previa'
+import { aplicarEdicao, rascunhoDaFicha } from './edicao'
 import { atributosBase, gravarRascunho, lerRascunho, rascunhoInicial, type Rascunho } from './rascunho'
 
 type IdPasso = 'nome' | 'raca' | 'classe' | 'antecedente' | 'atributos' | 'pericias' | 'magias' | 'niveis' | 'equipamento' | 'historia' | 'revisao'
@@ -76,7 +77,7 @@ function passosAtivos(r: Rascunho) {
 }
 
 /** Mensagem do que falta no passo, ou null se está tudo certo. */
-function pendencia(r: Rascunho, passo: IdPasso): string | null {
+function pendencia(r: Rascunho, passo: IdPasso, original?: Personagem): string | null {
   const classe = obterClasse(r.classeId)
   switch (passo) {
     case 'nome':
@@ -130,6 +131,8 @@ function pendencia(r: Rascunho, passo: IdPasso): string | null {
       if (daClasse < classe.pericias.quantidade) return `Escolha ${classe.pericias.quantidade} perícias da classe.`
       if (r.periciasEscolhidas.length < classe.pericias.quantidade + extras) return 'Escolha a perícia extra.'
       const esp = classe.especializacao?.find((e) => e.nivel === 1)?.quantidade ?? 0
+      // Ficha antiga sem a Especialização marcada: não trava a edição (dá para marcar na aba Perícias da ficha).
+      if (original && original.classeId === r.classeId) return null
       return r.especializacoes.length < esp ? `Escolha ${esp} especializações.` : null
     }
     case 'niveis':
@@ -206,16 +209,40 @@ function excessoDeMagias(p: Personagem | null): string | null {
   return p ? (excessos(p)[0] ?? null) : null
 }
 
-export function Criacao() {
-  const [r, setR] = useState<Rascunho>(lerRascunho)
+/** Editar uma ficha que já existe: o mesmo assistente, já preenchido com as escolhas dela. */
+export function EditarFicha({ id }: { id: string }) {
+  const original = usePersonagens().find((x) => x.id === id)
+  if (!original) {
+    return (
+      <>
+        <Topo voltarPara={caminho.lista()} titulo="Editar ficha" />
+        <main id="conteudo" tabIndex={-1} className="pagina vazio">
+          <h1>Ficha não encontrada</h1>
+          <p className="suave">Ela pode ter sido excluída ou estar salva em outro aparelho.</p>
+          <a className="botao" href={caminho.lista()}>
+            Ver personagens
+          </a>
+        </main>
+      </>
+    )
+  }
+  return <Criacao key={original.id} original={original} />
+}
+
+export function Criacao({ original }: { original?: Personagem } = {}) {
+  const editando = original !== undefined
+  const [r, setR] = useState<Rascunho>(() => (original ? rascunhoDaFicha(original) : lerRascunho()))
   const [erro, setErro] = useState('')
   const titulo = useRef<HTMLHeadingElement>(null)
-  const PASSOS = passosAtivos(r)
+  // Ao editar, o equipamento fica como está na ficha (mexe-se nele na própria ficha).
+  const PASSOS = passosAtivos(r).filter((p) => !(editando && p.id === 'equipamento'))
   const passo = Math.min(r.passo, PASSOS.length - 1)
   const alcancado = Math.max(passo, Math.min(r.alcancado ?? 0, PASSOS.length - 1))
   const atual = PASSOS[passo]!
 
-  useEffect(() => gravarRascunho(r), [r])
+  useEffect(() => {
+    if (!editando) gravarRascunho(r)
+  }, [r, editando])
   useEffect(() => {
     titulo.current?.focus()
     window.scrollTo({ top: 0 })
@@ -229,7 +256,7 @@ export function Criacao() {
   }
 
   const avancar = () => {
-    const falta = pendencia(r, atual.id)
+    const falta = pendencia(r, atual.id, original)
     if (falta) {
       setErro(falta)
       return
@@ -240,6 +267,11 @@ export function Criacao() {
     }
     const p = montarComMagias(r)
     if (!p) return
+    if (original) {
+      const salvo = personagens.salvar(aplicarEdicao(original, p))
+      irPara(caminho.ficha(salvo.id), true)
+      return
+    }
     const salvo = personagens.salvar(p)
     gravarRascunho(null)
     irPara(caminho.ficha(salvo.id), true)
@@ -248,7 +280,7 @@ export function Criacao() {
   /** Pula para um passo já alcançado. Indo para a frente, para no primeiro passo com pendência. */
   const irParaPasso = (destino: number) => {
     for (let i = passo; i < destino; i++) {
-      const falta = pendencia(r, PASSOS[i]!.id)
+      const falta = pendencia(r, PASSOS[i]!.id, original)
       if (falta) {
         mudar({ passo: i })
         setErro(falta)
@@ -263,18 +295,18 @@ export function Criacao() {
   return (
     <>
       <Topo
-        titulo="Novo personagem"
-        voltarPara={caminho.lista()}
+        titulo={original ? `Editar ${original.nome}` : 'Novo personagem'}
+        voltarPara={original ? caminho.ficha(original.id) : caminho.lista()}
         acoes={
           <button
             type="button"
             className="botao botao--fantasma"
             onClick={() => {
-              setR(rascunhoInicial())
+              setR(original ? rascunhoDaFicha(original) : rascunhoInicial())
               setErro('')
             }}
           >
-            Recomeçar
+            {original ? 'Desfazer alterações' : 'Recomeçar'}
           </button>
         }
       />
@@ -284,7 +316,7 @@ export function Criacao() {
             <li
               key={p.titulo}
               aria-current={i === passo ? 'step' : undefined}
-              className={i !== passo && i <= alcancado && !pendencia(r, p.id) ? 'feito' : ''}
+              className={i !== passo && i <= alcancado && !pendencia(r, p.id, original) ? 'feito' : ''}
             >
               <button type="button" disabled={i > alcancado} onClick={() => irParaPasso(i)}>
                 <span className="numeros passos__numero">{i + 1}</span>
@@ -309,7 +341,7 @@ export function Criacao() {
             avancar()
           }}
         >
-          <Componente r={r} mudar={mudar} />
+          <Componente r={r} mudar={mudar} editando={editando} />
 
           <p className="aviso-campo" role="alert">
             {erro}
@@ -321,7 +353,7 @@ export function Criacao() {
               Voltar
             </button>
             <button type="submit" className="botao botao--primario">
-              {passo === PASSOS.length - 1 ? 'Criar personagem' : 'Próximo'}
+              {passo === PASSOS.length - 1 ? (editando ? 'Salvar alterações' : 'Criar personagem') : 'Próximo'}
               {passo < PASSOS.length - 1 && <Icone nome="avancar" />}
             </button>
           </div>
