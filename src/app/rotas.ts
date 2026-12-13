@@ -6,6 +6,7 @@ export type Rota =
   | { nome: 'lista' }
   | { nome: 'criacao' }
   | { nome: 'ficha'; id: string; aba: string | null }
+  | { nome: 'editar-ficha'; id: string }
   | { nome: 'campanhas' }
   | { nome: 'dados' }
   | { nome: 'contas' }
@@ -23,6 +24,7 @@ export function lerRota(hash: string): Rota {
   const partes = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
   if (partes.length === 0) return { nome: 'lista' }
   if (partes[0] === 'novo') return { nome: 'criacao' }
+  if (partes[0] === 'p' && partes[1] && partes[2] === 'editar') return { nome: 'editar-ficha', id: partes[1] }
   if (partes[0] === 'p' && partes[1]) return { nome: 'ficha', id: partes[1], aba: partes[2] ?? null }
   if (partes[0] === 'campanhas') return { nome: 'campanhas' }
   if (partes[0] === 'dados') return { nome: 'dados' }
@@ -44,6 +46,7 @@ export const caminho = {
   lista: () => '#/',
   criacao: () => '#/novo',
   ficha: (id: string, aba?: string) => `#/p/${encodeURIComponent(id)}${aba ? `/${aba}` : ''}`,
+  editarFicha: (id: string) => `#/p/${encodeURIComponent(id)}/editar`,
   campanhas: () => '#/campanhas',
   dados: () => '#/dados',
   contas: () => '#/contas',

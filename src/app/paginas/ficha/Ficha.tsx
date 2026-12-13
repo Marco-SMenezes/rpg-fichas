@@ -196,6 +196,14 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
               </span>
             </div>
             {p.conceito && <p className="suave">{p.conceito}</p>}
+            {!somenteLeitura && !jogando && (
+              <p>
+                <a className="botao botao--fantasma" href={caminho.editarFicha(p.id)}>
+                  <Icone nome="editar" />
+                  Editar ficha
+                </a>
+              </p>
+            )}
             {esperaDaCampanha && !jogando && (
               <p className="campo__ajuda" role="status">
                 {esperaDaCampanha}
