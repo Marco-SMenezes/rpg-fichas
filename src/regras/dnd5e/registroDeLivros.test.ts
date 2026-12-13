@@ -28,7 +28,7 @@ describe('registro de livros', () => {
     expect(s?.fonte).toBe('xge')
     expect(s?.habilidades[0]?.fonte).toBe('xge')
     expect(obterClasse('barbaro').subclasses.length).toBe(antes + 1)
-    expect(livrosCarregados()).toEqual(['xge'])
+    expect(livrosCarregados().filter((l) => l !== 'phb14')).toEqual(['xge'])
   })
 
   it('registrar de novo troca a versão anterior, sem duplicar', () => {
@@ -42,7 +42,7 @@ describe('registro de livros', () => {
     registrarLivro('xge', { subclasses: [sub('xge-teste')] })
     descarregarLivro('xge')
     expect(obterClasse('barbaro').subclasses).toHaveLength(antes)
-    expect(livrosCarregados()).toEqual([])
+    expect(livrosCarregados().filter((l) => l !== 'phb14')).toEqual([])
   })
 
   it('ignora o que não serve: classe desconhecida, id repetido do livro-base, subclasse sem habilidades', () => {

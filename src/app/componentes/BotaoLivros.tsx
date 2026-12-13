@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { assinarMeusLivros, ligarLivro, livrosLigaveis, meusLivros } from '../../armazenamento/meusLivros'
-import { LIVROS, chaveDoLivro } from '../../regras/dnd5e/livros'
+import { chaveDoLivro } from '../../regras/dnd5e/livros'
 import { Dialogo } from './Dialogo'
 import { Icone } from './Icone'
 
@@ -84,7 +84,7 @@ export function FaixaLivros({ aberta = false }: { aberta?: boolean }) {
       </section>
     )
   }
-  const base = LIVROS.find((l) => l.base)?.nome ?? 'Livro do Jogador'
+  const base = 'Livro do Jogador'
   const nomes = [base, ...escolhidos.map((l) => l.nome)]
   return (
     <section className="faixa-livros" aria-label="Livros desta ficha">
