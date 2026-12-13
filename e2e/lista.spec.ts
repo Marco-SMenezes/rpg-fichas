@@ -38,8 +38,11 @@ test.describe('lista de personagens em grupo', () => {
     doc.getForm().createTextField('Nome do Personagem').addToPage(pagina, { x: 20, y: 700, width: 150, height: 20 })
     const modelo = Buffer.from(await doc.save())
 
-    const escolhendo = page.waitForEvent('filechooser')
     await resumo(page).getByRole('button', { name: 'Exportar' }).click()
+    // Antes do seletor de arquivo, um aviso explica que é para escolher o modelo base.
+    await expect(page.getByRole('dialog', { name: 'Escolha o modelo da ficha em PDF' })).toBeVisible()
+    const escolhendo = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Escolher o PDF' }).click()
     const baixando = page.waitForEvent('download')
     await (await escolhendo).setFiles({ name: 'modelo.pdf', mimeType: 'application/pdf', buffer: modelo })
     expect((await baixando).suggestedFilename()).toBe('thorin-pedrafunda.pdf')
