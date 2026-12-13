@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { descarregarLivro, registrarLivro } from '../../../regras/dnd5e/registroDeLivros'
-import type { Antecedente, Atributo } from '../../../regras/dnd5e/tipos'
+import type { Antecedente, Atributo, Raca } from '../../../regras/dnd5e/tipos'
 import { aumentosDaCriacao, atributosAntesDoNivel } from './niveis'
 import { rascunhoInicial } from './rascunho'
 
@@ -21,32 +21,60 @@ const origem: Antecedente = {
 
 afterEach(() => descarregarLivro('phb24'))
 
+const especie24: Raca = {
+  id: 'especie-soma',
+  nome: 'Espécie de Soma',
+  pagina: 1,
+  tamanho: 'Médio',
+  deslocamento: 9,
+  idiomas: ['Comum'],
+  aumentos: {},
+  pericias: [],
+  armas: [],
+  tracos: [],
+  subracas: [],
+}
+
 describe('totais de atributo na criação', () => {
-  const montar = () => {
-    registrarLivro('phb24', { antecedentes: [origem] })
+  const montar = (edicao: '2014' | '2024', racaId: string) => {
+    registrarLivro('phb24', { antecedentes: [origem], especies: [especie24] })
     return {
       ...rascunhoInicial(),
-      racaId: 'humano',
+      edicao,
+      racaId,
       subracaId: null,
       antecedenteId: 'origem-soma',
       metodoAtributos: 'compra' as const,
       compra: { for: 8, des: 15, con: 13, int: 10, sab: 12, car: 14 },
+      // sobra de uma escolha anterior de espécie de 2014
       escolhasRaciais: { ...rascunhoInicial().escolhasRaciais, aumentos: ['des', 'con'] as Atributo[] },
       aumentosDoAntecedente: { des: 2, con: 1 },
     }
   }
 
-  it('soma o aumento do antecedente ao da espécie', () => {
-    const a = aumentosDaCriacao(montar())
-    // espécie 2014 com +1 em tudo, +1 escolhido em des e con, antecedente +2 des e +1 con
-    expect(a.des).toBe(1 + 1 + 2)
-    expect(a.con).toBe(1 + 1 + 1)
-    expect(a.for).toBe(1)
+  it('ficha 2024 com espécie 2024: só o antecedente aumenta', () => {
+    const a = aumentosDaCriacao(montar('2024', 'especie-soma'))
+    expect(a.des).toBe(2)
+    expect(a.con).toBe(1)
   })
 
-  it('atributos antes do incremento incluem o antecedente', () => {
-    const v = atributosAntesDoNivel(montar(), 99)
-    expect(v.des).toBe(15 + 4)
-    expect(v.con).toBe(13 + 3)
+  it('ficha 2024 com espécie de 2014: o aumento da espécie não vale, só o do antecedente', () => {
+    const a = aumentosDaCriacao(montar('2024', 'humano'))
+    expect(a.des).toBe(2)
+    expect(a.con).toBe(1)
+    expect(a.for).toBe(0)
+    expect(atributosAntesDoNivel(montar('2024', 'humano'), 99).des).toBe(17)
+  })
+
+  it('humano variante de 2014 numa ficha 2024 não soma os +1 à escolha', () => {
+    const a = aumentosDaCriacao(montar('2024', 'humano-variante'))
+    expect(a.des).toBe(2)
+    expect(a.con).toBe(1)
+  })
+
+  it('ficha 2014 não soma o aumento do antecedente de 2024', () => {
+    const a = aumentosDaCriacao(montar('2014', 'humano'))
+    expect(a.des).toBe(1)
+    expect(a.con).toBe(1)
   })
 })

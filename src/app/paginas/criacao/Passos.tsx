@@ -32,6 +32,7 @@ import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { SeletorTalento } from '../../componentes/SeletorTalento'
 import { EscolhaEmPainel } from '../../componentes/EscolhaEmPainel'
 import { Contador } from '../../componentes/Contador'
+import { aumentosDaEspecieValem } from '../../../regras/dnd5e/motor/ficha'
 import { atributosAntesDoNivel, aumentosDaCriacao, planoDeNiveis } from './niveis'
 import { semIdiomasConhecidos } from '../../../regras/dnd5e/motor/idiomas'
 import { faltaRacaDoTalento } from '../../../regras/dnd5e/motor/progressao'
@@ -177,7 +178,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
   const fontes = [raca, ...(subraca ? [subraca] : [])]
   const esc = r.escolhasRaciais
   const mudarEscolhas = (parcial: Partial<typeof esc>) => mudar({ escolhasRaciais: { ...esc, ...parcial } })
-  const aumentosEscolha = fontes.find((x) => x.aumentosEscolha)?.aumentosEscolha
+  const aumentosEscolha = aumentosDaEspecieValem(r, raca) ? fontes.find((x) => x.aumentosEscolha)?.aumentosEscolha : undefined
   const qtdPericias = fontes.reduce((n, x) => n + (x.periciasEscolha ?? 0), 0)
   const escolhaFerramenta = fontes.find((x) => x.escolhaFerramenta)?.escolhaFerramenta
   const atributosDeConjuracao = Array.from(new Set(fontes.flatMap((x) => x.conjuracao ?? [])))
@@ -205,7 +206,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
                 })
               }
               titulo={x.nome}
-              detalhe={`${textoAumentos(x.aumentos) || (edicaoDoItem(x) === '2024' ? 'sem aumento de atributo' : 'à escolha')} · ${String(x.deslocamento).replace('.', ',')} m · ${siglaDaPagina(x)}`}
+              detalhe={`${(aumentosDaEspecieValem(r, x) && textoAumentos(x.aumentos)) || (edicaoDoItem(x) === '2024' || r.edicao === '2024' ? 'sem aumento de atributo' : 'à escolha')} · ${String(x.deslocamento).replace('.', ',')} m · ${siglaDaPagina(x)}`}
             />
           ))}
         </div>

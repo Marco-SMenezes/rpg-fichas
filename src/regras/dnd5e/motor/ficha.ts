@@ -17,6 +17,7 @@ import { espacosDeMagia } from '../dados/magia'
 import { MAGIA_POR_ID } from '../dados/magias'
 import { TALENTO_POR_ID } from '../dados/talentos'
 import { CONDICAO_POR_ID, EXAUSTAO } from '../dados/condicoes'
+import { edicaoDaFicha, edicaoDoItem, type Edicao } from '../edicoes'
 import { aumentosDoTalento, descricaoDoTalento, efeitosDosTalentos, talentosDe } from './talentos'
 import type {
   Incremento,
@@ -33,6 +34,7 @@ import type {
   ItemInventario,
   Personagem,
   PericiaId,
+  Raca,
   RegrasDeClasse,
   ValoresAtributos,
 } from '../tipos'
@@ -152,6 +154,13 @@ export function somarAumentos(...fontes: Partial<ValoresAtributos>[]): ValoresAt
   return total
 }
 
+/**
+ * Em ficha de 2024 o aumento de atributo vem só do antecedente: espécie de livro de 2014 mantém
+ * traços e perícias, mas os aumentos dela (fixos e à escolha) não valem.
+ */
+export const aumentosDaEspecieValem = (p: { edicao?: Edicao }, raca: Raca): boolean =>
+  edicaoDaFicha(p) !== '2024' || edicaoDoItem(raca) === '2024'
+
 /** Tudo o que raça e sub-raça dão, já somado com as escolhas raciais do jogador. */
 export function mecanicasRaciais(p: Personagem) {
   const raca = obterRaca(p.racaId)
@@ -159,7 +168,8 @@ export function mecanicasRaciais(p: Personagem) {
   const fontes = [raca, ...(subraca ? [subraca] : [])]
   const escolhas = p.escolhasRaciais ?? { aumentos: [], pericias: [], ferramenta: '', ancestral: '' }
   const ancestral = raca.ancestrais?.find((a) => a.id === escolhas.ancestral) ?? null
-  const limiteAumentos = fontes.reduce((n, x) => n + (x.aumentosEscolha?.quantidade ?? 0), 0)
+  const aumentaAtributo = aumentosDaEspecieValem(p, raca)
+  const limiteAumentos = !aumentaAtributo ? 0 : fontes.reduce((n, x) => n + (x.aumentosEscolha?.quantidade ?? 0), 0)
   const excluidos = fontes.flatMap((x) => x.aumentosEscolha?.excluir ?? [])
   const aumentosEscolhidos = Array.from(new Set(escolhas.aumentos))
     .filter((a) => !excluidos.includes(a))
@@ -170,7 +180,7 @@ export function mecanicasRaciais(p: Personagem) {
     subraca,
     ancestral,
     aumentos: somarAumentos(
-      ...fontes.map((x) => x.aumentos),
+      ...fontes.map((x) => (aumentaAtributo ? x.aumentos : {})),
       Object.fromEntries(aumentosEscolhidos.map((a) => [a, 1])),
       raca.talento ? aumentosDoTalento(escolhas.talento) : {},
     ),
@@ -266,8 +276,9 @@ export function aumentosValidosDoAntecedente(
   return confere ? Object.fromEntries(itens) : {}
 }
 
+/** O aumento do antecedente é regra de 2024: ficha de 2014 não o soma. */
 export const aumentoDoAntecedente = (p: Personagem): Partial<ValoresAtributos> =>
-  aumentosValidosDoAntecedente(obterAntecedente(p.antecedenteId), p.aumentosDoAntecedente)
+  edicaoDaFicha(p) !== '2024' ? {} : aumentosValidosDoAntecedente(obterAntecedente(p.antecedenteId), p.aumentosDoAntecedente)
 
 /** Atributos finais: base + raça/sub-raça + antecedente + incrementos (máximo 20 pelos incrementos). */
 export function calcularAtributos(p: Personagem): Record<Atributo, ValorAtributo> {
