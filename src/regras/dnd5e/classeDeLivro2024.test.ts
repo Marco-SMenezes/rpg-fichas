@@ -121,4 +121,11 @@ describe('magias sempre preparadas da própria classe', () => {
     expect(magiasSempre({ ...p, nivel: 4 }).map((m) => m.id)).toEqual([a])
     expect(magiasSempre({ ...p, nivel: 5 }).map((m) => m.id).sort()).toEqual([a, b].sort())
   })
+
+  it('aceita magia que vem no mesmo livro da classe', () => {
+    const nova = { ...MAGIAS[0]!, id: 'magia-do-mesmo-livro-24', nome: 'Magia do Mesmo Livro' }
+    const r = registrarLivro('phb24', { magias: [nova], classes: [classe({ magiasSempre: { 1: ['magia-do-mesmo-livro-24'] } })] })
+    expect(r.ignorados).toEqual([])
+    expect((obterClasse('classe-teste') as { magiasSempre?: Record<number, string[]> }).magiasSempre).toEqual({ 1: ['magia-do-mesmo-livro-24'] })
+  })
 })

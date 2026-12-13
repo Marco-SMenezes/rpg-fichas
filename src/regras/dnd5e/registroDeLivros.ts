@@ -314,6 +314,19 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
   descarregarLivro(livro)
   const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, especies: 0, antecedentes: 0, maestrias: 0, ignorados: [] }
 
+  // As magias entram primeiro: classes e subclasses conferem os ids delas.
+  for (const m of dados.magias ?? []) {
+    if (MAGIAS.some((x) => x.id === m.id)) {
+      relatorio.ignorados.push(`${m.id}: id de magia já existe`)
+      continue
+    }
+    const nova = { ...m, fonte: livro }
+    MAGIAS.push(nova)
+    // A ficha procura magias pelo id: sem isto, magia de livro escolhida sumiria da lista do personagem.
+    MAGIA_POR_ID[nova.id] = nova
+    relatorio.magias++
+  }
+
   for (const c of dados.classes ?? []) {
     if (!classeValida(c)) {
       relatorio.ignorados.push(`${c?.id ?? '?'}: classe com dados incompletos`)
@@ -378,18 +391,6 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     }
     ANTECEDENTES.push({ ...a, fonte: livro })
     relatorio.antecedentes++
-  }
-
-  for (const m of dados.magias ?? []) {
-    if (MAGIAS.some((x) => x.id === m.id)) {
-      relatorio.ignorados.push(`${m.id}: id de magia já existe`)
-      continue
-    }
-    const nova = { ...m, fonte: livro }
-    MAGIAS.push(nova)
-    // A ficha procura magias pelo id: sem isto, magia de livro escolhida sumiria da lista do personagem.
-    MAGIA_POR_ID[nova.id] = nova
-    relatorio.magias++
   }
 
   for (const s of dados.subclasses ?? []) {
