@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { duplicarPersonagem, exportar, importar } from '../../armazenamento/personagens'
 import { vidaDaFichaLivre } from '../../combate/regras'
+import { converterPara2024, podeConverterPara2024 } from '../../regras/dnd5e/motor/conversao'
 import { calcularFicha } from '../../regras/dnd5e/motor/ficha'
 import type { Personagem } from '../../regras/dnd5e/tipos'
 import { Dialogo } from '../componentes/Dialogo'
@@ -202,6 +203,19 @@ export function Lista() {
                     const copia = personagens.salvar(duplicarPersonagem(escolhido.p))
                     setMensagem(`${copia.nome} criado.`)
                   }}
+                  aoConverter={
+                    podeConverterPara2024(escolhido.p)
+                      ? () => {
+                          const conversao = converterPara2024(escolhido.p)
+                          if (!conversao) return
+                          const copia = personagens.salvar({
+                            ...duplicarPersonagem(conversao.personagem),
+                            nome: `${escolhido.p.nome} (2024)`,
+                          })
+                          setMensagem(`${copia.nome} criado. Abra a ficha e confira: ${conversao.avisos.join(' ')}`)
+                        }
+                      : undefined
+                  }
                   aoExportar={() => baixarArquivo(`${nomeDeArquivo(escolhido.p.nome)}.json`, exportar([escolhido.p]))}
                   aoExcluir={() => setExcluindo(escolhido)}
                 />
