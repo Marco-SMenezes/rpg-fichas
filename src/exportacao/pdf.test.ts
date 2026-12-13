@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { criarPersonagem } from '../regras/dnd5e/motor/criacao'
-import { preencherModelo } from './pdf'
+import { ModeloDiferente, preencherModelo } from './pdf'
 
 // Modelo inventado só com alguns campos: o arquivo real nunca entra no repositório.
 async function modeloDeTeste() {
@@ -41,5 +41,20 @@ describe('preencher o modelo de PDF', () => {
     expect(form.getTextField('Nome do Personagem').getText()).toBe('Kael')
     expect(form.getTextField('Perícia - Furtividade').getText()).toBe('+7')
     expect(form.getCheckBox('Check Box -Perícia - Furtividade').isChecked()).toBe(true)
+  })
+
+  it('recusa um PDF editável de outro modelo, em vez de sair em branco', async () => {
+    const doc = await PDFDocument.create()
+    doc.getForm().createTextField('Campo0').addToPage(doc.addPage(), { x: 20, y: 700, width: 100, height: 20 })
+    const p = criarPersonagem(
+      {
+        nome: 'Kael', conceito: '', jogador: '', racaId: 'humano', subracaId: null, classeId: 'ladino',
+        antecedenteId: 'criminoso', metodoAtributos: 'padrao', atributosBase: { for: 8, des: 15, con: 13, int: 10, sab: 12, car: 14 },
+        periciasEscolhidas: ['acrobacia', 'furtividade', 'percepcao', 'enganacao'], especializacoes: [],
+        ferramentasEscolhidas: [], idiomasEscolhidos: [], equipamento: {},
+      },
+      new Date('2026-01-01T00:00:00Z'),
+    )
+    await expect(preencherModelo(await doc.save(), p)).rejects.toThrow(ModeloDiferente)
   })
 })

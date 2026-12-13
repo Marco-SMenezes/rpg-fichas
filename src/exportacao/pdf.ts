@@ -50,11 +50,29 @@ export async function esquecerModelo(): Promise<void> {
   })
 }
 
+/** O PDF tem o campo que só a ficha esperada tem? */
+export async function modeloServe(bytes: Uint8Array): Promise<boolean> {
+  try {
+    const { PDFDocument } = await import('pdf-lib')
+    return !!(await PDFDocument.load(bytes)).getForm().getFieldMaybe('Nome do Personagem')
+  } catch {
+    return false
+  }
+}
+
+export class ModeloDiferente extends Error {
+  constructor() {
+    super('O PDF escolhido não é o modelo de ficha esperado.')
+  }
+}
+
 /** Preenche o modelo e devolve o PDF pronto. Campo que o modelo não tem é ignorado. */
 export async function preencherModelo(modelo: Uint8Array, p: Personagem): Promise<Uint8Array> {
   const { PDFDocument } = await import('pdf-lib')
   const doc = await PDFDocument.load(modelo)
   const form = doc.getForm()
+  // Outro PDF editável (de outra edição ou de outro autor) tem outros nomes de campo e sairia em branco.
+  if (!form.getFieldMaybe('Nome do Personagem')) throw new ModeloDiferente()
   const { texto, marcadas } = camposDoPdf(p)
   for (const [nome, valor] of Object.entries(texto)) {
     try {

@@ -13,7 +13,7 @@ import { ResumoFichaLivre, ResumoPersonagem } from '../componentes/ResumoPersona
 import { Retrato } from '../componentes/CampoRetrato'
 import { personagens, useNuvem, usePersonagens } from '../estado'
 import { caminho } from '../rotas'
-import { baixarPdf, esquecerModelo, guardarModelo, modeloGuardado, preencherModelo } from '../../exportacao/pdf'
+import { ModeloDiferente, baixarPdf, esquecerModelo, guardarModelo, modeloGuardado, modeloServe, preencherModelo } from '../../exportacao/pdf'
 import { useLivrosAtivos } from '../livros'
 import { baixarArquivo, fichaDisponivel, nomeDeArquivo, resumoPersonagem } from '../util'
 
@@ -34,9 +34,13 @@ export function Lista() {
     try {
       baixarPdf(`${nomeDeArquivo(p.nome)}.pdf`, await preencherModelo(modelo, p))
       setMensagem(`${p.nome} exportado em PDF.`)
-    } catch {
+    } catch (erro) {
       await esquecerModelo()
-      setMensagem('Não consegui preencher este PDF. Escolha de novo o modelo de ficha editável de D&D.')
+      setMensagem(
+        erro instanceof ModeloDiferente
+          ? 'Esse PDF não é o modelo de ficha esperado (os campos têm outros nomes). Use a ficha editável de D&D em português com o campo "Nome do Personagem", como o A-d.pdf.'
+          : 'Não consegui preencher este PDF. Escolha de novo o modelo de ficha editável de D&D.',
+      )
     }
   }
   /** Exporta no PDF editável. Na primeira vez pede o modelo, que fica guardado neste aparelho. */
@@ -50,9 +54,14 @@ export function Lista() {
   const aoEscolherModelo = async (arquivo: File | undefined) => {
     const p = aguardandoModelo.current
     aguardandoModelo.current = null
-    if (!arquivo || !p) return
+    if (!arquivo) return
     const bytes = new Uint8Array(await arquivo.arrayBuffer())
+    if (!(await modeloServe(bytes))) {
+      setMensagem('Esse PDF não é o modelo de ficha esperado (os campos têm outros nomes). Use a ficha editável de D&D em português com o campo "Nome do Personagem", como o A-d.pdf.')
+      return
+    }
     await guardarModelo(bytes)
+    if (!p) return setMensagem('Modelo do PDF trocado.')
     await gerarPdf(p, bytes)
   }
   const itens = useMemo(() => itensDoGrupo(lista, livresDoAparelho, modelosDoAparelho), [lista, livresDoAparelho, modelosDoAparelho])
@@ -130,6 +139,10 @@ export function Lista() {
             <button type="button" className="botao botao--fantasma" onClick={() => entrada.current?.click()}>
               <Icone nome="subir" />
               Importar
+            </button>
+            <button type="button" className="botao botao--fantasma" onClick={() => entradaModelo.current?.click()}>
+              <Icone nome="subir" />
+              Trocar modelo do PDF
             </button>
             {lista.length > 1 && (
               <button
