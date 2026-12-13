@@ -171,6 +171,8 @@ export interface ClasseDeLivro {
   niveisIncremento: number[]
   nivelSubclasse: number
   nomeSubclasse: string
+  /** Níveis em que a classe dá Especialização e em quantas perícias (Ladino 1º e 6º, Bardo 2º e 9º). */
+  especializacao?: Classe['especializacao']
   conjuracao?: { tipo: TipoConjurador; atributo: Atributo }
   /** Magias preparadas = atributo + nível ÷ divisor (para baixo), mínimo `minimo` (padrão 1). */
   preparadas?: { atributo: Atributo; divisor: number; minimo?: number; apartirDe?: number }
