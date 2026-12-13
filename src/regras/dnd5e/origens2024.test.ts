@@ -82,7 +82,7 @@ describe('espécies e antecedentes vindos de livro', () => {
 describe('atributos que vêm do antecedente', () => {
   const com = (aumentosDoAntecedente?: Record<string, number>) => {
     registrarLivro('phb24', { especies: [especie], antecedentes: [origem] })
-    return { ...criarPersonagem(base, new Date('2026-01-01T00:00:00Z')), aumentosDoAntecedente }
+    return { ...criarPersonagem(base, new Date('2026-01-01T00:00:00Z')), edicao: '2024' as const, aumentosDoAntecedente }
   }
 
   it('+2 e +1 em atributos diferentes da lista do antecedente', () => {

@@ -1,6 +1,7 @@
 import { obterAntecedente, obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
-import { aumentosValidosDoAntecedente, somarAumentos } from '../../../regras/dnd5e/motor/ficha'
+import { edicaoDaFicha } from '../../../regras/dnd5e/edicoes'
+import { aumentosDaEspecieValem, aumentosValidosDoAntecedente, somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import {
@@ -63,12 +64,19 @@ export function pendenciaNiveis(r: Rascunho): string | null {
 /** Aumentos da espécie, da sub-raça, das escolhas raciais, do talento da espécie e do antecedente (2024). */
 export function aumentosDaCriacao(r: Rascunho): Record<Atributo, number> {
   const raca = obterRaca(r.racaId)
+  const daEspecie = aumentosDaEspecieValem(r, raca)
+  const subraca = obterSubraca(raca, r.subracaId)
+  // Só vale o que a espécie realmente oferece à escolha: sobra de uma espécie anterior não soma.
+  const escolha = [raca, subraca].find((x) => x?.aumentosEscolha)?.aumentosEscolha
+  const escolhidos = escolha
+    ? Array.from(new Set(r.escolhasRaciais.aumentos)).filter((a) => !escolha.excluir.includes(a)).slice(0, escolha.quantidade)
+    : []
   return somarAumentos(
-    raca.aumentos,
-    obterSubraca(raca, r.subracaId)?.aumentos ?? {},
-    Object.fromEntries(r.escolhasRaciais.aumentos.map((a) => [a, 1])),
+    daEspecie ? raca.aumentos : {},
+    daEspecie ? (subraca?.aumentos ?? {}) : {},
+    daEspecie ? Object.fromEntries(escolhidos.map((a) => [a, 1])) : {},
     raca.talento ? aumentosDoTalento(r.escolhasRaciais.talento) : {},
-    aumentosValidosDoAntecedente(obterAntecedente(r.antecedenteId), r.aumentosDoAntecedente),
+    edicaoDaFicha(r) === '2024' ? aumentosValidosDoAntecedente(obterAntecedente(r.antecedenteId), r.aumentosDoAntecedente) : {},
   )
 }
 
