@@ -10,7 +10,8 @@ import { escolhasPendentes } from '../../../regras/dnd5e/motor/progressao'
 import { Topo } from '../../componentes/Topo'
 import { personagens, usePersonagens } from '../../estado'
 import { caminho } from '../../rotas'
-import { resumoPersonagem } from '../../util'
+import { useLivrosAtivos } from '../../livros'
+import { fichaDisponivel, resumoPersonagem } from '../../util'
 import { blocosDisponiveis, SECOES, type Bloco } from './blocos'
 import { ABA_PERSONALIZADA, alternarOculto, definirTodosOcultos, type Layout } from '../../../layout/layout'
 import type { DialogoFicha } from './contexto'
@@ -30,6 +31,7 @@ const MOTIVO_DA_CONFERENCIA = {
 }
 
 export function Ficha({ id }: { id: string }) {
+  useLivrosAtivos() // redesenha quando um livro termina de baixar
   const lista = usePersonagens()
   const p = lista.find((x) => x.id === id)
 
@@ -47,6 +49,20 @@ export function Ficha({ id }: { id: string }) {
         <main id="conteudo" tabIndex={-1} className="pagina vazio">
           <h1>Ficha não encontrada</h1>
           <p className="suave">Ela pode ter sido excluída ou estar salva em outro aparelho.</p>
+          <a className="botao" href={caminho.lista()}>
+            Ver personagens
+          </a>
+        </main>
+      </>
+    )
+  }
+  if (!fichaDisponivel(p)) {
+    return (
+      <>
+        <Topo voltarPara={caminho.lista()} titulo={p.nome} />
+        <main id="conteudo" tabIndex={-1} className="pagina vazio">
+          <h1>Livro ainda não carregado</h1>
+          <p className="suave">Esta ficha usa um livro que ainda não terminou de baixar. Confira a internet e a conta, e a ficha abre sozinha quando o livro chegar. Nada foi alterado.</p>
           <a className="botao" href={caminho.lista()}>
             Ver personagens
           </a>

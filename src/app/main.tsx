@@ -15,6 +15,7 @@ import { App } from './App'
 import { LimiteDeErro } from './componentes/LimiteDeErro'
 import { iniciarTema } from './componentes/Tema'
 import { depoisDeSincronizar, iniciarNuvem } from '../nuvem/nuvem'
+import { registrarCopiasGuardadas } from '../nuvem/livros'
 // Registra modelos e fichas personalizadas na sincronização antes do primeiro envio.
 import { listarFichasLivres, listarModelos, livres } from '../universal/armazenamento'
 import '../bestiario/meus'
@@ -39,6 +40,8 @@ depoisDeSincronizar(() => {
 })
 window.addEventListener('online', () => void reenviarPendentes())
 
+// Livros já guardados no aparelho valem desde o primeiro desenho (fichas deles abrem sem esperar a rede).
+registrarCopiasGuardadas()
 iniciarTema()
 void iniciarNuvem()
 
