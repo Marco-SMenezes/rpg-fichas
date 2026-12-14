@@ -56,8 +56,9 @@ export function pvMedioPorNivel(dadoDeVida: number): number {
  * PV máximos. O mod. de Constituição atual vale para todos os níveis, já que
  * mudar a Constituição altera os PV como se fosse desde o 1º nível (LdJ p. 179).
  */
-export function pvMaximo(dadoDeVida: number, modCon: number, ganhosPorNivel: number[]): number {
-  const demais = ganhosPorNivel.reduce((total, dado) => total + dado + modCon, 0)
+export function pvMaximo(dadoDeVida: number, modCon: number, ganhosPorNivel: number[], minimoPorNivel = 0): number {
+  // 2024 (LdJ p. 43): o ganho de cada nível é no mínimo 1 PV, mesmo com Constituição negativa.
+  const demais = ganhosPorNivel.reduce((total, dado) => total + Math.max(minimoPorNivel, dado + modCon), 0)
   return Math.max(1, pvPrimeiroNivel(dadoDeVida, modCon) + demais)
 }
 
@@ -77,9 +78,14 @@ export function capacidadeDeCarga(forca: number): { carga: number; arrastar: num
 }
 
 /**
- * Dados de vida recuperados num descanso longo: metade do total (LdJ p. 188).
- * O livro não dá mínimo nem diz como arredondar; arredonda para baixo.
+ * Dados de vida recuperados num descanso longo. 2014 (LdJ p. 188): metade do total, sem mínimo no livro em português,
+ * arredondando para baixo. 2024 (glossário, "Descanso Longo"): todos os dados gastos voltam.
  */
-export function dadosDeVidaRecuperados(total: number): number {
-  return Math.floor(total / 2)
+export function dadosDeVidaRecuperados(total: number, edicao: '2014' | '2024' = '2014'): number {
+  return edicao === '2024' ? total : Math.floor(total / 2)
+}
+
+/** Cura de um Dado de Vida gasto num descanso curto: dado + Con; 2014 aceita 0 (p. 188), 2024 dá no mínimo 1 (glossário). */
+export function curaDeDadoDeVida(rolagem: number, modCon: number, edicao: '2014' | '2024' = '2014'): number {
+  return Math.max(edicao === '2024' ? 1 : 0, rolagem + modCon)
 }

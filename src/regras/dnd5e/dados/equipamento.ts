@@ -234,6 +234,19 @@ export const CATALOGO: Record<string, ItemCatalogo> = Object.fromEntries(
   [...ARMADURAS, ...ARMAS, ...ITENS].map((i) => [i.id, i]),
 )
 
+/** Armas que mudaram de dano ou de propriedades no Livro do Jogador de 2024 (capítulo 6, tabela Armas). */
+const AJUSTES_DE_2024: Record<string, Partial<Omit<Arma, 'tipo' | 'id'>>> = {
+  lancaDeMontaria: { dano: '1d10' },
+  picaretaDeGuerra: { propriedades: ['versatil'], versatil: '1d10' },
+  tridente: { dano: '1d8', versatil: '1d10' },
+}
+
+/** A arma como vale na edição da ficha: em 2024 algumas têm outro dano. */
+export function armaDaEdicao(arma: Arma, edicao: '2014' | '2024'): Arma {
+  const ajuste = edicao === '2024' ? AJUSTES_DE_2024[arma.id] : undefined
+  return ajuste ? { ...arma, ...ajuste } : arma
+}
+
 export function buscarItem(id: string): ItemCatalogo | undefined {
   return CATALOGO[id]
 }

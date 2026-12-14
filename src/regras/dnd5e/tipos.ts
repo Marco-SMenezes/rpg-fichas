@@ -264,6 +264,10 @@ export interface Recurso {
   recarga: 'curto' | 'longo'
   detalhe: string
   pagina: Pagina
+  /** Usos que voltam num descanso curto mesmo com recarga longa (2024: Fúria, Canalizar Divindade…); `todos` devolve todos. */
+  curtoRecupera?: number | 'todos'
+  /** Nível de classe em que `curtoRecupera` passa a valer (padrão 1). */
+  curtoApartirDe?: number
 }
 
 /** Escolha feita ao ganhar um nível (estilo de luta, totem…). */
@@ -309,6 +313,8 @@ export interface RegrasDeClasse {
   pvPorNivel?: number
   /** Metade da proficiência (para baixo) em testes de habilidade sem proficiência (Versatilidade do bardo). */
   meiaProficiencia?: (nivel: number) => boolean
+  /** Metade da proficiência nos testes sem proficiência de alguns atributos (Atleta Notável do campeão: For, Des e Con, para cima). */
+  meiaProficienciaEm?: (nivel: number) => { atributos: Atributo[]; paraCima: boolean } | null
   /** Truques, magias conhecidas ou preparadas (também em subclasses conjuradoras). */
   magias?: {
     preparadas?: (c: ContextoClasse) => number

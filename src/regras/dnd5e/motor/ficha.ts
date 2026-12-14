@@ -3,7 +3,7 @@
  * Nada aqui depende da interface.
  */
 import { ATRIBUTOS, NOME_PERICIA, PERICIAS } from '../dados/atributos'
-import { buscarItem } from '../dados/equipamento'
+import { armaDaEdicao, buscarItem } from '../dados/equipamento'
 import {
   obterAntecedente,
   obterClasse,
@@ -435,6 +435,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
   const regras = regrasDeCalculo(p)
   const talentos = efeitosDosTalentos(p, ctx)
+  // Exaustão de 2024 (glossário, "Exaustão"): cada nível reduz em 2 todo Teste de d20 (perícia, salvaguarda, ataque, iniciativa).
+  const exaustao = p.estado.exaustao ?? 0
+  const em2024 = edicaoDaFicha(p) === '2024'
+  const penalidadeD20 = em2024 ? 2 * exaustao : 0
 
   // Testes de resistência
   const resistenciasProf = new Set<Atributo>([
@@ -450,13 +454,19 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     const proficiente = resistenciasProf.has(id)
     resistencias[id] = {
       proficiente,
-      bonus: bonusTeste(atributos[id].modificador, prof, proficiente ? 1 : 0) + bonusResist,
+      bonus: bonusTeste(atributos[id].modificador, prof, proficiente ? 1 : 0) + bonusResist - penalidadeD20,
     }
   }
 
   // Perícias
   const proficientes = periciasProficientes(p)
-  const meiaProf = regrasAtivas(p).some((r) => r.meiaProficiencia?.(nivel)) ? Math.floor(prof / 2) : 0
+  // Pau pra Toda Obra (bardo) e Atleta Notável (campeão): metade da proficiência em testes sem proficiência.
+  const meias = regrasAtivas(p).flatMap((r) => [
+    r.meiaProficiencia?.(nivel) ? { atributos: ATRIBUTOS.map((a) => a.id), paraCima: false } : null,
+    r.meiaProficienciaEm?.(nivel) ?? null,
+  ])
+  const meiaProfDe = (atributo: Atributo) =>
+    Math.max(0, ...meias.filter((m) => m?.atributos.includes(atributo)).map((m) => (m!.paraCima ? Math.ceil(prof / 2) : Math.floor(prof / 2))))
   const especializacoes = especializacoesDe(p)
   const pericias: LinhaPericia[] = PERICIAS.map((pericia) => {
     const especialista = especializacoes.has(pericia.id) && proficientes.has(pericia.id)
@@ -466,7 +476,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       nome: NOME_PERICIA[pericia.id],
       atributo: pericia.atributo,
       grau,
-      bonus: bonusTeste(atributos[pericia.atributo].modificador, prof, grau) + (grau === 0 ? meiaProf : 0),
+      bonus: bonusTeste(atributos[pericia.atributo].modificador, prof, grau) + (grau === 0 ? meiaProfDe(pericia.atributo) : 0) - penalidadeD20,
     }
   })
   const percepcao = pericias.find((x) => x.id === 'percepcao')!
@@ -547,22 +557,29 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     if (permitido) deslocamento += extra.metros
   }
 
-  // Exaustão e condições (LdJ p. 291–292)
-  const exaustao = p.estado.exaustao ?? 0
+  // Exaustão e condições (LdJ p. 291–292; 2024: glossário)
   const condicoesAtivas = (p.estado.condicoes ?? []).map((id) => CONDICAO_POR_ID[id]).filter((c) => !!c)
-  if (exaustao >= 5) deslocamento = 0
+  if (em2024) deslocamento = Math.max(0, deslocamento - 1.5 * exaustao)
+  else if (exaustao >= 5) deslocamento = 0
   else if (exaustao >= 2) deslocamento = deslocamento / 2
   const parado = condicoesAtivas.find((c) => c.paraDeslocamento)
   if (parado) deslocamento = 0
-  if (exaustao > 0) avisos.push(`Exaustão ${exaustao}: ${EXAUSTAO.slice(1, exaustao + 1).join(' ')}`)
+  if (exaustao > 0) {
+    avisos.push(
+      em2024
+        ? `Exaustão ${exaustao}: −${penalidadeD20} em todo Teste de d20 (já descontado nos bônus) e deslocamento reduzido em ${String(1.5 * exaustao).replace('.', ',')} m.`
+        : `Exaustão ${exaustao}: ${EXAUSTAO.slice(1, exaustao + 1).join(' ')}`,
+    )
+  }
   if (parado) avisos.push(`${parado.nome}: deslocamento 0.`)
 
   // Ataques: armas no inventário
   const armasExtras = [...racial.armas, ...talentos.armas]
   const ataques: Ataque[] = []
   for (const item of p.inventario) {
-    const catalogo = item.itemId ? buscarItem(item.itemId) : undefined
-    if (catalogo?.tipo !== 'arma') continue
+    const doCatalogo = item.itemId ? buscarItem(item.itemId) : undefined
+    if (doCatalogo?.tipo !== 'arma') continue
+    const catalogo = armaDaEdicao(doCatalogo, edicaoDaFicha(p))
     const artesDoNivel = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
     const armaDeMonge =
       !!artesDoNivel &&
@@ -576,6 +593,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       prof,
       proficienteComArma(catalogo, classe, armasExtras) || categoriasExtras.includes(catalogo.categoria),
     )
+    ataque.bonusAtaque -= penalidadeD20
     // Estilos de luta (LdJ p. 85): Arquearia +2 no ataque à distância; Duelismo +2 no dano com arma de uma mão.
     if (estilos.includes('arquearia') && catalogo.alcance === 'distancia') ataque.bonusAtaque += 2
     if (estilos.includes('duelismo') && catalogo.alcance === 'corpo' && !catalogo.propriedades.includes('duasMaos')) {
@@ -590,7 +608,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ataques.unshift({
       uid: 'desarmado',
       nome: 'Ataque desarmado',
-      bonusAtaque: mod + prof,
+      bonusAtaque: mod + prof - penalidadeD20,
       dano: formatarDano(artes, mod),
       danoVersatil: null,
       tipoDano: 'concussão',
@@ -652,7 +670,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ? {
         atributo: fonteMagia.atributo,
         cd: cdMagia(prof, atributos[fonteMagia.atributo].modificador),
-        ataque: ataqueMagia(prof, atributos[fonteMagia.atributo].modificador),
+        ataque: ataqueMagia(prof, atributos[fonteMagia.atributo].modificador) - penalidadeD20,
         espacos: espacosDeMagia(fonteMagia.tipo, nivel),
         preparadas: fonteDeMagias?.preparadas?.(ctx) ?? null,
         conhecidas: (() => {
@@ -677,17 +695,18 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     atributos,
     resistencias,
     pericias,
-    percepcaoPassiva: percepcaoPassiva(percepcao.bonus) + talentos.passivas,
+    // A passiva não rola dado: a penalidade de exaustão de 2024 não conta.
+    percepcaoPassiva: percepcaoPassiva(percepcao.bonus + penalidadeD20) + talentos.passivas,
     ca: { valor: ca, descricao: descricaoCa },
-    iniciativa: atributos.des.modificador + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0),
+    iniciativa: atributos.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
     deslocamento,
     exaustao,
     ambidestro,
     magiasDeTalento:
       talentosDe(p).reduce((n, t) => n + (t.talento.magias?.(t.escolhas).length ?? 0), 0) +
       racial.magias.filter((m) => nivel >= (m.apartirDe ?? 1) && MAGIA_POR_ID[m.id]).length,
-    pvMaximo: (exaustao >= 4 ? (x: number) => Math.floor(x / 2) : (x: number) => x)(
-      pvMaximo(classe.dadoDeVida, atributos.con.modificador, p.pvPorNivel.slice(0, nivel - 1)) +
+    pvMaximo: (!em2024 && exaustao >= 4 ? (x: number) => Math.floor(x / 2) : (x: number) => x)(
+      pvMaximo(classe.dadoDeVida, atributos.con.modificador, p.pvPorNivel.slice(0, nivel - 1), em2024 ? 1 : 0) +
       (racial.pvPorNivel + talentos.pvPorNivel + regras.reduce((n, r) => n + (r.pvPorNivel ?? 0), 0)) * nivel +
       talentos.pvFixo +
       regras.reduce((n, r) => n + (r.pvExtra?.(ctx) ?? 0), 0),
@@ -697,7 +716,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     dadosDeVidaRestantes: Math.max(0, nivel - p.estado.dadosDeVidaGastos),
     ataques,
     ferramentasDeLadrao: ferramentas.includes('Ferramentas de ladrão')
-      ? bonusTeste(atributos.des.modificador, prof, p.especializacoes.includes('ferramentasDeLadrao') ? 2 : 1)
+      ? bonusTeste(atributos.des.modificador, prof, p.especializacoes.includes('ferramentasDeLadrao') ? 2 : 1) - penalidadeD20
       : null,
     ataqueFurtivo: classe.id === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
     habilidades,

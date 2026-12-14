@@ -14,7 +14,8 @@ import type {
   Personagem,
   ValoresAtributos,
 } from '../tipos'
-import { dadosDeVidaRecuperados, pvMedioPorNivel } from './calculos'
+import { curaDeDadoDeVida, dadosDeVidaRecuperados, pvMedioPorNivel } from './calculos'
+import { edicaoDaFicha } from '../edicoes'
 import { calcularAtributos, calcularFicha, especializacoesDe, NOME_CATEGORIA_ARMADURA, periciasProficientes, regrasComOpcionais, substituidasPorOpcionais } from './ficha'
 import { problemaNasMagiasDoNivel } from './travas'
 import { talentosDe } from './talentos'
@@ -155,16 +156,21 @@ export function definirTemporario(p: Personagem, valor: number): Personagem {
 }
 
 /**
- * Descanso curto: gasta dados de vida. Cada dado rolado + mod. Con, mínimo 0 (LdJ p. 188).
+ * Descanso curto: gasta dados de vida. Cada dado rolado + mod. Con, mínimo 0 em 2014 (LdJ p. 188) e 1 em 2024.
  * `rolagens` são os resultados dos dados gastos.
  */
 export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
   const ficha = calcularFicha(p)
   const gastos = Math.min(rolagens.length, ficha.dadosDeVidaRestantes)
-  const cura = rolagens.slice(0, gastos).reduce((total, r) => total + Math.max(0, r + ficha.atributos.con.modificador), 0)
+  const cura = rolagens.slice(0, gastos).reduce((total, r) => total + curaDeDadoDeVida(r, ficha.atributos.con.modificador, edicaoDaFicha(p)), 0)
   const curado = curar(p, cura)
   const curtos = new Set(ficha.recursos.filter((r) => r.recarga === 'curto').map((r) => r.id))
   const recursosGastos = Object.fromEntries(Object.entries(p.estado.recursosGastos ?? {}).filter(([id]) => !curtos.has(id)))
+  // Recarga longa com volta parcial no descanso curto (2024: um uso da Fúria, do Canalizar Divindade…).
+  for (const r of ficha.recursos) {
+    if (r.recarga !== 'longo' || r.curtoRecupera === undefined || p.nivel < (r.curtoApartirDe ?? 1) || !recursosGastos[r.id]) continue
+    recursosGastos[r.id] = r.curtoRecupera === 'todos' ? 0 : Math.max(0, recursosGastos[r.id]! - r.curtoRecupera)
+  }
   // Magia de pacto (bruxo): os espaços voltam no descanso curto.
   const pacto = obterClasse(p.classeId).conjuracao?.tipo === 'pacto'
   return comEstado(curado, {
@@ -175,13 +181,13 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
 }
 
 /**
- * Descanso longo (LdJ p. 188): PV ao máximo, recupera metade dos dados de vida,
+ * Descanso longo (LdJ p. 188): PV ao máximo, recupera metade dos dados de vida (2024: todos),
  * espaços de magia voltam e PV temporários acabam (p. 200). Exige ao menos 1 PV.
  */
 export function descansoLongo(p: Personagem): Personagem {
   if (p.estado.pvAtual < 1) return p
   const ficha = calcularFicha(p)
-  const recuperados = dadosDeVidaRecuperados(ficha.dadosDeVidaTotal)
+  const recuperados = dadosDeVidaRecuperados(ficha.dadosDeVidaTotal, edicaoDaFicha(p))
   return comEstado(p, {
     pvAtual: ficha.pvMaximo,
     pvTemporario: 0,
