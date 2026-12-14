@@ -159,7 +159,6 @@ export function Guia() {
   const ordensDaSecao = ORDENS_POR_SECAO[secao]
   const ordemVale = ordensDaSecao?.includes(ordemLista) ? ordemLista : 'padrao'
   const recorte = useMemo(() => ({ livros: livros.filter((l) => ativos.includes(l)), ordem: ordemVale }), [livros, ativos, ordemVale])
-  const [livrosAbertos, setLivrosAbertos] = useState(false)
   const livrosDoFiltro = LIVROS.filter((l) => ativos.includes(l.id))
   const comFiltroDeLivros = SECOES_COM_LIVRO.includes(secao) && livrosDoFiltro.length > 1
   const termo = semAcento(busca.trim())
@@ -278,7 +277,7 @@ export function Guia() {
                 </label>
               </>
             )}
-            {comFiltroDeLivros && <CampoDeLivros marcados={recorte.livros} aberto={livrosAbertos} aoAlternar={() => setLivrosAbertos((v) => !v)} />}
+            {comFiltroDeLivros && <FiltroDeLivros livros={livrosDoFiltro} marcados={recorte.livros} aoMudar={setLivros} />}
             {ordensDaSecao && (
               <label className="campo">
                 <span className="rotulo">Ordem</span>
@@ -297,7 +296,6 @@ export function Guia() {
               Só favoritos
             </label>
           </div>
-          {comFiltroDeLivros && livrosAbertos && <ListaDeLivros livros={livrosDoFiltro} marcados={recorte.livros} aoMudar={setLivros} />}
         </div>
 
         <RecorteDoGuia.Provider value={recorte}>
@@ -862,10 +860,30 @@ export function SeletorOrdem({ valor, aoMudar }: { valor: OrdemDeMonstros; aoMud
   )
 }
 
-/** Campo do filtro de livros: principais e complementos na mesma lista. Sem nenhum marcado, vale tudo o que está ligado. */
-function CampoDeLivros({ marcados, aberto, aoAlternar }: { marcados: LivroId[]; aberto: boolean; aoAlternar: () => void }) {
+/**
+ * Filtro de livros: principais e complementos na mesma lista. Sem nenhum marcado, vale tudo o que está ligado.
+ * Menu suspenso colado ao campo, por cima da lista; fecha ao clicar fora ou com Esc.
+ */
+function FiltroDeLivros({ livros, marcados, aoMudar }: { livros: typeof LIVROS; marcados: LivroId[]; aoMudar: (l: LivroId[]) => void }) {
+  const [aberto, setAberto] = useState(false)
+  const raiz = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!aberto) return
+    const fora = (e: PointerEvent) => {
+      if (!raiz.current?.contains(e.target as Node)) setAberto(false)
+    }
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAberto(false)
+    }
+    document.addEventListener('pointerdown', fora)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('pointerdown', fora)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [aberto])
   return (
-    <div className="campo">
+    <div ref={raiz} className="campo guia__livros">
       <span className="rotulo" id="rotulo-livros">
         Livro
       </span>
@@ -875,28 +893,24 @@ function CampoDeLivros({ marcados, aberto, aoAlternar }: { marcados: LivroId[]; 
         aria-labelledby="rotulo-livros"
         aria-expanded={aberto}
         aria-controls="lista-livros"
-        onClick={aoAlternar}
+        onClick={() => setAberto((v) => !v)}
       >
         {marcados.length === 0 ? 'Todos' : `${marcados.length} marcado${marcados.length > 1 ? 's' : ''}`}
       </button>
-    </div>
-  )
-}
-
-/** As caixas dos livros, numa linha própria abaixo dos filtros (não flutua, então não se perde ao rolar). */
-function ListaDeLivros({ livros, marcados, aoMudar }: { livros: typeof LIVROS; marcados: LivroId[]; aoMudar: (l: LivroId[]) => void }) {
-  return (
-    <div id="lista-livros" className="guia__livros-lista" role="group" aria-label="Livros">
-      {livros.map((l) => (
-        <label key={l.id} className="alternar">
-          <input
-            type="checkbox"
-            checked={marcados.includes(l.id)}
-            onChange={(e) => aoMudar(e.target.checked ? [...marcados, l.id] : marcados.filter((x) => x !== l.id))}
-          />
-          {l.nome}
-        </label>
-      ))}
+      {aberto && (
+        <div id="lista-livros" className="guia__livros-lista" role="group" aria-label="Livros">
+          {livros.map((l) => (
+            <label key={l.id} className="alternar">
+              <input
+                type="checkbox"
+                checked={marcados.includes(l.id)}
+                onChange={(e) => aoMudar(e.target.checked ? [...marcados, l.id] : marcados.filter((x) => x !== l.id))}
+              />
+              {l.nome}
+            </label>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
