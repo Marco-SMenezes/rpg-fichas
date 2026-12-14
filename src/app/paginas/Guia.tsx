@@ -35,7 +35,7 @@ const SECOES = [
   ['condicoes', 'Condições', 'olho'],
   ['equipamento', 'Equipamento', 'escudo'],
   ['regras', 'Regras', 'livro'],
-  ['monstros', 'Monstros', 'grade'],
+  ['monstros', 'Monstros', 'caveira'],
 ] as const satisfies readonly (readonly [string, string, NomeIcone])[]
 type Secao = (typeof SECOES)[number][0]
 
