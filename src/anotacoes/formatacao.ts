@@ -38,18 +38,19 @@ export type Bloco =
   | { t: 'paragrafo'; filhos: Trecho[] }
   | { t: 'lista'; ordenada: boolean; itens: ItemDeLista[] }
 
-/** Negrito (`**x**`) e itálico (`*x*`), um dentro do outro. */
+/** Negrito (`**x**`), itálico (`*x*`) e os dois (`***x***`), um dentro do outro. */
 export function lerTrechos(texto: string, alvos?: Alvos): Trecho[] {
   const saida: Trecho[] = []
   const puro = (v: string): Trecho[] => (alvos ? ligar(v, alvos) : [{ t: 'texto', v }])
   let resto = texto
-  const acha = /\*\*(?=\S)([^]*?\S)\*\*|\*(?=[^\s*])([^*]*?[^\s*])\*/
+  const acha = /\*\*\*(?=[^\s*])([^]*?[^\s*])\*\*\*|\*\*(?=\S)([^]*?\S)\*\*|\*(?=[^\s*])([^*]*?[^\s*])\*/
   for (;;) {
     const m = acha.exec(resto)
     if (!m) break
     if (m.index > 0) saida.push(...puro(resto.slice(0, m.index)))
-    if (m[1] !== undefined) saida.push({ t: 'negrito', filhos: lerTrechos(m[1], alvos) })
-    else saida.push({ t: 'italico', filhos: lerTrechos(m[2] ?? '', alvos) })
+    if (m[1] !== undefined) saida.push({ t: 'negrito', filhos: [{ t: 'italico', filhos: lerTrechos(m[1], alvos) }] })
+    else if (m[2] !== undefined) saida.push({ t: 'negrito', filhos: lerTrechos(m[2], alvos) })
+    else saida.push({ t: 'italico', filhos: lerTrechos(m[3] ?? '', alvos) })
     resto = resto.slice(m.index + m[0].length)
   }
   if (resto) saida.push(...puro(resto))
@@ -58,18 +59,25 @@ export function lerTrechos(texto: string, alvos?: Alvos): Trecho[] {
 
 const ANTES_DO_ARROBA = /[\s([{"'“-]/
 
-/** Troca `[[Título]]` e `@Nome` (o maior nome conhecido que bater) por links. */
-function ligar(texto: string, alvos: Alvos): Trecho[] {
-  const saida: Trecho[] = []
-  let corrente = ''
-  const soltar = () => {
-    if (!corrente) return
-    if (alvos.termos) {
-      for (const p of marcarTermos(corrente, alvos.termos)) saida.push('termo' in p ? { t: 'termo', v: p.v, termo: p.termo } : { t: 'texto', v: p.v })
-    } else saida.push({ t: 'texto', v: corrente })
-    corrente = ''
-  }
+/** Um trecho do texto que vira menção ou termo do jogo: [de, ate) no texto bruto. */
+export type Marca =
+  { tipo: 'link'; de: number; ate: number; v: string; href: string | null } | { tipo: 'termo'; de: number; ate: number; v: string; termo: Termo }
+
+/** Acha `[[Título]]`, `@Nome` (o maior nome conhecido que bater) e termos do jogo, com a posição de cada um. */
+export function acharMarcas(texto: string, alvos: Alvos): Marca[] {
+  const marcas: Marca[] = []
   const nomes = [...alvos.personagens].sort((a, b) => b.nome.length - a.nome.length)
+  let solto = 0
+  const termosAte = (ate: number) => {
+    if (!alvos.termos || ate <= solto) return
+    for (const p of marcarTermos(texto.slice(solto, ate), alvos.termos)) {
+      if ('termo' in p) {
+        const de = solto
+        marcas.push({ tipo: 'termo', de, ate: de + p.v.length, v: p.v, termo: p.termo })
+      }
+      solto += p.v.length
+    }
+  }
   let i = 0
   while (i < texto.length) {
     if (texto.startsWith('[[', i)) {
@@ -77,9 +85,10 @@ function ligar(texto: string, alvos: Alvos): Trecho[] {
       const titulo = fim > i + 2 ? texto.slice(i + 2, fim) : ''
       if (titulo && !titulo.includes('\n') && !titulo.includes('[')) {
         const alvo = alvos.notas.find((n) => normalizar(n.titulo.trim()) === normalizar(titulo.trim()))
-        soltar()
-        saida.push({ t: 'link', v: titulo.trim(), href: alvo?.href ?? null })
+        termosAte(i)
+        marcas.push({ tipo: 'link', de: i, ate: fim + 2, v: titulo.trim(), href: alvo?.href ?? null })
         i = fim + 2
+        solto = i
         continue
       }
     }
@@ -91,16 +100,29 @@ function ligar(texto: string, alvos: Alvos): Trecho[] {
       })
       if (alvo) {
         const tam = alvo.nome.trim().length
-        soltar()
-        saida.push({ t: 'link', v: texto.slice(i, i + 1 + tam), href: alvo.href })
+        termosAte(i)
+        marcas.push({ tipo: 'link', de: i, ate: i + 1 + tam, v: texto.slice(i, i + 1 + tam), href: alvo.href })
         i += 1 + tam
+        solto = i
         continue
       }
     }
-    corrente += texto[i]
     i++
   }
-  soltar()
+  termosAte(texto.length)
+  return marcas
+}
+
+/** Troca as marcas achadas por links e termos. */
+function ligar(texto: string, alvos: Alvos): Trecho[] {
+  const saida: Trecho[] = []
+  let pos = 0
+  for (const m of acharMarcas(texto, alvos)) {
+    if (m.de > pos) saida.push({ t: 'texto', v: texto.slice(pos, m.de) })
+    saida.push(m.tipo === 'link' ? { t: 'link', v: m.v, href: m.href } : { t: 'termo', v: m.v, termo: m.termo })
+    pos = m.ate
+  }
+  if (pos < texto.length) saida.push({ t: 'texto', v: texto.slice(pos) })
   return saida
 }
 

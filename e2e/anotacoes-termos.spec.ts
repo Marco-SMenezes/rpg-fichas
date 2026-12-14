@@ -5,17 +5,27 @@ test('magias, condições e monstros do texto abrem o resumo do livro', async ({
   const nuvem = await ligarNuvem(page, { campanhas: [] })
   nuvem
     .tabela('anotacoes')
-    .push({ id: 'n1', campanha_id: null, pasta_id: null, autor: EU, titulo: 'Emboscada', texto: 'O mago lançou Bola de Fogo e o Goblin ficou cego.', compartilhada: false })
+    .push({
+      id: 'n1',
+      campanha_id: null,
+      pasta_id: null,
+      autor: EU,
+      titulo: 'Emboscada',
+      texto: 'O mago lançou Bola de Fogo e o Goblin ficou cego.',
+      compartilhada: false,
+      etiqueta: null,
+    })
   await page.goto('#/anotacoes/n1')
-  await page.getByRole('button', { name: 'Bola de Fogo' }).click()
+  const campo = page.getByRole('textbox', { name: 'Texto da anotação' })
+  await campo.locator('.termo', { hasText: 'Bola de Fogo' }).click()
   const janela = page.getByRole('dialog', { name: 'Bola de Fogo' })
   await expect(janela.getByText('Tempo de conjuração')).toBeVisible()
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'cego' }).click()
+  await campo.locator('.termo', { hasText: 'cego' }).click()
   await expect(page.getByRole('dialog', { name: 'Cego' }).getByText(/Não vê/)).toBeVisible()
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Goblin' }).click()
+  await campo.locator('.termo', { hasText: 'Goblin' }).click()
   await expect(page.getByRole('dialog', { name: 'Goblin' }).getByText(/Classe de Armadura/i)).toBeVisible()
 })
