@@ -7,7 +7,8 @@ import { usuarioAtual } from './nuvem'
 
 export interface PastaDeAnotacoes {
   id: string
-  campanha_id: string
+  /** null = pasta pessoal, fora de qualquer campanha. */
+  campanha_id: string | null
   autor: string
   nome: string
   compartilhada: boolean
@@ -15,6 +16,8 @@ export interface PastaDeAnotacoes {
 
 export interface Anotacao {
   id: string
+  /** null = anotação pessoal. */
+  campanha_id: string | null
   /** null = anotação solta, fora de qualquer pasta. */
   pasta_id: string | null
   autor: string
@@ -27,21 +30,23 @@ export interface Anotacao {
 
 export const LIMITE_DO_TEXTO = 20000
 
-export async function listarPastas(campanhaId: string): Promise<PastaDeAnotacoes[]> {
-  const linhas = await chamar((c) =>
-    c.from('pastas_anotacoes').select('id, campanha_id, autor, nome, compartilhada').eq('campanha_id', campanhaId).order('criado_em'),
-  )
+export async function listarPastas(campanhaId: string | null): Promise<PastaDeAnotacoes[]> {
+  const linhas = await chamar((c) => {
+    const q = c.from('pastas_anotacoes').select('id, campanha_id, autor, nome, compartilhada')
+    return (campanhaId === null ? q.is('campanha_id', null) : q.eq('campanha_id', campanhaId)).order('criado_em')
+  })
   return (linhas ?? []) as PastaDeAnotacoes[]
 }
 
-export async function listarAnotacoes(campanhaId: string): Promise<Anotacao[]> {
-  const linhas = await chamar((c) =>
-    c.from('anotacoes').select('id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em').eq('campanha_id', campanhaId).order('criado_em'),
-  )
+export async function listarAnotacoes(campanhaId: string | null): Promise<Anotacao[]> {
+  const linhas = await chamar((c) => {
+    const q = c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em')
+    return (campanhaId === null ? q.is('campanha_id', null) : q.eq('campanha_id', campanhaId)).order('criado_em')
+  })
   return (linhas ?? []) as Anotacao[]
 }
 
-export async function criarPasta(campanhaId: string, nome: string): Promise<PastaDeAnotacoes> {
+export async function criarPasta(campanhaId: string | null, nome: string): Promise<PastaDeAnotacoes> {
   const autor = usuarioAtual()
   return (await chamar((c) =>
     c
@@ -60,13 +65,13 @@ export async function apagarPasta(id: string) {
   await chamar((c) => c.from('pastas_anotacoes').delete().eq('id', id))
 }
 
-export async function criarAnotacao(campanhaId: string, pastaId: string | null, titulo = ''): Promise<Anotacao> {
+export async function criarAnotacao(campanhaId: string | null, pastaId: string | null, titulo = ''): Promise<Anotacao> {
   const autor = usuarioAtual()
   return (await chamar((c) =>
     c
       .from('anotacoes')
       .insert({ campanha_id: campanhaId, pasta_id: pastaId, titulo, ...(autor ? { autor } : {}) })
-      .select('id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em')
+      .select('id, campanha_id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em')
       .single(),
   )) as Anotacao
 }
@@ -76,7 +81,7 @@ export async function salvarAnotacao(id: string, titulo: string, texto: string) 
 }
 
 /** Muda de pasta (null = soltar) ou liga e desliga o compartilhamento de uma anotação solta. */
-export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada'>>) {
+export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'campanha_id'>>) {
   await chamar((c) => c.from('anotacoes').update(mudanca).eq('id', id))
 }
 

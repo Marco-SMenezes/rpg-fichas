@@ -939,7 +939,7 @@ end $$;
 do $$ begin
   insert into anotacoes (campanha_id, pasta_id, titulo) values (current_setting('tomo.campanha')::uuid, current_setting('tomo.pasta_a')::uuid, 'Intrusa');
   raise exception 'FALHOU: jogadora escreveu na pasta do mestre';
-exception when insufficient_privilege or foreign_key_violation then raise notice 'ok: ninguém escreve na pasta alheia';
+exception when insufficient_privilege or foreign_key_violation or check_violation then raise notice 'ok: ninguém escreve na pasta alheia';
 end $$;
 do $$ begin
   update pastas_anotacoes set compartilhada = true where nome = 'Lugares';
@@ -985,4 +985,38 @@ select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.esperar((select count(*) from anotacoes where pasta_id is null) = 1, 'mestre apaga solta compartilhada, mas não a privada');
 select pg_temp.como('00000000-0000-0000-0000-00000000000c');
 select pg_temp.esperar((select count(*) from anotacoes) = 0, 'quem não está na mesa não lê soltas');
+reset role;
+
+-- Anotações pessoais (0030): sem campanha, só do autor; ligar a uma campanha a leva para as regras de lá.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+with n as (insert into pastas_anotacoes (nome) values ('Pessoal') returning id) select set_config('tomo.pasta_pessoal', id::text, false) from n;
+insert into anotacoes (pasta_id, titulo, texto) values (current_setting('tomo.pasta_pessoal')::uuid, 'Diário', 'meu');
+insert into anotacoes (titulo, texto) values ('Solta pessoal', 'x');
+select pg_temp.esperar((select count(*) from anotacoes where campanha_id is null) = 2, 'jogadora tem anotações pessoais');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) from anotacoes where campanha_id is null) = 0 and (select count(*) from pastas_anotacoes where campanha_id is null) = 0, 'ninguém lê as anotações pessoais de outra pessoa');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  insert into anotacoes (campanha_id, pasta_id, titulo) values (current_setting('tomo.campanha')::uuid, current_setting('tomo.pasta_pessoal')::uuid, 'Misturada');
+  raise exception 'FALHOU: anotação de campanha entrou em pasta pessoal';
+exception when check_violation then raise notice 'ok: anotação e pasta precisam ser da mesma campanha';
+end $$;
+-- Ligar a nota solta à campanha: sai das pessoais, entra nas da campanha (privada até compartilhar).
+update anotacoes set campanha_id = current_setting('tomo.campanha')::uuid where titulo = 'Solta pessoal';
+select pg_temp.esperar((select count(*) from anotacoes where campanha_id is null) = 1, 'ligar à campanha tira a nota das pessoais');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Solta pessoal') = 0, 'nota ligada à campanha continua privada até compartilhar');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update anotacoes set compartilhada = true where titulo = 'Solta pessoal';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Solta pessoal') = 1, 'compartilhada, o mestre lê a nota ligada');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  insert into anotacoes (campanha_id, titulo) values (current_setting('tomo.campanha')::uuid, 'Invasora');
+  raise exception 'FALHOU: intruso ligou nota à campanha alheia';
+exception when insufficient_privilege then raise notice 'ok: não dá para ligar nota a campanha de que não se faz parte';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+delete from pastas_anotacoes where id = current_setting('tomo.pasta_pessoal')::uuid;
+select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Diário') = 0, 'apagar a pasta pessoal apaga as notas dela');
 reset role;

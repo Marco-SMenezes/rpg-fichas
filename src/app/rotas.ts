@@ -8,6 +8,7 @@ export type Rota =
   | { nome: 'ficha'; id: string; aba: string | null }
   | { nome: 'editar-ficha'; id: string }
   | { nome: 'campanhas' }
+  | { nome: 'anotacoes' }
   | { nome: 'dados' }
   | { nome: 'contas' }
   | { nome: 'guia' }
@@ -27,6 +28,7 @@ export function lerRota(hash: string): Rota {
   if (partes[0] === 'p' && partes[1] && partes[2] === 'editar') return { nome: 'editar-ficha', id: partes[1] }
   if (partes[0] === 'p' && partes[1]) return { nome: 'ficha', id: partes[1], aba: partes[2] ?? null }
   if (partes[0] === 'campanhas') return { nome: 'campanhas' }
+  if (partes[0] === 'anotacoes') return { nome: 'anotacoes' }
   if (partes[0] === 'dados') return { nome: 'dados' }
   if (partes[0] === 'contas') return { nome: 'contas' }
   // "compendio" era o nome antigo da aba: os links salvos continuam abrindo.
@@ -48,6 +50,7 @@ export const caminho = {
   ficha: (id: string, aba?: string) => `#/p/${encodeURIComponent(id)}${aba ? `/${aba}` : ''}`,
   editarFicha: (id: string) => `#/p/${encodeURIComponent(id)}/editar`,
   campanhas: () => '#/campanhas',
+  anotacoes: () => '#/anotacoes',
   dados: () => '#/dados',
   contas: () => '#/contas',
   guia: () => '#/guia',

@@ -26,15 +26,19 @@ type Pedido = { tipo: 'pasta'; pasta: PastaDeAnotacoes } | { tipo: 'nota'; nota:
  * abrir uma pasta mostra as anotações dela; abrir uma anotação mostra o texto.
  * A pasta (e a anotação solta) é só de quem criou, até ser compartilhada com a mesa.
  */
-export function Anotacoes({ c }: { c: MinhaCampanha }) {
-  const carga = useCarga(async () => ({ pastas: await listarPastas(c.id), notas: await listarAnotacoes(c.id) }), [c.id])
-  const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id])
+export function Anotacoes({ c, campanhas = [] }: { c?: MinhaCampanha; campanhas?: MinhaCampanha[] }) {
+  // Sem campanha são as anotações pessoais: só da pessoa, sem compartilhar, mas dá para ligar uma anotação a uma campanha.
+  const pessoal = !c
+  const campanhaId = c?.id ?? null
+  const carga = useCarga(async () => ({ pastas: await listarPastas(campanhaId), notas: await listarAnotacoes(campanhaId) }), [campanhaId])
+  const mesa = useCarga(() => (campanhaId ? mesaDaCampanha(campanhaId) : Promise.resolve([])), [campanhaId])
   const [pastas, setPastas] = useState<PastaDeAnotacoes[]>([])
   const [notas, setNotas] = useState<Anotacao[]>([])
   const [pastaId, setPastaId] = useState<string | null>(null)
   const [notaId, setNotaId] = useState<string | null>(null)
   const [nomeNovo, setNomeNovo] = useState<string | null>(null)
   const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState('')
   const [renomeando, setRenomeando] = useState(false)
   const [arrastando, setArrastando] = useState<string | null>(null)
   const [sobre, setSobre] = useState<string | null>(null)
@@ -53,9 +57,9 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
   const dosAutores = useMemo(() => {
     const m = new Map<string, string>()
     for (const x of mesa.dados ?? []) m.set(x.usuario, x.apelido || x.personagem_nome || 'Jogador')
-    m.set(c.mestre, 'Mestre')
+    if (c) m.set(c.mestre, 'Mestre')
     return m
-  }, [mesa.dados, c.mestre])
+  }, [mesa.dados, c])
   const quem = (autor: string) => (minha(autor) ? 'você' : (dosAutores.get(autor) ?? 'Jogador'))
   const falhou = (e: unknown) => setErro(e instanceof Error ? e.message : 'Não foi possível salvar.')
 
@@ -65,12 +69,13 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
     setNomeNovo(null)
     setRenomeando(false)
     setErro('')
+    setAviso('')
   }
   const criarNovaPasta = () => {
     const nome = (nomeNovo ?? '').trim()
     if (!nome) return
     setErro('')
-    criarPasta(c.id, nome)
+    criarPasta(campanhaId, nome)
       .then((p) => {
         setPastas((l) => [...l, p])
         setNomeNovo(null)
@@ -79,7 +84,7 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
   }
   const novaNota = (pastaDestino: string | null) => {
     setErro('')
-    criarAnotacao(c.id, pastaDestino)
+    criarAnotacao(campanhaId, pastaDestino)
       .then((n) => {
         setNotas((l) => [...l, n])
         setNotaId(n.id)
@@ -271,7 +276,8 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
     )
   }
 
-  const marcaDe = (autor: string, compartilhada: boolean) => (compartilhada ? (minha(autor) ? 'Compartilhada' : `De ${quem(autor)}`) : 'Só sua')
+  const marcaDe = (autor: string, compartilhada: boolean) =>
+    pessoal ? '' : compartilhada ? (minha(autor) ? 'Compartilhada' : `De ${quem(autor)}`) : 'Só sua'
 
   return (
     <div className="anotacoes">
@@ -306,6 +312,11 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
             {erro}
           </p>
         )}
+        {aviso && (
+          <p className="nota" role="status">
+            {aviso}
+          </p>
+        )}
 
         {nota ? (
           <Editor
@@ -314,7 +325,18 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
             editavel={minha(nota.autor)}
             pastas={pastas.filter((p) => minha(p.autor))}
             compartilhada={compartilhadaNota(nota)}
-            podeApagar={minha(nota.autor) || (c.souMestre && compartilhadaNota(nota))}
+            pessoal={pessoal}
+            campanhas={campanhas}
+            aoLigar={(campanhaDestino) => {
+              setNotas((l) => l.filter((n) => n.id !== nota.id))
+              setNotaId(null)
+              setPastaId(null)
+              setAviso(
+                `Anotação "${nota.titulo || 'Sem título'}" ligada à campanha ${campanhas.find((x) => x.id === campanhaDestino)?.nome ?? ''}. Ela fica na aba Anotações da campanha, só sua até você compartilhar.`,
+              )
+              ajustarAnotacao(nota.id, { campanha_id: campanhaDestino, pasta_id: null }).catch(falhou)
+            }}
+            podeApagar={minha(nota.autor) || (!!c?.souMestre && compartilhadaNota(nota))}
             aoSalvar={(titulo, texto) =>
               salvarAnotacao(nota.id, titulo, texto).then(() => setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, titulo, texto } : n))))
             }
@@ -342,18 +364,20 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
               )}
               {pasta && minha(pasta.autor) && (
                 <>
-                  <label className="opcao">
-                    <input
-                      type="checkbox"
-                      checked={pasta.compartilhada}
-                      onChange={(e) => {
-                        const compartilhada = e.target.checked
-                        setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, compartilhada } : p)))
-                        alterarPasta(pasta.id, { compartilhada }).catch(falhou)
-                      }}
-                    />
-                    <span>Compartilhar com a mesa</span>
-                  </label>
+                  {!pessoal && (
+                    <label className="opcao">
+                      <input
+                        type="checkbox"
+                        checked={pasta.compartilhada}
+                        onChange={(e) => {
+                          const compartilhada = e.target.checked
+                          setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, compartilhada } : p)))
+                          alterarPasta(pasta.id, { compartilhada }).catch(falhou)
+                        }}
+                      />
+                      <span>Compartilhar com a mesa</span>
+                    </label>
+                  )}
                   <button type="button" className="botao botao--fantasma" onClick={() => setRenomeando(true)}>
                     <Icone nome="editar" />
                     Renomear
@@ -482,6 +506,9 @@ function Editor({
   editavel,
   pastas,
   compartilhada,
+  pessoal,
+  campanhas,
+  aoLigar,
   podeApagar,
   aoSalvar,
   aoMudar,
@@ -492,6 +519,10 @@ function Editor({
   /** Pastas minhas, para onde posso mover. */
   pastas: PastaDeAnotacoes[]
   compartilhada: boolean
+  pessoal: boolean
+  /** Campanhas a que posso ligar uma anotação pessoal. */
+  campanhas: MinhaCampanha[]
+  aoLigar: (campanhaId: string) => void
   podeApagar: boolean
   aoSalvar: (titulo: string, texto: string) => Promise<void>
   aoMudar: (m: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada'>>) => void
@@ -546,7 +577,20 @@ function Editor({
               Tirar da pasta
             </button>
           )}
-          {!nota.pasta_id && (
+          {pessoal && campanhas.length > 0 && (
+            <label className="campo anotacoes__mover">
+              <span className="rotulo">Ligar a uma campanha</span>
+              <select value="" onChange={(e) => e.target.value && aoLigar(e.target.value)}>
+                <option value="">Só pessoal</option>
+                {campanhas.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!pessoal && !nota.pasta_id && (
             <label className="opcao">
               <input type="checkbox" checked={compartilhada} onChange={(e) => aoMudar({ compartilhada: e.target.checked })} />
               <span>Compartilhar com a mesa</span>

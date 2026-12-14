@@ -38,6 +38,7 @@ export function Topo({ titulo, voltarPara, acoes }: Props) {
 const ABAS: { nome: string; icone: NomeIcone; href: string; ativa: (r: Rota) => boolean }[] = [
   { nome: 'Personagens', icone: 'pessoa', href: caminho.lista(), ativa: (r) => r.nome === 'lista' },
   { nome: 'Campanhas', icone: 'mapa', href: caminho.campanhas(), ativa: (r) => r.nome === 'campanhas' || r.nome === 'campanha' },
+  { nome: 'Anotações', icone: 'arquivo', href: caminho.anotacoes(), ativa: (r) => r.nome === 'anotacoes' },
   { nome: 'Dados', icone: 'dados', href: caminho.dados(), ativa: (r) => r.nome === 'dados' },
   { nome: 'Guia', icone: 'livro', href: caminho.guia(), ativa: (r) => r.nome === 'guia' },
 ]

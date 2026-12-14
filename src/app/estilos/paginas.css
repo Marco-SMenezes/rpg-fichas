@@ -5157,3 +5157,10 @@ span.anotacoes__trecho {
     user-select: none;
   }
 }
+a.arquivo {
+  text-decoration: none;
+}
+.anotacoes-pagina__corpo {
+  display: grid;
+  gap: var(--e-16);
+}
