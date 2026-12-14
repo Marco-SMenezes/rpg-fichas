@@ -351,7 +351,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
           </button>
         )}
         {(!pasta || minha(pasta.autor)) && (
-          <button type="button" className="botao" onClick={() => novoDiario(pasta?.id ?? null)}>
+          <button type="button" className="botao" disabled={!carga.dados} onClick={() => novoDiario(pasta?.id ?? null)}>
             <Icone nome="livro" />
             Diário de sessão
           </button>
