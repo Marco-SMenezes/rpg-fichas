@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from 'react'
-import { lerBlocos, type Trecho } from './formatacao'
+import { lerBlocos, type Alvos, type Trecho } from './formatacao'
 
 function Trechos({ trechos }: { trechos: Trecho[] }) {
   return (
@@ -7,6 +7,16 @@ function Trechos({ trechos }: { trechos: Trecho[] }) {
       {trechos.map((t, i) =>
         t.t === 'texto' ? (
           <Fragment key={i}>{t.v}</Fragment>
+        ) : t.t === 'link' ? (
+          t.href ? (
+            <a key={i} className="mencao" href={t.href}>
+              {t.v}
+            </a>
+          ) : (
+            <span key={i} className="mencao mencao--solta" title="Não achei esse nome">
+              {t.v}
+            </span>
+          )
         ) : t.t === 'negrito' ? (
           <strong key={i}>
             <Trechos trechos={t.filhos} />
@@ -22,8 +32,8 @@ function Trechos({ trechos }: { trechos: Trecho[] }) {
 }
 
 /** O texto da anotação com a formatação desenhada. `aoAlternar` liga as caixas de marcar (sem ele, elas só mostram). */
-export function Formatado({ texto, aoAlternar }: { texto: string; aoAlternar?: (linha: number) => void }) {
-  const blocos = useMemo(() => lerBlocos(texto), [texto])
+export function Formatado({ texto, alvos, aoAlternar }: { texto: string; alvos?: Alvos; aoAlternar?: (linha: number) => void }) {
+  const blocos = useMemo(() => lerBlocos(texto, alvos), [texto, alvos])
   if (!blocos.length) return <p className="suave">Anotação vazia.</p>
   return (
     <div className="formatado">

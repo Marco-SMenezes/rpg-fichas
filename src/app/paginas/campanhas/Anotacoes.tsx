@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent as EventoDeArrastar, type PointerEvent as EventoDeCaneta, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent as EventoDeArrastar,
+  type PointerEvent as EventoDeCaneta,
+  type ReactNode,
+} from 'react'
 import {
   ajustarAnotacao,
   alterarPasta,
@@ -15,10 +24,13 @@ import {
 } from '../../../nuvem/anotacoes'
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
-import { alternarCaixa, aplicarFormato, type Formato } from '../../../anotacoes/formatacao'
+import { alternarCaixa, aplicarFormato, type Alvos, type Formato } from '../../../anotacoes/formatacao'
+import { aplicarSugestao, sugerir } from '../../../anotacoes/sugestoes'
 import { Formatado } from '../../../anotacoes/Formatado'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
+import { usePersonagens } from '../../estado'
+import { caminho } from '../../rotas'
 import { useCarga } from './usarCarga'
 
 type Pedido = { tipo: 'pasta'; pasta: PastaDeAnotacoes } | { tipo: 'nota'; nota: Anotacao } | null
@@ -46,6 +58,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
   const [sobre, setSobre] = useState<string | null>(null)
   const [apagando, setApagando] = useState<Pedido>(null)
   const eu = usuarioAtual()
+  const minhasFichas = usePersonagens()
 
   useEffect(() => {
     if (!carga.dados) return
@@ -61,6 +74,21 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
     setPastaId(alvo.pasta_id)
     setNotaId(alvo.id)
   }, [abrirNota, carga.dados])
+
+  // Com o que @Nome e [[Título]] podem se ligar: as fichas (da mesa, ou as minhas se for pessoal) e as outras anotações daqui.
+  const alvos = useMemo<Alvos>(
+    () => ({
+      personagens: c
+        ? (mesa.dados ?? []).flatMap((m) =>
+            m.personagem_id && m.personagem_nome ? [{ nome: m.personagem_nome, href: caminho.fichaMesa(c.id, m.personagem_id) }] : [],
+          )
+        : minhasFichas.filter((f) => f.nome.trim()).map((f) => ({ nome: f.nome, href: caminho.ficha(f.id) })),
+      notas: notas
+        .filter((n) => n.titulo.trim())
+        .map((n) => ({ titulo: n.titulo, href: c ? caminho.campanha(c.id, 'anotacoes', n.id) : caminho.anotacoes(n.id) })),
+    }),
+    [c, mesa.dados, minhasFichas, notas],
+  )
 
   const pasta = pastas.find((p) => p.id === pastaId) ?? null
   const nota = notas.find((n) => n.id === notaId) ?? null
@@ -414,6 +442,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
           <Editor
             key={nota.id}
             nota={nota}
+            alvos={alvos}
             editavel={minha(nota.autor)}
             pastas={pastas.filter((p) => minha(p.autor))}
             compartilhada={compartilhadaNota(nota)}
@@ -531,6 +560,7 @@ const FORMATOS: { formato: Formato; nome: string; rotulo: ReactNode }[] = [
 
 function Editor({
   nota,
+  alvos,
   editavel,
   pastas,
   compartilhada,
@@ -543,6 +573,7 @@ function Editor({
   aoApagar,
 }: {
   nota: Anotacao
+  alvos: Alvos
   editavel: boolean
   /** Pastas minhas, para onde posso mover. */
   pastas: PastaDeAnotacoes[]
@@ -562,6 +593,25 @@ function Editor({
   // Anotação nova (vazia) abre direto para escrever; as com texto abrem lidas, com a formatação.
   const [editando, setEditando] = useState(editavel && !nota.texto)
   const campo = useRef<HTMLTextAreaElement>(null)
+  const [cursor, setCursor] = useState(0)
+  // Seleção a aplicar assim que o texto novo estiver no campo (antes de a pessoa continuar digitando).
+  const selecionar = useRef<{ ini: number; fim: number } | null>(null)
+  useLayoutEffect(() => {
+    const alvo = selecionar.current
+    const el = campo.current
+    if (!alvo || !el) return
+    selecionar.current = null
+    el.focus()
+    el.setSelectionRange(alvo.ini, alvo.fim)
+  }, [texto])
+  const sugestoes = editando ? sugerir(texto, cursor, alvos) : null
+  const escolher = (item: { rotulo: string; inserir: string }) => {
+    if (!sugestoes) return
+    const r = aplicarSugestao(texto, sugestoes, item)
+    setTexto(r.texto)
+    setCursor(r.cursor)
+    selecionar.current = { ini: r.cursor, fim: r.cursor }
+  }
   const gravar = (t: string, x: string) => {
     setEstado('Salvando…')
     aoSalvar(t, x)
@@ -582,10 +632,7 @@ function Editor({
     if (!el) return
     const r = aplicarFormato(texto, el.selectionStart, el.selectionEnd, formato)
     setTexto(r.texto)
-    requestAnimationFrame(() => {
-      el.focus()
-      el.setSelectionRange(r.ini, r.fim)
-    })
+    selecionar.current = { ini: r.ini, fim: r.fim }
   }
   return (
     <div className="anotacoes__editor">
@@ -631,21 +678,35 @@ function Editor({
             rows={14}
             value={texto}
             maxLength={LIMITE_DO_TEXTO}
-            onChange={(e) => setTexto(e.target.value)}
+            onChange={(e) => {
+              setTexto(e.target.value)
+              setCursor(e.target.selectionStart)
+            }}
+            onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
             onBlur={(e) => {
               // Tocar na barra de formatação não é "sair do campo".
               if (e.relatedTarget instanceof Element && e.relatedTarget.closest('.formatacao__barra')) return
               salvar()
             }}
           />
+          {sugestoes && (
+            <div className="sugestoes" role="group" aria-label="Sugestões de menção">
+              {sugestoes.itens.map((it) => (
+                <button key={it.inserir} type="button" className="botao" onPointerDown={(e) => e.preventDefault()} onClick={() => escolher(it)}>
+                  {it.rotulo}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="campo__ajuda" aria-live="polite">
-            {estado || 'Salva ao sair do campo. Use ** para negrito, * para itálico, # para título e - para lista.'}
+            {estado ||
+              'Salva ao sair do campo. Use ** para negrito, * para itálico, # para título, - para lista, @ para citar um personagem e [[ para ligar outra anotação.'}
           </span>
         </div>
       ) : (
         <div className="campo">
           <span className="rotulo">Texto</span>
-          <Formatado texto={texto} aoAlternar={editavel ? alternar : undefined} />
+          <Formatado texto={texto} alvos={alvos} aoAlternar={editavel ? alternar : undefined} />
           <span className="campo__ajuda" aria-live="polite">
             {estado}
           </span>

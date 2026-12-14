@@ -5217,3 +5217,19 @@ a.arquivo {
   grid-template-columns: 1fr auto;
   grid-template-areas: 'nome conta' 'marca marca';
 }
+
+/* Menções (@personagem e [[anotação]]) */
+.mencao {
+  color: var(--acento-forte);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.mencao--solta {
+  color: var(--tinta-suave);
+  text-decoration: underline dashed;
+}
+.sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-4);
+}

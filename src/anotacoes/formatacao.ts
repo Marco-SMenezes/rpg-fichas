@@ -3,7 +3,17 @@
  * (blocos e trechos) que a tela desenha com elementos React, sem HTML cru.
  */
 
-export type Trecho = { t: 'texto'; v: string } | { t: 'negrito'; filhos: Trecho[] } | { t: 'italico'; filhos: Trecho[] }
+import { normalizar } from './busca'
+
+/** Com o que `@Nome` e `[[Título]]` podem se ligar. */
+export interface Alvos {
+  personagens: { nome: string; href: string }[]
+  notas: { titulo: string; href: string }[]
+}
+
+/** `link`: menção a personagem ou anotação (href null = nome ou título que não existe). */
+export type Trecho =
+  { t: 'texto'; v: string } | { t: 'link'; v: string; href: string | null } | { t: 'negrito'; filhos: Trecho[] } | { t: 'italico'; filhos: Trecho[] }
 
 export interface ItemDeLista {
   filhos: Trecho[]
@@ -17,19 +27,65 @@ export type Bloco =
   { t: 'titulo'; nivel: 1 | 2 | 3; filhos: Trecho[] } | { t: 'paragrafo'; filhos: Trecho[] } | { t: 'lista'; ordenada: boolean; itens: ItemDeLista[] }
 
 /** Negrito (`**x**`) e itálico (`*x*`), um dentro do outro. */
-export function lerTrechos(texto: string): Trecho[] {
+export function lerTrechos(texto: string, alvos?: Alvos): Trecho[] {
   const saida: Trecho[] = []
+  const puro = (v: string): Trecho[] => (alvos ? ligar(v, alvos) : [{ t: 'texto', v }])
   let resto = texto
   const acha = /\*\*(?=\S)([^]*?\S)\*\*|\*(?=[^\s*])([^*]*?[^\s*])\*/
   for (;;) {
     const m = acha.exec(resto)
     if (!m) break
-    if (m.index > 0) saida.push({ t: 'texto', v: resto.slice(0, m.index) })
-    if (m[1] !== undefined) saida.push({ t: 'negrito', filhos: lerTrechos(m[1]) })
-    else saida.push({ t: 'italico', filhos: lerTrechos(m[2] ?? '') })
+    if (m.index > 0) saida.push(...puro(resto.slice(0, m.index)))
+    if (m[1] !== undefined) saida.push({ t: 'negrito', filhos: lerTrechos(m[1], alvos) })
+    else saida.push({ t: 'italico', filhos: lerTrechos(m[2] ?? '', alvos) })
     resto = resto.slice(m.index + m[0].length)
   }
-  if (resto) saida.push({ t: 'texto', v: resto })
+  if (resto) saida.push(...puro(resto))
+  return saida
+}
+
+const ANTES_DO_ARROBA = /[\s([{"'“-]/
+
+/** Troca `[[Título]]` e `@Nome` (o maior nome conhecido que bater) por links. */
+function ligar(texto: string, alvos: Alvos): Trecho[] {
+  const saida: Trecho[] = []
+  let corrente = ''
+  const soltar = () => {
+    if (corrente) saida.push({ t: 'texto', v: corrente })
+    corrente = ''
+  }
+  const nomes = [...alvos.personagens].sort((a, b) => b.nome.length - a.nome.length)
+  let i = 0
+  while (i < texto.length) {
+    if (texto.startsWith('[[', i)) {
+      const fim = texto.indexOf(']]', i + 2)
+      const titulo = fim > i + 2 ? texto.slice(i + 2, fim) : ''
+      if (titulo && !titulo.includes('\n') && !titulo.includes('[')) {
+        const alvo = alvos.notas.find((n) => normalizar(n.titulo.trim()) === normalizar(titulo.trim()))
+        soltar()
+        saida.push({ t: 'link', v: titulo.trim(), href: alvo?.href ?? null })
+        i = fim + 2
+        continue
+      }
+    }
+    if (texto[i] === '@' && (i === 0 || ANTES_DO_ARROBA.test(texto[i - 1] ?? ''))) {
+      const resto = normalizar(texto.slice(i + 1))
+      const alvo = nomes.find((p) => {
+        const n = normalizar(p.nome.trim())
+        return n && resto.startsWith(n) && !/[\p{L}\p{N}]/u.test(resto[n.length] ?? ' ')
+      })
+      if (alvo) {
+        const tam = alvo.nome.trim().length
+        soltar()
+        saida.push({ t: 'link', v: texto.slice(i, i + 1 + tam), href: alvo.href })
+        i += 1 + tam
+        continue
+      }
+    }
+    corrente += texto[i]
+    i++
+  }
+  soltar()
   return saida
 }
 
@@ -37,12 +93,12 @@ const TITULO = /^(#{1,3})\s+(.*\S)\s*$/
 const MARCADOR = /^\s*(?:[-*]|\d+[.)])\s+/
 const ITEM = /^\s*(?:([-*])|\d+[.)])\s+(?:\[( |x|X)\]\s+)?(.*)$/
 
-export function lerBlocos(texto: string): Bloco[] {
+export function lerBlocos(texto: string, alvos?: Alvos): Bloco[] {
   const linhas = texto.split('\n')
   const blocos: Bloco[] = []
   let paragrafo: string[] = []
   const fecharParagrafo = () => {
-    if (paragrafo.length) blocos.push({ t: 'paragrafo', filhos: lerTrechos(paragrafo.join('\n')) })
+    if (paragrafo.length) blocos.push({ t: 'paragrafo', filhos: lerTrechos(paragrafo.join('\n'), alvos) })
     paragrafo = []
   }
   linhas.forEach((linha, i) => {
@@ -50,7 +106,7 @@ export function lerBlocos(texto: string): Bloco[] {
     const titulo = TITULO.exec(linha)
     if (titulo) {
       fecharParagrafo()
-      blocos.push({ t: 'titulo', nivel: (titulo[1] ?? '').length as 1 | 2 | 3, filhos: lerTrechos(titulo[2] ?? '') })
+      blocos.push({ t: 'titulo', nivel: (titulo[1] ?? '').length as 1 | 2 | 3, filhos: lerTrechos(titulo[2] ?? '', alvos) })
       return
     }
     const item = MARCADOR.test(linha) ? ITEM.exec(linha) : null
@@ -59,7 +115,7 @@ export function lerBlocos(texto: string): Bloco[] {
       const ordenada = !item[1]
       const ultimo = blocos[blocos.length - 1]
       const novo: ItemDeLista = {
-        filhos: lerTrechos(item[3] ?? ''),
+        filhos: lerTrechos(item[3] ?? '', alvos),
         linha: i,
         ...(item[2] !== undefined ? { marcado: item[2] !== ' ' } : {}),
       }
