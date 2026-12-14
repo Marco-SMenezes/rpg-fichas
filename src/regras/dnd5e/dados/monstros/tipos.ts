@@ -45,6 +45,16 @@ export interface Monstro {
   papel?: PapelDePersonagem
   /** Só nos personagens do mestre: classe de um NPC ou aliado (Mago, Guerreiro...). */
   classe?: string
+  /** Só nos personagens feitos por raça, classe e nível: o pedido que o motor usou, para refazer. */
+  geradoPor?: {
+    edicao: '2014' | '2024'
+    racaId: string
+    subracaId: string | null
+    classeId: string
+    antecedenteId: string
+    nivel: number
+    subclasseId: string | null
+  }
   origem: 'srd' | 'meu'
   criadoEm: string
   atualizadoEm: string
