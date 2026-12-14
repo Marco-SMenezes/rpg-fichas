@@ -604,7 +604,7 @@
   display: none;
 }
 @media (max-width: 599px) {
-  .abas__longo {
+  .abas__nome:has(.abas__curto) .abas__longo {
     display: none;
   }
   .abas__curto {
@@ -626,15 +626,26 @@
     margin: 0;
     min-height: var(--toque);
   }
-  /* No celular o ícone fica em cima do nome, como numa barra de abas, para caberem as quatro. */
+  /* No celular só o ícone aparece nas abas; o nome fica na aba aberta, para caberem as seis. */
+  .abas {
+    justify-content: space-between;
+    gap: 0;
+  }
   .abas__aba {
-    flex: 1 1 auto;
-    flex-direction: column;
+    flex: 0 0 auto;
     justify-content: center;
-    gap: 2px;
-    padding: var(--e-4) 2px 6px;
-    font-size: 0.75rem;
-    letter-spacing: -0.01em;
+    gap: var(--e-8);
+    padding: 0 7px;
+  }
+  .abas__aba svg {
+    width: 22px;
+    height: 22px;
+  }
+  .abas__aba:not([aria-current='page']) .abas__nome {
+    display: none;
+  }
+  .abas__aba[aria-current='page'] {
+    font-size: 0.875rem;
   }
 }
 
