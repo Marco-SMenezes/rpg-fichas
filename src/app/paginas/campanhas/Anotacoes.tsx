@@ -31,6 +31,8 @@ import { Formatado } from '../../../anotacoes/Formatado'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import type { Termo } from '../../../anotacoes/termos'
+import { ETIQUETAS, filtrarPorEtiqueta, type EtiquetaId } from '../../../anotacoes/etiquetas'
+import { EtiquetaDeAnotacao, FiltroDeEtiqueta } from '../../componentes/EtiquetaDeAnotacao'
 import { ResumoDeTermo, useIndiceDeTermos } from '../../componentes/ResumoDeTermo'
 import { usePersonagens } from '../../estado'
 import { caminho } from '../../rotas'
@@ -53,6 +55,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
   const [notas, setNotas] = useState<Anotacao[]>([])
   const [pastaId, setPastaId] = useState<string | null>(null)
   const [notaId, setNotaId] = useState<string | null>(null)
+  const [filtro, setFiltro] = useState<EtiquetaId | null>(null)
   const [editarAoAbrir, setEditarAoAbrir] = useState<string | null>(null)
   const [nomeNovo, setNomeNovo] = useState<string | null>(null)
   const [erro, setErro] = useState('')
@@ -502,27 +505,36 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
           <>
             {!pessoal && comandos}
 
+            {notas.some((n) => n.etiqueta) && <FiltroDeEtiqueta valor={filtro} aoMudar={setFiltro} />}
             {carga.carregando && !carga.dados ? (
               <p className="suave">Carregando…</p>
             ) : (
               <ul className="arquivos" aria-label={pasta ? `Conteúdo de ${pasta.nome}` : 'Pastas e anotações'}>
                 {!pasta &&
+                  !filtro &&
                   pastas.map((p) =>
                     item('pasta', p.nome, marcaDe(p.autor, p.compartilhada), () => abrirPasta(p.id), {
                       pastaId: p.id,
                       extra: <span className="arquivo__conta">{notasDaPasta(p.id).length}</span>,
                     }),
                   )}
-                {notasDaPasta(pasta?.id ?? null).map((n) =>
+                {/* Com um filtro ligado na raiz, mostra as anotações de todas as pastas juntas. */}
+                {filtrarPorEtiqueta(filtro && !pasta ? notas : notasDaPasta(pasta?.id ?? null), filtro).map((n) =>
                   item('arquivo', n.titulo || 'Sem título', pasta ? '' : marcaDe(n.autor, !!n.compartilhada), () => setNotaId(n.id), {
                     notaId: n.id,
+                    extra: n.etiqueta ? <EtiquetaDeAnotacao id={n.etiqueta} /> : undefined,
                   }),
                 )}
               </ul>
             )}
-            {!carga.carregando && (pasta ? notasDaPasta(pasta.id).length === 0 : pastas.length === 0 && notasDaPasta(null).length === 0) && (
-              <p className="suave">{pasta ? 'Esta pasta está vazia.' : 'Nada aqui ainda. Crie uma pasta ou uma anotação.'}</p>
+            {!carga.carregando && filtro && filtrarPorEtiqueta(pasta ? notasDaPasta(pasta.id) : notas, filtro).length === 0 && (
+              <p className="suave">Nenhuma anotação com essa etiqueta.</p>
             )}
+            {!carga.carregando &&
+              !filtro &&
+              (pasta ? notasDaPasta(pasta.id).length === 0 : pastas.length === 0 && notasDaPasta(null).length === 0) && (
+                <p className="suave">{pasta ? 'Esta pasta está vazia.' : 'Nada aqui ainda. Crie uma pasta ou uma anotação.'}</p>
+              )}
           </>
         )}
       </section>
@@ -617,7 +629,7 @@ function Editor({
   aoLigar: (campanhaId: string) => void
   podeApagar: boolean
   aoSalvar: (titulo: string, texto: string) => Promise<void>
-  aoMudar: (m: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada'>>) => void
+  aoMudar: (m: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'etiqueta'>>) => void
   aoApagar: () => void
 }) {
   const [titulo, setTitulo] = useState(nota.titulo)
@@ -768,6 +780,17 @@ function Editor({
               {pastas.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="campo anotacoes__mover">
+            <span className="rotulo">Etiqueta</span>
+            <select value={nota.etiqueta ?? ''} onChange={(e) => aoMudar({ etiqueta: (e.target.value || null) as EtiquetaId | null })}>
+              <option value="">Sem etiqueta</option>
+              {ETIQUETAS.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.nome}
                 </option>
               ))}
             </select>

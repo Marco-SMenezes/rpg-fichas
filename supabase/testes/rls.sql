@@ -1020,3 +1020,16 @@ select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 delete from pastas_anotacoes where id = current_setting('tomo.pasta_pessoal')::uuid;
 select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Diário') = 0, 'apagar a pasta pessoal apaga as notas dela');
 reset role;
+
+-- Etiquetas (0031): só as quatro conhecidas.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+insert into anotacoes (titulo, etiqueta) values ('Taverneiro', 'npc');
+select pg_temp.esperar((select etiqueta from anotacoes where titulo = 'Taverneiro') = 'npc', 'nota guarda a etiqueta');
+do $$ begin
+  update anotacoes set etiqueta = 'segredo' where titulo = 'Taverneiro';
+  raise exception 'FALHOU: etiqueta inventada aceita';
+exception when check_violation then raise notice 'ok: etiqueta fora da lista é recusada';
+end $$;
+update anotacoes set etiqueta = null where titulo = 'Taverneiro';
+select pg_temp.esperar((select etiqueta from anotacoes where titulo = 'Taverneiro') is null, 'dá para tirar a etiqueta');
+reset role;

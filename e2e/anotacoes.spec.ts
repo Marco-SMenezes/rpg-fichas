@@ -65,7 +65,7 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     // Mover a solta para a pasta pelo seletor e tirá-la de lá por um botão, dentro da anotação.
     await page.getByRole('button', { name: 'Anotações', exact: true }).click()
     await page.getByRole('button', { name: /Ideia solta/ }).click()
-    await page.getByRole('combobox').selectOption({ label: 'Cidades' })
+    await page.getByRole('combobox', { name: /^Pasta/ }).selectOption({ label: 'Cidades' })
     await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(nuvem.tabela('pastas_anotacoes')[0]!.id)
     await page.getByRole('button', { name: 'Tirar da pasta' }).click()
     await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(null)

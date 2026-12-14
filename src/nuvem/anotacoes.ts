@@ -2,6 +2,7 @@
  * Anotações da campanha, em pastas (supabase/migrations/0028_anotacoes_da_campanha.sql).
  * Cada pessoa da mesa cria as suas; a pasta é só de quem criou ou fica compartilhada (a mesa lê, só o autor edita).
  */
+import type { EtiquetaId } from '../anotacoes/etiquetas'
 import { chamar } from './campanhas'
 import { usuarioAtual } from './nuvem'
 
@@ -23,6 +24,8 @@ export interface Anotacao {
   autor: string
   titulo: string
   texto: string
+  /** Etiqueta colorida (NPC, Local, Missão, Item) ou nenhuma. */
+  etiqueta: EtiquetaId | null
   /** Só vale para anotação solta; dentro de pasta quem manda é a pasta. */
   compartilhada: boolean
   atualizado_em: string
@@ -40,7 +43,7 @@ export async function listarPastas(campanhaId: string | null): Promise<PastaDeAn
 
 export async function listarAnotacoes(campanhaId: string | null): Promise<Anotacao[]> {
   const linhas = await chamar((c) => {
-    const q = c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em')
+    const q = c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, compartilhada, atualizado_em')
     return (campanhaId === null ? q.is('campanha_id', null) : q.eq('campanha_id', campanhaId)).order('criado_em')
   })
   return (linhas ?? []) as Anotacao[]
@@ -49,7 +52,10 @@ export async function listarAnotacoes(campanhaId: string | null): Promise<Anotac
 /** Todas as anotações que a pessoa pode ler (pessoais e de todas as campanhas), para a busca. */
 export async function listarTodasAnotacoes(): Promise<Anotacao[]> {
   const linhas = await chamar((c) =>
-    c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em').order('atualizado_em', { ascending: false }),
+    c
+      .from('anotacoes')
+      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, compartilhada, atualizado_em')
+      .order('atualizado_em', { ascending: false }),
   )
   return (linhas ?? []) as Anotacao[]
 }
@@ -79,10 +85,10 @@ export async function criarAnotacao(campanhaId: string | null, pastaId: string |
     c
       .from('anotacoes')
       .insert({ campanha_id: campanhaId, pasta_id: pastaId, titulo, ...(autor ? { autor } : {}) })
-      .select('id, campanha_id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em')
+      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, compartilhada, atualizado_em')
       .single(),
   )) as Anotacao
-  return { ...linha, texto: linha.texto ?? '' }
+  return { ...linha, texto: linha.texto ?? '', etiqueta: linha.etiqueta ?? null }
 }
 
 export async function salvarAnotacao(id: string, titulo: string, texto: string) {
@@ -90,7 +96,7 @@ export async function salvarAnotacao(id: string, titulo: string, texto: string) 
 }
 
 /** Muda de pasta (null = soltar) ou liga e desliga o compartilhamento de uma anotação solta. */
-export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'campanha_id'>>) {
+export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'campanha_id' | 'etiqueta'>>) {
   await chamar((c) => c.from('anotacoes').update(mudanca).eq('id', id))
 }
 

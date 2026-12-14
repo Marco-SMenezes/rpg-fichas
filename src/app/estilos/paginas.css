@@ -5264,3 +5264,44 @@ a.arquivo {
 .resumo-termo__dados dd {
   margin: 0;
 }
+
+/* Etiquetas das anotações (NPC, Local, Missão, Item) */
+.etiqueta {
+  --etiqueta-matiz: 280;
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid hsl(var(--etiqueta-matiz) 45% 45%);
+  background: hsl(var(--etiqueta-matiz) 55% 90%);
+  color: hsl(var(--etiqueta-matiz) 60% 22%);
+  font-size: var(--t-14);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.etiqueta--npc {
+  --etiqueta-matiz: 280;
+}
+.etiqueta--local {
+  --etiqueta-matiz: 145;
+}
+.etiqueta--missao {
+  --etiqueta-matiz: 28;
+}
+.etiqueta--item {
+  --etiqueta-matiz: 210;
+}
+.etiqueta--botao {
+  font-family: inherit;
+  cursor: pointer;
+  min-height: 2.75rem;
+  padding-inline: 0.9rem;
+}
+.etiqueta--botao[aria-pressed='true'] {
+  background: hsl(var(--etiqueta-matiz) 60% 28%);
+  color: #fff;
+}
+.etiquetas__filtro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8);
+}
