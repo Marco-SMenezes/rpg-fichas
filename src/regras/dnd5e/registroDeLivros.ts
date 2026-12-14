@@ -140,6 +140,9 @@ export interface RecursoDeLivro {
   recarga: 'curto' | 'longo'
   detalhe: string
   pagina: number | null
+  /** Usos que voltam no descanso curto (ou `todos`), a partir do nível `curtoApartirDe`. */
+  curtoRecupera?: number | 'todos'
+  curtoApartirDe?: number
   /** Nível de classe em que aparece (padrão 1). */
   apartirDe?: number
   /** Máximo por nível de classe (índice 0 = 1º nível). */
@@ -648,6 +651,7 @@ function montarClasse(c: ClasseDeLivro, livro: LivroId, relatorio: RelatorioDoRe
                   recarga: r.recarga,
                   detalhe: r.detalhe,
                   pagina: r.pagina,
+                  ...(r.curtoRecupera !== undefined ? { curtoRecupera: r.curtoRecupera, ...(r.curtoApartirDe ? { curtoApartirDe: r.curtoApartirDe } : {}) } : {}),
                   maximo: r.porNivel
                     ? (porNivel(r.porNivel, nivel) ?? 0)
                     : r.atributo

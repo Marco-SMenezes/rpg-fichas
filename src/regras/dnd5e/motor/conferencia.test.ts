@@ -1,13 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { CLASSES } from '../dados'
+import { ANTECEDENTES, CLASSES, RACAS } from '../dados'
 import type { EscolhasDeCriacao } from './criacao'
 import { calcularFicha } from './ficha'
-import { definirExaustao, descansoCurto, descansoLongo, aplicarDano, criarEmNivel, primeiraOpcaoLivre, requisitosDoNivel, subirDeNivel } from './progressao'
+import {
+  definirExaustao,
+  descansoCurto,
+  descansoLongo,
+  aplicarDano,
+  criarEmNivel,
+  primeiraOpcaoLivre,
+  requisitosDoNivel,
+  subirDeNivel,
+} from './progressao'
 
 export const base = (classeId: string, extra: Partial<EscolhasDeCriacao> = {}): EscolhasDeCriacao => ({
-  nome: 'Teste', conceito: '', jogador: '', racaId: 'humano', subracaId: null, classeId, antecedenteId: 'acolito',
-  metodoAtributos: 'manual', atributosBase: { for: 14, des: 14, con: 14, int: 14, sab: 14, car: 14 },
-  periciasEscolhidas: [], especializacoes: [], ferramentasEscolhidas: [], idiomasEscolhidos: ['Anão', 'Élfico'], equipamento: {}, ...extra,
+  nome: 'Teste',
+  conceito: '',
+  jogador: '',
+  racaId: 'humano',
+  subracaId: null,
+  classeId,
+  antecedenteId: 'acolito',
+  metodoAtributos: 'manual',
+  atributosBase: { for: 14, des: 14, con: 14, int: 14, sab: 14, car: 14 },
+  periciasEscolhidas: [],
+  especializacoes: [],
+  ferramentasEscolhidas: [],
+  idiomasEscolhidos: ['Anão', 'Élfico'],
+  equipamento: {},
+  ...extra,
 })
 
 export function ate(classeId: string, nivel: number, subclasseId: string | null) {
@@ -18,10 +39,12 @@ export function ate(classeId: string, nivel: number, subclasseId: string | null)
     const escolhas: Record<string, string> = {}
     for (const e of req.escolhas) escolhas[e.id] = primeiraOpcaoLivre(e, { ...usadas, ...escolhas })!
     Object.assign(usadas, escolhas)
-    const prof = calcularFicha(p).pericias.filter((x) => x.grau === 1 && !p.especializacoes.includes(x.id as never)).map((x) => x.id)
+    const prof = calcularFicha(p)
+      .pericias.filter((x) => x.grau === 1 && !p.especializacoes.includes(x.id as never))
+      .map((x) => x.id)
     p = subirDeNivel(p, {
       pv: req.pvMedio,
-      subclasseId: req.escolherSubclasse ? subclasseId ?? undefined : undefined,
+      subclasseId: req.escolherSubclasse ? (subclasseId ?? undefined) : undefined,
       incremento: req.incremento ? { des: 1, con: 1 } : undefined,
       especializacoes: req.especializacoes ? (prof.slice(0, req.especializacoes) as never) : undefined,
       escolhas,
@@ -29,7 +52,6 @@ export function ate(classeId: string, nivel: number, subclasseId: string | null)
   }
   return p
 }
-
 
 /**
  * Conferência dos motores contra as tabelas do Livro do Jogador (2014). Os números abaixo foram
@@ -49,10 +71,33 @@ const fichaEm = (classeId: string, n: number) => {
 }
 
 describe('bônus de proficiência, dados de vida e testes de resistência (LdJ p. 15 e classes)', () => {
-  const DV: Record<string, number> = { barbaro: 12, bardo: 8, bruxo: 8, clerigo: 8, druida: 8, feiticeiro: 6, guerreiro: 10, ladino: 8, mago: 6, monge: 8, paladino: 10, patrulheiro: 10 }
+  const DV: Record<string, number> = {
+    barbaro: 12,
+    bardo: 8,
+    bruxo: 8,
+    clerigo: 8,
+    druida: 8,
+    feiticeiro: 6,
+    guerreiro: 10,
+    ladino: 8,
+    mago: 6,
+    monge: 8,
+    paladino: 10,
+    patrulheiro: 10,
+  }
   const SALV: Record<string, string[]> = {
-    barbaro: ['for', 'con'], bardo: ['des', 'car'], bruxo: ['sab', 'car'], clerigo: ['sab', 'car'], druida: ['int', 'sab'], feiticeiro: ['con', 'car'],
-    guerreiro: ['for', 'con'], ladino: ['des', 'int'], mago: ['int', 'sab'], monge: ['for', 'des'], paladino: ['sab', 'car'], patrulheiro: ['for', 'des'],
+    barbaro: ['for', 'con'],
+    bardo: ['des', 'car'],
+    bruxo: ['sab', 'car'],
+    clerigo: ['sab', 'car'],
+    druida: ['int', 'sab'],
+    feiticeiro: ['con', 'car'],
+    guerreiro: ['for', 'con'],
+    ladino: ['des', 'int'],
+    mago: ['int', 'sab'],
+    monge: ['for', 'des'],
+    paladino: ['sab', 'car'],
+    patrulheiro: ['for', 'des'],
   }
   for (const c of CLASSES) {
     it(`${c.nome}: d${DV[c.id]}, salvaguardas ${SALV[c.id]?.join('/')}, PV, proficiência e modificadores nos 20 níveis`, () => {
@@ -83,8 +128,50 @@ describe('bônus de proficiência, dados de vida e testes de resistência (LdJ p
 })
 
 describe('espaços de magia por nível (tabelas das classes, LdJ p. 52–118)', () => {
-  const COMPLETO = [[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]]
-  const MEIO = [[],[2],[3],[3],[4,2],[4,2],[4,3],[4,3],[4,3,2],[4,3,2],[4,3,3],[4,3,3],[4,3,3,1],[4,3,3,1],[4,3,3,2],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2]]
+  const COMPLETO = [
+    [2],
+    [3],
+    [4, 2],
+    [4, 3],
+    [4, 3, 2],
+    [4, 3, 3],
+    [4, 3, 3, 1],
+    [4, 3, 3, 2],
+    [4, 3, 3, 3, 1],
+    [4, 3, 3, 3, 2],
+    [4, 3, 3, 3, 2, 1],
+    [4, 3, 3, 3, 2, 1],
+    [4, 3, 3, 3, 2, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1, 1],
+    [4, 3, 3, 3, 3, 1, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 2, 1, 1],
+  ]
+  const MEIO = [
+    [],
+    [2],
+    [3],
+    [3],
+    [4, 2],
+    [4, 2],
+    [4, 3],
+    [4, 3],
+    [4, 3, 2],
+    [4, 3, 2],
+    [4, 3, 3],
+    [4, 3, 3],
+    [4, 3, 3, 1],
+    [4, 3, 3, 1],
+    [4, 3, 3, 2],
+    [4, 3, 3, 2],
+    [4, 3, 3, 3, 1],
+    [4, 3, 3, 3, 1],
+    [4, 3, 3, 3, 2],
+    [4, 3, 3, 3, 2],
+  ]
   const PACTO = (n: number): number[] => {
     const q = n >= 17 ? 4 : n >= 11 ? 3 : n >= 2 ? 2 : 1
     const circulo = n >= 9 ? 5 : n >= 7 ? 4 : n >= 5 ? 3 : n >= 3 ? 2 : 1
@@ -108,14 +195,42 @@ describe('espaços de magia por nível (tabelas das classes, LdJ p. 52–118)', 
 describe('truques, magias conhecidas e preparadas (LdJ)', () => {
   const T = (a: [number, number][]) => (n: number) => degrau(a, n)
   const truques: Record<string, (n: number) => number> = {
-    bardo: T([[1, 2], [4, 3], [10, 4]]), bruxo: T([[1, 2], [4, 3], [10, 4]]), clerigo: T([[1, 3], [4, 4], [10, 5]]),
-    druida: T([[1, 2], [4, 3], [10, 4]]), feiticeiro: T([[1, 4], [4, 5], [10, 6]]), mago: T([[1, 3], [4, 4], [10, 5]]),
+    bardo: T([
+      [1, 2],
+      [4, 3],
+      [10, 4],
+    ]),
+    bruxo: T([
+      [1, 2],
+      [4, 3],
+      [10, 4],
+    ]),
+    clerigo: T([
+      [1, 3],
+      [4, 4],
+      [10, 5],
+    ]),
+    druida: T([
+      [1, 2],
+      [4, 3],
+      [10, 4],
+    ]),
+    feiticeiro: T([
+      [1, 4],
+      [4, 5],
+      [10, 6],
+    ]),
+    mago: T([
+      [1, 3],
+      [4, 4],
+      [10, 5],
+    ]),
   }
   const conhecidas: Record<string, number[]> = {
-    bardo: [4,5,6,7,8,9,10,11,12,14,15,15,16,18,19,19,20,22,22,22],
-    feiticeiro: [2,3,4,5,6,7,8,9,10,11,12,12,13,13,14,14,15,15,15,15],
-    bruxo: [2,3,4,5,6,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15],
-    patrulheiro: [0,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11],
+    bardo: [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 15, 16, 18, 19, 19, 20, 22, 22, 22],
+    feiticeiro: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13, 13, 14, 14, 15, 15, 15, 15],
+    bruxo: [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15],
+    patrulheiro: [0, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11],
   }
   for (const [id, f] of Object.entries(truques)) {
     it(`${id}: truques`, () => {
@@ -133,7 +248,11 @@ describe('truques, magias conhecidas e preparadas (LdJ)', () => {
   }
   it('preparadas: clérigo, druida e mago = atributo + nível; paladino = Car + metade do nível (mín. 1)', () => {
     for (const n of NIVEIS) {
-      for (const [id, attr] of [['clerigo', 'sab'], ['druida', 'sab'], ['mago', 'int']] as const) {
+      for (const [id, attr] of [
+        ['clerigo', 'sab'],
+        ['druida', 'sab'],
+        ['mago', 'int'],
+      ] as const) {
         const { f } = fichaEm(id, n)
         expect(f.conjuracao!.preparadas, `${id} L${n}`).toBe(Math.max(1, f.atributos[attr].modificador + n))
       }
@@ -142,7 +261,16 @@ describe('truques, magias conhecidas e preparadas (LdJ)', () => {
     }
   })
   it('CD e ataque de magia = 8 + prof + mod / prof + mod', () => {
-    for (const [id, attr] of [['bardo', 'car'], ['bruxo', 'car'], ['clerigo', 'sab'], ['druida', 'sab'], ['feiticeiro', 'car'], ['mago', 'int'], ['paladino', 'car'], ['patrulheiro', 'sab']] as const) {
+    for (const [id, attr] of [
+      ['bardo', 'car'],
+      ['bruxo', 'car'],
+      ['clerigo', 'sab'],
+      ['druida', 'sab'],
+      ['feiticeiro', 'car'],
+      ['mago', 'int'],
+      ['paladino', 'car'],
+      ['patrulheiro', 'sab'],
+    ] as const) {
       for (const n of NIVEIS) {
         const { f } = fichaEm(id, n)
         if (!f.conjuracao) continue
@@ -158,10 +286,31 @@ describe('recursos e habilidades por nível (tabelas das classes)', () => {
   const maximo = (id: string, n: number, r: string) => fichaEm(id, n).f.recursos.find((x) => x.id === r)?.maximo
   it('bárbaro: fúria, dano da fúria, ataque extra, movimento rápido, crítico brutal', () => {
     for (const n of NIVEIS) {
-      const usos = n === 20 ? null : degrau([[1, 2], [3, 3], [6, 4], [12, 5], [17, 6]], n)
+      const usos =
+        n === 20
+          ? null
+          : degrau(
+              [
+                [1, 2],
+                [3, 3],
+                [6, 4],
+                [12, 5],
+                [17, 6],
+              ],
+              n,
+            )
       expect(maximo('barbaro', n, 'furia'), `furia L${n}`).toBe(usos)
       const { f } = fichaEm('barbaro', n)
-      expect(f.extras.find((e) => e.nome === 'Dano de fúria')!.valor).toBe(`+${degrau([[1, 2], [9, 3], [16, 4]], n)}`)
+      expect(f.extras.find((e) => e.nome === 'Dano de fúria')!.valor).toBe(
+        `+${degrau(
+          [
+            [1, 2],
+            [9, 3],
+            [16, 4],
+          ],
+          n,
+        )}`,
+      )
       expect(f.ataquesPorAcao).toBe(n >= 5 ? 2 : 1)
       expect(f.deslocamento, `desl L${n}`).toBe(9 + (n >= 5 ? 3 : 0))
     }
@@ -172,7 +321,17 @@ describe('recursos e habilidades por nível (tabelas das classes)', () => {
       const r = f.recursos.find((x) => x.id === 'inspiracao-bardo')!
       expect(r.maximo).toBe(Math.max(1, f.atributos.car.modificador))
       expect(r.recarga).toBe(n >= 5 ? 'curto' : 'longo')
-      expect(f.extras.find((e) => e.nome === 'Dado de inspiração')!.valor).toBe(`d${degrau([[1, 6], [5, 8], [10, 10], [15, 12]], n)}`)
+      expect(f.extras.find((e) => e.nome === 'Dado de inspiração')!.valor).toBe(
+        `d${degrau(
+          [
+            [1, 6],
+            [5, 8],
+            [10, 10],
+            [15, 12],
+          ],
+          n,
+        )}`,
+      )
       // Pau pra Toda Obra: metade da proficiência (arredondada para baixo) nas perícias sem proficiência.
       const sem = f.pericias.find((x) => x.grau === 0)!
       expect(sem.bonus).toBe(f.atributos[sem.atributo].modificador + (n >= 2 ? Math.floor(f.proficiencia / 2) : 0))
@@ -180,7 +339,18 @@ describe('recursos e habilidades por nível (tabelas das classes)', () => {
   })
   it('clérigo: Canalizar Divindade 1/2/3 e nível máximo de ND para Destruir Mortos-vivos', () => {
     for (const n of NIVEIS) {
-      expect(maximo('clerigo', n, 'canalizar'), `canalizar L${n}`).toBe(n < 2 ? undefined : degrau([[2, 1], [6, 2], [18, 3]], n))
+      expect(maximo('clerigo', n, 'canalizar'), `canalizar L${n}`).toBe(
+        n < 2
+          ? undefined
+          : degrau(
+              [
+                [2, 1],
+                [6, 2],
+                [18, 3],
+              ],
+              n,
+            ),
+      )
     }
     const nd = (n: number) => fichaEm('clerigo', n).f.extras.find((e) => e.nome === 'Destruir mortos-vivos')?.valor
     expect(nd(5)).toContain('1/2')
@@ -200,23 +370,82 @@ describe('recursos e habilidades por nível (tabelas das classes)', () => {
     for (const n of NIVEIS) {
       expect(maximo('feiticeiro', n, 'pontos-feiticaria'), `L${n}`).toBe(n < 2 ? undefined : n)
       const meta = fichaEm('feiticeiro', n).f.extras.find((e) => e.nome.startsWith('Metamágica'))
-      expect(meta?.nome ?? null, `meta L${n}`).toBe(n < 3 ? null : `Metamágica (${degrau([[3, 2], [10, 3], [17, 4]], n)})`)
+      expect(meta?.nome ?? null, `meta L${n}`).toBe(
+        n < 3
+          ? null
+          : `Metamágica (${degrau(
+              [
+                [3, 2],
+                [10, 3],
+                [17, 4],
+              ],
+              n,
+            )})`,
+      )
     }
   })
   it('guerreiro: Retomar o Fôlego, Surto de Ação, Indomável e ataques por ação', () => {
     for (const n of NIVEIS) {
       expect(maximo('guerreiro', n, 'folego')).toBe(1)
       expect(maximo('guerreiro', n, 'surto'), `surto L${n}`).toBe(n < 2 ? undefined : n >= 17 ? 2 : 1)
-      expect(maximo('guerreiro', n, 'indomavel'), `indomavel L${n}`).toBe(n < 9 ? undefined : degrau([[9, 1], [13, 2], [17, 3]], n))
-      expect(fichaEm('guerreiro', n).f.ataquesPorAcao).toBe(degrau([[1, 1], [5, 2], [11, 3], [20, 4]], n))
+      expect(maximo('guerreiro', n, 'indomavel'), `indomavel L${n}`).toBe(
+        n < 9
+          ? undefined
+          : degrau(
+              [
+                [9, 1],
+                [13, 2],
+                [17, 3],
+              ],
+              n,
+            ),
+      )
+      expect(fichaEm('guerreiro', n).f.ataquesPorAcao).toBe(
+        degrau(
+          [
+            [1, 1],
+            [5, 2],
+            [11, 3],
+            [20, 4],
+          ],
+          n,
+        ),
+      )
     }
   })
   it('monge: pontos de ki, Artes Marciais, movimento sem armadura, Ataque Extra', () => {
     for (const n of NIVEIS) {
       const { f } = fichaEm('monge', n)
       expect(maximo('monge', n, 'chi'), `ki L${n}`).toBe(n < 2 ? undefined : n)
-      expect(f.extras.find((e) => e.nome === 'Artes marciais')!.valor).toBe(`1d${degrau([[1, 4], [5, 6], [11, 8], [17, 10]], n)}`)
-      expect(f.deslocamento, `desl L${n}`).toBe(9 + degrau([[2, 3], [6, 4.5], [10, 6], [14, 7.5], [18, 9]], n) * 1 - (n >= 2 ? 0 : 0) + 0 - (n >= 2 ? 0 : 0) - 0)
+      expect(f.extras.find((e) => e.nome === 'Artes marciais')!.valor).toBe(
+        `1d${degrau(
+          [
+            [1, 4],
+            [5, 6],
+            [11, 8],
+            [17, 10],
+          ],
+          n,
+        )}`,
+      )
+      expect(f.deslocamento, `desl L${n}`).toBe(
+        9 +
+          degrau(
+            [
+              [2, 3],
+              [6, 4.5],
+              [10, 6],
+              [14, 7.5],
+              [18, 9],
+            ],
+            n,
+          ) *
+            1 -
+          (n >= 2 ? 0 : 0) +
+          0 -
+          (n >= 2 ? 0 : 0) -
+          0,
+      )
       expect(f.ataquesPorAcao).toBe(n >= 5 ? 2 : 1)
       if (n >= 2) expect(f.extras.find((e) => e.nome === 'CD do chi')!.valor).toBe(String(8 + f.proficiencia + f.atributos.sab.modificador))
     }
@@ -244,9 +473,26 @@ describe('recursos e habilidades por nível (tabelas das classes)', () => {
     for (const n of NIVEIS) {
       const { f } = fichaEm('bruxo', n)
       const inv = f.extras.find((e) => e.nome === 'Invocações conhecidas')?.valor
-      expect(inv ?? '0', `inv L${n}`).toBe(String(degrau([[2, 2], [5, 3], [7, 4], [9, 5], [12, 6], [15, 7], [18, 8]], n)).replace(/^0$/, '0'))
+      expect(inv ?? '0', `inv L${n}`).toBe(
+        String(
+          degrau(
+            [
+              [2, 2],
+              [5, 3],
+              [7, 4],
+              [9, 5],
+              [12, 6],
+              [15, 7],
+              [18, 8],
+            ],
+            n,
+          ),
+        ).replace(/^0$/, '0'),
+      )
       const arcanas = f.recursos.filter((r) => r.id.startsWith('arcana-')).map((r) => r.id)
-      expect(arcanas, `arcana L${n}`).toEqual(['arcana-6', 'arcana-7', 'arcana-8', 'arcana-9'].slice(0, n >= 17 ? 4 : n >= 15 ? 3 : n >= 13 ? 2 : n >= 11 ? 1 : 0))
+      expect(arcanas, `arcana L${n}`).toEqual(
+        ['arcana-6', 'arcana-7', 'arcana-8', 'arcana-9'].slice(0, n >= 17 ? 4 : n >= 15 ? 3 : n >= 13 ? 2 : n >= 11 ? 1 : 0),
+      )
     }
   })
   it('mago: grimório (6 + 2 por nível) e Recuperação Arcana (⌈nível/2⌉ níveis de espaço)', () => {
@@ -307,5 +553,85 @@ describe('descansos e exaustão (2014 x 2024)', () => {
     expect(vivo.estado.pvAtual).toBe(0)
     expect(vivo.estado.morte.falhas).toBe(0)
     expect(aplicarDano({ ...p, estado: { ...p.estado, pvAtual: 0, pvTemporario: 0 } }, 1, true).estado.morte.falhas).toBe(2)
+  })
+})
+
+describe('iniciativa (testes de Destreza: Pau pra Toda Obra e Atleta Extraordinário)', () => {
+  it('bardo a partir do 2º nível soma metade da proficiência (para baixo) à iniciativa', () => {
+    for (const n of [1, 2, 5, 9, 13, 17]) {
+      const { f } = fichaEm('bardo', n)
+      expect(f.iniciativa, `L${n}`).toBe(f.atributos.des.modificador + (n >= 2 ? Math.floor(f.proficiencia / 2) : 0))
+    }
+  })
+  it('campeão no 7º nível soma metade da proficiência (para cima) à iniciativa', () => {
+    for (const n of [6, 7, 11]) {
+      const { f } = fichaEm('guerreiro', n)
+      expect(f.iniciativa, `L${n}`).toBe(f.atributos.des.modificador + (n >= 7 ? Math.ceil(f.proficiencia / 2) : 0))
+    }
+  })
+})
+
+describe('armas e armaduras (tabelas dos capítulos de equipamento)', () => {
+  const com = (itemId: string, edicao: '2014' | '2024') => {
+    const p = fichaEm('guerreiro', 1).p
+    const item = { uid: 'x', itemId, nome: itemId, quantidade: 1, peso: 1, equipado: false, notas: '' }
+    return calcularFicha({ ...p, ...(edicao === '2024' ? { edicao } : {}), inventario: [item] }).ataques.find((a) => a.uid === 'x')!
+  }
+  it('tridente, picareta de guerra e lança de montaria mudaram em 2024', () => {
+    expect(com('tridente', '2014').dano).toMatch(/^1d6/)
+    expect(com('tridente', '2024').dano).toMatch(/^1d8/)
+    expect(com('tridente', '2024').danoVersatil).toMatch(/^1d10/)
+    expect(com('picaretaDeGuerra', '2014').danoVersatil).toBeNull()
+    expect(com('picaretaDeGuerra', '2024').danoVersatil).toMatch(/^1d10/)
+    expect(com('lancaDeMontaria', '2014').dano).toMatch(/^1d12/)
+    expect(com('lancaDeMontaria', '2024').dano).toMatch(/^1d10/)
+    expect(com('espadaLonga', '2024').dano).toMatch(/^1d8/)
+  })
+})
+
+describe('criação: todas as combinações de raça, sub-raça, classe e antecedente (nível 1 e 20)', () => {
+  it('a ficha sai coerente com as regras básicas em todas as combinações', () => {
+    const erros: string[] = []
+    let total = 0
+    for (const raca of RACAS) {
+      for (const sub of raca.subracas.length ? raca.subracas.map((s) => s.id) : [null]) {
+        for (const classe of CLASSES) {
+          for (const ant of ANTECEDENTES) {
+            total++
+            const nome = `${raca.id}/${sub}/${classe.id}/${ant.id}`
+            try {
+              const p = criarEmNivel(
+                base(classe.id, {
+                  racaId: raca.id,
+                  subracaId: sub,
+                  antecedenteId: ant.id,
+                  subclasseId: classe.nivelSubclasse === 1 ? classe.subclasses[0]!.id : null,
+                }),
+                [],
+              )
+              const f = calcularFicha(p)
+              const mod = f.atributos.con.modificador
+              const pvEsperado =
+                classe.dadoDeVida + mod + (raca.pvPorNivel ?? 0) + (sub ? (raca.subracas.find((s) => s.id === sub)?.pvPorNivel ?? 0) : 0)
+              // Linhagem Dracônica (feiticeiro) e Robustez Anã somam 1 PV por nível.
+              const extra = classe.id === 'feiticeiro' ? 1 : 0
+              if (f.pvMaximo !== Math.max(1, pvEsperado + extra)) erros.push(`${nome}: PV ${f.pvMaximo} ≠ ${pvEsperado + extra}`)
+              for (const a of ['for', 'des', 'con', 'int', 'sab', 'car'] as const) {
+                const v = f.atributos[a]
+                if (!Number.isInteger(v.valor) || v.modificador !== Math.floor((v.valor - 10) / 2)) erros.push(`${nome}: atributo ${a} inválido`)
+              }
+              if (f.ca.valor < 10 || f.ca.valor > 30) erros.push(`${nome}: CA ${f.ca.valor}`)
+              if (!(f.deslocamento > 0)) erros.push(`${nome}: deslocamento ${f.deslocamento}`)
+              for (const pr of f.pericias) if (!Number.isFinite(pr.bonus)) erros.push(`${nome}: perícia ${pr.id}`)
+              if (!Number.isFinite(f.iniciativa) || !Number.isFinite(f.percepcaoPassiva)) erros.push(`${nome}: iniciativa/passiva`)
+            } catch (e) {
+              erros.push(`${nome}: ${(e as Error).message}`)
+            }
+          }
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(100)
+    expect(erros).toEqual([])
   })
 })

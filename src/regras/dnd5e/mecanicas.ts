@@ -28,7 +28,16 @@ export interface MecanicaDeLivro {
   /** Só vale com estas escolhas (id da escolha → id da opção; várias opções separadas por `|`). */
   se?: Record<string, string>
   /** Recurso que se gasta e volta no descanso; `maximo` é número ou conta (null = ilimitado). */
-  recurso?: { id: string; nome: string; recarga: 'curto' | 'longo'; detalhe?: string; pagina?: number | null; maximo: number | string | null }
+  recurso?: {
+    id: string
+    nome: string
+    recarga: 'curto' | 'longo'
+    detalhe?: string
+    pagina?: number | null
+    maximo: number | string | null
+    curtoRecupera?: number | 'todos'
+    curtoApartirDe?: number
+  }
   /**
    * Valor mostrado na ficha; nome e valor podem ter contas entre chaves.
    * Com `serie` (prefixo de uma série de escolhas da classe ou subclasse), `$serie` no valor vira os nomes das opções escolhidas.
@@ -38,6 +47,8 @@ export interface MecanicaDeLivro {
   margemCritico?: number
   /** Número ou conta somado à iniciativa. */
   iniciativa?: number | string
+  /** Metade da proficiência (para baixo, ou para cima com `paraCima`) nos testes sem proficiência: de todos os atributos ou só dos listados. */
+  meiaProficiencia?: { atributos?: Atributo[]; paraCima?: boolean }
   /** Bônus na CA: `com` diz quando vale (padrão: sempre). */
   ca?: { bonus: number | string; nome: string; com?: 'sempre' | 'armadura' | 'pesada' | 'semArmadura' }
   defesaSemArmadura?: { base?: number; atributo?: Atributo; permiteEscudo: boolean }
@@ -98,6 +109,7 @@ function recursoDe(r: NonNullable<MecanicaDeLivro['recurso']>, vars: VariaveisDe
     detalhe: r.detalhe ?? '',
     pagina: r.pagina ?? null,
     maximo: r.maximo === null ? null : Math.max(0, valorDe(r.maximo, vars)),
+    ...(r.curtoRecupera !== undefined ? { curtoRecupera: r.curtoRecupera, ...(r.curtoApartirDe ? { curtoApartirDe: r.curtoApartirDe } : {}) } : {}),
   }
 }
 
@@ -139,6 +151,11 @@ export function regrasDasMecanicas(lista: MecanicaDeLivro[], escolhasDaFonte: Es
     regras.ataquesPorAcao = (nivel) => Math.max(1, ...lista.filter((m) => m.ataquesPorAcao && vale({ ...m, se: undefined }, nivel, {})).map((m) => m.ataquesPorAcao!))
   if (tem('margemCritico'))
     regras.margemCritico = (nivel) => Math.min(20, ...lista.filter((m) => m.margemCritico && vale({ ...m, se: undefined }, nivel, {})).map((m) => m.margemCritico!))
+  if (tem('meiaProficiencia'))
+    regras.meiaProficienciaEm = (nivel) => {
+      const m = lista.find((x) => x.meiaProficiencia && vale({ ...x, se: undefined }, nivel, {}))?.meiaProficiencia
+      return m ? { atributos: m.atributos ?? ['for', 'des', 'con', 'int', 'sab', 'car'], paraCima: m.paraCima === true } : null
+    }
   if (tem('iniciativa')) regras.iniciativaExtra = (c) => ativas(c).reduce((n, m) => n + (m.iniciativa !== undefined ? valorDe(m.iniciativa, variaveisDe(c)) : 0), 0)
   if (tem('ca'))
     regras.caExtra = (c, veste) =>
@@ -222,7 +239,7 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
 }
 
 const CHAVES = new Set([
-  'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'ca', 'defesaSemArmadura', 'deslocamento',
+  'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'meiaProficiencia', 'ca', 'defesaSemArmadura', 'deslocamento',
   'pvPorNivel', 'pvFixo', 'bonusResistencias', 'visaoNoEscuro', 'resistencias', 'resistenciasDano', 'imunidades', 'pericias', 'especializacoes',
   'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas', 'desMaxArmaduraMedia',
 ])
@@ -241,6 +258,7 @@ export function problemaNaMecanica(m: MecanicaDeLivro): string | null {
   const r = m.recurso
   if (r) {
     if (typeof r.id !== 'string' || !r.id || typeof r.nome !== 'string' || (r.recarga !== 'curto' && r.recarga !== 'longo')) return 'recurso incompleto'
+    if (r.curtoRecupera !== undefined && r.curtoRecupera !== 'todos' && !(Number.isInteger(r.curtoRecupera) && r.curtoRecupera > 0)) return `recurso ${r.id}: curtoRecupera inválido`
     if (r.maximo !== null) {
       const p = problemaNaFormula(r.maximo)
       if (p) return `recurso ${r.id}: ${p}`

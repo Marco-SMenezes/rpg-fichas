@@ -166,6 +166,11 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
   const curado = curar(p, cura)
   const curtos = new Set(ficha.recursos.filter((r) => r.recarga === 'curto').map((r) => r.id))
   const recursosGastos = Object.fromEntries(Object.entries(p.estado.recursosGastos ?? {}).filter(([id]) => !curtos.has(id)))
+  // Recarga longa com volta parcial no descanso curto (2024: um uso da Fúria, do Canalizar Divindade…).
+  for (const r of ficha.recursos) {
+    if (r.recarga !== 'longo' || r.curtoRecupera === undefined || p.nivel < (r.curtoApartirDe ?? 1) || !recursosGastos[r.id]) continue
+    recursosGastos[r.id] = r.curtoRecupera === 'todos' ? 0 : Math.max(0, recursosGastos[r.id]! - r.curtoRecupera)
+  }
   // Magia de pacto (bruxo): os espaços voltam no descanso curto.
   const pacto = obterClasse(p.classeId).conjuracao?.tipo === 'pacto'
   return comEstado(curado, {

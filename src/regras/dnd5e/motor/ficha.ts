@@ -3,7 +3,7 @@
  * Nada aqui depende da interface.
  */
 import { ATRIBUTOS, NOME_PERICIA, PERICIAS } from '../dados/atributos'
-import { buscarItem } from '../dados/equipamento'
+import { armaDaEdicao, buscarItem } from '../dados/equipamento'
 import {
   obterAntecedente,
   obterClasse,
@@ -460,7 +460,13 @@ export function calcularFicha(p: Personagem): FichaCalculada {
 
   // Perícias
   const proficientes = periciasProficientes(p)
-  const meiaProf = regrasAtivas(p).some((r) => r.meiaProficiencia?.(nivel)) ? Math.floor(prof / 2) : 0
+  // Pau pra Toda Obra (bardo) e Atleta Notável (campeão): metade da proficiência em testes sem proficiência.
+  const meias = regrasAtivas(p).flatMap((r) => [
+    r.meiaProficiencia?.(nivel) ? { atributos: ATRIBUTOS.map((a) => a.id), paraCima: false } : null,
+    r.meiaProficienciaEm?.(nivel) ?? null,
+  ])
+  const meiaProfDe = (atributo: Atributo) =>
+    Math.max(0, ...meias.filter((m) => m?.atributos.includes(atributo)).map((m) => (m!.paraCima ? Math.ceil(prof / 2) : Math.floor(prof / 2))))
   const especializacoes = especializacoesDe(p)
   const pericias: LinhaPericia[] = PERICIAS.map((pericia) => {
     const especialista = especializacoes.has(pericia.id) && proficientes.has(pericia.id)
@@ -470,7 +476,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       nome: NOME_PERICIA[pericia.id],
       atributo: pericia.atributo,
       grau,
-      bonus: bonusTeste(atributos[pericia.atributo].modificador, prof, grau) + (grau === 0 ? meiaProf : 0) - penalidadeD20,
+      bonus: bonusTeste(atributos[pericia.atributo].modificador, prof, grau) + (grau === 0 ? meiaProfDe(pericia.atributo) : 0) - penalidadeD20,
     }
   })
   const percepcao = pericias.find((x) => x.id === 'percepcao')!
@@ -571,8 +577,9 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const armasExtras = [...racial.armas, ...talentos.armas]
   const ataques: Ataque[] = []
   for (const item of p.inventario) {
-    const catalogo = item.itemId ? buscarItem(item.itemId) : undefined
-    if (catalogo?.tipo !== 'arma') continue
+    const doCatalogo = item.itemId ? buscarItem(item.itemId) : undefined
+    if (doCatalogo?.tipo !== 'arma') continue
+    const catalogo = armaDaEdicao(doCatalogo, edicaoDaFicha(p))
     const artesDoNivel = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
     const armaDeMonge =
       !!artesDoNivel &&
@@ -691,7 +698,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     // A passiva não rola dado: a penalidade de exaustão de 2024 não conta.
     percepcaoPassiva: percepcaoPassiva(percepcao.bonus + penalidadeD20) + talentos.passivas,
     ca: { valor: ca, descricao: descricaoCa },
-    iniciativa: atributos.des.modificador + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
+    iniciativa: atributos.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
     deslocamento,
     exaustao,
     ambidestro,

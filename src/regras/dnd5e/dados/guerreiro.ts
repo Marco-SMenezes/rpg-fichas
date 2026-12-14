@@ -99,6 +99,8 @@ export const GUERREIRO: Classe = {
       resumo: 'Excelência física pura: críticos mais frequentes e resistência.',
       ferramentas: [],
       margemCritico: (nivel) => (nivel >= 15 ? 18 : 19),
+      // Atleta Notável (LdJ p. 86): metade da proficiência, para cima, em testes de For, Des e Con sem proficiência.
+      meiaProficienciaEm: (nivel) => (nivel >= 7 ? { atributos: ['for', 'des', 'con'], paraCima: true } : null),
       escolhas: [escolhaDeEstilo('estiloDeLuta2', 10, 86, TODOS, 'Estilo de Luta Adicional (diferente do primeiro)')],
       habilidades: [
         { nivel: 3, id: 'campeao-critico', nome: 'Crítico Aprimorado', pagina: 85, resumo: 'Ataques com arma são críticos com 19 ou 20 no d20.' },
