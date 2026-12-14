@@ -25,6 +25,7 @@ import {
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
 import { alternarCaixa, aplicarFormato, type Alvos, type Formato } from '../../../anotacoes/formatacao'
+import { dataBr, modeloDeSessao, proximaSessao } from '../../../anotacoes/diario'
 import { aplicarSugestao, sugerir } from '../../../anotacoes/sugestoes'
 import { Formatado } from '../../../anotacoes/Formatado'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -50,6 +51,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
   const [notas, setNotas] = useState<Anotacao[]>([])
   const [pastaId, setPastaId] = useState<string | null>(null)
   const [notaId, setNotaId] = useState<string | null>(null)
+  const [editarAoAbrir, setEditarAoAbrir] = useState<string | null>(null)
   const [nomeNovo, setNomeNovo] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
@@ -126,6 +128,23 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
     criarAnotacao(campanhaId, pastaDestino)
       .then((n) => {
         setNotas((l) => [...l, n])
+        setNotaId(n.id)
+      })
+      .catch(falhou)
+  }
+  /** Anotação nova já com o modelo de diário de sessão (data, número e presentes), aberta para preencher. */
+  const novoDiario = (pastaDestino: string | null) => {
+    setErro('')
+    const modelo = modeloDeSessao({
+      numero: proximaSessao(notas.map((n) => n.titulo)),
+      data: dataBr(new Date()),
+      presentes: c ? alvos.personagens.map((p) => p.nome) : [],
+    })
+    criarAnotacao(campanhaId, pastaDestino, modelo.titulo)
+      .then(async (n) => {
+        await salvarAnotacao(n.id, modelo.titulo, modelo.texto)
+        setNotas((l) => [...l, { ...n, titulo: modelo.titulo, texto: modelo.texto }])
+        setEditarAoAbrir(n.id)
         setNotaId(n.id)
       })
       .catch(falhou)
@@ -327,6 +346,12 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
             Nova anotação
           </button>
         )}
+        {(!pasta || minha(pasta.autor)) && (
+          <button type="button" className="botao" onClick={() => novoDiario(pasta?.id ?? null)}>
+            <Icone nome="livro" />
+            Diário de sessão
+          </button>
+        )}
         {!pasta && (
           <button type="button" className="botao" onClick={() => setNomeNovo('')}>
             <Icone nome="pasta" />
@@ -443,6 +468,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
             key={nota.id}
             nota={nota}
             alvos={alvos}
+            editarAoAbrir={editarAoAbrir === nota.id}
             editavel={minha(nota.autor)}
             pastas={pastas.filter((p) => minha(p.autor))}
             compartilhada={compartilhadaNota(nota)}
@@ -561,6 +587,7 @@ const FORMATOS: { formato: Formato; nome: string; rotulo: ReactNode }[] = [
 function Editor({
   nota,
   alvos,
+  editarAoAbrir,
   editavel,
   pastas,
   compartilhada,
@@ -574,6 +601,8 @@ function Editor({
 }: {
   nota: Anotacao
   alvos: Alvos
+  /** Abre já no modo de escrever, mesmo com texto (modelo de diário). */
+  editarAoAbrir: boolean
   editavel: boolean
   /** Pastas minhas, para onde posso mover. */
   pastas: PastaDeAnotacoes[]
@@ -591,7 +620,7 @@ function Editor({
   const [texto, setTexto] = useState(nota.texto)
   const [estado, setEstado] = useState('')
   // Anotação nova (vazia) abre direto para escrever; as com texto abrem lidas, com a formatação.
-  const [editando, setEditando] = useState(editavel && !nota.texto)
+  const [editando, setEditando] = useState(editavel && (editarAoAbrir || !nota.texto))
   const campo = useRef<HTMLTextAreaElement>(null)
   const [cursor, setCursor] = useState(0)
   // Seleção a aplicar assim que o texto novo estiver no campo (antes de a pessoa continuar digitando).
