@@ -45,7 +45,7 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await page.getByLabel('Renomear pasta').fill('Cidades')
     await page.getByLabel('Renomear pasta').press('Enter')
     await expect(page.getByRole('button', { name: /^Cidades/ }).first()).toBeVisible()
-    expect(nuvem.tabela('pastas_anotacoes')[0]!.nome).toBe('Cidades')
+    await expect.poll(() => nuvem.tabela('pastas_anotacoes')[0]?.nome).toBe('Cidades')
 
     if (info.project.name === 'computador') {
       // Arrastar a solta para a pasta, e arrastar de dentro da pasta para o caminho "Anotações" para soltá-la.

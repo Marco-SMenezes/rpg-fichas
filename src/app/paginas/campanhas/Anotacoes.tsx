@@ -6,6 +6,7 @@ import {
   apagarPasta,
   criarAnotacao,
   criarPasta,
+  definirOrdem,
   listarAnotacoes,
   listarPastas,
   salvarAnotacao,
@@ -15,6 +16,7 @@ import {
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
 import { previa } from '../../../anotacoes/busca'
+import { mover, ordenar } from '../../../anotacoes/ordem'
 import type { Alvos } from '../../../anotacoes/formatacao'
 import { dataBr, modeloDeSessao, proximaSessao } from '../../../anotacoes/diario'
 import { EditorDeAnotacao } from './EditorDeAnotacao'
@@ -288,11 +290,19 @@ export function Anotacoes({
     document.addEventListener('pointercancel', cancelar)
     document.addEventListener('touchmove', travar, { passive: false })
   }
+  /** Sobe ou desce a anotação aberta entre as vizinhas da mesma pasta (só passa por cima das que são minhas). */
+  const reordenar = (n: Anotacao, direcao: -1 | 1) => {
+    const ids = mover(notasDaPasta(n.pasta_id), n.id, direcao, (x) => minha(x.autor))
+    if (!ids) return
+    const novas = ids.map((id, ordem) => ({ id, ordem }))
+    setNotas((l) => l.map((x) => ({ ...x, ordem: novas.find((p) => p.id === x.id)?.ordem ?? x.ordem })))
+    definirOrdem(novas.filter((p) => minha(notas.find((x) => x.id === p.id)?.autor ?? ''))).catch(falhou)
+  }
   const abrirNotaDaArvore = (n: Anotacao) => {
     setPastaId(n.pasta_id)
     setNotaId(n.id)
   }
-  const notasDaPasta = (id: string | null) => notas.filter((n) => n.pasta_id === id)
+  const notasDaPasta = (id: string | null) => ordenar(notas.filter((n) => n.pasta_id === id))
   const compartilhadaNota = (n: Anotacao) => (n.pasta_id ? !!pastas.find((p) => p.id === n.pasta_id)?.compartilhada : !!n.compartilhada)
 
   const trilha = (
@@ -639,6 +649,9 @@ export function Anotacoes({
                   )
                   ajustarAnotacao(nota.id, { campanha_id: campanhaDestino, pasta_id: null }).catch(falhou)
                 }}
+                podeSubir={!!mover(notasDaPasta(nota.pasta_id), nota.id, -1, (x) => minha(x.autor))}
+                podeDescer={!!mover(notasDaPasta(nota.pasta_id), nota.id, 1, (x) => minha(x.autor))}
+                aoReordenar={(d) => reordenar(nota, d)}
                 podeApagar={minha(nota.autor) || (!!c?.souMestre && compartilhadaNota(nota))}
                 aoSalvar={(titulo, texto) =>
                   salvarAnotacao(nota.id, titulo, texto).then(() => setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, titulo, texto } : n))))

@@ -1034,6 +1034,14 @@ update anotacoes set etiqueta = null where titulo = 'Taverneiro';
 select pg_temp.esperar((select etiqueta from anotacoes where titulo = 'Taverneiro') is null, 'dá para tirar a etiqueta');
 reset role;
 
+-- Ordem (0033): começa em zero e o autor muda.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select ordem from anotacoes where titulo = 'Taverneiro') = 0, 'a ordem começa em zero');
+update anotacoes set ordem = 3 where titulo = 'Taverneiro';
+select pg_temp.esperar((select ordem from anotacoes where titulo = 'Taverneiro') = 3, 'o autor muda a ordem da anotação');
+update anotacoes set ordem = 0 where titulo = 'Taverneiro';
+reset role;
+
 -- Imagens das anotações (0032): quem lê a nota lê a imagem; só o autor acrescenta e apaga.
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select set_config('tomo.nota_img', (insert_id::text), false) from (select id as insert_id from anotacoes where titulo = 'Taverneiro') x;
