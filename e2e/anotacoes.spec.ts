@@ -132,7 +132,7 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect(page.getByRole('textbox', { name: 'Texto da anotação' })).toHaveCount(0)
   })
 
-  test('apagar a anotação é um botão pequeno no topo dela, com confirmação', async ({ page }) => {
+  test('apagar a anotação é um botão pequeno na linha do título, com confirmação', async ({ page }) => {
     const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: 'c1', pasta_id: null, autor: EU, titulo: 'Rascunho', texto: 'x', compartilhada: false })
     await page.goto('#/c/c1/anotacoes')
@@ -140,7 +140,8 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     const apagar = page.getByRole('button', { name: 'Apagar anotação' })
     const campo = await page.getByLabel('Título').boundingBox()
     const botao = (await apagar.boundingBox())!
-    expect(botao.y).toBeLessThan(campo!.y)
+    // Na mesma linha do título, centralizada com ele.
+    expect(Math.abs(botao.y + botao.height / 2 - (campo!.y + campo!.height / 2))).toBeLessThan(6)
     expect(botao.width).toBeLessThan(80)
     await apagar.click()
     await page.getByRole('dialog', { name: 'Apagar anotação' }).getByRole('button', { name: 'Apagar' }).click()
