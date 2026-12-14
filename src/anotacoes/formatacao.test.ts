@@ -61,3 +61,30 @@ describe('aplicarFormato', () => {
     expect(aplicarFormato('abc', 1, 1, 'titulo').texto).toBe('## abc')
   })
 })
+
+describe('menções', () => {
+  const alvos = {
+    personagens: [
+      { nome: 'Thorin', href: '#/p/1' },
+      { nome: 'Thorin Escudo', href: '#/p/2' },
+    ],
+    notas: [{ titulo: 'Taverna do Javali', href: '#/anotacoes/n9' }],
+  }
+  it('liga @Nome ao maior nome que bater, sem ligar a meio de palavra', () => {
+    expect(lerTrechos('fala com @Thorin Escudo hoje', alvos)).toEqual([
+      { t: 'texto', v: 'fala com ' },
+      { t: 'link', v: '@Thorin Escudo', href: '#/p/2' },
+      { t: 'texto', v: ' hoje' },
+    ])
+    expect(lerTrechos('@thorin, olá', alvos)[0]).toEqual({ t: 'link', v: '@thorin', href: '#/p/1' })
+    expect(lerTrechos('x@Thorin e @Thorinson', alvos)).toEqual([{ t: 'texto', v: 'x@Thorin e @Thorinson' }])
+  })
+  it('liga [[Título]] a outra anotação e marca o que não existe', () => {
+    expect(lerTrechos('ver [[taverna do javali]] e [[Nada]]', alvos)).toEqual([
+      { t: 'texto', v: 'ver ' },
+      { t: 'link', v: 'taverna do javali', href: '#/anotacoes/n9' },
+      { t: 'texto', v: ' e ' },
+      { t: 'link', v: 'Nada', href: null },
+    ])
+  })
+})

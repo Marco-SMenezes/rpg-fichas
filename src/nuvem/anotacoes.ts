@@ -75,13 +75,14 @@ export async function apagarPasta(id: string) {
 
 export async function criarAnotacao(campanhaId: string | null, pastaId: string | null, titulo = ''): Promise<Anotacao> {
   const autor = usuarioAtual()
-  return (await chamar((c) =>
+  const linha = (await chamar((c) =>
     c
       .from('anotacoes')
       .insert({ campanha_id: campanhaId, pasta_id: pastaId, titulo, ...(autor ? { autor } : {}) })
       .select('id, campanha_id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em')
       .single(),
   )) as Anotacao
+  return { ...linha, texto: linha.texto ?? '' }
 }
 
 export async function salvarAnotacao(id: string, titulo: string, texto: string) {
