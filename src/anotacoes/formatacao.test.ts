@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import { alternarCaixa, aplicarFormato, lerBlocos, lerTrechos } from './formatacao'
+
+describe('lerTrechos', () => {
+  it('lê negrito, itálico e os dois juntos', () => {
+    expect(lerTrechos('a **b** *c* d')).toEqual([
+      { t: 'texto', v: 'a ' },
+      { t: 'negrito', filhos: [{ t: 'texto', v: 'b' }] },
+      { t: 'texto', v: ' ' },
+      { t: 'italico', filhos: [{ t: 'texto', v: 'c' }] },
+      { t: 'texto', v: ' d' },
+    ])
+    expect(lerTrechos('**a *b* c**')).toEqual([
+      {
+        t: 'negrito',
+        filhos: [
+          { t: 'texto', v: 'a ' },
+          { t: 'italico', filhos: [{ t: 'texto', v: 'b' }] },
+          { t: 'texto', v: ' c' },
+        ],
+      },
+    ])
+  })
+  it('deixa asteriscos soltos como texto', () => {
+    expect(lerTrechos('2 * 3 * 4')).toEqual([{ t: 'texto', v: '2 * 3 * 4' }])
+  })
+})
+
+describe('lerBlocos', () => {
+  it('separa títulos, parágrafos e listas', () => {
+    const b = lerBlocos('# Sessão\nlinha 1\nlinha 2\n\n- um\n- [ ] dois\n- [x] três\n\n1. a\n2. b')
+    expect(b.map((x) => x.t)).toEqual(['titulo', 'paragrafo', 'lista', 'lista'])
+    const lista = b[2]!
+    expect(lista.t === 'lista' && lista.itens.map((i) => i.marcado)).toEqual([undefined, false, true])
+    expect(lista.t === 'lista' && lista.itens.map((i) => i.linha)).toEqual([4, 5, 6])
+    const ultima = b[3]
+    expect(ultima?.t === 'lista' && ultima.ordenada).toBe(true)
+  })
+  it('#### e # sem espaço seguem como parágrafo', () => {
+    expect(lerBlocos('#sem espaço').map((x) => x.t)).toEqual(['paragrafo'])
+  })
+})
+
+describe('alternarCaixa', () => {
+  it('marca e desmarca só a linha pedida', () => {
+    const t = '- [ ] a\n- [ ] b'
+    expect(alternarCaixa(t, 1)).toBe('- [ ] a\n- [x] b')
+    expect(alternarCaixa(alternarCaixa(t, 1), 1)).toBe(t)
+  })
+})
+
+describe('aplicarFormato', () => {
+  it('cerca a seleção de negrito e desfaz', () => {
+    const r = aplicarFormato('um dois', 3, 7, 'negrito')
+    expect(r.texto).toBe('um **dois**')
+    expect(aplicarFormato(r.texto, r.ini, r.fim, 'negrito').texto).toBe('um dois')
+  })
+  it('vira lista, título e caixa pela linha, trocando o formato anterior', () => {
+    expect(aplicarFormato('a\nb', 0, 3, 'lista').texto).toBe('- a\n- b')
+    expect(aplicarFormato('- a', 0, 0, 'caixa').texto).toBe('- [ ] a')
+    expect(aplicarFormato('abc', 1, 1, 'titulo').texto).toBe('## abc')
+  })
+})

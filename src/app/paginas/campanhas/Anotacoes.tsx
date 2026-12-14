@@ -15,6 +15,8 @@ import {
 } from '../../../nuvem/anotacoes'
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
+import { alternarCaixa, aplicarFormato, type Formato } from '../../../anotacoes/formatacao'
+import { Formatado } from '../../../anotacoes/Formatado'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { useCarga } from './usarCarga'
@@ -510,6 +512,14 @@ function NomeDaPasta({ pasta, aoMudar, aoFechar }: { pasta: PastaDeAnotacoes; ao
   )
 }
 
+const FORMATOS: { formato: Formato; nome: string; rotulo: ReactNode }[] = [
+  { formato: 'negrito', nome: 'Negrito', rotulo: <strong>N</strong> },
+  { formato: 'italico', nome: 'Itálico', rotulo: <em>I</em> },
+  { formato: 'titulo', nome: 'Cabeçalho', rotulo: 'Cabeçalho' },
+  { formato: 'lista', nome: 'Lista', rotulo: 'Lista' },
+  { formato: 'caixa', nome: 'Caixa de marcar', rotulo: 'Caixa' },
+]
+
 function Editor({
   nota,
   editavel,
@@ -540,12 +550,33 @@ function Editor({
   const [titulo, setTitulo] = useState(nota.titulo)
   const [texto, setTexto] = useState(nota.texto)
   const [estado, setEstado] = useState('')
-  const salvar = () => {
-    if (titulo === nota.titulo && texto === nota.texto) return
+  // Anotação nova (vazia) abre direto para escrever; as com texto abrem lidas, com a formatação.
+  const [editando, setEditando] = useState(editavel && !nota.texto)
+  const campo = useRef<HTMLTextAreaElement>(null)
+  const gravar = (t: string, x: string) => {
     setEstado('Salvando…')
-    aoSalvar(titulo, texto)
+    aoSalvar(t, x)
       .then(() => setEstado('Salvo.'))
       .catch((e: Error) => setEstado(e.message))
+  }
+  const salvar = () => {
+    if (titulo === nota.titulo && texto === nota.texto) return
+    gravar(titulo, texto)
+  }
+  const alternar = (linha: number) => {
+    const novo = alternarCaixa(texto, linha)
+    setTexto(novo)
+    gravar(titulo, novo)
+  }
+  const formatar = (formato: Formato) => {
+    const el = campo.current
+    if (!el) return
+    const r = aplicarFormato(texto, el.selectionStart, el.selectionEnd, formato)
+    setTexto(r.texto)
+    requestAnimationFrame(() => {
+      el.focus()
+      el.setSelectionRange(r.ini, r.fim)
+    })
   }
   return (
     <div className="anotacoes__editor">
@@ -566,20 +597,63 @@ function Editor({
         <span className="rotulo">Título</span>
         <input value={titulo} maxLength={80} readOnly={!editavel} onChange={(e) => setTitulo(e.target.value)} onBlur={salvar} />
       </label>
-      <label className="campo">
-        <span className="rotulo">Texto</span>
-        <textarea
-          rows={14}
-          value={texto}
-          maxLength={LIMITE_DO_TEXTO}
-          readOnly={!editavel}
-          onChange={(e) => setTexto(e.target.value)}
-          onBlur={salvar}
-        />
-        <span className="campo__ajuda" aria-live="polite">
-          {estado || (editavel ? 'Salva ao sair do campo.' : '')}
-        </span>
-      </label>
+      {editando ? (
+        <div className="campo">
+          <label htmlFor={`texto-${nota.id}`} className="rotulo">
+            Texto
+          </label>
+          <div className="formatacao__barra" role="toolbar" aria-label="Formatação">
+            {FORMATOS.map((f) => (
+              <button
+                key={f.formato}
+                type="button"
+                className="botao botao--fantasma"
+                onClick={() => formatar(f.formato)}
+                aria-label={f.nome}
+                title={f.nome}
+              >
+                {f.rotulo}
+              </button>
+            ))}
+          </div>
+          <textarea
+            id={`texto-${nota.id}`}
+            ref={campo}
+            rows={14}
+            value={texto}
+            maxLength={LIMITE_DO_TEXTO}
+            onChange={(e) => setTexto(e.target.value)}
+            onBlur={(e) => {
+              // Tocar na barra de formatação não é "sair do campo".
+              if (e.relatedTarget instanceof Element && e.relatedTarget.closest('.formatacao__barra')) return
+              salvar()
+            }}
+          />
+          <span className="campo__ajuda" aria-live="polite">
+            {estado || 'Salva ao sair do campo. Use ** para negrito, * para itálico, # para título e - para lista.'}
+          </span>
+        </div>
+      ) : (
+        <div className="campo">
+          <span className="rotulo">Texto</span>
+          <Formatado texto={texto} aoAlternar={editavel ? alternar : undefined} />
+          <span className="campo__ajuda" aria-live="polite">
+            {estado}
+          </span>
+        </div>
+      )}
+      {editavel && (
+        <button
+          type="button"
+          className="botao"
+          onClick={() => {
+            if (editando) salvar()
+            setEditando(!editando)
+          }}
+        >
+          {editando ? 'Pronto' : 'Editar texto'}
+        </button>
+      )}
       {editavel && (
         <div className="anotacoes__barra">
           <label className="campo anotacoes__mover">
