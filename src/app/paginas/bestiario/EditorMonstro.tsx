@@ -4,24 +4,35 @@ import { meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
 import { TIPOS_DE_MONSTRO, xpDoNd } from '../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro, TextoDeMonstro } from '../../../regras/dnd5e/dados/monstros/tipos'
+import { BlocoMonstro } from '../../componentes/BlocoMonstro'
 import { PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { CLASSES, OUTROS_SUBTIPOS, RACAS, TENDENCIAS } from '../../../bestiario/opcoes'
-import { comTracosSorteados, ORIGENS_DE_NOME, rolarVida, sortearNome } from '../../../bestiario/gerador'
+import {
+  comTracoSorteado,
+  ORIGENS_DE_NOME,
+  rolarAtributo,
+  rolarAtributos,
+  rolarVida,
+  sortearDanos,
+  sortearNome,
+  TIPOS_DE_TRACO,
+} from '../../../bestiario/gerador'
 import { caminho, irPara } from '../../rotas'
 
 const TAMANHOS = ['Miúdo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Imenso']
 const NDS = ['0', '1/8', '1/4', '1/2', ...Array.from({ length: 30 }, (_, i) => String(i + 1))]
 
-type AbaDoEditor = 'geral' | 'combate' | 'detalhes' | 'textos'
+type AbaDoEditor = 'geral' | 'combate' | 'detalhes' | 'textos' | 'resumo'
 const ABAS: { id: AbaDoEditor; nome: string }[] = [
   { id: 'geral', nome: 'Geral' },
   { id: 'combate', nome: 'Combate' },
   { id: 'detalhes', nome: 'Detalhes' },
   { id: 'textos', nome: 'Traços e ações' },
+  { id: 'resumo', nome: 'Resumo' },
 ]
 
 const LISTAS: [keyof Pick<Monstro, 'tracos' | 'acoes' | 'acoesBonus' | 'reacoes' | 'lendarias'>, string][] = [
@@ -199,17 +210,37 @@ function Editor({ m }: { m: Monstro }) {
 
             <section className="bloco">
               <h2>Atributos</h2>
+              <div className="acoes">
+                <button type="button" className="botao" onClick={() => mudar({ atributos: rolarAtributos(Math.random) })}>
+                  <Icone nome="d20" />
+                  Rolar atributos (4d6, tira o menor)
+                </button>
+              </div>
               <div className="editor-monstro__atributos">
                 {ATRIBUTOS.map((a) => (
-                  <label key={a.id} className="campo">
-                    <span className="rotulo">{a.abrev}</span>
+                  <div key={a.id} className="campo">
+                    <span className="rotulo editor-monstro__rotulo-atributo">
+                      {a.abrev}
+                      <button
+                        type="button"
+                        className="botao botao--fantasma botao--icone"
+                        aria-label={`Rolar ${a.nome}`}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          mudar({ atributos: { ...m.atributos, [a.id]: rolarAtributo(Math.random) } })
+                        }}
+                      >
+                        <Icone nome="d20" tamanho={16} />
+                      </button>
+                    </span>
                     <CampoNumero
+                      rotulo={a.nome}
                       valor={m.atributos[a.id]}
                       min={1}
                       max={30}
                       aoMudar={(v) => mudar({ atributos: { ...m.atributos, [a.id]: v ?? 10 } })}
                     />
-                  </label>
+                  </div>
                 ))}
               </div>
               <p className="rotulo">Testes de resistência (deixe em branco se não tiver)</p>
@@ -237,9 +268,24 @@ function Editor({ m }: { m: Monstro }) {
             <section className="bloco">
               <h2>Detalhes</h2>
               <ListaPericias m={m} mudar={mudar} />
-              {texto('vulnerabilidades', 'Vulnerabilidades')}
-              {texto('resistencias', 'Resistências')}
-              {texto('imunidades', 'Imunidades a dano')}
+              <CampoComSorteio
+                rotulo="Vulnerabilidades"
+                valor={m.vulnerabilidades}
+                aoMudar={(v) => mudar({ vulnerabilidades: v })}
+                sortear={() => sortearDanos(Math.random, 1)}
+              />
+              <CampoComSorteio
+                rotulo="Resistências"
+                valor={m.resistencias}
+                aoMudar={(v) => mudar({ resistencias: v })}
+                sortear={() => sortearDanos(Math.random, 2)}
+              />
+              <CampoComSorteio
+                rotulo="Imunidades a dano"
+                valor={m.imunidades}
+                aoMudar={(v) => mudar({ imunidades: v })}
+                sortear={() => sortearDanos(Math.random, 1)}
+              />
               {texto('imunidadesACondicao', 'Imunidades a condições')}
               {texto('sentidos', 'Sentidos', 'visão no escuro 18 m, Percepção passiva 10')}
               {texto('idiomas', 'Idiomas')}
@@ -261,10 +307,12 @@ function Editor({ m }: { m: Monstro }) {
               <ListaDeTextos key={k} titulo={titulo} itens={m[k]} aoMudar={(itens) => mudar({ [k]: itens } as Partial<Monstro>)}>
                 {k === 'tracos' && m.origem === 'meu' && (
                   <div className="acoes">
-                    <button type="button" className="botao" onClick={() => mudar({ tracos: comTracosSorteados(m, Math.random).tracos })}>
-                      <Icone nome="d20" />
-                      Sortear personalidade
-                    </button>
+                    {TIPOS_DE_TRACO.map((t) => (
+                      <button key={t} type="button" className="botao" onClick={() => mudar({ tracos: comTracoSorteado(m.tracos, t, Math.random) })}>
+                        <Icone nome="d20" />
+                        Sortear {t.toLowerCase()}
+                      </button>
+                    ))}
                   </div>
                 )}
                 {k === 'lendarias' && (
@@ -280,6 +328,13 @@ function Editor({ m }: { m: Monstro }) {
                 )}
               </ListaDeTextos>
             ))}
+          </div>
+
+          <div className="editor-monstro__aba editor-monstro__aba--resumo" hidden={aba !== 'resumo'}>
+            <div className="editor-monstro__resumo">
+              <h2>{m.nome}</h2>
+              <BlocoMonstro m={m} />
+            </div>
           </div>
         </div>
       </main>
@@ -333,6 +388,31 @@ function CampoDePapel({ papel, aoMudar }: { papel: PapelDePersonagem; aoMudar: (
 }
 
 /** Lista de escolha; um valor antigo que não está na lista continua aparecendo e escolhível. */
+function CampoComSorteio({
+  rotulo,
+  valor,
+  aoMudar,
+  sortear,
+}: {
+  rotulo: string
+  valor: string
+  aoMudar: (v: string) => void
+  sortear: () => string
+}) {
+  return (
+    <div className="campo">
+      <label className="campo">
+        <span className="rotulo">{rotulo}</span>
+        <input value={valor} onChange={(e) => aoMudar(e.target.value)} />
+      </label>
+      <button type="button" className="botao botao--fantasma" onClick={() => aoMudar(sortear())}>
+        <Icone nome="d20" />
+        Sortear {rotulo.toLowerCase()}
+      </button>
+    </div>
+  )
+}
+
 function Lista({
   rotulo,
   valor,

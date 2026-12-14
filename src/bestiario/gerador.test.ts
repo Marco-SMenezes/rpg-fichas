@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { normalizarMonstro } from '../regras/dnd5e/dados/monstros/busca'
-import { criarDeModelo, MODELOS, ORIGENS_DE_NOME, rolarVida, sortearIdiomas, sortearNome, sortearTendencia, sortearTracos, variar } from './gerador'
+import {
+  comTracoSorteado,
+  criarDeModelo,
+  rolarAtributo,
+  rolarAtributos,
+  sortearDanos,
+  sortearTraco,
+  MODELOS,
+  ORIGENS_DE_NOME,
+  rolarVida,
+  sortearIdiomas,
+  sortearNome,
+  sortearTendencia,
+  sortearTracos,
+  variar,
+} from './gerador'
 
 const guarda = normalizarMonstro(
   { id: 'srd-guard', nome: 'Guarda', nd: '1/8', pv: 11, ca: 16, atributos: { for: 13, des: 12, con: 12, int: 10, sab: 11, car: 10 } },
@@ -101,5 +116,38 @@ describe('gerador de personagens', () => {
     expect(m.tendencia).not.toMatch(/qualquer/)
     expect(m.idiomas).not.toMatch(/qualquer|quaisquer/)
     expect(m.idiomas.split(', ')).toHaveLength(2)
+  })
+
+  it('sorteia cada traço sozinho, sem mexer nos outros', () => {
+    expect(sortearTraco('Aparência', Math.random).nome).toBe('Aparência')
+    const tracos = [
+      { nome: 'Personalidade', texto: 'antiga' },
+      { nome: 'Aparência', texto: 'antiga' },
+      { nome: 'Objetivo', texto: 'antigo' },
+      { nome: 'Outro', texto: 'x' },
+    ]
+    const novos = comTracoSorteado(tracos, 'Objetivo', Math.random)
+    expect(novos.map((t) => t.nome)).toEqual(['Personalidade', 'Aparência', 'Objetivo', 'Outro'])
+    expect(novos[0]).toEqual(tracos[0])
+    expect(novos[1]).toEqual(tracos[1])
+    expect(novos[2]!.texto).not.toBe('antigo')
+    // Sem o traço, ele é acrescentado.
+    expect(comTracoSorteado([], 'Personalidade', Math.random).map((t) => t.nome)).toEqual(['Personalidade'])
+  })
+
+  it('rola atributos com 4d6 descartando o menor (3 a 18)', () => {
+    expect(rolarAtributo(fixo(0))).toBe(3)
+    expect(rolarAtributo(fixo(0.999))).toBe(18)
+    const a = rolarAtributos(Math.random)
+    for (const v of Object.values(a)) expect(v >= 3 && v <= 18).toBe(true)
+    expect(Object.keys(a)).toHaveLength(6)
+  })
+
+  it('sorteia tipos de dano sem repetir', () => {
+    for (let i = 0; i < 30; i++) {
+      const t = sortearDanos(Math.random, 3).split(', ')
+      expect(t.length).toBeGreaterThanOrEqual(1)
+      expect(new Set(t).size).toBe(t.length)
+    }
   })
 })

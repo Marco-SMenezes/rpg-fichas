@@ -156,3 +156,41 @@ test('NPC tem raça e classe em listas prontas; inimigo tem subtipo e não tem c
   await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveCount(0)
   await expect(page.getByRole('combobox', { name: 'Subtipo', exact: true })).toHaveValue('tiefling')
 })
+
+test('editor: sortear cada traço sozinho, rolar atributos, sortear resistências e aba Resumo', async ({ page }) => {
+  await guardarPersonagensDoMestre(page, [personagemDoMestre('Fulano', 'npc')])
+  await page.goto('#/meus-personagens')
+  await page.locator('li.bestiario__item', { hasText: 'Fulano' }).getByRole('link', { name: 'Editar' }).click()
+
+  // Cada traço sorteia sozinho: sortear a aparência não mexe na personalidade.
+  await aba(page, 'Traços e ações')
+  await page.getByRole('button', { name: 'Sortear personalidade' }).click()
+  await page.getByRole('button', { name: 'Sortear objetivo' }).click()
+  const personalidade = await page.getByLabel('Traços: texto de Personalidade').inputValue()
+  const objetivo = await page.getByLabel('Traços: texto de Objetivo').inputValue()
+  await page.getByRole('button', { name: 'Sortear aparência' }).click()
+  await expect(page.getByLabel('Traços: texto de Aparência')).not.toHaveValue('')
+  await expect(page.getByLabel('Traços: texto de Personalidade')).toHaveValue(personalidade)
+  await expect(page.getByLabel('Traços: texto de Objetivo')).toHaveValue(objetivo)
+
+  // Atributos: rolar todos ou um só.
+  await aba(page, 'Combate')
+  await page.getByRole('button', { name: /Rolar atributos/ }).click()
+  for (const a of ['Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma']) {
+    const v = Number(await page.getByRole('textbox', { name: a, exact: true }).inputValue())
+    expect(v).toBeGreaterThanOrEqual(3)
+    expect(v).toBeLessThanOrEqual(18)
+  }
+
+  // Resistências e vulnerabilidades sorteiam tipos de dano.
+  await aba(page, 'Detalhes')
+  await page.getByRole('button', { name: 'Sortear resistências' }).click()
+  await expect(page.getByLabel('Resistências', { exact: true })).not.toHaveValue('')
+  await page.getByRole('button', { name: 'Sortear vulnerabilidades' }).click()
+  await expect(page.getByLabel('Vulnerabilidades', { exact: true })).not.toHaveValue('')
+
+  // O resumo é a última aba e mostra o bloco do personagem.
+  await aba(page, 'Resumo')
+  await expect(page.locator('.editor-monstro__aba--resumo')).toContainText('Fulano')
+  await expect(page.locator('.editor-monstro__aba--resumo')).toContainText('Classe de Armadura')
+})
