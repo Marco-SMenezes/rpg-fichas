@@ -911,3 +911,64 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok: visitante sem conta não lê dados de livro';
 end $$;
 reset role;
+
+-- Anotações da campanha em pastas (0028): cada pessoa da mesa cria as suas; a pasta é só de quem criou
+-- ou fica compartilhada (a mesa lê, só o autor edita).
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+with n as (insert into campanhas (nome) values ('Anotações') returning id) select set_config('tomo.campanha', id::text, false) from n;
+reset role;
+insert into membros (campanha_id, usuario) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000b');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+with n as (insert into pastas_anotacoes (campanha_id, nome) values (current_setting('tomo.campanha')::uuid, 'Meu diário') returning id)
+  select set_config('tomo.pasta_b', id::text, false) from n;
+insert into anotacoes (campanha_id, pasta_id, titulo, texto) values (current_setting('tomo.campanha')::uuid, current_setting('tomo.pasta_b')::uuid, 'Dia 1', 'Segredo da jogadora');
+select pg_temp.esperar((select count(*) from anotacoes) = 1, 'jogadora cria pasta e nota na campanha');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) from pastas_anotacoes) = 0 and (select count(*) from anotacoes) = 0, 'mestre não lê a pasta privada da jogadora');
+with n as (insert into pastas_anotacoes (campanha_id, nome, compartilhada) values (current_setting('tomo.campanha')::uuid, 'Lugares', true) returning id)
+  select set_config('tomo.pasta_a', id::text, false) from n;
+insert into anotacoes (campanha_id, pasta_id, titulo, texto) values (current_setting('tomo.campanha')::uuid, current_setting('tomo.pasta_a')::uuid, 'Vila', 'Todos podem ler');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Vila') = 1, 'jogadora lê a pasta compartilhada do mestre');
+do $$ begin
+  update anotacoes set texto = 'trocado' where titulo = 'Vila';
+  if found then raise exception 'FALHOU: jogadora alterou nota do mestre'; end if;
+  raise notice 'ok: jogadora não altera nota alheia';
+end $$;
+do $$ begin
+  insert into anotacoes (campanha_id, pasta_id, titulo) values (current_setting('tomo.campanha')::uuid, current_setting('tomo.pasta_a')::uuid, 'Intrusa');
+  raise exception 'FALHOU: jogadora escreveu na pasta do mestre';
+exception when insufficient_privilege or foreign_key_violation then raise notice 'ok: ninguém escreve na pasta alheia';
+end $$;
+do $$ begin
+  update pastas_anotacoes set compartilhada = true where nome = 'Lugares';
+  if found then raise exception 'FALHOU: jogadora mexeu na pasta do mestre'; end if;
+  raise notice 'ok: jogadora não altera pasta alheia';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.esperar((select count(*) from anotacoes) = 0 and (select count(*) from pastas_anotacoes) = 0, 'quem não está na mesa não lê anotações');
+do $$ begin
+  insert into pastas_anotacoes (campanha_id, nome) values (current_setting('tomo.campanha')::uuid, 'Invasora');
+  raise exception 'FALHOU: intruso criou pasta';
+exception when insufficient_privilege then raise notice 'ok: intruso não cria pasta na campanha';
+end $$;
+-- A jogadora compartilha a pasta dela: o mestre passa a ler; descompartilhar esconde de novo.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update pastas_anotacoes set compartilhada = true where nome = 'Meu diário';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Dia 1') = 1, 'pasta compartilhada pela jogadora aparece para o mestre');
+-- O mestre modera: apaga nota compartilhada alheia, mas não edita.
+delete from anotacoes where titulo = 'Dia 1';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Dia 1') = 0, 'mestre apaga nota compartilhada de outra pessoa');
+do $$ begin
+  insert into anotacoes (campanha_id, pasta_id, titulo, texto) values (current_setting('tomo.campanha')::uuid, current_setting('tomo.pasta_b')::uuid, 'x', repeat('a', 20001));
+  raise exception 'FALHOU: nota gigante aceita';
+exception when check_violation then raise notice 'ok: nota com mais de 20 mil caracteres é recusada';
+end $$;
+-- Apagar a pasta leva as notas.
+insert into anotacoes (campanha_id, pasta_id, titulo) values (current_setting('tomo.campanha')::uuid, current_setting('tomo.pasta_b')::uuid, 'Dia 2');
+delete from pastas_anotacoes where nome = 'Meu diário';
+select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Dia 2') = 0, 'apagar a pasta apaga as notas dela');
+reset role;

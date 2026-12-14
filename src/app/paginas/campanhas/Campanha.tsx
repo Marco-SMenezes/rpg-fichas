@@ -28,6 +28,7 @@ import { Topo } from '../../componentes/Topo'
 import { useNuvem, usePersonagens } from '../../estado'
 import { useFichasLivres, useModelos } from '../../../universal/armazenamento'
 import { caminho, irPara, type AbaDaCampanha } from '../../rotas'
+import { Anotacoes } from './Anotacoes'
 import { Combate } from './Combate'
 import { AcoesDeNivel } from './AcoesDeNivel'
 import { AcoesDeLiberacao } from './AcoesDeLiberacao'
@@ -132,6 +133,10 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
           <Icone nome="espadas" />
           Combate
         </a>
+        <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'anotacoes')} aria-current={aba === 'anotacoes' ? 'page' : undefined}>
+          <Icone nome="livro" />
+          Anotações
+        </a>
         {c.souMestre && (
           <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'escudo')} aria-current={abaReal === 'escudo' ? 'page' : undefined}>
             <Icone nome="escudo" />
@@ -148,6 +153,8 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
 
       {aba === 'combate' ? (
         <Combate c={c} />
+      ) : aba === 'anotacoes' ? (
+        <Anotacoes c={c} />
       ) : abaReal === 'escudo' ? (
         <Escudo c={c} />
       ) : abaReal === 'trilhas' ? (
