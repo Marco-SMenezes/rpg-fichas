@@ -42,6 +42,8 @@ const CAMINHOS = {
   escudo: 'M12 3l7.5 2.5V11c0 4.8-3.2 8.3-7.5 10-4.3-1.7-7.5-5.2-7.5-10V5.5ZM12 3v18',
   espadas: 'M3 3 16 16M13.5 18.5l5-5M16 16l4 4M21 3 8 16M10.5 18.5l-5-5M8 16l-4 4',
   musica: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm10-2a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+  pasta: 'M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8A1.5 1.5 0 0 1 20.5 9.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17Z',
+  arquivo: 'M6.5 3.5h7.5l4 4v13h-11.5ZM14 3.5v4h4M9.5 12h5M9.5 15.5h5',
 } as const
 
 export type NomeIcone = keyof typeof CAMINHOS

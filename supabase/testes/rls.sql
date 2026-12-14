@@ -972,3 +972,17 @@ insert into anotacoes (campanha_id, pasta_id, titulo) values (current_setting('t
 delete from pastas_anotacoes where nome = 'Meu diário';
 select pg_temp.esperar((select count(*) from anotacoes where titulo = 'Dia 2') = 0, 'apagar a pasta apaga as notas dela');
 reset role;
+
+-- Anotações soltas (0029): sem pasta, só do autor; compartilhada, a mesa lê.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+insert into anotacoes (campanha_id, titulo, texto) values (current_setting('tomo.campanha')::uuid, 'Solta privada', 'x');
+insert into anotacoes (campanha_id, titulo, texto, compartilhada) values (current_setting('tomo.campanha')::uuid, 'Solta aberta', 'y', true);
+select pg_temp.esperar((select count(*) from anotacoes where pasta_id is null) = 2, 'jogadora tem anotações soltas');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) from anotacoes where pasta_id is null) = 1 and (select titulo from anotacoes where pasta_id is null) = 'Solta aberta', 'mestre só lê a anotação solta compartilhada');
+delete from anotacoes where titulo = 'Solta aberta';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from anotacoes where pasta_id is null) = 1, 'mestre apaga solta compartilhada, mas não a privada');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.esperar((select count(*) from anotacoes) = 0, 'quem não está na mesa não lê soltas');
+reset role;

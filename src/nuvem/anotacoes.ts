@@ -15,10 +15,13 @@ export interface PastaDeAnotacoes {
 
 export interface Anotacao {
   id: string
-  pasta_id: string
+  /** null = anotação solta, fora de qualquer pasta. */
+  pasta_id: string | null
   autor: string
   titulo: string
   texto: string
+  /** Só vale para anotação solta; dentro de pasta quem manda é a pasta. */
+  compartilhada: boolean
   atualizado_em: string
 }
 
@@ -33,7 +36,7 @@ export async function listarPastas(campanhaId: string): Promise<PastaDeAnotacoes
 
 export async function listarAnotacoes(campanhaId: string): Promise<Anotacao[]> {
   const linhas = await chamar((c) =>
-    c.from('anotacoes').select('id, pasta_id, autor, titulo, texto, atualizado_em').eq('campanha_id', campanhaId).order('criado_em'),
+    c.from('anotacoes').select('id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em').eq('campanha_id', campanhaId).order('criado_em'),
   )
   return (linhas ?? []) as Anotacao[]
 }
@@ -57,19 +60,24 @@ export async function apagarPasta(id: string) {
   await chamar((c) => c.from('pastas_anotacoes').delete().eq('id', id))
 }
 
-export async function criarAnotacao(campanhaId: string, pastaId: string, titulo = ''): Promise<Anotacao> {
+export async function criarAnotacao(campanhaId: string, pastaId: string | null, titulo = ''): Promise<Anotacao> {
   const autor = usuarioAtual()
   return (await chamar((c) =>
     c
       .from('anotacoes')
       .insert({ campanha_id: campanhaId, pasta_id: pastaId, titulo, ...(autor ? { autor } : {}) })
-      .select('id, pasta_id, autor, titulo, texto, atualizado_em')
+      .select('id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em')
       .single(),
   )) as Anotacao
 }
 
 export async function salvarAnotacao(id: string, titulo: string, texto: string) {
   await chamar((c) => c.from('anotacoes').update({ titulo, texto, atualizado_em: new Date().toISOString() }).eq('id', id))
+}
+
+/** Muda de pasta (null = soltar) ou liga e desliga o compartilhamento de uma anotação solta. */
+export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada'>>) {
+  await chamar((c) => c.from('anotacoes').update(mudanca).eq('id', id))
 }
 
 export async function apagarAnotacao(id: string) {
