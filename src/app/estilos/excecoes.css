@@ -37,9 +37,11 @@
   background: var(--superficie-2);
   border-color: transparent;
 }
+/* Arquivo aberto na lista: cartão cinza arredondado. */
 .anotacoes .arquivo--aberta {
-  background: var(--acento-fundo);
+  background: var(--superficie-3);
   border-color: transparent;
+  border-radius: 12px;
 }
 .anotacoes__editor {
   gap: var(--e-8);
