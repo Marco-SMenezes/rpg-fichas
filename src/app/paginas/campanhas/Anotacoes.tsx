@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type DragEvent as EventoDeArrastar, type ReactNode } from 'react'
 import {
   ajustarAnotacao,
   alterarPasta,
@@ -35,6 +35,9 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
   const [notaId, setNotaId] = useState<string | null>(null)
   const [nomeNovo, setNomeNovo] = useState<string | null>(null)
   const [erro, setErro] = useState('')
+  const [renomeando, setRenomeando] = useState(false)
+  const [arrastando, setArrastando] = useState<string | null>(null)
+  const [sobre, setSobre] = useState<string | null>(null)
   const [apagando, setApagando] = useState<Pedido>(null)
   const eu = usuarioAtual()
 
@@ -60,6 +63,7 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
     setPastaId(id)
     setNotaId(null)
     setNomeNovo(null)
+    setRenomeando(false)
     setErro('')
   }
   const criarNovaPasta = () => {
@@ -104,12 +108,40 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
     }
   }
 
+  /** Arrastar e soltar: leva a anotação para a pasta (ou solta, com null). */
+  const moverNota = (id: string, destino: string | null) => {
+    setArrastando(null)
+    setSobre(null)
+    const n = notas.find((x) => x.id === id)
+    const dono = destino ? pastas.find((p) => p.id === destino) : null
+    if (!n || !minha(n.autor) || n.pasta_id === destino || (destino && !(dono && minha(dono.autor)))) return
+    setNotas((l) => l.map((x) => (x.id === id ? { ...x, pasta_id: destino } : x)))
+    ajustarAnotacao(id, { pasta_id: destino }).catch(falhou)
+  }
+  const alvoDeSoltar = (destino: string | null, chave: string) => ({
+    onDragOver: (e: EventoDeArrastar) => {
+      if (!arrastando) return
+      e.preventDefault()
+      setSobre(chave)
+    },
+    onDragLeave: () => setSobre((v) => (v === chave ? null : v)),
+    onDrop: (e: EventoDeArrastar) => {
+      e.preventDefault()
+      if (arrastando) moverNota(arrastando, destino)
+    },
+  })
   const notasDaPasta = (id: string | null) => notas.filter((n) => n.pasta_id === id)
   const compartilhadaNota = (n: Anotacao) => (n.pasta_id ? !!pastas.find((p) => p.id === n.pasta_id)?.compartilhada : !!n.compartilhada)
 
   const trilha = (
     <nav className="anotacoes__trilha" aria-label="Onde você está">
-      <button type="button" className="anotacoes__trecho" onClick={() => abrirPasta(null)} aria-current={!pasta && !nota ? 'location' : undefined}>
+      <button
+        type="button"
+        className={`anotacoes__trecho${sobre === 'raiz' ? ' anotacoes__trecho--alvo' : ''}`}
+        onClick={() => abrirPasta(null)}
+        aria-current={!pasta && !nota ? 'location' : undefined}
+        {...alvoDeSoltar(null, 'raiz')}
+      >
         Anotações
       </button>
       {pasta && (
@@ -131,18 +163,44 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
     </nav>
   )
 
-  const item = (icone: 'pasta' | 'arquivo', nome: string, marca: string, aoAbrir: () => void, extra?: ReactNode) => (
-    <li key={`${icone}-${nome}-${marca}`}>
-      <button type="button" className="arquivo" onClick={aoAbrir}>
-        <span className="arquivo__icone">
-          <Icone nome={icone} tamanho={28} />
-        </span>
-        <span className="arquivo__nome">{nome}</span>
-        <span className="arquivo__marca">{marca}</span>
-        {extra}
-      </button>
-    </li>
-  )
+  const item = (
+    icone: 'pasta' | 'arquivo',
+    nome: string,
+    marca: string,
+    aoAbrir: () => void,
+    opcoes: { extra?: ReactNode; notaId?: string; pastaId?: string } = {},
+  ) => {
+    const levavel = !!opcoes.notaId && minha(notas.find((n) => n.id === opcoes.notaId)?.autor ?? '')
+    const recebe = !!opcoes.pastaId && minha(pastas.find((p) => p.id === opcoes.pastaId)?.autor ?? '')
+    return (
+      <li key={opcoes.notaId ?? opcoes.pastaId}>
+        <button
+          type="button"
+          className={`arquivo${opcoes.pastaId && sobre === opcoes.pastaId ? ' arquivo--alvo' : ''}${opcoes.notaId && arrastando === opcoes.notaId ? ' arquivo--levando' : ''}`}
+          onClick={aoAbrir}
+          draggable={levavel}
+          onDragStart={(e) => {
+            if (!levavel || !opcoes.notaId) return
+            e.dataTransfer.setData('text/plain', opcoes.notaId)
+            e.dataTransfer.effectAllowed = 'move'
+            setArrastando(opcoes.notaId)
+          }}
+          onDragEnd={() => {
+            setArrastando(null)
+            setSobre(null)
+          }}
+          {...(recebe && opcoes.pastaId ? alvoDeSoltar(opcoes.pastaId, opcoes.pastaId) : {})}
+        >
+          <span className="arquivo__icone">
+            <Icone nome={icone} tamanho={28} />
+          </span>
+          <span className="arquivo__nome">{nome}</span>
+          <span className="arquivo__marca">{marca}</span>
+          {opcoes.extra}
+        </button>
+      </li>
+    )
+  }
 
   const marcaDe = (autor: string, compartilhada: boolean) => (compartilhada ? (minha(autor) ? 'Compartilhada' : `De ${quem(autor)}`) : 'Só sua')
 
@@ -225,6 +283,10 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
                     />
                     <span>Compartilhar com a mesa</span>
                   </label>
+                  <button type="button" className="botao botao--fantasma" onClick={() => setRenomeando(true)}>
+                    <Icone nome="editar" />
+                    Renomear
+                  </button>
                   <button type="button" className="botao botao--fantasma" onClick={() => setApagando({ tipo: 'pasta', pasta })}>
                     <Icone nome="lixo" />
                     Apagar pasta
@@ -234,9 +296,10 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
               {pasta && !minha(pasta.autor) && <span className="suave">Pasta de {quem(pasta.autor)}, só leitura.</span>}
             </div>
 
-            {pasta && minha(pasta.autor) && (
+            {pasta && minha(pasta.autor) && renomeando && (
               <NomeDaPasta
                 pasta={pasta}
+                aoFechar={() => setRenomeando(false)}
                 aoMudar={(nome) => {
                   setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, nome } : p)))
                   alterarPasta(pasta.id, { nome }).catch(falhou)
@@ -271,16 +334,15 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
               <ul className="arquivos" aria-label={pasta ? `Conteúdo de ${pasta.nome}` : 'Pastas e anotações'}>
                 {!pasta &&
                   pastas.map((p) =>
-                    item(
-                      'pasta',
-                      p.nome,
-                      marcaDe(p.autor, p.compartilhada),
-                      () => abrirPasta(p.id),
-                      <span className="arquivo__conta">{notasDaPasta(p.id).length}</span>,
-                    ),
+                    item('pasta', p.nome, marcaDe(p.autor, p.compartilhada), () => abrirPasta(p.id), {
+                      pastaId: p.id,
+                      extra: <span className="arquivo__conta">{notasDaPasta(p.id).length}</span>,
+                    }),
                   )}
                 {notasDaPasta(pasta?.id ?? null).map((n) =>
-                  item('arquivo', n.titulo || 'Sem título', pasta ? '' : marcaDe(n.autor, !!n.compartilhada), () => setNotaId(n.id)),
+                  item('arquivo', n.titulo || 'Sem título', pasta ? '' : marcaDe(n.autor, !!n.compartilhada), () => setNotaId(n.id), {
+                    notaId: n.id,
+                  }),
                 )}
               </ul>
             )}
@@ -316,20 +378,28 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
   )
 }
 
-function NomeDaPasta({ pasta, aoMudar }: { pasta: PastaDeAnotacoes; aoMudar: (nome: string) => void }) {
+function NomeDaPasta({ pasta, aoMudar, aoFechar }: { pasta: PastaDeAnotacoes; aoMudar: (nome: string) => void; aoFechar: () => void }) {
   const [nome, setNome] = useState(pasta.nome)
   useEffect(() => setNome(pasta.nome), [pasta.nome])
   return (
     <label className="campo anotacoes__renomear">
       <span className="rotulo">Renomear pasta</span>
       <input
+        autoFocus
         value={nome}
         maxLength={60}
         onChange={(e) => setNome(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur()
+          if (e.key === 'Escape') {
+            setNome(pasta.nome)
+            aoFechar()
+          }
+        }}
         onBlur={() => {
           const limpo = nome.trim()
-          if (!limpo) setNome(pasta.nome)
-          else if (limpo !== pasta.nome) aoMudar(limpo)
+          if (limpo && limpo !== pasta.nome) aoMudar(limpo)
+          aoFechar()
         }}
       />
     </label>
