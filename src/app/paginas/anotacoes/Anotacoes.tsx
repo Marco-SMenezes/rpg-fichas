@@ -6,7 +6,6 @@ import { nuvemConfigurada } from '../../../nuvem/config'
 import { verificarConta } from '../../../nuvem/nuvem'
 import { ConteudoConta } from '../../componentes/Conta'
 import { EtiquetaDeAnotacao } from '../../componentes/EtiquetaDeAnotacao'
-import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { useNuvem } from '../../estado'
 import { caminho } from '../../rotas'
@@ -88,10 +87,7 @@ function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
           <ul className="busca-anotacoes">
             {achados.map(({ nota, trecho }) => (
               <li key={nota.id}>
-                <a
-                  className="arquivo"
-                  href={nota.campanha_id ? caminho.campanha(nota.campanha_id, 'anotacoes', nota.id) : caminho.anotacoes(nota.id)}
-                >
+                <a className="arquivo" href={caminho.anotacoes(nota.id)}>
                   <span className="arquivo__nome">
                     {nota.titulo || 'Sem título'} <EtiquetaDeAnotacao id={nota.etiqueta} />
                   </span>
@@ -110,30 +106,12 @@ function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
 function Conteudo({ nota }: { nota: string | null }) {
   const campanhas = useCarga(listarCampanhas, [])
   const lista = campanhas.dados ?? []
-  // Com uma anotação aberta, a tela é só dela: a busca e as anotações das campanhas só aparecem no início.
+  // Com uma anotação aberta, a tela é só dela: a busca só aparece no início.
   const [aberta, setAberta] = useState(!!nota)
   return (
     <div className="anotacoes-pagina__corpo">
       {!aberta && <BuscaDeAnotacoes campanhas={lista} />}
       <AnotacoesPessoais campanhas={lista} abrirNota={nota} aoAbrirNota={setAberta} />
-      {!aberta && lista.length > 0 && (
-        <section className="bloco" aria-labelledby="t-anot-campanhas">
-          <h2 id="t-anot-campanhas">Anotações das campanhas</h2>
-          <ul className="arquivos">
-            {lista.map((c) => (
-              <li key={c.id}>
-                <a className="arquivo" href={caminho.campanha(c.id, 'anotacoes')}>
-                  <span className="arquivo__icone">
-                    <Icone nome="mapa" tamanho={28} />
-                  </span>
-                  <span className="arquivo__nome">{c.nome}</span>
-                  <span className="arquivo__marca">{c.souMestre ? 'Você é o mestre' : 'Você é jogador'}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   )
 }
