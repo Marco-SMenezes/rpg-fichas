@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { EU, ligarNuvem, OUTRO } from './nuvem-simulada'
 
 test.describe('anotações da campanha, como um gerenciador de arquivos', () => {
-  test('o mestre cria pasta e anotação solta, abre a pasta, escreve dentro e compartilha', async ({ page }) => {
+  test('o mestre cria pasta e anotação solta, abre a pasta, escreve dentro e compartilha', async ({ page }, info) => {
     const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1/anotacoes')
     await expect(page.getByText('Nada aqui ainda')).toBeVisible()
@@ -52,13 +52,15 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     expect(nuvem.tabela('pastas_anotacoes')[0]!.nome).toBe('Cidades')
     await page.getByRole('button', { name: 'Voltar' }).click()
 
-    // Arrastar a solta para a pasta, e arrastar de dentro da pasta para o caminho "Anotações" para soltá-la.
-    await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('button', { name: /^Cidades/ }))
-    await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(nuvem.tabela('pastas_anotacoes')[0]!.id)
-    await page.getByRole('button', { name: /^Cidades/ }).click()
-    await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('button', { name: 'Anotações', exact: true }))
-    await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(null)
-    await page.getByRole('button', { name: 'Anotações', exact: true }).click()
+    if (info.project.name === 'computador') {
+      // Arrastar a solta para a pasta, e arrastar de dentro da pasta para o caminho "Anotações" para soltá-la.
+      await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('button', { name: /^Cidades/ }))
+      await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(nuvem.tabela('pastas_anotacoes')[0]!.id)
+      await page.getByRole('button', { name: /^Cidades/ }).click()
+      await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('button', { name: 'Anotações', exact: true }))
+      await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(null)
+      await page.getByRole('button', { name: 'Anotações', exact: true }).click()
+    }
 
     // Mover a solta para a pasta pelo seletor.
     await page.getByRole('button', { name: 'Anotações', exact: true }).click()
@@ -94,5 +96,31 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await page.getByRole('dialog', { name: 'Apagar pasta' }).getByRole('button', { name: 'Apagar' }).click()
     await expect(page.getByRole('button', { name: /^Meu diário/ })).toHaveCount(0)
     expect(nuvem.tabela('pastas_anotacoes')).toHaveLength(1)
+  })
+
+  test('no celular, segurar a anotação e arrastar com o dedo a leva para a pasta', async ({ page }, info) => {
+    test.skip(info.project.name !== 'celular', 'o arrastar por toque só vale sem mouse')
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
+    nuvem.tabela('pastas_anotacoes').push({ id: 'p1', campanha_id: 'c1', autor: EU, nome: 'Lugares', compartilhada: false })
+    nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: 'c1', pasta_id: null, autor: EU, titulo: 'Ideia solta', texto: '', compartilhada: false })
+    await page.goto('#/c/c1/anotacoes')
+    const nota = page.getByRole('button', { name: /Ideia solta/ })
+    const pasta = page.getByRole('button', { name: /^Lugares/ })
+    const de = (await nota.boundingBox())!
+    const para = (await pasta.boundingBox())!
+    // Um toque rápido ainda abre a anotação (não arrasta).
+    await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2)
+    await page.mouse.down()
+    await page.mouse.up()
+    await expect(page.getByLabel('Texto')).toBeVisible()
+    await page.getByRole('button', { name: 'Voltar' }).click()
+    // Segurar um instante e arrastar até a pasta.
+    await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(500)
+    await page.mouse.move(para.x + para.width / 2, para.y + para.height / 2, { steps: 5 })
+    await page.mouse.up()
+    await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe('p1')
+    await expect(page.getByLabel('Texto')).toHaveCount(0)
   })
 })
