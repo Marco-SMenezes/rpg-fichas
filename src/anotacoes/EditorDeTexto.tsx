@@ -173,19 +173,18 @@ export function EditorDeTexto({ valorInicial, editavel, alvos, imagens, aoSalvar
     ],
     editorProps: {
       attributes: { class: 'editor-texto__area', 'aria-label': 'Texto da anotação', role: 'textbox', 'aria-multiline': 'true' },
-      handleDOMEvents: {
-        click: (_view, ev) => {
-          const alvo = (ev.target as HTMLElement | null)?.closest<HTMLElement>('[data-href], [data-termo]')
-          if (!alvo) return false
-          const href = alvo.getAttribute('data-href')
-          if (href) {
-            window.location.hash = href
-            return true
-          }
-          const [tipo, id, nome] = (alvo.getAttribute('data-termo') ?? '').split('|')
-          if (tipo && id) termoRef.current({ tipo: tipo as Termo['tipo'], id, nome: nome ?? '' })
-          return true
-        },
+      // O clique é resolvido pela posição no texto (e não pelo elemento tocado): se o sublinhado for redesenhado
+      // entre o toque e o soltar (ao terminar de baixar os monstros), o clique não se perde.
+      handleClick: (view, pos) => {
+        const $pos = view.state.doc.resolve(pos)
+        if (!$pos.parent.isTextblock) return false
+        const marca = acharMarcas($pos.parent.textContent, alvosRef.current).find((m) => m.de < $pos.parentOffset && $pos.parentOffset < m.ate)
+        if (!marca) return false
+        if (marca.tipo === 'link') {
+          if (!marca.href) return false
+          window.location.hash = marca.href
+        } else termoRef.current(marca.termo)
+        return true
       },
     },
     onUpdate: ({ editor: e }) => {
