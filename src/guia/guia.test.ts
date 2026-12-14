@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cartoesDeEquipamento, cartoesDeRegras } from './cartoes'
 import { precoEmMoedas } from './equipamento'
 import { alternarFavorito, comFavoritosPrimeiro } from './favoritos'
+import { filtrarPorLivroEscolhido, ordenarGuia } from './ordem'
 
 describe('favoritos', () => {
   it('liga e desliga uma chave', () => {
@@ -75,5 +76,30 @@ describe('dados do equipamento do livro', () => {
     expect(uso).toEqual([...uso].sort((a, b) => a.localeCompare(b, 'pt-BR')))
     expect(aventura.join('\n')).toMatch(/^Píton \| 5 pc \| 0,125 kg$/m)
     expect(aventura.join('\n')).toMatch(/^Poção de cura \| 50 po \| 0,25 kg$/m)
+  })
+})
+
+describe('filtro de livro e ordem do Guia', () => {
+  const l = [
+    { nome: 'Árvore', fonte: 'xge' as const, n: 2, e: 'Evocação' },
+    { nome: 'Zelo', n: 0, e: 'Abjuração' },
+    { nome: 'Ásia', fonte: 'phb24' as const, n: 1, e: 'Evocação' },
+    { nome: 'Bola', n: 1, e: 'Adivinhação' },
+  ]
+  it('sem livro marcado mostra tudo; com livros, só deles', () => {
+    expect(filtrarPorLivroEscolhido(l, [])).toBe(l)
+    expect(filtrarPorLivroEscolhido(l, ['xge', 'srd']).map((x) => x.nome)).toEqual(['Árvore', 'Zelo', 'Bola'])
+  })
+  it('ordena de A a Z ignorando acento e de Z a A', () => {
+    expect(ordenarGuia(l, 'az').map((x) => x.nome)).toEqual(['Árvore', 'Ásia', 'Bola', 'Zelo'])
+    expect(ordenarGuia(l, 'za').map((x) => x.nome)).toEqual(['Zelo', 'Bola', 'Ásia', 'Árvore'])
+  })
+  it('padrão mantém a ordem; livro agrupa na ordem dos livros, A a Z dentro', () => {
+    expect(ordenarGuia(l, 'padrao')).toBe(l)
+    expect(ordenarGuia(l, 'livro').map((x) => x.nome)).toEqual(['Bola', 'Zelo', 'Árvore', 'Ásia'])
+  })
+  it('nível e escola desempatam por nome', () => {
+    expect(ordenarGuia(l, 'nivel', { nivel: (x) => x.n }).map((x) => x.nome)).toEqual(['Zelo', 'Ásia', 'Bola', 'Árvore'])
+    expect(ordenarGuia(l, 'escola', { escola: (x) => x.e }).map((x) => x.nome)).toEqual(['Zelo', 'Bola', 'Árvore', 'Ásia'])
   })
 })
