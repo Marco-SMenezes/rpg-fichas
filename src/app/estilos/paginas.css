@@ -5169,3 +5169,38 @@ a.arquivo {
   justify-content: flex-end;
   margin-bottom: calc(var(--e-8) * -1);
 }
+
+/* Anotações: texto formatado e barra de formatação */
+.formatacao__barra {
+  display: flex;
+  gap: var(--e-4);
+  overflow-x: auto;
+  padding-bottom: var(--e-4);
+}
+.formatacao__barra .botao {
+  flex: none;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+.formatado {
+  display: grid;
+  gap: var(--e-8);
+  overflow-wrap: anywhere;
+}
+.formatado :is(p, h3, h4, h5, ul, ol) {
+  margin: 0;
+}
+.formatado :is(ul, ol) {
+  padding-left: 1.4rem;
+}
+.formatado p {
+  white-space: pre-wrap;
+}
+.formatado__caixas {
+  list-style: none;
+  padding-left: 0;
+}
+.formatado__feito {
+  text-decoration: line-through;
+  color: var(--tinta-suave);
+}

@@ -86,8 +86,9 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect(page.getByText('Pasta de Mestre, só leitura.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Nova anotação' })).toHaveCount(0)
     await page.getByRole('button', { name: /A vila/ }).click()
-    await expect(page.getByLabel('Texto')).toHaveValue('Segredo aberto')
-    await expect(page.getByLabel('Texto')).not.toBeEditable()
+    await expect(page.getByText('Segredo aberto')).toBeVisible()
+    await expect(page.getByLabel('Texto')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Editar texto' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Apagar anotação' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Anotações', exact: true }).click()

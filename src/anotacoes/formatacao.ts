@@ -1,0 +1,109 @@
+/**
+ * Formatação simples das anotações. O texto guardado é texto puro; aqui ele vira uma árvore
+ * (blocos e trechos) que a tela desenha com elementos React, sem HTML cru.
+ */
+
+export type Trecho = { t: 'texto'; v: string } | { t: 'negrito'; filhos: Trecho[] } | { t: 'italico'; filhos: Trecho[] }
+
+export interface ItemDeLista {
+  filhos: Trecho[]
+  /** undefined = item comum; boolean = caixa de marcar (marcada ou não). */
+  marcado?: boolean
+  /** Linha do texto original, para alternar a caixa. */
+  linha: number
+}
+
+export type Bloco =
+  { t: 'titulo'; nivel: 1 | 2 | 3; filhos: Trecho[] } | { t: 'paragrafo'; filhos: Trecho[] } | { t: 'lista'; ordenada: boolean; itens: ItemDeLista[] }
+
+/** Negrito (`**x**`) e itálico (`*x*`), um dentro do outro. */
+export function lerTrechos(texto: string): Trecho[] {
+  const saida: Trecho[] = []
+  let resto = texto
+  const acha = /\*\*(?=\S)([^]*?\S)\*\*|\*(?=[^\s*])([^*]*?[^\s*])\*/
+  for (;;) {
+    const m = acha.exec(resto)
+    if (!m) break
+    if (m.index > 0) saida.push({ t: 'texto', v: resto.slice(0, m.index) })
+    if (m[1] !== undefined) saida.push({ t: 'negrito', filhos: lerTrechos(m[1]) })
+    else saida.push({ t: 'italico', filhos: lerTrechos(m[2] ?? '') })
+    resto = resto.slice(m.index + m[0].length)
+  }
+  if (resto) saida.push({ t: 'texto', v: resto })
+  return saida
+}
+
+const TITULO = /^(#{1,3})\s+(.*\S)\s*$/
+const MARCADOR = /^\s*(?:[-*]|\d+[.)])\s+/
+const ITEM = /^\s*(?:([-*])|\d+[.)])\s+(?:\[( |x|X)\]\s+)?(.*)$/
+
+export function lerBlocos(texto: string): Bloco[] {
+  const linhas = texto.split('\n')
+  const blocos: Bloco[] = []
+  let paragrafo: string[] = []
+  const fecharParagrafo = () => {
+    if (paragrafo.length) blocos.push({ t: 'paragrafo', filhos: lerTrechos(paragrafo.join('\n')) })
+    paragrafo = []
+  }
+  linhas.forEach((linha, i) => {
+    if (!linha.trim()) return fecharParagrafo()
+    const titulo = TITULO.exec(linha)
+    if (titulo) {
+      fecharParagrafo()
+      blocos.push({ t: 'titulo', nivel: (titulo[1] ?? '').length as 1 | 2 | 3, filhos: lerTrechos(titulo[2] ?? '') })
+      return
+    }
+    const item = MARCADOR.test(linha) ? ITEM.exec(linha) : null
+    if (item) {
+      fecharParagrafo()
+      const ordenada = !item[1]
+      const ultimo = blocos[blocos.length - 1]
+      const novo: ItemDeLista = {
+        filhos: lerTrechos(item[3] ?? ''),
+        linha: i,
+        ...(item[2] !== undefined ? { marcado: item[2] !== ' ' } : {}),
+      }
+      if (ultimo?.t === 'lista' && ultimo.ordenada === ordenada) ultimo.itens.push(novo)
+      else blocos.push({ t: 'lista', ordenada, itens: [novo] })
+      return
+    }
+    paragrafo.push(linha)
+  })
+  fecharParagrafo()
+  return blocos
+}
+
+/** Marca ou desmarca a caixa da linha dada (0 = primeira linha). Devolve o texto novo. */
+export function alternarCaixa(texto: string, linha: number): string {
+  const linhas = texto.split('\n')
+  const atual = linhas[linha]
+  if (atual === undefined) return texto
+  linhas[linha] = atual.replace(/\[( |x|X)\]/, (_, c: string) => (c === ' ' ? '[x]' : '[ ]'))
+  return linhas.join('\n')
+}
+
+export type Formato = 'negrito' | 'italico' | 'titulo' | 'lista' | 'caixa'
+
+/** Aplica um formato à seleção [ini, fim) do texto; devolve o texto e a seleção nova. */
+export function aplicarFormato(texto: string, ini: number, fim: number, formato: Formato): { texto: string; ini: number; fim: number } {
+  if (formato === 'negrito' || formato === 'italico') {
+    const m = formato === 'negrito' ? '**' : '*'
+    const miolo = texto.slice(ini, fim)
+    const cercado = texto.slice(ini - m.length, ini) === m && texto.slice(fim, fim + m.length) === m && m === '**'
+    if (cercado) {
+      return { texto: texto.slice(0, ini - m.length) + miolo + texto.slice(fim + m.length), ini: ini - m.length, fim: fim - m.length }
+    }
+    return { texto: texto.slice(0, ini) + m + miolo + m + texto.slice(fim), ini: ini + m.length, fim: fim + m.length }
+  }
+  const prefixo = formato === 'titulo' ? '## ' : formato === 'lista' ? '- ' : '- [ ] '
+  const comeco = texto.lastIndexOf('\n', ini - 1) + 1
+  let fimLinha = texto.indexOf('\n', Math.max(fim, ini))
+  if (fimLinha < 0) fimLinha = texto.length
+  const bloco = texto.slice(comeco, fimLinha)
+  const tira = /^(?:#{1,3}\s+|(?:[-*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/
+  const novo = bloco
+    .split('\n')
+    .map((l) => prefixo + l.replace(tira, ''))
+    .join('\n')
+  return { texto: texto.slice(0, comeco) + novo + texto.slice(fimLinha), ini: comeco, fim: comeco + novo.length }
+}
