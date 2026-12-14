@@ -203,7 +203,7 @@ export function Anotacoes({ c, campanhas = [] }: { c?: MinhaCampanha; campanhas?
         aria-current={!pasta && !nota ? 'location' : undefined}
         {...alvoDeSoltar(null, 'raiz')}
       >
-        Anotações
+        {pessoal ? 'Avulsas' : 'Anotações'}
       </button>
       {pasta && (
         <>
@@ -279,29 +279,110 @@ export function Anotacoes({ c, campanhas = [] }: { c?: MinhaCampanha; campanhas?
   const marcaDe = (autor: string, compartilhada: boolean) =>
     pessoal ? '' : compartilhada ? (minha(autor) ? 'Compartilhada' : `De ${quem(autor)}`) : 'Só sua'
 
+  const comandos = (
+    <>
+      <div className={`anotacoes__barra${pasta ? ' anotacoes__barra--pasta' : ''}`}>
+        {(!pasta || minha(pasta.autor)) && (
+          <button type="button" className="botao botao--primario" onClick={() => novaNota(pasta?.id ?? null)}>
+            <Icone nome="arquivo" />
+            Nova anotação
+          </button>
+        )}
+        {!pasta && (
+          <button type="button" className="botao" onClick={() => setNomeNovo('')}>
+            <Icone nome="pasta" />
+            Nova pasta
+          </button>
+        )}
+        {pasta && minha(pasta.autor) && (
+          <>
+            {!pessoal && (
+              <label className="opcao">
+                <input
+                  type="checkbox"
+                  checked={pasta.compartilhada}
+                  onChange={(e) => {
+                    const compartilhada = e.target.checked
+                    setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, compartilhada } : p)))
+                    alterarPasta(pasta.id, { compartilhada }).catch(falhou)
+                  }}
+                />
+                <span>Compartilhar com a mesa</span>
+              </label>
+            )}
+            <button type="button" className="botao botao--fantasma" onClick={() => setRenomeando(true)}>
+              <Icone nome="editar" />
+              Renomear
+            </button>
+            <button type="button" className="botao botao--fantasma" onClick={() => setApagando({ tipo: 'pasta', pasta })}>
+              <Icone nome="lixo" />
+              Apagar pasta
+            </button>
+          </>
+        )}
+        {pasta && !minha(pasta.autor) && <span className="suave">Pasta de {quem(pasta.autor)}, só leitura.</span>}
+      </div>
+
+      {pasta && minha(pasta.autor) && renomeando && (
+        <NomeDaPasta
+          pasta={pasta}
+          aoFechar={() => setRenomeando(false)}
+          aoMudar={(nome) => {
+            setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, nome } : p)))
+            alterarPasta(pasta.id, { nome }).catch(falhou)
+          }}
+        />
+      )}
+
+      {!pasta && nomeNovo !== null && (
+        <form
+          className="anotacoes__nova"
+          onSubmit={(e) => {
+            e.preventDefault()
+            criarNovaPasta()
+          }}
+        >
+          <label className="campo">
+            <span className="rotulo">Nome da pasta</span>
+            <input autoFocus value={nomeNovo} maxLength={60} autoComplete="off" onChange={(e) => setNomeNovo(e.target.value)} />
+          </label>
+          <button type="submit" className="botao botao--primario" disabled={!nomeNovo.trim()}>
+            Criar pasta
+          </button>
+          <button type="button" className="botao" onClick={() => setNomeNovo(null)}>
+            Cancelar
+          </button>
+        </form>
+      )}
+    </>
+  )
+
   return (
     <div className="anotacoes">
+      {pessoal && !nota && <div className="anotacoes__comandos">{comandos}</div>}
       <section className="bloco" aria-labelledby="t-anotacoes">
-        <h2 id="t-anotacoes" className="anotacoes__titulo-oculto">
-          Anotações
+        <h2 id="t-anotacoes" className={pessoal ? undefined : 'anotacoes__titulo-oculto'}>
+          {pessoal ? 'Anotações avulsas' : 'Anotações'}
         </h2>
-        <div className="anotacoes__topo">
-          {(pasta || nota) && (
-            <button
-              type="button"
-              className="botao anotacoes__voltar"
-              onClick={() => {
-                // Da anotação volta para a pasta dela (ou para a raiz, se for solta); da pasta volta para a raiz.
-                if (nota) setNotaId(null)
-                else abrirPasta(null)
-              }}
-            >
-              <Icone nome="voltar" />
-              Voltar
-            </button>
-          )}
-          {trilha}
-        </div>
+        {(!pessoal || pasta || nota) && (
+          <div className="anotacoes__topo">
+            {(pasta || nota) && (
+              <button
+                type="button"
+                className="botao anotacoes__voltar"
+                onClick={() => {
+                  // Da anotação volta para a pasta dela (ou para a raiz, se for solta); da pasta volta para a raiz.
+                  if (nota) setNotaId(null)
+                  else abrirPasta(null)
+                }}
+              >
+                <Icone nome="voltar" />
+                Voltar
+              </button>
+            )}
+            {trilha}
+          </div>
+        )}
         {carga.erro && (
           <p className="aviso" role="alert">
             {carga.erro}
@@ -349,79 +430,7 @@ export function Anotacoes({ c, campanhas = [] }: { c?: MinhaCampanha; campanhas?
           />
         ) : (
           <>
-            <div className={`anotacoes__barra${pasta ? ' anotacoes__barra--pasta' : ''}`}>
-              {(!pasta || minha(pasta.autor)) && (
-                <button type="button" className="botao botao--primario" onClick={() => novaNota(pasta?.id ?? null)}>
-                  <Icone nome="arquivo" />
-                  Nova anotação
-                </button>
-              )}
-              {!pasta && (
-                <button type="button" className="botao" onClick={() => setNomeNovo('')}>
-                  <Icone nome="pasta" />
-                  Nova pasta
-                </button>
-              )}
-              {pasta && minha(pasta.autor) && (
-                <>
-                  {!pessoal && (
-                    <label className="opcao">
-                      <input
-                        type="checkbox"
-                        checked={pasta.compartilhada}
-                        onChange={(e) => {
-                          const compartilhada = e.target.checked
-                          setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, compartilhada } : p)))
-                          alterarPasta(pasta.id, { compartilhada }).catch(falhou)
-                        }}
-                      />
-                      <span>Compartilhar com a mesa</span>
-                    </label>
-                  )}
-                  <button type="button" className="botao botao--fantasma" onClick={() => setRenomeando(true)}>
-                    <Icone nome="editar" />
-                    Renomear
-                  </button>
-                  <button type="button" className="botao botao--fantasma" onClick={() => setApagando({ tipo: 'pasta', pasta })}>
-                    <Icone nome="lixo" />
-                    Apagar pasta
-                  </button>
-                </>
-              )}
-              {pasta && !minha(pasta.autor) && <span className="suave">Pasta de {quem(pasta.autor)}, só leitura.</span>}
-            </div>
-
-            {pasta && minha(pasta.autor) && renomeando && (
-              <NomeDaPasta
-                pasta={pasta}
-                aoFechar={() => setRenomeando(false)}
-                aoMudar={(nome) => {
-                  setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, nome } : p)))
-                  alterarPasta(pasta.id, { nome }).catch(falhou)
-                }}
-              />
-            )}
-
-            {!pasta && nomeNovo !== null && (
-              <form
-                className="anotacoes__nova"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  criarNovaPasta()
-                }}
-              >
-                <label className="campo">
-                  <span className="rotulo">Nome da pasta</span>
-                  <input autoFocus value={nomeNovo} maxLength={60} autoComplete="off" onChange={(e) => setNomeNovo(e.target.value)} />
-                </label>
-                <button type="submit" className="botao botao--primario" disabled={!nomeNovo.trim()}>
-                  Criar pasta
-                </button>
-                <button type="button" className="botao" onClick={() => setNomeNovo(null)}>
-                  Cancelar
-                </button>
-              </form>
-            )}
+            {!pessoal && comandos}
 
             {carga.carregando && !carga.dados ? (
               <p className="suave">Carregando…</p>

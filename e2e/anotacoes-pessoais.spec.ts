@@ -8,6 +8,10 @@ test.describe('anotações pessoais, na página principal', () => {
     await page.getByRole('navigation', { name: 'Seções' }).getByRole('link', { name: 'Anotações' }).click()
     await expect(page.getByRole('heading', { name: 'Anotações', level: 1 })).toBeVisible()
     await expect(page.getByLabel('Compartilhar com a mesa')).toHaveCount(0)
+    // Os comandos ficam em cima, e a lista vem embaixo com o título "Anotações avulsas".
+    const comando = (await page.getByRole('button', { name: 'Nova anotação' }).boundingBox())!
+    const titulo = (await page.getByRole('heading', { name: 'Anotações avulsas' }).boundingBox())!
+    expect(comando.y).toBeLessThan(titulo.y)
 
     await page.getByRole('button', { name: 'Nova pasta' }).click()
     await page.getByLabel('Nome da pasta').fill('Ideias')
