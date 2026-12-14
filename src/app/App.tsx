@@ -11,6 +11,7 @@ import { listarPersonagens } from '../armazenamento/personagens'
 import { listarFichasLivres } from '../universal/armazenamento'
 import { Campanha } from './paginas/campanhas/Campanha'
 import { Campanhas } from './paginas/campanhas/Campanhas'
+import { PaginaDeAnotacoes } from './paginas/anotacoes/Anotacoes'
 import { Dados } from './paginas/Dados'
 import { Contas } from './paginas/Contas'
 import { Guia } from './paginas/Guia'
@@ -79,6 +80,7 @@ export function App() {
       {rota.nome === 'ficha' && <Ficha id={rota.id} />}
       {rota.nome === 'editar-ficha' && <EditarFicha id={rota.id} />}
       {rota.nome === 'campanhas' && <Campanhas />}
+      {rota.nome === 'anotacoes' && <PaginaDeAnotacoes />}
       {rota.nome === 'dados' && <Dados />}
       {rota.nome === 'contas' && <Contas />}
       {rota.nome === 'guia' && <Guia />}
