@@ -1,0 +1,162 @@
+import { useMemo, useRef, useState } from 'react'
+import { criarDeModelo, MODELOS, ORIGENS_DE_NOME } from '../../../bestiario/gerador'
+import { exportarMonstros, importarMonstros, meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
+import { PAPEIS, type PapelDePersonagem } from '../../../bestiario/papeis'
+import { Dialogo } from '../../componentes/Dialogo'
+import { Icone } from '../../componentes/Icone'
+import { Topo } from '../../componentes/Topo'
+import { caminho, irPara } from '../../rotas'
+import { baixarArquivo } from '../../util'
+import { useMonstrosSRD } from '../Guia'
+import { SeletorDeMonstro } from './Bestiario'
+
+const sortear = <T,>(lista: readonly T[]): T => lista[Math.floor(Math.random() * lista.length)]!
+
+function CriarRapido({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { lista, erro } = useMonstrosSRD()
+  const [papel, setPapel] = useState<PapelDePersonagem>('npc')
+  const [modeloId, setModeloId] = useState('srd-commoner')
+  const [origem, setOrigem] = useState(ORIGENS_DE_NOME[0]!.id)
+  const modelos = useMemo(() => MODELOS.map((m) => ({ ...m, monstro: lista?.find((x) => x.id === m.id) })).filter((m) => m.monstro), [lista])
+  const grupos = useMemo(() => [...new Set(modelos.map((m) => m.grupo))], [modelos])
+
+  function criar(id: string, o: typeof origem, p: PapelDePersonagem) {
+    const modelo = modelos.find((m) => m.id === id)?.monstro
+    if (!modelo) return
+    irPara(caminho.monstro(meusMonstros.salvar(criarDeModelo(modelo, p, o, Math.random)).id))
+  }
+
+  return (
+    <Dialogo aberto={aberto} titulo="Criar rápido" aoFechar={aoFechar}>
+      {erro && <p className="aviso">{erro}</p>}
+      {!lista && !erro && <p className="suave">Carregando modelos…</p>}
+      {lista && (
+        <form
+          className="bloco"
+          onSubmit={(e) => {
+            e.preventDefault()
+            criar(modeloId, origem, papel)
+          }}
+        >
+          <div className="campo">
+            <span className="rotulo">Papel</span>
+            <div className="segmentos" role="group" aria-label="Papel">
+              {PAPEIS.map((p) => (
+                <button key={p.id} type="button" aria-pressed={papel === p.id} onClick={() => setPapel(p.id)}>
+                  {p.nome}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="campo">
+            <span className="rotulo">Modelo</span>
+            <select value={modeloId} onChange={(e) => setModeloId(e.target.value)}>
+              {grupos.map((g) => (
+                <optgroup key={g} label={g}>
+                  {modelos
+                    .filter((m) => m.grupo === g)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.monstro!.nome} · ND {m.monstro!.nd}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <label className="campo">
+            <span className="rotulo">Origem do nome</span>
+            <select value={origem} onChange={(e) => setOrigem(e.target.value as typeof origem)}>
+              {ORIGENS_DE_NOME.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="acoes">
+            <button type="button" className="botao" onClick={() => criar(sortear(modelos).id, sortear(ORIGENS_DE_NOME).id, papel)}>
+              <Icone nome="d20" />
+              Tudo aleatório
+            </button>
+            <button type="submit" className="botao botao--primario">
+              Criar
+            </button>
+          </div>
+        </form>
+      )}
+    </Dialogo>
+  )
+}
+
+export function MeusPersonagens() {
+  const meus = useMeusMonstros()
+  const entrada = useRef<HTMLInputElement>(null)
+  const [mensagem, setMensagem] = useState('')
+  const [rapido, setRapido] = useState(false)
+
+  async function importar(arquivo: File | undefined) {
+    if (!arquivo) return
+    const r = importarMonstros(await arquivo.text())
+    setMensagem(r.ok ? `${r.quantos} ${r.quantos === 1 ? 'personagem importado' : 'personagens importados'}.` : r.erro)
+  }
+
+  return (
+    <>
+      <Topo />
+      <main id="conteudo" tabIndex={-1} className="pagina lista">
+        <div className="lista__cabeca">
+          <div>
+            <h1>Meus personagens</h1>
+            <p className="suave">NPCs, inimigos e aliados para a campanha. Ficam na sua conta e só você vê.</p>
+          </div>
+          <div className="acoes">
+            <button type="button" className="botao botao--primario" onClick={() => setRapido(true)}>
+              <Icone nome="d20" />
+              Criar rápido
+            </button>
+            <button type="button" className="botao" onClick={() => irPara(caminho.monstro(meusMonstros.novo().id))}>
+              <Icone nome="mais" />
+              Em branco
+            </button>
+            <button type="button" className="botao" onClick={() => entrada.current?.click()}>
+              <Icone nome="subir" />
+              Importar
+            </button>
+            <button
+              type="button"
+              className="botao"
+              disabled={!meus.length}
+              onClick={() => baixarArquivo('meus-personagens.json', exportarMonstros(meus))}
+            >
+              <Icone nome="baixar" />
+              Exportar
+            </button>
+            <a className="botao" href={caminho.bestiario()}>
+              <Icone nome="livro" />
+              Bestiário SRD
+            </a>
+          </div>
+          <input
+            ref={entrada}
+            type="file"
+            accept="application/json,.json"
+            className="visualmente-oculto"
+            tabIndex={-1}
+            aria-hidden="true"
+            aria-label="Arquivo de personagens"
+            onChange={(e) => {
+              void importar(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+        </div>
+        <p className="lista__mensagem" role="status" aria-live="polite">
+          {mensagem}
+        </p>
+        <SeletorDeMonstro soMeus />
+      </main>
+      <CriarRapido aberto={rapido} aoFechar={() => setRapido(false)} />
+    </>
+  )
+}

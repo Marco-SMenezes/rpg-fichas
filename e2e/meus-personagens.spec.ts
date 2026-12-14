@@ -7,8 +7,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('criar um personagem: o papel é o primeiro campo e vem Inimigo', async ({ page }) => {
-  await page.goto('#/bestiario')
-  await page.getByRole('button', { name: 'Novo personagem' }).click()
+  await page.goto('#/meus-personagens')
+  await page.getByRole('button', { name: 'Em branco' }).click()
 
   const identidade = page.locator('section.bloco', { has: page.getByRole('heading', { name: 'Identidade' }) })
   const papel = identidade.getByRole('group', { name: 'Papel' })
@@ -27,7 +27,7 @@ test('criar um personagem: o papel é o primeiro campo e vem Inimigo', async ({ 
     .getByRole('link', { name: 'Voltar' })
     .click()
     .catch(() => page.goBack())
-  await page.goto('#/bestiario')
+  await page.goto('#/meus-personagens')
   const item = page.locator('li.bestiario__item', { hasText: 'Capitã Lia' })
   await expect(item).toBeVisible()
   await expect(item.getByText('Aliado', { exact: true })).toBeVisible()
@@ -39,20 +39,55 @@ test('a lista mostra a etiqueta de cada papel', async ({ page }) => {
     personagemDoMestre('Capitã Lia', 'aliado'),
     personagemDoMestre('Mercador Bram', 'npc'),
   ])
-  await page.goto('#/bestiario')
+  await page.goto('#/meus-personagens')
   await expect(page.locator('li.bestiario__item', { hasText: 'Orc Chefe' }).locator('.etiqueta--inimigo')).toHaveText('Inimigo')
   await expect(page.locator('li.bestiario__item', { hasText: 'Capitã Lia' }).locator('.etiqueta--aliado')).toHaveText('Aliado')
   await expect(page.locator('li.bestiario__item', { hasText: 'Mercador Bram' }).locator('.etiqueta').first()).toHaveText('NPC')
 })
 
-test('os textos falam de personagens', async ({ page }) => {
-  await page.goto('#/bestiario')
-  await expect(page.getByRole('button', { name: /Meus personagens \(0\)/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Novo personagem' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Exportar meus personagens' })).toBeVisible()
-  // Sem personagens a página abre na aba do SRD; a mensagem vazia é a da aba Meus personagens.
-  await page.getByRole('button', { name: /Meus personagens \(0\)/ }).click()
+test('a aba tem os botões de criar e a mensagem de lista vazia', async ({ page }) => {
+  await page.goto('#/meus-personagens')
+  await expect(page.getByRole('heading', { name: 'Meus personagens' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Criar rápido' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Em branco' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Exportar' })).toBeVisible()
   await expect(page.getByText('Você ainda não tem personagens próprios.')).toBeVisible()
-  await expect(page.getByText('Novo monstro')).toHaveCount(0)
-  await expect(page.getByText('Meus monstros')).toHaveCount(0)
+})
+
+test('criar rápido: papel e modelo escolhidos viram um personagem pronto', async ({ page }) => {
+  await page.goto('#/meus-personagens')
+  await page.getByRole('button', { name: 'Criar rápido' }).click()
+  const janela = page.getByRole('dialog', { name: 'Criar rápido' })
+  await janela.getByRole('button', { name: 'Aliado' }).click()
+  await janela.getByLabel('Modelo').selectOption({ label: 'Guarda · ND 1/8' })
+  await janela.getByRole('button', { name: 'Criar', exact: true }).click()
+
+  await expect(page).toHaveURL(/#\/monstro\//)
+  await expect(page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Aliado' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Classe de Armadura')).toHaveValue('16')
+
+  await page.goto('#/meus-personagens')
+  await expect(page.locator('li.bestiario__item .etiqueta--aliado')).toHaveCount(1)
+})
+
+test('criar rápido: tudo aleatório cria um personagem com personalidade', async ({ page }) => {
+  await page.goto('#/meus-personagens')
+  await page.getByRole('button', { name: 'Criar rápido' }).click()
+  await page.getByRole('dialog', { name: 'Criar rápido' }).getByRole('button', { name: 'Tudo aleatório' }).click()
+  await expect(page).toHaveURL(/#\/monstro\//)
+  await expect(page.getByRole('heading', { name: 'Personalidade' }).or(page.getByText('Personalidade').first())).toBeVisible()
+})
+
+test('no editor, sortear nome troca o nome', async ({ page }) => {
+  await guardarPersonagensDoMestre(page, [personagemDoMestre('Fulano', 'npc')])
+  await page.goto('#/meus-personagens')
+  await page.locator('li.bestiario__item', { hasText: 'Fulano' }).getByRole('link', { name: 'Editar' }).click()
+  await page.getByRole('button', { name: 'Sortear nome' }).click()
+  await expect(page.getByLabel('Nome', { exact: true })).not.toHaveValue('Fulano')
+})
+
+test('o Bestiário mostra só o SRD e aponta para a aba dos personagens', async ({ page }) => {
+  await page.goto('#/bestiario')
+  await expect(page.getByRole('button', { name: /Meus personagens \(/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Meus personagens' })).toBeVisible()
 })

@@ -14,6 +14,7 @@ export type Rota =
   | { nome: 'guia' }
   | { nome: 'modelos' }
   | { nome: 'bestiario' }
+  | { nome: 'meus-personagens' }
   | { nome: 'monstro'; id: string }
   | { nome: 'modelo'; id: string }
   | { nome: 'livre'; id: string }
@@ -35,6 +36,7 @@ export function lerRota(hash: string): Rota {
   if (partes[0] === 'guia' || partes[0] === 'compendio') return { nome: 'guia' }
   if (partes[0] === 'modelos') return { nome: 'modelos' }
   if (partes[0] === 'bestiario') return { nome: 'bestiario' }
+  if (partes[0] === 'meus-personagens') return { nome: 'meus-personagens' }
   if (partes[0] === 'monstro' && partes[1]) return { nome: 'monstro', id: partes[1] }
   if (partes[0] === 'modelo' && partes[1]) return { nome: 'modelo', id: partes[1] }
   if (partes[0] === 'livre' && partes[1]) return { nome: 'livre', id: partes[1] }
@@ -61,6 +63,7 @@ export const caminho = {
   guia: () => '#/guia',
   modelos: () => '#/modelos',
   bestiario: () => '#/bestiario',
+  meusPersonagens: () => '#/meus-personagens',
   monstro: (id: string) => `#/monstro/${encodeURIComponent(id)}`,
   modelo: (id: string) => `#/modelo/${encodeURIComponent(id)}`,
   livre: (id: string) => `#/livre/${encodeURIComponent(id)}`,

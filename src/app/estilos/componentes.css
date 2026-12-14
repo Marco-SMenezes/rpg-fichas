@@ -599,6 +599,18 @@
   color: var(--acento-forte);
   border-bottom-color: var(--acento);
 }
+/* Nome curto da aba (Meus personagens vira NPCs) quando falta espaço. */
+.abas__curto {
+  display: none;
+}
+@media (max-width: 599px) {
+  .abas__longo {
+    display: none;
+  }
+  .abas__curto {
+    display: inline;
+  }
+}
 /* No celular as abas descem para uma linha própria, dividida em três. */
 @media (max-width: 599px) {
   .topo__dentro:has(.abas) {

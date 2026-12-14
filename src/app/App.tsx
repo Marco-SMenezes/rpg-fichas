@@ -19,6 +19,7 @@ import { EditorModelo } from './paginas/livre/EditorModelo'
 import { PaginaFichaLivre } from './paginas/livre/FichaLivre'
 import { Modelos } from './paginas/livre/Modelos'
 import { Bestiario } from './paginas/bestiario/Bestiario'
+import { MeusPersonagens } from './paginas/bestiario/MeusPersonagens'
 import { EditorMonstro } from './paginas/bestiario/EditorMonstro'
 import { FichaMesa } from './paginas/campanhas/FichaMesa'
 import { Criacao, EditarFicha } from './paginas/criacao/Criacao'
@@ -86,6 +87,7 @@ export function App() {
       {rota.nome === 'guia' && <Guia />}
       {rota.nome === 'modelos' && <Modelos />}
       {rota.nome === 'bestiario' && <Bestiario />}
+      {rota.nome === 'meus-personagens' && <MeusPersonagens />}
       {rota.nome === 'monstro' && <EditorMonstro id={rota.id} />}
       {rota.nome === 'modelo' && <EditorModelo id={rota.id} />}
       {rota.nome === 'livre' && <PaginaFichaLivre id={rota.id} />}
