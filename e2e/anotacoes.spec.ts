@@ -32,8 +32,13 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect(page.getByText('Salvo.')).toBeVisible()
     expect(nuvem.tabela('anotacoes')[1]).toMatchObject({ titulo: 'A vila', pasta_id: nuvem.tabela('pastas_anotacoes')[0]!.id })
 
-    // Voltar para a pasta pelo caminho e compartilhar.
-    await page.getByRole('button', { name: 'Lugares', exact: true }).click()
+    // O botão Voltar leva da anotação para a pasta e da pasta para a raiz.
+    await page.getByRole('button', { name: 'Voltar' }).click()
+    await expect(page.getByText('Pasta de')).toHaveCount(0)
+    await expect(page.getByLabel('Compartilhar com a mesa')).toBeVisible()
+    await page.getByRole('button', { name: 'Voltar' }).click()
+    await expect(page.getByRole('button', { name: 'Voltar' })).toHaveCount(0)
+    await page.getByRole('button', { name: /^Lugares/ }).click()
     await page.getByLabel('Compartilhar com a mesa').check()
     await expect.poll(() => nuvem.tabela('pastas_anotacoes')[0]?.compartilhada).toBe(true)
 

@@ -152,6 +152,20 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
         <h2 id="t-anotacoes" className="anotacoes__titulo-oculto">
           Anotações
         </h2>
+        {(pasta || nota) && (
+          <button
+            type="button"
+            className="botao anotacoes__voltar"
+            onClick={() => {
+              // Da anotação volta para a pasta dela (ou para a raiz, se for solta); da pasta volta para a raiz.
+              if (nota) setNotaId(null)
+              else abrirPasta(null)
+            }}
+          >
+            <Icone nome="voltar" />
+            Voltar
+          </button>
+        )}
         {trilha}
         {carga.erro && (
           <p className="aviso" role="alert">

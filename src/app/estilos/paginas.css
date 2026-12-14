@@ -5103,3 +5103,6 @@ span.anotacoes__trecho {
   color: var(--tinta-suave);
   font-size: var(--t-14);
 }
+.anotacoes__voltar {
+  margin-bottom: var(--e-8);
+}
