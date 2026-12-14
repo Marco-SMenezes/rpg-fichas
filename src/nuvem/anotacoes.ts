@@ -1,0 +1,77 @@
+/**
+ * Anotações da campanha, em pastas (supabase/migrations/0028_anotacoes_da_campanha.sql).
+ * Cada pessoa da mesa cria as suas; a pasta é só de quem criou ou fica compartilhada (a mesa lê, só o autor edita).
+ */
+import { chamar } from './campanhas'
+import { usuarioAtual } from './nuvem'
+
+export interface PastaDeAnotacoes {
+  id: string
+  campanha_id: string
+  autor: string
+  nome: string
+  compartilhada: boolean
+}
+
+export interface Anotacao {
+  id: string
+  pasta_id: string
+  autor: string
+  titulo: string
+  texto: string
+  atualizado_em: string
+}
+
+export const LIMITE_DO_TEXTO = 20000
+
+export async function listarPastas(campanhaId: string): Promise<PastaDeAnotacoes[]> {
+  const linhas = await chamar((c) =>
+    c.from('pastas_anotacoes').select('id, campanha_id, autor, nome, compartilhada').eq('campanha_id', campanhaId).order('criado_em'),
+  )
+  return (linhas ?? []) as PastaDeAnotacoes[]
+}
+
+export async function listarAnotacoes(campanhaId: string): Promise<Anotacao[]> {
+  const linhas = await chamar((c) =>
+    c.from('anotacoes').select('id, pasta_id, autor, titulo, texto, atualizado_em').eq('campanha_id', campanhaId).order('criado_em'),
+  )
+  return (linhas ?? []) as Anotacao[]
+}
+
+export async function criarPasta(campanhaId: string, nome: string): Promise<PastaDeAnotacoes> {
+  const autor = usuarioAtual()
+  return (await chamar((c) =>
+    c
+      .from('pastas_anotacoes')
+      .insert({ campanha_id: campanhaId, nome: nome.trim(), ...(autor ? { autor } : {}) })
+      .select('id, campanha_id, autor, nome, compartilhada')
+      .single(),
+  )) as PastaDeAnotacoes
+}
+
+export async function alterarPasta(id: string, mudanca: Partial<Pick<PastaDeAnotacoes, 'nome' | 'compartilhada'>>) {
+  await chamar((c) => c.from('pastas_anotacoes').update(mudanca).eq('id', id))
+}
+
+export async function apagarPasta(id: string) {
+  await chamar((c) => c.from('pastas_anotacoes').delete().eq('id', id))
+}
+
+export async function criarAnotacao(campanhaId: string, pastaId: string, titulo = ''): Promise<Anotacao> {
+  const autor = usuarioAtual()
+  return (await chamar((c) =>
+    c
+      .from('anotacoes')
+      .insert({ campanha_id: campanhaId, pasta_id: pastaId, titulo, ...(autor ? { autor } : {}) })
+      .select('id, pasta_id, autor, titulo, texto, atualizado_em')
+      .single(),
+  )) as Anotacao
+}
+
+export async function salvarAnotacao(id: string, titulo: string, texto: string) {
+  await chamar((c) => c.from('anotacoes').update({ titulo, texto, atualizado_em: new Date().toISOString() }).eq('id', id))
+}
+
+export async function apagarAnotacao(id: string) {
+  await chamar((c) => c.from('anotacoes').delete().eq('id', id))
+}

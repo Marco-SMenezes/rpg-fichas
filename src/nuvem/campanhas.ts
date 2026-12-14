@@ -70,7 +70,7 @@ export function erroLegivel(e: unknown): Error {
   const msg = e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e)
   if (/código não encontrado/i.test(msg)) return new Error('Código não encontrado. Confira com o mestre.')
   if (/^(Limite|Muitas rolagens|Só quem está na mesa|Essa pessoa já não)/.test(msg)) return new Error(msg)
-  if (/notas_tamanho|notas_mestre_tamanho/.test(msg)) return new Error('Anotação longa demais (máximo de 20 mil caracteres).')
+  if (/notas_tamanho|notas_mestre_tamanho|anotacoes_texto_tamanho/.test(msg)) return new Error('Anotação longa demais (máximo de 20 mil caracteres).')
   if (/sistema da campanha não muda/.test(msg)) return new Error(msg)
   if (/o XP automático não desliga/.test(msg)) return new Error('O XP automático não desliga.')
   if (/tema_tamanho/.test(msg)) return new Error('Tema longo demais (máximo de 80 caracteres).')

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export type AbaDaCampanha = 'combate' | 'escudo' | 'trilhas'
+export type AbaDaCampanha = 'combate' | 'anotacoes' | 'escudo' | 'trilhas'
 
 export type Rota =
   | { nome: 'lista' }
@@ -38,7 +38,7 @@ export function lerRota(hash: string): Rota {
   if (partes[0] === 'livre' && partes[1]) return { nome: 'livre', id: partes[1] }
   if (partes[0] === 'c' && partes[1] && partes[2] === 'p' && partes[3]) return { nome: 'ficha-mesa', campanhaId: partes[1], personagemId: partes[3] }
   if (partes[0] === 'c' && partes[1])
-    return { nome: 'campanha', id: partes[1], aba: partes[2] === 'combate' || partes[2] === 'escudo' || partes[2] === 'trilhas' ? partes[2] : null }
+    return { nome: 'campanha', id: partes[1], aba: ['combate', 'anotacoes', 'escudo', 'trilhas'].includes(partes[2] ?? '') ? (partes[2] as AbaDaCampanha) : null }
   return { nome: 'nao-encontrada' }
 }
 

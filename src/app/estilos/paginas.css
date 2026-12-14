@@ -4986,3 +4986,68 @@ button.combate__pv-valor:hover {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+
+/* Anotações da campanha */
+.anotacoes {
+  display: grid;
+  gap: var(--e-16);
+}
+.anotacoes__pastas,
+.anotacoes__notas {
+  list-style: none;
+  margin: 0 0 var(--e-12);
+  padding: 0;
+  display: grid;
+  gap: var(--e-4);
+}
+.anotacoes__pasta {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-4) var(--e-8);
+  padding: var(--e-8) var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.anotacoes__pasta[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+}
+.anotacoes__nome {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.anotacoes__nova {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--e-8);
+}
+.anotacoes__nova .campo {
+  flex: 1 1 220px;
+}
+.anotacoes__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--e-8);
+  margin-bottom: var(--e-12);
+}
+.anotacoes__titulo {
+  flex: 1 1 220px;
+}
+.anotacoes__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8);
+}
