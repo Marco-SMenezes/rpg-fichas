@@ -3,6 +3,7 @@
  * Tudo puro: o gerador aleatório entra por parâmetro, para os testes serem repetíveis.
  */
 import { ATRIBUTOS_DE_MONSTRO } from '../regras/dnd5e/dados/monstros/busca'
+import type { Atributo } from '../regras/dnd5e/tipos'
 import type { Monstro, TextoDeMonstro } from '../regras/dnd5e/dados/monstros/tipos'
 import { novoId } from '../universal/modelo'
 import { TENDENCIAS as TENDENCIAS_DO_JOGO } from './opcoes'
@@ -175,6 +176,56 @@ export function sortearTracos(a: Aleatorio): TextoDeMonstro[] {
     { nome: 'Aparência', texto: escolher(APARENCIA, a) },
     { nome: 'Objetivo', texto: escolher(OBJETIVO, a) },
   ]
+}
+
+export type TipoDeTraco = 'Personalidade' | 'Aparência' | 'Objetivo'
+export const TIPOS_DE_TRACO: readonly TipoDeTraco[] = ['Personalidade', 'Aparência', 'Objetivo']
+
+/** Sorteia só um dos três (personalidade, aparência ou objetivo). */
+export function sortearTraco(tipo: TipoDeTraco, a: Aleatorio): TextoDeMonstro {
+  const lista = tipo === 'Personalidade' ? PERSONALIDADE : tipo === 'Aparência' ? APARENCIA : OBJETIVO
+  return { nome: tipo, texto: escolher(lista, a) }
+}
+
+/** Troca (ou acrescenta, se não existir) só o traço pedido, no mesmo lugar da lista; os outros ficam como estão. */
+export function comTracoSorteado(tracos: TextoDeMonstro[], tipo: TipoDeTraco, a: Aleatorio): TextoDeMonstro[] {
+  const novo = sortearTraco(tipo, a)
+  return tracos.some((t) => t.nome === tipo) ? tracos.map((t) => (t.nome === tipo ? novo : t)) : [novo, ...tracos]
+}
+
+/** Atributo à moda de personagem: 4d6, descarta o menor. */
+export function rolarAtributo(a: Aleatorio): number {
+  const d = Array.from({ length: 4 }, () => Math.floor(a() * 6) + 1).sort((x, y) => x - y)
+  return d[1]! + d[2]! + d[3]!
+}
+
+export function rolarAtributos(a: Aleatorio): Record<Atributo, number> {
+  return Object.fromEntries(ATRIBUTOS_DE_MONSTRO.map((k) => [k, rolarAtributo(a)])) as Record<Atributo, number>
+}
+
+export const TIPOS_DE_DANO = [
+  'ácido',
+  'contundente',
+  'cortante',
+  'elétrico',
+  'energético',
+  'frio',
+  'fogo',
+  'necrótico',
+  'perfurante',
+  'psíquico',
+  'radiante',
+  'trovejante',
+  'venenoso',
+] as const
+
+/** Sorteia de 1 a `max` tipos de dano diferentes, no texto do bloco ("fogo, frio"). */
+export function sortearDanos(a: Aleatorio, max = 2): string {
+  const resto: string[] = [...TIPOS_DE_DANO]
+  const n = Math.min(max, 1 + Math.floor(a() * max))
+  const sorteados: string[] = []
+  for (let i = 0; i < n; i++) sorteados.push(resto.splice(Math.min(resto.length - 1, Math.floor(a() * resto.length)), 1)[0]!)
+  return sorteados.join(', ')
 }
 
 /** Pontos de vida de 85% a 115% e cada atributo de -1 a +1 (entre 1 e 30). O original não muda. */

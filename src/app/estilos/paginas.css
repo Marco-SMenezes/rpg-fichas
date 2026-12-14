@@ -3297,8 +3297,7 @@ html.na-aba-dados .resultado {
   min-width: 0;
 }
 .segmentos.editor-monstro__abas {
-  max-inline-size: 60rem;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-bottom: var(--e-16);
 }
 @media (max-width: 479px) {
@@ -3312,17 +3311,38 @@ html.na-aba-dados .resultado {
     border-top: 1px solid var(--linha-forte);
   }
 }
-/* Um assunto por vez, numa coluna só. */
+/* Um assunto por vez; dentro dele os blocos ocupam a largura toda, lado a lado quando cabem. */
 .editor-monstro__form {
-  max-inline-size: 60rem;
   min-width: 0;
 }
 .editor-monstro__aba {
   display: grid;
-  gap: var(--e-16);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  gap: var(--e-24);
+  align-items: start;
 }
 .editor-monstro__aba[hidden] {
   display: none;
+}
+.editor-monstro__aba--resumo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.editor-monstro__aba--resumo .bloco-monstro {
+  font-size: 1.1875rem;
+  max-inline-size: none;
+}
+.editor-monstro__resumo h2 {
+  margin: 0 0 var(--e-8);
+}
+.editor-monstro__rotulo-atributo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.editor-monstro__rotulo-atributo .botao {
+  min-height: 0;
+  min-width: 0;
+  padding: 2px;
 }
 .editor-monstro__form .bloco {
   display: grid;
