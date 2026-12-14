@@ -44,19 +44,39 @@ function Trechos({ trechos, aoAbrir }: { trechos: Trecho[]; aoAbrir?: (t: Termo)
 export function Formatado({
   texto,
   alvos,
+  imagens,
   aoAlternar,
   aoAbrirTermo,
+  aoAbrirImagem,
 }: {
   texto: string
   alvos?: Alvos
   aoAlternar?: (linha: number) => void
   aoAbrirTermo?: (t: Termo) => void
+  /** id da imagem → data URL. Sem o mapa, mostra "Carregando". */
+  imagens?: Map<string, string>
+  aoAbrirImagem?: (url: string, legenda: string) => void
 }) {
   const blocos = useMemo(() => lerBlocos(texto, alvos), [texto, alvos])
   if (!blocos.length) return <p className="suave">Anotação vazia.</p>
   return (
     <div className="formatado">
       {blocos.map((b, i) => {
+        if (b.t === 'imagem') {
+          const url = imagens?.get(b.id)
+          return url ? (
+            <figure key={i} className="formatado__imagem">
+              <button type="button" onClick={() => aoAbrirImagem?.(url, b.legenda)} aria-label={`Ampliar imagem${b.legenda ? `: ${b.legenda}` : ''}`}>
+                <img src={url} alt={b.legenda} loading="lazy" />
+              </button>
+              {b.legenda && <figcaption>{b.legenda}</figcaption>}
+            </figure>
+          ) : (
+            <p key={i} className="suave">
+              {imagens ? 'Imagem indisponível.' : 'Carregando imagem…'}
+            </p>
+          )
+        }
         if (b.t === 'titulo') {
           const Tag = (['h3', 'h4', 'h5'] as const)[b.nivel - 1] ?? 'h3'
           return (

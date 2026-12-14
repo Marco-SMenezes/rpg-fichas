@@ -52,3 +52,38 @@ export async function lerRetrato(arquivo: File, lado = LADO_MAXIMO): Promise<str
   bitmap.close()
   return canvas.toDataURL('image/jpeg', 0.82)
 }
+
+/**
+ * Foto ou mapa para uma anotação: grande o bastante para ler, reduzida até caber no limite do banco.
+ * Tenta lados menores e qualidade menor até o data URL ficar abaixo de `limite` caracteres.
+ */
+export async function lerImagemDeAnotacao(arquivo: File, limite: number): Promise<string> {
+  if (!arquivo.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.')
+  const bitmap = await createImageBitmap(arquivo).catch(() => {
+    throw new Error('Não deu para abrir essa imagem. Tente JPG ou PNG.')
+  })
+  try {
+    for (const [lado, qualidade] of [
+      [1600, 0.82],
+      [1400, 0.7],
+      [1200, 0.6],
+      [1000, 0.55],
+      [800, 0.5],
+    ] as const) {
+      const { largura, altura } = tamanhoReduzido(bitmap.width, bitmap.height, lado)
+      const canvas = document.createElement('canvas')
+      canvas.width = largura
+      canvas.height = altura
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Seu navegador não conseguiu processar a imagem.')
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, largura, altura)
+      ctx.drawImage(bitmap, 0, 0, largura, altura)
+      const url = canvas.toDataURL('image/jpeg', qualidade)
+      if (url.length <= limite) return url
+    }
+  } finally {
+    bitmap.close()
+  }
+  throw new Error('Imagem grande demais, mesmo reduzida. Tente outra.')
+}

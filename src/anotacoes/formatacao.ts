@@ -31,8 +31,12 @@ export interface ItemDeLista {
   linha: number
 }
 
+/** `imagem`: foto ou mapa guardado com a anotação (`![legenda](img:ID)` numa linha só). */
 export type Bloco =
-  { t: 'titulo'; nivel: 1 | 2 | 3; filhos: Trecho[] } | { t: 'paragrafo'; filhos: Trecho[] } | { t: 'lista'; ordenada: boolean; itens: ItemDeLista[] }
+  | { t: 'imagem'; id: string; legenda: string }
+  | { t: 'titulo'; nivel: 1 | 2 | 3; filhos: Trecho[] }
+  | { t: 'paragrafo'; filhos: Trecho[] }
+  | { t: 'lista'; ordenada: boolean; itens: ItemDeLista[] }
 
 /** Negrito (`**x**`) e itálico (`*x*`), um dentro do outro. */
 export function lerTrechos(texto: string, alvos?: Alvos): Trecho[] {
@@ -100,6 +104,7 @@ function ligar(texto: string, alvos: Alvos): Trecho[] {
   return saida
 }
 
+const IMAGEM = /^\s*!\[([^\]]*)\]\(img:([\w-]+)\)\s*$/
 const TITULO = /^(#{1,3})\s+(.*\S)\s*$/
 const MARCADOR = /^\s*(?:[-*]|\d+[.)])\s+/
 const ITEM = /^\s*(?:([-*])|\d+[.)])\s+(?:\[( |x|X)\]\s+)?(.*)$/
@@ -114,6 +119,12 @@ export function lerBlocos(texto: string, alvos?: Alvos): Bloco[] {
   }
   linhas.forEach((linha, i) => {
     if (!linha.trim()) return fecharParagrafo()
+    const foto = IMAGEM.exec(linha)
+    if (foto) {
+      fecharParagrafo()
+      blocos.push({ t: 'imagem', id: foto[2] ?? '', legenda: foto[1] ?? '' })
+      return
+    }
     const titulo = TITULO.exec(linha)
     if (titulo) {
       fecharParagrafo()
@@ -173,4 +184,19 @@ export function aplicarFormato(texto: string, ini: number, fim: number, formato:
     .map((l) => prefixo + l.replace(tira, ''))
     .join('\n')
   return { texto: texto.slice(0, comeco) + novo + texto.slice(fimLinha), ini: comeco, fim: comeco + novo.length }
+}
+
+export function marcaDeImagem(id: string, legenda: string): string {
+  return `![${legenda
+    .replace(/[\][\n]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()}](img:${id})`
+}
+
+/** Tira do texto a linha que mostra a imagem (ao apagar a imagem). */
+export function tirarImagem(texto: string, id: string): string {
+  return texto
+    .split('\n')
+    .filter((l) => !(IMAGEM.exec(l)?.[2] === id))
+    .join('\n')
 }
