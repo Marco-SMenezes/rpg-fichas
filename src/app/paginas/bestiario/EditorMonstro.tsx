@@ -7,6 +7,8 @@ import type { Monstro, TextoDeMonstro } from '../../../regras/dnd5e/dados/monstr
 import { BlocoMonstro } from '../../componentes/BlocoMonstro'
 import { PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
+import { Confirmar } from '../../componentes/Confirmar'
+import { gerarBloco } from '../../../bestiario/fichaDoMestre'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
@@ -73,6 +75,7 @@ export function EditorMonstro({ id }: { id: string }) {
 
 function Editor({ m }: { m: Monstro }) {
   const [excluindo, setExcluindo] = useState(false)
+  const [refazendo, setRefazendo] = useState(false)
   const [aba, setAba] = useAbaLembrada('monstro:' + m.id, 'geral') as [AbaDoEditor, (a: AbaDoEditor) => void]
   const mudar = (parte: Partial<Monstro>) => meusMonstros.salvar({ ...m, ...parte })
   const texto = (k: keyof Monstro, rotulo: string, dica = '') => (
@@ -126,6 +129,14 @@ function Editor({ m }: { m: Monstro }) {
                 aoMudar={(foto) => (foto ? mudar({ foto }) : mudar({ foto: undefined }))}
               />
               {texto('nome', 'Nome')}
+              {m.geradoPor && (
+                <div className="acoes">
+                  <button type="button" className="botao" onClick={() => setRefazendo(true)}>
+                    <Icone nome="d20" />
+                    Refazer pelo motor
+                  </button>
+                </div>
+              )}
               {m.origem === 'meu' && (
                 <div className="acoes">
                   <button
@@ -363,6 +374,19 @@ function Editor({ m }: { m: Monstro }) {
           </div>
         </div>
       </main>
+
+      <Confirmar
+        aberto={refazendo}
+        titulo="Refazer pelo motor? O que você editou à mão será substituído."
+        acao="Refazer"
+        aoConfirmar={() => {
+          const g = m.geradoPor!
+          const novo = gerarBloco({ ...g, nome: m.nome }, papelDe(m), Math.random)
+          meusMonstros.salvar({ ...novo, id: m.id, foto: m.foto, criadoEm: m.criadoEm })
+          setRefazendo(false)
+        }}
+        aoFechar={() => setRefazendo(false)}
+      />
 
       <Dialogo
         aberto={excluindo}

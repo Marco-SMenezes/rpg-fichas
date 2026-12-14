@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { guardarPersonagensDoMestre, personagemDoMestre } from './fichas'
 import { ligarNuvem } from './nuvem-simulada'
 
-const aba = (page: Page, nome: string) => page.getByRole('group', { name: 'Seção do personagem' }).getByRole('button', { name: nome, exact: true }).click()
+const aba = (page: Page, nome: string) =>
+  page.getByRole('group', { name: 'Seção do personagem' }).getByRole('button', { name: nome, exact: true }).click()
 
 test.beforeEach(async ({ page }) => {
   await ligarNuvem(page, { logado: false })
@@ -202,5 +203,47 @@ test('editor: sortear cada traço sozinho, rolar atributos, sortear resistência
   // O resumo é a última aba e mostra o bloco do personagem.
   await aba(page, 'Resumo')
   await expect(page.locator('.editor-monstro__aba--resumo')).toContainText('Fulano')
+  await expect(page.locator('.editor-monstro__aba--resumo')).toContainText('Classe de Armadura')
+})
+
+test('criar rápido por raça, classe e nível: ficha pelo motor, ND igual ao nível e refazer', async ({ page }) => {
+  await page.goto('#/meus-personagens')
+  await page.getByRole('button', { name: 'Criar rápido' }).click()
+  const janela = page.getByRole('dialog', { name: 'Criar rápido' })
+  await janela.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Aliado' }).click()
+  await janela.getByRole('button', { name: 'Raça, classe e nível' }).click()
+  await janela.getByLabel('Classe', { exact: true }).selectOption('mago')
+  await janela.getByLabel('Nível (1 a 20)').fill('5')
+  await janela.getByLabel('Nome (deixe vazio para sortear)').fill('Selene')
+  await janela.getByRole('button', { name: 'Criar', exact: true }).click()
+
+  await expect(page).toHaveURL(/#\/monstro\//)
+  await expect(page.getByLabel('Nome', { exact: true })).toHaveValue('Selene')
+  await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue(/^Mago 5/)
+  await expect(page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Aliado' })).toHaveAttribute('aria-pressed', 'true')
+
+  await aba(page, 'Detalhes')
+  await expect(page.getByLabel('Nível de desafio')).toContainText('5')
+  await aba(page, 'Traços e ações')
+  await page.locator('summary', { hasText: /^Conjuração$/ }).click()
+  await expect(page.getByLabel('Traços: texto de Conjuração', { exact: true })).toHaveValue(/CD \d+/)
+
+  // Refazer pelo motor mantém o nome e o papel e pede confirmação.
+  await aba(page, 'Geral')
+  await page.getByRole('button', { name: 'Refazer pelo motor' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Refazer' }).click()
+  await expect(page.getByLabel('Nome', { exact: true })).toHaveValue('Selene')
+})
+
+test('criar rápido por raça, classe e nível: tudo aleatório gera um personagem completo', async ({ page }) => {
+  await page.goto('#/meus-personagens')
+  await page.getByRole('button', { name: 'Criar rápido' }).click()
+  const janela = page.getByRole('dialog', { name: 'Criar rápido' })
+  await janela.getByRole('button', { name: 'Raça, classe e nível' }).click()
+  await janela.getByRole('button', { name: 'Tudo aleatório' }).click()
+  await expect(page).toHaveURL(/#\/monstro\//)
+  await aba(page, 'Combate')
+  expect(Number(await page.getByLabel('Pontos de vida (média)').inputValue())).toBeGreaterThan(0)
+  await aba(page, 'Resumo')
   await expect(page.locator('.editor-monstro__aba--resumo')).toContainText('Classe de Armadura')
 })

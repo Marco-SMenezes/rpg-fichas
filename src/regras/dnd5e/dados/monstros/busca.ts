@@ -109,6 +109,25 @@ export function normalizarMonstro(x: unknown, origem: 'srd' | 'meu'): Monstro | 
   if (typeof d.foto === 'string' && d.foto.startsWith('data:image/')) m.foto = d.foto
   if (origem === 'meu') m.papel = papelDe(d)
   if (origem === 'meu' && typeof d.classe === 'string' && d.classe.trim()) m.classe = d.classe.trim()
+  const g = d.geradoPor as Record<string, unknown> | undefined
+  if (
+    origem === 'meu' &&
+    g &&
+    typeof g === 'object' &&
+    typeof g.racaId === 'string' &&
+    typeof g.classeId === 'string' &&
+    typeof g.antecedenteId === 'string'
+  ) {
+    m.geradoPor = {
+      edicao: g.edicao === '2024' ? '2024' : '2014',
+      racaId: g.racaId,
+      subracaId: typeof g.subracaId === 'string' ? g.subracaId : null,
+      classeId: g.classeId,
+      antecedenteId: g.antecedenteId,
+      nivel: numero(g.nivel, 1),
+      subclasseId: typeof g.subclasseId === 'string' ? g.subclasseId : null,
+    }
+  }
   return m
 }
 
