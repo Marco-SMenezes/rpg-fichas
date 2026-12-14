@@ -126,6 +126,7 @@ export function EditorDeAnotacao({
         <input
           value={titulo}
           maxLength={80}
+          placeholder="Título da anotação"
           readOnly={!editavel}
           onChange={(e) => setTitulo(e.target.value)}
           onBlur={() => gravar(titulo, textoAtual.current)}

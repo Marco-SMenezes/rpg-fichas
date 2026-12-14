@@ -256,7 +256,6 @@ export function EditorDeTexto({ valorInicial, editavel, alvos, imagens, aoSalvar
   return (
     <ContextoDeImagens.Provider value={ctxImagens}>
       <div className="editor-texto">
-        <EditorContent editor={editor} />
         {editavel && (
           <div className="editor-texto__rodape">
             {sugestoes && (
@@ -300,6 +299,7 @@ export function EditorDeTexto({ valorInicial, editavel, alvos, imagens, aoSalvar
             </div>
           </div>
         )}
+        <EditorContent editor={editor} />
       </div>
     </ContextoDeImagens.Provider>
   )

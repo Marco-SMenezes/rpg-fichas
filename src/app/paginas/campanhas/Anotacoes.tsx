@@ -120,13 +120,13 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
     setRenomeando(false)
     setErro('')
     setAviso('')
-    if (pastaId === id && abertas.has(id)) {
+    if (abertas.has(id)) {
       setAbertas((a) => {
         const n = new Set(a)
         n.delete(id)
         return n
       })
-      setPastaId(null)
+      if (pastaId === id) setPastaId(null)
     } else setPastaId(id)
   }
 

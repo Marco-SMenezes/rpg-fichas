@@ -38,12 +38,15 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect(page.getByLabel('Compartilhar com a mesa')).toBeVisible()
     await page.getByRole('button', { name: 'Voltar' }).click()
     await expect(page.getByRole('button', { name: 'Voltar' })).toHaveCount(0)
-    await page.getByRole('button', { name: /^Lugares/ }).click()
+    // No computador a pasta continua aberta na coluna e apertar nela a fecha: fecha e abre de novo para ela virar a pasta atual.
+    const lugares = page.getByRole('button', { name: /^Lugares/ }).first()
+    if ((await lugares.getAttribute('aria-expanded')) === 'true') await lugares.click()
+    await lugares.click()
     await page.getByLabel('Compartilhar com a mesa').check()
     await expect.poll(() => nuvem.tabela('pastas_anotacoes')[0]?.compartilhada).toBe(true)
 
     // Renomear fica escondido atrás de um botão. (No computador a pasta aparece na coluna e na trilha.)
-    await page.getByRole('button', { name: /^Lugares/ }).first().click()
+    if ((await page.getByRole('button', { name: 'Renomear' }).count()) === 0) await page.getByRole('button', { name: /^Lugares/ }).first().click()
     await expect(page.getByLabel('Renomear pasta')).toHaveCount(0)
     await page.getByRole('button', { name: 'Renomear' }).click()
     await page.getByLabel('Renomear pasta').fill('Cidades')
@@ -56,7 +59,8 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
       // Arrastar a solta para a pasta, e arrastar de dentro da pasta para o caminho "Anotações" para soltá-la.
       await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('button', { name: /^Cidades/ }))
       await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(nuvem.tabela('pastas_anotacoes')[0]!.id)
-      await page.getByRole('button', { name: /^Cidades/ }).click()
+      const cidades = page.getByRole('button', { name: /^Cidades/ }).first()
+      if ((await cidades.getAttribute('aria-expanded')) !== 'true') await cidades.click()
       await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('button', { name: 'Anotações', exact: true }))
       await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(null)
       await page.getByRole('button', { name: 'Anotações', exact: true }).click()
