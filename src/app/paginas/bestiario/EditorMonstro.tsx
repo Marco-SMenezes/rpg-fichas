@@ -401,14 +401,19 @@ function CampoComSorteio({
 }) {
   return (
     <div className="campo">
-      <label className="campo">
-        <span className="rotulo">{rotulo}</span>
-        <input value={valor} onChange={(e) => aoMudar(e.target.value)} />
-      </label>
-      <button type="button" className="botao botao--fantasma" onClick={() => aoMudar(sortear())}>
-        <Icone nome="d20" />
-        Sortear {rotulo.toLowerCase()}
-      </button>
+      <span className="rotulo editor-monstro__rotulo-atributo">
+        {rotulo}
+        <button
+          type="button"
+          className="botao botao--fantasma botao--icone"
+          aria-label={`Sortear ${rotulo.toLowerCase()}`}
+          title={`Sortear ${rotulo.toLowerCase()}`}
+          onClick={() => aoMudar(sortear())}
+        >
+          <Icone nome="d20" tamanho={16} />
+        </button>
+      </span>
+      <input aria-label={rotulo} value={valor} onChange={(e) => aoMudar(e.target.value)} />
     </div>
   )
 }
