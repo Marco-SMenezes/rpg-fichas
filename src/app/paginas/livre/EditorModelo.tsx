@@ -342,6 +342,7 @@ function CartaoCampo({ campo: c, modelo, calculo, aberto, aoAbrir, aoMudar, aoRe
             <label className="campo">
               <span className="rotulo">Chave (nas fórmulas)</span>
               <input defaultValue={c.chave} key={c.chave} onBlur={(e) => aoRenomearChave(e.target.value)} spellCheck={false} autoCapitalize="off" />
+              <span className="campo__ajuda">Nome curto usado nas fórmulas dos outros campos. Só letras, números e _.</span>
             </label>
             <label className="campo">
               <span className="rotulo">Tipo</span>
@@ -352,6 +353,7 @@ function CartaoCampo({ campo: c, modelo, calculo, aberto, aoAbrir, aoMudar, aoRe
                   </option>
                 ))}
               </select>
+              <span className="campo__ajuda">{tipo.ajuda}</span>
             </label>
             <label className="campo">
               <span className="rotulo">Aba</span>
@@ -372,6 +374,7 @@ function CartaoCampo({ campo: c, modelo, calculo, aberto, aoAbrir, aoMudar, aoRe
                 </button>
               ))}
             </div>
+            <span className="campo__ajuda">No celular a largura se ajusta sozinha.</span>
           </div>
 
           {c.tipo === 'numero' && (
