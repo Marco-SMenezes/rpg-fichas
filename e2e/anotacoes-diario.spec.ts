@@ -8,6 +8,7 @@ test('o diário de sessão cria a anotação com o modelo e conta as sessões', 
   })
   nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: 'c1', pasta_id: null, autor: EU, titulo: 'Sessão 4 - 01/12/2026', texto: 'antiga', compartilhada: false })
   await page.goto('#/c/c1/anotacoes')
+  await expect(page.getByRole('button', { name: /Sessão 4/ })).toBeVisible()
   await page.getByRole('button', { name: 'Diário de sessão' }).click()
   await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue(/^Sessão 5 - \d\d\/\d\d\/\d{4}$/)
   const campo = page.getByLabel('Texto', { exact: true })
