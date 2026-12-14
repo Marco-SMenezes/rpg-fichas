@@ -103,3 +103,36 @@ export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao
 export async function apagarAnotacao(id: string) {
   await chamar((c) => c.from('anotacoes').delete().eq('id', id))
 }
+
+export interface ImagemDeAnotacao {
+  id: string
+  anotacao_id: string
+  imagem: string
+  legenda: string
+}
+
+export const LIMITE_DE_IMAGENS = 12
+/** Tamanho máximo da imagem em data URL (a regra do banco recusa mais que isso). */
+export const LIMITE_DA_IMAGEM = 400000
+
+export async function listarImagens(anotacaoId: string): Promise<ImagemDeAnotacao[]> {
+  const linhas = await chamar((c) =>
+    c.from('anotacoes_imagens').select('id, anotacao_id, imagem, legenda').eq('anotacao_id', anotacaoId).order('criado_em'),
+  )
+  return (linhas ?? []) as ImagemDeAnotacao[]
+}
+
+export async function adicionarImagem(anotacaoId: string, imagem: string, legenda: string): Promise<ImagemDeAnotacao> {
+  const autor = usuarioAtual()
+  return (await chamar((c) =>
+    c
+      .from('anotacoes_imagens')
+      .insert({ anotacao_id: anotacaoId, imagem, legenda, ...(autor ? { autor } : {}) })
+      .select('id, anotacao_id, imagem, legenda')
+      .single(),
+  )) as ImagemDeAnotacao
+}
+
+export async function apagarImagem(id: string) {
+  await chamar((c) => c.from('anotacoes_imagens').delete().eq('id', id))
+}

@@ -14,17 +14,24 @@ import {
   apagarAnotacao,
   apagarPasta,
   criarAnotacao,
+  adicionarImagem,
+  apagarImagem,
   criarPasta,
+  LIMITE_DA_IMAGEM,
+  LIMITE_DE_IMAGENS,
+  listarImagens,
   LIMITE_DO_TEXTO,
   listarAnotacoes,
   listarPastas,
   salvarAnotacao,
   type Anotacao,
+  type ImagemDeAnotacao,
   type PastaDeAnotacoes,
 } from '../../../nuvem/anotacoes'
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
-import { alternarCaixa, aplicarFormato, type Alvos, type Formato } from '../../../anotacoes/formatacao'
+import { lerImagemDeAnotacao } from '../../../imagem/retrato'
+import { alternarCaixa, aplicarFormato, marcaDeImagem, tirarImagem, type Alvos, type Formato } from '../../../anotacoes/formatacao'
 import { dataBr, modeloDeSessao, proximaSessao } from '../../../anotacoes/diario'
 import { aplicarSugestao, sugerir } from '../../../anotacoes/sugestoes'
 import { Formatado } from '../../../anotacoes/Formatado'
@@ -638,6 +645,48 @@ function Editor({
   // Anotação nova (vazia) abre direto para escrever; as com texto abrem lidas, com a formatação.
   const [editando, setEditando] = useState(editavel && (editarAoAbrir || !nota.texto))
   const campo = useRef<HTMLTextAreaElement>(null)
+  const [imagens, setImagens] = useState<ImagemDeAnotacao[] | null>(null)
+  const [imagemAberta, setImagemAberta] = useState<{ url: string; legenda: string } | null>(null)
+  useEffect(() => {
+    let vivo = true
+    listarImagens(nota.id)
+      .then((l) => vivo && setImagens(l))
+      .catch(() => vivo && setImagens([]))
+    return () => {
+      vivo = false
+    }
+  }, [nota.id])
+  const mapaDeImagens = useMemo(() => (imagens ? new Map(imagens.map((x) => [x.id, x.imagem])) : undefined), [imagens])
+  const trocarTexto = (novo: string) => {
+    setTexto(novo)
+    gravar(titulo, novo)
+  }
+  const acrescentarImagem = async (arquivo: File | undefined) => {
+    if (!arquivo) return
+    if ((imagens?.length ?? 0) >= LIMITE_DE_IMAGENS) return setEstado(`Limite de ${LIMITE_DE_IMAGENS} imagens por anotação.`)
+    try {
+      setEstado('Preparando a imagem…')
+      const url = await lerImagemDeAnotacao(arquivo, LIMITE_DA_IMAGEM)
+      const legenda = arquivo.name.replace(/\.[^.]+$/, '').slice(0, 80)
+      const nova = await adicionarImagem(nota.id, url, legenda)
+      setImagens((l) => [...(l ?? []), nova])
+      const marca = marcaDeImagem(nova.id, legenda)
+      const pos = campo.current?.selectionStart ?? texto.length
+      const antes = texto.slice(0, pos)
+      const prefixo = antes && !antes.endsWith('\n') ? '\n' : ''
+      trocarTexto(antes + prefixo + marca + '\n' + texto.slice(pos))
+    } catch (e) {
+      setEstado(e instanceof Error ? e.message : 'Não foi possível guardar a imagem.')
+    }
+  }
+  const removerImagem = (img: ImagemDeAnotacao) => {
+    apagarImagem(img.id)
+      .then(() => {
+        setImagens((l) => (l ?? []).filter((x) => x.id !== img.id))
+        trocarTexto(tirarImagem(texto, img.id))
+      })
+      .catch((e: Error) => setEstado(e.message))
+  }
   const [termoAberto, setTermoAberto] = useState<Termo | null>(null)
   const [cursor, setCursor] = useState(0)
   // Seleção a aplicar assim que o texto novo estiver no campo (antes de a pessoa continuar digitando).
@@ -718,6 +767,34 @@ function Editor({
               </button>
             ))}
           </div>
+          <div className="imagens-da-nota">
+            <label className="botao">
+              <Icone nome="mapa" />
+              Adicionar imagem ou mapa
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  void acrescentarImagem(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            {(imagens ?? []).map((img) => (
+              <span key={img.id} className="imagens-da-nota__item">
+                <img src={img.imagem} alt={img.legenda} />
+                <button
+                  type="button"
+                  className="botao botao--fantasma botao--icone"
+                  onClick={() => removerImagem(img)}
+                  aria-label={`Apagar imagem ${img.legenda}`}
+                >
+                  <Icone nome="lixo" />
+                </button>
+              </span>
+            ))}
+          </div>
           <textarea
             id={`texto-${nota.id}`}
             ref={campo}
@@ -752,7 +829,17 @@ function Editor({
       ) : (
         <div className="campo">
           <span className="rotulo">Texto</span>
-          <Formatado texto={texto} alvos={alvos} aoAlternar={editavel ? alternar : undefined} aoAbrirTermo={setTermoAberto} />
+          <Formatado
+            texto={texto}
+            alvos={alvos}
+            imagens={mapaDeImagens}
+            aoAlternar={editavel ? alternar : undefined}
+            aoAbrirTermo={setTermoAberto}
+            aoAbrirImagem={(url, legenda) => setImagemAberta({ url, legenda })}
+          />
+          <Dialogo aberto={!!imagemAberta} titulo={imagemAberta?.legenda || 'Imagem'} aoFechar={() => setImagemAberta(null)} larga>
+            {imagemAberta && <img className="imagem-ampliada" src={imagemAberta.url} alt={imagemAberta.legenda} />}
+          </Dialogo>
           <ResumoDeTermo termo={termoAberto} aoFechar={() => setTermoAberto(null)} />
           <span className="campo__ajuda" aria-live="polite">
             {estado}

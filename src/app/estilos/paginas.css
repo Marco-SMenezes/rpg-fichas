@@ -5305,3 +5305,53 @@ a.arquivo {
   flex-wrap: wrap;
   gap: var(--e-8);
 }
+
+/* Imagens e mapas dentro das anotações */
+.formatado__imagem {
+  margin: 0;
+  display: grid;
+  gap: var(--e-4);
+}
+.formatado__imagem button {
+  all: unset;
+  cursor: zoom-in;
+  display: block;
+}
+.formatado__imagem button:focus-visible {
+  outline: 2px solid var(--acento-forte);
+  outline-offset: 2px;
+}
+.formatado__imagem img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+}
+.formatado__imagem figcaption {
+  font-size: var(--t-14);
+  color: var(--tinta-suave);
+}
+.imagem-ampliada {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.imagens-da-nota {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8);
+}
+.imagens-da-nota__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-4);
+}
+.imagens-da-nota__item img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+}

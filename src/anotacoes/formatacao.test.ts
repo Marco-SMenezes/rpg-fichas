@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { alternarCaixa, aplicarFormato, lerBlocos, lerTrechos } from './formatacao'
+import { alternarCaixa, aplicarFormato, lerBlocos, lerTrechos, marcaDeImagem, tirarImagem } from './formatacao'
 
 describe('lerTrechos', () => {
   it('lê negrito, itálico e os dois juntos', () => {
@@ -86,5 +86,14 @@ describe('menções', () => {
       { t: 'texto', v: ' e ' },
       { t: 'link', v: 'Nada', href: null },
     ])
+  })
+})
+
+describe('imagens', () => {
+  it('lê a linha de imagem como bloco e tira ao apagar', () => {
+    const texto = `antes\n${marcaDeImagem('abc-1', 'Mapa da [mina]')}\ndepois`
+    expect(lerBlocos(texto).map((b) => b.t)).toEqual(['paragrafo', 'imagem', 'paragrafo'])
+    expect(lerBlocos(texto)[1]).toEqual({ t: 'imagem', id: 'abc-1', legenda: 'Mapa da mina' })
+    expect(tirarImagem(texto, 'abc-1')).toBe('antes\ndepois')
   })
 })

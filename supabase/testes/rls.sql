@@ -1033,3 +1033,32 @@ end $$;
 update anotacoes set etiqueta = null where titulo = 'Taverneiro';
 select pg_temp.esperar((select etiqueta from anotacoes where titulo = 'Taverneiro') is null, 'dá para tirar a etiqueta');
 reset role;
+
+-- Imagens das anotações (0032): quem lê a nota lê a imagem; só o autor acrescenta e apaga.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select set_config('tomo.nota_img', (insert_id::text), false) from (select id as insert_id from anotacoes where titulo = 'Taverneiro') x;
+insert into anotacoes_imagens (anotacao_id, imagem, legenda) values (current_setting('tomo.nota_img')::uuid, 'data:image/png;base64,AAAA', 'Mapa');
+select pg_temp.esperar((select count(*) from anotacoes_imagens) = 1, 'autor guarda a imagem da própria nota');
+do $$ begin
+  insert into anotacoes_imagens (anotacao_id, imagem) values (current_setting('tomo.nota_img')::uuid, 'http://sitemau/x.png');
+  raise exception 'FALHOU: imagem que não é data URL aceita';
+exception when check_violation then raise notice 'ok: só data URL de imagem é aceita';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) from anotacoes_imagens) = 0, 'quem não lê a nota não lê a imagem');
+do $$ begin
+  insert into anotacoes_imagens (anotacao_id, imagem) values (current_setting('tomo.nota_img')::uuid, 'data:image/png;base64,AAAA');
+  raise exception 'FALHOU: outra pessoa acrescentou imagem à nota alheia';
+exception when insufficient_privilege then raise notice 'ok: só o autor acrescenta imagem';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  for i in 1..12 loop
+    insert into anotacoes_imagens (anotacao_id, imagem) values (current_setting('tomo.nota_img')::uuid, 'data:image/png;base64,AAAA');
+  end loop;
+  raise exception 'FALHOU: passou de 12 imagens';
+exception when check_violation then raise notice 'ok: no máximo 12 imagens por anotação';
+end $$;
+delete from anotacoes where titulo = 'Taverneiro';
+select pg_temp.esperar((select count(*) from anotacoes_imagens) = 0, 'apagar a nota apaga as imagens');
+reset role;
