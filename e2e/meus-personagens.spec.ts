@@ -76,6 +76,9 @@ test('criar rápido: tudo aleatório cria um personagem com personalidade', asyn
   await page.getByRole('dialog', { name: 'Criar rápido' }).getByRole('button', { name: 'Tudo aleatório' }).click()
   await expect(page).toHaveURL(/#\/monstro\//)
   await expect(page.getByRole('heading', { name: 'Personalidade' }).or(page.getByText('Personalidade').first())).toBeVisible()
+  // Nenhum campo fica com o texto genérico do modelo ("qualquer raça", "qualquer tendência", "um idioma qualquer").
+  for (const campo of ['Subtipo', 'Tendência']) await expect(page.getByLabel(campo, { exact: true })).not.toHaveValue(/qualquer/)
+  await expect(page.getByLabel('Idiomas')).not.toHaveValue(/qualquer|quaisquer/)
 })
 
 test('no editor, sortear nome troca o nome', async ({ page }) => {
