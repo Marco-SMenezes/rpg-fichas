@@ -94,3 +94,33 @@ test('o Bestiário mostra só o SRD e aponta para a aba dos personagens', async 
   await expect(page.getByRole('button', { name: /Meus personagens \(/ })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Meus personagens' })).toBeVisible()
 })
+
+test('editor: rolar vida, perícias legíveis, sortear personalidade junto dos traços e nome sem sobrenome', async ({ page }) => {
+  await page.goto('#/meus-personagens')
+  await page.getByRole('button', { name: 'Criar rápido' }).click()
+  const janela = page.getByRole('dialog', { name: 'Criar rápido' })
+  await janela.getByLabel('Modelo').selectOption({ label: 'Mago · ND 6' })
+  await janela.getByLabel('Com sobrenome').uncheck()
+  await janela.getByRole('button', { name: 'Criar', exact: true }).click()
+
+  // Nome só com o primeiro nome; CA e origem da CA do mago batem.
+  await expect(page.getByLabel('Nome', { exact: true })).not.toHaveValue(/ /)
+  await expect(page.getByLabel('Classe de Armadura')).toHaveValue('15')
+  await expect(page.getByLabel('Origem da CA')).toHaveValue('armadura arcana')
+
+  // O nome da perícia aparece inteiro (o campo não fica espremido pelo bônus).
+  const nomePericia = page.getByLabel('Perícia 1')
+  await expect(nomePericia).not.toHaveValue('')
+  expect((await nomePericia.boundingBox())!.width).toBeGreaterThan(120)
+
+  // Rolar vida muda os pontos de vida segundo os dados (9d8: de 9 a 72).
+  await page.getByRole('button', { name: 'Rolar vida' }).click()
+  const pv = Number(await page.getByLabel('Pontos de vida (média)').inputValue())
+  expect(pv).toBeGreaterThanOrEqual(9)
+  expect(pv).toBeLessThanOrEqual(72)
+
+  // O botão de sortear personalidade fica na seção dos traços.
+  const traços = page.locator('section.bloco', { has: page.getByRole('heading', { name: 'Traços' }) })
+  await traços.getByRole('button', { name: 'Sortear personalidade' }).click()
+  await expect(traços.getByLabel('Traços: nome 1')).toHaveValue('Personalidade')
+})

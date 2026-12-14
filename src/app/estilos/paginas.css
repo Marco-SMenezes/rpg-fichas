@@ -3294,13 +3294,15 @@ html.na-aba-dados .resultado {
   align-items: start;
 }
 @media (min-width: 1000px) {
+  /* A prévia fica toda à direita, numa coluna estreita; o resto da largura é da ficha. */
   .editor-monstro {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
   }
   .editor-monstro__previa {
+    /* Fica onde começa (logo abaixo do topo, que também é fixo): ao rolar a ficha, a prévia não se mexe. */
     position: sticky;
-    top: var(--e-16);
-    max-height: calc(100vh - var(--e-32));
+    top: calc(53px + var(--e-16));
+    max-height: calc(100vh - 53px - var(--e-32));
     overflow: auto;
   }
 }
@@ -3312,6 +3314,17 @@ html.na-aba-dados .resultado {
 .editor-monstro__form .bloco {
   display: grid;
   gap: var(--e-12);
+}
+/* Com espaço, os blocos da ficha se dividem em duas colunas; as listas de texto ocupam a linha toda. */
+@media (min-width: 1300px) {
+  .editor-monstro__form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .editor-monstro__form > :has(.editor-monstro__texto),
+  .editor-monstro__form > :has(textarea) {
+    grid-column: 1 / -1;
+  }
 }
 .editor-monstro__grade {
   display: grid;
@@ -3341,12 +3354,22 @@ html.na-aba-dados .resultado {
   gap: var(--e-8);
   align-items: center;
 }
-.editor-monstro__pericia input:first-child {
+.editor-monstro__pericia > input:first-child {
   flex: 1;
   min-width: 0;
 }
-.editor-monstro__pericia input[type='number'] {
+/* O bônus é um campo de texto numérico: largura fixa, e o nome ocupa o resto da linha. */
+.editor-monstro__pericia .numeros {
+  flex: none;
   inline-size: 5em;
+}
+.editor-monstro__area {
+  resize: vertical;
+  min-height: 9rem;
+  line-height: 1.5;
+  /* Onde o navegador sabe, o campo cresce sozinho com o texto. */
+  field-sizing: content;
+  max-height: 70vh;
 }
 .editor-monstro__texto {
   display: grid;
