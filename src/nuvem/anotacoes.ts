@@ -46,6 +46,14 @@ export async function listarAnotacoes(campanhaId: string | null): Promise<Anotac
   return (linhas ?? []) as Anotacao[]
 }
 
+/** Todas as anotações que a pessoa pode ler (pessoais e de todas as campanhas), para a busca. */
+export async function listarTodasAnotacoes(): Promise<Anotacao[]> {
+  const linhas = await chamar((c) =>
+    c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, compartilhada, atualizado_em').order('atualizado_em', { ascending: false }),
+  )
+  return (linhas ?? []) as Anotacao[]
+}
+
 export async function criarPasta(campanhaId: string | null, nome: string): Promise<PastaDeAnotacoes> {
   const autor = usuarioAtual()
   return (await chamar((c) =>

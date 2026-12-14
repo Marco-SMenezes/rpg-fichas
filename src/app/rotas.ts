@@ -8,7 +8,7 @@ export type Rota =
   | { nome: 'ficha'; id: string; aba: string | null }
   | { nome: 'editar-ficha'; id: string }
   | { nome: 'campanhas' }
-  | { nome: 'anotacoes' }
+  | { nome: 'anotacoes'; nota: string | null }
   | { nome: 'dados' }
   | { nome: 'contas' }
   | { nome: 'guia' }
@@ -17,7 +17,7 @@ export type Rota =
   | { nome: 'monstro'; id: string }
   | { nome: 'modelo'; id: string }
   | { nome: 'livre'; id: string }
-  | { nome: 'campanha'; id: string; aba: AbaDaCampanha | null }
+  | { nome: 'campanha'; id: string; aba: AbaDaCampanha | null; nota: string | null }
   | { nome: 'ficha-mesa'; campanhaId: string; personagemId: string }
   | { nome: 'nao-encontrada' }
 
@@ -28,7 +28,7 @@ export function lerRota(hash: string): Rota {
   if (partes[0] === 'p' && partes[1] && partes[2] === 'editar') return { nome: 'editar-ficha', id: partes[1] }
   if (partes[0] === 'p' && partes[1]) return { nome: 'ficha', id: partes[1], aba: partes[2] ?? null }
   if (partes[0] === 'campanhas') return { nome: 'campanhas' }
-  if (partes[0] === 'anotacoes') return { nome: 'anotacoes' }
+  if (partes[0] === 'anotacoes') return { nome: 'anotacoes', nota: partes[1] ?? null }
   if (partes[0] === 'dados') return { nome: 'dados' }
   if (partes[0] === 'contas') return { nome: 'contas' }
   // "compendio" era o nome antigo da aba: os links salvos continuam abrindo.
@@ -40,7 +40,12 @@ export function lerRota(hash: string): Rota {
   if (partes[0] === 'livre' && partes[1]) return { nome: 'livre', id: partes[1] }
   if (partes[0] === 'c' && partes[1] && partes[2] === 'p' && partes[3]) return { nome: 'ficha-mesa', campanhaId: partes[1], personagemId: partes[3] }
   if (partes[0] === 'c' && partes[1])
-    return { nome: 'campanha', id: partes[1], aba: ['combate', 'anotacoes', 'escudo', 'trilhas'].includes(partes[2] ?? '') ? (partes[2] as AbaDaCampanha) : null }
+    return {
+      nome: 'campanha',
+      id: partes[1],
+      aba: ['combate', 'anotacoes', 'escudo', 'trilhas'].includes(partes[2] ?? '') ? (partes[2] as AbaDaCampanha) : null,
+      nota: partes[2] === 'anotacoes' ? (partes[3] ?? null) : null,
+    }
   return { nome: 'nao-encontrada' }
 }
 
@@ -50,7 +55,7 @@ export const caminho = {
   ficha: (id: string, aba?: string) => `#/p/${encodeURIComponent(id)}${aba ? `/${aba}` : ''}`,
   editarFicha: (id: string) => `#/p/${encodeURIComponent(id)}/editar`,
   campanhas: () => '#/campanhas',
-  anotacoes: () => '#/anotacoes',
+  anotacoes: (nota?: string) => `#/anotacoes${nota ? `/${encodeURIComponent(nota)}` : ''}`,
   dados: () => '#/dados',
   contas: () => '#/contas',
   guia: () => '#/guia',
@@ -59,7 +64,8 @@ export const caminho = {
   monstro: (id: string) => `#/monstro/${encodeURIComponent(id)}`,
   modelo: (id: string) => `#/modelo/${encodeURIComponent(id)}`,
   livre: (id: string) => `#/livre/${encodeURIComponent(id)}`,
-  campanha: (id: string, aba?: AbaDaCampanha) => `#/c/${encodeURIComponent(id)}${aba ? `/${aba}` : ''}`,
+  campanha: (id: string, aba?: AbaDaCampanha, nota?: string) =>
+    `#/c/${encodeURIComponent(id)}${aba ? `/${aba}` : ''}${aba === 'anotacoes' && nota ? `/${encodeURIComponent(nota)}` : ''}`,
   fichaMesa: (campanhaId: string, personagemId: string) => `#/c/${encodeURIComponent(campanhaId)}/p/${encodeURIComponent(personagemId)}`,
 }
 

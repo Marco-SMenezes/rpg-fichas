@@ -80,7 +80,7 @@ export function App() {
       {rota.nome === 'ficha' && <Ficha id={rota.id} />}
       {rota.nome === 'editar-ficha' && <EditarFicha id={rota.id} />}
       {rota.nome === 'campanhas' && <Campanhas />}
-      {rota.nome === 'anotacoes' && <PaginaDeAnotacoes />}
+      {rota.nome === 'anotacoes' && <PaginaDeAnotacoes nota={rota.nota} />}
       {rota.nome === 'dados' && <Dados />}
       {rota.nome === 'contas' && <Contas />}
       {rota.nome === 'guia' && <Guia />}
@@ -89,7 +89,7 @@ export function App() {
       {rota.nome === 'monstro' && <EditorMonstro id={rota.id} />}
       {rota.nome === 'modelo' && <EditorModelo id={rota.id} />}
       {rota.nome === 'livre' && <PaginaFichaLivre id={rota.id} />}
-      {rota.nome === 'campanha' && <Campanha id={rota.id} aba={rota.aba} />}
+      {rota.nome === 'campanha' && <Campanha id={rota.id} aba={rota.aba} nota={rota.nota} />}
       {rota.nome === 'ficha-mesa' && <FichaMesa campanhaId={rota.campanhaId} personagemId={rota.personagemId} />}
       {rota.nome === 'nao-encontrada' && (
         <>

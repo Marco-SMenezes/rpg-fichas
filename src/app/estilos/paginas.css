@@ -5204,3 +5204,16 @@ a.arquivo {
   text-decoration: line-through;
   color: var(--tinta-suave);
 }
+
+/* Busca nas anotações */
+.busca-anotacoes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e-8);
+}
+.busca-anotacoes .arquivo {
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'nome conta' 'marca marca';
+}
