@@ -3813,24 +3813,12 @@ html.na-aba-dados .resultado {
     grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   }
 }
-/* Filtro de livro: parece um campo de seleção e abre uma lista de caixas por cima das listas. */
-.guia__livros {
-  position: relative;
-}
-.guia__livros > summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--e-4);
-  list-style: none;
-  cursor: pointer;
-}
-.guia__livros > summary::-webkit-details-marker {
-  display: none;
-}
-.guia__livros-valor {
+/* Filtro de livro: botão no estilo dos campos de seleção; as caixas abrem numa linha própria abaixo dos filtros. */
+.guia__livros-botao {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  inline-size: 100%;
   box-sizing: border-box;
   min-block-size: var(--toque);
   padding: 10px 12px;
@@ -3838,8 +3826,9 @@ html.na-aba-dados .resultado {
   border: 1px solid var(--linha-forte);
   border-radius: var(--raio);
   font-size: var(--t-16);
+  text-align: start;
 }
-.guia__livros-valor::after {
+.guia__livros-botao::after {
   content: '';
   inline-size: 0.5em;
   block-size: 0.5em;
@@ -3849,18 +3838,12 @@ html.na-aba-dados .resultado {
   transform: translateY(-25%) rotate(45deg);
 }
 .guia__livros-lista {
-  position: absolute;
-  inset-inline-start: 0;
-  z-index: 20;
-  display: grid;
-  gap: var(--e-8);
-  min-inline-size: 16rem;
-  margin-top: var(--e-4);
-  padding: var(--e-12);
-  background: var(--superficie-2);
-  border: 1px solid var(--linha-forte);
-  border-radius: var(--raio);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8) var(--e-24);
+  padding-bottom: var(--e-12);
+  margin-top: calc(-1 * var(--e-4));
+  border-bottom: 1px solid var(--linha);
 }
 .guia__so-fav {
   grid-column: 1 / -1;
