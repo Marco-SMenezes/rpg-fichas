@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buscar } from './busca'
+import { buscar, previa } from './busca'
 
 const notas = [
   { titulo: 'Taverna', texto: 'O **taverneiro** sabe do Dragão.' },
@@ -17,5 +17,15 @@ describe('buscar', () => {
     expect(buscar(notas, 'taverneiro dragao').map((x) => x.nota.titulo)).toEqual(['Taverna'])
     expect(buscar(notas, 'taverneiro')[0]?.trecho).not.toContain('*')
     expect(buscar(notas, '   ')).toEqual([])
+  })
+})
+
+describe('previa', () => {
+  it('pega a primeira linha com texto, sem marcas e sem linha de imagem', () => {
+    expect(previa('\n# Taverna\nO **forte**')).toBe('Taverna')
+    expect(previa('![mapa](img:abc)\n- [ ] Comprar corda')).toBe('Comprar corda')
+    expect(previa('# Taverna\nCerveja', 'taverna')).toBe('Cerveja')
+    expect(previa('x'.repeat(200), '', 10)).toBe('xxxxxxxxxx…')
+    expect(previa('')).toBe('')
   })
 })

@@ -5432,3 +5432,72 @@ a.arquivo {
 span.termo {
   cursor: pointer;
 }
+
+/* Anotações no estilo de app de notas: lista de um lado, a anotação do outro (computador) */
+.anotacoes__painel {
+  display: grid;
+  gap: var(--e-16);
+}
+.anotacoes__lista {
+  display: grid;
+  gap: var(--e-8);
+  align-content: start;
+  min-width: 0;
+}
+.anotacoes__detalhe {
+  min-width: 0;
+}
+.anotacoes__vazio {
+  display: none;
+}
+.anotacoes .arquivos {
+  grid-template-columns: 1fr;
+  gap: var(--e-4);
+}
+.anotacoes .arquivo--nota {
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'nome conta' 'previa previa' 'marca marca';
+  row-gap: 0.15rem;
+}
+.anotacoes .arquivo--nota .arquivo__icone {
+  display: none;
+}
+.arquivo__previa {
+  grid-area: previa;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tinta-suave);
+  font-size: var(--t-14);
+}
+.anotacoes .arquivo--aberta {
+  border-color: var(--acento-forte);
+  background: var(--acento-fundo);
+}
+/* No celular, com uma anotação aberta, ela ocupa a tela (o botão Voltar traz a lista de volta). */
+@media (max-width: 959px) {
+  .anotacoes--com-nota .anotacoes__lista,
+  .anotacoes--com-nota .anotacoes__comandos {
+    display: none;
+  }
+}
+@media (min-width: 960px) {
+  .anotacoes__painel {
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    align-items: start;
+  }
+  .anotacoes__lista {
+    position: sticky;
+    top: var(--e-16);
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+  .anotacoes__vazio {
+    display: block;
+    padding: var(--e-24, 1.5rem);
+    border: 1px dashed var(--linha-forte);
+    border-radius: var(--raio);
+    text-align: center;
+  }
+}
