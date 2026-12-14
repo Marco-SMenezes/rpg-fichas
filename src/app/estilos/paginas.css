@@ -5233,3 +5233,34 @@ a.arquivo {
   flex-wrap: wrap;
   gap: var(--e-4);
 }
+
+/* Termos do jogo dentro do texto (abrem o resumo do livro) */
+.termo {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.termo:focus-visible {
+  outline: 2px solid var(--acento-forte);
+  outline-offset: 2px;
+}
+.resumo-termo {
+  display: grid;
+  gap: var(--e-8);
+}
+.resumo-termo p {
+  margin: 0;
+}
+.resumo-termo__dados {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--e-4) var(--e-12);
+  margin: 0;
+}
+.resumo-termo__dados dt {
+  font-weight: 700;
+}
+.resumo-termo__dados dd {
+  margin: 0;
+}
