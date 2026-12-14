@@ -5,6 +5,7 @@
 import type { PDFDocument, PDFForm } from 'pdf-lib'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import { camposDoPdf } from './camposDoPdf'
+import { cortarParaCaber, paraWinAnsi, tamanhoQueCabe } from './caber'
 
 const BANCO = 'tomo-modelo-pdf'
 const LOJA = 'modelos'
@@ -91,19 +92,6 @@ function ajustarCaixas(form: PDFForm) {
   }
 }
 
-/** Maior letra (de 9 a 4,5 pt) em que o texto cabe na caixa, contando linhas quebradas por largura. */
-function tamanhoQueCabe(texto: string, caixa?: { width: number; height: number }): number {
-  if (!caixa) return 7
-  const largura = Math.abs(caixa.width) - 4
-  const altura = Math.abs(caixa.height) - 4
-  for (const tamanho of [9, 8, 7, 6, 5.5, 5, 4.5]) {
-    const porLinha = Math.max(1, Math.floor(largura / (tamanho * 0.5)))
-    const linhas = texto.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / porLinha)), 0)
-    if (linhas * tamanho * 1.2 <= altura) return tamanho
-  }
-  return 4.5
-}
-
 /** A caixa "Aparência do Personagem" do modelo é um botão de imagem: o texto vai escrito sobre a página, dentro dela. */
 async function escreverAparencia(doc: PDFDocument, form: PDFForm, texto: string) {
   const { StandardFonts, rgb } = await import('pdf-lib')
@@ -146,20 +134,71 @@ async function escreverAparencia(doc: PDFDocument, form: PDFForm, texto: string)
   )
 }
 
+/**
+ * Alguns campos do modelo vêm com o retângulo invertido (altura ou largura negativa): a letra automática sai enorme.
+ * Repõe o retângulo certo, do mesmo lugar.
+ */
+function endireitarRetangulos(form: PDFForm) {
+  for (const campo of form.getFields()) {
+    for (const w of campo.acroField.getWidgets()) {
+      const { x, y, width, height } = w.getRectangle()
+      if (width < 0 || height < 0)
+        w.setRectangle({ x: x + Math.min(width, 0), y: y + Math.min(height, 0), width: Math.abs(width), height: Math.abs(height) })
+    }
+  }
+}
+
+/** Os campos de nome de magia do modelo (uma linha de 13 pt): todos com a mesma letra, e só encolhe o nome que não cabe. */
+const TAMANHO_DA_MAGIA = 9
+const ehNomeDeMagia = (nome: string) => /^(Nome da Magia \d\.\d+|Preces e Truques \d+)$/.test(nome)
+
+/**
+ * Páginas 1 e 2 têm caixas que enchem: o que não cabe com letra legível continua numa caixa grande da página seguinte,
+ * em vez de sair miúdo demais ou cortado.
+ */
+const CONTINUACOES: { de: string; para: string; titulo: string; antes: boolean }[] = [
+  { de: 'Características e Traços', para: 'Características & Traços Adicionais', titulo: 'Características e Traços (continuação):', antes: true },
+  { de: 'Equipamento', para: 'Tesouro', titulo: 'Equipamento (continuação):', antes: true },
+]
+
 /** Preenche o modelo e devolve o PDF pronto. Campo que o modelo não tem é ignorado. */
 export async function preencherModelo(modelo: Uint8Array, p: Personagem): Promise<Uint8Array> {
-  const { PDFDocument } = await import('pdf-lib')
+  const { PDFDocument, StandardFonts } = await import('pdf-lib')
   const doc = await PDFDocument.load(modelo)
   const form = doc.getForm()
+  const fonte = await doc.embedFont(StandardFonts.Helvetica)
+  const suportados = new Set(fonte.getCharacterSet())
+  const medir = (texto: string, tamanho: number) => fonte.widthOfTextAtSize(texto, tamanho)
   // Outro PDF editável (de outra edição ou de outro autor) tem outros nomes de campo e sairia em branco.
   if (!form.getFieldMaybe('Nome do Personagem')) throw new ModeloDiferente()
-  const { texto, marcadas, aparencia } = camposDoPdf(p)
+  const { texto: bruto, marcadas, aparencia: aparenciaBruta } = camposDoPdf(p)
+  const texto = Object.fromEntries(Object.entries(bruto).map(([nome, valor]) => [nome, paraWinAnsi(valor, suportados)]))
+  const aparencia = paraWinAnsi(aparenciaBruta, suportados)
+  endireitarRetangulos(form)
   ajustarCaixas(form)
+  const caixaDe = (nome: string) => {
+    try {
+      return form.getTextField(nome).acroField.getWidgets()[0]?.getRectangle()
+    } catch {
+      return undefined
+    }
+  }
+  for (const { de, para, titulo, antes } of CONTINUACOES) {
+    const caixa = caixaDe(de)
+    if (!texto[de] || !caixa || !caixaDe(para)) continue
+    const { cabe, resto } = cortarParaCaber(medir, texto[de].split('\n'), caixa)
+    if (!resto.length) continue
+    texto[de] = cabe.join('\n')
+    const continuacao = `${titulo}\n${resto.join('\n')}`
+    texto[para] = [antes ? continuacao : '', texto[para] ?? '', antes ? '' : continuacao].filter(Boolean).join('\n\n')
+  }
   for (const [nome, valor] of Object.entries(texto)) {
     try {
       const campo = form.getTextField(nome)
+      const caixa = campo.acroField.getWidgets()[0]?.getRectangle()
       // Campo de várias linhas vem com letra automática enorme: escolhe o maior tamanho em que o texto cabe.
-      if (campo.isMultiline()) campo.setFontSize(tamanhoQueCabe(valor, campo.acroField.getWidgets()[0]?.getRectangle()))
+      if (campo.isMultiline()) campo.setFontSize(tamanhoQueCabe(medir, valor, caixa))
+      else if (ehNomeDeMagia(nome) && caixa && medir(valor, TAMANHO_DA_MAGIA) <= caixa.width - 4) campo.setFontSize(TAMANHO_DA_MAGIA)
       campo.setText(valor)
     } catch {
       /* o modelo não tem esse campo */
