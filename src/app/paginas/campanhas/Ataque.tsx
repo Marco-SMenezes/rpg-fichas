@@ -21,6 +21,8 @@ interface Props {
   atacante: Participante
   ataques: AtaqueDeCombate[]
   alvos: Alvo[]
+  /** Menor resultado do d20 que é crítico quando o ataque acerta (19 para o campeão; padrão 20). */
+  margemCritico?: number
 }
 
 interface Rolado {
@@ -38,7 +40,7 @@ const TEXTO: Record<Resultado, string> = {
   'falha-critica': 'Errou (1 natural).',
 }
 
-export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos }: Props) {
+export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, margemCritico = 20 }: Props) {
   const { rolar, modo: modoGlobal } = useRolador()
   const [qual, setQual] = useState(0)
   const [alvoId, setAlvoId] = useState('')
@@ -82,7 +84,7 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos }: Pr
     setEstado('ocupado')
     try {
       const resp = await atacarMonstro(atacante.id, alvo!.p.id, arma, r.total, r.d20 ?? 0)
-      const resultado: Resultado = resp.acertou ? (r.d20 === 20 ? 'critico' : 'acerto') : r.d20 === 1 ? 'falha-critica' : 'erro'
+      const resultado: Resultado = resp.acertou ? ((r.d20 ?? 0) >= margemCritico ? 'critico' : 'acerto') : r.d20 === 1 ? 'falha-critica' : 'erro'
       setRolado({ total: r.total, d20: r.d20, resultado, pendente: resp.ataque })
       setEstado(resp.acertou ? 'livre' : 'feito')
     } catch (e) {

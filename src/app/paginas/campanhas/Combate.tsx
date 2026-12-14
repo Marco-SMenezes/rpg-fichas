@@ -873,6 +873,7 @@ function Linha({
     () => (fichaMinha ? ataquesDaFicha(fichaMinha) : c.souMestre && segredo?.monstro ? ataquesDoMonstro(segredo.monstro) : []),
     [fichaMinha, c.souMestre, segredo],
   )
+  const margemCritico = useMemo(() => (fichaMinha ? calcularFicha(fichaMinha).margemCritico : 20), [fichaMinha])
   const podeAtacar = c.souMestre || (!!fichaMinha && p.tipo === 'jogador')
   // Quem está com 0 PV está inconsciente e não age: o botão fica à vista, mas desativado.
   const semAtaque = monstroSemVida
@@ -1040,7 +1041,7 @@ function Linha({
             acao={acao}
           />
         ) : (
-          <DialogoAtaque aberto={atacando} aoFechar={() => setAtacando(false)} atacante={p} ataques={ataques} alvos={alvos} />
+          <DialogoAtaque aberto={atacando} aoFechar={() => setAtacando(false)} atacante={p} ataques={ataques} alvos={alvos} margemCritico={margemCritico} />
         ))}
       {segredo?.monstro && (
         <Dialogo aberto={abrindo} titulo={p.nome} aoFechar={() => setAbrindo(false)}>
