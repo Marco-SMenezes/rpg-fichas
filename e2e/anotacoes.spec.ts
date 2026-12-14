@@ -32,34 +32,26 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect(page.getByText('Salvo.')).toBeVisible()
     expect(nuvem.tabela('anotacoes')[1]).toMatchObject({ titulo: 'A vila', pasta_id: nuvem.tabela('pastas_anotacoes')[0]!.id })
 
-    // O botão Voltar leva da anotação para a pasta e da pasta para a raiz.
+    // O botão Voltar leva da anotação para a lista, com a pasta aberta e os comandos dela.
     await page.getByRole('button', { name: 'Voltar' }).click()
     await expect(page.getByText('Pasta de')).toHaveCount(0)
-    await expect(page.getByLabel('Compartilhar com a mesa')).toBeVisible()
-    await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(page.getByRole('button', { name: 'Voltar' })).toHaveCount(0)
-    // No computador a pasta continua aberta na coluna e apertar nela a fecha: fecha e abre de novo para ela virar a pasta atual.
-    const lugares = page.getByRole('button', { name: /^Lugares/ }).first()
-    if ((await lugares.getAttribute('aria-expanded')) === 'true') await lugares.click()
-    await lugares.click()
+    await expect(page.getByRole('button', { name: /A vila/ })).toBeVisible()
     await page.getByLabel('Compartilhar com a mesa').check()
     await expect.poll(() => nuvem.tabela('pastas_anotacoes')[0]?.compartilhada).toBe(true)
 
-    // Renomear fica escondido atrás de um botão. (No computador a pasta aparece na coluna e na trilha.)
-    if ((await page.getByRole('button', { name: 'Renomear' }).count()) === 0) await page.getByRole('button', { name: /^Lugares/ }).first().click()
+    // Renomear fica escondido atrás de um botão.
     await expect(page.getByLabel('Renomear pasta')).toHaveCount(0)
     await page.getByRole('button', { name: 'Renomear' }).click()
     await page.getByLabel('Renomear pasta').fill('Cidades')
     await page.getByLabel('Renomear pasta').press('Enter')
-    await expect(page.getByRole('button', { name: 'Cidades', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Cidades/ }).first()).toBeVisible()
     expect(nuvem.tabela('pastas_anotacoes')[0]!.nome).toBe('Cidades')
-    await page.getByRole('button', { name: 'Voltar' }).click()
 
     if (info.project.name === 'computador') {
       // Arrastar a solta para a pasta, e arrastar de dentro da pasta para o caminho "Anotações" para soltá-la.
-      await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('button', { name: /^Cidades/ }))
+      await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('navigation', { name: 'Pastas e anotações' }).getByRole('button', { name: /^Cidades/ }))
       await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(nuvem.tabela('pastas_anotacoes')[0]!.id)
-      const cidades = page.getByRole('button', { name: /^Cidades/ }).first()
+      const cidades = page.getByRole('navigation', { name: 'Pastas e anotações' }).getByRole('button', { name: /^Cidades/ })
       if ((await cidades.getAttribute('aria-expanded')) !== 'true') await cidades.click()
       await page.getByRole('button', { name: /Ideia solta/ }).dragTo(page.getByRole('button', { name: 'Anotações', exact: true }))
       await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(null)
@@ -67,7 +59,7 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     }
 
     // Mover a solta para a pasta pelo seletor e tirá-la de lá por um botão, dentro da anotação.
-    await page.getByRole('button', { name: 'Anotações', exact: true }).click()
+    await page.getByRole('button', { name: /^Soltas/ }).click()
     await page.getByRole('button', { name: /Ideia solta/ }).click()
     await page.getByRole('combobox', { name: /^Pasta/ }).selectOption({ label: 'Cidades' })
     await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(nuvem.tabela('pastas_anotacoes')[0]!.id)
@@ -132,7 +124,7 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect(page.getByRole('textbox', { name: 'Texto da anotação' })).toHaveCount(0)
   })
 
-  test('apagar a anotação é um botão pequeno no topo dela, com confirmação', async ({ page }) => {
+  test('apagar a anotação é um botão pequeno na linha do título, com confirmação', async ({ page }) => {
     const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: 'c1', pasta_id: null, autor: EU, titulo: 'Rascunho', texto: 'x', compartilhada: false })
     await page.goto('#/c/c1/anotacoes')
@@ -140,7 +132,8 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     const apagar = page.getByRole('button', { name: 'Apagar anotação' })
     const campo = await page.getByLabel('Título').boundingBox()
     const botao = (await apagar.boundingBox())!
-    expect(botao.y).toBeLessThan(campo!.y)
+    // Na mesma linha do título, centralizada com ele.
+    expect(Math.abs(botao.y + botao.height / 2 - (campo!.y + campo!.height / 2))).toBeLessThan(6)
     expect(botao.width).toBeLessThan(80)
     await apagar.click()
     await page.getByRole('dialog', { name: 'Apagar anotação' }).getByRole('button', { name: 'Apagar' }).click()

@@ -258,21 +258,6 @@ export function EditorDeTexto({ valorInicial, editavel, alvos, imagens, aoSalvar
       <div className="editor-texto">
         {editavel && (
           <div className="editor-texto__rodape">
-            {sugestoes && (
-              <div className="sugestoes" role="group" aria-label="Sugestões de menção">
-                {sugestoes.itens.map((it) => (
-                  <button
-                    key={it.inserir}
-                    type="button"
-                    className="botao"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => editor.chain().focus().insertContentAt({ from: sugestoes.de, to: sugestoes.ate }, it.inserir).run()}
-                  >
-                    {it.rotulo}
-                  </button>
-                ))}
-              </div>
-            )}
             <div className="formatacao__barra" role="toolbar" aria-label="Formatação">
               {botao('Negrito', <strong>N</strong>, estado.negrito, () => editor.chain().focus().toggleBold().run())}
               {botao('Itálico', <em>I</em>, estado.italico, () => editor.chain().focus().toggleItalic().run())}
@@ -300,6 +285,25 @@ export function EditorDeTexto({ valorInicial, editavel, alvos, imagens, aoSalvar
           </div>
         )}
         <EditorContent editor={editor} />
+        {editavel && (
+          <div className="editor-texto__sugestoes">
+            {sugestoes && (
+              <div className="sugestoes" role="group" aria-label="Sugestões de menção">
+                {sugestoes.itens.map((it) => (
+                  <button
+                    key={it.inserir}
+                    type="button"
+                    className="botao"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => editor.chain().focus().insertContentAt({ from: sugestoes.de, to: sugestoes.ate }, it.inserir).run()}
+                  >
+                    {it.rotulo}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </ContextoDeImagens.Provider>
   )

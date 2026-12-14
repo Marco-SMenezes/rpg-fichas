@@ -19,6 +19,10 @@
  * com propriedades embaixo do título. Cores e espaços seguem os tokens, então o tema segue o site.
  */
 .anotacoes__arvore {
+  display: grid;
+  gap: var(--e-4);
+}
+.anotacoes__gaveta {
   display: none;
 }
 .anotacoes .arquivos {
@@ -123,6 +127,56 @@
     display: flex;
   }
 }
+.anotacoes__grupo {
+  display: grid;
+}
+.anotacoes__pasta {
+  display: flex;
+  align-items: center;
+  gap: var(--e-8);
+  min-height: 2.25rem;
+  padding: 0 var(--e-8);
+  border: 0;
+  border-radius: var(--raio);
+  background: none;
+  color: var(--tinta-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.anotacoes__pasta:hover {
+  background: var(--superficie-2);
+}
+.anotacoes__pasta--atual {
+  color: var(--tinta);
+  font-weight: 700;
+}
+.anotacoes__pasta--alvo {
+  outline: 2px dashed var(--acento);
+  background: var(--acento-fundo);
+}
+.anotacoes__pasta-nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.anotacoes__pasta-conta {
+  color: var(--tinta-suave);
+  font-size: var(--t-14);
+}
+.anotacoes__dentro {
+  margin-left: var(--e-12);
+  padding-left: var(--e-8);
+  border-left: 1px solid var(--linha);
+}
+.anotacoes__arvore .arquivo {
+  padding-block: var(--e-4);
+}
+.anotacoes__arvore .arquivo__previa {
+  display: none;
+}
 @media (min-width: 960px) {
   /* Comandos em cima, numa linha só; o que mexe na pasta (nova pasta, renomear, apagar) vai para o canto. */
   .anotacoes__comandos {
@@ -143,63 +197,6 @@
   .anotacoes__lista {
     max-height: calc(100dvh - 9rem);
   }
-  .anotacoes__gaveta {
-    display: none;
-  }
-  .anotacoes__arvore {
-    display: grid;
-    gap: var(--e-4);
-  }
-  .anotacoes__grupo {
-    display: grid;
-  }
-  .anotacoes__pasta {
-    display: flex;
-    align-items: center;
-    gap: var(--e-8);
-    min-height: 2.25rem;
-    padding: 0 var(--e-8);
-    border: 0;
-    border-radius: var(--raio);
-    background: none;
-    color: var(--tinta-2);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .anotacoes__pasta:hover {
-    background: var(--superficie-2);
-  }
-  .anotacoes__pasta--atual {
-    color: var(--tinta);
-    font-weight: 700;
-  }
-  .anotacoes__pasta--alvo {
-    outline: 2px dashed var(--acento);
-    background: var(--acento-fundo);
-  }
-  .anotacoes__pasta-nome {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .anotacoes__pasta-conta {
-    color: var(--tinta-suave);
-    font-size: var(--t-14);
-  }
-  .anotacoes__dentro {
-    margin-left: var(--e-12);
-    padding-left: var(--e-8);
-    border-left: 1px solid var(--linha);
-  }
-  .anotacoes__arvore .arquivo {
-    padding-block: var(--e-4);
-  }
-  .anotacoes__arvore .arquivo__previa {
-    display: none;
-  }
 }
 
 /* Título vazio continua sendo um campo à vista, com a dica; imagens no texto não passam de um tamanho confortável. */
@@ -219,4 +216,39 @@
   .anotacoes__editor .editor-imagem img {
     max-width: 32rem;
   }
+}
+
+/* A lixeira fica na mesma linha do título, centralizada com ele. */
+.anotacoes__editor {
+  position: relative;
+}
+.anotacoes__editor-topo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  height: 2.75rem;
+  margin: 0;
+  align-items: center;
+}
+.anotacoes__editor > .campo:first-of-type input {
+  padding-right: 3rem;
+}
+
+/* No celular, com a pasta só aberta na lista, não há o que voltar: Voltar e caminho só aparecem com uma anotação aberta. */
+@media (max-width: 959px) {
+  .anotacoes__topo--so-pasta {
+    display: none;
+  }
+}
+
+/* Sugestões de menção ficam embaixo do texto (não empurram o texto quando aparecem) e acompanham a tela. */
+.editor-texto__sugestoes {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--fundo);
+}
+.editor-texto__sugestoes:empty {
+  display: none;
 }
