@@ -3,7 +3,6 @@ import { meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
 import { TIPOS_DE_MONSTRO, xpDoNd } from '../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro, TextoDeMonstro } from '../../../regras/dnd5e/dados/monstros/tipos'
-import { BlocoMonstro } from '../../componentes/BlocoMonstro'
 import { PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -258,11 +257,6 @@ function Editor({ m }: { m: Monstro }) {
             </ListaDeTextos>
           ))}
         </div>
-
-        <aside className="editor-monstro__previa" aria-label="Prévia">
-          <h2>{m.nome}</h2>
-          <BlocoMonstro m={m} />
-        </aside>
       </main>
 
       <Dialogo
