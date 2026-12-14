@@ -22,6 +22,7 @@ import { useRegrasDaCampanha } from './useRegrasDaCampanha'
 import { TROCA_DE_TRUQUES } from '../../../regras/dnd5e/campanha'
 import { avisoDeEdicao } from '../../../regras/dnd5e/edicoes'
 import { Painel } from './Painel'
+import { useAbaLembrada } from '../../useAbaLembrada'
 import { useLayout, useTela } from './useLayout'
 
 const MOTIVO_DA_CONFERENCIA = {
@@ -98,7 +99,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
     }
   }
   // A aba Personalizada é a que abre primeiro.
-  const [aba, setAba] = useState<string>(ABA_PERSONALIZADA)
+  const [aba, setAba] = useAbaLembrada(p.id, ABA_PERSONALIZADA)
   const [escolhendo, setEscolhendo] = useState(false)
   const tela = useTela()
   const campanha = useRegrasDaCampanha(p.id, !somenteLeitura)

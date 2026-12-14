@@ -7,6 +7,7 @@ import { useRolador } from '../../componentes/Rolador'
 import { Topo } from '../../componentes/Topo'
 import { caminho, irPara } from '../../rotas'
 import { baixarArquivo, nomeDeArquivo } from '../../util'
+import { useAbaLembrada } from '../../useAbaLembrada'
 
 const formatar = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','))
 
@@ -59,7 +60,7 @@ function Ficha({
 }) {
   const calculo = useMemo(() => calcularFichaLivre(modelo, ficha.valores), [modelo, ficha.valores])
   const abas = modelo.secoes.filter((s) => modelo.campos.some((c) => c.secao === s))
-  const [aba, setAba] = useState(abas[0] ?? '')
+  const [aba, setAba] = useAbaLembrada('livre:' + ficha.id, abas[0] ?? '')
   const abaAtual = abas.includes(aba) ? aba : (abas[0] ?? '')
   const [excluindo, setExcluindo] = useState(false)
 
