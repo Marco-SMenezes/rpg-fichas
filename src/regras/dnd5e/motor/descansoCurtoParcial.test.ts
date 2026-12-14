@@ -86,3 +86,16 @@ describe('recarga longa com volta parcial no descanso curto (2024)', () => {
     expect(Object.values(gastos(descansoLongo(gastarTudo(3))))).toEqual([0, 0])
   })
 })
+
+describe('meia proficiência vinda de livro (Pau pra Toda Obra de 2024)', () => {
+  it('soma metade da proficiência (para baixo) às perícias sem proficiência e à iniciativa a partir do nível indicado', () => {
+    const comMeia = { ...classe, id: 'classe-meia', mecanicas: [{ nivel: 2, meiaProficiencia: {} }] } as unknown as ClasseDeLivro
+    registrarLivro('phb24', { classes: [comMeia] })
+    const nivel1 = calcularFicha({ ...criarPersonagem({ ...base, classeId: 'classe-meia' }), nivel: 1 })
+    const nivel5 = calcularFicha({ ...criarPersonagem({ ...base, classeId: 'classe-meia' }), nivel: 5 })
+    const sem = (f: typeof nivel1) => f.pericias.find((x) => x.grau === 0 && x.atributo === 'des')!.bonus - f.atributos.des.modificador
+    expect(sem(nivel1)).toBe(0)
+    expect(sem(nivel5)).toBe(1)
+    expect(nivel5.iniciativa).toBe(nivel5.atributos.des.modificador + 1)
+  })
+})
