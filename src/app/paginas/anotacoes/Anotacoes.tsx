@@ -110,11 +110,13 @@ function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
 function Conteudo({ nota }: { nota: string | null }) {
   const campanhas = useCarga(listarCampanhas, [])
   const lista = campanhas.dados ?? []
+  // Com uma anotação aberta, a tela é só dela: a busca e as anotações das campanhas só aparecem no início.
+  const [aberta, setAberta] = useState(!!nota)
   return (
     <div className="anotacoes-pagina__corpo">
-      <BuscaDeAnotacoes campanhas={lista} />
-      <AnotacoesPessoais campanhas={lista} abrirNota={nota} />
-      {lista.length > 0 && (
+      {!aberta && <BuscaDeAnotacoes campanhas={lista} />}
+      <AnotacoesPessoais campanhas={lista} abrirNota={nota} aoAbrirNota={setAberta} />
+      {!aberta && lista.length > 0 && (
         <section className="bloco" aria-labelledby="t-anot-campanhas">
           <h2 id="t-anot-campanhas">Anotações das campanhas</h2>
           <ul className="arquivos">

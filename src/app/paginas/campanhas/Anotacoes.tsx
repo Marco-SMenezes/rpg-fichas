@@ -43,7 +43,18 @@ type Pedido = { tipo: 'pasta'; pasta: PastaDeAnotacoes } | { tipo: 'nota'; nota:
  * abrir uma pasta mostra as anotações dela; abrir uma anotação mostra o texto.
  * A pasta (e a anotação solta) é só de quem criou, até ser compartilhada com a mesa.
  */
-export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCampanha; campanhas?: MinhaCampanha[]; abrirNota?: string | null }) {
+export function Anotacoes({
+  c,
+  campanhas = [],
+  abrirNota = null,
+  aoAbrirNota,
+}: {
+  c?: MinhaCampanha
+  campanhas?: MinhaCampanha[]
+  abrirNota?: string | null
+  /** Avisa quando uma anotação abre ou fecha, para a página esconder o resto enquanto uma está aberta. */
+  aoAbrirNota?: (aberta: boolean) => void
+}) {
   // Sem campanha são as anotações pessoais: só da pessoa, sem compartilhar, mas dá para ligar uma anotação a uma campanha.
   const pessoal = !c
   const campanhaId = c?.id ?? null
@@ -100,6 +111,10 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
 
   const pasta = pastas.find((p) => p.id === pastaId) ?? null
   const nota = notas.find((n) => n.id === notaId) ?? null
+  const haNota = !!nota
+  useEffect(() => {
+    aoAbrirNota?.(haNota)
+  }, [haNota, aoAbrirNota])
   const minha = (autor: string) => autor === eu
   const dosAutores = useMemo(() => {
     const m = new Map<string, string>()
@@ -460,7 +475,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
           {pessoal ? 'Anotações avulsas' : 'Anotações'}
         </h2>
         {(!pessoal || pasta || nota) && (
-          <div className="anotacoes__topo">
+          <div className={`anotacoes__topo${nota ? '' : ' anotacoes__topo--so-pasta'}`}>
             {(pasta || nota) && (
               <button
                 type="button"
