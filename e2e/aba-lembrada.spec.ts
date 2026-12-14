@@ -14,3 +14,12 @@ test('Atualizar a página mantém a aba da ficha', async ({ page }) => {
   await page.reload()
   await expect(page.locator('.abas-ficha__aba[aria-current="page"]')).toHaveText(nome)
 })
+
+test('Atualizar a página mantém a seção do Guia', async ({ page }) => {
+  await ligarNuvem(page, { logado: false })
+  await page.goto('#/guia')
+  await page.getByRole('button', { name: 'Condições' }).click()
+  await expect(page).toHaveURL(/#\/guia\/condicoes$/)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Condições' })).toHaveAttribute('aria-pressed', 'true')
+})
