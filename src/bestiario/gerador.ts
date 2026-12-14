@@ -5,28 +5,29 @@
 import { ATRIBUTOS_DE_MONSTRO } from '../regras/dnd5e/dados/monstros/busca'
 import type { Monstro, TextoDeMonstro } from '../regras/dnd5e/dados/monstros/tipos'
 import { novoId } from '../universal/modelo'
+import { TENDENCIAS as TENDENCIAS_DO_JOGO } from './opcoes'
 import { papelDe, type PapelDePersonagem } from './papeis'
 
 export type Aleatorio = () => number
 
 /** Modelos-base: personagens do SRD que servem de ponto de partida (id do SRD). */
-export const MODELOS: readonly { id: string; grupo: 'Gente comum' | 'Combatentes' | 'Conjuradores' }[] = [
+export const MODELOS: readonly { id: string; classe?: string; grupo: 'Gente comum' | 'Combatentes' | 'Conjuradores' }[] = [
   { id: 'srd-commoner', grupo: 'Gente comum' },
   { id: 'srd-noble', grupo: 'Gente comum' },
-  { id: 'srd-spy', grupo: 'Gente comum' },
+  { id: 'srd-spy', classe: 'Ladino', grupo: 'Gente comum' },
   { id: 'srd-guard', grupo: 'Combatentes' },
   { id: 'srd-bandit', grupo: 'Combatentes' },
   { id: 'srd-thug', grupo: 'Combatentes' },
-  { id: 'srd-scout', grupo: 'Combatentes' },
+  { id: 'srd-scout', classe: 'Patrulheiro', grupo: 'Combatentes' },
   { id: 'srd-tribal-warrior', grupo: 'Combatentes' },
-  { id: 'srd-veteran', grupo: 'Combatentes' },
-  { id: 'srd-knight', grupo: 'Combatentes' },
-  { id: 'srd-bandit-captain', grupo: 'Combatentes' },
+  { id: 'srd-veteran', classe: 'Guerreiro', grupo: 'Combatentes' },
+  { id: 'srd-knight', classe: 'Guerreiro', grupo: 'Combatentes' },
+  { id: 'srd-bandit-captain', classe: 'Ladino', grupo: 'Combatentes' },
   { id: 'srd-cultist', grupo: 'Conjuradores' },
-  { id: 'srd-acolyte', grupo: 'Conjuradores' },
-  { id: 'srd-priest', grupo: 'Conjuradores' },
-  { id: 'srd-mage', grupo: 'Conjuradores' },
-  { id: 'srd-druid', grupo: 'Conjuradores' },
+  { id: 'srd-acolyte', classe: 'Clérigo', grupo: 'Conjuradores' },
+  { id: 'srd-priest', classe: 'Clérigo', grupo: 'Conjuradores' },
+  { id: 'srd-mage', classe: 'Mago', grupo: 'Conjuradores' },
+  { id: 'srd-druid', classe: 'Druida', grupo: 'Conjuradores' },
 ]
 
 const escolher = <T>(lista: readonly T[], a: Aleatorio): T => lista[Math.min(lista.length - 1, Math.floor(a() * lista.length))]!
@@ -74,17 +75,7 @@ export const ORIGENS_DE_NOME: readonly { id: keyof typeof NOMES; nome: string }[
   nome: NOMES[id].nome,
 }))
 
-const TENDENCIAS = [
-  'leal e bom',
-  'neutro e bom',
-  'caótico e bom',
-  'leal e neutro',
-  'neutro',
-  'caótico e neutro',
-  'leal e mau',
-  'neutro e mau',
-  'caótico e mau',
-]
+const TENDENCIAS = TENDENCIAS_DO_JOGO.filter((t) => t !== 'sem tendência')
 
 /** Tendência dentro da restrição do modelo ("qualquer tendência", "qualquer tendência não leal"...); tendência fixa fica como está. */
 export function sortearTendencia(restricao: string, a: Aleatorio): string {
@@ -236,6 +227,7 @@ export function criarDeModelo(
   return {
     ...base,
     id: novoId('monstro'),
+    classe: MODELOS.find((x) => x.id === modelo.id)?.classe,
     nome: sortearNome(origemDoNome, a, comSobrenome),
     subtipo: /qualquer/i.test(base.subtipo) ? NOMES[origemDoNome].subtipo : base.subtipo,
     tendencia: sortearTendencia(base.tendencia, a),

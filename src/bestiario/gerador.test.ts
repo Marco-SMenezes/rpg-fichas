@@ -41,6 +41,11 @@ describe('gerador de personagens', () => {
     expect(criarDeModelo({ ...guarda, dadosDeVida: '2d8+2' }, 'inimigo', 'humano', fixo(0.999), { rolarVida: true }).pv).toBe(18)
   })
 
+  it('o mago nasce com a classe Mago', () => {
+    expect(criarDeModelo({ ...guarda, id: 'srd-mage' }, 'aliado', 'humano', Math.random).classe).toBe('Mago')
+    expect(criarDeModelo(guarda, 'aliado', 'humano', Math.random).classe).toBeUndefined()
+  })
+
   it('sorteia personalidade, aparência e objetivo como traços', () => {
     const t = sortearTracos(Math.random)
     expect(t.map((x) => x.nome)).toEqual(['Personalidade', 'Aparência', 'Objetivo'])

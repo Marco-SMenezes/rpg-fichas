@@ -77,7 +77,7 @@ test('criar rápido: tudo aleatório cria um personagem com personalidade', asyn
   await expect(page).toHaveURL(/#\/monstro\//)
   await expect(page.getByRole('heading', { name: 'Personalidade' }).or(page.getByText('Personalidade').first())).toBeVisible()
   // Nenhum campo fica com o texto genérico do modelo ("qualquer raça", "qualquer tendência", "um idioma qualquer").
-  for (const campo of ['Subtipo', 'Tendência']) await expect(page.getByLabel(campo, { exact: true })).not.toHaveValue(/qualquer/)
+  for (const campo of ['Raça', 'Tendência']) await expect(page.getByRole('combobox', { name: campo, exact: true })).not.toHaveValue(/qualquer/)
   await expect(page.getByLabel('Idiomas')).not.toHaveValue(/qualquer|quaisquer/)
 })
 
@@ -123,4 +123,22 @@ test('editor: rolar vida, perícias legíveis, sortear personalidade junto dos t
   const traços = page.locator('section.bloco', { has: page.getByRole('heading', { name: 'Traços' }) })
   await traços.getByRole('button', { name: 'Sortear personalidade' }).click()
   await expect(traços.getByLabel('Traços: nome 1')).toHaveValue('Personalidade')
+})
+
+test('NPC tem raça e classe em listas prontas; inimigo tem subtipo e não tem classe; tendência é lista', async ({ page }) => {
+  await page.goto('#/meus-personagens')
+  await page.getByRole('button', { name: 'Criar rápido' }).click()
+  const janela = page.getByRole('dialog', { name: 'Criar rápido' })
+  await janela.getByLabel('Modelo').selectOption({ label: 'Mago · ND 6' })
+  await janela.getByRole('button', { name: 'Criar', exact: true }).click()
+
+  await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue('Mago')
+  await page.getByRole('combobox', { name: 'Raça', exact: true }).selectOption('tiefling')
+  await page.getByRole('combobox', { name: 'Tendência', exact: true }).selectOption('caótico e bom')
+  await page.getByRole('combobox', { name: 'Classe', exact: true }).selectOption('Bruxo')
+  await expect(page.locator('.editor-monstro__previa')).toContainText('(tiefling), bruxo, caótico e bom')
+
+  await page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Inimigo' }).click()
+  await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: 'Subtipo', exact: true })).toHaveValue('tiefling')
 })

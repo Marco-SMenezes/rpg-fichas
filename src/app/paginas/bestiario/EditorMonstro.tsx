@@ -9,6 +9,7 @@ import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
+import { CLASSES, OUTROS_SUBTIPOS, RACAS, TENDENCIAS } from '../../../bestiario/opcoes'
 import { comTracosSorteados, ORIGENS_DE_NOME, rolarVida, sortearNome } from '../../../bestiario/gerador'
 import { caminho, irPara } from '../../rotas'
 
@@ -136,8 +137,22 @@ function Editor({ m }: { m: Monstro }) {
                   ))}
                 </select>
               </label>
-              {texto('subtipo', 'Subtipo', 'goblinoide, demônio…')}
-              {texto('tendencia', 'Tendência', 'neutro e mau…')}
+              <Lista
+                rotulo={papelDe(m) === 'inimigo' ? 'Subtipo' : 'Raça'}
+                valor={m.subtipo}
+                opcoes={papelDe(m) === 'inimigo' ? [...RACAS, ...OUTROS_SUBTIPOS] : RACAS}
+                aoMudar={(v) => mudar({ subtipo: v })}
+              />
+              {m.origem === 'meu' && papelDe(m) !== 'inimigo' && (
+                <Lista
+                  rotulo="Classe"
+                  valor={m.classe ?? ''}
+                  opcoes={CLASSES}
+                  vazio="Sem classe"
+                  aoMudar={(v) => mudar({ classe: v || undefined })}
+                />
+              )}
+              <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} aoMudar={(v) => mudar({ tendencia: v })} />
             </div>
           </section>
 
@@ -295,6 +310,36 @@ function CampoDePapel({ papel, aoMudar }: { papel: PapelDePersonagem; aoMudar: (
       </div>
       <span className="campo__ajuda">{PAPEIS.find((p) => p.id === papel)?.ajuda}</span>
     </div>
+  )
+}
+
+/** Lista de escolha; um valor antigo que não está na lista continua aparecendo e escolhível. */
+function Lista({
+  rotulo,
+  valor,
+  opcoes,
+  aoMudar,
+  vazio = '—',
+}: {
+  rotulo: string
+  valor: string
+  opcoes: readonly string[]
+  aoMudar: (v: string) => void
+  vazio?: string
+}) {
+  return (
+    <label className="campo">
+      <span className="rotulo">{rotulo}</span>
+      <select value={valor} onChange={(e) => aoMudar(e.target.value)}>
+        <option value="">{vazio}</option>
+        {valor && !opcoes.includes(valor) && <option value={valor}>{valor}</option>}
+        {opcoes.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 
