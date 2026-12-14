@@ -108,30 +108,6 @@ export function EditorDeAnotacao({
 
   return (
     <div className="anotacoes__editor">
-      {podeApagar && (
-        <div className="anotacoes__editor-topo">
-          <button
-            type="button"
-            className="botao botao--fantasma botao--icone"
-            onClick={aoApagar}
-            aria-label="Apagar anotação"
-            title="Apagar anotação"
-          >
-            <Icone nome="lixo" />
-          </button>
-        </div>
-      )}
-      <label className="campo">
-        <span className="rotulo anotacoes__titulo-oculto">Título</span>
-        <input
-          value={titulo}
-          maxLength={80}
-          placeholder="Título da anotação"
-          readOnly={!editavel}
-          onChange={(e) => setTitulo(e.target.value)}
-          onBlur={() => gravar(titulo, textoAtual.current)}
-        />
-      </label>
       {editavel && (
         <div className="anotacoes__barra anotacoes__barra--propriedades">
           {nota.pasta_id && (
@@ -183,6 +159,32 @@ export function EditorDeAnotacao({
           )}
         </div>
       )}
+      <div className="anotacoes__linha-titulo">
+        <label className="campo">
+          <span className="rotulo anotacoes__titulo-oculto">Título</span>
+          <input
+            value={titulo}
+            maxLength={80}
+            placeholder="Título da anotação"
+            readOnly={!editavel}
+            onChange={(e) => setTitulo(e.target.value)}
+            onBlur={() => gravar(titulo, textoAtual.current)}
+          />
+        </label>
+        {podeApagar && (
+          <div className="anotacoes__editor-topo">
+            <button
+              type="button"
+              className="botao botao--fantasma botao--icone"
+              onClick={aoApagar}
+              aria-label="Apagar anotação"
+              title="Apagar anotação"
+            >
+              <Icone nome="lixo" />
+            </button>
+          </div>
+        )}
+      </div>
       <div className="campo">
         <span className="rotulo anotacoes__titulo-oculto" id={`texto-${nota.id}`}>
           Texto

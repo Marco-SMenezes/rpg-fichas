@@ -44,7 +44,7 @@
 .anotacoes__editor {
   gap: var(--e-8);
 }
-.anotacoes__editor > .campo:first-of-type input {
+.anotacoes__linha-titulo .campo input {
   min-height: 0;
   padding: 0;
   border: 0;
@@ -55,7 +55,7 @@
   font-weight: 700;
   line-height: 1.15;
 }
-.anotacoes__editor > .campo:first-of-type input:focus-visible {
+.anotacoes__linha-titulo .campo input:focus-visible {
   outline: none;
   box-shadow: none;
 }
@@ -120,7 +120,7 @@
   border-bottom: 1px solid var(--linha);
 }
 @media (max-width: 599px) {
-  .anotacoes__editor > .campo:first-of-type input {
+  .anotacoes__linha-titulo .campo input {
     font-size: 1.75rem;
   }
   .anotacoes__barra--propriedades {
@@ -200,10 +200,10 @@
 }
 
 /* Título vazio continua sendo um campo à vista, com a dica; imagens no texto não passam de um tamanho confortável. */
-.anotacoes__editor > .campo:first-of-type input {
+.anotacoes__linha-titulo .campo input {
   min-height: 2.75rem;
 }
-.anotacoes__editor > .campo:first-of-type input::placeholder {
+.anotacoes__linha-titulo .campo input::placeholder {
   color: var(--tinta-suave);
   opacity: 0.7;
 }
@@ -218,21 +218,20 @@
   }
 }
 
-/* A lixeira fica na mesma linha do título, centralizada com ele. */
-.anotacoes__editor {
-  position: relative;
+/* O título e a lixeira dividem a linha, centralizados um com o outro. */
+.anotacoes__linha-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--e-8);
+}
+.anotacoes__linha-titulo > .campo {
+  flex: 1;
+  min-width: 0;
 }
 .anotacoes__editor-topo {
-  position: absolute;
-  top: 0;
-  right: 0;
-  z-index: 1;
-  height: 2.75rem;
+  display: flex;
+  flex: none;
   margin: 0;
-  align-items: center;
-}
-.anotacoes__editor > .campo:first-of-type input {
-  padding-right: 3rem;
 }
 
 /* No celular, com a pasta só aberta na lista, não há o que voltar: Voltar e caminho só aparecem com uma anotação aberta. */
@@ -275,4 +274,25 @@
   .anotacoes__arvore .arquivo__marca {
     font-size: var(--t-14);
   }
+}
+
+/* A barra de propriedades fica acima do título, com letras e campos em tamanho de leitura. */
+.anotacoes__barra--propriedades {
+  gap: var(--e-8) var(--e-16);
+  padding-bottom: var(--e-12);
+  font-size: var(--t-16);
+}
+.anotacoes__barra--propriedades select {
+  min-height: var(--toque);
+  padding: var(--e-4) var(--e-12);
+  font-size: var(--t-16);
+}
+.anotacoes__barra--propriedades .botao {
+  min-height: var(--toque);
+}
+
+/* Atalho da anotação de campanha de volta para todas as anotações. */
+.anotacoes__minhas {
+  justify-self: start;
+  margin-bottom: var(--e-8);
 }
