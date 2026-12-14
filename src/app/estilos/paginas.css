@@ -3288,43 +3288,34 @@ html.na-aba-dados .resultado {
 .bestiario__bloco {
   padding: 0 0 var(--e-16);
 }
+/* O resumo do personagem, aberto na lista, é a leitura principal: maior e mais largo que no combate. */
+.bestiario__bloco .bloco-monstro {
+  font-size: 1.1875rem;
+  max-inline-size: 90ch;
+}
 .editor-monstro {
-  display: grid;
-  gap: var(--e-24);
-  align-items: start;
-}
-@media (min-width: 1000px) {
-  /* A prévia fica toda à direita, numa coluna estreita; o resto da largura é da ficha. */
-  .editor-monstro {
-    grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
-  }
-  .editor-monstro__previa {
-    /* Fica onde começa (logo abaixo do topo, que também é fixo): ao rolar a ficha, a prévia não se mexe. */
-    position: sticky;
-    top: calc(53px + var(--e-16));
-    max-height: calc(100vh - 53px - var(--e-32));
-    overflow: auto;
-  }
-}
-.editor-monstro__form {
-  display: grid;
-  gap: var(--e-16);
   min-width: 0;
+}
+/* Os blocos da ficha se distribuem em colunas conforme a largura, sem deixar vazios no meio: cada bloco vai para a coluna mais curta. */
+.editor-monstro__form {
+  columns: 26rem;
+  column-gap: var(--e-24);
+  min-width: 0;
+}
+.editor-monstro__form > * {
+  break-inside: avoid;
+  margin-bottom: var(--e-16);
+}
+/* As listas de texto (traços, ações...) podem continuar na coluna ao lado; cada item fica inteiro. */
+.editor-monstro__form > :has(.editor-monstro__texto) {
+  break-inside: auto;
+}
+.editor-monstro__texto {
+  break-inside: avoid;
 }
 .editor-monstro__form .bloco {
   display: grid;
   gap: var(--e-12);
-}
-/* Com espaço, os blocos da ficha se dividem em duas colunas; as listas de texto ocupam a linha toda. */
-@media (min-width: 1300px) {
-  .editor-monstro__form {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-  .editor-monstro__form > :has(.editor-monstro__texto),
-  .editor-monstro__form > :has(textarea) {
-    grid-column: 1 / -1;
-  }
 }
 .editor-monstro__grade {
   display: grid;
@@ -3376,9 +3367,6 @@ html.na-aba-dados .resultado {
   gap: var(--e-8);
   padding-bottom: var(--e-12);
   border-bottom: 1px solid var(--linha);
-}
-.editor-monstro__previa h2 {
-  margin: 0 0 var(--e-8);
 }
 @media (min-width: 720px) {
   .compendio__filtros--monstros {

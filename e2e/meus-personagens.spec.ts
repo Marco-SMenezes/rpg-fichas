@@ -136,7 +136,12 @@ test('NPC tem raça e classe em listas prontas; inimigo tem subtipo e não tem c
   await page.getByRole('combobox', { name: 'Raça', exact: true }).selectOption('tiefling')
   await page.getByRole('combobox', { name: 'Tendência', exact: true }).selectOption('caótico e bom')
   await page.getByRole('combobox', { name: 'Classe', exact: true }).selectOption('Bruxo')
-  await expect(page.locator('.editor-monstro__previa')).toContainText('(tiefling), bruxo, caótico e bom')
+  await expect(page.locator('.editor-monstro__previa')).toHaveCount(0)
+  // O resumo aparece na lista, ao abrir o personagem.
+  await page.goto('#/meus-personagens')
+  await page.locator('li.bestiario__item').first().getByRole('button').first().click()
+  await expect(page.locator('.bestiario__bloco')).toContainText('(tiefling), bruxo, caótico e bom')
+  await page.locator('li.bestiario__item').first().getByRole('link', { name: 'Editar' }).click()
 
   await page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Inimigo' }).click()
   await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveCount(0)
