@@ -716,3 +716,22 @@ html:has(dialog[open]) {
   display: block;
 }
 
+
+/* Selo da edição (2014 ou 2024) ao lado do nome, quando as duas edições estão ligadas. */
+.selo-edicao {
+  display: inline-block;
+  margin-left: var(--e-4);
+  padding: 0 5px;
+  border: 1px solid var(--linha-forte);
+  border-radius: 3px;
+  font-size: var(--t-12);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--tinta-2);
+  text-decoration: none;
+  vertical-align: 0.1em;
+}
+.selo-edicao--2024 {
+  border-color: var(--acento);
+  color: var(--acento-forte);
+}
