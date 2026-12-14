@@ -3,6 +3,8 @@ import { NOME_PERICIA } from '../../../regras/dnd5e/dados/atributos'
 import { obterClasse } from '../../../regras/dnd5e/dados'
 import { rolarDado } from '../../../regras/dnd5e/motor/criacao'
 import { calcularFicha, especializacoesDe, periciasProficientes, substituidasPorOpcionais } from '../../../regras/dnd5e/motor/ficha'
+import { edicaoDaFicha } from '../../../regras/dnd5e/edicoes'
+import { recuperacoesDisponiveis, recuperarEspacos, recuperarPacto, restaurarPontos, type Recuperacao } from '../../../regras/dnd5e/motor/recuperacoes'
 import { limitesDeMagia, precisaEscolherMagias } from '../../../regras/dnd5e/motor/magias'
 import {
   descansoCurto,
@@ -36,11 +38,73 @@ interface Base {
   atualizar: (p: Personagem) => void
 }
 
+/** Recuperação que o jogador escolhe no descanso (Recuperação Arcana, Restauração Feiticeira, Astúcia Mágica…). */
+function BlocoDeRecuperacao({ r, p, atualizar }: { r: Recuperacao; p: Personagem; atualizar: (p: Personagem) => void }) {
+  const [escolhidos, setEscolhidos] = useState<Record<number, number>>({})
+  if (r.tipo === 'pontos') {
+    return (
+      <div className="acoes">
+        <span>
+          {r.nome}: devolve até <strong>{r.quantos}</strong> pontos de feitiçaria.
+        </span>
+        <button type="button" className="botao" onClick={() => atualizar(restaurarPontos(p))}>
+          Recuperar
+        </button>
+      </div>
+    )
+  }
+  if (r.tipo === 'pacto') {
+    return (
+      <div className="acoes">
+        <span>
+          {r.nome} (rito de 1 minuto): devolve <strong>{r.quantos}</strong> espaço(s) de {r.circulo}º círculo.
+        </span>
+        <button type="button" className="botao" onClick={() => atualizar(recuperarPacto(p))}>
+          Recuperar
+        </button>
+      </div>
+    )
+  }
+  const soma = Object.entries(escolhidos).reduce((t, [c, q]) => t + Number(c) * q, 0)
+  const circulos = Object.entries(escolhidos).flatMap(([c, q]) => Array<number>(q).fill(Number(c)))
+  return (
+    <div>
+      <p>
+        {r.nome}: escolha espaços gastos de até 5º círculo; os círculos somados podem chegar a <strong>{r.orcamento}</strong> (usado: {soma}).
+      </p>
+      {r.gastos.slice(0, 5).map((g, i) =>
+        g > 0 && i + 1 <= r.orcamento ? (
+          <Contador
+            key={i}
+            rotulo={`espaços de ${i + 1}º círculo`}
+            valor={escolhidos[i + 1] ?? 0}
+            min={0}
+            max={Math.min(g, Math.floor((r.orcamento - soma + (escolhidos[i + 1] ?? 0) * (i + 1)) / (i + 1)))}
+            aoMudar={(v) => setEscolhidos({ ...escolhidos, [i + 1]: v })}
+          />
+        ) : null,
+      )}
+      <button
+        type="button"
+        className="botao"
+        disabled={circulos.length === 0 || soma > r.orcamento}
+        onClick={() => {
+          atualizar(recuperarEspacos(p, r.id, circulos))
+          setEscolhidos({})
+        }}
+      >
+        Recuperar espaços
+      </button>
+    </div>
+  )
+}
+
 /* ---------- Descansos ---------- */
 export function DialogoDescanso({ aberto, aoFechar, p, f, atualizar }: Base) {
   const [dados, setDados] = useState(1)
   const [resultado, setResultado] = useState('')
   const restantes = f.dadosDeVidaRestantes
+  const recuperacoes = recuperacoesDisponiveis(p)
   return (
     <Dialogo
       aberto={aberto}
@@ -82,11 +146,20 @@ export function DialogoDescanso({ aberto, aoFechar, p, f, atualizar }: Base) {
           {resultado}
         </p>
       </section>
+      {recuperacoes.length > 0 && (
+        <section className="bloco">
+          <h3>Recuperações do descanso</h3>
+          {recuperacoes.map((r) => (
+            <BlocoDeRecuperacao key={r.id} r={r} p={p} atualizar={atualizar} />
+          ))}
+        </section>
+      )}
       <section className="bloco">
         <h3>Descanso longo</h3>
         <p className="suave">
-          8 horas. Recupera todos os PV, metade dos dados de vida (arredondada para baixo) e os espaços de magia; os PV temporários acabam (LdJ p.
-          188). Exige ao menos 1 PV.
+          {edicaoDaFicha(p) === '2024'
+            ? '8 horas. Recupera todos os PV e todos os dados de vida gastos, além dos espaços de magia; os PV temporários acabam e a exaustão cai 1 nível. Exige ao menos 1 PV.'
+            : '8 horas. Recupera todos os PV, metade dos dados de vida (arredondada para baixo) e os espaços de magia; os PV temporários acabam (LdJ p. 188). Exige ao menos 1 PV.'}
         </p>
         <button
           type="button"
