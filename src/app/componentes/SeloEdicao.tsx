@@ -14,7 +14,7 @@ export const misturaEdicoes = (ativos: LivroId[]): boolean => {
 const COMPLEMENTOS: LivroId[] = ['xge', 'tce']
 
 /**
- * Selo discreto ao lado do nome. Itens do Livro do Jogador levam o ano ("E5" ou "E5.5"), só quando livros
+ * Selo discreto ao lado do nome. Itens do Livro do Jogador levam a edição ("E5" ou "E5.5"), só quando livros
  * das duas edições estão ligados, que é quando dois itens podem ter o mesmo nome. Itens de complementos
  * (Xanathar, Tasha) levam a sigla do livro, sempre.
  */
