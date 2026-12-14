@@ -17,14 +17,12 @@ test('etiqueta uma anotação e filtra a lista por ela, também na busca', async
 
   // Filtrar a lista.
   const lista = page.getByRole('list', { name: 'Pastas e anotações' })
-  await page.getByRole('group', { name: 'Mostrar só' }).last().getByRole('button', { name: 'Local' }).click()
+  await page.getByRole('group', { name: 'Mostrar só' }).getByRole('button', { name: 'Local' }).click()
   await expect(lista.getByRole('button', { name: /Porto/ })).toBeVisible()
   await expect(lista.getByRole('button', { name: /Taverneiro/ })).toHaveCount(0)
 
-  // Na busca, o filtro vale também.
+  // A busca mostra a etiqueta de cada achado.
   await page.getByLabel('Palavra ou trecho').fill('taverna')
-  await expect(page.getByRole('link', { name: /Taverneiro/ })).toBeVisible()
-  await page.getByRole('group', { name: 'Mostrar só' }).first().getByRole('button', { name: 'Local' }).click()
-  await expect(page.getByRole('link', { name: /Porto/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Taverneiro/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Taverneiro/ })).toContainText('NPC')
+  await expect(page.getByRole('link', { name: /Porto/ })).toContainText('Local')
 })

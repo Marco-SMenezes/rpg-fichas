@@ -14,6 +14,7 @@ import {
 } from '../../../nuvem/anotacoes'
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
+import { previa } from '../../../anotacoes/busca'
 import type { Alvos } from '../../../anotacoes/formatacao'
 import { dataBr, modeloDeSessao, proximaSessao } from '../../../anotacoes/diario'
 import { EditorDeAnotacao } from './EditorDeAnotacao'
@@ -25,6 +26,15 @@ import { useIndiceDeTermos } from '../../componentes/ResumoDeTermo'
 import { usePersonagens } from '../../estado'
 import { caminho } from '../../rotas'
 import { useCarga } from './usarCarga'
+
+/** "14 dez" para o ano corrente, "14 dez 2025" para os outros. */
+function dataCurta(iso: string | undefined): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const mesmoAno = d.getFullYear() === new Date().getFullYear()
+  return d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(mesmoAno ? {} : { year: 'numeric' }) }).replace(/\./g, '')
+}
 
 type Pedido = { tipo: 'pasta'; pasta: PastaDeAnotacoes } | { tipo: 'nota'; nota: Anotacao } | null
 
@@ -280,7 +290,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
     nome: string,
     marca: string,
     aoAbrir: () => void,
-    opcoes: { extra?: ReactNode; notaId?: string; pastaId?: string } = {},
+    opcoes: { extra?: ReactNode; notaId?: string; pastaId?: string; previa?: string; data?: string } = {},
   ) => {
     const levavel = !!opcoes.notaId && minha(notas.find((n) => n.id === opcoes.notaId)?.autor ?? '')
     const recebe = !!opcoes.pastaId && minha(pastas.find((p) => p.id === opcoes.pastaId)?.autor ?? '')
@@ -288,8 +298,9 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
       <li key={opcoes.notaId ?? opcoes.pastaId}>
         <button
           type="button"
-          className={`arquivo${opcoes.pastaId && sobre === opcoes.pastaId ? ' arquivo--alvo' : ''}${opcoes.notaId && arrastando === opcoes.notaId ? ' arquivo--levando' : ''}`}
+          className={`arquivo${opcoes.notaId ? ' arquivo--nota' : ''}${opcoes.notaId && opcoes.notaId === notaId ? ' arquivo--aberta' : ''}${opcoes.pastaId && sobre === opcoes.pastaId ? ' arquivo--alvo' : ''}${opcoes.notaId && arrastando === opcoes.notaId ? ' arquivo--levando' : ''}`}
           data-alvo={recebe ? opcoes.pastaId : undefined}
+          aria-current={opcoes.notaId && opcoes.notaId === notaId ? 'true' : undefined}
           onClick={() => {
             if (ignorarClique.current) {
               ignorarClique.current = false
@@ -320,7 +331,8 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
             <Icone nome={icone} tamanho={28} />
           </span>
           <span className="arquivo__nome">{nome}</span>
-          <span className="arquivo__marca">{marca}</span>
+          {opcoes.previa && <span className="arquivo__previa">{opcoes.previa}</span>}
+          <span className="arquivo__marca">{[marca, opcoes.data].filter(Boolean).join(' · ')}</span>
           {opcoes.extra}
         </button>
       </li>
@@ -415,8 +427,8 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
   )
 
   return (
-    <div className="anotacoes">
-      {pessoal && !nota && <div className="anotacoes__comandos">{comandos}</div>}
+    <div className={`anotacoes${nota ? ' anotacoes--com-nota' : ''}`}>
+      {pessoal && <div className="anotacoes__comandos">{comandos}</div>}
       <section className="bloco" aria-labelledby="t-anotacoes">
         <h2 id="t-anotacoes" className={pessoal ? undefined : 'anotacoes__titulo-oculto'}>
           {pessoal ? 'Anotações avulsas' : 'Anotações'}
@@ -456,38 +468,8 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
           </p>
         )}
 
-        {nota ? (
-          <EditorDeAnotacao
-            key={nota.id}
-            nota={nota}
-            alvos={alvos}
-            editavel={minha(nota.autor)}
-            pastas={pastas.filter((p) => minha(p.autor))}
-            compartilhada={compartilhadaNota(nota)}
-            pessoal={pessoal}
-            campanhas={campanhas}
-            aoLigar={(campanhaDestino) => {
-              setNotas((l) => l.filter((n) => n.id !== nota.id))
-              setNotaId(null)
-              setPastaId(null)
-              setAviso(
-                `Anotação "${nota.titulo || 'Sem título'}" ligada à campanha ${campanhas.find((x) => x.id === campanhaDestino)?.nome ?? ''}. Ela fica na aba Anotações da campanha, só sua até você compartilhar.`,
-              )
-              ajustarAnotacao(nota.id, { campanha_id: campanhaDestino, pasta_id: null }).catch(falhou)
-            }}
-            podeApagar={minha(nota.autor) || (!!c?.souMestre && compartilhadaNota(nota))}
-            aoSalvar={(titulo, texto) =>
-              salvarAnotacao(nota.id, titulo, texto).then(() => setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, titulo, texto } : n))))
-            }
-            aoMudar={(mudanca) => {
-              setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, ...mudanca } : n)))
-              ajustarAnotacao(nota.id, mudanca).catch(falhou)
-              if ('pasta_id' in mudanca) setPastaId(mudanca.pasta_id ?? null)
-            }}
-            aoApagar={() => setApagando({ tipo: 'nota', nota })}
-          />
-        ) : (
-          <>
+        <div className="anotacoes__painel">
+          <div className="anotacoes__lista">
             {!pessoal && comandos}
 
             {notas.some((n) => n.etiqueta) && <FiltroDeEtiqueta valor={filtro} aoMudar={setFiltro} />}
@@ -507,6 +489,8 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
                 {filtrarPorEtiqueta(filtro && !pasta ? notas : notasDaPasta(pasta?.id ?? null), filtro).map((n) =>
                   item('arquivo', n.titulo || 'Sem título', pasta ? '' : marcaDe(n.autor, !!n.compartilhada), () => setNotaId(n.id), {
                     notaId: n.id,
+                    previa: previa(n.texto, n.titulo),
+                    data: dataCurta(n.atualizado_em),
                     extra: n.etiqueta ? <EtiquetaDeAnotacao id={n.etiqueta} /> : undefined,
                   }),
                 )}
@@ -520,8 +504,43 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
               (pasta ? notasDaPasta(pasta.id).length === 0 : pastas.length === 0 && notasDaPasta(null).length === 0) && (
                 <p className="suave">{pasta ? 'Esta pasta está vazia.' : 'Nada aqui ainda. Crie uma pasta ou uma anotação.'}</p>
               )}
-          </>
-        )}
+          </div>
+          <div className="anotacoes__detalhe">
+            {nota ? (
+              <EditorDeAnotacao
+                key={nota.id}
+                nota={nota}
+                alvos={alvos}
+                editavel={minha(nota.autor)}
+                pastas={pastas.filter((p) => minha(p.autor))}
+                compartilhada={compartilhadaNota(nota)}
+                pessoal={pessoal}
+                campanhas={campanhas}
+                aoLigar={(campanhaDestino) => {
+                  setNotas((l) => l.filter((n) => n.id !== nota.id))
+                  setNotaId(null)
+                  setPastaId(null)
+                  setAviso(
+                    `Anotação "${nota.titulo || 'Sem título'}" ligada à campanha ${campanhas.find((x) => x.id === campanhaDestino)?.nome ?? ''}. Ela fica na aba Anotações da campanha, só sua até você compartilhar.`,
+                  )
+                  ajustarAnotacao(nota.id, { campanha_id: campanhaDestino, pasta_id: null }).catch(falhou)
+                }}
+                podeApagar={minha(nota.autor) || (!!c?.souMestre && compartilhadaNota(nota))}
+                aoSalvar={(titulo, texto) =>
+                  salvarAnotacao(nota.id, titulo, texto).then(() => setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, titulo, texto } : n))))
+                }
+                aoMudar={(mudanca) => {
+                  setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, ...mudanca } : n)))
+                  ajustarAnotacao(nota.id, mudanca).catch(falhou)
+                  if ('pasta_id' in mudanca) setPastaId(mudanca.pasta_id ?? null)
+                }}
+                aoApagar={() => setApagando({ tipo: 'nota', nota })}
+              />
+            ) : (
+              <p className="anotacoes__vazio suave">Escolha uma anotação na lista ou crie uma nova.</p>
+            )}
+          </div>
+        </div>
       </section>
 
       <Dialogo

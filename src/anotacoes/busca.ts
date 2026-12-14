@@ -20,6 +20,17 @@ function limpar(t: string): string {
   return t.replace(/\*\*?|^#{1,3}\s+|^\s*(?:[-*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/gm, '').replace(/\s+/g, ' ')
 }
 
+/** Primeira linha com texto da anotação, sem as marcas, para mostrar na lista. */
+export function previa(texto: string, titulo = '', maximo = 90): string {
+  const igualAoTitulo = (l: string) => !!titulo.trim() && normalizar(l.trim()) === normalizar(titulo.trim())
+  const linha = texto
+    .split('\n')
+    .map(limpar)
+    .find((l) => l.trim() && !igualAoTitulo(l) && !/^!\[[^\]]*\]\(img:/.test(l.trim()))
+  const t = (linha ?? '').trim()
+  return t.length > maximo ? `${t.slice(0, maximo).trimEnd()}…` : t
+}
+
 /** Quem tem todas as palavras do termo (no título ou no texto), com título primeiro. */
 export function buscar<T extends Buscavel>(notas: T[], termo: string, folga = 40): Achado<T>[] {
   const palavras = normalizar(termo).split(/\s+/).filter(Boolean)
