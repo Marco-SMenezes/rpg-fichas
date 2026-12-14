@@ -34,6 +34,6 @@ export const CAMPANHA_DND5E: RegrasDeCampanha = {
   ],
   liberacoes: [
     { chave: LIBERAR_MAGIAS, rotulo: 'Liberar editar magias', valePara: () => true },
-    { chave: LIBERAR_COPIA, rotulo: 'Liberar cópia', valePara: (f) => f.classe === 'mago' },
+    { chave: LIBERAR_COPIA, rotulo: 'Liberar cópia', valePara: (f) => f.classe === 'mago' || f.classe === 'mago-24' },
   ],
 }

@@ -3,7 +3,7 @@ import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
 import type { Atributo, Magia, Personagem } from '../tipos'
 import { calcularFicha, mecanicasRaciais, regrasAtivas, regrasComOpcionais, type FichaCalculada } from './ficha'
 import { talentosDe } from './talentos'
-import { circulosDeArcana, ehDaArcana, motivoParaDesmarcar, motivoParaMarcar, motivoParaPreparar, type ContextoDeMagias } from './travas'
+import { circulosDeArcana, ehDaArcana, motivoParaDesmarcar, motivoParaMarcar, motivoParaPreparar, temGrimorio, type ContextoDeMagias } from './travas'
 
 /** Lista de magias usada pelo personagem: a da classe ou, para Cavaleiro Arcano e Trapaceiro Arcano, a de mago. */
 export function listaDeMagias(p: Personagem): string | null {
@@ -174,7 +174,7 @@ export function contagemDeMagias(p: Personagem) {
     conhecidas: deNivel.length,
     preparadas: deNivel.filter((m) => m.preparada).length,
     /** No grimório por direito de nível: as copiadas ficam fora da conta. */
-    grimorio: p.classeId === 'mago' ? deNivel.filter((m) => !copiadas.has(m.id)).length : 0,
+    grimorio: temGrimorio(p) ? deNivel.filter((m) => !copiadas.has(m.id)).length : 0,
     arcana: minhas.filter((m) => ehDaArcana(p, m)).length,
     segredos: minhas.filter((m) => !daListaDoPersonagem(p, m)).length,
   }

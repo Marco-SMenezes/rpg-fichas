@@ -23,9 +23,12 @@ import {
 export type ContextoDeMagias =
   { tipo: 'criacao' } | { tipo: 'ficha'; base: Personagem['magias'] } | { tipo: 'nivel'; base: Personagem['magias']; trocaDeTruque?: boolean }
 
+/** O mago (2014 e 2024) guarda as magias num grimório. */
+export const temGrimorio = (p: Personagem) => p.classeId === 'mago' || p.classeId === 'mago-24'
+
 /** Magias no grimório do mago por direito de nível: 6 no 1º e mais 2 por nível (LdJ p. 114). */
 export function limiteDoGrimorio(p: Personagem): number | null {
-  return p.classeId === 'mago' ? 6 + 2 * (p.nivel - 1) : null
+  return temGrimorio(p) ? 6 + 2 * (p.nivel - 1) : null
 }
 
 /* ---------- Arcana Mística ---------- */
@@ -104,14 +107,14 @@ function noNivel(p: Personagem, nivel: number): { quantas: number; circulo: numb
   let achado = caminhos.get(chave)
   if (!achado) {
     const c = calcularFicha({ ...p, nivel }).conjuracao
-    achado = { quantas: p.classeId === 'mago' ? 6 + 2 * (nivel - 1) : (c?.conhecidas ?? 0), circulo: c?.espacos.length ?? 0 }
+    achado = { quantas: temGrimorio(p) ? 6 + 2 * (nivel - 1) : (c?.conhecidas ?? 0), circulo: c?.espacos.length ?? 0 }
     caminhos.set(chave, achado)
   }
   return achado
 }
 
 /** Quem conhece magias (ou tem grimório) ganha vagas aos poucos; quem prepara da lista inteira, não. */
-const ganhaAosPoucos = (p: Personagem) => p.classeId === 'mago' || limitesDeMagia(p).conhecidas !== null
+const ganhaAosPoucos = (p: Personagem) => temGrimorio(p) || limitesDeMagia(p).conhecidas !== null
 
 /**
  * Quantas magias de cada círculo (ou mais) cabem, contando só as vagas abertas desde que o círculo apareceu
@@ -128,7 +131,7 @@ export function excessoDeCirculo(p: Personagem): { circulo: number; tem: number;
   for (let circulo = 2; circulo <= maior; circulo++) {
     const desde = niveis.find((n) => noNivel(p, n).circulo >= circulo)!
     const novas = noNivel(p, p.nivel).quantas - noNivel(p, desde - 1).quantas
-    const trocas = p.classeId === 'mago' ? 0 : Math.max(0, p.nivel - Math.max(desde, primeiroComVagas + 1) + 1)
+    const trocas = temGrimorio(p) ? 0 : Math.max(0, p.nivel - Math.max(desde, primeiroComVagas + 1) + 1)
     const maximo = Math.min(noNivel(p, p.nivel).quantas, novas + trocas)
     const tem = minhas.filter((m) => m.nivel >= circulo).length
     if (tem > maximo) excesso.push({ circulo, tem, maximo })
@@ -210,7 +213,7 @@ type Categoria = 'truque' | 'arcana' | 'grimorio' | 'conhecida' | 'lista'
 function categoriaDe(p: Personagem, m: Magia): Categoria {
   if (m.nivel === 0) return 'truque'
   if (ehDaArcana(p, m)) return 'arcana'
-  if (p.classeId === 'mago') return 'grimorio'
+  if (temGrimorio(p)) return 'grimorio'
   return limitesDeMagia(p).conhecidas !== null ? 'conhecida' : 'lista'
 }
 
@@ -364,7 +367,7 @@ export function custoDaCopia(p: Personagem, id: string): { po: number; horas: nu
 /** Por que a magia não pode ser copiada agora, ou null se pode. */
 export function motivoParaCopiar(p: Personagem, id: string): string | null {
   const m = MAGIA_POR_ID[id]
-  if (p.classeId !== 'mago') return 'Só o mago copia magias para o grimório.'
+  if (!temGrimorio(p)) return 'Só o mago copia magias para o grimório.'
   if (!temLiberacao(p, LIBERAR_COPIA)) return 'Peça ao mestre para liberar a cópia.'
   if (!m || m.nivel === 0 || !daListaDoPersonagem(p, m)) return 'Só dá para copiar magia de mago de 1º círculo ou mais.'
   if (p.magias.some((x) => x.id === id)) return 'Essa magia já está no grimório.'
