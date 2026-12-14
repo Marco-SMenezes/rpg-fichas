@@ -122,7 +122,7 @@ export function EditorDeAnotacao({
         </div>
       )}
       <label className="campo">
-        <span className="rotulo">Título</span>
+        <span className="rotulo anotacoes__titulo-oculto">Título</span>
         <input
           value={titulo}
           maxLength={80}
@@ -131,50 +131,8 @@ export function EditorDeAnotacao({
           onBlur={() => gravar(titulo, textoAtual.current)}
         />
       </label>
-      <div className="campo">
-        <span className="rotulo" id={`texto-${nota.id}`}>
-          Texto
-        </span>
-        <EditorDeTexto
-          valorInicial={nota.texto}
-          editavel={editavel}
-          alvos={alvos}
-          imagens={mapaDeImagens}
-          aoSalvar={(texto) => {
-            textoAtual.current = texto
-            gravar(tituloAtual.current, texto)
-          }}
-          aoAbrirTermo={setTermoAberto}
-          aoAbrirImagem={(url, legenda) => setImagemAberta({ url, legenda })}
-          aoEscolherImagem={escolherImagem}
-        />
-        <span className="campo__ajuda" aria-live="polite">
-          {estado || (editavel ? 'Salva sozinha enquanto você escreve.' : '')}
-        </span>
-        {editavel && (imagens?.length ?? 0) > 0 && (
-          <div className="imagens-da-nota">
-            {(imagens ?? []).map((img) => (
-              <span key={img.id} className="imagens-da-nota__item">
-                <img src={img.imagem} alt={img.legenda} />
-                <button
-                  type="button"
-                  className="botao botao--fantasma botao--icone"
-                  onClick={() => removerImagem(img)}
-                  aria-label={`Apagar imagem ${img.legenda}`}
-                >
-                  <Icone nome="lixo" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-      <Dialogo aberto={!!imagemAberta} titulo={imagemAberta?.legenda || 'Imagem'} aoFechar={() => setImagemAberta(null)} larga>
-        {imagemAberta && <img className="imagem-ampliada" src={imagemAberta.url} alt={imagemAberta.legenda} />}
-      </Dialogo>
-      <ResumoDeTermo termo={termoAberto} aoFechar={() => setTermoAberto(null)} />
       {editavel && (
-        <div className="anotacoes__barra">
+        <div className="anotacoes__barra anotacoes__barra--propriedades">
           <label className="campo anotacoes__mover">
             <span className="rotulo">Pasta</span>
             <select value={nota.pasta_id ?? ''} onChange={(e) => aoMudar({ pasta_id: e.target.value || null })}>
@@ -224,6 +182,48 @@ export function EditorDeAnotacao({
           )}
         </div>
       )}
+      <div className="campo">
+        <span className="rotulo anotacoes__titulo-oculto" id={`texto-${nota.id}`}>
+          Texto
+        </span>
+        <EditorDeTexto
+          valorInicial={nota.texto}
+          editavel={editavel}
+          alvos={alvos}
+          imagens={mapaDeImagens}
+          aoSalvar={(texto) => {
+            textoAtual.current = texto
+            gravar(tituloAtual.current, texto)
+          }}
+          aoAbrirTermo={setTermoAberto}
+          aoAbrirImagem={(url, legenda) => setImagemAberta({ url, legenda })}
+          aoEscolherImagem={escolherImagem}
+        />
+        <span className="campo__ajuda" aria-live="polite">
+          {estado || (editavel ? 'Salva sozinha enquanto você escreve.' : '')}
+        </span>
+        {editavel && (imagens?.length ?? 0) > 0 && (
+          <div className="imagens-da-nota">
+            {(imagens ?? []).map((img) => (
+              <span key={img.id} className="imagens-da-nota__item">
+                <img src={img.imagem} alt={img.legenda} />
+                <button
+                  type="button"
+                  className="botao botao--fantasma botao--icone"
+                  onClick={() => removerImagem(img)}
+                  aria-label={`Apagar imagem ${img.legenda}`}
+                >
+                  <Icone nome="lixo" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      <Dialogo aberto={!!imagemAberta} titulo={imagemAberta?.legenda || 'Imagem'} aoFechar={() => setImagemAberta(null)} larga>
+        {imagemAberta && <img className="imagem-ampliada" src={imagemAberta.url} alt={imagemAberta.legenda} />}
+      </Dialogo>
+      <ResumoDeTermo termo={termoAberto} aoFechar={() => setTermoAberto(null)} />
     </div>
   )
 }
