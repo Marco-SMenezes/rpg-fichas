@@ -50,13 +50,10 @@ export function Anotacoes({
   c,
   campanhas = [],
   abrirNota = null,
-  aoAbrirNota,
 }: {
   c?: MinhaCampanha
   campanhas?: MinhaCampanha[]
   abrirNota?: string | null
-  /** Avisa quando uma anotação abre ou fecha, para a página esconder o resto enquanto uma está aberta. */
-  aoAbrirNota?: (aberta: boolean) => void
 }) {
   // Sem campanha é a página principal de anotações: as pessoais (sem compartilhar, dá para ligar a uma campanha)
   // e, em grupos, as de cada campanha, que abrem no mesmo painel.
@@ -132,10 +129,6 @@ export function Anotacoes({
 
   const pasta = pastas.find((p) => p.id === pastaId) ?? null
   const nota = notas.find((n) => n.id === notaId) ?? null
-  const haNota = !!nota
-  useEffect(() => {
-    aoAbrirNota?.(haNota)
-  }, [haNota, aoAbrirNota])
   const minha = (autor: string) => autor === eu
   const dosAutores = useMemo(() => {
     const m = new Map<string, string>()

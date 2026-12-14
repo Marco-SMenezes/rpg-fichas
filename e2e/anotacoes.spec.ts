@@ -33,7 +33,8 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     expect(nuvem.tabela('anotacoes')[1]).toMatchObject({ titulo: 'A vila', pasta_id: nuvem.tabela('pastas_anotacoes')[0]!.id })
 
     // O botão Voltar leva da anotação para a lista, com a pasta aberta e os comandos dela.
-    await page.getByRole('button', { name: 'Voltar' }).click()
+    // No computador a lista já fica ao lado; só no celular há o botão Voltar.
+    if ((page.viewportSize()?.width ?? 0) < 960) await page.getByRole('button', { name: 'Voltar' }).click()
     await expect(page.getByText('Pasta de')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /A vila/ })).toBeVisible()
     await page.getByLabel('Compartilhar com a mesa').check()
@@ -113,7 +114,8 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await page.mouse.down()
     await page.mouse.up()
     await expect(page.getByRole('textbox', { name: 'Texto da anotação' })).toBeVisible()
-    await page.getByRole('button', { name: 'Voltar' }).click()
+    // No computador a lista já fica ao lado; só no celular há o botão Voltar.
+    if ((page.viewportSize()?.width ?? 0) < 960) await page.getByRole('button', { name: 'Voltar' }).click()
     // Segurar um instante e arrastar até a pasta.
     await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2)
     await page.mouse.down()

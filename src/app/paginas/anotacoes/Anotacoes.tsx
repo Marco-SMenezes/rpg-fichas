@@ -106,12 +106,10 @@ function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
 function Conteudo({ nota }: { nota: string | null }) {
   const campanhas = useCarga(listarCampanhas, [])
   const lista = campanhas.dados ?? []
-  // Com uma anotação aberta, a tela é só dela: a busca só aparece no início.
-  const [aberta, setAberta] = useState(!!nota)
   return (
     <div className="anotacoes-pagina__corpo">
-      {!aberta && <BuscaDeAnotacoes campanhas={lista} />}
-      <AnotacoesPessoais campanhas={lista} abrirNota={nota} aoAbrirNota={setAberta} />
+      <BuscaDeAnotacoes campanhas={lista} />
+      <AnotacoesPessoais campanhas={lista} abrirNota={nota} />
     </div>
   )
 }
