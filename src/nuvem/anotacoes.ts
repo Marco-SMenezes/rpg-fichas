@@ -26,6 +26,8 @@ export interface Anotacao {
   texto: string
   /** Etiqueta colorida (NPC, Local, Missão, Item) ou nenhuma. */
   etiqueta: EtiquetaId | null
+  /** Posição escolhida na lista (menor vem antes); empate segue a criação. */
+  ordem: number
   /** Só vale para anotação solta; dentro de pasta quem manda é a pasta. */
   compartilhada: boolean
   atualizado_em: string
@@ -43,10 +45,10 @@ export async function listarPastas(campanhaId: string | null): Promise<PastaDeAn
 
 export async function listarAnotacoes(campanhaId: string | null): Promise<Anotacao[]> {
   const linhas = await chamar((c) => {
-    const q = c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, compartilhada, atualizado_em')
-    return (campanhaId === null ? q.is('campanha_id', null) : q.eq('campanha_id', campanhaId)).order('criado_em')
+    const q = c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, compartilhada, atualizado_em')
+    return (campanhaId === null ? q.is('campanha_id', null) : q.eq('campanha_id', campanhaId)).order('ordem').order('criado_em')
   })
-  return (linhas ?? []) as Anotacao[]
+  return ((linhas ?? []) as Anotacao[]).map((n) => ({ ...n, ordem: n.ordem ?? 0 }))
 }
 
 /** Todas as anotações que a pessoa pode ler (pessoais e de todas as campanhas), para a busca. */
@@ -54,7 +56,7 @@ export async function listarTodasAnotacoes(): Promise<Anotacao[]> {
   const linhas = await chamar((c) =>
     c
       .from('anotacoes')
-      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, compartilhada, atualizado_em')
+      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, compartilhada, atualizado_em')
       .order('atualizado_em', { ascending: false }),
   )
   return (linhas ?? []) as Anotacao[]
@@ -85,10 +87,10 @@ export async function criarAnotacao(campanhaId: string | null, pastaId: string |
     c
       .from('anotacoes')
       .insert({ campanha_id: campanhaId, pasta_id: pastaId, titulo, ...(autor ? { autor } : {}) })
-      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, compartilhada, atualizado_em')
+      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, compartilhada, atualizado_em')
       .single(),
   )) as Anotacao
-  return { ...linha, texto: linha.texto ?? '', etiqueta: linha.etiqueta ?? null }
+  return { ...linha, texto: linha.texto ?? '', etiqueta: linha.etiqueta ?? null, ordem: linha.ordem ?? 0 }
 }
 
 export async function salvarAnotacao(id: string, titulo: string, texto: string) {
@@ -98,6 +100,11 @@ export async function salvarAnotacao(id: string, titulo: string, texto: string) 
 /** Muda de pasta (null = soltar) ou liga e desliga o compartilhamento de uma anotação solta. */
 export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'campanha_id' | 'etiqueta'>>) {
   await chamar((c) => c.from('anotacoes').update(mudanca).eq('id', id))
+}
+
+/** Guarda a nova ordem de cada anotação (só as do próprio autor aceitam a mudança). */
+export async function definirOrdem(pares: { id: string; ordem: number }[]) {
+  await Promise.all(pares.map((p) => chamar((c) => c.from('anotacoes').update({ ordem: p.ordem }).eq('id', p.id))))
 }
 
 export async function apagarAnotacao(id: string) {

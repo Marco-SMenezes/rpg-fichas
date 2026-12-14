@@ -296,3 +296,9 @@
   justify-self: start;
   margin-bottom: var(--e-8);
 }
+
+/* Subir e descer a anotação na lista. */
+.anotacoes__ordem {
+  display: inline-flex;
+  gap: var(--e-8);
+}
