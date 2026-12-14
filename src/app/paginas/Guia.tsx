@@ -144,7 +144,15 @@ function ListaHabilidades({ itens, nivel = false }: { itens: (Habilidade & { niv
 
 /** Aba Guia: consulta das regras do Tomo sem abrir uma ficha. */
 export function Guia() {
-  const [secao, setSecao] = useState<Secao>('magias')
+  // A seção fica na URL (#/guia/monstros): atualizar a página volta para ela.
+  const [secao, setSecaoEstado] = useState<Secao>(() => {
+    const id = window.location.hash.split('/')[2]
+    return SECOES.find(([s]) => s === id)?.[0] ?? 'magias'
+  })
+  const setSecao = (id: Secao) => {
+    setSecaoEstado(id)
+    window.history.replaceState(null, '', `#/guia/${id}`)
+  }
   const [busca, setBusca] = useState('')
   const [soFav, setSoFav] = useState(false)
   const [lista, setLista] = useState('')

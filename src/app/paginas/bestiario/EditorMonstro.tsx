@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useAbaLembrada } from '../../useAbaLembrada'
 import { meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
 import { TIPOS_DE_MONSTRO, xpDoNd } from '../../../regras/dnd5e/dados/monstros/busca'
@@ -60,7 +61,7 @@ export function EditorMonstro({ id }: { id: string }) {
 
 function Editor({ m }: { m: Monstro }) {
   const [excluindo, setExcluindo] = useState(false)
-  const [aba, setAba] = useState<AbaDoEditor>('geral')
+  const [aba, setAba] = useAbaLembrada('monstro:' + m.id, 'geral') as [AbaDoEditor, (a: AbaDoEditor) => void]
   const mudar = (parte: Partial<Monstro>) => meusMonstros.salvar({ ...m, ...parte })
   const texto = (k: keyof Monstro, rotulo: string, dica = '') => (
     <label className="campo">
