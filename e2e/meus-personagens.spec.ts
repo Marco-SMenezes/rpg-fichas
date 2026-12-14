@@ -82,8 +82,8 @@ test('criar rápido: tudo aleatório cria um personagem com personalidade', asyn
   for (const campo of ['Raça', 'Tendência']) await expect(page.getByRole('combobox', { name: campo, exact: true })).not.toHaveValue(/qualquer/)
   await aba(page, 'Detalhes')
   await expect(page.getByLabel('Idiomas')).not.toHaveValue(/qualquer|quaisquer/)
-  await aba(page, 'Traços e ações')
-  await expect(page.getByLabel('Traços: nome 1')).toHaveValue('Personalidade')
+  await aba(page, 'Geral')
+  await expect(page.getByRole('textbox', { name: 'Personalidade', exact: true })).not.toHaveValue('')
 })
 
 test('no editor, sortear nome troca o nome', async ({ page }) => {
@@ -128,10 +128,9 @@ test('editor: rolar vida, perícias legíveis, sortear personalidade junto dos t
   expect(pv).toBeLessThanOrEqual(72)
 
   // O botão de sortear personalidade fica na seção dos traços.
-  await aba(page, 'Traços e ações')
-  const traços = page.locator('section.bloco', { has: page.getByRole('heading', { name: 'Traços' }) })
-  await traços.getByRole('button', { name: 'Sortear personalidade' }).click()
-  await expect(traços.getByLabel('Traços: nome 1')).toHaveValue('Personalidade')
+  await aba(page, 'Geral')
+  await page.getByRole('button', { name: 'Sortear personalidade' }).click()
+  await expect(page.getByRole('textbox', { name: 'Personalidade', exact: true })).not.toHaveValue('')
 })
 
 test('NPC tem raça e classe em listas prontas; inimigo tem subtipo e não tem classe; tendência é lista', async ({ page }) => {
@@ -162,16 +161,27 @@ test('editor: sortear cada traço sozinho, rolar atributos, sortear resistência
   await page.goto('#/meus-personagens')
   await page.locator('li.bestiario__item', { hasText: 'Fulano' }).getByRole('link', { name: 'Editar' }).click()
 
-  // Cada traço sorteia sozinho: sortear a aparência não mexe na personalidade.
-  await aba(page, 'Traços e ações')
+  // Cada um sorteia sozinho: sortear a aparência não mexe na personalidade nem no objetivo.
+  const campo = (nome: string) => page.getByRole('textbox', { name: nome, exact: true })
+  await aba(page, 'Geral')
   await page.getByRole('button', { name: 'Sortear personalidade' }).click()
   await page.getByRole('button', { name: 'Sortear objetivo' }).click()
-  const personalidade = await page.getByLabel('Traços: texto de Personalidade').inputValue()
-  const objetivo = await page.getByLabel('Traços: texto de Objetivo').inputValue()
+  const personalidade = await campo('Personalidade').inputValue()
+  const objetivo = await campo('Objetivo').inputValue()
   await page.getByRole('button', { name: 'Sortear aparência' }).click()
-  await expect(page.getByLabel('Traços: texto de Aparência')).not.toHaveValue('')
-  await expect(page.getByLabel('Traços: texto de Personalidade')).toHaveValue(personalidade)
-  await expect(page.getByLabel('Traços: texto de Objetivo')).toHaveValue(objetivo)
+  await expect(campo('Aparência')).not.toHaveValue('')
+  await expect(campo('Personalidade')).toHaveValue(personalidade)
+  await expect(campo('Objetivo')).toHaveValue(objetivo)
+  // Dá para escrever à mão, e apagar tira o traço.
+  await campo('Objetivo').fill('Vingar o irmão')
+  await aba(page, 'Resumo')
+  await expect(page.locator('.editor-monstro__aba--resumo')).toContainText('Vingar o irmão')
+
+  // Traços e ações não repete a história e os itens vêm recolhidos; tocar no nome abre.
+  await aba(page, 'Traços e ações')
+  await expect(page.locator('.editor-monstro__aba:not([hidden])').getByText('Personalidade', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Adicionar' }).first().click()
+  await expect(page.getByLabel(/^Traços: nome/)).toBeVisible()
 
   // Atributos: rolar todos ou um só.
   await aba(page, 'Combate')

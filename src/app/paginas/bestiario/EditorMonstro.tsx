@@ -12,6 +12,7 @@ import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { CLASSES, OUTROS_SUBTIPOS, RACAS, TENDENCIAS } from '../../../bestiario/opcoes'
 import {
+  comTextoDoTraco,
   comTracoSorteado,
   ORIGENS_DE_NOME,
   rolarAtributo,
@@ -183,6 +184,34 @@ function Editor({ m }: { m: Monstro }) {
                 <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} aoMudar={(v) => mudar({ tendencia: v })} />
               </div>
             </section>
+            {m.origem === 'meu' && (
+              <section className="bloco">
+                <h2>História</h2>
+                {TIPOS_DE_TRACO.map((t) => (
+                  <div key={t} className="campo">
+                    <span className="rotulo editor-monstro__rotulo-atributo">
+                      {t}
+                      <button
+                        type="button"
+                        className="botao botao--fantasma botao--icone"
+                        aria-label={`Sortear ${t.toLowerCase()}`}
+                        title={`Sortear ${t.toLowerCase()}`}
+                        onClick={() => mudar({ tracos: comTracoSorteado(m.tracos, t, Math.random) })}
+                      >
+                        <Icone nome="d20" tamanho={16} />
+                      </button>
+                    </span>
+                    <textarea
+                      className="editor-monstro__area editor-monstro__area--curta"
+                      rows={3}
+                      aria-label={t}
+                      value={m.tracos.find((x) => x.nome === t)?.texto ?? ''}
+                      onChange={(e) => mudar({ tracos: comTextoDoTraco(m.tracos, t, e.target.value) })}
+                    />
+                  </div>
+                ))}
+              </section>
+            )}
           </div>
 
           <div className="editor-monstro__aba" hidden={aba !== 'combate'}>
@@ -304,18 +333,14 @@ function Editor({ m }: { m: Monstro }) {
 
           <div className="editor-monstro__aba" hidden={aba !== 'textos'}>
             {LISTAS.map(([k, titulo]) => (
-              <ListaDeTextos key={k} titulo={titulo} itens={m[k]} aoMudar={(itens) => mudar({ [k]: itens } as Partial<Monstro>)}>
-                {k === 'tracos' && m.origem === 'meu' && (
-                  <div className="acoes">
-                    {TIPOS_DE_TRACO.map((t) => (
-                      <button key={t} type="button" className="botao" onClick={() => mudar({ tracos: comTracoSorteado(m.tracos, t, Math.random) })}>
-                        <Icone nome="d20" />
-                        Sortear {t.toLowerCase()}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {k === 'lendarias' && (
+              <ListaDeTextos
+                key={k}
+                titulo={titulo}
+                ocultos={k === 'tracos' ? [...TIPOS_DE_TRACO] : []}
+                itens={m[k]}
+                aoMudar={(itens) => mudar({ [k]: itens } as Partial<Monstro>)}
+              >
+                {k === 'lendarias' && m.lendarias.length > 0 && (
                   <label className="campo">
                     <span className="rotulo">Texto antes das ações lendárias</span>
                     <textarea
@@ -483,20 +508,35 @@ function ListaDeTextos({
   titulo,
   itens,
   aoMudar,
+  ocultos = [],
   children,
 }: {
   titulo: string
   itens: TextoDeMonstro[]
   aoMudar: (l: TextoDeMonstro[]) => void
+  /** Itens que aparecem em outro lugar do editor (por nome) e não entram nesta lista. */
+  ocultos?: string[]
   children?: ReactNode
 }) {
+  const [abertos, setAbertos] = useState<Set<number>>(new Set())
   const trocar = (i: number, p: Partial<TextoDeMonstro>) => aoMudar(itens.map((x, j) => (j === i ? { ...x, ...p } : x)))
+  const marcar = (i: number, aberto: boolean) =>
+    setAbertos((a) => {
+      const n = new Set(a)
+      if (aberto) n.add(i)
+      else n.delete(i)
+      return n
+    })
+  const visiveis = itens.map((t, i) => ({ t, i })).filter(({ t }) => !ocultos.includes(t.nome))
   return (
     <section className="bloco">
-      <h2>{titulo}</h2>
+      <h2>
+        {titulo} <span className="suave">({visiveis.length})</span>
+      </h2>
       {children}
-      {itens.map((t, i) => (
-        <div key={i} className="editor-monstro__texto">
+      {visiveis.map(({ t, i }) => (
+        <details key={i} className="editor-monstro__texto" open={abertos.has(i)} onToggle={(e) => marcar(i, e.currentTarget.open)}>
+          <summary>{t.nome || 'Sem nome'}</summary>
           <div className="editor-monstro__pericia">
             <input value={t.nome} onChange={(e) => trocar(i, { nome: e.target.value })} aria-label={`${titulo}: nome ${i + 1}`} placeholder="Nome" />
             <button
@@ -516,10 +556,17 @@ function ListaDeTextos({
             aria-label={`${titulo}: texto de ${t.nome || i + 1}`}
             placeholder="Ataque Corpo a Corpo com Arma: +4 para acertar, alcance 1,5 m, um alvo. Acerto: 5 (1d6 + 2) de dano cortante."
           />
-        </div>
+        </details>
       ))}
       <div>
-        <button type="button" className="botao" onClick={() => aoMudar([...itens, { nome: '', texto: '' }])}>
+        <button
+          type="button"
+          className="botao"
+          onClick={() => {
+            marcar(itens.length, true)
+            aoMudar([...itens, { nome: '', texto: '' }])
+          }}
+        >
           <Icone nome="mais" />
           Adicionar
         </button>

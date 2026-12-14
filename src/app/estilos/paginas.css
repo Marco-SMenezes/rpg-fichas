@@ -3393,6 +3393,17 @@ html.na-aba-dados .resultado {
   field-sizing: content;
   max-height: 70vh;
 }
+.editor-monstro__area--curta {
+  min-height: 5rem;
+}
+.editor-monstro__texto summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: var(--e-8) 0;
+}
+.editor-monstro__texto[open] summary {
+  margin-bottom: var(--e-8);
+}
 .editor-monstro__texto {
   display: grid;
   gap: var(--e-8);
