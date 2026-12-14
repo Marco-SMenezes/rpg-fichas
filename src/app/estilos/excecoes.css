@@ -280,15 +280,20 @@
 .anotacoes__barra--propriedades {
   gap: var(--e-8) var(--e-16);
   padding-bottom: var(--e-12);
-  font-size: var(--t-16);
+  font-size: var(--t-18);
+}
+.anotacoes__barra--propriedades .rotulo,
+.anotacoes__barra--propriedades .opcao {
+  font-size: var(--t-18);
 }
 .anotacoes__barra--propriedades select {
-  min-height: var(--toque);
-  padding: var(--e-4) var(--e-12);
-  font-size: var(--t-16);
+  min-height: 3rem;
+  padding: var(--e-4) var(--e-16);
+  font-size: var(--t-18);
 }
 .anotacoes__barra--propriedades .botao {
-  min-height: var(--toque);
+  min-height: 3rem;
+  font-size: var(--t-18);
 }
 
 /* Atalho da anotação de campanha de volta para todas as anotações. */
