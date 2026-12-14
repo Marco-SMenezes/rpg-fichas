@@ -30,9 +30,6 @@ export function EditorDeAnotacao({
   pessoal,
   campanhas,
   aoLigar,
-  podeSubir,
-  podeDescer,
-  aoReordenar,
   podeApagar,
   aoSalvar,
   aoMudar,
@@ -48,9 +45,6 @@ export function EditorDeAnotacao({
   /** Campanhas a que posso ligar uma anotação pessoal. */
   campanhas: MinhaCampanha[]
   aoLigar: (campanhaId: string) => void
-  podeSubir: boolean
-  podeDescer: boolean
-  aoReordenar: (direcao: -1 | 1) => void
   podeApagar: boolean
   aoSalvar: (titulo: string, texto: string) => Promise<void>
   aoMudar: (m: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'etiqueta'>>) => void
@@ -116,16 +110,6 @@ export function EditorDeAnotacao({
     <div className="anotacoes__editor">
       {editavel && (
         <div className="anotacoes__barra anotacoes__barra--propriedades">
-          {(podeSubir || podeDescer) && (
-            <span className="anotacoes__ordem" role="group" aria-label="Ordem na lista">
-              <button type="button" className="botao" disabled={!podeSubir} onClick={() => aoReordenar(-1)}>
-                <span aria-hidden="true">↑</span> Subir
-              </button>
-              <button type="button" className="botao" disabled={!podeDescer} onClick={() => aoReordenar(1)}>
-                <span aria-hidden="true">↓</span> Descer
-              </button>
-            </span>
-          )}
           {nota.pasta_id && (
             <button type="button" className="botao" onClick={() => aoMudar({ pasta_id: null })}>
               <Icone nome="subir" />
