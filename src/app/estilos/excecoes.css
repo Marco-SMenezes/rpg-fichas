@@ -298,11 +298,6 @@
 }
 
 /* Subir e descer a anotação na lista. */
-.anotacoes__ordem {
-  display: inline-flex;
-  gap: var(--e-8);
-}
-
 /* Grupos de campanha na lista da página principal de anotações. */
 .anotacoes__campanha {
   display: grid;

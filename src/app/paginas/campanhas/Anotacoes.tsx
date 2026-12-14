@@ -17,7 +17,7 @@ import {
 } from '../../../nuvem/anotacoes'
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
-import { mover, ordenar } from '../../../anotacoes/ordem'
+import { ordenar } from '../../../anotacoes/ordem'
 import type { Alvos } from '../../../anotacoes/formatacao'
 import { dataBr, modeloDeSessao, proximaSessao } from '../../../anotacoes/diario'
 import { EditorDeAnotacao } from './EditorDeAnotacao'
@@ -240,6 +240,26 @@ export function Anotacoes({
     setNotas((l) => l.map((x) => (x.id === id ? { ...x, pasta_id: destino } : x)))
     ajustarAnotacao(id, { pasta_id: destino }).catch(falhou)
   }
+  /** Arrastar uma anotação para cima de outra da mesma pasta: ela toma o lugar da outra na lista. */
+  const reposicionar = (id: string, outraId: string) => {
+    setArrastando(null)
+    setSobre(null)
+    const n = notas.find((x) => x.id === id)
+    const outra = notas.find((x) => x.id === outraId)
+    if (!n || !outra || id === outraId || !minha(n.autor) || !minha(outra.autor) || n.pasta_id !== outra.pasta_id || n.campanha_id !== outra.campanha_id) return
+    const atual = notasDaPasta(n.pasta_id, n.campanha_id).map((x) => x.id)
+    const de = atual.indexOf(id)
+    const para = atual.indexOf(outraId)
+    atual.splice(de, 1)
+    atual.splice(para, 0, id)
+    const ids = atual
+    aplicarOrdem(ids)
+  }
+  /** Solta o que está sendo levado em `alvo`: uma anotação (`nota:ID`), a raiz ou uma pasta. */
+  const soltarEm = (id: string, alvo: string) => {
+    if (alvo.startsWith('nota:')) reposicionar(id, alvo.slice(5))
+    else moverNota(id, alvo === 'raiz' ? null : alvo)
+  }
   const alvoDeSoltar = (destino: string | null, chave: string) => ({
     onDragOver: (e: EventoDeArrastar) => {
       if (!arrastando) return
@@ -249,7 +269,7 @@ export function Anotacoes({
     onDragLeave: () => setSobre((v) => (v === chave ? null : v)),
     onDrop: (e: EventoDeArrastar) => {
       e.preventDefault()
-      if (arrastando) moverNota(arrastando, destino)
+      if (arrastando) soltarEm(arrastando, destino ?? 'raiz')
     },
   })
   // Sem mouse (celular, tablet), o arrastar do navegador não vale: a anotação é segurada por um instante e depois arrastada com o dedo.
@@ -286,7 +306,7 @@ export function Anotacoes({
       limpar()
       if (!foiArrastar) return
       ignorarClique.current = true
-      if (alvo) moverNota(id, alvo === 'raiz' ? null : alvo)
+      if (alvo) soltarEm(id, alvo)
       else {
         setArrastando(null)
         setSobre(null)
@@ -307,10 +327,8 @@ export function Anotacoes({
     document.addEventListener('pointercancel', cancelar)
     document.addEventListener('touchmove', travar, { passive: false })
   }
-  /** Sobe ou desce a anotação aberta entre as vizinhas da mesma pasta (só passa por cima das que são minhas). */
-  const reordenar = (n: Anotacao, direcao: -1 | 1) => {
-    const ids = mover(notasDaPasta(n.pasta_id, n.campanha_id), n.id, direcao, (x) => minha(x.autor))
-    if (!ids) return
+  /** Guarda a nova ordem (ids na ordem desejada); só as minhas são gravadas. */
+  const aplicarOrdem = (ids: string[]) => {
     const novas = ids.map((id, ordem) => ({ id, ordem }))
     setNotas((l) => l.map((x) => ({ ...x, ordem: novas.find((p) => p.id === x.id)?.ordem ?? x.ordem })))
     definirOrdem(novas.filter((p) => minha(notas.find((x) => x.id === p.id)?.autor ?? ''))).catch(falhou)
@@ -365,12 +383,13 @@ export function Anotacoes({
   ) => {
     const levavel = !!opcoes.notaId && minha(notas.find((n) => n.id === opcoes.notaId)?.autor ?? '')
     const recebe = !!opcoes.pastaId && minha(pastas.find((p) => p.id === opcoes.pastaId)?.autor ?? '')
+    const chaveDaNota = opcoes.notaId ? `nota:${opcoes.notaId}` : undefined
     return (
       <li key={opcoes.notaId ?? opcoes.pastaId}>
         <button
           type="button"
-          className={`arquivo${opcoes.notaId ? ' arquivo--nota' : ''}${opcoes.notaId && opcoes.notaId === notaId ? ' arquivo--aberta' : ''}${opcoes.pastaId && sobre === opcoes.pastaId ? ' arquivo--alvo' : ''}${opcoes.notaId && arrastando === opcoes.notaId ? ' arquivo--levando' : ''}`}
-          data-alvo={recebe ? opcoes.pastaId : undefined}
+          className={`arquivo${opcoes.notaId ? ' arquivo--nota' : ''}${opcoes.notaId && opcoes.notaId === notaId ? ' arquivo--aberta' : ''}${(opcoes.pastaId && sobre === opcoes.pastaId) || (chaveDaNota && sobre === chaveDaNota && arrastando !== opcoes.notaId) ? ' arquivo--alvo' : ''}${opcoes.notaId && arrastando === opcoes.notaId ? ' arquivo--levando' : ''}`}
+          data-alvo={recebe ? opcoes.pastaId : levavel ? chaveDaNota : undefined}
           aria-current={opcoes.notaId && opcoes.notaId === notaId ? 'true' : undefined}
           onClick={() => {
             if (ignorarClique.current) {
@@ -396,7 +415,7 @@ export function Anotacoes({
             setArrastando(null)
             setSobre(null)
           }}
-          {...(recebe && opcoes.pastaId ? alvoDeSoltar(opcoes.pastaId, opcoes.pastaId) : {})}
+          {...(recebe && opcoes.pastaId ? alvoDeSoltar(opcoes.pastaId, opcoes.pastaId) : levavel && chaveDaNota ? alvoDeSoltar(chaveDaNota, chaveDaNota) : {})}
         >
           <span className="arquivo__icone">
             <Icone nome={icone} tamanho={28} />
@@ -685,9 +704,6 @@ export function Anotacoes({
                   )
                   ajustarAnotacao(nota.id, { campanha_id: campanhaDestino, pasta_id: null }).catch(falhou)
                 }}
-                podeSubir={!!mover(notasDaPasta(nota.pasta_id, nota.campanha_id), nota.id, -1, (x) => minha(x.autor))}
-                podeDescer={!!mover(notasDaPasta(nota.pasta_id, nota.campanha_id), nota.id, 1, (x) => minha(x.autor))}
-                aoReordenar={(d) => reordenar(nota, d)}
                 podeApagar={minha(nota.autor) || (!!campanhas.concat(c ? [c] : []).find((x) => x.id === nota.campanha_id)?.souMestre && compartilhadaNota(nota))}
                 aoSalvar={(titulo, texto) =>
                   salvarAnotacao(nota.id, titulo, texto).then(() => setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, titulo, texto } : n))))
