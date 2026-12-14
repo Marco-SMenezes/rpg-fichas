@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ANTECEDENTES, CLASSES, RACAS } from '../../regras/dnd5e/dados'
-import { filtrarPorLivros, siglaDaPagina } from '../../regras/dnd5e/livros'
+import { LIVROS, filtrarPorLivros, siglaDaPagina, type LivroId } from '../../regras/dnd5e/livros'
+import { filtrarPorLivroEscolhido, NOMES_DA_ORDEM, ordenarGuia, type OrdemDoGuia } from '../../guia/ordem'
 import { useLivrosAtivos } from '../livros'
 import { NOME_ATRIBUTO, NOME_PERICIA } from '../../regras/dnd5e/dados/atributos'
 import { CONDICOES, EXAUSTAO } from '../../regras/dnd5e/dados/condicoes'
@@ -53,6 +54,18 @@ const LISTAS = [
 /** Minúsculas e sem acentos, para a busca achar "bencao" em "Bênção". */
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const casa = (termo: string, ...textos: (string | undefined)[]) => !termo || textos.some((t) => t && semAcento(t).includes(termo))
+
+/** Livros marcados no filtro e a ordem escolhida; valem para todas as listas do Guia. */
+const RecorteDoGuia = createContext<{ livros: LivroId[]; ordem: OrdemDoGuia }>({ livros: [], ordem: 'padrao' })
+
+const ORDENS_POR_SECAO: Partial<Record<string, OrdemDoGuia[]>> = {
+  magias: ['padrao', 'az', 'za', 'livro', 'nivel', 'escola'],
+  classes: ['padrao', 'az', 'za', 'livro'],
+  racas: ['padrao', 'az', 'za', 'livro'],
+  antecedentes: ['padrao', 'az', 'za', 'livro'],
+  talentos: ['padrao', 'az', 'za', 'livro'],
+}
+const SECOES_COM_LIVRO = ['tudo', 'magias', 'classes', 'racas', 'antecedentes', 'talentos']
 
 const pag = (p: number | null | undefined) => (p ? ` (LdJ p. ${p})` : '')
 
@@ -140,6 +153,13 @@ export function Guia() {
   const [ndMin, setNdMin] = useState('')
   const [ndMax, setNdMax] = useState('')
   const [ordem, setOrdem] = useState<OrdemDeMonstros>('nome')
+  const [livros, setLivros] = useState<LivroId[]>([])
+  const [ordemLista, setOrdemLista] = useState<OrdemDoGuia>('padrao')
+  const ativos = useLivrosAtivos()
+  const ordensDaSecao = ORDENS_POR_SECAO[secao]
+  const ordemVale = ordensDaSecao?.includes(ordemLista) ? ordemLista : 'padrao'
+  const recorte = useMemo(() => ({ livros: livros.filter((l) => ativos.includes(l)), ordem: ordemVale }), [livros, ativos, ordemVale])
+  const livrosDoFiltro = LIVROS.filter((l) => ativos.includes(l.id))
   const termo = semAcento(busca.trim())
 
   // A busca fica presa logo abaixo do topo (que tem altura diferente no celular e no computador) enquanto a lista rola.
@@ -256,6 +276,21 @@ export function Guia() {
                 </label>
               </>
             )}
+            {SECOES_COM_LIVRO.includes(secao) && livrosDoFiltro.length > 1 && (
+              <FiltroDeLivros livros={livrosDoFiltro} marcados={recorte.livros} aoMudar={setLivros} />
+            )}
+            {ordensDaSecao && (
+              <label className="campo">
+                <span className="rotulo">Ordem</span>
+                <select value={ordemVale} onChange={(e) => setOrdemLista(e.target.value as OrdemDoGuia)}>
+                  {ordensDaSecao.map((o) => (
+                    <option key={o} value={o}>
+                      {NOMES_DA_ORDEM[o]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="alternar guia__so-fav">
               <input type="checkbox" checked={soFav} onChange={(e) => setSoFav(e.target.checked)} />
               <Icone nome="estrela" tamanho={18} preenchido />
@@ -264,25 +299,31 @@ export function Guia() {
           </div>
         </div>
 
-        {secao === 'tudo' && <Tudo busca={busca} termo={termo} soFav={soFav} aoAbrir={abrirSecao} />}
-        {secao === 'magias' && <Magias termo={termo} soFav={soFav} lista={lista} nivel={nivel} />}
-        {secao === 'classes' && <Classes termo={termo} soFav={soFav} />}
-        {secao === 'racas' && <Racas termo={termo} soFav={soFav} />}
-        {secao === 'antecedentes' && <Antecedentes termo={termo} soFav={soFav} />}
-        {secao === 'talentos' && <Talentos termo={termo} soFav={soFav} />}
-        {secao === 'condicoes' && <Condicoes termo={termo} soFav={soFav} />}
-        {secao === 'equipamento' && <CartoesDoGuia secao="equipamento" titulo="Equipamento" nome="tabelas" cartoes={cartoesDeEquipamento()} termo={termo} soFav={soFav} />}
-        {secao === 'regras' && <CartoesDoGuia secao="regras" titulo="Regras" nome="regras" cartoes={cartoesDeRegras()} termo={termo} soFav={soFav} />}
-        {secao === 'monstros' && (
-          <Monstros
-            busca={busca}
-            soFav={soFav}
-            tipo={tipo}
-            ndMin={ndMin === '' ? null : ndComoNumero(ndMin)}
-            ndMax={ndMax === '' ? null : ndComoNumero(ndMax)}
-            ordem={ordem}
-          />
-        )}
+        <RecorteDoGuia.Provider value={recorte}>
+          {secao === 'tudo' && <Tudo busca={busca} termo={termo} soFav={soFav} aoAbrir={abrirSecao} />}
+          {secao === 'magias' && <Magias termo={termo} soFav={soFav} lista={lista} nivel={nivel} />}
+          {secao === 'classes' && <Classes termo={termo} soFav={soFav} />}
+          {secao === 'racas' && <Racas termo={termo} soFav={soFav} />}
+          {secao === 'antecedentes' && <Antecedentes termo={termo} soFav={soFav} />}
+          {secao === 'talentos' && <Talentos termo={termo} soFav={soFav} />}
+          {secao === 'condicoes' && <Condicoes termo={termo} soFav={soFav} />}
+          {secao === 'equipamento' && (
+            <CartoesDoGuia secao="equipamento" titulo="Equipamento" nome="tabelas" cartoes={cartoesDeEquipamento()} termo={termo} soFav={soFav} />
+          )}
+          {secao === 'regras' && (
+            <CartoesDoGuia secao="regras" titulo="Regras" nome="regras" cartoes={cartoesDeRegras()} termo={termo} soFav={soFav} />
+          )}
+          {secao === 'monstros' && (
+            <Monstros
+              busca={busca}
+              soFav={soFav}
+              tipo={tipo}
+              ndMin={ndMin === '' ? null : ndComoNumero(ndMin)}
+              ndMax={ndMax === '' ? null : ndComoNumero(ndMax)}
+              ordem={ordem}
+            />
+          )}
+        </RecorteDoGuia.Provider>
       </main>
     </>
   )
@@ -291,7 +332,12 @@ export function Guia() {
 /** A busca em "Tudo": um pouco de cada seção, com o botão para abrir a seção inteira. */
 function Tudo({ busca, termo, soFav, aoAbrir }: { busca: string; termo: string; soFav: boolean; aoAbrir: (s: Secao) => void }) {
   if (termo.length < 2 && !soFav)
-    return <p className="suave">Digite pelo menos 2 letras para buscar em tudo de uma vez: magias, classes, raças, antecedentes, talentos, condições, equipamento, regras e monstros.</p>
+    return (
+      <p className="suave">
+        Digite pelo menos 2 letras para buscar em tudo de uma vez: magias, classes, raças, antecedentes, talentos, condições, equipamento, regras e
+        monstros.
+      </p>
+    )
   const mais = { limite: NA_BUSCA_GERAL, termo, soFav }
   return (
     <div className="guia__tudo">
@@ -301,9 +347,25 @@ function Tudo({ busca, termo, soFav, aoAbrir }: { busca: string; termo: string; 
       <Antecedentes {...mais} aoVerTodas={() => aoAbrir('antecedentes')} />
       <Talentos {...mais} aoVerTodas={() => aoAbrir('talentos')} />
       <Condicoes {...mais} aoVerTodas={() => aoAbrir('condicoes')} />
-      <CartoesDoGuia {...mais} secao="equipamento" titulo="Equipamento" nome="tabelas" cartoes={cartoesDeEquipamento()} aoVerTodas={() => aoAbrir('equipamento')} />
+      <CartoesDoGuia
+        {...mais}
+        secao="equipamento"
+        titulo="Equipamento"
+        nome="tabelas"
+        cartoes={cartoesDeEquipamento()}
+        aoVerTodas={() => aoAbrir('equipamento')}
+      />
       <CartoesDoGuia {...mais} secao="regras" titulo="Regras" nome="regras" cartoes={cartoesDeRegras()} aoVerTodas={() => aoAbrir('regras')} />
-      <Monstros busca={busca} soFav={soFav} tipo="" ndMin={null} ndMax={null} ordem="nome" limite={NA_BUSCA_GERAL} aoVerTodas={() => aoAbrir('monstros')} />
+      <Monstros
+        busca={busca}
+        soFav={soFav}
+        tipo=""
+        ndMin={null}
+        ndMax={null}
+        ordem="nome"
+        limite={NA_BUSCA_GERAL}
+        aoVerTodas={() => aoAbrir('monstros')}
+      />
       <p className="guia__nada suave">Nada encontrado para esta busca.</p>
     </div>
   )
@@ -383,13 +445,18 @@ function EtiquetasDaMagia({ m }: { m: Magia }) {
 
 function Magias({ termo, soFav, limite, aoVerTodas, lista, nivel }: PropsDeLista & { lista: string; nivel: number | '' }) {
   const ativos = useLivrosAtivos()
+  const { livros, ordem } = useContext(RecorteDoGuia)
   const visiveis = useMemo(() => filtrarPorLivros(MAGIAS, ativos), [ativos])
   const achadas = useMemo(
     () =>
-      visiveis.filter(
-        (m: Magia) => (!lista || m.classes.includes(lista)) && (nivel === '' || m.nivel === nivel) && casa(termo, m.nome, m.resumo, m.escola),
+      ordenarGuia(
+        filtrarPorLivroEscolhido(visiveis, livros).filter(
+          (m: Magia) => (!lista || m.classes.includes(lista)) && (nivel === '' || m.nivel === nivel) && casa(termo, m.nome, m.resumo, m.escola),
+        ),
+        ordem,
+        { nivel: (m) => m.nivel, escola: (m) => m.escola },
       ),
-    [visiveis, termo, lista, nivel],
+    [visiveis, termo, lista, nivel, livros, ordem],
   )
   const { n, mostrados } = usarRecorte(achadas, (m) => `magias:${m.id}`, soFav, limite)
   return (
@@ -417,13 +484,22 @@ function Magias({ termo, soFav, limite, aoVerTodas, lista, nivel }: PropsDeLista
 
 function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
   const ativos = useLivrosAtivos()
-  const achadas = filtrarPorLivros(CLASSES, ativos).filter((c) =>
-    casa(
-      termo,
-      c.nome,
-      ...c.habilidades.flatMap((h) => [h.nome, h.resumo]),
-      ...filtrarPorLivros(c.subclasses, ativos).flatMap((s) => [s.nome, s.resumo, ...s.habilidades.map((h) => h.nome)]),
+  const { livros, ordem } = useContext(RecorteDoGuia)
+  const subclassesDe = (c: (typeof CLASSES)[number]) => filtrarPorLivroEscolhido(filtrarPorLivros(c.subclasses, ativos), livros)
+  // Com livro marcado, a classe fica se ela ou alguma subclasse dela é de um dos livros.
+  const daClasse = filtrarPorLivros(CLASSES, ativos).filter(
+    (c) => livros.length === 0 || filtrarPorLivroEscolhido([c], livros).length > 0 || subclassesDe(c).length > 0,
+  )
+  const achadas = ordenarGuia(
+    daClasse.filter((c) =>
+      casa(
+        termo,
+        c.nome,
+        ...c.habilidades.flatMap((h) => [h.nome, h.resumo]),
+        ...subclassesDe(c).flatMap((s) => [s.nome, s.resumo, ...s.habilidades.map((h) => h.nome)]),
+      ),
     ),
+    ordem,
   )
   const { n, mostrados } = usarRecorte(achadas, (c) => `classes:${c.id}`, soFav, limite)
   return (
@@ -434,13 +510,27 @@ function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           favorito={`classes:${c.id}`}
           nome={c.nome}
           aberto={termo !== ''}
-          titulo={<>{c.nome}<SeloEdicao item={c} /></>}
+          titulo={
+            <>
+              {c.nome}
+              <SeloEdicao item={c} />
+            </>
+          }
           detalhe={`d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')}${c.fonte ? ` (${siglaDaPagina(c)})` : pag(c.pagina)}`}
         >
           <ListaHabilidades itens={filtrarPorLivros(c.habilidades, ativos)} nivel />
           <h3>{c.nomeSubclasse}</h3>
-          {filtrarPorLivros(c.subclasses, ativos).map((s) => (
-            <Item key={s.id} titulo={<>{s.nome}<SeloEdicao item={s} /></>} detalhe={`${s.resumo} (${siglaDaPagina(s)})`}>
+          {subclassesDe(c).map((s) => (
+            <Item
+              key={s.id}
+              titulo={
+                <>
+                  {s.nome}
+                  <SeloEdicao item={s} />
+                </>
+              }
+              detalhe={`${s.resumo} (${siglaDaPagina(s)})`}
+            >
               <ListaHabilidades itens={s.habilidades} nivel />
             </Item>
           ))}
@@ -457,8 +547,11 @@ const textoAumentos = (a: Partial<Record<string, number>>) =>
     .join(', ')
 
 function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
-  const achadas = RACAS.filter((r) =>
-    casa(termo, r.nome, ...r.tracos.flatMap((t) => [t.nome, t.resumo]), ...r.subracas.flatMap((s) => [s.nome, ...s.tracos.map((t) => t.nome)])),
+  const { livros, ordem } = useContext(RecorteDoGuia)
+  const subracasDe = (r: (typeof RACAS)[number]) => filtrarPorLivroEscolhido(r.subracas, livros)
+  const daRaca = RACAS.filter((r) => livros.length === 0 || filtrarPorLivroEscolhido([r], livros).length > 0 || subracasDe(r).length > 0)
+  const achadas = ordenarGuia(daRaca, ordem).filter((r) =>
+    casa(termo, r.nome, ...r.tracos.flatMap((t) => [t.nome, t.resumo]), ...subracasDe(r).flatMap((s) => [s.nome, ...s.tracos.map((t) => t.nome)])),
   )
   const { n, mostrados } = usarRecorte(achadas, (r) => `racas:${r.id}`, soFav, limite)
   return (
@@ -469,7 +562,12 @@ function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           favorito={`racas:${r.id}`}
           nome={r.nome}
           aberto={termo !== ''}
-          titulo={<>{r.nome}<SeloEdicao item={r} /></>}
+          titulo={
+            <>
+              {r.nome}
+              <SeloEdicao item={r} />
+            </>
+          }
           detalhe={`${textoAumentos(r.aumentos) || 'atributos à escolha'} · ${String(r.deslocamento).replace('.', ',')} m · ${r.tamanho.toLowerCase()}${pag(r.pagina)}`}
         >
           <ListaHabilidades itens={r.tracos} />
@@ -477,8 +575,17 @@ function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
             Idiomas: {r.idiomas.join(', ')}
             {r.idiomasExtras ? ' e mais um à escolha' : ''}.
           </p>
-          {r.subracas.map((s) => (
-            <Item key={s.id} titulo={<>{s.nome}<SeloEdicao item={s} /></>} detalhe={`${textoAumentos(s.aumentos)}${pag(s.pagina)}`}>
+          {subracasDe(r).map((s) => (
+            <Item
+              key={s.id}
+              titulo={
+                <>
+                  {s.nome}
+                  <SeloEdicao item={s} />
+                </>
+              }
+              detalhe={`${textoAumentos(s.aumentos)}${pag(s.pagina)}`}
+            >
               <ListaHabilidades itens={s.tracos} />
             </Item>
           ))}
@@ -489,7 +596,8 @@ function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
 }
 
 function Antecedentes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
-  const achados = ANTECEDENTES.filter((a) =>
+  const { livros, ordem } = useContext(RecorteDoGuia)
+  const achados = ordenarGuia(filtrarPorLivroEscolhido(ANTECEDENTES, livros), ordem).filter((a) =>
     casa(termo, a.nome, a.caracteristica.nome, a.caracteristica.resumo, ...a.pericias.map((p) => NOME_PERICIA[p])),
   )
   const { n, mostrados } = usarRecorte(achados, (a) => `antecedentes:${a.id}`, soFav, limite)
@@ -501,7 +609,12 @@ function Antecedentes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           favorito={`antecedentes:${a.id}`}
           nome={a.nome}
           aberto={termo !== ''}
-          titulo={<>{a.nome}<SeloEdicao item={a} /></>}
+          titulo={
+            <>
+              {a.nome}
+              <SeloEdicao item={a} />
+            </>
+          }
           detalhe={`${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')}${pag(a.pagina)}`}
         >
           <dl className="definicoes definicoes--curtas">
@@ -523,8 +636,9 @@ function Antecedentes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
 
 function Talentos({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
   const ativos = useLivrosAtivos()
+  const { livros, ordem } = useContext(RecorteDoGuia)
   const disponiveis = filtrarPorLivros(TALENTOS, ativos)
-  const achados = disponiveis.filter((t) => casa(termo, t.nome, t.resumo, t.requisito?.texto))
+  const achados = ordenarGuia(filtrarPorLivroEscolhido(disponiveis, livros), ordem).filter((t) => casa(termo, t.nome, t.resumo, t.requisito?.texto))
   const { n, mostrados } = usarRecorte(achados, (t) => `talentos:${t.id}`, soFav, limite)
   return (
     <Grupo n={n} totalGeral={disponiveis.length} nome="talentos" titulo="Talentos" limite={limite} aoVerTodas={aoVerTodas}>
@@ -535,7 +649,12 @@ function Talentos({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           favorito={`talentos:${t.id}`}
           nome={t.nome}
           aberto={termo !== ''}
-          titulo={<>{t.nome}<SeloEdicao item={t} /></>}
+          titulo={
+            <>
+              {t.nome}
+              <SeloEdicao item={t} />
+            </>
+          }
           detalhe={`${t.requisito ? `requer ${t.requisito.texto.toLowerCase()} · ` : ''}${siglaDaPagina(t)}`}
         >
           <p>{t.resumo}</p>
@@ -586,7 +705,9 @@ function CartoesDoGuia({
   limite,
   aoVerTodas,
 }: PropsDeLista & { secao: string; titulo: string; nome: string; cartoes: Cartao[] }) {
-  const achados = cartoes.map((c) => ({ c, blocos: blocosFiltrados(c, termo) })).filter((r): r is { c: Cartao; blocos: NonNullable<ReturnType<typeof blocosFiltrados>> } => r.blocos !== null)
+  const achados = cartoes
+    .map((c) => ({ c, blocos: blocosFiltrados(c, termo) }))
+    .filter((r): r is { c: Cartao; blocos: NonNullable<ReturnType<typeof blocosFiltrados>> } => r.blocos !== null)
   const { n, mostrados } = usarRecorte(achados, (r) => `${secao}:${r.c.id}`, soFav, limite)
   return (
     <Grupo n={n} totalGeral={cartoes.length} nome={nome} titulo={titulo} limite={limite} aoVerTodas={aoVerTodas}>
@@ -737,5 +858,29 @@ export function SeletorOrdem({ valor, aoMudar }: { valor: OrdemDeMonstros; aoMud
         <option value="nd-desc">ND (maior primeiro)</option>
       </select>
     </label>
+  )
+}
+
+/** Filtro de livros: principais e complementos na mesma lista. Sem nenhum marcado, vale tudo o que está ligado. */
+function FiltroDeLivros({ livros, marcados, aoMudar }: { livros: typeof LIVROS; marcados: LivroId[]; aoMudar: (l: LivroId[]) => void }) {
+  return (
+    <details className="campo guia__livros">
+      <summary>
+        <span className="rotulo">Livro</span>
+        <span className="guia__livros-valor">{marcados.length === 0 ? 'Todos' : `${marcados.length} marcado${marcados.length > 1 ? 's' : ''}`}</span>
+      </summary>
+      <div className="guia__livros-lista">
+        {livros.map((l) => (
+          <label key={l.id} className="alternar">
+            <input
+              type="checkbox"
+              checked={marcados.includes(l.id)}
+              onChange={(e) => aoMudar(e.target.checked ? [...marcados, l.id] : marcados.filter((x) => x !== l.id))}
+            />
+            {l.nome}
+          </label>
+        ))}
+      </div>
+    </details>
   )
 }

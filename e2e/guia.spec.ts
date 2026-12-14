@@ -23,6 +23,31 @@ test.describe('guia', () => {
     await expect(page.getByText('Ações em combate', { exact: true })).toBeVisible()
   })
 
+  test('ordem A a Z e Z a A nas magias, e filtro de livro', async ({ page }) => {
+    const nomes = () => page.locator('.compendio__item > summary .compendio__titulo').allTextContents()
+    await page
+      .locator('label', { has: page.getByText('Ordem', { exact: true }) })
+      .locator('select')
+      .selectOption('az')
+    const az = await nomes()
+    expect(az.length).toBeGreaterThan(50)
+    expect(az[0]).toMatch(/^A/)
+    await page
+      .locator('label', { has: page.getByText('Ordem', { exact: true }) })
+      .locator('select')
+      .selectOption('za')
+    const za = await nomes()
+    expect(za[0]).toMatch(/^[V-Z]/)
+    expect(za).toHaveLength(az.length)
+    await page.getByText('Livro', { exact: true }).click()
+    await page.getByRole('checkbox', { name: 'Regras básicas (SRD 5.1)' }).check()
+    await expect(page.locator('.guia__livros-valor')).toHaveText('1 marcado')
+    expect((await nomes()).length).toBeGreaterThan(50)
+    await page.getByRole('checkbox', { name: 'Regras básicas (SRD 5.1)' }).uncheck()
+    await page.getByRole('checkbox', { name: 'Livro do Jogador (2014)' }).check()
+    await expect(page.locator('.guia__contagem')).toHaveText(/^\d+ de \d+ magias/)
+  })
+
   test('as magias dizem "Concentração" por extenso', async ({ page }) => {
     await page.getByRole('searchbox', { name: 'Buscar' }).fill('bênção')
     await expect(page.getByText('Concentração', { exact: true }).first()).toBeVisible()
