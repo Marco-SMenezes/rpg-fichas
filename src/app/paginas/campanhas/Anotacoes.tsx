@@ -30,6 +30,8 @@ import { aplicarSugestao, sugerir } from '../../../anotacoes/sugestoes'
 import { Formatado } from '../../../anotacoes/Formatado'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
+import type { Termo } from '../../../anotacoes/termos'
+import { ResumoDeTermo, useIndiceDeTermos } from '../../componentes/ResumoDeTermo'
 import { usePersonagens } from '../../estado'
 import { caminho } from '../../rotas'
 import { useCarga } from './usarCarga'
@@ -61,6 +63,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
   const [apagando, setApagando] = useState<Pedido>(null)
   const eu = usuarioAtual()
   const minhasFichas = usePersonagens()
+  const termos = useIndiceDeTermos()
 
   useEffect(() => {
     if (!carga.dados) return
@@ -80,6 +83,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
   // Com o que @Nome e [[Título]] podem se ligar: as fichas (da mesa, ou as minhas se for pessoal) e as outras anotações daqui.
   const alvos = useMemo<Alvos>(
     () => ({
+      termos,
       personagens: c
         ? (mesa.dados ?? []).flatMap((m) =>
             m.personagem_id && m.personagem_nome ? [{ nome: m.personagem_nome, href: caminho.fichaMesa(c.id, m.personagem_id) }] : [],
@@ -89,7 +93,7 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
         .filter((n) => n.titulo.trim())
         .map((n) => ({ titulo: n.titulo, href: c ? caminho.campanha(c.id, 'anotacoes', n.id) : caminho.anotacoes(n.id) })),
     }),
-    [c, mesa.dados, minhasFichas, notas],
+    [c, mesa.dados, minhasFichas, notas, termos],
   )
 
   const pasta = pastas.find((p) => p.id === pastaId) ?? null
@@ -622,6 +626,7 @@ function Editor({
   // Anotação nova (vazia) abre direto para escrever; as com texto abrem lidas, com a formatação.
   const [editando, setEditando] = useState(editavel && (editarAoAbrir || !nota.texto))
   const campo = useRef<HTMLTextAreaElement>(null)
+  const [termoAberto, setTermoAberto] = useState<Termo | null>(null)
   const [cursor, setCursor] = useState(0)
   // Seleção a aplicar assim que o texto novo estiver no campo (antes de a pessoa continuar digitando).
   const selecionar = useRef<{ ini: number; fim: number } | null>(null)
@@ -735,7 +740,8 @@ function Editor({
       ) : (
         <div className="campo">
           <span className="rotulo">Texto</span>
-          <Formatado texto={texto} alvos={alvos} aoAlternar={editavel ? alternar : undefined} />
+          <Formatado texto={texto} alvos={alvos} aoAlternar={editavel ? alternar : undefined} aoAbrirTermo={setTermoAberto} />
+          <ResumoDeTermo termo={termoAberto} aoFechar={() => setTermoAberto(null)} />
           <span className="campo__ajuda" aria-live="polite">
             {estado}
           </span>

@@ -4,16 +4,24 @@
  */
 
 import { normalizar } from './busca'
+import { marcarTermos, type IndiceDeTermos, type Termo } from './termos'
 
 /** Com o que `@Nome` e `[[Título]]` podem se ligar. */
 export interface Alvos {
   personagens: { nome: string; href: string }[]
   notas: { titulo: string; href: string }[]
+  /** Termos do jogo (magias, condições, monstros) que viram botão de resumo. */
+  termos?: IndiceDeTermos
 }
 
 /** `link`: menção a personagem ou anotação (href null = nome ou título que não existe). */
+/** `termo`: magia, condição ou monstro do livro, que abre o resumo. */
 export type Trecho =
-  { t: 'texto'; v: string } | { t: 'link'; v: string; href: string | null } | { t: 'negrito'; filhos: Trecho[] } | { t: 'italico'; filhos: Trecho[] }
+  | { t: 'termo'; v: string; termo: Termo }
+  | { t: 'texto'; v: string }
+  | { t: 'link'; v: string; href: string | null }
+  | { t: 'negrito'; filhos: Trecho[] }
+  | { t: 'italico'; filhos: Trecho[] }
 
 export interface ItemDeLista {
   filhos: Trecho[]
@@ -51,7 +59,10 @@ function ligar(texto: string, alvos: Alvos): Trecho[] {
   const saida: Trecho[] = []
   let corrente = ''
   const soltar = () => {
-    if (corrente) saida.push({ t: 'texto', v: corrente })
+    if (!corrente) return
+    if (alvos.termos) {
+      for (const p of marcarTermos(corrente, alvos.termos)) saida.push('termo' in p ? { t: 'termo', v: p.v, termo: p.termo } : { t: 'texto', v: p.v })
+    } else saida.push({ t: 'texto', v: corrente })
     corrente = ''
   }
   const nomes = [...alvos.personagens].sort((a, b) => b.nome.length - a.nome.length)

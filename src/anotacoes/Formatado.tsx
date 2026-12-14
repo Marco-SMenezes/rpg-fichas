@@ -1,12 +1,21 @@
 import { Fragment, useMemo } from 'react'
 import { lerBlocos, type Alvos, type Trecho } from './formatacao'
+import type { Termo } from './termos'
 
-function Trechos({ trechos }: { trechos: Trecho[] }) {
+function Trechos({ trechos, aoAbrir }: { trechos: Trecho[]; aoAbrir?: (t: Termo) => void }) {
   return (
     <>
       {trechos.map((t, i) =>
         t.t === 'texto' ? (
           <Fragment key={i}>{t.v}</Fragment>
+        ) : t.t === 'termo' ? (
+          aoAbrir ? (
+            <button key={i} type="button" className="termo" onClick={() => aoAbrir(t.termo)}>
+              {t.v}
+            </button>
+          ) : (
+            <Fragment key={i}>{t.v}</Fragment>
+          )
         ) : t.t === 'link' ? (
           t.href ? (
             <a key={i} className="mencao" href={t.href}>
@@ -19,11 +28,11 @@ function Trechos({ trechos }: { trechos: Trecho[] }) {
           )
         ) : t.t === 'negrito' ? (
           <strong key={i}>
-            <Trechos trechos={t.filhos} />
+            <Trechos trechos={t.filhos} aoAbrir={aoAbrir} />
           </strong>
         ) : (
           <em key={i}>
-            <Trechos trechos={t.filhos} />
+            <Trechos trechos={t.filhos} aoAbrir={aoAbrir} />
           </em>
         ),
       )}
@@ -32,7 +41,17 @@ function Trechos({ trechos }: { trechos: Trecho[] }) {
 }
 
 /** O texto da anotação com a formatação desenhada. `aoAlternar` liga as caixas de marcar (sem ele, elas só mostram). */
-export function Formatado({ texto, alvos, aoAlternar }: { texto: string; alvos?: Alvos; aoAlternar?: (linha: number) => void }) {
+export function Formatado({
+  texto,
+  alvos,
+  aoAlternar,
+  aoAbrirTermo,
+}: {
+  texto: string
+  alvos?: Alvos
+  aoAlternar?: (linha: number) => void
+  aoAbrirTermo?: (t: Termo) => void
+}) {
   const blocos = useMemo(() => lerBlocos(texto, alvos), [texto, alvos])
   if (!blocos.length) return <p className="suave">Anotação vazia.</p>
   return (
@@ -42,14 +61,14 @@ export function Formatado({ texto, alvos, aoAlternar }: { texto: string; alvos?:
           const Tag = (['h3', 'h4', 'h5'] as const)[b.nivel - 1] ?? 'h3'
           return (
             <Tag key={i}>
-              <Trechos trechos={b.filhos} />
+              <Trechos trechos={b.filhos} aoAbrir={aoAbrirTermo} />
             </Tag>
           )
         }
         if (b.t === 'paragrafo') {
           return (
             <p key={i}>
-              <Trechos trechos={b.filhos} />
+              <Trechos trechos={b.filhos} aoAbrir={aoAbrirTermo} />
             </p>
           )
         }
@@ -62,11 +81,11 @@ export function Formatado({ texto, alvos, aoAlternar }: { texto: string; alvos?:
                   <label className="opcao">
                     <input type="checkbox" checked={it.marcado} disabled={!aoAlternar} onChange={() => aoAlternar?.(it.linha)} />
                     <span className={it.marcado ? 'formatado__feito' : undefined}>
-                      <Trechos trechos={it.filhos} />
+                      <Trechos trechos={it.filhos} aoAbrir={aoAbrirTermo} />
                     </span>
                   </label>
                 ) : (
-                  <Trechos trechos={it.filhos} />
+                  <Trechos trechos={it.filhos} aoAbrir={aoAbrirTermo} />
                 )}
               </li>
             ))}
