@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
+  ajustarAnotacao,
   alterarPasta,
   apagarAnotacao,
   apagarPasta,
@@ -20,7 +21,11 @@ import { useCarga } from './usarCarga'
 
 type Pedido = { tipo: 'pasta'; pasta: PastaDeAnotacoes } | { tipo: 'nota'; nota: Anotacao } | null
 
-/** Anotações da campanha em pastas. Cada pessoa da mesa tem as suas; a pasta é só dela ou compartilhada com a mesa. */
+/**
+ * Anotações da campanha, como num gerenciador de arquivos: a raiz mostra pastas e anotações soltas;
+ * abrir uma pasta mostra as anotações dela; abrir uma anotação mostra o texto.
+ * A pasta (e a anotação solta) é só de quem criou, até ser compartilhada com a mesa.
+ */
 export function Anotacoes({ c }: { c: MinhaCampanha }) {
   const carga = useCarga(async () => ({ pastas: await listarPastas(c.id), notas: await listarAnotacoes(c.id) }), [c.id])
   const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id])
@@ -28,7 +33,7 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
   const [notas, setNotas] = useState<Anotacao[]>([])
   const [pastaId, setPastaId] = useState<string | null>(null)
   const [notaId, setNotaId] = useState<string | null>(null)
-  const [nome, setNome] = useState('')
+  const [nomeNovo, setNomeNovo] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const [apagando, setApagando] = useState<Pedido>(null)
   const eu = usuarioAtual()
@@ -49,24 +54,28 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
     return m
   }, [mesa.dados, c.mestre])
   const quem = (autor: string) => (minha(autor) ? 'você' : (dosAutores.get(autor) ?? 'Jogador'))
-
   const falhou = (e: unknown) => setErro(e instanceof Error ? e.message : 'Não foi possível salvar.')
 
-  const novaPasta = () => {
-    if (!nome.trim()) return
+  const abrirPasta = (id: string | null) => {
+    setPastaId(id)
+    setNotaId(null)
+    setNomeNovo(null)
+    setErro('')
+  }
+  const criarNovaPasta = () => {
+    const nome = (nomeNovo ?? '').trim()
+    if (!nome) return
     setErro('')
     criarPasta(c.id, nome)
       .then((p) => {
         setPastas((l) => [...l, p])
-        setPastaId(p.id)
-        setNotaId(null)
-        setNome('')
+        setNomeNovo(null)
       })
       .catch(falhou)
   }
-  const novaNota = (p: PastaDeAnotacoes) => {
+  const novaNota = (pastaDestino: string | null) => {
     setErro('')
-    criarAnotacao(c.id, p.id)
+    criarAnotacao(c.id, pastaDestino)
       .then((n) => {
         setNotas((l) => [...l, n])
         setNotaId(n.id)
@@ -82,158 +91,191 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
         .then(() => {
           setPastas((l) => l.filter((p) => p.id !== alvo.pasta.id))
           setNotas((l) => l.filter((n) => n.pasta_id !== alvo.pasta.id))
-          if (pastaId === alvo.pasta.id) {
-            setPastaId(null)
-            setNotaId(null)
-          }
+          abrirPasta(null)
         })
         .catch(falhou)
     } else {
       apagarAnotacao(alvo.nota.id)
         .then(() => {
           setNotas((l) => l.filter((n) => n.id !== alvo.nota.id))
-          if (notaId === alvo.nota.id) setNotaId(null)
+          setNotaId(null)
         })
         .catch(falhou)
     }
   }
 
+  const notasDaPasta = (id: string | null) => notas.filter((n) => n.pasta_id === id)
+  const compartilhadaNota = (n: Anotacao) => (n.pasta_id ? !!pastas.find((p) => p.id === n.pasta_id)?.compartilhada : !!n.compartilhada)
+
+  const trilha = (
+    <nav className="anotacoes__trilha" aria-label="Onde você está">
+      <button type="button" className="anotacoes__trecho" onClick={() => abrirPasta(null)} aria-current={!pasta && !nota ? 'location' : undefined}>
+        Anotações
+      </button>
+      {pasta && (
+        <>
+          <span aria-hidden="true">/</span>
+          <button type="button" className="anotacoes__trecho" onClick={() => abrirPasta(pasta.id)} aria-current={!nota ? 'location' : undefined}>
+            {pasta.nome}
+          </button>
+        </>
+      )}
+      {nota && (
+        <>
+          <span aria-hidden="true">/</span>
+          <span className="anotacoes__trecho" aria-current="location">
+            {nota.titulo || 'Sem título'}
+          </span>
+        </>
+      )}
+    </nav>
+  )
+
+  const item = (icone: 'pasta' | 'arquivo', nome: string, marca: string, aoAbrir: () => void, extra?: ReactNode) => (
+    <li key={`${icone}-${nome}-${marca}`}>
+      <button type="button" className="arquivo" onClick={aoAbrir}>
+        <span className="arquivo__icone">
+          <Icone nome={icone} tamanho={28} />
+        </span>
+        <span className="arquivo__nome">{nome}</span>
+        <span className="arquivo__marca">{marca}</span>
+        {extra}
+      </button>
+    </li>
+  )
+
+  const marcaDe = (autor: string, compartilhada: boolean) => (compartilhada ? (minha(autor) ? 'Compartilhada' : `De ${quem(autor)}`) : 'Só sua')
+
   return (
     <div className="anotacoes">
-      <section className="bloco" aria-labelledby="t-pastas">
-        <h2 id="t-pastas">Pastas</h2>
-        <p className="campo__ajuda">
-          Cada pasta é só sua até você compartilhá-la: aí a mesa toda lê, e só você edita. Qualquer pessoa da campanha pode ter as suas.
-        </p>
+      <section className="bloco" aria-labelledby="t-anotacoes">
+        <h2 id="t-anotacoes" className="anotacoes__titulo-oculto">
+          Anotações
+        </h2>
+        {trilha}
         {carga.erro && (
           <p className="aviso" role="alert">
             {carga.erro}
           </p>
         )}
-        {carga.carregando && !carga.dados ? (
-          <p className="suave">Carregando…</p>
-        ) : pastas.length === 0 ? (
-          <p className="suave">Nenhuma pasta ainda. Crie a primeira abaixo.</p>
-        ) : (
-          <ul className="anotacoes__pastas">
-            {pastas.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  className="anotacoes__pasta"
-                  aria-pressed={p.id === pastaId}
-                  onClick={() => {
-                    setPastaId(p.id)
-                    setNotaId(null)
-                  }}
-                >
-                  <span className="anotacoes__nome">{p.nome}</span>
-                  <span className="etiqueta-campanha">{p.compartilhada ? `Compartilhada · ${quem(p.autor)}` : 'Só sua'}</span>
-                  <span className="suave">{notas.filter((n) => n.pasta_id === p.id).length}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form
-          className="anotacoes__nova"
-          onSubmit={(e) => {
-            e.preventDefault()
-            novaPasta()
-          }}
-        >
-          <label className="campo">
-            <span className="rotulo">Nova pasta</span>
-            <input value={nome} maxLength={60} onChange={(e) => setNome(e.target.value)} autoComplete="off" />
-          </label>
-          <button type="submit" className="botao botao--primario" disabled={!nome.trim()}>
-            <Icone nome="mais" />
-            Criar pasta
-          </button>
-        </form>
         {erro && (
           <p className="aviso" role="alert">
             {erro}
           </p>
         )}
-      </section>
 
-      {pasta && (
-        <section className="bloco" aria-labelledby="t-pasta-aberta">
-          <div className="anotacoes__cabeca">
-            {minha(pasta.autor) ? (
+        {nota ? (
+          <Editor
+            key={nota.id}
+            nota={nota}
+            editavel={minha(nota.autor)}
+            pastas={pastas.filter((p) => minha(p.autor))}
+            compartilhada={compartilhadaNota(nota)}
+            podeApagar={minha(nota.autor) || (c.souMestre && compartilhadaNota(nota))}
+            aoSalvar={(titulo, texto) =>
+              salvarAnotacao(nota.id, titulo, texto).then(() => setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, titulo, texto } : n))))
+            }
+            aoMudar={(mudanca) => {
+              setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, ...mudanca } : n)))
+              ajustarAnotacao(nota.id, mudanca).catch(falhou)
+              if ('pasta_id' in mudanca) setPastaId(mudanca.pasta_id ?? null)
+            }}
+            aoApagar={() => setApagando({ tipo: 'nota', nota })}
+          />
+        ) : (
+          <>
+            <div className="anotacoes__barra">
+              {(!pasta || minha(pasta.autor)) && (
+                <button type="button" className="botao botao--primario" onClick={() => novaNota(pasta?.id ?? null)}>
+                  <Icone nome="arquivo" />
+                  Nova anotação
+                </button>
+              )}
+              {!pasta && (
+                <button type="button" className="botao" onClick={() => setNomeNovo('')}>
+                  <Icone nome="pasta" />
+                  Nova pasta
+                </button>
+              )}
+              {pasta && minha(pasta.autor) && (
+                <>
+                  <label className="opcao">
+                    <input
+                      type="checkbox"
+                      checked={pasta.compartilhada}
+                      onChange={(e) => {
+                        const compartilhada = e.target.checked
+                        setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, compartilhada } : p)))
+                        alterarPasta(pasta.id, { compartilhada }).catch(falhou)
+                      }}
+                    />
+                    <span>Compartilhar com a mesa</span>
+                  </label>
+                  <button type="button" className="botao botao--fantasma" onClick={() => setApagando({ tipo: 'pasta', pasta })}>
+                    <Icone nome="lixo" />
+                    Apagar pasta
+                  </button>
+                </>
+              )}
+              {pasta && !minha(pasta.autor) && <span className="suave">Pasta de {quem(pasta.autor)}, só leitura.</span>}
+            </div>
+
+            {pasta && minha(pasta.autor) && (
               <NomeDaPasta
                 pasta={pasta}
-                aoMudar={(nomeNovo) => {
-                  setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, nome: nomeNovo } : p)))
-                  alterarPasta(pasta.id, { nome: nomeNovo }).catch(falhou)
+                aoMudar={(nome) => {
+                  setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, nome } : p)))
+                  alterarPasta(pasta.id, { nome }).catch(falhou)
                 }}
               />
-            ) : (
-              <h2 id="t-pasta-aberta">{pasta.nome}</h2>
             )}
-            {minha(pasta.autor) ? (
-              <div className="anotacoes__acoes">
-                <label className="opcao">
-                  <input
-                    type="checkbox"
-                    checked={pasta.compartilhada}
-                    onChange={(e) => {
-                      const compartilhada = e.target.checked
-                      setPastas((l) => l.map((p) => (p.id === pasta.id ? { ...p, compartilhada } : p)))
-                      alterarPasta(pasta.id, { compartilhada }).catch(falhou)
-                    }}
-                  />
-                  <span>Compartilhar com a mesa</span>
+
+            {!pasta && nomeNovo !== null && (
+              <form
+                className="anotacoes__nova"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  criarNovaPasta()
+                }}
+              >
+                <label className="campo">
+                  <span className="rotulo">Nome da pasta</span>
+                  <input autoFocus value={nomeNovo} maxLength={60} autoComplete="off" onChange={(e) => setNomeNovo(e.target.value)} />
                 </label>
-                <button type="button" className="botao botao--fantasma" onClick={() => setApagando({ tipo: 'pasta', pasta })}>
-                  <Icone nome="lixo" />
-                  Apagar pasta
+                <button type="submit" className="botao botao--primario" disabled={!nomeNovo.trim()}>
+                  Criar pasta
                 </button>
-              </div>
-            ) : (
-              <p className="suave">Pasta de {quem(pasta.autor)}, só leitura.</p>
+                <button type="button" className="botao" onClick={() => setNomeNovo(null)}>
+                  Cancelar
+                </button>
+              </form>
             )}
-          </div>
 
-          {notas.filter((n) => n.pasta_id === pasta.id).length === 0 ? (
-            <p className="suave">Esta pasta está vazia.</p>
-          ) : (
-            <ul className="anotacoes__notas">
-              {notas
-                .filter((n) => n.pasta_id === pasta.id)
-                .map((n) => (
-                  <li key={n.id}>
-                    <button type="button" className="anotacoes__pasta" aria-pressed={n.id === notaId} onClick={() => setNotaId(n.id)}>
-                      <span className="anotacoes__nome">{n.titulo || 'Sem título'}</span>
-                    </button>
-                  </li>
-                ))}
-            </ul>
-          )}
-          {minha(pasta.autor) && (
-            <button type="button" className="botao" onClick={() => novaNota(pasta)}>
-              <Icone nome="mais" />
-              Nova anotação
-            </button>
-          )}
-        </section>
-      )}
-
-      {pasta && nota && (
-        <Editor
-          key={nota.id}
-          nota={nota}
-          editavel={minha(nota.autor)}
-          aoSalvar={(titulo, texto) =>
-            salvarAnotacao(nota.id, titulo, texto).then(() => {
-              setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, titulo, texto } : n)))
-            })
-          }
-          aoApagar={() => setApagando({ tipo: 'nota', nota })}
-          podeApagar={minha(nota.autor) || (c.souMestre && pasta.compartilhada)}
-        />
-      )}
+            {carga.carregando && !carga.dados ? (
+              <p className="suave">Carregando…</p>
+            ) : (
+              <ul className="arquivos" aria-label={pasta ? `Conteúdo de ${pasta.nome}` : 'Pastas e anotações'}>
+                {!pasta &&
+                  pastas.map((p) =>
+                    item(
+                      'pasta',
+                      p.nome,
+                      marcaDe(p.autor, p.compartilhada),
+                      () => abrirPasta(p.id),
+                      <span className="arquivo__conta">{notasDaPasta(p.id).length}</span>,
+                    ),
+                  )}
+                {notasDaPasta(pasta?.id ?? null).map((n) =>
+                  item('arquivo', n.titulo || 'Sem título', pasta ? '' : marcaDe(n.autor, !!n.compartilhada), () => setNotaId(n.id)),
+                )}
+              </ul>
+            )}
+            {!carga.carregando && (pasta ? notasDaPasta(pasta.id).length === 0 : pastas.length === 0 && notasDaPasta(null).length === 0) && (
+              <p className="suave">{pasta ? 'Esta pasta está vazia.' : 'Nada aqui ainda. Crie uma pasta ou uma anotação.'}</p>
+            )}
+          </>
+        )}
+      </section>
 
       <Dialogo
         aberto={!!apagando}
@@ -264,8 +306,8 @@ function NomeDaPasta({ pasta, aoMudar }: { pasta: PastaDeAnotacoes; aoMudar: (no
   const [nome, setNome] = useState(pasta.nome)
   useEffect(() => setNome(pasta.nome), [pasta.nome])
   return (
-    <label className="campo anotacoes__titulo">
-      <span className="rotulo">Nome da pasta</span>
+    <label className="campo anotacoes__renomear">
+      <span className="rotulo">Renomear pasta</span>
       <input
         value={nome}
         maxLength={60}
@@ -283,14 +325,21 @@ function NomeDaPasta({ pasta, aoMudar }: { pasta: PastaDeAnotacoes; aoMudar: (no
 function Editor({
   nota,
   editavel,
+  pastas,
+  compartilhada,
   podeApagar,
   aoSalvar,
+  aoMudar,
   aoApagar,
 }: {
   nota: Anotacao
   editavel: boolean
+  /** Pastas minhas, para onde posso mover. */
+  pastas: PastaDeAnotacoes[]
+  compartilhada: boolean
   podeApagar: boolean
   aoSalvar: (titulo: string, texto: string) => Promise<void>
+  aoMudar: (m: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada'>>) => void
   aoApagar: () => void
 }) {
   const [titulo, setTitulo] = useState(nota.titulo)
@@ -304,8 +353,7 @@ function Editor({
       .catch((e: Error) => setEstado(e.message))
   }
   return (
-    <section className="bloco" aria-labelledby="t-anotacao">
-      <h2 id="t-anotacao">Anotação</h2>
+    <div className="anotacoes__editor">
       <label className="campo">
         <span className="rotulo">Título</span>
         <input value={titulo} maxLength={80} readOnly={!editavel} onChange={(e) => setTitulo(e.target.value)} onBlur={salvar} />
@@ -313,7 +361,7 @@ function Editor({
       <label className="campo">
         <span className="rotulo">Texto</span>
         <textarea
-          rows={12}
+          rows={14}
           value={texto}
           maxLength={LIMITE_DO_TEXTO}
           readOnly={!editavel}
@@ -324,12 +372,33 @@ function Editor({
           {estado || (editavel ? 'Salva ao sair do campo.' : '')}
         </span>
       </label>
+      {editavel && (
+        <div className="anotacoes__barra">
+          <label className="campo anotacoes__mover">
+            <span className="rotulo">Pasta</span>
+            <select value={nota.pasta_id ?? ''} onChange={(e) => aoMudar({ pasta_id: e.target.value || null })}>
+              <option value="">Solta (sem pasta)</option>
+              {pastas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!nota.pasta_id && (
+            <label className="opcao">
+              <input type="checkbox" checked={compartilhada} onChange={(e) => aoMudar({ compartilhada: e.target.checked })} />
+              <span>Compartilhar com a mesa</span>
+            </label>
+          )}
+        </div>
+      )}
       {podeApagar && (
         <button type="button" className="botao botao--fantasma" onClick={aoApagar}>
           <Icone nome="lixo" />
           Apagar anotação
         </button>
       )}
-    </section>
+    </div>
   )
 }

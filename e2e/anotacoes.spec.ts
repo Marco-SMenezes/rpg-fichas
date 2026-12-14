@@ -1,25 +1,50 @@
 import { expect, test } from '@playwright/test'
 import { EU, ligarNuvem, OUTRO } from './nuvem-simulada'
 
-test.describe('anotações da campanha em pastas', () => {
-  test('o mestre cria pasta, escreve uma anotação e compartilha com a mesa', async ({ page }) => {
+test.describe('anotações da campanha, como um gerenciador de arquivos', () => {
+  test('o mestre cria pasta e anotação solta, abre a pasta, escreve dentro e compartilha', async ({ page }) => {
     const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
     await page.goto('#/c/c1/anotacoes')
-    await expect(page.getByText('Nenhuma pasta ainda')).toBeVisible()
-    await page.getByLabel('Nova pasta').fill('Lugares')
+    await expect(page.getByText('Nada aqui ainda')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Nova pasta' }).click()
+    await page.getByLabel('Nome da pasta').fill('Lugares')
     await page.getByRole('button', { name: 'Criar pasta' }).click()
-    await expect(page.getByLabel('Nome da pasta')).toHaveValue('Lugares')
+    await expect(page.getByRole('button', { name: /^Lugares/ })).toBeVisible()
+
+    // Anotação solta, na raiz.
+    await page.getByRole('button', { name: 'Nova anotação' }).click()
+    await page.getByLabel('Título').fill('Ideia solta')
+    await page.getByLabel('Texto').fill('Um dragão no porão.')
+    await page.getByLabel('Texto').blur()
+    await expect(page.getByText('Salvo.')).toBeVisible()
+    expect(nuvem.tabela('anotacoes')[0]).toMatchObject({ titulo: 'Ideia solta', pasta_id: null })
+    await page.getByRole('button', { name: 'Anotações', exact: true }).click()
+    await expect(page.getByRole('button', { name: /Ideia solta/ })).toBeVisible()
+
+    // Abrir a pasta e escrever dentro.
+    await page.getByRole('button', { name: /^Lugares/ }).click()
+    await expect(page.getByText('Esta pasta está vazia.')).toBeVisible()
     await page.getByRole('button', { name: 'Nova anotação' }).click()
     await page.getByLabel('Título').fill('A vila')
     await page.getByLabel('Texto').fill('Há uma taverna na entrada.')
     await page.getByLabel('Texto').blur()
     await expect(page.getByText('Salvo.')).toBeVisible()
-    expect(nuvem.tabela('anotacoes')[0]).toMatchObject({ titulo: 'A vila', texto: 'Há uma taverna na entrada.' })
+    expect(nuvem.tabela('anotacoes')[1]).toMatchObject({ titulo: 'A vila', pasta_id: nuvem.tabela('pastas_anotacoes')[0]!.id })
+
+    // Voltar para a pasta pelo caminho e compartilhar.
+    await page.getByRole('button', { name: 'Lugares', exact: true }).click()
     await page.getByLabel('Compartilhar com a mesa').check()
     await expect.poll(() => nuvem.tabela('pastas_anotacoes')[0]?.compartilhada).toBe(true)
+
+    // Mover a solta para a pasta pelo seletor.
+    await page.getByRole('button', { name: 'Anotações', exact: true }).click()
+    await page.getByRole('button', { name: /Ideia solta/ }).click()
+    await page.getByRole('combobox').selectOption({ label: 'Lugares' })
+    await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe(nuvem.tabela('pastas_anotacoes')[0]!.id)
   })
 
-  test('jogador lê a pasta compartilhada do mestre sem poder editar, e apagar a pasta leva as notas', async ({ page }) => {
+  test('jogador lê a pasta do mestre sem editar, e apagar a própria pasta leva as notas', async ({ page }) => {
     const nuvem = await ligarNuvem(page, {
       campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: OUTRO }],
       membros: [{ campanha_id: 'c1', usuario: EU }],
@@ -27,20 +52,24 @@ test.describe('anotações da campanha em pastas', () => {
     nuvem.tabela('pastas_anotacoes').push({ id: 'p1', campanha_id: 'c1', autor: OUTRO, nome: 'Lugares', compartilhada: true })
     nuvem
       .tabela('anotacoes')
-      .push({ id: 'n1', campanha_id: 'c1', pasta_id: 'p1', autor: OUTRO, titulo: 'A vila', texto: 'Segredo aberto', atualizado_em: '' })
+      .push({ id: 'n1', campanha_id: 'c1', pasta_id: 'p1', autor: OUTRO, titulo: 'A vila', texto: 'Segredo aberto', compartilhada: false })
     await page.goto('#/c/c1/anotacoes')
-    await page.getByRole('button', { name: /Lugares/ }).click()
+    await page.getByRole('button', { name: /^Lugares/ }).click()
     await expect(page.getByText('Pasta de Mestre, só leitura.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Nova anotação' })).toHaveCount(0)
     await page.getByRole('button', { name: /A vila/ }).click()
     await expect(page.getByLabel('Texto')).toHaveValue('Segredo aberto')
     await expect(page.getByLabel('Texto')).not.toBeEditable()
     await expect(page.getByRole('button', { name: 'Apagar anotação' })).toHaveCount(0)
 
-    await page.getByLabel('Nova pasta').fill('Meu diário')
+    await page.getByRole('button', { name: 'Anotações', exact: true }).click()
+    await page.getByRole('button', { name: 'Nova pasta' }).click()
+    await page.getByLabel('Nome da pasta').fill('Meu diário')
     await page.getByRole('button', { name: 'Criar pasta' }).click()
+    await page.getByRole('button', { name: /^Meu diário/ }).click()
     await page.getByRole('button', { name: 'Apagar pasta' }).click()
     await page.getByRole('dialog', { name: 'Apagar pasta' }).getByRole('button', { name: 'Apagar' }).click()
-    await expect(page.getByRole('button', { name: /Meu diário/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Meu diário/ })).toHaveCount(0)
     expect(nuvem.tabela('pastas_anotacoes')).toHaveLength(1)
   })
 })
