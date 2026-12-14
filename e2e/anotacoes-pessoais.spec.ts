@@ -20,8 +20,8 @@ test.describe('anotações pessoais, na página principal', () => {
 
     await page.getByRole('button', { name: 'Nova anotação' }).click()
     await page.getByLabel('Título').fill('Vilão')
-    await page.getByLabel('Texto').fill('Um mago sombrio.')
-    await page.getByLabel('Texto').blur()
+    await page.getByRole('textbox', { name: 'Texto da anotação' }).fill('Um mago sombrio.')
+    await page.getByRole('textbox', { name: 'Texto da anotação' }).blur()
     await expect(page.getByText('Salvo.')).toBeVisible()
     await expect.poll(() => nuvem.tabela('anotacoes')[0]).toMatchObject({ titulo: 'Vilão', campanha_id: null, pasta_id: null })
 

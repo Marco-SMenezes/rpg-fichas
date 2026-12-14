@@ -5,7 +5,9 @@ test('a busca acha anotações pessoais e de campanha, e abre a achada', async (
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
   const base = { pasta_id: null, autor: EU, compartilhada: false, atualizado_em: '2026-12-01T00:00:00Z' }
   nuvem.tabela('anotacoes').push({ ...base, id: 'n1', campanha_id: null, titulo: 'Vilão', texto: 'Um mago sombrio na Torre.' })
-  nuvem.tabela('anotacoes').push({ ...base, id: 'n2', campanha_id: 'c1', titulo: 'Entrada', texto: 'A torre fica ao norte. **Cuidado** com o vigia.' })
+  nuvem
+    .tabela('anotacoes')
+    .push({ ...base, id: 'n2', campanha_id: 'c1', titulo: 'Entrada', texto: 'A torre fica ao norte. **Cuidado** com o vigia.' })
   nuvem.tabela('anotacoes').push({ ...base, id: 'n3', campanha_id: 'c1', titulo: 'Taverna', texto: 'Cerveja barata.' })
   await page.goto('#/anotacoes')
   await page.getByLabel('Palavra ou trecho').fill('TORRE')
@@ -17,5 +19,5 @@ test('a busca acha anotações pessoais e de campanha, e abre a achada', async (
   await page.getByRole('link', { name: /Entrada/ }).click()
   await expect(page).toHaveURL(/#\/c\/c1\/anotacoes\/n2$/)
   await expect(page.getByRole('textbox', { name: 'Título' })).toHaveValue('Entrada')
-  await expect(page.locator('.formatado strong')).toHaveText('Cuidado')
+  await expect(page.getByRole('textbox', { name: 'Texto da anotação' }).locator('strong')).toHaveText('Cuidado')
 })

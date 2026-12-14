@@ -1,46 +1,27 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type DragEvent as EventoDeArrastar,
-  type PointerEvent as EventoDeCaneta,
-  type ReactNode,
-} from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent as EventoDeArrastar, type PointerEvent as EventoDeCaneta, type ReactNode } from 'react'
 import {
   ajustarAnotacao,
   alterarPasta,
   apagarAnotacao,
   apagarPasta,
   criarAnotacao,
-  adicionarImagem,
-  apagarImagem,
   criarPasta,
-  LIMITE_DA_IMAGEM,
-  LIMITE_DE_IMAGENS,
-  listarImagens,
-  LIMITE_DO_TEXTO,
   listarAnotacoes,
   listarPastas,
   salvarAnotacao,
   type Anotacao,
-  type ImagemDeAnotacao,
   type PastaDeAnotacoes,
 } from '../../../nuvem/anotacoes'
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
-import { lerImagemDeAnotacao } from '../../../imagem/retrato'
-import { alternarCaixa, aplicarFormato, marcaDeImagem, tirarImagem, type Alvos, type Formato } from '../../../anotacoes/formatacao'
+import type { Alvos } from '../../../anotacoes/formatacao'
 import { dataBr, modeloDeSessao, proximaSessao } from '../../../anotacoes/diario'
-import { aplicarSugestao, sugerir } from '../../../anotacoes/sugestoes'
-import { Formatado } from '../../../anotacoes/Formatado'
+import { EditorDeAnotacao } from './EditorDeAnotacao'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
-import type { Termo } from '../../../anotacoes/termos'
-import { ETIQUETAS, filtrarPorEtiqueta, type EtiquetaId } from '../../../anotacoes/etiquetas'
+import { filtrarPorEtiqueta, type EtiquetaId } from '../../../anotacoes/etiquetas'
 import { EtiquetaDeAnotacao, FiltroDeEtiqueta } from '../../componentes/EtiquetaDeAnotacao'
-import { ResumoDeTermo, useIndiceDeTermos } from '../../componentes/ResumoDeTermo'
+import { useIndiceDeTermos } from '../../componentes/ResumoDeTermo'
 import { usePersonagens } from '../../estado'
 import { caminho } from '../../rotas'
 import { useCarga } from './usarCarga'
@@ -63,7 +44,6 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
   const [pastaId, setPastaId] = useState<string | null>(null)
   const [notaId, setNotaId] = useState<string | null>(null)
   const [filtro, setFiltro] = useState<EtiquetaId | null>(null)
-  const [editarAoAbrir, setEditarAoAbrir] = useState<string | null>(null)
   const [nomeNovo, setNomeNovo] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
@@ -158,7 +138,6 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
       .then(async (n) => {
         await salvarAnotacao(n.id, modelo.titulo, modelo.texto)
         setNotas((l) => [...l, { ...n, titulo: modelo.titulo, texto: modelo.texto }])
-        setEditarAoAbrir(n.id)
         setNotaId(n.id)
       })
       .catch(falhou)
@@ -478,11 +457,10 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
         )}
 
         {nota ? (
-          <Editor
+          <EditorDeAnotacao
             key={nota.id}
             nota={nota}
             alvos={alvos}
-            editarAoAbrir={editarAoAbrir === nota.id}
             editavel={minha(nota.autor)}
             pastas={pastas.filter((p) => minha(p.autor))}
             compartilhada={compartilhadaNota(nota)}
@@ -596,319 +574,5 @@ function NomeDaPasta({ pasta, aoMudar, aoFechar }: { pasta: PastaDeAnotacoes; ao
         }}
       />
     </label>
-  )
-}
-
-const FORMATOS: { formato: Formato; nome: string; rotulo: ReactNode }[] = [
-  { formato: 'negrito', nome: 'Negrito', rotulo: <strong>N</strong> },
-  { formato: 'italico', nome: 'Itálico', rotulo: <em>I</em> },
-  { formato: 'titulo', nome: 'Cabeçalho', rotulo: 'Cabeçalho' },
-  { formato: 'lista', nome: 'Lista', rotulo: 'Lista' },
-  { formato: 'caixa', nome: 'Caixa de marcar', rotulo: 'Caixa' },
-]
-
-function Editor({
-  nota,
-  alvos,
-  editarAoAbrir,
-  editavel,
-  pastas,
-  compartilhada,
-  pessoal,
-  campanhas,
-  aoLigar,
-  podeApagar,
-  aoSalvar,
-  aoMudar,
-  aoApagar,
-}: {
-  nota: Anotacao
-  alvos: Alvos
-  /** Abre já no modo de escrever, mesmo com texto (modelo de diário). */
-  editarAoAbrir: boolean
-  editavel: boolean
-  /** Pastas minhas, para onde posso mover. */
-  pastas: PastaDeAnotacoes[]
-  compartilhada: boolean
-  pessoal: boolean
-  /** Campanhas a que posso ligar uma anotação pessoal. */
-  campanhas: MinhaCampanha[]
-  aoLigar: (campanhaId: string) => void
-  podeApagar: boolean
-  aoSalvar: (titulo: string, texto: string) => Promise<void>
-  aoMudar: (m: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'etiqueta'>>) => void
-  aoApagar: () => void
-}) {
-  const [titulo, setTitulo] = useState(nota.titulo)
-  const [texto, setTexto] = useState(nota.texto)
-  const [estado, setEstado] = useState('')
-  // Anotação nova (vazia) abre direto para escrever; as com texto abrem lidas, com a formatação.
-  const [editando, setEditando] = useState(editavel && (editarAoAbrir || !nota.texto))
-  const campo = useRef<HTMLTextAreaElement>(null)
-  const [imagens, setImagens] = useState<ImagemDeAnotacao[] | null>(null)
-  const [imagemAberta, setImagemAberta] = useState<{ url: string; legenda: string } | null>(null)
-  useEffect(() => {
-    let vivo = true
-    listarImagens(nota.id)
-      .then((l) => vivo && setImagens(l))
-      .catch(() => vivo && setImagens([]))
-    return () => {
-      vivo = false
-    }
-  }, [nota.id])
-  const mapaDeImagens = useMemo(() => (imagens ? new Map(imagens.map((x) => [x.id, x.imagem])) : undefined), [imagens])
-  const trocarTexto = (novo: string) => {
-    setTexto(novo)
-    gravar(titulo, novo)
-  }
-  const acrescentarImagem = async (arquivo: File | undefined) => {
-    if (!arquivo) return
-    if ((imagens?.length ?? 0) >= LIMITE_DE_IMAGENS) return setEstado(`Limite de ${LIMITE_DE_IMAGENS} imagens por anotação.`)
-    try {
-      setEstado('Preparando a imagem…')
-      const url = await lerImagemDeAnotacao(arquivo, LIMITE_DA_IMAGEM)
-      const legenda = arquivo.name.replace(/\.[^.]+$/, '').slice(0, 80)
-      const nova = await adicionarImagem(nota.id, url, legenda)
-      setImagens((l) => [...(l ?? []), nova])
-      const marca = marcaDeImagem(nova.id, legenda)
-      const pos = campo.current?.selectionStart ?? texto.length
-      const antes = texto.slice(0, pos)
-      const prefixo = antes && !antes.endsWith('\n') ? '\n' : ''
-      trocarTexto(antes + prefixo + marca + '\n' + texto.slice(pos))
-    } catch (e) {
-      setEstado(e instanceof Error ? e.message : 'Não foi possível guardar a imagem.')
-    }
-  }
-  const removerImagem = (img: ImagemDeAnotacao) => {
-    apagarImagem(img.id)
-      .then(() => {
-        setImagens((l) => (l ?? []).filter((x) => x.id !== img.id))
-        trocarTexto(tirarImagem(texto, img.id))
-      })
-      .catch((e: Error) => setEstado(e.message))
-  }
-  const [termoAberto, setTermoAberto] = useState<Termo | null>(null)
-  const [cursor, setCursor] = useState(0)
-  // Seleção a aplicar assim que o texto novo estiver no campo (antes de a pessoa continuar digitando).
-  const selecionar = useRef<{ ini: number; fim: number } | null>(null)
-  useLayoutEffect(() => {
-    const alvo = selecionar.current
-    const el = campo.current
-    if (!alvo || !el) return
-    selecionar.current = null
-    el.focus()
-    el.setSelectionRange(alvo.ini, alvo.fim)
-  }, [texto])
-  const sugestoes = editando ? sugerir(texto, cursor, alvos) : null
-  const escolher = (item: { rotulo: string; inserir: string }) => {
-    if (!sugestoes) return
-    const r = aplicarSugestao(texto, sugestoes, item)
-    setTexto(r.texto)
-    setCursor(r.cursor)
-    selecionar.current = { ini: r.cursor, fim: r.cursor }
-  }
-  const gravar = (t: string, x: string) => {
-    setEstado('Salvando…')
-    aoSalvar(t, x)
-      .then(() => setEstado('Salvo.'))
-      .catch((e: Error) => setEstado(e.message))
-  }
-  const salvar = () => {
-    if (titulo === nota.titulo && texto === nota.texto) return
-    gravar(titulo, texto)
-  }
-  const alternar = (linha: number) => {
-    const novo = alternarCaixa(texto, linha)
-    setTexto(novo)
-    gravar(titulo, novo)
-  }
-  const formatar = (formato: Formato) => {
-    const el = campo.current
-    if (!el) return
-    const r = aplicarFormato(texto, el.selectionStart, el.selectionEnd, formato)
-    setTexto(r.texto)
-    selecionar.current = { ini: r.ini, fim: r.fim }
-  }
-  return (
-    <div className="anotacoes__editor">
-      {podeApagar && (
-        <div className="anotacoes__editor-topo">
-          <button
-            type="button"
-            className="botao botao--fantasma botao--icone"
-            onClick={aoApagar}
-            aria-label="Apagar anotação"
-            title="Apagar anotação"
-          >
-            <Icone nome="lixo" />
-          </button>
-        </div>
-      )}
-      <label className="campo">
-        <span className="rotulo">Título</span>
-        <input value={titulo} maxLength={80} readOnly={!editavel} onChange={(e) => setTitulo(e.target.value)} onBlur={salvar} />
-      </label>
-      {editando ? (
-        <div className="campo">
-          <label htmlFor={`texto-${nota.id}`} className="rotulo">
-            Texto
-          </label>
-          <div className="formatacao__barra" role="toolbar" aria-label="Formatação">
-            {FORMATOS.map((f) => (
-              <button
-                key={f.formato}
-                type="button"
-                className="botao botao--fantasma"
-                onClick={() => formatar(f.formato)}
-                aria-label={f.nome}
-                title={f.nome}
-              >
-                {f.rotulo}
-              </button>
-            ))}
-          </div>
-          <div className="imagens-da-nota">
-            <label className="botao">
-              <Icone nome="mapa" />
-              Adicionar imagem ou mapa
-              <input
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(e) => {
-                  void acrescentarImagem(e.target.files?.[0])
-                  e.target.value = ''
-                }}
-              />
-            </label>
-            {(imagens ?? []).map((img) => (
-              <span key={img.id} className="imagens-da-nota__item">
-                <img src={img.imagem} alt={img.legenda} />
-                <button
-                  type="button"
-                  className="botao botao--fantasma botao--icone"
-                  onClick={() => removerImagem(img)}
-                  aria-label={`Apagar imagem ${img.legenda}`}
-                >
-                  <Icone nome="lixo" />
-                </button>
-              </span>
-            ))}
-          </div>
-          <textarea
-            id={`texto-${nota.id}`}
-            ref={campo}
-            rows={14}
-            value={texto}
-            maxLength={LIMITE_DO_TEXTO}
-            onChange={(e) => {
-              setTexto(e.target.value)
-              setCursor(e.target.selectionStart)
-            }}
-            onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
-            onBlur={(e) => {
-              // Tocar na barra de formatação não é "sair do campo".
-              if (e.relatedTarget instanceof Element && e.relatedTarget.closest('.formatacao__barra')) return
-              salvar()
-            }}
-          />
-          {sugestoes && (
-            <div className="sugestoes" role="group" aria-label="Sugestões de menção">
-              {sugestoes.itens.map((it) => (
-                <button key={it.inserir} type="button" className="botao" onPointerDown={(e) => e.preventDefault()} onClick={() => escolher(it)}>
-                  {it.rotulo}
-                </button>
-              ))}
-            </div>
-          )}
-          <span className="campo__ajuda" aria-live="polite">
-            {estado ||
-              'Salva ao sair do campo. Use ** para negrito, * para itálico, # para título, - para lista, @ para citar um personagem e [[ para ligar outra anotação.'}
-          </span>
-        </div>
-      ) : (
-        <div className="campo">
-          <span className="rotulo">Texto</span>
-          <Formatado
-            texto={texto}
-            alvos={alvos}
-            imagens={mapaDeImagens}
-            aoAlternar={editavel ? alternar : undefined}
-            aoAbrirTermo={setTermoAberto}
-            aoAbrirImagem={(url, legenda) => setImagemAberta({ url, legenda })}
-          />
-          <Dialogo aberto={!!imagemAberta} titulo={imagemAberta?.legenda || 'Imagem'} aoFechar={() => setImagemAberta(null)} larga>
-            {imagemAberta && <img className="imagem-ampliada" src={imagemAberta.url} alt={imagemAberta.legenda} />}
-          </Dialogo>
-          <ResumoDeTermo termo={termoAberto} aoFechar={() => setTermoAberto(null)} />
-          <span className="campo__ajuda" aria-live="polite">
-            {estado}
-          </span>
-        </div>
-      )}
-      {editavel && (
-        <button
-          type="button"
-          className="botao"
-          onClick={() => {
-            if (editando) salvar()
-            setEditando(!editando)
-          }}
-        >
-          {editando ? 'Pronto' : 'Editar texto'}
-        </button>
-      )}
-      {editavel && (
-        <div className="anotacoes__barra">
-          <label className="campo anotacoes__mover">
-            <span className="rotulo">Pasta</span>
-            <select value={nota.pasta_id ?? ''} onChange={(e) => aoMudar({ pasta_id: e.target.value || null })}>
-              <option value="">Solta (sem pasta)</option>
-              {pastas.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="campo anotacoes__mover">
-            <span className="rotulo">Etiqueta</span>
-            <select value={nota.etiqueta ?? ''} onChange={(e) => aoMudar({ etiqueta: (e.target.value || null) as EtiquetaId | null })}>
-              <option value="">Sem etiqueta</option>
-              {ETIQUETAS.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          {nota.pasta_id && (
-            <button type="button" className="botao" onClick={() => aoMudar({ pasta_id: null })}>
-              <Icone nome="subir" />
-              Tirar da pasta
-            </button>
-          )}
-          {pessoal && campanhas.length > 0 && (
-            <label className="campo anotacoes__mover">
-              <span className="rotulo">Ligar a uma campanha</span>
-              <select value="" onChange={(e) => e.target.value && aoLigar(e.target.value)}>
-                <option value="">Só pessoal</option>
-                {campanhas.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.nome}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {!pessoal && !nota.pasta_id && (
-            <label className="opcao">
-              <input type="checkbox" checked={compartilhada} onChange={(e) => aoMudar({ compartilhada: e.target.checked })} />
-              <span>Compartilhar com a mesa</span>
-            </label>
-          )}
-        </div>
-      )}
-    </div>
   )
 }

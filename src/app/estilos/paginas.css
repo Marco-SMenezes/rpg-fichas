@@ -5182,29 +5182,6 @@ a.arquivo {
   min-height: 2.75rem;
   min-width: 2.75rem;
 }
-.formatado {
-  display: grid;
-  gap: var(--e-8);
-  overflow-wrap: anywhere;
-}
-.formatado :is(p, h3, h4, h5, ul, ol) {
-  margin: 0;
-}
-.formatado :is(ul, ol) {
-  padding-left: 1.4rem;
-}
-.formatado p {
-  white-space: pre-wrap;
-}
-.formatado__caixas {
-  list-style: none;
-  padding-left: 0;
-}
-.formatado__feito {
-  text-decoration: line-through;
-  color: var(--tinta-suave);
-}
-
 /* Busca nas anotações */
 .busca-anotacoes {
   list-style: none;
@@ -5307,31 +5284,6 @@ a.arquivo {
 }
 
 /* Imagens e mapas dentro das anotações */
-.formatado__imagem {
-  margin: 0;
-  display: grid;
-  gap: var(--e-4);
-}
-.formatado__imagem button {
-  all: unset;
-  cursor: zoom-in;
-  display: block;
-}
-.formatado__imagem button:focus-visible {
-  outline: 2px solid var(--acento-forte);
-  outline-offset: 2px;
-}
-.formatado__imagem img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border-radius: var(--raio);
-  border: 1px solid var(--linha);
-}
-.formatado__imagem figcaption {
-  font-size: var(--t-14);
-  color: var(--tinta-suave);
-}
 .imagem-ampliada {
   display: block;
   max-width: 100%;
@@ -5354,4 +5306,129 @@ a.arquivo {
   object-fit: cover;
   border-radius: var(--raio);
   border: 1px solid var(--linha);
+}
+
+/* Editor da anotação: escreve-se direto em cima do texto formatado */
+.editor-texto {
+  display: grid;
+  gap: var(--e-8);
+}
+.editor-texto__area {
+  min-height: 12rem;
+  padding: var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.editor-texto__area:focus-visible {
+  border-color: var(--acento-forte);
+  box-shadow: 0 0 0 2px var(--acento-forte);
+}
+.editor-texto__area[contenteditable='false'] {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 0;
+}
+.editor-texto__area > * + * {
+  margin-top: var(--e-4);
+}
+.editor-texto__area :is(p, h3, h4, h5, ul, ol) {
+  margin-block: 0;
+}
+.editor-texto__area h1 {
+  font-size: var(--t-24, 1.5rem);
+  margin: var(--e-8) 0 0;
+}
+.editor-texto__area h2 {
+  font-size: 1.25rem;
+  margin: var(--e-8) 0 0;
+}
+.editor-texto__area h3 {
+  font-size: 1.1rem;
+  margin: var(--e-8) 0 0;
+}
+.editor-texto__area :is(ul, ol) {
+  padding-left: 1.4rem;
+}
+.editor-texto__area ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+}
+.editor-texto__area li[data-checked] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-8);
+}
+.editor-texto__area li[data-checked] > label {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 1.6em;
+  cursor: pointer;
+}
+.editor-texto__area li[data-checked] > label input {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--acento);
+}
+.editor-texto__area li[data-checked] > div {
+  flex: 1;
+  min-width: 0;
+}
+.editor-texto__area li[data-checked='true'] > div {
+  text-decoration: line-through;
+  color: var(--tinta-suave);
+}
+.editor-texto__area p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--tinta-suave);
+}
+.editor-texto__rodape {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  gap: var(--e-4);
+  padding-block: var(--e-4);
+  background: var(--superficie);
+  z-index: 2;
+}
+.formatacao__barra [aria-pressed='true'] {
+  background: var(--superficie-3);
+  border-color: var(--linha-forte);
+}
+.editor-imagem {
+  display: grid;
+  gap: var(--e-4);
+  margin-block: var(--e-4);
+}
+.editor-imagem button {
+  all: unset;
+  cursor: zoom-in;
+  display: block;
+}
+.editor-imagem img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--raio);
+  border: 1px solid var(--linha);
+}
+.editor-imagem--selecionada img {
+  outline: 2px solid var(--acento-forte);
+}
+.editor-imagem__legenda {
+  font-size: var(--t-14);
+  color: var(--tinta-suave);
+}
+span.termo {
+  cursor: pointer;
 }

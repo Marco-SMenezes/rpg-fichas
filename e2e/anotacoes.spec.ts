@@ -15,8 +15,8 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     // Anotação solta, na raiz.
     await page.getByRole('button', { name: 'Nova anotação' }).click()
     await page.getByLabel('Título').fill('Ideia solta')
-    await page.getByLabel('Texto').fill('Um dragão no porão.')
-    await page.getByLabel('Texto').blur()
+    await page.getByRole('textbox', { name: 'Texto da anotação' }).fill('Um dragão no porão.')
+    await page.getByRole('textbox', { name: 'Texto da anotação' }).blur()
     await expect(page.getByText('Salvo.')).toBeVisible()
     expect(nuvem.tabela('anotacoes')[0]).toMatchObject({ titulo: 'Ideia solta', pasta_id: null })
     await page.getByRole('button', { name: 'Anotações', exact: true }).click()
@@ -27,8 +27,8 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect(page.getByText('Esta pasta está vazia.')).toBeVisible()
     await page.getByRole('button', { name: 'Nova anotação' }).click()
     await page.getByLabel('Título').fill('A vila')
-    await page.getByLabel('Texto').fill('Há uma taverna na entrada.')
-    await page.getByLabel('Texto').blur()
+    await page.getByRole('textbox', { name: 'Texto da anotação' }).fill('Há uma taverna na entrada.')
+    await page.getByRole('textbox', { name: 'Texto da anotação' }).blur()
     await expect(page.getByText('Salvo.')).toBeVisible()
     expect(nuvem.tabela('anotacoes')[1]).toMatchObject({ titulo: 'A vila', pasta_id: nuvem.tabela('pastas_anotacoes')[0]!.id })
 
@@ -87,7 +87,7 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect(page.getByRole('button', { name: 'Nova anotação' })).toHaveCount(0)
     await page.getByRole('button', { name: /A vila/ }).click()
     await expect(page.getByText('Segredo aberto')).toBeVisible()
-    await expect(page.getByLabel('Texto')).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Texto da anotação' })).toHaveAttribute('contenteditable', 'false')
     await expect(page.getByRole('button', { name: 'Editar texto' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Apagar anotação' })).toHaveCount(0)
 
@@ -116,7 +116,7 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2)
     await page.mouse.down()
     await page.mouse.up()
-    await expect(page.getByLabel('Texto')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Texto da anotação' })).toBeVisible()
     await page.getByRole('button', { name: 'Voltar' }).click()
     // Segurar um instante e arrastar até a pasta.
     await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2)
@@ -125,7 +125,7 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await page.mouse.move(para.x + para.width / 2, para.y + para.height / 2, { steps: 5 })
     await page.mouse.up()
     await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe('p1')
-    await expect(page.getByLabel('Texto')).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'Texto da anotação' })).toHaveCount(0)
   })
 
   test('apagar a anotação é um botão pequeno no topo dela, com confirmação', async ({ page }) => {
