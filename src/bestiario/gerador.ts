@@ -193,6 +193,12 @@ export function comTracoSorteado(tracos: TextoDeMonstro[], tipo: TipoDeTraco, a:
   return tracos.some((t) => t.nome === tipo) ? tracos.map((t) => (t.nome === tipo ? novo : t)) : [novo, ...tracos]
 }
 
+/** Define o texto de um dos três traços (cria se não existe; texto vazio tira o traço da lista). Os outros ficam como estão. */
+export function comTextoDoTraco(tracos: TextoDeMonstro[], tipo: TipoDeTraco, texto: string): TextoDeMonstro[] {
+  if (!texto.trim()) return tracos.filter((t) => t.nome !== tipo)
+  return tracos.some((t) => t.nome === tipo) ? tracos.map((t) => (t.nome === tipo ? { ...t, texto } : t)) : [{ nome: tipo, texto }, ...tracos]
+}
+
 /** Atributo à moda de personagem: 4d6, descarta o menor. */
 export function rolarAtributo(a: Aleatorio): number {
   const d = Array.from({ length: 4 }, () => Math.floor(a() * 6) + 1).sort((x, y) => x - y)

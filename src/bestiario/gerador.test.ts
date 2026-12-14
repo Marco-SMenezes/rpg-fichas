@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { normalizarMonstro } from '../regras/dnd5e/dados/monstros/busca'
 import {
+  comTextoDoTraco,
   comTracoSorteado,
   criarDeModelo,
   rolarAtributo,
@@ -149,5 +150,15 @@ describe('gerador de personagens', () => {
       expect(t.length).toBeGreaterThanOrEqual(1)
       expect(new Set(t).size).toBe(t.length)
     }
+  })
+
+  it('editar o texto de um traço cria, troca ou tira só aquele', () => {
+    const t = [
+      { nome: 'Aparência', texto: 'a' },
+      { nome: 'Outro', texto: 'x' },
+    ]
+    expect(comTextoDoTraco(t, 'Aparência', 'b')).toEqual([{ nome: 'Aparência', texto: 'b' }, t[1]])
+    expect(comTextoDoTraco(t, 'Objetivo', 'c')[0]).toEqual({ nome: 'Objetivo', texto: 'c' })
+    expect(comTextoDoTraco(t, 'Aparência', '  ')).toEqual([t[1]])
   })
 })
