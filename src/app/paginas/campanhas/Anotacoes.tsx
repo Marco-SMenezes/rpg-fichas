@@ -540,6 +540,12 @@ function Editor({
               ))}
             </select>
           </label>
+          {nota.pasta_id && (
+            <button type="button" className="botao" onClick={() => aoMudar({ pasta_id: null })}>
+              <Icone nome="subir" />
+              Tirar da pasta
+            </button>
+          )}
           {!nota.pasta_id && (
             <label className="opcao">
               <input type="checkbox" checked={compartilhada} onChange={(e) => aoMudar({ compartilhada: e.target.checked })} />
