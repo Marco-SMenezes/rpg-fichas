@@ -540,6 +540,19 @@ function Editor({
   }
   return (
     <div className="anotacoes__editor">
+      {podeApagar && (
+        <div className="anotacoes__editor-topo">
+          <button
+            type="button"
+            className="botao botao--fantasma botao--icone"
+            onClick={aoApagar}
+            aria-label="Apagar anotação"
+            title="Apagar anotação"
+          >
+            <Icone nome="lixo" />
+          </button>
+        </div>
+      )}
       <label className="campo">
         <span className="rotulo">Título</span>
         <input value={titulo} maxLength={80} readOnly={!editavel} onChange={(e) => setTitulo(e.target.value)} onBlur={salvar} />
@@ -597,12 +610,6 @@ function Editor({
             </label>
           )}
         </div>
-      )}
-      {podeApagar && (
-        <button type="button" className="botao botao--fantasma" onClick={aoApagar}>
-          <Icone nome="lixo" />
-          Apagar anotação
-        </button>
       )}
     </div>
   )
