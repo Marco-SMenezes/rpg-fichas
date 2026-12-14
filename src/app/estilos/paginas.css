@@ -5103,3 +5103,18 @@ span.anotacoes__trecho {
   color: var(--tinta-suave);
   font-size: var(--t-14);
 }
+.anotacoes__voltar {
+  margin-bottom: var(--e-8);
+}
+.anotacoes__trecho--alvo,
+.arquivo--alvo {
+  outline: 2px dashed var(--acento);
+  outline-offset: 2px;
+  background: var(--acento-fundo);
+}
+.arquivo--levando {
+  opacity: 0.5;
+}
+.arquivo[draggable='true'] {
+  cursor: grab;
+}
