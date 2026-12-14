@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizarMonstro } from '../regras/dnd5e/dados/monstros/busca'
-import { criarDeModelo, MODELOS, ORIGENS_DE_NOME, sortearNome, sortearTracos, variar } from './gerador'
+import { criarDeModelo, MODELOS, ORIGENS_DE_NOME, sortearIdiomas, sortearNome, sortearTendencia, sortearTracos, variar } from './gerador'
 
 const guarda = normalizarMonstro(
   { id: 'srd-guard', nome: 'Guarda', nd: '1/8', pv: 11, ca: 16, atributos: { for: 13, des: 12, con: 12, int: 10, sab: 11, car: 10 } },
@@ -47,5 +47,32 @@ describe('gerador de personagens', () => {
   it('os modelos apontam para ids do SRD', () => {
     expect(MODELOS.length).toBeGreaterThan(8)
     expect(MODELOS.every((m) => m.id.startsWith('srd-'))).toBe(true)
+  })
+
+  it('sorteia tendência respeitando a restrição do modelo', () => {
+    expect(sortearTendencia('qualquer tendência', fixo(0))).toBe('leal e bom')
+    for (let i = 0; i < 40; i++) {
+      expect(sortearTendencia('qualquer tendência não leal', Math.random)).not.toMatch(/leal/)
+      expect(sortearTendencia('qualquer tendência não boa', Math.random)).not.toMatch(/bom/)
+    }
+    expect(sortearTendencia('neutro e mau', Math.random)).toBe('neutro e mau')
+  })
+
+  it('sorteia idiomas concretos no lugar de "um idioma qualquer"', () => {
+    expect(sortearIdiomas('um idioma qualquer (geralmente Comum)', 'anao', Math.random)).toBe('Comum')
+    const dois = sortearIdiomas('quaisquer dois idiomas', 'anao', Math.random).split(', ')
+    expect(dois).toHaveLength(2)
+    expect(dois).toContain('Comum')
+    expect(sortearIdiomas('quaisquer quatro idiomas', 'elfo', Math.random).split(', ')).toHaveLength(4)
+    expect(sortearIdiomas('Comum, Orc', 'humano', Math.random)).toBe('Comum, Orc')
+  })
+
+  it('criarDeModelo não deixa "qualquer" nem campo-modelo sem preencher', () => {
+    const modelo = { ...guarda, subtipo: 'qualquer raça', tendencia: 'qualquer tendência', idiomas: 'quaisquer dois idiomas' }
+    const m = criarDeModelo(modelo, 'inimigo', 'elfo', Math.random)
+    expect(m.subtipo).toBe('elfo')
+    expect(m.tendencia).not.toMatch(/qualquer/)
+    expect(m.idiomas).not.toMatch(/qualquer|quaisquer/)
+    expect(m.idiomas.split(', ')).toHaveLength(2)
   })
 })
