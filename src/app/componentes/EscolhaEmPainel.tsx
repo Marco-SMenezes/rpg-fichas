@@ -4,6 +4,8 @@ import { Dialogo } from './Dialogo'
 export interface OpcaoDoPainel {
   id: string
   nome: string
+  /** Selo ao lado do nome (ex.: a edição). */
+  selo?: ReactNode
   /** Linha antes da descrição (ex.: pré-requisito). */
   antes?: ReactNode
   /** O que a opção faz. */
@@ -72,7 +74,10 @@ export function EscolhaEmPainel({
     <div className="escolha-painel">
       {mostrarEscolhida && escolhida && (
         <div className="escolha-painel__escolhida">
-          <strong>{escolhida.nome}</strong>
+          <strong>
+            {escolhida.nome}
+            {escolhida.selo}
+          </strong>
           {escolhida.antes && <span className="campo__ajuda">{escolhida.antes}</span>}
           {escolhida.detalhe && <span className="campo__ajuda">{escolhida.detalhe}</span>}
           {escolhida.motivo && <span className="campo__ajuda opcao__motivo">{escolhida.motivo}</span>}
@@ -106,7 +111,10 @@ export function EscolhaEmPainel({
                   onClick={() => o.id === valor && fechar()}
                 />
                 <span className="opcao__texto">
-                  <span className="opcao__titulo">{o.nome}</span>
+                  <span className="opcao__titulo">
+                    {o.nome}
+                    {o.selo}
+                  </span>
                   {o.antes && <span className="opcao__detalhe">{o.antes}</span>}
                   {o.detalhe && <span className="opcao__detalhe">{o.detalhe}</span>}
                   {o.motivo && <span className="opcao__detalhe opcao__motivo">{o.motivo}</span>}

@@ -21,6 +21,7 @@ import { ConteudoDoCartao } from '../componentes/ConteudoDoCartao'
 import { blocosFiltrados, type Cartao } from '../../escudo/cartoes'
 import { cartoesDeEquipamento, cartoesDeRegras } from '../../guia/cartoes'
 import { comFavoritosPrimeiro, useFavoritos } from '../../guia/favoritos'
+import { SeloEdicao } from '../componentes/SeloEdicao'
 import { DetalheMagia } from './ficha/blocos/Magias'
 
 const SECOES = [
@@ -401,7 +402,8 @@ function Magias({ termo, soFav, limite, aoVerTodas, lista, nivel }: PropsDeLista
           aberto={termo !== ''}
           titulo={
             <>
-              {m.nome} <EtiquetasDaMagia m={m} />
+              {m.nome}
+              <SeloEdicao item={m} /> <EtiquetasDaMagia m={m} />
             </>
           }
           detalhe={`${m.nivel === 0 ? 'Truque' : `${m.nivel}º nível`} · ${m.escola}`}
@@ -432,13 +434,13 @@ function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           favorito={`classes:${c.id}`}
           nome={c.nome}
           aberto={termo !== ''}
-          titulo={c.nome}
+          titulo={<>{c.nome}<SeloEdicao item={c} /></>}
           detalhe={`d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')}${c.fonte ? ` (${siglaDaPagina(c)})` : pag(c.pagina)}`}
         >
           <ListaHabilidades itens={filtrarPorLivros(c.habilidades, ativos)} nivel />
           <h3>{c.nomeSubclasse}</h3>
           {filtrarPorLivros(c.subclasses, ativos).map((s) => (
-            <Item key={s.id} titulo={s.nome} detalhe={`${s.resumo} (${siglaDaPagina(s)})`}>
+            <Item key={s.id} titulo={<>{s.nome}<SeloEdicao item={s} /></>} detalhe={`${s.resumo} (${siglaDaPagina(s)})`}>
               <ListaHabilidades itens={s.habilidades} nivel />
             </Item>
           ))}
@@ -467,7 +469,7 @@ function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           favorito={`racas:${r.id}`}
           nome={r.nome}
           aberto={termo !== ''}
-          titulo={r.nome}
+          titulo={<>{r.nome}<SeloEdicao item={r} /></>}
           detalhe={`${textoAumentos(r.aumentos) || 'atributos à escolha'} · ${String(r.deslocamento).replace('.', ',')} m · ${r.tamanho.toLowerCase()}${pag(r.pagina)}`}
         >
           <ListaHabilidades itens={r.tracos} />
@@ -476,7 +478,7 @@ function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
             {r.idiomasExtras ? ' e mais um à escolha' : ''}.
           </p>
           {r.subracas.map((s) => (
-            <Item key={s.id} titulo={s.nome} detalhe={`${textoAumentos(s.aumentos)}${pag(s.pagina)}`}>
+            <Item key={s.id} titulo={<>{s.nome}<SeloEdicao item={s} /></>} detalhe={`${textoAumentos(s.aumentos)}${pag(s.pagina)}`}>
               <ListaHabilidades itens={s.tracos} />
             </Item>
           ))}
@@ -499,7 +501,7 @@ function Antecedentes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           favorito={`antecedentes:${a.id}`}
           nome={a.nome}
           aberto={termo !== ''}
-          titulo={a.nome}
+          titulo={<>{a.nome}<SeloEdicao item={a} /></>}
           detalhe={`${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')}${pag(a.pagina)}`}
         >
           <dl className="definicoes definicoes--curtas">
@@ -533,7 +535,7 @@ function Talentos({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           favorito={`talentos:${t.id}`}
           nome={t.nome}
           aberto={termo !== ''}
-          titulo={t.nome}
+          titulo={<>{t.nome}<SeloEdicao item={t} /></>}
           detalhe={`${t.requisito ? `requer ${t.requisito.texto.toLowerCase()} · ` : ''}${siglaDaPagina(t)}`}
         >
           <p>{t.resumo}</p>

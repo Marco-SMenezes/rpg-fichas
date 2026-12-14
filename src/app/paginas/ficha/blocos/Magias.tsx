@@ -1,3 +1,4 @@
+import { SeloEdicao } from '../../../componentes/SeloEdicao'
 import { useMemo, useState } from 'react'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
@@ -63,18 +64,21 @@ function AprendidaNo({ p, id }: { p: Personagem; id: string }) {
 
 export function Etiquetas({ m }: { m: Magia }) {
   return (
-    <span className="magia__etiquetas">
-      {m.concentracao && (
-        <span className="etiqueta" title="Concentração">
-          C
-        </span>
-      )}
-      {m.ritual && (
-        <span className="etiqueta" title="Ritual">
-          R
-        </span>
-      )}
-    </span>
+    <>
+      <SeloEdicao item={m} />
+      <span className="magia__etiquetas">
+        {m.concentracao && (
+          <span className="etiqueta" title="Concentração">
+            C
+          </span>
+        )}
+        {m.ritual && (
+          <span className="etiqueta" title="Ritual">
+            R
+          </span>
+        )}
+      </span>
+    </>
   )
 }
 

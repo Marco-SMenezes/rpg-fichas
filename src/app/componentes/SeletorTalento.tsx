@@ -3,6 +3,7 @@ import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../regras/dnd5
 import { semIdiomasConhecidos } from '../../regras/dnd5e/motor/idiomas'
 import type { CategoriaDeTalento, Talento, TalentoEscolhido } from '../../regras/dnd5e/tipos'
 import { useLivrosAtivos } from '../livros'
+import { SeloEdicao } from './SeloEdicao'
 import { EscolhaEmPainel } from './EscolhaEmPainel'
 
 interface Props {
@@ -55,6 +56,7 @@ export function SeletorTalento({
   ).map((x) => ({
     id: x.id,
     nome: x.nome,
+    selo: <SeloEdicao item={x} ativos={livros} />,
     antes: x.requisito ? `Pré-requisito: ${x.requisito.texto}` : undefined,
     detalhe: (
       <>
@@ -71,7 +73,8 @@ export function SeletorTalento({
         <div className="talento__escolhido">
           <span className="rotulo">{rotulo}</span>
           <p>
-            <strong>{t.nome}</strong> <span className="suave">({siglaDaPagina(t)})</span>
+            <strong>{t.nome}</strong>
+            <SeloEdicao item={t} ativos={livros} /> <span className="suave">({siglaDaPagina(t)})</span>
           </p>
           {t.requisito && <p className="campo__ajuda">Pré-requisito: {t.requisito.texto}</p>}
           <p className="campo__ajuda">

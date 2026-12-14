@@ -25,6 +25,7 @@ import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../../regras/d
 import { useLivrosAtivos } from '../../livros'
 import type { Atributo, Especializavel, Habilidade, PericiaId, ValoresAtributos } from '../../../regras/dnd5e/tipos'
 import { sinal } from '../../../rolagem/rolagem'
+import { SeloEdicao } from '../../componentes/SeloEdicao'
 import { CamposHistoria } from '../../componentes/CamposHistoria'
 import { EditorIncremento } from '../../componentes/EditorIncremento'
 import { opcoesJaUsadas, SeletorEscolha } from '../../componentes/SeletorEscolha'
@@ -209,7 +210,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
                   idiomasEscolhidos: [],
                 })
               }
-              titulo={x.nome}
+              titulo={<>{x.nome}<SeloEdicao item={x} /></>}
               detalhe={`${(aumentosDaEspecieValem(r, x) && textoAumentos(x.aumentos)) || (edicaoDoItem(x) === '2024' || r.edicao === '2024' ? 'sem aumento de atributo' : 'à escolha')} · ${String(x.deslocamento).replace('.', ',')} m · ${siglaDaPagina(x)}`}
             />
           ))}
@@ -225,7 +226,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
                 nome="subraca"
                 marcado={s.id === r.subracaId}
                 aoMudar={() => mudar({ subracaId: s.id, idiomasEscolhidos: [] })}
-                titulo={s.nome}
+                titulo={<>{s.nome}<SeloEdicao item={s} /></>}
                 detalhe={[textoAumentos(s.aumentos), s.resumo, siglaDaPagina(s)].filter(Boolean).join(' · ')}
               />
             ))}
@@ -394,7 +395,7 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
                     pvRolagens: [],
                   })
                 }
-                titulo={c.nome}
+                titulo={<>{c.nome}<SeloEdicao item={c} /></>}
                 detalhe={`Dado de vida d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')} · ${siglaDaPagina(c)}`}
               />
             ))}
@@ -459,7 +460,7 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
                 nome="subclasse-inicial"
                 marcado={r.subclasseId === s.id}
                 aoMudar={() => mudar({ subclasseId: s.id })}
-                titulo={s.nome}
+                titulo={<>{s.nome}<SeloEdicao item={s} /></>}
                 detalhe={`${s.resumo} ${siglaDaPagina(s)}`}
               />
             ))}
@@ -588,7 +589,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
                   talentoDoAntecedente: undefined,
                 })
               }
-              titulo={a.nome}
+              titulo={<>{a.nome}<SeloEdicao item={a} /></>}
               detalhe={`${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${siglaDaPagina(a)}`}
             />
           ))}
@@ -1065,7 +1066,7 @@ export function PassoNiveis({ r, mudar }: PropsPasso) {
                 nome="subclasse"
                 marcado={r.subclasseId === s.id}
                 aoMudar={() => mudar({ subclasseId: s.id })}
-                titulo={s.nome}
+                titulo={<>{s.nome}<SeloEdicao item={s} /></>}
                 detalhe={`${s.resumo} ${siglaDaPagina(s)}`}
               />
             ))}
