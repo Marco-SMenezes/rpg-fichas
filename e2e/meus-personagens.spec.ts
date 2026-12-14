@@ -1,6 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { guardarPersonagensDoMestre, personagemDoMestre } from './fichas'
 import { ligarNuvem } from './nuvem-simulada'
+
+const aba = (page: Page, nome: string) => page.getByRole('group', { name: 'Seção do personagem' }).getByRole('button', { name: nome, exact: true }).click()
 
 test.beforeEach(async ({ page }) => {
   await ligarNuvem(page, { logado: false })
@@ -64,6 +66,7 @@ test('criar rápido: papel e modelo escolhidos viram um personagem pronto', asyn
 
   await expect(page).toHaveURL(/#\/monstro\//)
   await expect(page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Aliado' })).toHaveAttribute('aria-pressed', 'true')
+  await aba(page, 'Combate')
   await expect(page.getByLabel('Classe de Armadura')).toHaveValue('16')
 
   await page.goto('#/meus-personagens')
@@ -75,10 +78,12 @@ test('criar rápido: tudo aleatório cria um personagem com personalidade', asyn
   await page.getByRole('button', { name: 'Criar rápido' }).click()
   await page.getByRole('dialog', { name: 'Criar rápido' }).getByRole('button', { name: 'Tudo aleatório' }).click()
   await expect(page).toHaveURL(/#\/monstro\//)
-  await expect(page.getByRole('heading', { name: 'Personalidade' }).or(page.getByText('Personalidade').first())).toBeVisible()
   // Nenhum campo fica com o texto genérico do modelo ("qualquer raça", "qualquer tendência", "um idioma qualquer").
   for (const campo of ['Raça', 'Tendência']) await expect(page.getByRole('combobox', { name: campo, exact: true })).not.toHaveValue(/qualquer/)
+  await aba(page, 'Detalhes')
   await expect(page.getByLabel('Idiomas')).not.toHaveValue(/qualquer|quaisquer/)
+  await aba(page, 'Traços e ações')
+  await expect(page.getByLabel('Traços: nome 1')).toHaveValue('Personalidade')
 })
 
 test('no editor, sortear nome troca o nome', async ({ page }) => {
@@ -105,21 +110,25 @@ test('editor: rolar vida, perícias legíveis, sortear personalidade junto dos t
 
   // Nome só com o primeiro nome; CA e origem da CA do mago batem.
   await expect(page.getByLabel('Nome', { exact: true })).not.toHaveValue(/ /)
+  await aba(page, 'Combate')
   await expect(page.getByLabel('Classe de Armadura')).toHaveValue('15')
   await expect(page.getByLabel('Origem da CA')).toHaveValue('armadura arcana')
 
   // O nome da perícia aparece inteiro (o campo não fica espremido pelo bônus).
+  await aba(page, 'Detalhes')
   const nomePericia = page.getByLabel('Perícia 1')
   await expect(nomePericia).not.toHaveValue('')
   expect((await nomePericia.boundingBox())!.width).toBeGreaterThan(120)
 
   // Rolar vida muda os pontos de vida segundo os dados (9d8: de 9 a 72).
+  await aba(page, 'Combate')
   await page.getByRole('button', { name: 'Rolar vida' }).click()
   const pv = Number(await page.getByLabel('Pontos de vida (média)').inputValue())
   expect(pv).toBeGreaterThanOrEqual(9)
   expect(pv).toBeLessThanOrEqual(72)
 
   // O botão de sortear personalidade fica na seção dos traços.
+  await aba(page, 'Traços e ações')
   const traços = page.locator('section.bloco', { has: page.getByRole('heading', { name: 'Traços' }) })
   await traços.getByRole('button', { name: 'Sortear personalidade' }).click()
   await expect(traços.getByLabel('Traços: nome 1')).toHaveValue('Personalidade')
