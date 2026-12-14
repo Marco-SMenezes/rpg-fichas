@@ -15,6 +15,14 @@ import { caminho, irPara } from '../../rotas'
 const TAMANHOS = ['Miúdo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Imenso']
 const NDS = ['0', '1/8', '1/4', '1/2', ...Array.from({ length: 30 }, (_, i) => String(i + 1))]
 
+type AbaDoEditor = 'geral' | 'combate' | 'detalhes' | 'textos'
+const ABAS: { id: AbaDoEditor; nome: string }[] = [
+  { id: 'geral', nome: 'Geral' },
+  { id: 'combate', nome: 'Combate' },
+  { id: 'detalhes', nome: 'Detalhes' },
+  { id: 'textos', nome: 'Traços e ações' },
+]
+
 const LISTAS: [keyof Pick<Monstro, 'tracos' | 'acoes' | 'acoesBonus' | 'reacoes' | 'lendarias'>, string][] = [
   ['tracos', 'Traços'],
   ['acoes', 'Ações'],
@@ -52,6 +60,7 @@ export function EditorMonstro({ id }: { id: string }) {
 
 function Editor({ m }: { m: Monstro }) {
   const [excluindo, setExcluindo] = useState(false)
+  const [aba, setAba] = useState<AbaDoEditor>('geral')
   const mudar = (parte: Partial<Monstro>) => meusMonstros.salvar({ ...m, ...parte })
   const texto = (k: keyof Monstro, rotulo: string, dica = '') => (
     <label className="campo">
@@ -84,178 +93,193 @@ function Editor({ m }: { m: Monstro }) {
         }
       />
       <main id="conteudo" tabIndex={-1} className="pagina editor-monstro">
+        <div className="segmentos segmentos--cheio editor-monstro__abas" role="group" aria-label="Seção do personagem">
+          {ABAS.map((a) => (
+            <button key={a.id} type="button" aria-pressed={aba === a.id} onClick={() => setAba(a.id)}>
+              {a.nome}
+            </button>
+          ))}
+        </div>
         <div className="editor-monstro__form">
-          <section className="bloco">
-            <h2>Identidade</h2>
-            {m.origem === 'meu' && <CampoDePapel papel={papelDe(m)} aoMudar={(papel) => mudar({ papel })} />}
-            <CampoRetrato
-              rotulo="Foto do personagem"
-              ajuda="Opcional. Sem foto, aparece o ícone do tipo."
-              valor={m.foto}
-              nome={m.nome}
-              aoMudar={(foto) => (foto ? mudar({ foto }) : mudar({ foto: undefined }))}
-            />
-            {texto('nome', 'Nome')}
-            {m.origem === 'meu' && (
+          <div className="editor-monstro__aba" hidden={aba !== 'geral'}>
+            <section className="bloco">
+              <h2>Identidade</h2>
+              {m.origem === 'meu' && <CampoDePapel papel={papelDe(m)} aoMudar={(papel) => mudar({ papel })} />}
+              <CampoRetrato
+                rotulo="Foto do personagem"
+                ajuda="Opcional. Sem foto, aparece o ícone do tipo."
+                valor={m.foto}
+                nome={m.nome}
+                aoMudar={(foto) => (foto ? mudar({ foto }) : mudar({ foto: undefined }))}
+              />
+              {texto('nome', 'Nome')}
+              {m.origem === 'meu' && (
+                <div className="acoes">
+                  <button
+                    type="button"
+                    className="botao"
+                    onClick={() =>
+                      mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random, false) })
+                    }
+                  >
+                    <Icone nome="d20" />
+                    Sortear nome
+                  </button>
+                  <button
+                    type="button"
+                    className="botao"
+                    onClick={() => mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random) })}
+                  >
+                    <Icone nome="d20" />
+                    Nome e sobrenome
+                  </button>
+                </div>
+              )}
+              <div className="editor-monstro__grade">
+                <label className="campo">
+                  <span className="rotulo">Tamanho</span>
+                  <select value={m.tamanho} onChange={(e) => mudar({ tamanho: e.target.value })}>
+                    {TAMANHOS.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="campo">
+                  <span className="rotulo">Tipo</span>
+                  <select value={m.tipo} onChange={(e) => mudar({ tipo: e.target.value })}>
+                    {!TIPOS_DE_MONSTRO.includes(m.tipo) && <option value={m.tipo}>{m.tipo || '—'}</option>}
+                    {TIPOS_DE_MONSTRO.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
+                <Lista
+                  rotulo={papelDe(m) === 'inimigo' ? 'Subtipo' : 'Raça'}
+                  valor={m.subtipo}
+                  opcoes={papelDe(m) === 'inimigo' ? [...RACAS, ...OUTROS_SUBTIPOS] : RACAS}
+                  aoMudar={(v) => mudar({ subtipo: v })}
+                />
+                {m.origem === 'meu' && papelDe(m) !== 'inimigo' && (
+                  <Lista
+                    rotulo="Classe"
+                    valor={m.classe ?? ''}
+                    opcoes={CLASSES}
+                    vazio="Sem classe"
+                    aoMudar={(v) => mudar({ classe: v || undefined })}
+                  />
+                )}
+                <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} aoMudar={(v) => mudar({ tendencia: v })} />
+              </div>
+            </section>
+          </div>
+
+          <div className="editor-monstro__aba" hidden={aba !== 'combate'}>
+            <section className="bloco">
+              <h2>Defesa e movimento</h2>
+              <div className="editor-monstro__grade">
+                {numero('ca', 'Classe de Armadura')}
+                {texto('caDescricao', 'Origem da CA', 'armadura natural…')}
+                {numero('pv', 'Pontos de vida (média)')}
+                {texto('dadosDeVida', 'Dados de vida', '2d6')}
+              </div>
               <div className="acoes">
                 <button
                   type="button"
                   className="botao"
-                  onClick={() =>
-                    mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random, false) })
-                  }
+                  disabled={rolarVida(m.dadosDeVida, () => 0) === null}
+                  onClick={() => mudar({ pv: rolarVida(m.dadosDeVida, Math.random) ?? m.pv })}
                 >
                   <Icone nome="d20" />
-                  Sortear nome
-                </button>
-                <button
-                  type="button"
-                  className="botao"
-                  onClick={() => mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random) })}
-                >
-                  <Icone nome="d20" />
-                  Nome e sobrenome
+                  Rolar vida
                 </button>
               </div>
-            )}
-            <div className="editor-monstro__grade">
-              <label className="campo">
-                <span className="rotulo">Tamanho</span>
-                <select value={m.tamanho} onChange={(e) => mudar({ tamanho: e.target.value })}>
-                  {TAMANHOS.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="campo">
-                <span className="rotulo">Tipo</span>
-                <select value={m.tipo} onChange={(e) => mudar({ tipo: e.target.value })}>
-                  {!TIPOS_DE_MONSTRO.includes(m.tipo) && <option value={m.tipo}>{m.tipo || '—'}</option>}
-                  {TIPOS_DE_MONSTRO.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <Lista
-                rotulo={papelDe(m) === 'inimigo' ? 'Subtipo' : 'Raça'}
-                valor={m.subtipo}
-                opcoes={papelDe(m) === 'inimigo' ? [...RACAS, ...OUTROS_SUBTIPOS] : RACAS}
-                aoMudar={(v) => mudar({ subtipo: v })}
-              />
-              {m.origem === 'meu' && papelDe(m) !== 'inimigo' && (
-                <Lista
-                  rotulo="Classe"
-                  valor={m.classe ?? ''}
-                  opcoes={CLASSES}
-                  vazio="Sem classe"
-                  aoMudar={(v) => mudar({ classe: v || undefined })}
-                />
-              )}
-              <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} aoMudar={(v) => mudar({ tendencia: v })} />
-            </div>
-          </section>
+              {texto('deslocamento', 'Deslocamento', '9 m, voo 18 m')}
+            </section>
 
-          <section className="bloco">
-            <h2>Defesa e movimento</h2>
-            <div className="editor-monstro__grade">
-              {numero('ca', 'Classe de Armadura')}
-              {texto('caDescricao', 'Origem da CA', 'armadura natural…')}
-              {numero('pv', 'Pontos de vida (média)')}
-              {texto('dadosDeVida', 'Dados de vida', '2d6')}
-            </div>
-            <div className="acoes">
-              <button
-                type="button"
-                className="botao"
-                disabled={rolarVida(m.dadosDeVida, () => 0) === null}
-                onClick={() => mudar({ pv: rolarVida(m.dadosDeVida, Math.random) ?? m.pv })}
-              >
-                <Icone nome="d20" />
-                Rolar vida
-              </button>
-            </div>
-            {texto('deslocamento', 'Deslocamento', '9 m, voo 18 m')}
-          </section>
-
-          <section className="bloco">
-            <h2>Atributos</h2>
-            <div className="editor-monstro__atributos">
-              {ATRIBUTOS.map((a) => (
-                <label key={a.id} className="campo">
-                  <span className="rotulo">{a.abrev}</span>
-                  <CampoNumero
-                    valor={m.atributos[a.id]}
-                    min={1}
-                    max={30}
-                    aoMudar={(v) => mudar({ atributos: { ...m.atributos, [a.id]: v ?? 10 } })}
-                  />
-                </label>
-              ))}
-            </div>
-            <p className="rotulo">Testes de resistência (deixe em branco se não tiver)</p>
-            <div className="editor-monstro__atributos">
-              {ATRIBUTOS.map((a) => (
-                <label key={a.id} className="campo">
-                  <span className="rotulo">{a.abrev}</span>
-                  <CampoNumero
-                    valor={m.salvaguardas[a.id]}
-                    vazio
-                    aoMudar={(v) => {
-                      const s = { ...m.salvaguardas }
-                      if (v === undefined) delete s[a.id]
-                      else s[a.id] = v
-                      mudar({ salvaguardas: s })
-                    }}
-                  />
-                </label>
-              ))}
-            </div>
-          </section>
-
-          <section className="bloco">
-            <h2>Detalhes</h2>
-            <ListaPericias m={m} mudar={mudar} />
-            {texto('vulnerabilidades', 'Vulnerabilidades')}
-            {texto('resistencias', 'Resistências')}
-            {texto('imunidades', 'Imunidades a dano')}
-            {texto('imunidadesACondicao', 'Imunidades a condições')}
-            {texto('sentidos', 'Sentidos', 'visão no escuro 18 m, Percepção passiva 10')}
-            {texto('idiomas', 'Idiomas')}
-            <label className="campo">
-              <span className="rotulo">Nível de desafio</span>
-              <select value={m.nd} onChange={(e) => mudar({ nd: e.target.value, xp: xpDoNd(e.target.value) })}>
-                {NDS.map((n) => (
-                  <option key={n} value={n}>
-                    {n} ({xpDoNd(n).toLocaleString('pt-BR')} XP)
-                  </option>
+            <section className="bloco">
+              <h2>Atributos</h2>
+              <div className="editor-monstro__atributos">
+                {ATRIBUTOS.map((a) => (
+                  <label key={a.id} className="campo">
+                    <span className="rotulo">{a.abrev}</span>
+                    <CampoNumero
+                      valor={m.atributos[a.id]}
+                      min={1}
+                      max={30}
+                      aoMudar={(v) => mudar({ atributos: { ...m.atributos, [a.id]: v ?? 10 } })}
+                    />
+                  </label>
                 ))}
-              </select>
-            </label>
-          </section>
+              </div>
+              <p className="rotulo">Testes de resistência (deixe em branco se não tiver)</p>
+              <div className="editor-monstro__atributos">
+                {ATRIBUTOS.map((a) => (
+                  <label key={a.id} className="campo">
+                    <span className="rotulo">{a.abrev}</span>
+                    <CampoNumero
+                      valor={m.salvaguardas[a.id]}
+                      vazio
+                      aoMudar={(v) => {
+                        const s = { ...m.salvaguardas }
+                        if (v === undefined) delete s[a.id]
+                        else s[a.id] = v
+                        mudar({ salvaguardas: s })
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
+            </section>
+          </div>
 
-          {LISTAS.map(([k, titulo]) => (
-            <ListaDeTextos key={k} titulo={titulo} itens={m[k]} aoMudar={(itens) => mudar({ [k]: itens } as Partial<Monstro>)}>
-              {k === 'tracos' && m.origem === 'meu' && (
-                <div className="acoes">
-                  <button type="button" className="botao" onClick={() => mudar({ tracos: comTracosSorteados(m, Math.random).tracos })}>
-                    <Icone nome="d20" />
-                    Sortear personalidade
-                  </button>
-                </div>
-              )}
-              {k === 'lendarias' && (
-                <label className="campo">
-                  <span className="rotulo">Texto antes das ações lendárias</span>
-                  <textarea
-                    className="editor-monstro__area"
-                    rows={linhasDe(m.descricaoLendaria)}
-                    value={m.descricaoLendaria}
-                    onChange={(e) => mudar({ descricaoLendaria: e.target.value })}
-                  />
-                </label>
-              )}
-            </ListaDeTextos>
-          ))}
+          <div className="editor-monstro__aba" hidden={aba !== 'detalhes'}>
+            <section className="bloco">
+              <h2>Detalhes</h2>
+              <ListaPericias m={m} mudar={mudar} />
+              {texto('vulnerabilidades', 'Vulnerabilidades')}
+              {texto('resistencias', 'Resistências')}
+              {texto('imunidades', 'Imunidades a dano')}
+              {texto('imunidadesACondicao', 'Imunidades a condições')}
+              {texto('sentidos', 'Sentidos', 'visão no escuro 18 m, Percepção passiva 10')}
+              {texto('idiomas', 'Idiomas')}
+              <label className="campo">
+                <span className="rotulo">Nível de desafio</span>
+                <select value={m.nd} onChange={(e) => mudar({ nd: e.target.value, xp: xpDoNd(e.target.value) })}>
+                  {NDS.map((n) => (
+                    <option key={n} value={n}>
+                      {n} ({xpDoNd(n).toLocaleString('pt-BR')} XP)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </section>
+          </div>
+
+          <div className="editor-monstro__aba" hidden={aba !== 'textos'}>
+            {LISTAS.map(([k, titulo]) => (
+              <ListaDeTextos key={k} titulo={titulo} itens={m[k]} aoMudar={(itens) => mudar({ [k]: itens } as Partial<Monstro>)}>
+                {k === 'tracos' && m.origem === 'meu' && (
+                  <div className="acoes">
+                    <button type="button" className="botao" onClick={() => mudar({ tracos: comTracosSorteados(m, Math.random).tracos })}>
+                      <Icone nome="d20" />
+                      Sortear personalidade
+                    </button>
+                  </div>
+                )}
+                {k === 'lendarias' && (
+                  <label className="campo">
+                    <span className="rotulo">Texto antes das ações lendárias</span>
+                    <textarea
+                      className="editor-monstro__area"
+                      rows={linhasDe(m.descricaoLendaria)}
+                      value={m.descricaoLendaria}
+                      onChange={(e) => mudar({ descricaoLendaria: e.target.value })}
+                    />
+                  </label>
+                )}
+              </ListaDeTextos>
+            ))}
+          </div>
         </div>
       </main>
 

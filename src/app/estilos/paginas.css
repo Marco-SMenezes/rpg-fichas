@@ -3296,22 +3296,33 @@ html.na-aba-dados .resultado {
 .editor-monstro {
   min-width: 0;
 }
-/* Os blocos da ficha se distribuem em colunas conforme a largura, sem deixar vazios no meio: cada bloco vai para a coluna mais curta. */
-.editor-monstro__form {
-  columns: 26rem;
-  column-gap: var(--e-24);
-  min-width: 0;
-}
-.editor-monstro__form > * {
-  break-inside: avoid;
+.segmentos.editor-monstro__abas {
+  max-inline-size: 60rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-bottom: var(--e-16);
 }
-/* As listas de texto (traços, ações...) podem continuar na coluna ao lado; cada item fica inteiro. */
-.editor-monstro__form > :has(.editor-monstro__texto) {
-  break-inside: auto;
+@media (max-width: 479px) {
+  .segmentos.editor-monstro__abas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .segmentos.editor-monstro__abas button:nth-child(2n) {
+    border-right: 0;
+  }
+  .segmentos.editor-monstro__abas button:nth-child(n + 3) {
+    border-top: 1px solid var(--linha-forte);
+  }
 }
-.editor-monstro__texto {
-  break-inside: avoid;
+/* Um assunto por vez, numa coluna só. */
+.editor-monstro__form {
+  max-inline-size: 60rem;
+  min-width: 0;
+}
+.editor-monstro__aba {
+  display: grid;
+  gap: var(--e-16);
+}
+.editor-monstro__aba[hidden] {
+  display: none;
 }
 .editor-monstro__form .bloco {
   display: grid;
