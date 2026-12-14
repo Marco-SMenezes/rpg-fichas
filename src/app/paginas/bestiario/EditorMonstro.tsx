@@ -9,6 +9,7 @@ import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
+import { comTracosSorteados, ORIGENS_DE_NOME, sortearNome } from '../../../bestiario/gerador'
 import { caminho, irPara } from '../../rotas'
 
 const TAMANHOS = ['Miúdo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Imenso']
@@ -36,12 +37,12 @@ export function EditorMonstro({ id }: { id: string }) {
   if (!m)
     return (
       <>
-        <Topo voltarPara={caminho.bestiario()} titulo="Personagem" />
+        <Topo voltarPara={caminho.meusPersonagens()} titulo="Personagem" />
         <main id="conteudo" tabIndex={-1} className="pagina vazio">
           <h1>Personagem não encontrado</h1>
           <p className="suave">Ele pode ter sido excluído.</p>
-          <a className="botao" href={caminho.bestiario()}>
-            Ver o bestiário
+          <a className="botao" href={caminho.meusPersonagens()}>
+            Ver meus personagens
           </a>
         </main>
       </>
@@ -68,7 +69,7 @@ function Editor({ m }: { m: Monstro }) {
   return (
     <>
       <Topo
-        voltarPara={caminho.bestiario()}
+        voltarPara={caminho.meusPersonagens()}
         titulo={m.nome}
         acoes={
           <button
@@ -95,6 +96,22 @@ function Editor({ m }: { m: Monstro }) {
               aoMudar={(foto) => (foto ? mudar({ foto }) : mudar({ foto: undefined }))}
             />
             {texto('nome', 'Nome')}
+            {m.origem === 'meu' && (
+              <div className="acoes">
+                <button
+                  type="button"
+                  className="botao"
+                  onClick={() => mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random) })}
+                >
+                  <Icone nome="d20" />
+                  Sortear nome
+                </button>
+                <button type="button" className="botao" onClick={() => mudar({ tracos: comTracosSorteados(m, Math.random).tracos })}>
+                  <Icone nome="d20" />
+                  Sortear personalidade
+                </button>
+              </div>
+            )}
             <div className="editor-monstro__grade">
               <label className="campo">
                 <span className="rotulo">Tamanho</span>
@@ -217,7 +234,7 @@ function Editor({ m }: { m: Monstro }) {
               className="botao botao--perigo"
               onClick={() => {
                 meusMonstros.excluir(m.id)
-                irPara(caminho.bestiario(), true)
+                irPara(caminho.meusPersonagens(), true)
               }}
             >
               <Icone nome="lixo" />

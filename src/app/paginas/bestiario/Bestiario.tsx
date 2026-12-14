@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { exportarMonstros, importarMonstros, meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
+import { useMemo, useState } from 'react'
+import { meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
 import { entraNoCombate, PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { filtrarMonstros, TIPOS_DE_MONSTRO } from '../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
@@ -11,7 +11,6 @@ import { comFoto, fotosDeMonstros, useFotosDeMonstros } from '../../../bestiario
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { caminho, irPara } from '../../rotas'
-import { baixarArquivo } from '../../util'
 import { CREDITO_SRD, SeletorOrdem, useMonstrosSRD, type OrdemDeMonstros } from '../Guia'
 
 type Origem = 'meus' | 'srd'
@@ -29,29 +28,35 @@ export function EtiquetaDePapel({ papel }: { papel: PapelDePersonagem }) {
 export function SeletorDeMonstro({
   aoEscolher,
   soMeus = false,
+  soSrd = false,
   paraCombate = false,
 }: {
   aoEscolher?: (m: Monstro) => void
   soMeus?: boolean
+  soSrd?: boolean
   /** Dentro do combate só entram os personagens que entram no combate; o NPC nunca aparece. */
   paraCombate?: boolean
 }) {
   const todos = useMeusMonstros()
   const meus = useMemo(() => (paraCombate ? todos.filter(entraNoCombate) : todos), [todos, paraCombate])
   const { lista: srd, erro } = useMonstrosSRD()
-  const [origem, setOrigem] = useState<Origem>(meus.length || soMeus ? 'meus' : 'srd')
+  const [origem, setOrigem] = useState<Origem>(soSrd ? 'srd' : meus.length || soMeus ? 'meus' : 'srd')
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
+  const [papel, setPapel] = useState<PapelDePersonagem | ''>('')
   const [ordem, setOrdem] = useState<OrdemDeMonstros>('nome')
   const [aberto, setAberto] = useState<string | null>(null)
   const fotos = useFotosDeMonstros()
   const [pondoFoto, setPondoFoto] = useState<Monstro | null>(null)
   const fonte = useMemo(() => (origem === 'meus' ? meus : (srd ?? []).map((m) => comFoto(m, fotos))), [origem, meus, srd, fotos])
-  const achados = useMemo(() => filtrarMonstros(fonte, { termo: busca, tipo, ndMin: null, ndMax: null, ordem }), [fonte, busca, tipo, ordem])
+  const achados = useMemo(() => {
+    const filtrados = filtrarMonstros(fonte, { termo: busca, tipo, ndMin: null, ndMax: null, ordem })
+    return origem === 'meus' && papel ? filtrados.filter((m) => papelDe(m) === papel) : filtrados
+  }, [fonte, busca, tipo, ordem, origem, papel])
 
   return (
     <div className="bestiario">
-      {!soMeus && (
+      {!soMeus && !soSrd && (
         <div className="segmentos segmentos--cheio" role="group" aria-label="Origem">
           <button type="button" aria-pressed={origem === 'meus'} onClick={() => setOrigem('meus')}>
             Meus personagens ({meus.length})
@@ -72,6 +77,19 @@ export function SeletorDeMonstro({
             spellCheck={false}
           />
         </label>
+        {origem === 'meus' && (
+          <label className="campo">
+            <span className="rotulo">Papel</span>
+            <select value={papel} onChange={(e) => setPapel(e.target.value as PapelDePersonagem | '')}>
+              <option value="">Todos</option>
+              {PAPEIS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <SeletorOrdem valor={ordem} aoMudar={setOrdem} />
         <label className="campo">
           <span className="rotulo">Tipo</span>
@@ -177,16 +195,6 @@ export function SeletorDeMonstro({
 }
 
 export function Bestiario() {
-  const meus = useMeusMonstros()
-  const entrada = useRef<HTMLInputElement>(null)
-  const [mensagem, setMensagem] = useState('')
-
-  async function importar(arquivo: File | undefined) {
-    if (!arquivo) return
-    const r = importarMonstros(await arquivo.text())
-    setMensagem(r.ok ? `${r.quantos} ${r.quantos === 1 ? 'personagem importado' : 'personagens importados'}.` : r.erro)
-  }
-
   return (
     <>
       <Topo voltarPara={caminho.guia()} titulo="Bestiário" />
@@ -194,45 +202,16 @@ export function Bestiario() {
         <div className="lista__cabeca">
           <div>
             <h1>Bestiário</h1>
-            <p className="suave">Os monstros do SRD e os seus personagens (inimigos, aliados e NPCs). Os seus ficam na sua conta e só você vê.</p>
+            <p className="suave">Os monstros do SRD. Copie um para os seus personagens para ajustar e usar na campanha.</p>
           </div>
           <div className="acoes">
-            <button type="button" className="botao" onClick={() => entrada.current?.click()}>
-              <Icone nome="subir" />
-              Importar
-            </button>
-            <button
-              type="button"
-              className="botao"
-              disabled={!meus.length}
-              onClick={() => baixarArquivo('meus-personagens.json', exportarMonstros(meus))}
-            >
-              <Icone nome="baixar" />
-              Exportar meus personagens
-            </button>
-            <button type="button" className="botao botao--primario" onClick={() => irPara(caminho.monstro(meusMonstros.novo().id))}>
-              <Icone nome="mais" />
-              Novo personagem
-            </button>
+            <a className="botao" href={caminho.meusPersonagens()}>
+              <Icone nome="grade" />
+              Meus personagens
+            </a>
           </div>
-          <input
-            ref={entrada}
-            type="file"
-            accept="application/json,.json"
-            className="visualmente-oculto"
-            tabIndex={-1}
-            aria-hidden="true"
-            aria-label="Arquivo de personagens"
-            onChange={(e) => {
-              void importar(e.target.files?.[0])
-              e.target.value = ''
-            }}
-          />
         </div>
-        <p className="lista__mensagem" role="status" aria-live="polite">
-          {mensagem}
-        </p>
-        <SeletorDeMonstro />
+        <SeletorDeMonstro soSrd />
       </main>
     </>
   )

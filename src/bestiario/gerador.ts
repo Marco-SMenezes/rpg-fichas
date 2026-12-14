@@ -1,0 +1,151 @@
+/**
+ * Criar personagem rápido: modelos-base do SRD e sorteio de nome, traços e pequenas variações.
+ * Tudo puro: o gerador aleatório entra por parâmetro, para os testes serem repetíveis.
+ */
+import { ATRIBUTOS_DE_MONSTRO } from '../regras/dnd5e/dados/monstros/busca'
+import type { Monstro, TextoDeMonstro } from '../regras/dnd5e/dados/monstros/tipos'
+import { novoId } from '../universal/modelo'
+import { papelDe, type PapelDePersonagem } from './papeis'
+
+export type Aleatorio = () => number
+
+/** Modelos-base: personagens do SRD que servem de ponto de partida (id do SRD). */
+export const MODELOS: readonly { id: string; grupo: 'Gente comum' | 'Combatentes' | 'Conjuradores' }[] = [
+  { id: 'srd-commoner', grupo: 'Gente comum' },
+  { id: 'srd-noble', grupo: 'Gente comum' },
+  { id: 'srd-spy', grupo: 'Gente comum' },
+  { id: 'srd-guard', grupo: 'Combatentes' },
+  { id: 'srd-bandit', grupo: 'Combatentes' },
+  { id: 'srd-thug', grupo: 'Combatentes' },
+  { id: 'srd-scout', grupo: 'Combatentes' },
+  { id: 'srd-tribal-warrior', grupo: 'Combatentes' },
+  { id: 'srd-veteran', grupo: 'Combatentes' },
+  { id: 'srd-knight', grupo: 'Combatentes' },
+  { id: 'srd-bandit-captain', grupo: 'Combatentes' },
+  { id: 'srd-cultist', grupo: 'Conjuradores' },
+  { id: 'srd-acolyte', grupo: 'Conjuradores' },
+  { id: 'srd-priest', grupo: 'Conjuradores' },
+  { id: 'srd-mage', grupo: 'Conjuradores' },
+  { id: 'srd-druid', grupo: 'Conjuradores' },
+]
+
+const escolher = <T>(lista: readonly T[], a: Aleatorio): T => lista[Math.min(lista.length - 1, Math.floor(a() * lista.length))]!
+
+const NOMES = {
+  humano: {
+    nome: 'Humano',
+    dados: ['Aldric', 'Brenna', 'Caio', 'Dara', 'Elmo', 'Fenna', 'Gaspar', 'Helga', 'Ivo', 'Jara', 'Lucan', 'Mira', 'Nilo', 'Orla', 'Pedro', 'Rosa'],
+    sobrenomes: ['do Vale', 'Ferreiro', 'da Colina', 'Moinho', 'Corvo', 'Rocha', 'da Ponte', 'Tecelão', 'Mata-Ralos', 'do Rio', 'Pardal', 'Cervo'],
+  },
+  anao: {
+    nome: 'Anão',
+    dados: ['Borin', 'Dagna', 'Durgan', 'Eldra', 'Gimli', 'Hilda', 'Korgan', 'Magda', 'Orsik', 'Rurik', 'Thora', 'Vondal'],
+    sobrenomes: ['Martelo-Rubro', 'Barba-de-Ferro', 'Punho-de-Pedra', 'Escudo-Fundo', 'Forja-Antiga', 'Veio-de-Ouro'],
+  },
+  elfo: {
+    nome: 'Elfo',
+    dados: ['Aelar', 'Birel', 'Caelynn', 'Erevan', 'Faelar', 'Ilyana', 'Lia', 'Naivara', 'Quillathe', 'Soveliss', 'Thia', 'Varis'],
+    sobrenomes: ['Folha-de-Prata', 'Flor-da-Noite', 'Passo-Leve', 'Vento-Alto', 'Orvalho', 'Brilho-de-Lua'],
+  },
+  halfling: {
+    nome: 'Halfling',
+    dados: ['Alton', 'Bela', 'Cora', 'Eldon', 'Finnan', 'Garret', 'Lidda', 'Merric', 'Nedda', 'Pip', 'Seraphina', 'Wellby'],
+    sobrenomes: ['Pé-Ligeiro', 'Boa-Panela', 'Verde-Colina', 'Barril-Cheio', 'Trevo', 'Cantador'],
+  },
+  orc: {
+    nome: 'Orc',
+    dados: ['Dench', 'Gell', 'Henk', 'Holg', 'Imsh', 'Krusk', 'Mhurren', 'Ront', 'Shump', 'Thokk', 'Ugarth', 'Yurk'],
+    sobrenomes: ['Quebra-Osso', 'Dente-Torto', 'Olho-Vermelho', 'Sangue-Frio', 'Machado-Sujo', 'Crânio-Duro'],
+  },
+} as const
+
+export const ORIGENS_DE_NOME: readonly { id: keyof typeof NOMES; nome: string }[] = (Object.keys(NOMES) as (keyof typeof NOMES)[]).map((id) => ({
+  id,
+  nome: NOMES[id].nome,
+}))
+
+export function sortearNome(origem: keyof typeof NOMES, a: Aleatorio): string {
+  const o = NOMES[origem]
+  return `${escolher(o.dados, a)} ${escolher(o.sobrenomes, a)}`
+}
+
+const PERSONALIDADE = [
+  'Desconfia de estranhos e responde com meias palavras.',
+  'Fala demais quando está nervoso.',
+  'Faz piada de tudo, até do perigo.',
+  'Trata todos com uma cortesia exagerada.',
+  'Reclama do preço de qualquer coisa.',
+  'Calmo demais para a situação.',
+  'Adora fofoca e conhece todo mundo.',
+  'Teimoso: nunca admite um erro.',
+  'Generoso, mas cobra o favor depois.',
+  'Medroso, porém leal a quem o protege.',
+  'Curioso: faz perguntas demais.',
+  'Orgulhoso do ofício e de nada mais.',
+]
+
+const APARENCIA = [
+  'Cicatriz comprida no queixo.',
+  'Roupas remendadas e muito limpas.',
+  'Anel grande demais no dedo.',
+  'Cabelo trançado com fitas coloridas.',
+  'Falta um dente da frente.',
+  'Capa velha com o forro vermelho à mostra.',
+  'Mãos sujas de tinta ou graxa.',
+  'Olhos de cores diferentes.',
+  'Muito alto e meio curvado.',
+  'Tatuagem de pássaro no pescoço.',
+  'Coxeia da perna esquerda.',
+  'Sempre com um lenço no rosto.',
+]
+
+const OBJETIVO = [
+  'Quer pagar uma dívida antes do inverno.',
+  'Procura um parente que sumiu.',
+  'Guarda um segredo que valeria ouro.',
+  'Sonha em abrir o próprio negócio.',
+  'Quer vingança contra um antigo patrão.',
+  'Foge de alguém e não diz de quem.',
+  'Precisa de um remédio para a família.',
+  'Quer sair da cidade e nunca voltar.',
+  'Está a serviço de alguém poderoso.',
+  'Só quer ficar em paz.',
+]
+
+export function sortearTracos(a: Aleatorio): TextoDeMonstro[] {
+  return [
+    { nome: 'Personalidade', texto: escolher(PERSONALIDADE, a) },
+    { nome: 'Aparência', texto: escolher(APARENCIA, a) },
+    { nome: 'Objetivo', texto: escolher(OBJETIVO, a) },
+  ]
+}
+
+/** Pontos de vida de 85% a 115% e cada atributo de -1 a +1 (entre 1 e 30). O original não muda. */
+export function variar(m: Monstro, a: Aleatorio): Monstro {
+  const pv = Math.max(1, Math.round(m.pv * (0.85 + 0.3 * a())))
+  const atributos = { ...m.atributos }
+  for (const k of ATRIBUTOS_DE_MONSTRO) atributos[k] = Math.min(30, Math.max(1, atributos[k] + Math.min(2, Math.floor(a() * 3)) - 1))
+  return { ...m, pv, atributos }
+}
+
+const ROTULOS_SORTEADOS = ['Personalidade', 'Aparência', 'Objetivo']
+
+/** Troca os traços sorteados (se houver) por novos, mantendo os do modelo. */
+export function comTracosSorteados(m: Monstro, a: Aleatorio): Monstro {
+  return { ...m, tracos: [...sortearTracos(a), ...m.tracos.filter((t) => !ROTULOS_SORTEADOS.includes(t.nome))] }
+}
+
+export function criarDeModelo(modelo: Monstro, papel: PapelDePersonagem, origemDoNome: keyof typeof NOMES, a: Aleatorio): Monstro {
+  const agora = new Date().toISOString()
+  const base = comTracosSorteados(variar(structuredClone(modelo), a), a)
+  return {
+    ...base,
+    id: novoId('monstro'),
+    nome: sortearNome(origemDoNome, a),
+    origem: 'meu',
+    papel: papelDe({ papel }),
+    foto: undefined,
+    criadoEm: agora,
+    atualizadoEm: agora,
+  }
+}

@@ -162,7 +162,7 @@ test.describe('Meus personagens no combate', () => {
     await adicionar(page, 'Orc Chefe')
     await expect(page.locator('li.combate__linha', { hasText: 'Orc Chefe' })).toBeVisible()
     // O mestre muda o papel no bestiário (navegação na mesma página: o combate segue como estava).
-    await page.goto('#/bestiario')
+    await page.goto('#/meus-personagens')
     await page.locator('li.bestiario__item', { hasText: 'Orc Chefe' }).getByRole('link', { name: 'Editar' }).click()
     await page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Aliado' }).click()
     await page.goto('#/c/c1/combate')
