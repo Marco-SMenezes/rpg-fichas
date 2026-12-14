@@ -252,3 +252,27 @@
 .editor-texto__sugestoes:empty {
   display: none;
 }
+
+/* No celular a lista de pastas e anotações usa alvos e letras confortáveis para o dedo. */
+@media (max-width: 959px) {
+  .anotacoes__pasta {
+    min-height: var(--toque);
+    font-size: var(--t-18);
+  }
+  .anotacoes__pasta svg {
+    width: 1.625rem;
+    height: 1.625rem;
+  }
+  .anotacoes__pasta-conta {
+    font-size: var(--t-16);
+  }
+  .anotacoes__arvore .arquivo {
+    padding-block: var(--e-8);
+  }
+  .anotacoes__arvore .arquivo__nome {
+    font-size: var(--t-18);
+  }
+  .anotacoes__arvore .arquivo__marca {
+    font-size: var(--t-14);
+  }
+}
