@@ -5164,3 +5164,8 @@ a.arquivo {
   display: grid;
   gap: var(--e-16);
 }
+.anotacoes__editor-topo {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: calc(var(--e-8) * -1);
+}

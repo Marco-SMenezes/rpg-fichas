@@ -126,4 +126,20 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await expect.poll(() => nuvem.tabela('anotacoes')[0]?.pasta_id).toBe('p1')
     await expect(page.getByLabel('Texto')).toHaveCount(0)
   })
+
+  test('apagar a anotação é um botão pequeno no topo dela, com confirmação', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'A Mina Perdida', mestre: EU }] })
+    nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: 'c1', pasta_id: null, autor: EU, titulo: 'Rascunho', texto: 'x', compartilhada: false })
+    await page.goto('#/c/c1/anotacoes')
+    await page.getByRole('button', { name: /Rascunho/ }).click()
+    const apagar = page.getByRole('button', { name: 'Apagar anotação' })
+    const campo = await page.getByLabel('Título').boundingBox()
+    const botao = (await apagar.boundingBox())!
+    expect(botao.y).toBeLessThan(campo!.y)
+    expect(botao.width).toBeLessThan(80)
+    await apagar.click()
+    await page.getByRole('dialog', { name: 'Apagar anotação' }).getByRole('button', { name: 'Apagar' }).click()
+    await expect(page.getByRole('button', { name: /Rascunho/ })).toHaveCount(0)
+    expect(nuvem.tabela('anotacoes')).toHaveLength(0)
+  })
 })
