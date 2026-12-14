@@ -134,6 +134,12 @@ export function EditorDeAnotacao({
       </label>
       {editavel && (
         <div className="anotacoes__barra anotacoes__barra--propriedades">
+          {nota.pasta_id && (
+            <button type="button" className="botao" onClick={() => aoMudar({ pasta_id: null })}>
+              <Icone nome="subir" />
+              Tirar da pasta
+            </button>
+          )}
           <label className="campo anotacoes__mover">
             <span className="rotulo">Pasta</span>
             <select value={nota.pasta_id ?? ''} onChange={(e) => aoMudar({ pasta_id: e.target.value || null })}>
@@ -156,12 +162,6 @@ export function EditorDeAnotacao({
               ))}
             </select>
           </label>
-          {nota.pasta_id && (
-            <button type="button" className="botao" onClick={() => aoMudar({ pasta_id: null })}>
-              <Icone nome="subir" />
-              Tirar da pasta
-            </button>
-          )}
           {pessoal && campanhas.length > 0 && (
             <label className="campo anotacoes__mover">
               <span className="rotulo">Ligar a uma campanha</span>
