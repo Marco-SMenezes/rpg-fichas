@@ -5394,7 +5394,7 @@ a.arquivo {
 }
 .editor-texto__rodape {
   position: sticky;
-  bottom: 0;
+  top: 52px;
   display: grid;
   gap: var(--e-4);
   padding-block: var(--e-4);

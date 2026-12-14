@@ -112,6 +112,8 @@
 }
 .anotacoes__editor .editor-texto__rodape {
   background: var(--fundo);
+  padding-block: var(--e-4);
+  border-bottom: 1px solid var(--linha);
 }
 @media (max-width: 599px) {
   .anotacoes__editor > .campo:first-of-type input {
@@ -197,5 +199,24 @@
   }
   .anotacoes__arvore .arquivo__previa {
     display: none;
+  }
+}
+
+/* Título vazio continua sendo um campo à vista, com a dica; imagens no texto não passam de um tamanho confortável. */
+.anotacoes__editor > .campo:first-of-type input {
+  min-height: 2.75rem;
+}
+.anotacoes__editor > .campo:first-of-type input::placeholder {
+  color: var(--tinta-suave);
+  opacity: 0.7;
+}
+.anotacoes__editor .editor-imagem img {
+  width: auto;
+  max-width: 100%;
+  max-height: 20rem;
+}
+@media (min-width: 960px) {
+  .anotacoes__editor .editor-imagem img {
+    max-width: 32rem;
   }
 }
