@@ -38,7 +38,7 @@ export function Topo({ titulo, voltarPara, acoes }: Props) {
 const ABAS: { nome: string; curto?: string; icone: NomeIcone; href: string; ativa: (r: Rota) => boolean }[] = [
   { nome: 'Personagens', icone: 'pessoa', href: caminho.lista(), ativa: (r) => r.nome === 'lista' },
   { nome: 'Campanhas', icone: 'mapa', href: caminho.campanhas(), ativa: (r) => r.nome === 'campanhas' || r.nome === 'campanha' },
-  { nome: 'Meus personagens', curto: 'NPCs', icone: 'grade', href: caminho.meusPersonagens(), ativa: (r) => r.nome === 'meus-personagens' || r.nome === 'monstro' },
+  { nome: 'Meus personagens', curto: 'NPCs', icone: 'grupo', href: caminho.meusPersonagens(), ativa: (r) => r.nome === 'meus-personagens' || r.nome === 'monstro' },
   { nome: 'Anotações', icone: 'arquivo', href: caminho.anotacoes(), ativa: (r) => r.nome === 'anotacoes' },
   { nome: 'Dados', icone: 'dados', href: caminho.dados(), ativa: (r) => r.nome === 'dados' },
   { nome: 'Guia', icone: 'livro', href: caminho.guia(), ativa: (r) => r.nome === 'guia' },
@@ -50,18 +50,19 @@ function Abas() {
   return (
     <nav className="abas" aria-label="Seções">
       {ABAS.map((a) => (
-        <a key={a.nome} className="abas__aba" href={a.href} aria-current={a.ativa(rota) ? 'page' : undefined}>
+        <a
+          key={a.nome}
+          className="abas__aba"
+          href={a.href}
+          aria-label={a.nome}
+          title={a.nome}
+          aria-current={a.ativa(rota) ? 'page' : undefined}
+        >
           <Icone nome={a.icone} />
-          {a.curto ? (
-            <>
-              <span className="abas__longo">{a.nome}</span>
-              <span className="abas__curto">
-                {a.curto}
-              </span>
-            </>
-          ) : (
-            a.nome
-          )}
+          <span className="abas__nome">
+            <span className="abas__longo">{a.nome}</span>
+            {a.curto && <span className="abas__curto">{a.curto}</span>}
+          </span>
         </a>
       ))}
     </nav>
