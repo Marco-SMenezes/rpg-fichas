@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent as EventoDeArrastar, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type DragEvent as EventoDeArrastar, type PointerEvent as EventoDeCaneta, type ReactNode } from 'react'
 import {
   ajustarAnotacao,
   alterarPasta,
@@ -130,6 +130,61 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
       if (arrastando) moverNota(arrastando, destino)
     },
   })
+  // Sem mouse (celular, tablet), o arrastar do navegador não vale: a anotação é segurada por um instante e depois arrastada com o dedo.
+  const arrastarNativo = useMemo(() => !window.matchMedia('(hover: none), (pointer: coarse)').matches, [])
+  const ignorarClique = useRef(false)
+  const segurar = (e: EventoDeCaneta<HTMLElement>, id: string) => {
+    ignorarClique.current = false
+    if (e.button !== 0) return
+    const x0 = e.clientX
+    const y0 = e.clientY
+    let ativo = false
+    const alvoEm = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-alvo]')?.dataset.alvo ?? null
+    const travar = (ev: TouchEvent) => {
+      if (ativo) ev.preventDefault()
+    }
+    const limpar = () => {
+      window.clearTimeout(espera)
+      document.removeEventListener('pointermove', mover)
+      document.removeEventListener('pointerup', soltar)
+      document.removeEventListener('pointercancel', cancelar)
+      document.removeEventListener('touchmove', travar)
+    }
+    const mover = (ev: PointerEvent) => {
+      if (!ativo) {
+        // Mexeu antes de segurar: é rolagem da página, não arrastar.
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) limpar()
+        return
+      }
+      setSobre(alvoEm(ev.clientX, ev.clientY))
+    }
+    const soltar = (ev: PointerEvent) => {
+      const foiArrastar = ativo
+      const alvo = foiArrastar ? alvoEm(ev.clientX, ev.clientY) : null
+      limpar()
+      if (!foiArrastar) return
+      ignorarClique.current = true
+      if (alvo) moverNota(id, alvo === 'raiz' ? null : alvo)
+      else {
+        setArrastando(null)
+        setSobre(null)
+      }
+    }
+    const cancelar = () => {
+      limpar()
+      setArrastando(null)
+      setSobre(null)
+    }
+    const espera = window.setTimeout(() => {
+      ativo = true
+      setArrastando(id)
+      navigator.vibrate?.(15)
+    }, 350)
+    document.addEventListener('pointermove', mover)
+    document.addEventListener('pointerup', soltar)
+    document.addEventListener('pointercancel', cancelar)
+    document.addEventListener('touchmove', travar, { passive: false })
+  }
   const notasDaPasta = (id: string | null) => notas.filter((n) => n.pasta_id === id)
   const compartilhadaNota = (n: Anotacao) => (n.pasta_id ? !!pastas.find((p) => p.id === n.pasta_id)?.compartilhada : !!n.compartilhada)
 
@@ -137,6 +192,7 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
     <nav className="anotacoes__trilha" aria-label="Onde você está">
       <button
         type="button"
+        data-alvo="raiz"
         className={`anotacoes__trecho${sobre === 'raiz' ? ' anotacoes__trecho--alvo' : ''}`}
         onClick={() => abrirPasta(null)}
         aria-current={!pasta && !nota ? 'location' : undefined}
@@ -177,8 +233,21 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
         <button
           type="button"
           className={`arquivo${opcoes.pastaId && sobre === opcoes.pastaId ? ' arquivo--alvo' : ''}${opcoes.notaId && arrastando === opcoes.notaId ? ' arquivo--levando' : ''}`}
-          onClick={aoAbrir}
-          draggable={levavel}
+          data-alvo={recebe ? opcoes.pastaId : undefined}
+          onClick={() => {
+            if (ignorarClique.current) {
+              ignorarClique.current = false
+              return
+            }
+            aoAbrir()
+          }}
+          {...(levavel && opcoes.notaId && !arrastarNativo
+            ? {
+                onPointerDown: (e: EventoDeCaneta<HTMLElement>) => segurar(e, opcoes.notaId!),
+                onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+              }
+            : {})}
+          draggable={levavel && arrastarNativo}
           onDragStart={(e) => {
             if (!levavel || !opcoes.notaId) return
             e.dataTransfer.setData('text/plain', opcoes.notaId)
@@ -210,21 +279,23 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
         <h2 id="t-anotacoes" className="anotacoes__titulo-oculto">
           Anotações
         </h2>
-        {(pasta || nota) && (
-          <button
-            type="button"
-            className="botao anotacoes__voltar"
-            onClick={() => {
-              // Da anotação volta para a pasta dela (ou para a raiz, se for solta); da pasta volta para a raiz.
-              if (nota) setNotaId(null)
-              else abrirPasta(null)
-            }}
-          >
-            <Icone nome="voltar" />
-            Voltar
-          </button>
-        )}
-        {trilha}
+        <div className="anotacoes__topo">
+          {(pasta || nota) && (
+            <button
+              type="button"
+              className="botao anotacoes__voltar"
+              onClick={() => {
+                // Da anotação volta para a pasta dela (ou para a raiz, se for solta); da pasta volta para a raiz.
+                if (nota) setNotaId(null)
+                else abrirPasta(null)
+              }}
+            >
+              <Icone nome="voltar" />
+              Voltar
+            </button>
+          )}
+          {trilha}
+        </div>
         {carga.erro && (
           <p className="aviso" role="alert">
             {carga.erro}
@@ -256,7 +327,7 @@ export function Anotacoes({ c }: { c: MinhaCampanha }) {
           />
         ) : (
           <>
-            <div className="anotacoes__barra">
+            <div className={`anotacoes__barra${pasta ? ' anotacoes__barra--pasta' : ''}`}>
               {(!pasta || minha(pasta.autor)) && (
                 <button type="button" className="botao botao--primario" onClick={() => novaNota(pasta?.id ?? null)}>
                   <Icone nome="arquivo" />
