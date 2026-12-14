@@ -314,3 +314,10 @@
   font-weight: 700;
   color: var(--tinta);
 }
+
+/* No computador a lista fica sempre ao lado da anotação, então não há para onde voltar. */
+@media (min-width: 960px) {
+  .anotacoes__voltar {
+    display: none;
+  }
+}

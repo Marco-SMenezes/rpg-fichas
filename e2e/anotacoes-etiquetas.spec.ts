@@ -13,7 +13,8 @@ test('etiqueta uma anotação e filtra a lista por ela, também na busca', async
   await page.getByRole('button', { name: /Porto/ }).click()
   await page.getByLabel('Etiqueta').selectOption('local')
   await expect.poll(() => nuvem.tabela('anotacoes').find((n) => n.id === 'n2')?.etiqueta).toBe('local')
-  await page.getByRole('button', { name: 'Voltar' }).click()
+  // No computador a lista já fica ao lado; só no celular há o botão Voltar.
+  if ((page.viewportSize()?.width ?? 0) < 960) await page.getByRole('button', { name: 'Voltar' }).click()
 
   // Filtrar a lista.
   const lista = page.getByRole('list', { name: 'Pastas e anotações' })

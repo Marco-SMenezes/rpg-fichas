@@ -21,7 +21,8 @@ test('sobe e desce uma anotação na lista, e a ordem fica guardada', async ({ p
   await expect.poll(() => nuvem.tabela('anotacoes').find((n) => n.id === 'a')?.ordem).toBe(1)
 
   // Ao voltar para a lista, a ordem escolhida aparece.
-  await page.getByRole('button', { name: 'Voltar' }).click()
+  // No computador a lista já fica ao lado; só no celular há o botão Voltar.
+  if ((page.viewportSize()?.width ?? 0) < 960) await page.getByRole('button', { name: 'Voltar' }).click()
   await expect.poll(nomes).toEqual(['Gama', 'Alfa', 'Beta'])
   await page.reload()
   await expect.poll(nomes).toEqual(['Gama', 'Alfa', 'Beta'])
