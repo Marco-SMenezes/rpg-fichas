@@ -1,4 +1,7 @@
-import { listarCampanhas } from '../../../nuvem/campanhas'
+import { useEffect, useMemo, useState } from 'react'
+import { buscar } from '../../../anotacoes/busca'
+import { listarTodasAnotacoes, type Anotacao } from '../../../nuvem/anotacoes'
+import { listarCampanhas, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { nuvemConfigurada } from '../../../nuvem/config'
 import { verificarConta } from '../../../nuvem/nuvem'
 import { ConteudoConta } from '../../componentes/Conta'
@@ -10,7 +13,7 @@ import { Anotacoes as AnotacoesPessoais } from '../campanhas/Anotacoes'
 import { useCarga } from '../campanhas/usarCarga'
 
 /** Aba Anotações da página principal: as anotações pessoais (sem campanha) e o caminho para as de cada campanha. */
-export function PaginaDeAnotacoes() {
+export function PaginaDeAnotacoes({ nota = null }: { nota?: string | null }) {
   const nuvem = useNuvem()
   return (
     <>
@@ -36,7 +39,7 @@ export function PaginaDeAnotacoes() {
             </button>
           </section>
         ) : nuvem.status === 'logado' ? (
-          <Conteudo />
+          <Conteudo nota={nota} />
         ) : (
           <section className="bloco">
             <h2>Entre na sua conta</h2>
@@ -49,12 +52,65 @@ export function PaginaDeAnotacoes() {
   )
 }
 
-function Conteudo() {
+/** Busca no título e no texto de todas as anotações: as pessoais e as das campanhas. */
+function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
+  const [termo, setTermo] = useState('')
+  const [todas, setTodas] = useState<Anotacao[] | null>(null)
+  const [erro, setErro] = useState('')
+  const ativa = termo.trim().length >= 2
+  useEffect(() => {
+    // Só baixa tudo quando a pessoa começa a buscar.
+    if (!ativa || todas) return
+    listarTodasAnotacoes()
+      .then(setTodas)
+      .catch((e: Error) => setErro(e.message))
+  }, [ativa, todas])
+  const achados = useMemo(() => (ativa && todas ? buscar(todas, termo) : []), [ativa, todas, termo])
+  const onde = (n: Anotacao) => (n.campanha_id ? (campanhas.find((c) => c.id === n.campanha_id)?.nome ?? 'Campanha') : 'Pessoal')
+  return (
+    <section className="bloco" aria-labelledby="t-anot-busca">
+      <h2 id="t-anot-busca">Buscar nas anotações</h2>
+      <label className="campo">
+        <span className="rotulo">Palavra ou trecho</span>
+        <input type="search" value={termo} onChange={(e) => setTermo(e.target.value)} autoComplete="off" placeholder="Nome, lugar, item…" />
+      </label>
+      {erro && (
+        <p className="aviso" role="alert">
+          {erro}
+        </p>
+      )}
+      {ativa && todas && (
+        <div aria-live="polite">
+          <p className="suave">
+            {achados.length === 0 ? 'Nada encontrado.' : `${achados.length} ${achados.length === 1 ? 'anotação' : 'anotações'}.`}
+          </p>
+          <ul className="busca-anotacoes">
+            {achados.map(({ nota, trecho }) => (
+              <li key={nota.id}>
+                <a
+                  className="arquivo"
+                  href={nota.campanha_id ? caminho.campanha(nota.campanha_id, 'anotacoes', nota.id) : caminho.anotacoes(nota.id)}
+                >
+                  <span className="arquivo__nome">{nota.titulo || 'Sem título'}</span>
+                  <span className="arquivo__conta">{onde(nota)}</span>
+                  {trecho && <span className="arquivo__marca">{trecho}</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Conteudo({ nota }: { nota: string | null }) {
   const campanhas = useCarga(listarCampanhas, [])
   const lista = campanhas.dados ?? []
   return (
     <div className="anotacoes-pagina__corpo">
-      <AnotacoesPessoais campanhas={lista} />
+      <BuscaDeAnotacoes campanhas={lista} />
+      <AnotacoesPessoais campanhas={lista} abrirNota={nota} />
       {lista.length > 0 && (
         <section className="bloco" aria-labelledby="t-anot-campanhas">
           <h2 id="t-anot-campanhas">Anotações das campanhas</h2>

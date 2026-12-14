@@ -43,7 +43,7 @@ import { ordenarParticipantes } from '../../../combate/regras'
 const nomeDaClasse = (id: string | null) => CLASSES.find((c) => c.id === id)?.nome ?? ''
 const nomeDaRaca = (id: string | null) => RACAS.find((r) => r.id === id)?.nome ?? ''
 
-export function Campanha({ id, aba = null }: { id: string; aba?: AbaDaCampanha | null }) {
+export function Campanha({ id, aba = null, nota = null }: { id: string; aba?: AbaDaCampanha | null; nota?: string | null }) {
   const nuvem = useNuvem()
   const {
     dados: c,
@@ -78,13 +78,23 @@ export function Campanha({ id, aba = null }: { id: string; aba?: AbaDaCampanha |
             </a>
           </div>
         )}
-        {c && <ConteudoCampanha c={c} aoMudar={setDados} aba={aba} />}
+        {c && <ConteudoCampanha c={c} aoMudar={setDados} aba={aba} nota={nota} />}
       </main>
     </>
   )
 }
 
-function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha) => void; aba: AbaDaCampanha | null }) {
+function ConteudoCampanha({
+  c,
+  aoMudar,
+  aba,
+  nota,
+}: {
+  c: MinhaCampanha
+  aoMudar: (c: MinhaCampanha) => void
+  aba: AbaDaCampanha | null
+  nota: string | null
+}) {
   const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id, c.meuPersonagem])
   // O escudo só existe para o mestre; jogador que abrir o endereço vê a campanha.
   const abaReal = (aba === 'escudo' || aba === 'trilhas') && !c.souMestre ? null : aba
@@ -154,7 +164,7 @@ function ConteudoCampanha({ c, aoMudar, aba }: { c: MinhaCampanha; aoMudar: (c: 
       {aba === 'combate' ? (
         <Combate c={c} />
       ) : aba === 'anotacoes' ? (
-        <Anotacoes c={c} />
+        <Anotacoes c={c} abrirNota={nota} />
       ) : abaReal === 'escudo' ? (
         <Escudo c={c} />
       ) : abaReal === 'trilhas' ? (

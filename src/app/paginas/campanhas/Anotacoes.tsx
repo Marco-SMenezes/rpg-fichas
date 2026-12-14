@@ -28,7 +28,7 @@ type Pedido = { tipo: 'pasta'; pasta: PastaDeAnotacoes } | { tipo: 'nota'; nota:
  * abrir uma pasta mostra as anotações dela; abrir uma anotação mostra o texto.
  * A pasta (e a anotação solta) é só de quem criou, até ser compartilhada com a mesa.
  */
-export function Anotacoes({ c, campanhas = [] }: { c?: MinhaCampanha; campanhas?: MinhaCampanha[] }) {
+export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCampanha; campanhas?: MinhaCampanha[]; abrirNota?: string | null }) {
   // Sem campanha são as anotações pessoais: só da pessoa, sem compartilhar, mas dá para ligar uma anotação a uma campanha.
   const pessoal = !c
   const campanhaId = c?.id ?? null
@@ -52,6 +52,15 @@ export function Anotacoes({ c, campanhas = [] }: { c?: MinhaCampanha; campanhas?
     setPastas(carga.dados.pastas)
     setNotas(carga.dados.notas)
   }, [carga.dados])
+
+  // Link direto para uma anotação (vindo da busca): abre a pasta e a anotação.
+  useEffect(() => {
+    if (!abrirNota || !carga.dados) return
+    const alvo = carga.dados.notas.find((n) => n.id === abrirNota)
+    if (!alvo) return
+    setPastaId(alvo.pasta_id)
+    setNotaId(alvo.id)
+  }, [abrirNota, carga.dados])
 
   const pasta = pastas.find((p) => p.id === pastaId) ?? null
   const nota = notas.find((n) => n.id === notaId) ?? null
