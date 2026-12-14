@@ -18,6 +18,7 @@ import {
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
+import { PersonalizarAnotacoes } from '../../componentes/PersonalizarAnotacoes'
 import { ResumoDeTermo } from '../../componentes/ResumoDeTermo'
 
 /** A anotação aberta: título e texto se escrevem direto (o texto formata enquanto se digita) e salvam sozinhos. */
@@ -110,6 +111,7 @@ export function EditorDeAnotacao({
     <div className="anotacoes__editor">
       {editavel && (
         <div className="anotacoes__barra anotacoes__barra--propriedades">
+          <PersonalizarAnotacoes />
           {nota.pasta_id && (
             <button type="button" className="botao" onClick={() => aoMudar({ pasta_id: null })}>
               <Icone nome="subir" />
