@@ -9,6 +9,7 @@ import {
   ehDaArcana,
   excessos,
   limiteDoGrimorio,
+  temGrimorio,
   motivoParaDesmarcar,
   motivoParaMarcar,
   motivoParaPreparar,
@@ -390,7 +391,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
         <Icone nome="mais" />
         Escolher magias
       </button>
-      {p.classeId === 'mago' && <CopiarMagia p={p} atualizar={atualizar} />}
+      {temGrimorio(p) && <CopiarMagia p={p} atualizar={atualizar} />}
       <DialogoMagias base={base} aoFechar={() => setBase(null)} p={p} atualizar={atualizar} />
     </>
   )
