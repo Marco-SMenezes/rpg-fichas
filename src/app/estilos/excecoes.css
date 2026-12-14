@@ -13,3 +13,167 @@
  *     --margem: var(--e-8);   // combate usa a tela toda, com menos folga lateral
  *   }
  */
+
+/*
+ * Anotações (`.anotacoes`): visual de app de notas. Coluna de pastas, lista enxuta e página limpa
+ * com propriedades embaixo do título. Cores e espaços seguem os tokens, então o tema segue o site.
+ */
+.anotacoes__pastas {
+  display: none;
+}
+.anotacoes .arquivos {
+  gap: 0;
+}
+.anotacoes .arquivo {
+  border-color: transparent;
+  background: transparent;
+  border-radius: var(--raio);
+}
+.anotacoes .arquivo:hover {
+  background: var(--superficie-2);
+  border-color: transparent;
+}
+.anotacoes .arquivo--aberta {
+  background: var(--acento-fundo);
+  border-color: transparent;
+}
+.anotacoes__editor {
+  max-width: 46rem;
+  margin-inline: auto;
+  gap: var(--e-8);
+}
+.anotacoes__editor > .campo:first-of-type input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--fonte-titulo);
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.anotacoes__editor > .campo:first-of-type input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.anotacoes__barra--propriedades {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-4) var(--e-16);
+  margin: 0;
+  padding-bottom: var(--e-12);
+  border-bottom: 1px solid var(--linha);
+  color: var(--tinta-suave);
+  font-size: var(--t-14);
+}
+.anotacoes__barra--propriedades .campo {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--e-8);
+  margin: 0;
+}
+.anotacoes__barra--propriedades .rotulo {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+.anotacoes__barra--propriedades select {
+  min-height: 2rem;
+  width: auto;
+  padding: 0.15rem var(--e-8);
+  border-color: transparent;
+  border-radius: 4px;
+  background-color: var(--superficie-2);
+  color: var(--tinta);
+  font-size: var(--t-14);
+}
+.anotacoes__barra--propriedades .botao {
+  min-height: 2rem;
+  padding-block: 0;
+}
+.anotacoes__barra--propriedades > .opcao {
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.anotacoes__editor .editor-texto__area {
+  min-height: 18rem;
+  padding: var(--e-8) 0;
+  border-color: transparent;
+  background: transparent;
+  font-size: var(--t-18);
+  line-height: 1.7;
+}
+.anotacoes__editor .editor-texto__area:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
+}
+.anotacoes__editor .editor-texto__rodape {
+  background: var(--fundo);
+}
+@media (max-width: 599px) {
+  .anotacoes__editor > .campo:first-of-type input {
+    font-size: 1.75rem;
+  }
+  .anotacoes__barra--propriedades {
+    display: flex;
+  }
+}
+@media (min-width: 960px) {
+  .anotacoes__painel {
+    grid-template-columns: 11rem minmax(15rem, 20rem) minmax(0, 1fr);
+    gap: var(--e-24);
+  }
+  .anotacoes__pastas {
+    position: sticky;
+    top: var(--e-16);
+    display: grid;
+    gap: 2px;
+    align-content: start;
+  }
+  .anotacoes__pasta {
+    display: flex;
+    align-items: center;
+    gap: var(--e-8);
+    min-height: 2.25rem;
+    padding: 0 var(--e-8);
+    border: 0;
+    border-radius: var(--raio);
+    background: none;
+    color: var(--tinta-2);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .anotacoes__pasta:hover {
+    background: var(--superficie-2);
+  }
+  .anotacoes__pasta--atual {
+    background: var(--superficie-3);
+    color: var(--tinta);
+    font-weight: 700;
+  }
+  .anotacoes__pasta--alvo {
+    outline: 2px dashed var(--acento);
+    background: var(--acento-fundo);
+  }
+  .anotacoes__pasta-nome {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .anotacoes__pasta-conta {
+    color: var(--tinta-suave);
+    font-size: var(--t-14);
+  }
+  /* As pastas já aparecem na coluna ao lado: a lista mostra só as anotações. */
+  .anotacoes__lista li:has(> .arquivo:not(.arquivo--nota)) {
+    display: none;
+  }
+}

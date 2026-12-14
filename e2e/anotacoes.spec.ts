@@ -42,8 +42,8 @@ test.describe('anotações da campanha, como um gerenciador de arquivos', () => 
     await page.getByLabel('Compartilhar com a mesa').check()
     await expect.poll(() => nuvem.tabela('pastas_anotacoes')[0]?.compartilhada).toBe(true)
 
-    // Renomear fica escondido atrás de um botão.
-    await page.getByRole('button', { name: /^Lugares/ }).click()
+    // Renomear fica escondido atrás de um botão. (No computador a pasta aparece na coluna e na trilha.)
+    await page.getByRole('button', { name: /^Lugares/ }).first().click()
     await expect(page.getByLabel('Renomear pasta')).toHaveCount(0)
     await page.getByRole('button', { name: 'Renomear' }).click()
     await page.getByLabel('Renomear pasta').fill('Cidades')

@@ -469,6 +469,35 @@ export function Anotacoes({ c, campanhas = [], abrirNota = null }: { c?: MinhaCa
         )}
 
         <div className="anotacoes__painel">
+          <nav className="anotacoes__pastas" aria-label="Pastas">
+            <button
+              type="button"
+              data-alvo="raiz"
+              className={`anotacoes__pasta${!pasta ? ' anotacoes__pasta--atual' : ''}${sobre === 'raiz' ? ' anotacoes__pasta--alvo' : ''}`}
+              aria-current={!pasta ? 'true' : undefined}
+              onClick={() => abrirPasta(null)}
+              {...alvoDeSoltar(null, 'raiz')}
+            >
+              <Icone nome="arquivo" tamanho={18} />
+              <span className="anotacoes__pasta-nome">{pessoal ? 'Avulsas' : 'Todas'}</span>
+              <span className="anotacoes__pasta-conta">{notasDaPasta(null).length}</span>
+            </button>
+            {pastas.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                data-alvo={minha(p.autor) ? p.id : undefined}
+                className={`anotacoes__pasta${pasta?.id === p.id ? ' anotacoes__pasta--atual' : ''}${sobre === p.id ? ' anotacoes__pasta--alvo' : ''}`}
+                aria-current={pasta?.id === p.id ? 'true' : undefined}
+                onClick={() => abrirPasta(p.id)}
+                {...(minha(p.autor) ? alvoDeSoltar(p.id, p.id) : {})}
+              >
+                <Icone nome="pasta" tamanho={18} />
+                <span className="anotacoes__pasta-nome">{p.nome}</span>
+                <span className="anotacoes__pasta-conta">{notasDaPasta(p.id).length}</span>
+              </button>
+            ))}
+          </nav>
           <div className="anotacoes__lista">
             {!pessoal && comandos}
 

@@ -124,9 +124,10 @@ Regras:
 | Ficha de D&D (`.ficha--dnd`) | Blocos com cantos cortados e guarnição; selo hexagonal de nível; títulos de bloco 11px | Pele de objeto do sistema | `paginas.css` ("Ficha de D&D") |
 | Resumo do personagem (`.resumo`) | `--corte: 14px` e variáveis `--r-*` | Mesma pele, em outro contêiner | `paginas.css` |
 | Diálogo largo (`.dialogo--larga`) | Largura de 880px em tela larga | Ficha do monstro precisa de espaço | `componentes.css` |
+| Anotações (`.anotacoes`) | Visual de app de notas: coluna de pastas, lista sem molduras, título grande sem borda, propriedades (pasta, etiqueta) sob o título, texto sem caixa | Pedido do Marco: parecer um app de anotações; só cores e espaços de tokens, o tema segue o site | `excecoes.css` |
 | Resultado de rolagem (`.resultado--topo`) | Posição no topo em vez de acima da barra | Telas sem barra de dados | `rolador.css` |
 
-(Acrescente linhas conforme surgirem. Hoje `excecoes.css` está vazio de regras.)
+(Acrescente linhas conforme surgirem. Hoje `excecoes.css` só tem a regra das anotações.)
 
 ## Para quem for criar ou mexer em tela
 
