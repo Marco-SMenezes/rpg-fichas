@@ -3848,13 +3848,25 @@ html.na-aba-dados .resultado {
   border-block-end: 2px solid currentcolor;
   transform: translateY(-25%) rotate(45deg);
 }
+.guia__livros {
+  position: relative;
+}
 .guia__livros-lista {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--e-8) var(--e-24);
-  padding-bottom: var(--e-12);
-  margin-top: calc(-1 * var(--e-4));
-  border-bottom: 1px solid var(--linha);
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  z-index: 30;
+  display: grid;
+  gap: var(--e-12);
+  min-inline-size: 100%;
+  inline-size: max-content;
+  max-inline-size: calc(100vw - 2 * var(--e-16));
+  margin-top: var(--e-4);
+  padding: var(--e-12);
+  background: var(--superficie-2);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.22);
 }
 .guia__so-fav {
   grid-column: 1 / -1;
