@@ -8,14 +8,15 @@ import {
   criarPasta,
   definirOrdem,
   listarAnotacoes,
+  listarAnotacoesTodas,
   listarPastas,
+  listarPastasTodas,
   salvarAnotacao,
   type Anotacao,
   type PastaDeAnotacoes,
 } from '../../../nuvem/anotacoes'
 import { mesaDaCampanha, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { usuarioAtual } from '../../../nuvem/nuvem'
-import { previa } from '../../../anotacoes/busca'
 import { mover, ordenar } from '../../../anotacoes/ordem'
 import type { Alvos } from '../../../anotacoes/formatacao'
 import { dataBr, modeloDeSessao, proximaSessao } from '../../../anotacoes/diario'
@@ -57,11 +58,24 @@ export function Anotacoes({
   /** Avisa quando uma anotação abre ou fecha, para a página esconder o resto enquanto uma está aberta. */
   aoAbrirNota?: (aberta: boolean) => void
 }) {
-  // Sem campanha são as anotações pessoais: só da pessoa, sem compartilhar, mas dá para ligar uma anotação a uma campanha.
-  const pessoal = !c
-  const campanhaId = c?.id ?? null
-  const carga = useCarga(async () => ({ pastas: await listarPastas(campanhaId), notas: await listarAnotacoes(campanhaId) }), [campanhaId])
+  // Sem campanha é a página principal de anotações: as pessoais (sem compartilhar, dá para ligar a uma campanha)
+  // e, em grupos, as de cada campanha, que abrem no mesmo painel.
+  const todas = !c
+  const [grupo, setGrupo] = useState<string | null>(null)
+  /** Campanha do que se está vendo (null = anotações pessoais). */
+  const campanhaId = c ? c.id : grupo
+  const cc = c ?? campanhas.find((x) => x.id === campanhaId)
+  const pessoal = !campanhaId
+  const carga = useCarga(
+    async () =>
+      c
+        ? { pastas: await listarPastas(c.id), notas: await listarAnotacoes(c.id) }
+        : { pastas: await listarPastasTodas(), notas: await listarAnotacoesTodas() },
+    [c?.id],
+  )
   const mesa = useCarga(() => (campanhaId ? mesaDaCampanha(campanhaId) : Promise.resolve([])), [campanhaId])
+  /** Grupos de campanha abertos na lista (página principal). */
+  const [gruposAbertos, setGruposAbertos] = useState<Set<string>>(new Set())
   const [pastas, setPastas] = useState<PastaDeAnotacoes[]>([])
   const [notas, setNotas] = useState<Anotacao[]>([])
   const [pastaId, setPastaId] = useState<string | null>(null)
@@ -91,24 +105,29 @@ export function Anotacoes({
     if (!abrirNota || !carga.dados) return
     const alvo = carga.dados.notas.find((n) => n.id === abrirNota)
     if (!alvo) return
+    setGrupo(alvo.campanha_id)
     setPastaId(alvo.pasta_id)
     setNotaId(alvo.id)
   }, [abrirNota, carga.dados])
+
+  useEffect(() => {
+    if (todas && grupo) setGruposAbertos((a) => (a.has(grupo) ? a : new Set(a).add(grupo)))
+  }, [todas, grupo])
 
   // Com o que @Nome e [[Título]] podem se ligar: as fichas (da mesa, ou as minhas se for pessoal) e as outras anotações daqui.
   const alvos = useMemo<Alvos>(
     () => ({
       termos,
-      personagens: c
+      personagens: campanhaId
         ? (mesa.dados ?? []).flatMap((m) =>
-            m.personagem_id && m.personagem_nome ? [{ nome: m.personagem_nome, href: caminho.fichaMesa(c.id, m.personagem_id) }] : [],
+            m.personagem_id && m.personagem_nome ? [{ nome: m.personagem_nome, href: caminho.fichaMesa(campanhaId, m.personagem_id) }] : [],
           )
         : minhasFichas.filter((f) => f.nome.trim()).map((f) => ({ nome: f.nome, href: caminho.ficha(f.id) })),
       notas: notas
-        .filter((n) => n.titulo.trim())
-        .map((n) => ({ titulo: n.titulo, href: c ? caminho.campanha(c.id, 'anotacoes', n.id) : caminho.anotacoes(n.id) })),
+        .filter((n) => n.titulo.trim() && n.campanha_id === campanhaId)
+        .map((n) => ({ titulo: n.titulo, href: campanhaId ? caminho.campanha(campanhaId, 'anotacoes', n.id) : caminho.anotacoes(n.id) })),
     }),
-    [c, mesa.dados, minhasFichas, notas, termos],
+    [campanhaId, mesa.dados, minhasFichas, notas, termos],
   )
 
   const pasta = pastas.find((p) => p.id === pastaId) ?? null
@@ -121,9 +140,9 @@ export function Anotacoes({
   const dosAutores = useMemo(() => {
     const m = new Map<string, string>()
     for (const x of mesa.dados ?? []) m.set(x.usuario, x.apelido || x.personagem_nome || 'Jogador')
-    if (c) m.set(c.mestre, 'Mestre')
+    if (cc) m.set(cc.mestre, 'Mestre')
     return m
-  }, [mesa.dados, c])
+  }, [mesa.dados, cc])
   const quem = (autor: string) => (minha(autor) ? 'você' : (dosAutores.get(autor) ?? 'Jogador'))
   const falhou = (e: unknown) => setErro(e instanceof Error ? e.message : 'Não foi possível salvar.')
 
@@ -144,10 +163,15 @@ export function Anotacoes({
         return n
       })
       if (pastaId === id) setPastaId(null)
-    } else setPastaId(id)
+    } else {
+      setPastaId(id)
+      setGrupo(pastas.find((p) => p.id === id)?.campanha_id ?? null)
+    }
   }
 
-  const abrirPasta = (id: string | null) => {
+  const abrirPasta = (id: string | null, deGrupo?: string | null) => {
+    if (id) setGrupo(pastas.find((p) => p.id === id)?.campanha_id ?? null)
+    else if (deGrupo !== undefined) setGrupo(deGrupo)
     setPastaId(id)
     setNotaId(null)
     setNomeNovo(null)
@@ -179,9 +203,9 @@ export function Anotacoes({
   const novoDiario = (pastaDestino: string | null) => {
     setErro('')
     const modelo = modeloDeSessao({
-      numero: proximaSessao(notas.map((n) => n.titulo)),
+      numero: proximaSessao(notas.filter((n) => n.campanha_id === campanhaId).map((n) => n.titulo)),
       data: dataBr(new Date()),
-      presentes: c ? alvos.personagens.map((p) => p.nome) : [],
+      presentes: campanhaId ? alvos.personagens.map((p) => p.nome) : [],
     })
     criarAnotacao(campanhaId, pastaDestino, modelo.titulo)
       .then(async (n) => {
@@ -219,7 +243,7 @@ export function Anotacoes({
     setSobre(null)
     const n = notas.find((x) => x.id === id)
     const dono = destino ? pastas.find((p) => p.id === destino) : null
-    if (!n || !minha(n.autor) || n.pasta_id === destino || (destino && !(dono && minha(dono.autor)))) return
+    if (!n || !minha(n.autor) || n.pasta_id === destino || (destino && !(dono && minha(dono.autor) && dono.campanha_id === n.campanha_id))) return
     setNotas((l) => l.map((x) => (x.id === id ? { ...x, pasta_id: destino } : x)))
     ajustarAnotacao(id, { pasta_id: destino }).catch(falhou)
   }
@@ -292,17 +316,20 @@ export function Anotacoes({
   }
   /** Sobe ou desce a anotação aberta entre as vizinhas da mesma pasta (só passa por cima das que são minhas). */
   const reordenar = (n: Anotacao, direcao: -1 | 1) => {
-    const ids = mover(notasDaPasta(n.pasta_id), n.id, direcao, (x) => minha(x.autor))
+    const ids = mover(notasDaPasta(n.pasta_id, n.campanha_id), n.id, direcao, (x) => minha(x.autor))
     if (!ids) return
     const novas = ids.map((id, ordem) => ({ id, ordem }))
     setNotas((l) => l.map((x) => ({ ...x, ordem: novas.find((p) => p.id === x.id)?.ordem ?? x.ordem })))
     definirOrdem(novas.filter((p) => minha(notas.find((x) => x.id === p.id)?.autor ?? ''))).catch(falhou)
   }
   const abrirNotaDaArvore = (n: Anotacao) => {
+    setGrupo(n.campanha_id)
     setPastaId(n.pasta_id)
     setNotaId(n.id)
   }
-  const notasDaPasta = (id: string | null) => ordenar(notas.filter((n) => n.pasta_id === id))
+  /** Anotações de uma pasta; para as soltas (id null), as da campanha `deCampanha` (null = pessoais). */
+  const notasDaPasta = (id: string | null, deCampanha: string | null = campanhaId) =>
+    ordenar(notas.filter((n) => n.pasta_id === id && (id !== null || n.campanha_id === deCampanha)))
   const compartilhadaNota = (n: Anotacao) => (n.pasta_id ? !!pastas.find((p) => p.id === n.pasta_id)?.compartilhada : !!n.compartilhada)
 
   const trilha = (
@@ -315,7 +342,7 @@ export function Anotacoes({
         aria-current={!pasta && !nota ? 'location' : undefined}
         {...alvoDeSoltar(null, 'raiz')}
       >
-        {pessoal ? 'Avulsas' : 'Anotações'}
+        {cc ? (todas ? cc.nome : 'Anotações') : 'Avulsas'}
       </button>
       {pasta && (
         <>
@@ -390,8 +417,76 @@ export function Anotacoes({
     )
   }
 
-  const marcaDe = (autor: string, compartilhada: boolean) =>
-    pessoal ? '' : compartilhada ? (minha(autor) ? 'Compartilhada' : `De ${quem(autor)}`) : 'Só sua'
+  const linhaDaNota = (n: Anotacao) =>
+    item('arquivo', n.titulo || 'Sem título', '', () => abrirNotaDaArvore(n), {
+      notaId: n.id,
+      data: dataCurta(n.atualizado_em),
+      extra: n.etiqueta ? <EtiquetaDeAnotacao id={n.etiqueta} /> : undefined,
+    })
+
+  /** Abre ou fecha o grupo de uma campanha na lista da página principal. */
+  const alternarGrupo = (id: string) => {
+    setNomeNovo(null)
+    setRenomeando(false)
+    setErro('')
+    setAviso('')
+    if (gruposAbertos.has(id)) {
+      setGruposAbertos((a) => {
+        const n = new Set(a)
+        n.delete(id)
+        return n
+      })
+      if (grupo === id) {
+        setGrupo(null)
+        setPastaId(null)
+      }
+    } else {
+      setGrupo(id)
+      setPastaId(null)
+    }
+  }
+
+  /** Pastas (que abrem a lista embaixo) e anotações soltas de uma campanha (null = pessoais). */
+  const grupoDaArvore = (g: string | null) => {
+    const aceitaSoltar = !todas || g === null
+    return (
+      <>
+        {pastas
+          .filter((p) => p.campanha_id === g)
+          .map((p) => (
+            <div key={p.id} className="anotacoes__grupo">
+              <button
+                type="button"
+                data-alvo={minha(p.autor) ? p.id : undefined}
+                className={`anotacoes__pasta${pasta?.id === p.id ? ' anotacoes__pasta--atual' : ''}${sobre === p.id ? ' anotacoes__pasta--alvo' : ''}`}
+                aria-expanded={abertas.has(p.id)}
+                onClick={() => alternarPasta(p.id)}
+                {...(minha(p.autor) ? alvoDeSoltar(p.id, p.id) : {})}
+              >
+                <Icone nome="pasta" tamanho={18} />
+                <span className="anotacoes__pasta-nome">{p.nome}</span>
+                <span className="anotacoes__pasta-conta">{notasDaPasta(p.id, g).length}</span>
+              </button>
+              {abertas.has(p.id) && <ul className="arquivos anotacoes__dentro">{notasDaPasta(p.id, g).map(linhaDaNota)}</ul>}
+            </div>
+          ))}
+        <div className="anotacoes__grupo">
+          <button
+            type="button"
+            data-alvo={aceitaSoltar ? 'raiz' : undefined}
+            className={`anotacoes__pasta${!pasta && campanhaId === g ? ' anotacoes__pasta--atual' : ''}${aceitaSoltar && sobre === 'raiz' ? ' anotacoes__pasta--alvo' : ''}`}
+            onClick={() => abrirPasta(null, g)}
+            {...(aceitaSoltar ? alvoDeSoltar(null, 'raiz') : {})}
+          >
+            <Icone nome="arquivo" tamanho={18} />
+            <span className="anotacoes__pasta-nome">{todas && g === null ? 'Avulsas' : 'Soltas'}</span>
+            <span className="anotacoes__pasta-conta">{notasDaPasta(null, g).length}</span>
+          </button>
+          <ul className="arquivos anotacoes__dentro">{notasDaPasta(null, g).map(linhaDaNota)}</ul>
+        </div>
+      </>
+    )
+  }
 
   const comandos = (
     <>
@@ -479,12 +574,12 @@ export function Anotacoes({
 
   return (
     <div className={`anotacoes${nota ? ' anotacoes--com-nota' : ''}`}>
-      {pessoal && <div className="anotacoes__comandos">{comandos}</div>}
+      {todas && <div className="anotacoes__comandos">{comandos}</div>}
       <section className="bloco" aria-labelledby="t-anotacoes">
-        <h2 id="t-anotacoes" className={pessoal ? undefined : 'anotacoes__titulo-oculto'}>
-          {pessoal ? 'Anotações avulsas' : 'Anotações'}
+        <h2 id="t-anotacoes" className={todas ? undefined : 'anotacoes__titulo-oculto'}>
+          {todas ? 'Anotações avulsas' : 'Anotações'}
         </h2>
-        {(!pessoal || pasta || nota) && (
+        {(!todas || pasta || nota) && (
           <div className={`anotacoes__topo${nota ? '' : ' anotacoes__topo--so-pasta'}`}>
             {(pasta || nota) && (
               <button
@@ -519,13 +614,13 @@ export function Anotacoes({
           </p>
         )}
 
-        {!pessoal && (
+        {!todas && (
           <a className="botao botao--fantasma anotacoes__minhas" href={caminho.anotacoes()}>
             <Icone nome="voltar" />
             Minhas anotações
           </a>
         )}
-        {!pessoal && <div className="anotacoes__comandos">{comandos}</div>}
+        {!todas && <div className="anotacoes__comandos">{comandos}</div>}
 
         <div className="anotacoes__painel">
           <div className="anotacoes__lista">
@@ -533,90 +628,35 @@ export function Anotacoes({
             {carga.carregando && !carga.dados ? (
               <p className="suave">Carregando…</p>
             ) : (
-              <ul className="arquivos anotacoes__gaveta" aria-label={pasta ? `Conteúdo de ${pasta.nome}` : 'Pastas e anotações'}>
-                {!pasta &&
-                  !filtro &&
-                  pastas.map((p) =>
-                    item('pasta', p.nome, marcaDe(p.autor, p.compartilhada), () => abrirPasta(p.id), {
-                      pastaId: p.id,
-                      extra: <span className="arquivo__conta">{notasDaPasta(p.id).length}</span>,
-                    }),
-                  )}
-                {/* Com um filtro ligado na raiz, mostra as anotações de todas as pastas juntas. */}
-                {filtrarPorEtiqueta(filtro && !pasta ? notas : notasDaPasta(pasta?.id ?? null), filtro).map((n) =>
-                  item('arquivo', n.titulo || 'Sem título', pasta ? '' : marcaDe(n.autor, !!n.compartilhada), () => setNotaId(n.id), {
-                    notaId: n.id,
-                    previa: previa(n.texto, n.titulo),
-                    data: dataCurta(n.atualizado_em),
-                    extra: n.etiqueta ? <EtiquetaDeAnotacao id={n.etiqueta} /> : undefined,
-                  }),
-                )}
-              </ul>
-            )}
-            {!(carga.carregando && !carga.dados) && (
               <nav className="anotacoes__arvore" aria-label="Pastas e anotações">
                 {filtro ? (
                   <ul className="arquivos" aria-label="Pastas e anotações">
-                    {filtrarPorEtiqueta(notas, filtro).map((n) =>
-                      item('arquivo', n.titulo || 'Sem título', '', () => abrirNotaDaArvore(n), {
-                        notaId: n.id,
-                        data: dataCurta(n.atualizado_em),
-                        extra: n.etiqueta ? <EtiquetaDeAnotacao id={n.etiqueta} /> : undefined,
-                      }),
-                    )}
+                    {filtrarPorEtiqueta(notas, filtro).map(linhaDaNota)}
                   </ul>
-                ) : (
+                ) : todas ? (
                   <>
-                    {pastas.map((p) => (
-                      <div key={p.id} className="anotacoes__grupo">
-                        <button
-                          type="button"
-                          data-alvo={minha(p.autor) ? p.id : undefined}
-                          className={`anotacoes__pasta${pasta?.id === p.id ? ' anotacoes__pasta--atual' : ''}${sobre === p.id ? ' anotacoes__pasta--alvo' : ''}`}
-                          aria-expanded={abertas.has(p.id)}
-                          onClick={() => alternarPasta(p.id)}
-                          {...(minha(p.autor) ? alvoDeSoltar(p.id, p.id) : {})}
-                        >
-                          <Icone nome="pasta" tamanho={18} />
-                          <span className="anotacoes__pasta-nome">{p.nome}</span>
-                          <span className="anotacoes__pasta-conta">{notasDaPasta(p.id).length}</span>
-                        </button>
-                        {abertas.has(p.id) && (
-                          <ul className="arquivos anotacoes__dentro">
-                            {notasDaPasta(p.id).map((n) =>
-                              item('arquivo', n.titulo || 'Sem título', '', () => abrirNotaDaArvore(n), {
-                                notaId: n.id,
-                                data: dataCurta(n.atualizado_em),
-                                extra: n.etiqueta ? <EtiquetaDeAnotacao id={n.etiqueta} /> : undefined,
-                              }),
-                            )}
-                          </ul>
-                        )}
-                      </div>
-                    ))}
-                    <div className="anotacoes__grupo">
-                      <button
-                        type="button"
-                        data-alvo="raiz"
-                        className={`anotacoes__pasta${!pasta ? ' anotacoes__pasta--atual' : ''}${sobre === 'raiz' ? ' anotacoes__pasta--alvo' : ''}`}
-                        onClick={() => abrirPasta(null)}
-                        {...alvoDeSoltar(null, 'raiz')}
-                      >
-                        <Icone nome="arquivo" tamanho={18} />
-                        <span className="anotacoes__pasta-nome">{pessoal ? 'Avulsas' : 'Soltas'}</span>
-                        <span className="anotacoes__pasta-conta">{notasDaPasta(null).length}</span>
-                      </button>
-                      <ul className="arquivos anotacoes__dentro">
-                        {notasDaPasta(null).map((n) =>
-                          item('arquivo', n.titulo || 'Sem título', '', () => abrirNotaDaArvore(n), {
-                            notaId: n.id,
-                            data: dataCurta(n.atualizado_em),
-                            extra: n.etiqueta ? <EtiquetaDeAnotacao id={n.etiqueta} /> : undefined,
-                          }),
-                        )}
-                      </ul>
-                    </div>
+                    {grupoDaArvore(null)}
+                    {campanhas.map((x) => {
+                      const aberto = gruposAbertos.has(x.id)
+                      return (
+                        <div key={x.id} className="anotacoes__campanha">
+                          <button
+                            type="button"
+                            className={`anotacoes__pasta anotacoes__pasta--campanha${campanhaId === x.id ? ' anotacoes__pasta--atual' : ''}`}
+                            aria-expanded={aberto}
+                            onClick={() => alternarGrupo(x.id)}
+                          >
+                            <Icone nome="mapa" tamanho={18} />
+                            <span className="anotacoes__pasta-nome">{x.nome}</span>
+                            <span className="anotacoes__pasta-conta">{notas.filter((n) => n.campanha_id === x.id).length}</span>
+                          </button>
+                          {aberto && grupoDaArvore(x.id)}
+                        </div>
+                      )
+                    })}
                   </>
+                ) : (
+                  grupoDaArvore(c.id)
                 )}
               </nav>
             )}
@@ -625,7 +665,10 @@ export function Anotacoes({
             )}
             {!carga.carregando &&
               !filtro &&
-              (pasta ? notasDaPasta(pasta.id).length === 0 : pastas.length === 0 && notasDaPasta(null).length === 0) && (
+              (pasta
+                ? notasDaPasta(pasta.id).length === 0
+                : pastas.filter((p) => p.campanha_id === (todas ? null : campanhaId)).length === 0 &&
+                  notasDaPasta(null, todas ? null : campanhaId).length === 0) && (
                 <p className="suave">{pasta ? 'Esta pasta está vazia.' : 'Nada aqui ainda. Crie uma pasta ou uma anotação.'}</p>
               )}
           </div>
@@ -636,12 +679,12 @@ export function Anotacoes({
                 nota={nota}
                 alvos={alvos}
                 editavel={minha(nota.autor)}
-                pastas={pastas.filter((p) => minha(p.autor))}
+                pastas={pastas.filter((p) => minha(p.autor) && p.campanha_id === nota.campanha_id)}
                 compartilhada={compartilhadaNota(nota)}
-                pessoal={pessoal}
+                pessoal={!nota.campanha_id}
                 campanhas={campanhas}
                 aoLigar={(campanhaDestino) => {
-                  setNotas((l) => l.filter((n) => n.id !== nota.id))
+                  setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, campanha_id: campanhaDestino, pasta_id: null } : n)))
                   setNotaId(null)
                   setPastaId(null)
                   setAviso(
@@ -649,10 +692,10 @@ export function Anotacoes({
                   )
                   ajustarAnotacao(nota.id, { campanha_id: campanhaDestino, pasta_id: null }).catch(falhou)
                 }}
-                podeSubir={!!mover(notasDaPasta(nota.pasta_id), nota.id, -1, (x) => minha(x.autor))}
-                podeDescer={!!mover(notasDaPasta(nota.pasta_id), nota.id, 1, (x) => minha(x.autor))}
+                podeSubir={!!mover(notasDaPasta(nota.pasta_id, nota.campanha_id), nota.id, -1, (x) => minha(x.autor))}
+                podeDescer={!!mover(notasDaPasta(nota.pasta_id, nota.campanha_id), nota.id, 1, (x) => minha(x.autor))}
                 aoReordenar={(d) => reordenar(nota, d)}
-                podeApagar={minha(nota.autor) || (!!c?.souMestre && compartilhadaNota(nota))}
+                podeApagar={minha(nota.autor) || (!!campanhas.concat(c ? [c] : []).find((x) => x.id === nota.campanha_id)?.souMestre && compartilhadaNota(nota))}
                 aoSalvar={(titulo, texto) =>
                   salvarAnotacao(nota.id, titulo, texto).then(() => setNotas((l) => l.map((n) => (n.id === nota.id ? { ...n, titulo, texto } : n))))
                 }

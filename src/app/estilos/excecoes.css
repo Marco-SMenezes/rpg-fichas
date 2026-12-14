@@ -302,3 +302,15 @@
   display: inline-flex;
   gap: var(--e-8);
 }
+
+/* Grupos de campanha na lista da página principal de anotações. */
+.anotacoes__campanha {
+  display: grid;
+  margin-top: var(--e-8);
+  padding-top: var(--e-8);
+  border-top: 1px solid var(--linha);
+}
+.anotacoes__pasta--campanha {
+  font-weight: 700;
+  color: var(--tinta);
+}
