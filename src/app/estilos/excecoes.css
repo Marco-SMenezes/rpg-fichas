@@ -18,7 +18,7 @@
  * Anotações (`.anotacoes`): visual de app de notas. Coluna de pastas, lista enxuta e página limpa
  * com propriedades embaixo do título. Cores e espaços seguem os tokens, então o tema segue o site.
  */
-.anotacoes__pastas {
+.anotacoes__arvore {
   display: none;
 }
 .anotacoes .arquivos {
@@ -38,8 +38,6 @@
   border-color: transparent;
 }
 .anotacoes__editor {
-  max-width: 46rem;
-  margin-inline: auto;
   gap: var(--e-8);
 }
 .anotacoes__editor > .campo:first-of-type input {
@@ -124,16 +122,34 @@
   }
 }
 @media (min-width: 960px) {
-  .anotacoes__painel {
-    grid-template-columns: 11rem minmax(15rem, 20rem) minmax(0, 1fr);
-    gap: var(--e-24);
+  /* Comandos em cima, numa linha só; o que mexe na pasta (nova pasta, renomear, apagar) vai para o canto. */
+  .anotacoes__comandos {
+    margin-bottom: var(--e-8);
   }
-  .anotacoes__pastas {
-    position: sticky;
-    top: var(--e-16);
+  .anotacoes__barra .anotacoes__aparte {
+    margin-left: auto;
+  }
+  .anotacoes__barra {
+    align-items: center;
+    margin-bottom: 0;
+  }
+  /* Coluna estreita de pastas e arquivos, e o resto da tela é da anotação. */
+  .anotacoes__painel {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: var(--e-32);
+  }
+  .anotacoes__lista {
+    max-height: calc(100dvh - 9rem);
+  }
+  .anotacoes__gaveta {
+    display: none;
+  }
+  .anotacoes__arvore {
     display: grid;
-    gap: 2px;
-    align-content: start;
+    gap: var(--e-4);
+  }
+  .anotacoes__grupo {
+    display: grid;
   }
   .anotacoes__pasta {
     display: flex;
@@ -153,7 +169,6 @@
     background: var(--superficie-2);
   }
   .anotacoes__pasta--atual {
-    background: var(--superficie-3);
     color: var(--tinta);
     font-weight: 700;
   }
@@ -172,8 +187,15 @@
     color: var(--tinta-suave);
     font-size: var(--t-14);
   }
-  /* As pastas já aparecem na coluna ao lado: a lista mostra só as anotações. */
-  .anotacoes__lista li:has(> .arquivo:not(.arquivo--nota)) {
+  .anotacoes__dentro {
+    margin-left: var(--e-12);
+    padding-left: var(--e-8);
+    border-left: 1px solid var(--linha);
+  }
+  .anotacoes__arvore .arquivo {
+    padding-block: var(--e-4);
+  }
+  .anotacoes__arvore .arquivo__previa {
     display: none;
   }
 }
