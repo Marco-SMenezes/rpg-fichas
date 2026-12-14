@@ -17,13 +17,15 @@ function CriarRapido({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => vo
   const [papel, setPapel] = useState<PapelDePersonagem>('npc')
   const [modeloId, setModeloId] = useState('srd-commoner')
   const [origem, setOrigem] = useState(ORIGENS_DE_NOME[0]!.id)
+  const [sobrenome, setSobrenome] = useState(true)
+  const [rolar, setRolar] = useState(false)
   const modelos = useMemo(() => MODELOS.map((m) => ({ ...m, monstro: lista?.find((x) => x.id === m.id) })).filter((m) => m.monstro), [lista])
   const grupos = useMemo(() => [...new Set(modelos.map((m) => m.grupo))], [modelos])
 
   function criar(id: string, o: typeof origem, p: PapelDePersonagem) {
     const modelo = modelos.find((m) => m.id === id)?.monstro
     if (!modelo) return
-    irPara(caminho.monstro(meusMonstros.salvar(criarDeModelo(modelo, p, o, Math.random)).id))
+    irPara(caminho.monstro(meusMonstros.salvar(criarDeModelo(modelo, p, o, Math.random, { comSobrenome: sobrenome, rolarVida: rolar })).id))
   }
 
   return (
@@ -73,6 +75,14 @@ function CriarRapido({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => vo
                 </option>
               ))}
             </select>
+          </label>
+          <label className="alternar">
+            <input type="checkbox" checked={sobrenome} onChange={(e) => setSobrenome(e.target.checked)} />
+            <span>Com sobrenome</span>
+          </label>
+          <label className="alternar">
+            <input type="checkbox" checked={rolar} onChange={(e) => setRolar(e.target.checked)} />
+            <span>Rolar os dados de vida (em vez da média)</span>
           </label>
           <div className="acoes">
             <button type="button" className="botao" onClick={() => criar(sortear(modelos).id, sortear(ORIGENS_DE_NOME).id, papel)}>

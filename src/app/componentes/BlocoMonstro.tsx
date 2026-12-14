@@ -110,7 +110,7 @@ function Secao({ titulo, itens, intro, aoRolar }: { titulo: string; itens: Texto
 }
 
 export function BlocoMonstro({ m, aoRolar }: { m: Monstro; aoRolar?: Rolar }) {
-  const tipo = [m.tamanho, m.tipo.toLowerCase()].filter(Boolean).join(' ') + (m.subtipo ? ` (${m.subtipo})` : '')
+  const tipo = [m.tamanho, m.tipo.toLowerCase()].filter(Boolean).join(' ') + (m.subtipo ? ` (${m.subtipo})` : '') + (m.classe ? `, ${m.classe.toLowerCase()}` : '')
   const salvaguardas = ATRIBUTOS.filter((a) => m.salvaguardas[a.id] !== undefined)
     .map((a) => `${a.nome.slice(0, 3)} ${sinal(m.salvaguardas[a.id]!)}`)
     .join(', ')

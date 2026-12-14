@@ -108,6 +108,7 @@ export function normalizarMonstro(x: unknown, origem: 'srd' | 'meu'): Monstro | 
   }
   if (typeof d.foto === 'string' && d.foto.startsWith('data:image/')) m.foto = d.foto
   if (origem === 'meu') m.papel = papelDe(d)
+  if (origem === 'meu' && typeof d.classe === 'string' && d.classe.trim()) m.classe = d.classe.trim()
   return m
 }
 

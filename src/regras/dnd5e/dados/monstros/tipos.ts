@@ -43,6 +43,8 @@ export interface Monstro {
   foto?: string
   /** Só nos personagens do mestre (origem 'meu'); os do SRD são sempre inimigos e não têm o campo. */
   papel?: PapelDePersonagem
+  /** Só nos personagens do mestre: classe de um NPC ou aliado (Mago, Guerreiro...). */
+  classe?: string
   origem: 'srd' | 'meu'
   criadoEm: string
   atualizadoEm: string

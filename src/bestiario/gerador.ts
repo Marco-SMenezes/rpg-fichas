@@ -5,28 +5,29 @@
 import { ATRIBUTOS_DE_MONSTRO } from '../regras/dnd5e/dados/monstros/busca'
 import type { Monstro, TextoDeMonstro } from '../regras/dnd5e/dados/monstros/tipos'
 import { novoId } from '../universal/modelo'
+import { TENDENCIAS as TENDENCIAS_DO_JOGO } from './opcoes'
 import { papelDe, type PapelDePersonagem } from './papeis'
 
 export type Aleatorio = () => number
 
 /** Modelos-base: personagens do SRD que servem de ponto de partida (id do SRD). */
-export const MODELOS: readonly { id: string; grupo: 'Gente comum' | 'Combatentes' | 'Conjuradores' }[] = [
+export const MODELOS: readonly { id: string; classe?: string; grupo: 'Gente comum' | 'Combatentes' | 'Conjuradores' }[] = [
   { id: 'srd-commoner', grupo: 'Gente comum' },
   { id: 'srd-noble', grupo: 'Gente comum' },
-  { id: 'srd-spy', grupo: 'Gente comum' },
+  { id: 'srd-spy', classe: 'Ladino', grupo: 'Gente comum' },
   { id: 'srd-guard', grupo: 'Combatentes' },
   { id: 'srd-bandit', grupo: 'Combatentes' },
   { id: 'srd-thug', grupo: 'Combatentes' },
-  { id: 'srd-scout', grupo: 'Combatentes' },
+  { id: 'srd-scout', classe: 'Patrulheiro', grupo: 'Combatentes' },
   { id: 'srd-tribal-warrior', grupo: 'Combatentes' },
-  { id: 'srd-veteran', grupo: 'Combatentes' },
-  { id: 'srd-knight', grupo: 'Combatentes' },
-  { id: 'srd-bandit-captain', grupo: 'Combatentes' },
+  { id: 'srd-veteran', classe: 'Guerreiro', grupo: 'Combatentes' },
+  { id: 'srd-knight', classe: 'Guerreiro', grupo: 'Combatentes' },
+  { id: 'srd-bandit-captain', classe: 'Ladino', grupo: 'Combatentes' },
   { id: 'srd-cultist', grupo: 'Conjuradores' },
-  { id: 'srd-acolyte', grupo: 'Conjuradores' },
-  { id: 'srd-priest', grupo: 'Conjuradores' },
-  { id: 'srd-mage', grupo: 'Conjuradores' },
-  { id: 'srd-druid', grupo: 'Conjuradores' },
+  { id: 'srd-acolyte', classe: 'Clérigo', grupo: 'Conjuradores' },
+  { id: 'srd-priest', classe: 'Clérigo', grupo: 'Conjuradores' },
+  { id: 'srd-mage', classe: 'Mago', grupo: 'Conjuradores' },
+  { id: 'srd-druid', classe: 'Druida', grupo: 'Conjuradores' },
 ]
 
 const escolher = <T>(lista: readonly T[], a: Aleatorio): T => lista[Math.min(lista.length - 1, Math.floor(a() * lista.length))]!
@@ -74,17 +75,7 @@ export const ORIGENS_DE_NOME: readonly { id: keyof typeof NOMES; nome: string }[
   nome: NOMES[id].nome,
 }))
 
-const TENDENCIAS = [
-  'leal e bom',
-  'neutro e bom',
-  'caótico e bom',
-  'leal e neutro',
-  'neutro',
-  'caótico e neutro',
-  'leal e mau',
-  'neutro e mau',
-  'caótico e mau',
-]
+const TENDENCIAS = TENDENCIAS_DO_JOGO.filter((t) => t !== 'sem tendência')
 
 /** Tendência dentro da restrição do modelo ("qualquer tendência", "qualquer tendência não leal"...); tendência fixa fica como está. */
 export function sortearTendencia(restricao: string, a: Aleatorio): string {
@@ -100,7 +91,20 @@ export function sortearTendencia(restricao: string, a: Aleatorio): string {
   return escolher(permitidas.length ? permitidas : TENDENCIAS, a)
 }
 
-const OUTROS_IDIOMAS = ['Anão', 'Élfico', 'Gigante', 'Gnômico', 'Goblin', 'Halfling', 'Orc', 'Dracônico', 'Abissal', 'Celestial', 'Infernal', 'Subcomum']
+const OUTROS_IDIOMAS = [
+  'Anão',
+  'Élfico',
+  'Gigante',
+  'Gnômico',
+  'Goblin',
+  'Halfling',
+  'Orc',
+  'Dracônico',
+  'Abissal',
+  'Celestial',
+  'Infernal',
+  'Subcomum',
+]
 const QUANTOS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, três: 3, quatro: 4, cinco: 5 }
 
 /** Troca "um idioma qualquer" e "quaisquer dois idiomas" por idiomas de verdade: Comum, o da origem e o resto sorteado. */
@@ -116,9 +120,10 @@ export function sortearIdiomas(texto: string, origem: keyof typeof NOMES, a: Ale
   return escolhidos.slice(0, total).join(', ')
 }
 
-export function sortearNome(origem: keyof typeof NOMES, a: Aleatorio): string {
+export function sortearNome(origem: keyof typeof NOMES, a: Aleatorio, comSobrenome = true): string {
   const o = NOMES[origem]
-  return `${escolher(o.dados, a)} ${escolher(o.sobrenomes, a)}`
+  const nome = escolher(o.dados, a)
+  return comSobrenome ? `${nome} ${escolher(o.sobrenomes, a)}` : nome
 }
 
 const PERSONALIDADE = [
@@ -187,17 +192,50 @@ export function comTracosSorteados(m: Monstro, a: Aleatorio): Monstro {
   return { ...m, tracos: [...sortearTracos(a), ...m.tracos.filter((t) => !ROTULOS_SORTEADOS.includes(t.nome))] }
 }
 
-export function criarDeModelo(modelo: Monstro, papel: PapelDePersonagem, origemDoNome: keyof typeof NOMES, a: Aleatorio): Monstro {
+/** No SRD o mago traz a CA 12 e, na origem, "15 com _armadura arcana_": vira CA 15, origem "armadura arcana". */
+export function ajustarCA(m: Monstro): Pick<Monstro, 'ca' | 'caDescricao'> {
+  const limpa = m.caDescricao.replace(/_/g, '').trim()
+  const achou = limpa.match(/^(\d+)\s+(?:com\s+)?(.+)$/)
+  if (achou) return { ca: Number(achou[1]), caDescricao: achou[2]! }
+  return { ca: m.ca, caDescricao: limpa }
+}
+
+/** Rola os dados de vida ("9d8+18", "2d8", "4d6-4"). Devolve null se o texto não for uma fórmula de dados. */
+export function rolarVida(dados: string, a: Aleatorio): number | null {
+  const f = dados.replace(/\s/g, '').match(/^(\d+)d(\d+)(?:([+-])(\d+))?$/i)
+  if (!f) return null
+  const qtd = Number(f[1])
+  const lados = Number(f[2])
+  if (!qtd || !lados || qtd > 100) return null
+  let total = 0
+  for (let i = 0; i < qtd; i++) total += Math.min(lados, Math.floor(a() * lados) + 1)
+  if (f[3]) total += (f[3] === '-' ? -1 : 1) * Number(f[4])
+  return Math.max(1, total)
+}
+
+export function criarDeModelo(
+  modelo: Monstro,
+  papel: PapelDePersonagem,
+  origemDoNome: keyof typeof NOMES,
+  a: Aleatorio,
+  opcoes: { comSobrenome?: boolean; rolarVida?: boolean } = {},
+): Monstro {
+  const { comSobrenome = true, rolarVida: rolar = false } = opcoes
   const agora = new Date().toISOString()
-  const base = comTracosSorteados(variar(structuredClone(modelo), a), a)
+  const varia = variar(structuredClone(modelo), a)
+  const base = comTracosSorteados(rolar ? { ...varia, pv: rolarVida(varia.dadosDeVida, a) ?? varia.pv } : varia, a)
   return {
     ...base,
     id: novoId('monstro'),
-    nome: sortearNome(origemDoNome, a),
+    classe: MODELOS.find((x) => x.id === modelo.id)?.classe,
+    nome: sortearNome(origemDoNome, a, comSobrenome),
     subtipo: /qualquer/i.test(base.subtipo) ? NOMES[origemDoNome].subtipo : base.subtipo,
     tendencia: sortearTendencia(base.tendencia, a),
     idiomas: sortearIdiomas(base.idiomas, origemDoNome, a),
-    caDescricao: base.caDescricao || (base.ca === 10 + Math.floor((modelo.atributos.des - 10) / 2) ? 'sem armadura' : ''),
+    ...(({ ca, caDescricao }) => ({
+      ca,
+      caDescricao: caDescricao || (ca === 10 + Math.floor((modelo.atributos.des - 10) / 2) ? 'sem armadura' : ''),
+    }))(ajustarCA(base)),
     origem: 'meu',
     papel: papelDe({ papel }),
     foto: undefined,

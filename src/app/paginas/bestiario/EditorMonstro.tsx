@@ -9,7 +9,8 @@ import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
-import { comTracosSorteados, ORIGENS_DE_NOME, sortearNome } from '../../../bestiario/gerador'
+import { CLASSES, OUTROS_SUBTIPOS, RACAS, TENDENCIAS } from '../../../bestiario/opcoes'
+import { comTracosSorteados, ORIGENS_DE_NOME, rolarVida, sortearNome } from '../../../bestiario/gerador'
 import { caminho, irPara } from '../../rotas'
 
 const TAMANHOS = ['Miúdo', 'Pequeno', 'Médio', 'Grande', 'Enorme', 'Imenso']
@@ -101,14 +102,20 @@ function Editor({ m }: { m: Monstro }) {
                 <button
                   type="button"
                   className="botao"
-                  onClick={() => mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random) })}
+                  onClick={() =>
+                    mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random, false) })
+                  }
                 >
                   <Icone nome="d20" />
                   Sortear nome
                 </button>
-                <button type="button" className="botao" onClick={() => mudar({ tracos: comTracosSorteados(m, Math.random).tracos })}>
+                <button
+                  type="button"
+                  className="botao"
+                  onClick={() => mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random) })}
+                >
                   <Icone nome="d20" />
-                  Sortear personalidade
+                  Nome e sobrenome
                 </button>
               </div>
             )}
@@ -130,8 +137,22 @@ function Editor({ m }: { m: Monstro }) {
                   ))}
                 </select>
               </label>
-              {texto('subtipo', 'Subtipo', 'goblinoide, demônio…')}
-              {texto('tendencia', 'Tendência', 'neutro e mau…')}
+              <Lista
+                rotulo={papelDe(m) === 'inimigo' ? 'Subtipo' : 'Raça'}
+                valor={m.subtipo}
+                opcoes={papelDe(m) === 'inimigo' ? [...RACAS, ...OUTROS_SUBTIPOS] : RACAS}
+                aoMudar={(v) => mudar({ subtipo: v })}
+              />
+              {m.origem === 'meu' && papelDe(m) !== 'inimigo' && (
+                <Lista
+                  rotulo="Classe"
+                  valor={m.classe ?? ''}
+                  opcoes={CLASSES}
+                  vazio="Sem classe"
+                  aoMudar={(v) => mudar({ classe: v || undefined })}
+                />
+              )}
+              <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} aoMudar={(v) => mudar({ tendencia: v })} />
             </div>
           </section>
 
@@ -142,6 +163,17 @@ function Editor({ m }: { m: Monstro }) {
               {texto('caDescricao', 'Origem da CA', 'armadura natural…')}
               {numero('pv', 'Pontos de vida (média)')}
               {texto('dadosDeVida', 'Dados de vida', '2d6')}
+            </div>
+            <div className="acoes">
+              <button
+                type="button"
+                className="botao"
+                disabled={rolarVida(m.dadosDeVida, () => 0) === null}
+                onClick={() => mudar({ pv: rolarVida(m.dadosDeVida, Math.random) ?? m.pv })}
+              >
+                <Icone nome="d20" />
+                Rolar vida
+              </button>
             </div>
             {texto('deslocamento', 'Deslocamento', '9 m, voo 18 m')}
           </section>
@@ -204,10 +236,23 @@ function Editor({ m }: { m: Monstro }) {
 
           {LISTAS.map(([k, titulo]) => (
             <ListaDeTextos key={k} titulo={titulo} itens={m[k]} aoMudar={(itens) => mudar({ [k]: itens } as Partial<Monstro>)}>
+              {k === 'tracos' && m.origem === 'meu' && (
+                <div className="acoes">
+                  <button type="button" className="botao" onClick={() => mudar({ tracos: comTracosSorteados(m, Math.random).tracos })}>
+                    <Icone nome="d20" />
+                    Sortear personalidade
+                  </button>
+                </div>
+              )}
               {k === 'lendarias' && (
                 <label className="campo">
                   <span className="rotulo">Texto antes das ações lendárias</span>
-                  <textarea rows={3} value={m.descricaoLendaria} onChange={(e) => mudar({ descricaoLendaria: e.target.value })} />
+                  <textarea
+                    className="editor-monstro__area"
+                    rows={linhasDe(m.descricaoLendaria)}
+                    value={m.descricaoLendaria}
+                    onChange={(e) => mudar({ descricaoLendaria: e.target.value })}
+                  />
                 </label>
               )}
             </ListaDeTextos>
@@ -268,6 +313,36 @@ function CampoDePapel({ papel, aoMudar }: { papel: PapelDePersonagem; aoMudar: (
   )
 }
 
+/** Lista de escolha; um valor antigo que não está na lista continua aparecendo e escolhível. */
+function Lista({
+  rotulo,
+  valor,
+  opcoes,
+  aoMudar,
+  vazio = '—',
+}: {
+  rotulo: string
+  valor: string
+  opcoes: readonly string[]
+  aoMudar: (v: string) => void
+  vazio?: string
+}) {
+  return (
+    <label className="campo">
+      <span className="rotulo">{rotulo}</span>
+      <select value={valor} onChange={(e) => aoMudar(e.target.value)}>
+        <option value="">{vazio}</option>
+        {valor && !opcoes.includes(valor) && <option value={valor}>{valor}</option>}
+        {opcoes.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 function ListaPericias({ m, mudar }: { m: Monstro; mudar: (p: Partial<Monstro>) => void }) {
   const trocar = (i: number, p: Partial<Monstro['pericias'][number]>) => mudar({ pericias: m.pericias.map((x, j) => (j === i ? { ...x, ...p } : x)) })
   return (
@@ -296,6 +371,9 @@ function ListaPericias({ m, mudar }: { m: Monstro; mudar: (p: Partial<Monstro>) 
     </fieldset>
   )
 }
+
+/** Altura do campo de texto: cresce com o conteúdo (o mínimo é de 6 linhas, para textos longos como a Conjuração). */
+const linhasDe = (texto: string) => Math.min(40, Math.max(6, texto.split('\n').reduce((n, l) => n + Math.ceil(l.length / 70) || n + 1, 0) + 1))
 
 function ListaDeTextos({
   titulo,
@@ -327,7 +405,8 @@ function ListaDeTextos({
             </button>
           </div>
           <textarea
-            rows={3}
+            className="editor-monstro__area"
+            rows={linhasDe(t.texto)}
             value={t.texto}
             onChange={(e) => trocar(i, { texto: e.target.value })}
             aria-label={`${titulo}: texto de ${t.nome || i + 1}`}
