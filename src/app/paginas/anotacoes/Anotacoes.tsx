@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { filtrarPorEtiqueta, type EtiquetaId } from '../../../anotacoes/etiquetas'
 import { buscar } from '../../../anotacoes/busca'
 import { listarTodasAnotacoes, type Anotacao } from '../../../nuvem/anotacoes'
 import { listarCampanhas, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { nuvemConfigurada } from '../../../nuvem/config'
 import { verificarConta } from '../../../nuvem/nuvem'
 import { ConteudoConta } from '../../componentes/Conta'
+import { EtiquetaDeAnotacao, FiltroDeEtiqueta } from '../../componentes/EtiquetaDeAnotacao'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { useNuvem } from '../../estado'
@@ -57,6 +59,7 @@ function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
   const [termo, setTermo] = useState('')
   const [todas, setTodas] = useState<Anotacao[] | null>(null)
   const [erro, setErro] = useState('')
+  const [etiqueta, setEtiqueta] = useState<EtiquetaId | null>(null)
   const ativa = termo.trim().length >= 2
   useEffect(() => {
     // Só baixa tudo quando a pessoa começa a buscar.
@@ -65,7 +68,7 @@ function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
       .then(setTodas)
       .catch((e: Error) => setErro(e.message))
   }, [ativa, todas])
-  const achados = useMemo(() => (ativa && todas ? buscar(todas, termo) : []), [ativa, todas, termo])
+  const achados = useMemo(() => (ativa && todas ? buscar(filtrarPorEtiqueta(todas, etiqueta), termo) : []), [ativa, todas, termo, etiqueta])
   const onde = (n: Anotacao) => (n.campanha_id ? (campanhas.find((c) => c.id === n.campanha_id)?.nome ?? 'Campanha') : 'Pessoal')
   return (
     <section className="bloco" aria-labelledby="t-anot-busca">
@@ -74,6 +77,7 @@ function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
         <span className="rotulo">Palavra ou trecho</span>
         <input type="search" value={termo} onChange={(e) => setTermo(e.target.value)} autoComplete="off" placeholder="Nome, lugar, item…" />
       </label>
+      <FiltroDeEtiqueta valor={etiqueta} aoMudar={setEtiqueta} />
       {erro && (
         <p className="aviso" role="alert">
           {erro}
@@ -91,7 +95,9 @@ function BuscaDeAnotacoes({ campanhas }: { campanhas: MinhaCampanha[] }) {
                   className="arquivo"
                   href={nota.campanha_id ? caminho.campanha(nota.campanha_id, 'anotacoes', nota.id) : caminho.anotacoes(nota.id)}
                 >
-                  <span className="arquivo__nome">{nota.titulo || 'Sem título'}</span>
+                  <span className="arquivo__nome">
+                    {nota.titulo || 'Sem título'} <EtiquetaDeAnotacao id={nota.etiqueta} />
+                  </span>
                   <span className="arquivo__conta">{onde(nota)}</span>
                   {trecho && <span className="arquivo__marca">{trecho}</span>}
                 </a>
