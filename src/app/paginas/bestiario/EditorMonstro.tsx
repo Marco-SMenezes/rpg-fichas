@@ -13,7 +13,7 @@ import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { CLASSES, OUTROS_SUBTIPOS, RACAS, TENDENCIAS } from '../../../bestiario/opcoes'
-import { RACAS as RACAS_DO_SITE } from '../../../regras/dnd5e/dados'
+import { CLASSES as CLASSES_DO_SITE, RACAS as RACAS_DO_SITE } from '../../../regras/dnd5e/dados'
 import {
   comTextoDoTraco,
   comTracoSorteado,
@@ -49,17 +49,29 @@ const LISTAS: [keyof Pick<Monstro, 'tracos' | 'acoes' | 'acoesBonus' | 'reacoes'
   ['lendarias', 'Ações lendárias'],
 ]
 
-/** Raças da lista fixa mais todas as espécies carregadas no site (2014 e 2024). */
-function racasDoSite(): string[] {
+/** Nomes sem repetir (ignora maiúsculas), na ordem em que aparecem. */
+function semRepetir(nomes: string[]): string[] {
   const vistos = new Set<string>()
-  const nomes: string[] = []
-  for (const n of [...RACAS, ...RACAS_DO_SITE.map((r) => r.nome.toLowerCase())]) {
-    if (!vistos.has(n)) {
-      vistos.add(n)
-      nomes.push(n)
-    }
-  }
-  return nomes
+  return nomes.filter((n) => {
+    const k = n.toLowerCase()
+    if (vistos.has(k)) return false
+    vistos.add(k)
+    return true
+  })
+}
+
+/** Raças da lista fixa mais todas as espécies e sub-raças carregadas no site (2014 e 2024). */
+function racasDoSite(): string[] {
+  const doMotor = RACAS_DO_SITE.flatMap((r) => [
+    r.nome.toLowerCase(),
+    ...r.subracas.map((s) => `${r.nome.toLowerCase()} (${s.nome.toLowerCase()})`),
+  ])
+  return semRepetir([...RACAS, ...doMotor])
+}
+
+/** Classes da lista fixa mais todas as carregadas no site. */
+function classesDoSite(): string[] {
+  return semRepetir([...CLASSES, ...CLASSES_DO_SITE.map((c) => c.nome)])
 }
 
 export function EditorMonstro({ id }: { id: string }) {
@@ -201,7 +213,7 @@ function Editor({ m }: { m: Monstro }) {
                   <Lista
                     rotulo="Classe"
                     valor={m.classe ?? ''}
-                    opcoes={CLASSES}
+                    opcoes={classesDoSite()}
                     vazio="Sem classe"
                     aoMudar={(v) => mudar({ classe: v || undefined })}
                   />
