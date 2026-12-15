@@ -99,10 +99,12 @@
   padding-block: 0;
 }
 .anotacoes__barra--propriedades > .opcao {
-  min-height: 2rem;
-  padding: 0;
-  border: 0;
-  background: none;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 var(--e-16);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--superficie-2);
 }
 .anotacoes__editor .editor-texto__area {
   min-height: 18rem;
