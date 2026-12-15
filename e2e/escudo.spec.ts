@@ -7,9 +7,9 @@ test.describe('escudo do mestre', () => {
     await page.goto('#/c/c1/escudo')
   })
 
-  test('abre na parte Mesa, com rolagens secretas e anotações, e troca para Consulta', async ({ page }) => {
+  test('abre na parte Mesa, com rolagens secretas (sem anotações), e troca para Consulta', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Rolagens secretas' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Anotações' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Anotações' })).toHaveCount(0)
     await expect(page.getByRole('searchbox', { name: 'Buscar regra' })).toBeHidden()
     await page.getByRole('button', { name: 'Consulta', exact: true }).click()
     await expect(page.getByRole('searchbox', { name: 'Buscar regra' })).toBeVisible()
@@ -103,30 +103,27 @@ test.describe('personalizar a Mesa do escudo', () => {
   })
   const titulos = (page: import('@playwright/test').Page) => page.locator('.escudo__parte:visible h2').allTextContents()
 
-  test('oculta um bloco e muda a ordem; a escolha fica depois de recarregar', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Anotações' })).toBeVisible()
-    expect(await titulos(page)).toEqual(['Rolagens secretas', 'Anotações'])
+  test('oculta um bloco; a escolha fica depois de recarregar', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Rolagens secretas' })).toBeVisible()
+    expect(await titulos(page)).toEqual(['Rolagens secretas'])
     await page.getByRole('button', { name: 'Personalizar' }).click()
-    await page.getByRole('button', { name: 'Subir Anotações' }).click()
-    expect(await titulos(page)).toEqual(['Anotações', 'Rolagens secretas'])
     await page.getByRole('button', { name: 'Ocultar Rolagens secretas' }).click()
     // Em modo personalizar, o oculto continua à vista (apagado) para poder voltar.
     await expect(page.getByRole('button', { name: 'Mostrar Rolagens secretas' })).toBeVisible()
     await page.getByRole('button', { name: 'Pronto' }).click()
-    expect(await titulos(page)).toEqual(['Anotações'])
+    expect(await titulos(page)).toEqual([])
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Anotações' })).toBeVisible()
-    expect(await titulos(page)).toEqual(['Anotações'])
+    expect(await titulos(page)).toEqual([])
     await page.getByRole('button', { name: 'Personalizar' }).click()
     await page.getByRole('button', { name: 'Mostrar Rolagens secretas' }).click()
     await page.getByRole('button', { name: 'Pronto' }).click()
-    expect(await titulos(page)).toEqual(['Anotações', 'Rolagens secretas'])
+    expect(await titulos(page)).toEqual(['Rolagens secretas'])
   })
 
   test('o primeiro não sobe e o último não desce', async ({ page }) => {
     await page.getByRole('button', { name: 'Personalizar' }).click()
     await expect(page.getByRole('button', { name: 'Subir Combate em andamento' })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Descer Anotações' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Descer Rolagens secretas' })).toBeDisabled()
   })
 
   test('o botão Personalizar é o mesmo nas duas partes e a barra de ajuste também', async ({ page }) => {

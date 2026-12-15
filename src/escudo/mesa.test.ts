@@ -4,17 +4,17 @@ import { alternarOculta, moverSecao, normalizarOrganizacao, ORGANIZACAO_PADRAO }
 describe('organização da Mesa do escudo', () => {
   it('sem nada salvo, a ordem padrão e nada oculto', () => {
     expect(normalizarOrganizacao(null)).toEqual(ORGANIZACAO_PADRAO)
-    expect(ORGANIZACAO_PADRAO.ordem).toEqual(['combate', 'rolagens', 'notas'])
+    expect(ORGANIZACAO_PADRAO.ordem).toEqual(['combate', 'rolagens'])
   })
   it('lixo, repetidos e ids desconhecidos são descartados; o que falta entra no fim', () => {
-    const o = normalizarOrganizacao({ ordem: ['notas', 'notas', 'x', 7], ocultos: ['rolagens', 'rolagens', 'y'] })
-    expect(o).toEqual({ ordem: ['notas', 'combate', 'rolagens'], ocultos: ['rolagens'] })
+    const o = normalizarOrganizacao({ ordem: ['rolagens', 'rolagens', 'x', 7, 'notas'], ocultos: ['rolagens', 'rolagens', 'y'] })
+    expect(o).toEqual({ ordem: ['rolagens', 'combate'], ocultos: ['rolagens'] })
   })
   it('sobe e desce sem sair da lista', () => {
-    const o = moverSecao(ORGANIZACAO_PADRAO, 'notas', -1)
-    expect(o.ordem).toEqual(['combate', 'notas', 'rolagens'])
-    expect(moverSecao(o, 'combate', -1)).toBe(o)
-    expect(moverSecao(o, 'rolagens', 1)).toBe(o)
+    const o = moverSecao(ORGANIZACAO_PADRAO, 'rolagens', -1)
+    expect(o.ordem).toEqual(['rolagens', 'combate'])
+    expect(moverSecao(o, 'rolagens', -1)).toBe(o)
+    expect(moverSecao(o, 'combate', 1)).toBe(o)
   })
   it('oculta e mostra', () => {
     const o = alternarOculta(ORGANIZACAO_PADRAO, 'rolagens')
