@@ -1532,6 +1532,13 @@ html.com-trilhas .pagina {
   inline-size: 100%;
   margin-block-start: var(--e-8);
 }
+.item__magico {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--e-8) var(--e-16);
+  margin-block-start: var(--e-8);
+}
 .busca-item__abas {
   display: flex;
   flex-wrap: wrap;

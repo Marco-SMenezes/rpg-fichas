@@ -131,6 +131,25 @@ describe('mudar um atributo atualiza tudo que depende dele', () => {
     expect(calcularFicha(semArmadura).ca.valor).toBe(13)
   })
 
+  it('item mágico: bônus na arma e na CA, e sintonia só vale sintonizado', () => {
+    const p = novo()
+    const magico = (itemId: string, m: Partial<import('../tipos').ItemMagico>) => ({
+      ...p,
+      inventario: p.inventario.map((i) =>
+        i.itemId === itemId ? { ...i, magico: { raridade: 'raro' as const, sintonia: false, sintonizado: false, bonus: 1, ...m } } : i,
+      ),
+    })
+    const base = calcularFicha(p)
+    const atqBase = base.ataques.find((a) => a.nome === 'Rapieira')!
+    const comArma = calcularFicha(magico('rapieira', {})).ataques.find((a) => a.nome === 'Rapieira')!
+    expect(comArma.bonusAtaque).toBe(atqBase.bonusAtaque + 1)
+    expect(comArma.dano).not.toBe(atqBase.dano)
+    const semSintonia = calcularFicha(magico('rapieira', { sintonia: true })).ataques.find((a) => a.nome === 'Rapieira')!
+    expect(semSintonia.bonusAtaque).toBe(atqBase.bonusAtaque)
+    expect(calcularFicha(magico('rapieira', { sintonia: true, sintonizado: true })).sintonia.usados).toBe(1)
+    expect(calcularFicha(magico('couro', {})).ca.valor).toBe(base.ca.valor + 1)
+  })
+
   it('arma guardada na mochila sai da lista de ataques', () => {
     const p = novo()
     const guardada = { ...p, inventario: p.inventario.map((i) => (i.itemId === 'rapieira' ? { ...i, guardado: true } : i)) }
