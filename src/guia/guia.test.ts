@@ -6,6 +6,7 @@ import { filtrarPorLivroEscolhido, ordenarGuia } from './ordem'
 import { mecanicasDeRaca } from './mecanicasDeRaca'
 import { CLASSES, RACAS } from '../regras/dnd5e/dados'
 import { mecanicasDeClasse } from './mecanicasDeClasse'
+import { gruposDeEscolhas } from './escolhasDeClasse'
 import { MAESTRIAS } from '../regras/dnd5e/maestrias'
 
 describe('favoritos', () => {
@@ -149,5 +150,20 @@ describe('maestrias de arma no Guia', () => {
     } finally {
       delete MAESTRIAS.espadaLonga
     }
+  })
+})
+
+describe('opções de escolha da classe no Guia', () => {
+  it('as invocações do bruxo entram uma vez só, com o nome da lista sem número', () => {
+    const bruxo = CLASSES.find((c) => c.id === 'bruxo')!
+    const g = gruposDeEscolhas(bruxo.escolhas, ['srd'], [])
+    const invocacoes = g.filter((x) => x.rotulo === 'Invocação Mística')
+    expect(invocacoes).toHaveLength(1)
+    expect(invocacoes[0]!.opcoes.length).toBeGreaterThan(20)
+  })
+  it('o guerreiro tem os estilos de luta; livro marcado sem opções some', () => {
+    const guerreiro = CLASSES.find((c) => c.id === 'guerreiro')!
+    expect(gruposDeEscolhas(guerreiro.escolhas, ['srd'], []).some((x) => /estilo/i.test(x.rotulo))).toBe(true)
+    expect(gruposDeEscolhas(guerreiro.escolhas, ['srd', 'xge'], ['xge'])).toEqual([])
   })
 })
