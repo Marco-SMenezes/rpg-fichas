@@ -1258,6 +1258,11 @@
   font-size: var(--t-18);
   font-weight: 700;
 }
+.trilhas__nome:not(:focus):not(:hover) {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
+}
 .trilhas__acoes {
   display: flex;
   flex-wrap: wrap;
@@ -1295,17 +1300,114 @@
   padding: 0 var(--e-8);
 }
 .trilhas__adicionar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8);
+  margin-top: var(--e-12);
+}
+.trilhas__link {
+  flex: 1 1 14rem;
+}
+.trilhas__adicionar .aviso-campo {
+  flex-basis: 100%;
+  margin: 0;
+}
+.trilhas__cena {
   display: grid;
   gap: var(--e-8);
-  grid-template-columns: 1fr;
+  align-content: start;
 }
-@media (min-width: 760px) {
-  .trilhas__adicionar {
-    grid-template-columns: 2fr 1fr auto;
-    align-items: end;
+.trilhas__voltar {
+  justify-self: start;
+}
+.trilhas__alca {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: var(--toque);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta-suave);
+  cursor: grab;
+  touch-action: none;
+}
+.trilhas__alca:active {
+  cursor: grabbing;
+}
+.trilhas__faixa--levando {
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.25);
+  position: relative;
+  z-index: 1;
+}
+.trilhas__faixa-renomear {
+  flex: 1;
+  min-width: 0;
+}
+.trilhas__cenas .anotacoes__pasta {
+  width: 100%;
+  min-height: var(--toque);
+  touch-action: manipulation;
+}
+.menu-acoes {
+  position: relative;
+}
+.menu-acoes__lista {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 14rem;
+  max-width: min(20rem, 80vw);
+  display: grid;
+  padding: var(--e-4);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+  background: var(--superficie-3);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+.menu-acoes__grupo {
+  margin: var(--e-8) var(--e-8) 2px;
+  font-size: var(--t-12);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
+}
+.menu-acoes__item {
+  width: 100%;
+  min-height: var(--toque);
+  padding: 0 var(--e-12);
+  border: 0;
+  border-radius: var(--raio);
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.menu-acoes__item:hover:not(:disabled),
+.menu-acoes__item:focus-visible {
+  background: var(--superficie-2);
+}
+.menu-acoes__item:disabled {
+  color: var(--tinta-suave);
+  cursor: default;
+}
+.menu-acoes__item--perigo {
+  color: var(--sangue);
+}
+.trilhas__voltar {
+  display: none;
+}
+@media (max-width: 959px) {
+  .trilhas__voltar {
+    display: inline-flex;
   }
-  .trilhas__adicionar .aviso-campo {
-    grid-column: 1 / -1;
+  .trilhas__cenas:not(.anotacoes--com-nota) .anotacoes__detalhe {
+    display: none;
   }
 }
 /* O player de terceiros toca escondido; a barra do Tomo é o controle. */

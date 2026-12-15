@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { moverItem, normalizarTrilhas, novaCena, novaFaixa, reconhecerLink, tamanhoDasTrilhas } from './trilhas'
+import { moverFaixaParaCena, moverItem, normalizarTrilhas, novaCena, novaFaixa, reconhecerLink, tamanhoDasTrilhas } from './trilhas'
 
 describe('reconhecerLink', () => {
   it('YouTube: vídeo, link curto e playlist, ignorando parâmetros extras', () => {
@@ -63,5 +63,36 @@ describe('criação e ordem', () => {
   it('mede o tamanho em bytes do JSON', () => {
     expect(tamanhoDasTrilhas({ cenas: [] })).toBe('{"cenas":[]}'.length)
     expect(tamanhoDasTrilhas({ cenas: [novaCena('Ação')] })).toBeGreaterThan(20)
+  })
+})
+
+describe('moverFaixaParaCena', () => {
+  const base = () => {
+    const a = novaCena('Taverna')
+    const b = novaCena('Ponte')
+    const f1 = novaFaixa('https://youtu.be/dQw4w9WgXcQ', 'Um')
+    const f2 = novaFaixa('https://youtu.be/aaaaaaaaaaa', 'Dois')
+    const f3 = novaFaixa('https://youtu.be/bbbbbbbbbbb', 'Três')
+    a.faixas = [f1, f2]
+    b.faixas = [f3]
+    return { t: { cenas: [a, b] }, a, b, f1, f2, f3 }
+  }
+  it('tira a faixa da cena de origem e põe no fim da cena de destino', () => {
+    const { t, a, b, f1, f2, f3 } = base()
+    const r = moverFaixaParaCena(t, f1.id, b.id)
+    expect(r.cenas[0]!.faixas.map((f) => f.id)).toEqual([f2.id])
+    expect(r.cenas[1]!.faixas.map((f) => f.id)).toEqual([f3.id, f1.id])
+    expect(r.cenas[0]!.id).toBe(a.id)
+  })
+  it('não mexe no original', () => {
+    const { t, b, f1 } = base()
+    moverFaixaParaCena(t, f1.id, b.id)
+    expect(t.cenas[0]!.faixas).toHaveLength(2)
+  })
+  it('faixa ou cena que não existem, ou a mesma cena, não mudam nada', () => {
+    const { t, a, b, f1 } = base()
+    expect(moverFaixaParaCena(t, 'x', b.id)).toBe(t)
+    expect(moverFaixaParaCena(t, f1.id, 'x')).toBe(t)
+    expect(moverFaixaParaCena(t, f1.id, a.id)).toBe(t)
   })
 })
