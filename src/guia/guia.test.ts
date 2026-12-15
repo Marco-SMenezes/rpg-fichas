@@ -3,6 +3,8 @@ import { cartoesDeEquipamento, cartoesDeRegras } from './cartoes'
 import { precoEmMoedas } from './equipamento'
 import { alternarFavorito, comFavoritosPrimeiro } from './favoritos'
 import { filtrarPorLivroEscolhido, ordenarGuia } from './ordem'
+import { mecanicasDeRaca } from './mecanicasDeRaca'
+import { RACAS } from '../regras/dnd5e/dados'
 
 describe('favoritos', () => {
   it('liga e desliga uma chave', () => {
@@ -101,5 +103,20 @@ describe('filtro de livro e ordem do Guia', () => {
   it('nível e escola desempatam por nome', () => {
     expect(ordenarGuia(l, 'nivel', { nivel: (x) => x.n }).map((x) => x.nome)).toEqual(['Zelo', 'Ásia', 'Bola', 'Árvore'])
     expect(ordenarGuia(l, 'escola', { escola: (x) => x.e }).map((x) => x.nome)).toEqual(['Zelo', 'Bola', 'Árvore', 'Ásia'])
+  })
+})
+
+describe('mecânicas de raça no Guia', () => {
+  it('o anão mostra visão no escuro, resistência e proficiências com nome', () => {
+    const anao = RACAS.find((r) => r.id === 'anao')!
+    const l = Object.fromEntries(mecanicasDeRaca({ ...anao, idiomas: undefined }))
+    expect(l['Visão no escuro']).toBe('18 m')
+    expect(l['Resistências']).toContain('veneno')
+    expect(l['Proficiências']).toContain('Machado de batalha')
+  })
+  it('o meio-elfo mostra os atributos e perícias à escolha', () => {
+    const l = Object.fromEntries(mecanicasDeRaca(RACAS.find((r) => r.id === 'meio-elfo')!))
+    expect(l['Atributos à escolha']).toContain('exceto Carisma')
+    expect(l['Perícias à escolha']).toBe('2')
   })
 })
