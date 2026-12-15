@@ -759,3 +759,31 @@ html:has(dialog[open]) {
   border-color: var(--acento);
   color: var(--acento-forte);
 }
+
+/* Duas versões do mesmo item (E5 e E5.5) lado a lado, no passo de criação. */
+.versoes {
+  display: grid;
+  gap: var(--e-8);
+}
+.versoes__versao {
+  display: grid;
+  gap: var(--e-8);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.versoes__lista {
+  display: grid;
+  gap: var(--e-8);
+}
+@media (min-width: 700px) {
+  .versoes__lista {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.opcao__diferencas {
+  margin: var(--e-4) 0 0;
+  padding-left: var(--e-16);
+  font-size: var(--t-14);
+  color: var(--tinta-2);
+}
