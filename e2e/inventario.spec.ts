@@ -1,0 +1,25 @@
+import { expect, test } from '@playwright/test'
+import { guerreiro, guardarFichas } from './fichas'
+import { ligarNuvem } from './nuvem-simulada'
+
+test('Inventário: busca no catálogo, notas e arma na mochila', async ({ page }) => {
+  await ligarNuvem(page, { logado: false })
+  const f = guerreiro(1)
+  await guardarFichas(page, [f])
+  await page.goto(`#/p/${f.id}`)
+  await page.getByRole('link', { name: /Inventário/ }).or(page.locator('.abas-ficha__aba', { hasText: 'Inventário' })).first().click()
+
+  await page.getByRole('button', { name: 'Adicionar item' }).click()
+  await page.getByLabel('Buscar').fill('rapieira')
+  await page.getByRole('button', { name: 'Rapieira' }).click()
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click()
+
+  const linha = page.locator('.item', { hasText: 'Rapieira' })
+  await expect(linha).toBeVisible()
+  await linha.getByText('Notas').click()
+  await linha.getByLabel('Notas de Rapieira').fill('Presente do mestre')
+  await expect(linha.getByLabel('Notas de Rapieira')).toHaveValue('Presente do mestre')
+
+  await linha.getByLabel('Em uso').uncheck()
+  await expect(linha.getByLabel('Em uso')).not.toBeChecked()
+})

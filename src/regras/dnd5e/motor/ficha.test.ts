@@ -99,8 +99,8 @@ describe('elfo da floresta ladino, 1º nível', () => {
     expect(nomes).not.toContain('Ação Ardilosa')
   })
 
-  it('carga soma o inventário inicial', () => {
-    expect(ficha.carga.peso).toBe(36.5)
+  it('carga soma o inventário inicial e o peso das moedas', () => {
+    expect(ficha.carga.peso).toBe(36.65)
     expect(ficha.carga.capacidade).toBe(60)
   })
 
@@ -129,6 +129,13 @@ describe('mudar um atributo atualiza tudo que depende dele', () => {
     const p = novo()
     const semArmadura = { ...p, inventario: p.inventario.map((i) => ({ ...i, equipado: false })) }
     expect(calcularFicha(semArmadura).ca.valor).toBe(13)
+  })
+
+  it('arma guardada na mochila sai da lista de ataques', () => {
+    const p = novo()
+    const guardada = { ...p, inventario: p.inventario.map((i) => (i.itemId === 'rapieira' ? { ...i, guardado: true } : i)) }
+    expect(calcularFicha(p).ataques.some((a) => a.nome === 'Rapieira')).toBe(true)
+    expect(calcularFicha(guardada).ataques.some((a) => a.nome === 'Rapieira')).toBe(false)
   })
 })
 

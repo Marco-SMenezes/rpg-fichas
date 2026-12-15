@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ARMADURAS, ARMAS, ITENS } from '../../../../regras/dnd5e/dados/equipamento'
+import { ARMADURAS, ARMAS, ITENS, buscarItem } from '../../../../regras/dnd5e/dados/equipamento'
 import { itensDoCatalogo, novoId } from '../../../../regras/dnd5e/motor/criacao'
 import type { ItemInventario, Personagem } from '../../../../regras/dnd5e/tipos'
 import { Contador } from '../../../componentes/Contador'
@@ -64,7 +64,9 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
     <>
       <ul className="itens">
         {p.inventario.map((i) => {
-          const equipavel = !!i.itemId && ARMADURAS.some((a) => a.id === i.itemId)
+          const catalogo = i.itemId ? buscarItem(i.itemId) : undefined
+          const equipavel = catalogo?.tipo === 'armadura'
+          const eArma = catalogo?.tipo === 'arma'
           return (
             <li key={i.uid} className="item">
               <div className="item__principal">
@@ -79,6 +81,12 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                     Vestindo
                   </label>
                 )}
+                {eArma && (
+                  <label className="alternar">
+                    <input type="checkbox" checked={!i.guardado} onChange={(e) => mudarItem(i.uid, { guardado: !e.target.checked })} />
+                    Em uso
+                  </label>
+                )}
                 <button
                   type="button"
                   className="botao botao--fantasma botao--icone so-edicao"
@@ -88,6 +96,16 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                   <Icone nome="lixo" />
                 </button>
               </div>
+              <details className="item__notas" open={!!i.notas}>
+                <summary>Notas</summary>
+                <textarea
+                  value={i.notas}
+                  onChange={(e) => mudarItem(i.uid, { notas: e.target.value })}
+                  rows={2}
+                  aria-label={`Notas de ${i.nome}`}
+                  placeholder="Propriedades, quem deu, onde guarda…"
+                />
+              </details>
             </li>
           )
         })}
@@ -101,6 +119,17 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
   )
 }
 
+const SEM_ACENTO = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+
+const GRUPOS = [
+  ['todos', 'Tudo'],
+  ['arma', 'Armas'],
+  ['armadura', 'Armaduras'],
+  ['item', 'Equipamento'],
+] as const
+
+const CATALOGO_LISTA = [...ARMAS, ...ARMADURAS, ...ITENS].map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, busca: SEM_ACENTO(c.nome) }))
+
 function DialogoAdicionar({
   aberto,
   aoFechar,
@@ -113,16 +142,22 @@ function DialogoAdicionar({
   atualizar: (p: Personagem) => void
 }) {
   const [itemId, setItemId] = useState('')
+  const [busca, setBusca] = useState('')
+  const [grupo, setGrupo] = useState<(typeof GRUPOS)[number][0]>('todos')
+  const [proprio, setProprio] = useState(false)
   const [nome, setNome] = useState('')
   const [peso, setPeso] = useState('')
   const [erro, setErro] = useState('')
 
+  const termo = SEM_ACENTO(busca.trim())
+  const resultados = CATALOGO_LISTA.filter((c) => (grupo === 'todos' || c.tipo === grupo) && (!termo || c.busca.includes(termo)))
+
   const adicionar = () => {
     let novo: ItemInventario
-    if (itemId) {
+    if (!proprio && itemId) {
       novo = itensDoCatalogo([{ itemId, quantidade: 1 }])[0]!
       novo.equipado = false
-    } else if (nome.trim()) {
+    } else if (proprio && nome.trim()) {
       novo = {
         uid: novoId('item'),
         itemId: null,
@@ -133,13 +168,15 @@ function DialogoAdicionar({
         notas: '',
       }
     } else {
-      setErro('Escolha um item do livro ou escreva um nome.')
+      setErro(proprio ? 'Escreva um nome para o item.' : 'Escolha um item da lista ou crie um item próprio.')
       return
     }
     atualizar({ ...p, inventario: [...p.inventario, novo] })
     setItemId('')
+    setBusca('')
     setNome('')
     setPeso('')
+    setProprio(false)
     setErro('')
     aoFechar()
   }
@@ -155,34 +192,26 @@ function DialogoAdicionar({
         </button>
       }
     >
-      <label className="campo">
-        <span className="rotulo">Do livro</span>
-        <select value={itemId} onChange={(e) => setItemId(e.target.value)}>
-          <option value="">Item próprio…</option>
-          <optgroup label="Armas">
-            {ARMAS.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nome}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Armaduras">
-            {ARMADURAS.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nome}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Equipamento">
-            {ITENS.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nome}
-              </option>
-            ))}
-          </optgroup>
-        </select>
-      </label>
-      {!itemId && (
+      <div className="busca-item__abas" role="group" aria-label="Tipo de item">
+        {GRUPOS.map(([id, rotulo]) => (
+          <button
+            key={id}
+            type="button"
+            className="botao botao--fantasma"
+            aria-pressed={!proprio && grupo === id}
+            onClick={() => {
+              setProprio(false)
+              setGrupo(id)
+            }}
+          >
+            {rotulo}
+          </button>
+        ))}
+        <button type="button" className="botao botao--fantasma" aria-pressed={proprio} onClick={() => setProprio(true)}>
+          Item próprio
+        </button>
+      </div>
+      {proprio ? (
         <>
           <label className="campo">
             <span className="rotulo">Nome</span>
@@ -192,6 +221,23 @@ function DialogoAdicionar({
             <span className="rotulo">Peso (kg)</span>
             <input value={peso} onChange={(e) => setPeso(e.target.value)} inputMode="decimal" placeholder="0,5…" autoComplete="off" />
           </label>
+        </>
+      ) : (
+        <>
+          <label className="campo">
+            <span className="rotulo">Buscar</span>
+            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Espada, corda, tocha…" autoComplete="off" spellCheck={false} />
+          </label>
+          <ul className="busca-item__lista">
+            {resultados.map((c) => (
+              <li key={c.id}>
+                <button type="button" aria-pressed={itemId === c.id} onClick={() => setItemId(c.id)}>
+                  {c.nome}
+                </button>
+              </li>
+            ))}
+            {resultados.length === 0 && <li className="suave">Nada com esse nome.</li>}
+          </ul>
         </>
       )}
       <p className="aviso-campo" role="alert">

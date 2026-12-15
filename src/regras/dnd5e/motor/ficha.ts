@@ -433,8 +433,15 @@ export function calcularAtaque(
   }
 }
 
-export function pesoTotal(inventario: ItemInventario[]): number {
-  const total = inventario.reduce((soma, i) => soma + i.peso * i.quantidade, 0)
+/** Cinquenta moedas pesam meio quilo (LdJ p. 143). */
+export const PESO_DA_MOEDA = 0.01
+
+export function pesoDasMoedas(moedas: Personagem['moedas']): number {
+  return (moedas.pc + moedas.pp + moedas.pe + moedas.po + moedas.pl) * PESO_DA_MOEDA
+}
+
+export function pesoTotal(inventario: ItemInventario[], moedas?: Personagem['moedas']): number {
+  const total = inventario.reduce((soma, i) => soma + i.peso * i.quantidade, 0) + (moedas ? pesoDasMoedas(moedas) : 0)
   return Math.round(total * 100) / 100
 }
 
@@ -600,7 +607,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const ataques: Ataque[] = []
   for (const item of p.inventario) {
     const doCatalogo = item.itemId ? buscarItem(item.itemId) : undefined
-    if (doCatalogo?.tipo !== 'arma') continue
+    if (doCatalogo?.tipo !== 'arma' || item.guardado) continue
     const catalogo = armaDaEdicao(doCatalogo, edicaoDaFicha(p))
     const artesDoNivel = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
     const armaDeMonge =
@@ -708,7 +715,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const imunidadesDano = Array.from(new Set(regras.flatMap((r) => r.imunidadesDano?.(ctx) ?? [])))
 
   const { carga: capacidade, arrastar } = capacidadeDeCarga(atributos.for.valor)
-  const peso = pesoTotal(p.inventario)
+  const peso = pesoTotal(p.inventario, p.moedas)
   if (peso > capacidade) avisos.push('Carga acima da capacidade.')
 
   return {
