@@ -49,3 +49,16 @@ test('Mostrar data é por anotação: desligar numa não muda as outras', async 
   await page.getByLabel('Mostrar data').check()
   await expect(lista.getByText('1 de dez')).toHaveCount(2)
 })
+
+test('o check de Mostrar data fica centrado com o texto', async ({ page }) => {
+  const nuvem = await ligarNuvem(page, { campanhas: [] })
+  nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: null, pasta_id: null, autor: EU, titulo: 'Porto', texto: 'Texto', compartilhada: false, etiqueta: null, ordem: 0, atualizado_em: '2026-12-01T00:00:00Z' })
+  await page.goto('#/anotacoes/n1')
+  const rotulo = page.locator('label.opcao', { hasText: 'Mostrar data' })
+  const caixa = (await rotulo.locator('input').boundingBox())!
+  const texto = (await rotulo.locator('span').boundingBox())!
+  const pilula = (await rotulo.boundingBox())!
+  const meio = (b: { y: number; height: number }) => b.y + b.height / 2
+  expect(Math.abs(meio(caixa) - meio(texto))).toBeLessThan(1.5)
+  expect(Math.abs(meio(caixa) - meio(pilula))).toBeLessThan(1.5)
+})
