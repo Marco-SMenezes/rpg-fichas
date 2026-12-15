@@ -404,8 +404,3 @@ html[data-anot-fundo='pergaminho'] .anotacoes__editor .editor-texto__area {
 .personalizar-anotacoes .segmentos button[aria-pressed='true'] {
   border-color: var(--acento);
 }
-
-/* "Mostrar data" desligado: some a data das anotações na lista. */
-html[data-anot-data='off'] .anotacoes .arquivo--nota .arquivo__marca {
-  display: none;
-}

@@ -28,6 +28,8 @@ export interface Anotacao {
   etiqueta: EtiquetaId | null
   /** Posição escolhida na lista (menor vem antes); empate segue a criação. */
   ordem: number
+  /** Se a data aparece nesta anotação, na lista. */
+  mostrar_data: boolean
   /** Só vale para anotação solta; dentro de pasta quem manda é a pasta. */
   compartilhada: boolean
   atualizado_em: string
@@ -45,10 +47,10 @@ export async function listarPastas(campanhaId: string | null): Promise<PastaDeAn
 
 export async function listarAnotacoes(campanhaId: string | null): Promise<Anotacao[]> {
   const linhas = await chamar((c) => {
-    const q = c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, compartilhada, atualizado_em')
+    const q = c.from('anotacoes').select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, mostrar_data, compartilhada, atualizado_em')
     return (campanhaId === null ? q.is('campanha_id', null) : q.eq('campanha_id', campanhaId)).order('ordem').order('criado_em')
   })
-  return ((linhas ?? []) as Anotacao[]).map((n) => ({ ...n, ordem: n.ordem ?? 0 }))
+  return ((linhas ?? []) as Anotacao[]).map((n) => ({ ...n, ordem: n.ordem ?? 0, mostrar_data: n.mostrar_data !== false }))
 }
 
 /** Pastas que a pessoa pode ler: as pessoais e as de todas as campanhas (a página principal de anotações). */
@@ -62,11 +64,11 @@ export async function listarAnotacoesTodas(): Promise<Anotacao[]> {
   const linhas = await chamar((c) =>
     c
       .from('anotacoes')
-      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, compartilhada, atualizado_em')
+      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, mostrar_data, compartilhada, atualizado_em')
       .order('ordem')
       .order('criado_em'),
   )
-  return ((linhas ?? []) as Anotacao[]).map((n) => ({ ...n, ordem: n.ordem ?? 0 }))
+  return ((linhas ?? []) as Anotacao[]).map((n) => ({ ...n, ordem: n.ordem ?? 0, mostrar_data: n.mostrar_data !== false }))
 }
 
 /** Todas as anotações que a pessoa pode ler (pessoais e de todas as campanhas), para a busca. */
@@ -74,7 +76,7 @@ export async function listarTodasAnotacoes(): Promise<Anotacao[]> {
   const linhas = await chamar((c) =>
     c
       .from('anotacoes')
-      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, compartilhada, atualizado_em')
+      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, mostrar_data, compartilhada, atualizado_em')
       .order('atualizado_em', { ascending: false }),
   )
   return (linhas ?? []) as Anotacao[]
@@ -105,10 +107,10 @@ export async function criarAnotacao(campanhaId: string | null, pastaId: string |
     c
       .from('anotacoes')
       .insert({ campanha_id: campanhaId, pasta_id: pastaId, titulo, ...(autor ? { autor } : {}) })
-      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, compartilhada, atualizado_em')
+      .select('id, campanha_id, pasta_id, autor, titulo, texto, etiqueta, ordem, mostrar_data, compartilhada, atualizado_em')
       .single(),
   )) as Anotacao
-  return { ...linha, texto: linha.texto ?? '', etiqueta: linha.etiqueta ?? null, ordem: linha.ordem ?? 0 }
+  return { ...linha, texto: linha.texto ?? '', etiqueta: linha.etiqueta ?? null, ordem: linha.ordem ?? 0, mostrar_data: linha.mostrar_data !== false }
 }
 
 export async function salvarAnotacao(id: string, titulo: string, texto: string) {
@@ -116,7 +118,7 @@ export async function salvarAnotacao(id: string, titulo: string, texto: string) 
 }
 
 /** Muda de pasta (null = soltar) ou liga e desliga o compartilhamento de uma anotação solta. */
-export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'campanha_id' | 'etiqueta'>>) {
+export async function ajustarAnotacao(id: string, mudanca: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'campanha_id' | 'etiqueta' | 'mostrar_data'>>) {
   await chamar((c) => c.from('anotacoes').update(mudanca).eq('id', id))
 }
 

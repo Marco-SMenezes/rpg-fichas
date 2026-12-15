@@ -20,14 +20,12 @@ export function aplicarVisual(v: VisualDeAnotacoes) {
   raiz.dataset.anotFundo = v.fundo
   raiz.dataset.anotLetra = v.letra
   raiz.dataset.anotLargura = v.largura
-  raiz.dataset.anotData = v.mostrarData ? 'on' : 'off'
 }
 export function limparVisual() {
   const raiz = document.documentElement
   delete raiz.dataset.anotFundo
   delete raiz.dataset.anotLetra
   delete raiz.dataset.anotLargura
-  delete raiz.dataset.anotData
 }
 
 function definir(v: VisualDeAnotacoes) {

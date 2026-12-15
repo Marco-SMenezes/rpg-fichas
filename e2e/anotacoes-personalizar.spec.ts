@@ -31,17 +31,21 @@ test('no painel Personalizar nenhuma opção fica cortada, nem no celular', asyn
   }
 })
 
-test('Mostrar data desligado tira a data das anotações na lista', async ({ page }, info) => {
+test('Mostrar data é por anotação: desligar numa não muda as outras', async ({ page }, info) => {
   test.skip(info.project.name === 'celular', 'no celular a lista fica escondida com a anotação aberta')
   const nuvem = await ligarNuvem(page, { campanhas: [] })
-  nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: null, pasta_id: null, autor: EU, titulo: 'Porto', texto: 'Texto', compartilhada: false, etiqueta: null, ordem: 0, atualizado_em: '2026-12-01T00:00:00Z' })
+  const base = { campanha_id: null, pasta_id: null, autor: EU, texto: 'Texto', compartilhada: false, etiqueta: null, ordem: 0, atualizado_em: '2026-12-01T00:00:00Z' }
+  nuvem.tabela('anotacoes').push({ ...base, id: 'n1', titulo: 'Porto' })
+  nuvem.tabela('anotacoes').push({ ...base, id: 'n2', titulo: 'Farol', ordem: 1 })
   await page.goto('#/anotacoes/n1')
   const lista = page.getByRole('navigation', { name: 'Pastas e anotações' })
-  await expect(lista.getByText('1 de dez')).toBeVisible()
+  await expect(lista.getByText('1 de dez')).toHaveCount(2)
   await page.getByLabel('Mostrar data').uncheck()
-  await expect(lista.getByText('1 de dez')).toBeHidden()
+  await expect(lista.getByText('1 de dez')).toHaveCount(1)
+  await expect.poll(() => nuvem.tabela('anotacoes').find((n) => n.id === 'n1')?.mostrar_data).toBe(false)
+  expect(nuvem.tabela('anotacoes').find((n) => n.id === 'n2')?.mostrar_data).not.toBe(false)
   await page.reload()
   await expect(page.getByLabel('Mostrar data')).not.toBeChecked()
   await page.getByLabel('Mostrar data').check()
-  await expect(lista.getByText('1 de dez')).toBeVisible()
+  await expect(lista.getByText('1 de dez')).toHaveCount(2)
 })

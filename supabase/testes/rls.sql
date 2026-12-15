@@ -1042,6 +1042,14 @@ select pg_temp.esperar((select ordem from anotacoes where titulo = 'Taverneiro')
 update anotacoes set ordem = 0 where titulo = 'Taverneiro';
 reset role;
 
+-- Mostrar data (0034): começa ligado e o autor desliga só aquela anotação.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select mostrar_data from anotacoes where titulo = 'Taverneiro') is true, 'a data começa ligada');
+update anotacoes set mostrar_data = false where titulo = 'Taverneiro';
+select pg_temp.esperar((select mostrar_data from anotacoes where titulo = 'Taverneiro') is false, 'o autor desliga a data da anotação');
+update anotacoes set mostrar_data = true where titulo = 'Taverneiro';
+reset role;
+
 -- Imagens das anotações (0032): quem lê a nota lê a imagem; só o autor acrescenta e apaga.
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select set_config('tomo.nota_img', (insert_id::text), false) from (select id as insert_id from anotacoes where titulo = 'Taverneiro') x;
