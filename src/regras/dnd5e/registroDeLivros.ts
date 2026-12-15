@@ -330,6 +330,24 @@ const antecedenteValido = (a: Antecedente) =>
 const subclasseValida = (s: SubclasseDeLivro) =>
   typeof s.id === 'string' && !!s.id && typeof s.nome === 'string' && !!s.nome && Array.isArray(s.habilidades) && s.habilidades.length > 0
 
+/** Complementos de 2014: as subclasses deles valem em qualquer versão da classe (E5 ou E5.5). */
+const COMPLEMENTOS_DE_SUBCLASSE: LivroId[] = ['xge', 'tce', 'vgm']
+
+/**
+ * Põe na classe de 2024 (`ladino-24`) as subclasses de complementos ligadas à de 2014 (`ladino`). É a mesma subclasse
+ * nas duas classes; sair o livro tira das duas (`descarregarLivro`). Roda a cada livro carregado, em qualquer ordem.
+ */
+export function espelharSubclassesDeComplementos(): void {
+  for (const nova of CLASSES) {
+    if (!nova.id.endsWith('-24')) continue
+    const antiga = CLASSES.find((c) => c.id === nova.id.slice(0, -3))
+    if (!antiga) continue
+    for (const s of antiga.subclasses) {
+      if (s.fonte && COMPLEMENTOS_DE_SUBCLASSE.includes(s.fonte) && !nova.subclasses.some((x) => x.id === s.id)) nova.subclasses.push(s)
+    }
+  }
+}
+
 /** Registra (ou troca) o conteúdo do livro. Item inválido é recusado e listado no relatório; o resto entra. */
 export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDoRegistro {
   descarregarLivro(livro)
@@ -580,6 +598,7 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     m.classes = [...new Set([...m.classes, ...classes])]
   }
 
+  espelharSubclassesDeComplementos()
   carregados.add(livro)
   return relatorio
 }

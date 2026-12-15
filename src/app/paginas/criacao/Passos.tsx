@@ -18,9 +18,8 @@ import {
   rolar4d6,
   rolarDado,
   todasAsPericias,
-  ESCOLHAS_RACIAIS_VAZIAS,
 } from '../../../regras/dnd5e/motor/criacao'
-import { edicaoDoItem, type Edicao } from '../../../regras/dnd5e/edicoes'
+import { edicaoDoItem } from '../../../regras/dnd5e/edicoes'
 import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../../regras/dnd5e/livros'
 import { useLivrosAtivos } from '../../livros'
 import type { Atributo, Especializavel, Habilidade, PericiaId, ValoresAtributos } from '../../../regras/dnd5e/tipos'
@@ -41,6 +40,7 @@ import { semIdiomasConhecidos } from '../../../regras/dnd5e/motor/idiomas'
 import { faltaRacaDoTalento } from '../../../regras/dnd5e/motor/progressao'
 import { idiomasDoRascunho } from './previa'
 import { atributosBase, conjuntoDeValores, type Rascunho } from './rascunho'
+import { agruparPorVersao, diferencasDaClasse, diferencasDaEspecie, diferencasDoAntecedente, type DiferencasDeVersoes } from './versoes'
 
 export interface PropsPasso {
   r: Rascunho
@@ -50,12 +50,6 @@ export interface PropsPasso {
 }
 
 const pag = (n: number | null) => (n ? `LdJ p. ${n}` : 'LdJ p. ?')
-
-/** Itens da edição da ficha primeiro; os de livros antigos continuam na lista, logo depois. */
-const ordenarPorEdicao = <T extends { fonte?: LivroId }>(lista: T[], edicao: Edicao | undefined): T[] => {
-  const alvo = edicao ?? '2014'
-  return [...lista].sort((a, b) => Number(edicaoDoItem(b) === alvo) - Number(edicaoDoItem(a) === alvo))
-}
 
 function ListaHabilidades({ itens }: { itens: Habilidade[] }) {
   return (
@@ -97,54 +91,92 @@ function Opcao({
   )
 }
 
-/* ---------- 1. Nome e conceito ---------- */
-export function PassoNome({ r, mudar, editando }: PropsPasso) {
-  const ativos = useLivrosAtivos()
-  // A escolha só aparece quando o livro de 2024 está ligado e já baixou.
-  const tem2024 = !editando && ativos.includes('phb24') && CLASSES.some((c) => edicaoDoItem(c) === '2024')
-  const edicao = r.edicao ?? '2014'
-  const mudarEdicao = (nova: Edicao) => {
-    // Espécie e antecedente de livros antigos continuam valendo; ao ir para 2024 só sugerimos os do livro novo.
-    const raca2024 = nova === '2024' && edicaoDoItem(obterRaca(r.racaId)) !== '2024' ? RACAS.find((x) => edicaoDoItem(x) === '2024') : undefined
-    const origem2024 =
-      nova === '2024' && edicaoDoItem(obterAntecedente(r.antecedenteId)) !== '2024' ? ANTECEDENTES.find((x) => edicaoDoItem(x) === '2024') : undefined
-    mudar({
-      edicao: nova,
-      ...(raca2024
-        ? { racaId: raca2024.id, subracaId: raca2024.subracas[0]?.id ?? null, escolhasRaciais: { ...ESCOLHAS_RACIAIS_VAZIAS }, idiomasEscolhidos: [] }
-        : {}),
-      ...(origem2024
-        ? { antecedenteId: origem2024.id, aumentosDoAntecedente: undefined, talentoDoAntecedente: undefined, ferramentasEscolhidas: [] }
-        : {}),
-      classeId: CLASSES.find((c) => edicaoDoItem(c) === nova)?.id ?? r.classeId,
-      periciasEscolhidas: [],
-      especializacoes: [],
-      equipamento: {},
-      subclasseId: null,
-      incrementos: {},
-      especializacoesExtras: [],
-      escolhasDeClasse: {},
-      armasEscolhidas: {},
-    })
-  }
+/**
+ * Lista de opções em que o item de E5 e o de E5.5 do mesmo nome ficam juntos num cartão, cada um com o que tem de próprio.
+ * Item que existe numa versão só aparece como opção comum.
+ */
+function ListaDeVersoes<T extends { id: string; nome: string; fonte?: LivroId }>({
+  itens,
+  nome,
+  marcadoId,
+  escolher,
+  detalhe,
+  diferencas,
+}: {
+  itens: T[]
+  nome: string
+  marcadoId: string
+  escolher: (item: T) => void
+  detalhe: (item: T) => ReactNode
+  diferencas: (e5: T, e55: T) => DiferencasDeVersoes
+}) {
+  const grupos = agruparPorVersao(itens)
+  const opcao = (x: T, extra?: string[]) => (
+    <Opcao
+      key={x.id}
+      nome={nome}
+      marcado={x.id === marcadoId}
+      aoMudar={() => escolher(x)}
+      titulo={<>{x.nome}<SeloEdicao item={x} /></>}
+      detalhe={
+        <>
+          {detalhe(x)}
+          {extra && extra.length > 0 && (
+            <ul className="opcao__diferencas">
+              {extra.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      }
+    />
+  )
+  // O item aparece uma vez só na lista; a escolha da versão fica num bloco à parte, abaixo de toda a lista.
+  const doEscolhido = grupos.find((g) => g.versoes.length > 1 && g.versoes.some((x) => x.id === marcadoId))
   return (
-    <div className="formulario">
-      {tem2024 && (
-        <fieldset className="grupo">
-          <legend className="rotulo">Regras desta ficha</legend>
-          <div className="segmentos" role="group" aria-label="Regras desta ficha">
-            {(['2014', '2024'] as const).map((e) => (
-              <button key={e} type="button" aria-pressed={edicao === e} onClick={() => mudarEdicao(e)}>
-                Regras de {e}
-              </button>
-            ))}
+    <>
+      <div className="lista-opcoes">
+        {grupos.map((g) =>
+          g.versoes.length < 2 ? (
+            opcao(g.versoes[0]!)
+          ) : (
+            <Opcao
+              key={g.chave}
+              nome={`${nome}-grupo`}
+              marcado={g === doEscolhido}
+              aoMudar={() => escolher(g.versoes[1]!)}
+              titulo={g.versoes[0]!.nome}
+              detalhe={g === doEscolhido ? detalhe(g.versoes.find((x) => x.id === marcadoId)!) : 'Existe nas edições E5 e E5.5'}
+            />
+          ),
+        )}
+      </div>
+      {doEscolhido && (
+        <fieldset className="versoes__versao">
+          <legend className="rotulo">Versão de {doEscolhido.versoes[0]!.nome}</legend>
+          <div className="versoes__lista">
+            {(() => {
+              const [e5, e55] = doEscolhido.versoes as [T, T]
+              const d = diferencas(e5, e55)
+              return (
+                <>
+                  {opcao(e5, d.e5)}
+                  {opcao(e55, d.e55)}
+                </>
+              )
+            })()}
           </div>
-          <span className="campo__ajuda">
-            A edição define a lista de classes e sugere espécie e antecedente de 2024. Os de livros antigos continuam valendo, como o Livro do Jogador
-            de 2024 explica.
-          </span>
         </fieldset>
       )}
+    </>
+  )
+}
+
+/* ---------- 1. Nome e conceito ---------- */
+export function PassoNome({ r, mudar }: PropsPasso) {
+  return (
+    <div className="formulario">
       <CampoRetrato valor={r.retrato} nome={r.nome} aoMudar={(retrato) => mudar({ retrato })} />
       <label className="campo">
         <span className="rotulo">Nome do personagem</span>
@@ -199,25 +231,24 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
     <div className="formulario">
       <fieldset className="grupo">
         <legend className="rotulo">Raça</legend>
-        <div className="lista-opcoes lista-opcoes--duas">
-          {ordenarPorEdicao(RACAS, r.edicao).map((x) => (
-            <Opcao
-              key={x.id}
-              nome="raca"
-              marcado={x.id === r.racaId}
-              aoMudar={() =>
-                mudar({
-                  racaId: x.id,
-                  subracaId: x.subracas[0]?.id ?? null,
-                  escolhasRaciais: { aumentos: [], pericias: [], ferramenta: '', ancestral: '', talento: null },
-                  idiomasEscolhidos: [],
-                })
-              }
-              titulo={<>{x.nome}<SeloEdicao item={x} /></>}
-              detalhe={`${(aumentosDaEspecieValem(r, x) && textoAumentos(x.aumentos)) || (edicaoDoItem(x) === '2024' || r.edicao === '2024' ? 'sem aumento de atributo' : 'à escolha')} · ${String(x.deslocamento).replace('.', ',')} m · ${siglaDaPagina(x)}`}
-            />
-          ))}
-        </div>
+        
+          <ListaDeVersoes
+            itens={RACAS}
+            nome="raca"
+            marcadoId={r.racaId}
+            escolher={(x) =>
+              mudar({
+                racaId: x.id,
+                subracaId: x.subracas[0]?.id ?? null,
+                escolhasRaciais: { aumentos: [], pericias: [], ferramenta: '', ancestral: '', talento: null },
+                idiomasEscolhidos: [],
+              })
+            }
+            detalhe={(x) =>
+              `${(aumentosDaEspecieValem(r, x) && textoAumentos(x.aumentos)) || (edicaoDoItem(x) === '2024' || r.edicao === '2024' ? 'sem aumento de atributo' : 'à escolha')} · ${String(x.deslocamento).replace('.', ',')} m · ${siglaDaPagina(x)}`
+            }
+            diferencas={diferencasDaEspecie}
+          />
       </fieldset>
       {raca.subracas.length > 0 && (
         <fieldset className="grupo">
@@ -394,34 +425,34 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
     <div className="formulario">
       <fieldset className="grupo">
         <legend className="rotulo">Classe</legend>
-        <div className="lista-opcoes">
-          {filtrarPorLivros(CLASSES, ativos, (c) => c.id === r.classeId)
-            .filter((c) => edicaoDoItem(c) === (r.edicao ?? '2014') || c.id === r.classeId)
-            .map((c) => (
-              <Opcao
-                key={c.id}
-                nome="classe"
-                marcado={c.id === r.classeId}
-                aoMudar={() =>
-                  mudar({
-                    classeId: c.id,
-                    periciasEscolhidas: [],
-                    especializacoes: [],
-                    equipamento: {},
-                    subclasseId: null,
-                    incrementos: {},
-                    especializacoesExtras: [],
-                    escolhasDeClasse: {},
-                    armasEscolhidas: {},
-                    pvModo: 'media',
-                    pvRolagens: [],
-                  })
-                }
-                titulo={<>{c.nome}<SeloEdicao item={c} /></>}
-                detalhe={`Dado de vida d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')} · ${siglaDaPagina(c)}`}
-              />
-            ))}
-        </div>
+        
+          <ListaDeVersoes
+            itens={filtrarPorLivros(CLASSES, ativos, (c) => c.id === r.classeId).filter(
+              // Editando uma ficha, a edição das regras dela não muda: só as classes dessa edição.
+              (c) => !editando || edicaoDoItem(c) === (r.edicao ?? '2014') || c.id === r.classeId,
+            )}
+            nome="classe"
+            marcadoId={r.classeId}
+            escolher={(c) =>
+              mudar({
+                classeId: c.id,
+                // A edição da ficha acompanha a versão da classe escolhida (E5 ou E5.5).
+                ...(editando ? {} : { edicao: edicaoDoItem(c) }),
+                periciasEscolhidas: [],
+                especializacoes: [],
+                equipamento: {},
+                subclasseId: null,
+                incrementos: {},
+                especializacoesExtras: [],
+                escolhasDeClasse: {},
+                armasEscolhidas: {},
+                pvModo: 'media',
+                pvRolagens: [],
+              })
+            }
+            detalhe={(c) => `Dado de vida d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')} · ${siglaDaPagina(c)}`}
+            diferencas={diferencasDaClasse}
+          />
       </fieldset>
       <label className="campo campo--curto">
         <span className="rotulo">{editando ? 'Nível' : 'Nível inicial'}</span>
@@ -483,7 +514,7 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
                 marcado={r.subclasseId === s.id}
                 aoMudar={() => mudar({ subclasseId: s.id })}
                 titulo={<>{s.nome}<SeloEdicao item={s} /></>}
-                detalhe={`${s.resumo} ${siglaDaPagina(s)}`}
+                detalhe={`${s.resumo} ${siglaDaPagina(s)}${edicaoDoItem(s) !== edicaoDoItem(classe) ? ` · escrita para a ${edicaoDoItem(s) === '2014' ? 'E5' : 'E5.5'}` : ''}`}
               />
             ))}
           </div>
@@ -595,27 +626,24 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
     <div className="formulario">
       <fieldset className="grupo">
         <legend className="rotulo">Antecedente</legend>
-        <div className="lista-opcoes">
-          {ordenarPorEdicao(ANTECEDENTES, r.edicao).map((a) => (
-            <Opcao
-              key={a.id}
-              nome="antecedente"
-              marcado={a.id === r.antecedenteId}
-              aoMudar={() =>
-                mudar({
-                  antecedenteId: a.id,
-                  ferramentasEscolhidas: [],
-                  periciasEscolhidas: [],
-                  especializacoes: [],
-                  aumentosDoAntecedente: undefined,
-                  talentoDoAntecedente: undefined,
-                })
-              }
-              titulo={<>{a.nome}<SeloEdicao item={a} /></>}
-              detalhe={`${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${siglaDaPagina(a)}`}
-            />
-          ))}
-        </div>
+        
+          <ListaDeVersoes
+            itens={ANTECEDENTES}
+            nome="antecedente"
+            marcadoId={r.antecedenteId}
+            escolher={(a) =>
+              mudar({
+                antecedenteId: a.id,
+                ferramentasEscolhidas: [],
+                periciasEscolhidas: [],
+                especializacoes: [],
+                aumentosDoAntecedente: undefined,
+                talentoDoAntecedente: undefined,
+              })
+            }
+            detalhe={(a) => `${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${siglaDaPagina(a)}`}
+            diferencas={diferencasDoAntecedente}
+          />
       </fieldset>
       <section className="bloco">
         <h3>{antecedente.caracteristica.nome}</h3>
@@ -1089,7 +1117,7 @@ export function PassoNiveis({ r, mudar }: PropsPasso) {
                 marcado={r.subclasseId === s.id}
                 aoMudar={() => mudar({ subclasseId: s.id })}
                 titulo={<>{s.nome}<SeloEdicao item={s} /></>}
-                detalhe={`${s.resumo} ${siglaDaPagina(s)}`}
+                detalhe={`${s.resumo} ${siglaDaPagina(s)}${edicaoDoItem(s) !== edicaoDoItem(classe) ? ` · escrita para a ${edicaoDoItem(s) === '2014' ? 'E5' : 'E5.5'}` : ''}`}
               />
             ))}
           </div>
