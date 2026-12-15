@@ -150,6 +150,16 @@ describe('mudar um atributo atualiza tudo que depende dele', () => {
     expect(calcularFicha(magico('couro', {})).ca.valor).toBe(base.ca.valor + 1)
   })
 
+  it('carga variante: sobrecarregado reduz o deslocamento, só com a regra ligada', () => {
+    const p = novo()
+    const pesado = p // 36,65 kg: acima de Força 8 × 2,5 e abaixo de × 5
+    const base = calcularFicha(pesado)
+    expect(base.carga.faixa).toBe('normal')
+    const ligada = calcularFicha({ ...pesado, cargaVariante: true })
+    expect(ligada.carga.faixa).toBe('sobrecarregado')
+    expect(ligada.deslocamento).toBe(base.deslocamento - 3)
+  })
+
   it('arma guardada na mochila sai da lista de ataques', () => {
     const p = novo()
     const guardada = { ...p, inventario: p.inventario.map((i) => (i.itemId === 'rapieira' ? { ...i, guardado: true } : i)) }

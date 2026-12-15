@@ -480,6 +480,12 @@ export interface ItemInventario {
   /** Arma na mochila: não aparece nos ataques. Ausente = em uso (fichas antigas). */
   guardado?: boolean
   magico?: ItemMagico
+  /** Cargas ou usos (varinha, poção, munição especial). */
+  cargas?: { atual: number; maximo: number }
+  /** Mochila, bolsa ou baú: guarda outros itens. `semPeso` = o conteúdo não pesa (bolsa de carga). */
+  recipiente?: { capacidade: number; semPeso: boolean }
+  /** uid do recipiente em que o item está guardado. */
+  dentroDe?: string
   notas: string
 }
 
@@ -704,6 +710,8 @@ export interface Personagem {
    */
   layout?: LayoutsSalvos
   inventario: ItemInventario[]
+  /** Regra opcional de carga variante (LdJ p. 176). */
+  cargaVariante?: boolean
   moedas: { pc: number; pp: number; pe: number; po: number; pl: number }
   historia: Historia
   personalidade: Personalidade

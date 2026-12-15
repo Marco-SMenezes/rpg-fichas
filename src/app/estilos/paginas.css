@@ -1539,6 +1539,11 @@ html.com-trilhas .pagina {
   gap: var(--e-8) var(--e-16);
   margin-block-start: var(--e-8);
 }
+.item--dentro {
+  margin-inline-start: var(--e-24, 24px);
+  border-inline-start: 2px solid var(--linha);
+  padding-inline-start: var(--e-8);
+}
 .busca-item__abas {
   display: flex;
   flex-wrap: wrap;
