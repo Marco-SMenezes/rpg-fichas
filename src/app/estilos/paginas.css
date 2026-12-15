@@ -5701,7 +5701,7 @@ span.termo {
   }
 }
 
-.editor-monstro__rotulo-atributo .botao--grande {
-  inline-size: calc(var(--toque) * 1.25);
-  block-size: calc(var(--toque) * 1.25);
+.editor-monstro__area--historia {
+  font-size: 1.1875rem;
+  line-height: 1.55;
 }

@@ -146,6 +146,10 @@ test('NPC tem raça e classe em listas prontas; inimigo tem subtipo e não tem c
   await expect(page.getByRole('combobox', { name: 'Raça', exact: true }).locator('option', { hasText: 'anão (anão da colina)' })).toHaveCount(1)
   await page.getByRole('combobox', { name: 'Tendência', exact: true }).selectOption('caótico e bom')
   await page.getByRole('combobox', { name: 'Classe', exact: true }).selectOption('Bruxo')
+  for (const c of ['tamanho', 'tipo', 'raça', 'classe', 'tendência']) await page.getByRole('button', { name: `Sortear ${c}`, exact: true }).click()
+  await page.getByRole('combobox', { name: 'Raça', exact: true }).selectOption('tiefling')
+  await page.getByRole('combobox', { name: 'Classe', exact: true }).selectOption('Bruxo')
+  await page.getByRole('combobox', { name: 'Tendência', exact: true }).selectOption('caótico e bom')
   await expect(page.locator('.editor-monstro__previa')).toHaveCount(0)
   // O resumo aparece na lista, ao abrir o personagem.
   await page.goto('#/meus-personagens')
