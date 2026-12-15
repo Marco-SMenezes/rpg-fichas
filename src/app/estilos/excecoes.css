@@ -158,6 +158,8 @@
 }
 .anotacoes__pasta--alvo {
   outline: 2px dashed var(--acento);
+  outline-offset: -2px;
+  border-radius: 12px;
   background: var(--acento-fundo);
 }
 .anotacoes__pasta-nome {
@@ -403,4 +405,20 @@ html[data-anot-fundo='pergaminho'] .anotacoes__editor .editor-texto__area {
 }
 .personalizar-anotacoes .segmentos button[aria-pressed='true'] {
   border-color: var(--acento);
+}
+
+/* Mostrar data: o check fica centrado com o texto, sem a folga de cima do .opcao padrão. */
+.anotacoes__barra--propriedades > .opcao input {
+  margin: 0;
+}
+.anotacoes__barra--propriedades > .opcao span {
+  line-height: 1;
+}
+
+/* Indicador de soltar: o tracejado fica por dentro da linha (não é cortado pela coluna) e acompanha o canto arredondado. */
+.anotacoes .arquivo--alvo,
+.anotacoes .anotacoes__trecho--alvo {
+  outline: 2px dashed var(--acento);
+  outline-offset: -2px;
+  border-radius: 12px;
 }
