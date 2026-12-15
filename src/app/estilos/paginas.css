@@ -3451,21 +3451,6 @@ html.na-aba-dados .resultado {
 .editor-monstro {
   min-width: 0;
 }
-.segmentos.editor-monstro__abas {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-bottom: var(--e-16);
-}
-@media (max-width: 479px) {
-  .segmentos.editor-monstro__abas {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .segmentos.editor-monstro__abas button:nth-child(2n) {
-    border-right: 0;
-  }
-  .segmentos.editor-monstro__abas button:nth-child(n + 3) {
-    border-top: 1px solid var(--linha-forte);
-  }
-}
 /* Um assunto por vez; dentro dele os blocos ocupam a largura toda, lado a lado quando cabem. */
 .editor-monstro__form {
   min-width: 0;
