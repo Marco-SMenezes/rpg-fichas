@@ -356,11 +356,10 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
           <legend className="rotulo">{edicaoDoItem(raca) === '2024' ? 'Talento de Origem (Versátil)' : 'Talento do humano variante'}</legend>
           <p className="campo__ajuda">
             {edicaoDoItem(raca) === '2024'
-              ? 'O traço Versátil dá um talento de Origem à escolha; Habilidoso é o recomendado pelo livro.'
+              ? 'O traço Versátil dá um talento de Origem; Habilidoso é o recomendado pelo livro. Aparecem os talentos de todos os livros ligados.'
               : 'Regra opcional (LdJ p. 31): combine com o Mestre. Pré-requisitos de atributo e classe são conferidos no passo Atributos.'}
           </p>
           <SeletorTalento
-            categoria={edicaoDoItem(raca) === '2024' ? 'origem' : undefined}
             valor={esc.talento}
             aoMudar={(talento) => mudarEscolhas({ talento })}
             bloqueio={(t) => faltaRacaDoTalento(t, r.racaId, r.subracaId)}
