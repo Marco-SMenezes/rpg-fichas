@@ -24,9 +24,13 @@ const RARIDADES: [Raridade, string][] = [
   ['lendario', 'Lendário'],
   ['artefato', 'Artefato'],
 ]
+function pesoDentro(inventario: ItemInventario[], uid: string): number {
+  return Math.round(inventario.filter((x) => x.dentroDe === uid).reduce((n, x) => n + x.peso * x.quantidade, 0) * 100) / 100
+}
+
 const MAGICO_PADRAO: ItemMagico = { raridade: 'incomum', sintonia: false, sintonizado: false, bonus: 0 }
 
-export function BlocoCarga({ f, p }: PropsBloco) {
+export function BlocoCarga({ f, p, atualizar }: PropsBloco) {
   const percentual = Math.min(100, (f.carga.peso / f.carga.capacidade) * 100)
   return (
     <>
@@ -39,6 +43,19 @@ export function BlocoCarga({ f, p }: PropsBloco) {
       {(f.sintonia.usados > 0 || p.inventario.some((i) => i.magico?.sintonia)) && (
         <p className="numeros">
           Sintonia: <strong>{f.sintonia.usados}</strong> / {f.sintonia.limite}
+        </p>
+      )}
+      <label className="alternar so-edicao">
+        <input type="checkbox" checked={!!p.cargaVariante} onChange={(e) => atualizar({ ...p, cargaVariante: e.target.checked })} />
+        Carga variante
+      </label>
+      {p.cargaVariante && (
+        <p className="numeros">
+          {f.carga.faixa === 'normal' ? 'Carga normal' : f.carga.faixa === 'sobrecarregado' ? 'Sobrecarregado' : 'Muito sobrecarregado'}
+          <span className="suave">
+            {' '}
+            · a partir de {formatarNumero(f.carga.limites.sobrecarregado)} e {formatarNumero(f.carga.limites.muito)} kg
+          </span>
         </p>
       )}
       <p className="campo__ajuda numeros">Força × 7,5 kg. Arrastar ou levantar: até {formatarNumero(f.carga.arrastar)} kg (LdJ p. 178).</p>
@@ -73,19 +90,30 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
   const [adicionando, setAdicionando] = useState(false)
   const mudarItem = (uid: string, parcial: Partial<ItemInventario>) =>
     atualizar({ ...p, inventario: p.inventario.map((i) => (i.uid === uid ? { ...i, ...parcial } : i)) })
-  const remover = (uid: string) => atualizar({ ...p, inventario: p.inventario.filter((i) => i.uid !== uid) })
+  const remover = (uid: string) =>
+    atualizar({ ...p, inventario: p.inventario.filter((i) => i.uid !== uid).map((i) => (i.dentroDe === uid ? { ...i, dentroDe: undefined } : i)) })
+  const recipientes = p.inventario.filter((i) => i.recipiente)
+  const ordenados = [
+    ...p.inventario.filter((i) => !i.dentroDe || !recipientes.some((r) => r.uid === i.dentroDe)).flatMap((i) => [i, ...p.inventario.filter((x) => x.dentroDe === i.uid)]),
+  ]
 
   return (
     <>
       <ul className="itens">
-        {p.inventario.map((i) => {
+        {ordenados.map((i) => {
           const catalogo = i.itemId ? buscarItem(i.itemId) : undefined
           const equipavel = catalogo?.tipo === 'armadura'
           const eArma = catalogo?.tipo === 'arma'
           return (
-            <li key={i.uid} className="item">
+            <li key={i.uid} className={`item${i.dentroDe ? ' item--dentro' : ''}`}>
               <div className="item__principal">
                 <span className="item__nome">{i.nome}</span>
+                {i.recipiente && (
+                  <span className="suave numeros">
+                    Guardado: {formatarNumero(pesoDentro(p.inventario, i.uid))} / {formatarNumero(i.recipiente.capacidade)} kg
+                    {i.recipiente.semPeso ? ' · conteúdo sem peso' : ''}
+                  </span>
+                )}
                 {i.magico && (
                   <span className="suave">
                     {RARIDADES.find(([id]) => id === i.magico!.raridade)?.[1]}
@@ -96,6 +124,9 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                 <span className="suave numeros">{i.peso ? `${formatarNumero(i.peso * i.quantidade)} kg` : '—'}</span>
               </div>
               <div className="item__controles">
+                {i.cargas && (
+                  <Contador rotulo={`cargas de ${i.nome}`} valor={i.cargas.atual} min={0} max={i.cargas.maximo} aoMudar={(v) => mudarItem(i.uid, { cargas: { ...i.cargas!, atual: v } })} />
+                )}
                 <Contador rotulo={`quantidade de ${i.nome}`} valor={i.quantidade} min={0} aoMudar={(v) => mudarItem(i.uid, { quantidade: v })} />
                 {equipavel && (
                   <label className="alternar">
@@ -118,7 +149,7 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                   <Icone nome="lixo" />
                 </button>
               </div>
-              <details className="item__notas" open={!!i.notas || !!i.magico}>
+              <details className="item__notas" open={!!i.notas || !!i.magico || !!i.recipiente}>
                 <summary>Notas e item mágico</summary>
                 <label className="alternar">
                   <input
@@ -128,6 +159,81 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                   />
                   Item mágico
                 </label>
+                <div className="item__magico">
+                  <label className="alternar">
+                    <input
+                      type="checkbox"
+                      checked={!!i.cargas}
+                      onChange={(e) => mudarItem(i.uid, { cargas: e.target.checked ? { atual: 1, maximo: 1 } : undefined })}
+                    />
+                    Tem cargas
+                  </label>
+                  {i.cargas && (
+                    <label className="campo">
+                      <span className="rotulo">Máximo de cargas</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        value={i.cargas.maximo}
+                        onChange={(e) => {
+                          const maximo = Math.max(1, Number(e.target.value) || 1)
+                          mudarItem(i.uid, { cargas: { atual: Math.min(i.cargas!.atual, maximo), maximo } })
+                        }}
+                        className="numeros"
+                      />
+                    </label>
+                  )}
+                  {i.cargas && (
+                    <button type="button" className="botao" onClick={() => mudarItem(i.uid, { cargas: { ...i.cargas!, atual: i.cargas!.maximo } })}>
+                      Recarregar
+                    </button>
+                  )}
+                  <label className="alternar">
+                    <input
+                      type="checkbox"
+                      checked={!!i.recipiente}
+                      onChange={(e) => mudarItem(i.uid, { recipiente: e.target.checked ? { capacidade: 15, semPeso: false } : undefined })}
+                    />
+                    Guarda outros itens
+                  </label>
+                  {i.recipiente && (
+                    <>
+                      <label className="campo">
+                        <span className="rotulo">Capacidade (kg)</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          value={i.recipiente.capacidade}
+                          onChange={(e) => mudarItem(i.uid, { recipiente: { ...i.recipiente!, capacidade: Math.max(0, Number(e.target.value) || 0) } })}
+                          className="numeros"
+                        />
+                      </label>
+                      <label className="alternar">
+                        <input
+                          type="checkbox"
+                          checked={i.recipiente.semPeso}
+                          onChange={(e) => mudarItem(i.uid, { recipiente: { ...i.recipiente!, semPeso: e.target.checked } })}
+                        />
+                        Conteúdo sem peso
+                      </label>
+                    </>
+                  )}
+                  {!i.recipiente && recipientes.length > 0 && (
+                    <label className="campo">
+                      <span className="rotulo">Guardado em</span>
+                      <select value={i.dentroDe ?? ''} onChange={(e) => mudarItem(i.uid, { dentroDe: e.target.value || undefined })}>
+                        <option value="">Comigo</option>
+                        {recipientes.map((r) => (
+                          <option key={r.uid} value={r.uid}>
+                            {r.nome}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
                 {i.magico && (
                   <div className="item__magico">
                     <label className="campo">

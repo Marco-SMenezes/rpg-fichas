@@ -134,7 +134,14 @@ export interface FichaCalculada {
   /** Arma de sopro do draconato. */
   sopro: { dano: string; tipo: string; area: string; teste: Atributo; cd: number } | null
   tamanho: 'Pequeno' | 'Médio'
-  carga: { peso: number; capacidade: number; arrastar: number }
+  carga: {
+    peso: number
+    capacidade: number
+    arrastar: number
+    /** Carga variante (LdJ p. 176): só vale com a regra ligada na ficha. */
+    faixa: 'normal' | 'sobrecarregado' | 'muitoSobrecarregado'
+    limites: { sobrecarregado: number; muito: number }
+  }
   sintonia: { usados: number; limite: number }
   avisos: string[]
 }
@@ -451,7 +458,8 @@ export function pesoDasMoedas(moedas: Personagem['moedas']): number {
 }
 
 export function pesoTotal(inventario: ItemInventario[], moedas?: Personagem['moedas']): number {
-  const total = inventario.reduce((soma, i) => soma + i.peso * i.quantidade, 0) + (moedas ? pesoDasMoedas(moedas) : 0)
+  const semPeso = new Set(inventario.filter((i) => i.recipiente?.semPeso).map((i) => i.uid))
+  const total = inventario.reduce((soma, i) => (i.dentroDe && semPeso.has(i.dentroDe) ? soma : soma + i.peso * i.quantidade), 0) + (moedas ? pesoDasMoedas(moedas) : 0)
   return Math.round(total * 100) / 100
 }
 
@@ -572,7 +580,19 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
 
   // Deslocamento
+  const { carga: capacidade, arrastar } = capacidadeDeCarga(atributos.for.valor)
+  const peso = pesoTotal(p.inventario, p.moedas)
+  const limites = { sobrecarregado: atributos.for.valor * 2.5, muito: atributos.for.valor * 5 }
+  const faixa = !p.cargaVariante ? 'normal' : peso > limites.muito ? 'muitoSobrecarregado' : peso > limites.sobrecarregado ? 'sobrecarregado' : 'normal'
   let deslocamento = racial.deslocamento + talentos.deslocamento
+  if (faixa !== 'normal') {
+    deslocamento = Math.max(0, deslocamento - (faixa === 'sobrecarregado' ? 3 : 6))
+    avisos.push(
+      faixa === 'sobrecarregado'
+        ? 'Sobrecarregado: deslocamento −3 m.'
+        : 'Muito sobrecarregado: deslocamento −6 m e desvantagem em testes de atributo, ataques e salvaguardas de Força, Destreza e Constituição.',
+    )
+  }
   if (armadura?.forcaMinima && atributos.for.valor < armadura.forcaMinima && !raca.ignoraForcaArmadura) {
     deslocamento -= 3
     avisos.push(`${armadura.nome} exige Força ${armadura.forcaMinima}: deslocamento reduzido em 3 m.`)
@@ -735,8 +755,6 @@ export function calcularFicha(p: Personagem): FichaCalculada {
 
   const imunidadesDano = Array.from(new Set(regras.flatMap((r) => r.imunidadesDano?.(ctx) ?? [])))
 
-  const { carga: capacidade, arrastar } = capacidadeDeCarga(atributos.for.valor)
-  const peso = pesoTotal(p.inventario, p.moedas)
   if (peso > capacidade) avisos.push('Carga acima da capacidade.')
   const sintonizados = p.inventario.filter((i) => i.magico?.sintonia && i.magico.sintonizado).length
   if (sintonizados > LIMITE_DE_SINTONIA) avisos.push(`Sintonizado com ${sintonizados} itens: o limite é ${LIMITE_DE_SINTONIA}.`)
@@ -805,7 +823,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
         }
       : null,
     tamanho: raca.tamanho,
-    carga: { peso, capacidade, arrastar },
+    carga: { peso, capacidade, arrastar, faixa, limites },
     sintonia: { usados: sintonizados, limite: LIMITE_DE_SINTONIA },
     avisos,
   }
