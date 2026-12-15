@@ -14,7 +14,7 @@ import {
   opcoesDePericiaDaClasse,
   type EscolhasDeCriacao,
 } from '../regras/dnd5e/motor/criacao'
-import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import { calcularFicha, pesosDosAumentosLivres } from '../regras/dnd5e/motor/ficha'
 import { criarEmNivel, incrementoPassaDe20, primeiraOpcaoLivre, requisitosDoNivel, type EscolhasDeNivel } from '../regras/dnd5e/motor/progressao'
 import type { Monstro } from '../regras/dnd5e/dados/monstros/tipos'
 import { fichaParaBloco } from './blocoDaFicha'
@@ -108,7 +108,7 @@ function escolhasDoNivel1(p: PedidoDePersonagem, a: Aleatorio): EscolhasDeCriaca
 
   // Escolhas da raça: atributos livres, perícias livres, ancestral.
   const livre = [raca, subraca].find((x) => x?.aumentosEscolha)?.aumentosEscolha
-  const aumentos = livre ? prioridade.filter((x) => !livre.excluir.includes(x)).slice(0, livre.quantidade) : []
+  const aumentos = livre ? prioridade.filter((x) => !livre.excluir.includes(x)).slice(0, pesosDosAumentosLivres([livre]).length) : []
   const periciaLivre = [raca, subraca].reduce((n, x) => n + (x?.periciasEscolha ?? 0), 0)
   const opcoesRacial = ([raca, subraca].find((x) => x?.periciasEscolhaOpcoes)?.periciasEscolhaOpcoes ?? PERICIAS.map((x) => x.id)) as PericiaId[]
   const periciasRaciais = opcoesRacial.slice(0, periciaLivre)

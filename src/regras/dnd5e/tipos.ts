@@ -130,7 +130,15 @@ export type ItemCatalogo = Arma | Armadura | ItemComum
 export interface TracosMecanicos {
   aumentos: Partial<ValoresAtributos>
   /** +1 em N atributos à escolha (meio-elfo), fora os listados em `excluir`. */
-  aumentosEscolha?: { quantidade: number; excluir: Atributo[] }
+  aumentosEscolha?: {
+    quantidade: number
+    excluir: Atributo[]
+    /**
+     * Como os atributos escolhidos valem, por opção (Firbolg de 2022: [[2, 1], [1, 1, 1]]). O primeiro atributo
+     * marcado leva o primeiro valor. Ausente = +1 em cada um dos `quantidade` atributos.
+     */
+    distribuicoes?: number[][]
+  }
   pericias: PericiaId[]
   /** Perícias livres à escolha (meio-elfo). */
   periciasEscolha?: number
@@ -141,6 +149,8 @@ export interface TracosMecanicos {
   ferramentas?: string[]
   escolhaFerramenta?: { rotulo: string; opcoes: string[] }
   idiomasExtras?: number
+  /** Idiomas fixos que só esta sub-raça dá (versões do Firbolg), além dos da raça. */
+  idiomas?: string[]
   /** PV extras por nível de personagem (anão da colina). */
   pvPorNivel?: number
   resistenciasDano?: string[]
@@ -578,6 +588,8 @@ export interface EscolhasRaciais {
   pericias: PericiaId[]
   ferramenta: string
   ancestral: string
+  /** Qual distribuição dos aumentos à escolha vale (posição em `aumentosEscolha.distribuicoes`; padrão 0). */
+  distribuicao?: number
   /** Atributo de conjuração das magias da espécie (Elfo, Gnomo, Tiferino de 2024). */
   conjuracao?: Atributo
   /** Talento do humano variante. */

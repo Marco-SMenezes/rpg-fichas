@@ -34,7 +34,7 @@ import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { SeletorTalento } from '../../componentes/SeletorTalento'
 import { EscolhaEmPainel } from '../../componentes/EscolhaEmPainel'
 import { Contador } from '../../componentes/Contador'
-import { aumentosDaEspecieValem } from '../../../regras/dnd5e/motor/ficha'
+import { aumentosDaEspecieValem, pesosDosAumentosLivres } from '../../../regras/dnd5e/motor/ficha'
 import { detalheDaOpcaoDeEquipamento, nomeItens } from './equipamento'
 import { atributosAntesDoNivel, aumentosDaCriacao, planoDeNiveis } from './niveis'
 import { semIdiomasConhecidos } from '../../../regras/dnd5e/motor/idiomas'
@@ -184,6 +184,9 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
   const esc = r.escolhasRaciais
   const mudarEscolhas = (parcial: Partial<typeof esc>) => mudar({ escolhasRaciais: { ...esc, ...parcial } })
   const aumentosEscolha = aumentosDaEspecieValem(r, raca) ? fontes.find((x) => x.aumentosEscolha)?.aumentosEscolha : undefined
+  const distribuicoes = aumentosEscolha?.distribuicoes ?? []
+  const pesosDosAumentos = aumentosEscolha ? pesosDosAumentosLivres([aumentosEscolha], esc.distribuicao) : []
+  const textoDistribuicao = (d: number[]) => (d.every((x) => x === d[0]) ? `+${d[0]} em ${d.length} atributos` : `${d.map((x) => `+${x}`).join(' e ')}`)
   const qtdPericias = fontes.reduce((n, x) => n + (x.periciasEscolha ?? 0), 0)
   const escolhaFerramenta = fontes.find((x) => x.escolhaFerramenta)?.escolhaFerramenta
   const atributosDeConjuracao = Array.from(new Set(fontes.flatMap((x) => x.conjuracao ?? [])))
@@ -253,10 +256,29 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
         </fieldset>
       )}
 
+      {aumentosEscolha && distribuicoes.length > 1 && (
+        <fieldset className="grupo">
+          <legend className="rotulo">Aumentos de atributo</legend>
+          <div className="lista-opcoes">
+            {distribuicoes.map((d, i) => (
+              <Opcao
+                key={i}
+                nome="distribuicao-racial"
+                marcado={(esc.distribuicao ?? 0) === i}
+                aoMudar={() => mudarEscolhas({ distribuicao: i, aumentos: esc.aumentos.slice(0, d.length) })}
+                titulo={textoDistribuicao(d)}
+              />
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       {aumentosEscolha && (
         <fieldset className="grupo">
           <legend className="rotulo numeros">
-            +1 em {aumentosEscolha.quantidade} atributos à escolha ({esc.aumentos.length}/{aumentosEscolha.quantidade})
+            {distribuicoes.length
+              ? `Atributos à escolha: o primeiro marcado leva +${pesosDosAumentos[0] ?? 1} (${esc.aumentos.length}/${pesosDosAumentos.length})`
+              : `+1 em ${aumentosEscolha.quantidade} atributos à escolha (${esc.aumentos.length}/${aumentosEscolha.quantidade})`}
           </legend>
           <div className="lista-opcoes lista-opcoes--duas">
             {ATRIBUTOS.filter((a) => !aumentosEscolha.excluir.includes(a.id)).map((a) => (
@@ -265,8 +287,8 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
                 tipo="checkbox"
                 nome="aumento-racial"
                 marcado={esc.aumentos.includes(a.id)}
-                desativado={!esc.aumentos.includes(a.id) && esc.aumentos.length >= aumentosEscolha.quantidade}
-                aoMudar={() => mudarEscolhas({ aumentos: alternar(esc.aumentos, a.id, aumentosEscolha.quantidade) })}
+                desativado={!esc.aumentos.includes(a.id) && esc.aumentos.length >= pesosDosAumentos.length}
+                aoMudar={() => mudarEscolhas({ aumentos: alternar(esc.aumentos, a.id, pesosDosAumentos.length) })}
                 titulo={a.nome}
               />
             ))}
@@ -356,7 +378,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
         <h3>Traços</h3>
         <ListaHabilidades itens={[...raca.tracos, ...(subraca?.tracos ?? [])]} />
         <p className="suave">
-          Tamanho {raca.tamanho.toLowerCase()} · idiomas: {raca.idiomas.join(', ')}
+          Tamanho {raca.tamanho.toLowerCase()} · idiomas: {[...raca.idiomas, ...(subraca?.idiomas ?? [])].join(', ')}
           {fontes.some((x) => x.idiomasExtras) ? ' e mais um à escolha (no passo Antecedente)' : ''}.
         </p>
       </section>

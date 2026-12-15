@@ -36,6 +36,7 @@ import type {
   PericiaId,
   Raca,
   RegrasDeClasse,
+  TracosMecanicos,
   ValoresAtributos,
 } from '../tipos'
 import {
@@ -161,6 +162,31 @@ export function somarAumentos(...fontes: Partial<ValoresAtributos>[]): ValoresAt
 export const aumentosDaEspecieValem = (p: { edicao?: Edicao }, raca: Raca): boolean =>
   edicaoDaFicha(p) !== '2024' || edicaoDoItem(raca) === '2024'
 
+type AumentosEscolha = NonNullable<TracosMecanicos['aumentosEscolha']>
+
+/** Quanto vale cada atributo escolhido, na ordem em que foram marcados (o tamanho é o limite de escolhas). */
+export function pesosDosAumentosLivres(escolhas: (AumentosEscolha | undefined)[], distribuicao = 0): number[] {
+  return escolhas.flatMap((e) => {
+    if (!e) return []
+    const d = e.distribuicoes
+    if (!d?.length) return Array.from({ length: e.quantidade }, () => 1)
+    return d[Math.min(Math.max(Math.trunc(distribuicao) || 0, 0), d.length - 1)] ?? []
+  })
+}
+
+/** Aumentos à escolha já com os valores de cada um: repetidos e proibidos saem, o que passa do limite não conta. */
+export function aumentosLivres(
+  fontes: { aumentosEscolha?: AumentosEscolha }[],
+  escolhas: { aumentos: Atributo[]; distribuicao?: number },
+): Partial<ValoresAtributos> {
+  const pesos = pesosDosAumentosLivres(fontes.map((x) => x.aumentosEscolha), escolhas.distribuicao)
+  const excluidos = fontes.flatMap((x) => x.aumentosEscolha?.excluir ?? [])
+  const escolhidos = Array.from(new Set(escolhas.aumentos)).filter((a) => !excluidos.includes(a))
+  const soma: Partial<ValoresAtributos> = {}
+  escolhidos.slice(0, pesos.length).forEach((a, i) => (soma[a] = (soma[a] ?? 0) + pesos[i]!))
+  return soma
+}
+
 /** Tudo o que raça e sub-raça dão, já somado com as escolhas raciais do jogador. */
 export function mecanicasRaciais(p: Personagem) {
   const raca = obterRaca(p.racaId)
@@ -169,11 +195,6 @@ export function mecanicasRaciais(p: Personagem) {
   const escolhas = p.escolhasRaciais ?? { aumentos: [], pericias: [], ferramenta: '', ancestral: '' }
   const ancestral = raca.ancestrais?.find((a) => a.id === escolhas.ancestral) ?? null
   const aumentaAtributo = aumentosDaEspecieValem(p, raca)
-  const limiteAumentos = !aumentaAtributo ? 0 : fontes.reduce((n, x) => n + (x.aumentosEscolha?.quantidade ?? 0), 0)
-  const excluidos = fontes.flatMap((x) => x.aumentosEscolha?.excluir ?? [])
-  const aumentosEscolhidos = Array.from(new Set(escolhas.aumentos))
-    .filter((a) => !excluidos.includes(a))
-    .slice(0, limiteAumentos)
   const limitePericias = fontes.reduce((n, x) => n + (x.periciasEscolha ?? 0), 0)
   return {
     raca,
@@ -181,7 +202,7 @@ export function mecanicasRaciais(p: Personagem) {
     ancestral,
     aumentos: somarAumentos(
       ...fontes.map((x) => (aumentaAtributo ? x.aumentos : {})),
-      Object.fromEntries(aumentosEscolhidos.map((a) => [a, 1])),
+      aumentaAtributo ? aumentosLivres(fontes, escolhas) : {},
       raca.talento ? aumentosDoTalento(escolhas.talento) : {},
     ),
     pericias: [...fontes.flatMap((x) => x.pericias), ...escolhas.pericias.slice(0, limitePericias)],
@@ -195,6 +216,7 @@ export function mecanicasRaciais(p: Personagem) {
     visaoNoEscuro: subraca?.visaoNoEscuro ?? raca.visaoNoEscuro ?? null,
     pvPorNivel: fontes.reduce((n, x) => n + (x.pvPorNivel ?? 0), 0),
     deslocamento: subraca?.deslocamento ?? raca.deslocamento,
+    idiomasDaSubraca: subraca?.idiomas ?? [],
     recursos: fontes.flatMap((x) => x.recursos ?? []),
     magias: fontes.flatMap((x) => (x.magias ?? []).map((m) => ({ ...m, origem: x.nome }))),
     conjuracao: atributoDeConjuracaoDaEspecie(fontes.flatMap((x) => x.conjuracao ?? []), escolhas.conjuracao),
@@ -725,7 +747,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       armas: Array.from(new Set(nomesArmas)),
       ferramentas,
       idiomas: Array.from(
-        new Set([...raca.idiomas, ...p.idiomasEscolhidos, ...regras.flatMap((r) => r.idiomasExtras?.(ctx) ?? []), ...talentos.idiomas]),
+        new Set([...raca.idiomas, ...racial.idiomasDaSubraca, ...p.idiomasEscolhidos, ...regras.flatMap((r) => r.idiomasExtras?.(ctx) ?? []), ...talentos.idiomas]),
       ),
     },
     conjuracao,
