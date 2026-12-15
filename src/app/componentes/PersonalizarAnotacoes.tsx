@@ -1,43 +1,18 @@
 import { useEffect, useState } from 'react'
-import { FUNDOS, LARGURAS, LETRAS, lerVisual, type VisualDeAnotacoes } from '../../anotacoes/visual'
+import { FUNDOS, LARGURAS, LETRAS, type VisualDeAnotacoes } from '../../anotacoes/visual'
 import { Dialogo } from './Dialogo'
 import { Icone } from './Icone'
-
-const CHAVE = 'tomo:anotacoes:visual:v1'
-
-function ler(): VisualDeAnotacoes {
-  try {
-    return lerVisual(localStorage.getItem(CHAVE))
-  } catch {
-    return lerVisual(null)
-  }
-}
+import { aplicarVisual, limparVisual, useVisualDeAnotacoes } from './visualDeAnotacoes'
 
 /** Botão de paleta (só o ícone, como o do tema do site) que muda fundo, letra e largura das anotações. Aplica o que foi escolhido enquanto estiver na tela. */
 export function PersonalizarAnotacoes() {
   const [aberto, setAberto] = useState(false)
-  const [visual, setVisual] = useState(ler)
+  const [visual, setVisual] = useVisualDeAnotacoes()
 
   useEffect(() => {
-    const raiz = document.documentElement
-    raiz.dataset.anotFundo = visual.fundo
-    raiz.dataset.anotLetra = visual.letra
-    raiz.dataset.anotLargura = visual.largura
-    try {
-      localStorage.setItem(CHAVE, JSON.stringify(visual))
-    } catch {
-      /* sem armazenamento: vale só nesta visita */
-    }
+    aplicarVisual(visual)
   }, [visual])
-  useEffect(
-    () => () => {
-      const raiz = document.documentElement
-      delete raiz.dataset.anotFundo
-      delete raiz.dataset.anotLetra
-      delete raiz.dataset.anotLargura
-    },
-    [],
-  )
+  useEffect(() => limparVisual, [])
 
   const grupo = <T extends string>(titulo: string, lista: [T, string][], campo: keyof VisualDeAnotacoes) => (
     <div className="campo">
@@ -58,9 +33,11 @@ export function PersonalizarAnotacoes() {
         <Icone nome="paleta" />
       </button>
       <Dialogo aberto={aberto} titulo="Personalizar anotações" aoFechar={() => setAberto(false)}>
-        {grupo('Fundo da escrita', FUNDOS, 'fundo')}
-        {grupo('Tamanho da letra', LETRAS, 'letra')}
-        {grupo('Largura do texto', LARGURAS, 'largura')}
+        <div className="personalizar-anotacoes">
+          {grupo('Fundo da escrita', FUNDOS, 'fundo')}
+          {grupo('Tamanho da letra', LETRAS, 'letra')}
+          {grupo('Largura do texto', LARGURAS, 'largura')}
+        </div>
       </Dialogo>
     </>
   )

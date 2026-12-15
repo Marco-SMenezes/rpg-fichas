@@ -17,3 +17,31 @@ test('personalizar as anotações: ícone sem texto, fundo e letra ficam guardad
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-anot-fundo', 'pautado')
 })
+
+test('no painel Personalizar nenhuma opção fica cortada, nem no celular', async ({ page }) => {
+  const nuvem = await ligarNuvem(page, { campanhas: [] })
+  nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: null, pasta_id: null, autor: EU, titulo: 'Porto', texto: 'Texto', compartilhada: false, etiqueta: null, ordem: 0, atualizado_em: '2026-12-01T00:00:00Z' })
+  await page.goto('#/anotacoes/n1')
+  await page.getByRole('button', { name: 'Personalizar anotações' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Personalizar anotações' })
+  const caixa = (await dialogo.boundingBox())!
+  for (const nome of ['Pergaminho', 'Quadriculado', 'Grande', 'Larga']) {
+    const b = (await dialogo.getByRole('button', { name: nome }).boundingBox())!
+    expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width)
+  }
+})
+
+test('Mostrar data desligado tira a data das anotações na lista', async ({ page }, info) => {
+  test.skip(info.project.name === 'celular', 'no celular a lista fica escondida com a anotação aberta')
+  const nuvem = await ligarNuvem(page, { campanhas: [] })
+  nuvem.tabela('anotacoes').push({ id: 'n1', campanha_id: null, pasta_id: null, autor: EU, titulo: 'Porto', texto: 'Texto', compartilhada: false, etiqueta: null, ordem: 0, atualizado_em: '2026-12-01T00:00:00Z' })
+  await page.goto('#/anotacoes/n1')
+  const lista = page.getByRole('navigation', { name: 'Pastas e anotações' })
+  await expect(lista.getByText('1 de dez')).toBeVisible()
+  await page.getByLabel('Mostrar data').uncheck()
+  await expect(lista.getByText('1 de dez')).toBeHidden()
+  await page.reload()
+  await expect(page.getByLabel('Mostrar data')).not.toBeChecked()
+  await page.getByLabel('Mostrar data').check()
+  await expect(lista.getByText('1 de dez')).toBeVisible()
+})

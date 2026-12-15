@@ -19,6 +19,7 @@ import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { PersonalizarAnotacoes } from '../../componentes/PersonalizarAnotacoes'
+import { useVisualDeAnotacoes } from '../../componentes/visualDeAnotacoes'
 import { ResumoDeTermo } from '../../componentes/ResumoDeTermo'
 
 /** A anotação aberta: título e texto se escrevem direto (o texto formata enquanto se digita) e salvam sozinhos. */
@@ -51,6 +52,7 @@ export function EditorDeAnotacao({
   aoMudar: (m: Partial<Pick<Anotacao, 'pasta_id' | 'compartilhada' | 'etiqueta'>>) => void
   aoApagar: () => void
 }) {
+  const [visual, setVisual] = useVisualDeAnotacoes()
   const [titulo, setTitulo] = useState(nota.titulo)
   const [estado, setEstado] = useState('')
   // O que já está guardado, para não salvar à toa.
@@ -112,6 +114,10 @@ export function EditorDeAnotacao({
       {editavel && (
         <div className="anotacoes__barra anotacoes__barra--propriedades">
           <PersonalizarAnotacoes />
+          <label className="opcao">
+            <input type="checkbox" checked={visual.mostrarData} onChange={(e) => setVisual({ ...visual, mostrarData: e.target.checked })} />
+            <span>Mostrar data</span>
+          </label>
           {nota.pasta_id && (
             <button type="button" className="botao" onClick={() => aoMudar({ pasta_id: null })}>
               <Icone nome="subir" />
