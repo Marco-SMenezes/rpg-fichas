@@ -2,7 +2,8 @@
  * Equipamento do Guia: as tabelas do capítulo de equipamento do SRD 5.1 (CC BY 4.0), em português e em metros e quilos.
  * Armas e armaduras saem dos dados do Tomo; o resto está aqui. Preços ficam na moeda original (pc, pp, po…).
  */
-import { ARMADURAS, ARMAS } from '../regras/dnd5e/dados/equipamento'
+import { ARMADURAS, ARMAS, buscarItem } from '../regras/dnd5e/dados/equipamento'
+import { MAESTRIAS, PROPRIEDADES_DE_MAESTRIA, propriedadeDeMaestria } from '../regras/dnd5e/maestrias'
 import { NOME_PROPRIEDADE } from '../regras/dnd5e/motor/ficha'
 import type { Cartao } from '../escudo/cartoes'
 
@@ -426,6 +427,21 @@ function pacotes(): Cartao {
 }
 
 /** Todas as tabelas de equipamento do livro, na ordem em que aparecem no Guia. */
+/** Maestria em arma (2024): só existe com um livro de 2024 carregado, que diz qual arma tem qual propriedade. */
+function maestrias(): Cartao[] {
+  const porArma = Object.entries(MAESTRIAS)
+  if (porArma.length === 0) return []
+  const linhas = porArma.map(([armaId, propId]) => [buscarItem(armaId)?.nome ?? armaId, propriedadeDeMaestria(propId)?.nome ?? propId])
+  const efeitos = PROPRIEDADES_DE_MAESTRIA.map((p) => [p.nome, p.resumo])
+  return [
+    cartao(
+      'maestrias',
+      'Maestria em arma (2024)',
+      `${tabela('Propriedade | Efeito', efeitos)}\nQual arma tem qual maestria:\n${tabela('Arma | Maestria', linhas)}`,
+    ),
+  ]
+}
+
 export function cartoesDoLivro(): Cartao[] {
-  return [moedas(), armas(), armaduras(), aventura(), ferramentas(), montarias(), mercadorias(), servicos(), pacotes()]
+  return [moedas(), armas(), ...maestrias(), armaduras(), aventura(), ferramentas(), montarias(), mercadorias(), servicos(), pacotes()]
 }
