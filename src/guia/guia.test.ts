@@ -4,7 +4,8 @@ import { precoEmMoedas } from './equipamento'
 import { alternarFavorito, comFavoritosPrimeiro } from './favoritos'
 import { filtrarPorLivroEscolhido, ordenarGuia } from './ordem'
 import { mecanicasDeRaca } from './mecanicasDeRaca'
-import { RACAS } from '../regras/dnd5e/dados'
+import { CLASSES, RACAS } from '../regras/dnd5e/dados'
+import { mecanicasDeClasse } from './mecanicasDeClasse'
 
 describe('favoritos', () => {
   it('liga e desliga uma chave', () => {
@@ -118,5 +119,20 @@ describe('mecânicas de raça no Guia', () => {
     const l = Object.fromEntries(mecanicasDeRaca(RACAS.find((r) => r.id === 'meio-elfo')!))
     expect(l['Atributos à escolha']).toContain('exceto Carisma')
     expect(l['Perícias à escolha']).toBe('2')
+  })
+})
+
+describe('mecânicas de classe no Guia', () => {
+  it('o mago mostra proficiências, perícias, conjuração e equipamento', () => {
+    const l = Object.fromEntries(mecanicasDeClasse(CLASSES.find((c) => c.id === 'mago')!))
+    expect(l['Proficiências']).toContain('Adaga')
+    expect(l['Perícias']).toMatch(/^2 entre/)
+    expect(l['Conjuração']).toContain('conjurador completo, atributo Inteligência')
+    expect(l['Equipamento inicial']).toBeTruthy()
+  })
+  it('o bárbaro não tem conjuração', () => {
+    const l = Object.fromEntries(mecanicasDeClasse(CLASSES.find((c) => c.id === 'barbaro')!))
+    expect(l['Conjuração']).toBeUndefined()
+    expect(l['Proficiências']).toContain('escudos')
   })
 })

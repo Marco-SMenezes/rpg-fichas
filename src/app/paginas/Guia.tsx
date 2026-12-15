@@ -1,6 +1,7 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ANTECEDENTES, CLASSES, RACAS } from '../../regras/dnd5e/dados'
 import { LIVROS, filtrarPorLivros, siglaDaPagina, type LivroId } from '../../regras/dnd5e/livros'
+import { mecanicasDeClasse } from '../../guia/mecanicasDeClasse'
 import { mecanicasDeRaca } from '../../guia/mecanicasDeRaca'
 import { filtrarPorLivroEscolhido, NOMES_DA_ORDEM, ordenarGuia, type OrdemDoGuia } from '../../guia/ordem'
 import { useLivrosAtivos } from '../livros'
@@ -527,6 +528,14 @@ function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           }
           detalhe={`d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')}${c.fonte ? ` (${siglaDaPagina(c)})` : pag(c.pagina)}`}
         >
+          <dl className="definicoes definicoes--curtas">
+            {mecanicasDeClasse(c).map(([rotulo, texto]) => (
+              <Fragment key={rotulo}>
+                <dt>{rotulo}</dt>
+                <dd>{texto}</dd>
+              </Fragment>
+            ))}
+          </dl>
           <ListaHabilidades itens={filtrarPorLivros(c.habilidades, ativos)} nivel />
           <h3>{c.nomeSubclasse}</h3>
           {subclassesDe(c).map((s) => (

@@ -48,7 +48,14 @@ function armas(): Cartao {
     if (a.versatil) props.push(`versátil ${a.versatil}`)
     if (a.distancia) props.push(`${virgula(a.distancia[0])}/${virgula(a.distancia[1])} m`)
     const dano = { perfurante: 'perfurante', cortante: 'cortante', concussao: 'concussão' }[a.tipoDano]
-    return [a.nome, `${a.categoria === 'simples' ? 'Simples' : 'Marcial'}, ${a.alcance === 'corpo' ? 'corpo a corpo' : 'à distância'}`, `${a.dano} ${dano}`, precoEmMoedas(a.precoPo), `${virgula(a.peso)} kg`, props.join(', ') || '—']
+    return [
+      a.nome,
+      `${a.categoria === 'simples' ? 'Simples' : 'Marcial'}, ${a.alcance === 'corpo' ? 'corpo a corpo' : 'à distância'}`,
+      `${a.dano} ${dano}`,
+      precoEmMoedas(a.precoPo),
+      `${virgula(a.peso)} kg`,
+      props.join(', ') || '—',
+    ]
   })
   // Duas armas do livro que o Tomo ainda não usa nas fichas.
   linhas.push(
@@ -384,12 +391,36 @@ function pacotes(): Cartao {
     'Pacotes de equipamento',
     tabela('Pacote | Preço | Conteúdo', [
       ['Pacote de artista', '40 po', 'mochila, saco de dormir, 2 fantasias, 5 velas, 5 dias de rações, cantil, kit de disfarce'],
-      ['Pacote de assaltante', '16 po', 'mochila, esferas de metal (1.000), 3 m de linha, sino, 5 velas, pé de cabra, martelo, 10 pítons, lanterna coberta, 2 frascos de óleo, 5 dias de rações, caixa de fogo, cantil, corda de cânhamo (15 m)'],
-      ['Pacote de aventureiro', '12 po', 'mochila, pé de cabra, martelo, 10 pítons, 10 tochas, caixa de fogo, 10 dias de rações, cantil, corda de cânhamo (15 m)'],
-      ['Pacote de diplomata', '39 po', 'baú, 2 estojos de mapas ou pergaminhos, roupas finas, frasco de tinta, pena de escrever, lamparina, 2 frascos de óleo, 5 folhas de papel, frasco de perfume, cera de selar, sabão'],
-      ['Pacote de estudioso', '40 po', 'mochila, livro de conhecimento, frasco de tinta, pena de escrever, 10 folhas de pergaminho, saquinho de areia, faca pequena'],
-      ['Pacote de explorador', '10 po', 'mochila, saco de dormir, kit de refeição, caixa de fogo, 10 tochas, 10 dias de rações, cantil, corda de cânhamo (15 m)'],
-      ['Pacote de sacerdote', '19 po', 'mochila, cobertor, 10 velas, caixa de fogo, caixa de esmolas, 2 blocos de incenso, incensário, vestes, 2 dias de rações, cantil'],
+      [
+        'Pacote de assaltante',
+        '16 po',
+        'mochila, esferas de metal (1.000), 3 m de linha, sino, 5 velas, pé de cabra, martelo, 10 pítons, lanterna coberta, 2 frascos de óleo, 5 dias de rações, caixa de fogo, cantil, corda de cânhamo (15 m)',
+      ],
+      [
+        'Pacote de aventureiro',
+        '12 po',
+        'mochila, pé de cabra, martelo, 10 pítons, 10 tochas, caixa de fogo, 10 dias de rações, cantil, corda de cânhamo (15 m)',
+      ],
+      [
+        'Pacote de diplomata',
+        '39 po',
+        'baú, 2 estojos de mapas ou pergaminhos, roupas finas, frasco de tinta, pena de escrever, lamparina, 2 frascos de óleo, 5 folhas de papel, frasco de perfume, cera de selar, sabão',
+      ],
+      [
+        'Pacote de estudioso',
+        '40 po',
+        'mochila, livro de conhecimento, frasco de tinta, pena de escrever, 10 folhas de pergaminho, saquinho de areia, faca pequena',
+      ],
+      [
+        'Pacote de explorador',
+        '10 po',
+        'mochila, saco de dormir, kit de refeição, caixa de fogo, 10 tochas, 10 dias de rações, cantil, corda de cânhamo (15 m)',
+      ],
+      [
+        'Pacote de sacerdote',
+        '19 po',
+        'mochila, cobertor, 10 velas, caixa de fogo, caixa de esmolas, 2 blocos de incenso, incensário, vestes, 2 dias de rações, cantil',
+      ],
     ]),
   )
 }
