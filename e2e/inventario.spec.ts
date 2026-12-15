@@ -7,7 +7,7 @@ test('Inventário: busca no catálogo, notas e arma na mochila', async ({ page }
   const f = guerreiro(1)
   await guardarFichas(page, [f])
   await page.goto(`#/p/${f.id}`)
-  await page.getByRole('link', { name: /Inventário/ }).or(page.locator('.abas-ficha__aba', { hasText: 'Inventário' })).first().click()
+  await page.locator('.abas-ficha__aba', { hasText: 'Inventário' }).first().click()
 
   await page.getByRole('button', { name: 'Adicionar item' }).click()
   await page.getByLabel('Buscar').fill('rapieira')
@@ -22,4 +22,18 @@ test('Inventário: busca no catálogo, notas e arma na mochila', async ({ page }
 
   await linha.getByLabel('Em uso').uncheck()
   await expect(linha.getByLabel('Em uso')).not.toBeChecked()
+})
+
+test('Inventário: item mágico com sintonia conta na ficha', async ({ page }) => {
+  await ligarNuvem(page, { logado: false })
+  const f = guerreiro(1)
+  await guardarFichas(page, [f])
+  await page.goto(`#/p/${f.id}`)
+  await page.locator('.abas-ficha__aba', { hasText: 'Inventário' }).first().click()
+  const linha = page.locator('.item').first()
+  await linha.getByText('Notas e item mágico').click()
+  await linha.getByLabel('Item mágico').check()
+  await linha.getByLabel('Exige sintonia').check()
+  await linha.getByLabel('Sintonizado', { exact: true }).check()
+  await expect(page.getByText('Sintonia:')).toContainText('1 / 3')
 })

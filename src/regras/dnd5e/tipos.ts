@@ -457,6 +457,18 @@ export interface Antecedente {
 
 export type Especializavel = PericiaId | 'ferramentasDeLadrao'
 
+export type Raridade = 'comum' | 'incomum' | 'raro' | 'muitoRaro' | 'lendario' | 'artefato'
+
+/** Item mágico: dados que o jogador anota na ficha (o catálogo só tem equipamento comum). */
+export interface ItemMagico {
+  raridade: Raridade
+  /** Exige sintonização (limite de 3 por personagem, LdJ p. 136). */
+  sintonia: boolean
+  sintonizado: boolean
+  /** Bônus de +N: ataque e dano da arma, ou CA da armadura e do escudo. */
+  bonus: number
+}
+
 export interface ItemInventario {
   uid: string
   itemId: string | null
@@ -467,6 +479,7 @@ export interface ItemInventario {
   equipado: boolean
   /** Arma na mochila: não aparece nos ataques. Ausente = em uso (fichas antigas). */
   guardado?: boolean
+  magico?: ItemMagico
   notas: string
 }
 

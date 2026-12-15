@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ARMADURAS, ARMAS, ITENS, buscarItem } from '../../../../regras/dnd5e/dados/equipamento'
 import { itensDoCatalogo, novoId } from '../../../../regras/dnd5e/motor/criacao'
-import type { ItemInventario, Personagem } from '../../../../regras/dnd5e/tipos'
+import type { ItemInventario, ItemMagico, Personagem, Raridade } from '../../../../regras/dnd5e/tipos'
 import { Contador } from '../../../componentes/Contador'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { Icone } from '../../../componentes/Icone'
@@ -16,7 +16,17 @@ const MOEDAS = [
   ['pl', 'PL', 'platina'],
 ] as const
 
-export function BlocoCarga({ f }: PropsBloco) {
+const RARIDADES: [Raridade, string][] = [
+  ['comum', 'Comum'],
+  ['incomum', 'Incomum'],
+  ['raro', 'Raro'],
+  ['muitoRaro', 'Muito raro'],
+  ['lendario', 'Lendário'],
+  ['artefato', 'Artefato'],
+]
+const MAGICO_PADRAO: ItemMagico = { raridade: 'incomum', sintonia: false, sintonizado: false, bonus: 0 }
+
+export function BlocoCarga({ f, p }: PropsBloco) {
   const percentual = Math.min(100, (f.carga.peso / f.carga.capacidade) * 100)
   return (
     <>
@@ -26,6 +36,11 @@ export function BlocoCarga({ f }: PropsBloco) {
       <div className="medidor" aria-hidden="true">
         <span style={{ inlineSize: `${percentual}%` }} className={percentual >= 100 ? 'medidor--cheio' : ''} />
       </div>
+      {(f.sintonia.usados > 0 || p.inventario.some((i) => i.magico?.sintonia)) && (
+        <p className="numeros">
+          Sintonia: <strong>{f.sintonia.usados}</strong> / {f.sintonia.limite}
+        </p>
+      )}
       <p className="campo__ajuda numeros">Força × 7,5 kg. Arrastar ou levantar: até {formatarNumero(f.carga.arrastar)} kg (LdJ p. 178).</p>
     </>
   )
@@ -71,6 +86,13 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
             <li key={i.uid} className="item">
               <div className="item__principal">
                 <span className="item__nome">{i.nome}</span>
+                {i.magico && (
+                  <span className="suave">
+                    {RARIDADES.find(([id]) => id === i.magico!.raridade)?.[1]}
+                    {i.magico.bonus ? ` · ${i.magico.bonus > 0 ? '+' : ''}${i.magico.bonus}` : ''}
+                    {i.magico.sintonia ? (i.magico.sintonizado ? ' · sintonizado' : ' · exige sintonia') : ''}
+                  </span>
+                )}
                 <span className="suave numeros">{i.peso ? `${formatarNumero(i.peso * i.quantidade)} kg` : '—'}</span>
               </div>
               <div className="item__controles">
@@ -96,8 +118,60 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                   <Icone nome="lixo" />
                 </button>
               </div>
-              <details className="item__notas" open={!!i.notas}>
-                <summary>Notas</summary>
+              <details className="item__notas" open={!!i.notas || !!i.magico}>
+                <summary>Notas e item mágico</summary>
+                <label className="alternar">
+                  <input
+                    type="checkbox"
+                    checked={!!i.magico}
+                    onChange={(e) => mudarItem(i.uid, { magico: e.target.checked ? { ...MAGICO_PADRAO } : undefined })}
+                  />
+                  Item mágico
+                </label>
+                {i.magico && (
+                  <div className="item__magico">
+                    <label className="campo">
+                      <span className="rotulo">Raridade</span>
+                      <select value={i.magico.raridade} onChange={(e) => mudarItem(i.uid, { magico: { ...i.magico!, raridade: e.target.value as Raridade } })}>
+                        {RARIDADES.map(([id, nome]) => (
+                          <option key={id} value={id}>
+                            {nome}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="campo">
+                      <span className="rotulo">Bônus (+N)</span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={5}
+                        value={i.magico.bonus}
+                        onChange={(e) => mudarItem(i.uid, { magico: { ...i.magico!, bonus: Math.min(5, Math.max(0, Number(e.target.value) || 0)) } })}
+                        className="numeros"
+                      />
+                    </label>
+                    <label className="alternar">
+                      <input
+                        type="checkbox"
+                        checked={i.magico.sintonia}
+                        onChange={(e) => mudarItem(i.uid, { magico: { ...i.magico!, sintonia: e.target.checked, sintonizado: e.target.checked && i.magico!.sintonizado } })}
+                      />
+                      Exige sintonia
+                    </label>
+                    {i.magico.sintonia && (
+                      <label className="alternar">
+                        <input
+                          type="checkbox"
+                          checked={i.magico.sintonizado}
+                          onChange={(e) => mudarItem(i.uid, { magico: { ...i.magico!, sintonizado: e.target.checked } })}
+                        />
+                        Sintonizado
+                      </label>
+                    )}
+                  </div>
+                )}
                 <textarea
                   value={i.notas}
                   onChange={(e) => mudarItem(i.uid, { notas: e.target.value })}

@@ -135,6 +135,7 @@ export interface FichaCalculada {
   sopro: { dano: string; tipo: string; area: string; teste: Atributo; cd: number } | null
   tamanho: 'Pequeno' | 'Médio'
   carga: { peso: number; capacidade: number; arrastar: number }
+  sintonia: { usados: number; limite: number }
   avisos: string[]
 }
 
@@ -433,6 +434,15 @@ export function calcularAtaque(
   }
 }
 
+export const LIMITE_DE_SINTONIA = 3
+
+/** Bônus do item mágico, só enquanto ele vale (sem exigir sintonia, ou sintonizado). */
+export function bonusMagico(i: ItemInventario): number {
+  const m = i.magico
+  if (!m || (m.sintonia && !m.sintonizado)) return 0
+  return m.bonus || 0
+}
+
 /** Cinquenta moedas pesam meio quilo (LdJ p. 143). */
 export const PESO_DA_MOEDA = 0.01
 
@@ -516,6 +526,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     .map((i) => buscarItem(i.itemId!))
     .filter((x): x is Armadura => x?.tipo === 'armadura')
   const armadura = armaduras.find((a) => a.categoria !== 'escudo') ?? null
+  const bonusDeArmadura = equipados.filter((i) => buscarItem(i.itemId!)?.tipo === 'armadura').reduce((n, i) => n + bonusMagico(i), 0)
   const escudo = armaduras.some((a) => a.categoria === 'escudo')
   const estilos = estilosDeLuta(p)
   let ca = classeDeArmadura(atributos.des.modificador, armadura, escudo, talentos.desMaxArmaduraMedia || undefined)
@@ -533,6 +544,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   if (armadura && estilos.includes('defesa')) {
     ca += 1
     descricaoCa += ' + Defesa'
+  }
+  if (bonusDeArmadura) {
+    ca += bonusDeArmadura
+    descricaoCa += ` + item mágico (${bonusDeArmadura > 0 ? '+' : ''}${bonusDeArmadura})`
   }
   for (const b of regras.flatMap((r) => r.caExtra?.(ctx, { armadura: armadura?.categoria ?? null, escudo }) ?? [])) {
     if (!b.bonus) continue
@@ -623,6 +638,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       proficienteComArma(catalogo, classe, armasExtras) || categoriasExtras.includes(catalogo.categoria),
     )
     ataque.bonusAtaque -= penalidadeD20
+    const magico = bonusMagico(item)
+    if (magico) {
+      ataque.bonusAtaque += magico
+      ataque.dano = somarAoDano(ataque.dano, magico)
+      if (ataque.danoVersatil) ataque.danoVersatil = somarAoDano(ataque.danoVersatil, magico)
+    }
     // Estilos de luta (LdJ p. 85): Arquearia +2 no ataque à distância; Duelismo +2 no dano com arma de uma mão.
     if (estilos.includes('arquearia') && catalogo.alcance === 'distancia') ataque.bonusAtaque += 2
     if (estilos.includes('duelismo') && catalogo.alcance === 'corpo' && !catalogo.propriedades.includes('duasMaos')) {
@@ -717,6 +738,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const { carga: capacidade, arrastar } = capacidadeDeCarga(atributos.for.valor)
   const peso = pesoTotal(p.inventario, p.moedas)
   if (peso > capacidade) avisos.push('Carga acima da capacidade.')
+  const sintonizados = p.inventario.filter((i) => i.magico?.sintonia && i.magico.sintonizado).length
+  if (sintonizados > LIMITE_DE_SINTONIA) avisos.push(`Sintonizado com ${sintonizados} itens: o limite é ${LIMITE_DE_SINTONIA}.`)
 
   return {
     nivel,
@@ -783,6 +806,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       : null,
     tamanho: raca.tamanho,
     carga: { peso, capacidade, arrastar },
+    sintonia: { usados: sintonizados, limite: LIMITE_DE_SINTONIA },
     avisos,
   }
 }
