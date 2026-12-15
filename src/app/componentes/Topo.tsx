@@ -45,6 +45,13 @@ const ABAS: { nome: string; curto?: string; icone: NomeIcone; href: string; ativ
 ]
 
 // Posição da barra na troca anterior: cada página monta o topo de novo, então a barra parte de onde estava.
+/** Posição da aba dentro do nav, com frações (offsetLeft e offsetWidth arredondam e a barra saía até meio pixel fora da aba). */
+function medir(nav: HTMLElement, aba: HTMLElement) {
+  const n = nav.getBoundingClientRect()
+  const a = aba.getBoundingClientRect()
+  return { esquerda: a.left - n.left, largura: a.width }
+}
+
 const DURACAO_DA_BARRA = 420
 let troca: { de: { esquerda: number; largura: number }; inicio: number } | null = null
 let barraAnterior: { esquerda: number; largura: number } | null = null
@@ -62,8 +69,9 @@ function Abas() {
     const ro = new ResizeObserver(() => {
       const aba = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
       if (!aba || !barra.current) return
-      barra.current.style.left = `${aba.offsetLeft}px`
-      barra.current.style.width = `${aba.offsetWidth}px`
+      const { esquerda, largura } = medir(nav.current!, aba)
+      barra.current.style.left = `${esquerda}px`
+      barra.current.style.width = `${largura}px`
     })
     if (nav.current) ro.observe(nav.current)
     return () => ro.disconnect()
@@ -72,7 +80,7 @@ function Abas() {
     const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
     const b = barra.current
     if (!el || !b) return
-    const agora = { esquerda: el.offsetLeft, largura: el.offsetWidth }
+    const agora = medir(nav.current!, el)
     b.style.left = `${agora.esquerda}px`
     b.style.width = `${agora.largura}px`
     const antes = barraAnterior
