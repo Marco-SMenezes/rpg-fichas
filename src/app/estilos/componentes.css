@@ -619,7 +619,7 @@
   .abas__letra {
     display: inline-block;
     white-space: pre;
-    animation: aba-letra var(--mov-curto) var(--mov-curva) backwards;
+    animation: aba-letra 240ms var(--mov-curva) backwards;
   }
 }
 @keyframes aba-icone {

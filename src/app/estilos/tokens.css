@@ -33,7 +33,7 @@
   /* Movimento: curto para resposta de toque, médio para barras e painéis. */
   --mov-curto: 120ms;
   --mov-medio: 200ms;
-  --mov-aba: 240ms;
+  --mov-aba: 450ms;
   --mov-curva: ease;
 
   --acento: #d0783f;
