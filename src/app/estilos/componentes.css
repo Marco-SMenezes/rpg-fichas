@@ -5,6 +5,18 @@
   margin: 0 auto;
   padding: var(--e-16) var(--margem) calc(var(--barra-inferior) + var(--e-48) + env(safe-area-inset-bottom));
 }
+/* Troca de seção: o conteúdo novo entra com esmaecer e um deslize curto; o topo fica parado. */
+@media (prefers-reduced-motion: no-preference) {
+  main.pagina {
+    animation: entrar-pagina var(--mov-pagina) var(--mov-curva);
+  }
+}
+@keyframes entrar-pagina {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
 @media (min-width: 900px) {
   :root {
     --margem: var(--e-32);

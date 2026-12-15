@@ -85,7 +85,7 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 
 ## Movimento
 
-- Curto e funcional: `--mov-curto` 120ms (botão, amostra), `--mov-medio` 200ms (barras), curva `--mov-curva` (`ease`). Animações de entrada usam `@keyframes surgir`.
+- Curto e funcional: `--mov-curto` 120ms (botão, amostra), `--mov-medio` 200ms (barras), curva `--mov-curva` (`ease`). Animações de entrada usam `@keyframes surgir`. Troca de seção: `--mov-pagina` 160ms, o `main.pagina` novo entra com esmaecer e deslize de 6px (`entrar-pagina`); o topo não anima.
 - Só `transform` e `opacity` (e cor) animam; nada de `transition: all`.
 - Decoração de hover (como o livro que sobe 4px) fica dentro de `@media (prefers-reduced-motion: no-preference)`. Em `base.css`, movimento reduzido corta durações para 0,01ms.
 
