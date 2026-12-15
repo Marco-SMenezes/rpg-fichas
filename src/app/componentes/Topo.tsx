@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { caminho, useRota, type Rota } from '../rotas'
 import { Icone, type NomeIcone } from './Icone'
 import { BotaoConta } from './Conta'
@@ -44,27 +44,77 @@ const ABAS: { nome: string; curto?: string; icone: NomeIcone; href: string; ativ
   { nome: 'Guia', icone: 'livro', href: caminho.guia(), ativa: (r) => r.nome === 'guia' },
 ]
 
+// Posição da barra na troca anterior: cada página monta o topo de novo, então a barra parte de onde estava.
+const DURACAO_DA_BARRA = 220
+let troca: { de: { esquerda: number; largura: number }; inicio: number } | null = null
+let barraAnterior: { esquerda: number; largura: number } | null = null
+
+const semMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** Abas principais do topo (nas páginas de primeiro nível). */
 function Abas() {
   const rota = useRota()
+  const nav = useRef<HTMLElement>(null)
+  const barra = useRef<HTMLSpanElement>(null)
+  const ativa = ABAS.findIndex((a) => a.ativa(rota))
+  useLayoutEffect(() => {
+    // Janela redimensionada: a barra acompanha a aba sem animar.
+    const ro = new ResizeObserver(() => {
+      const aba = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
+      if (!aba || !barra.current) return
+      barra.current.style.left = `${aba.offsetLeft}px`
+      barra.current.style.width = `${aba.offsetWidth}px`
+    })
+    if (nav.current) ro.observe(nav.current)
+    return () => ro.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]')
+    const b = barra.current
+    if (!el || !b) return
+    const agora = { esquerda: el.offsetLeft, largura: el.offsetWidth }
+    b.style.left = `${agora.esquerda}px`
+    b.style.width = `${agora.largura}px`
+    const antes = barraAnterior
+    // Ao sair (outra página ou outra aba), guarda onde a barra estava para a próxima partir dali.
+    const guardar = () => {
+      barraAnterior = agora
+    }
+    // Se a página montar o topo mais de uma vez na mesma troca (carregando e depois pronta), a barra continua o mesmo deslize.
+    const agoraMs = performance.now()
+    const mudou = antes && (antes.esquerda !== agora.esquerda || antes.largura !== agora.largura)
+    if (mudou) troca = { de: antes, inicio: agoraMs }
+    const origem = troca && agoraMs - troca.inicio < DURACAO_DA_BARRA ? troca : null
+    if (origem && !semMovimento()) {
+      const de = origem.de
+      b.animate([{ transform: `translateX(${de.esquerda - agora.esquerda}px) scaleX(${de.largura / agora.largura})` }, { transform: 'none' }], {
+        duration: DURACAO_DA_BARRA,
+        delay: -(agoraMs - origem.inicio),
+        easing: 'cubic-bezier(0.3, 0.8, 0.3, 1)',
+      })
+    }
+    return guardar
+  }, [ativa])
   return (
-    <nav className="abas" aria-label="Seções">
-      {ABAS.map((a) => (
-        <a
-          key={a.nome}
-          className="abas__aba"
-          href={a.href}
-          aria-label={a.nome}
-          title={a.nome}
-          aria-current={a.ativa(rota) ? 'page' : undefined}
-        >
+    <nav className="abas" aria-label="Seções" ref={nav}>
+      {ABAS.map((a, i) => (
+        <a key={a.nome} className="abas__aba" href={a.href} aria-label={a.nome} title={a.nome} aria-current={i === ativa ? 'page' : undefined}>
           <Icone nome={a.icone} />
           <span className="abas__nome">
-            <span className="abas__longo">{a.nome}</span>
+            <span className="abas__longo">
+              {i === ativa
+                ? [...a.nome].map((letra, j) => (
+                    <span key={j} className="abas__letra" style={{ animationDelay: `${j * 22}ms` }} aria-hidden="true">
+                      {letra}
+                    </span>
+                  ))
+                : a.nome}
+            </span>
             {a.curto && <span className="abas__curto">{a.curto}</span>}
           </span>
         </a>
       ))}
+      {ativa >= 0 && <span className="abas__barra" ref={barra} aria-hidden="true" />}
     </nav>
   )
 }
