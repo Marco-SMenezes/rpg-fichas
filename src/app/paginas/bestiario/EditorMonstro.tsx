@@ -75,6 +75,29 @@ function dividirSubtipo(v: string): { raca: string; sub: string } {
   return m ? { raca: m[1]!, sub: m[2]! } : { raca: v, sub: '' }
 }
 
+const NIVEIS = Array.from({ length: 20 }, (_, i) => String(i + 1))
+
+/** Subclasses que o site conhece para a classe. */
+function subclassesDe(classe: string): string[] {
+  return semRepetir(CLASSES_DO_SITE.filter((c) => c.nome === classe).flatMap((c) => c.subclasses.map((x) => x.nome)))
+}
+
+/** Do resto da classe ("3 (O Gênio)") tira o nível e a subclasse. */
+function nivelDaClasse(classe: string): { nivel: string; sub: string } {
+  const resto = dividirClasse(classe).resto
+  const m = resto.match(/^(\d+)?\s*(?:\((.*)\))?$/)
+  return m ? { nivel: m[1] ?? '', sub: m[2] ?? '' } : { nivel: '', sub: resto }
+}
+
+/** Monta de novo "Bruxo 3 (O Gênio)" trocando só o nível ou só a subclasse. */
+function montarClasse(classe: string, troca: { nivel?: string; sub?: string }): string {
+  const { base } = dividirClasse(classe)
+  const atual = nivelDaClasse(classe)
+  const nivel = troca.nivel ?? atual.nivel
+  const sub = troca.sub ?? atual.sub
+  return [base, nivel, sub ? `(${sub})` : ''].filter(Boolean).join(' ')
+}
+
 /** Separa "Bruxo 3 (O Gênio)" em a classe ("Bruxo") e o resto ("3 (O Gênio)"). */
 function dividirClasse(v: string): { base: string; resto: string } {
   const base = classesDoSite()
@@ -253,17 +276,25 @@ function Editor({ m }: { m: Monstro }) {
                       aoMudar={(v) => mudar({ classe: v || undefined })}
                     />
                     {m.classe && (
-                      <label className="campo">
-                        <span className="rotulo">Nível e subclasse</span>
-                        <input
-                          value={dividirClasse(m.classe).resto}
-                          placeholder="3 (O Gênio)"
-                          onChange={(e) => {
-                            const base = dividirClasse(m.classe ?? '').base
-                            mudar({ classe: e.target.value ? `${base} ${e.target.value}` : base })
-                          }}
+                      <>
+                        <Lista
+                          rotulo="Nível"
+                          valor={nivelDaClasse(m.classe).nivel}
+                          opcoes={NIVEIS}
+                          sortear
+                          aoMudar={(v) => mudar({ classe: montarClasse(m.classe ?? '', { nivel: v }) })}
                         />
-                      </label>
+                        {subclassesDe(dividirClasse(m.classe).base).length > 0 && (
+                          <Lista
+                            rotulo="Subclasse"
+                            valor={nivelDaClasse(m.classe).sub}
+                            opcoes={subclassesDe(dividirClasse(m.classe).base)}
+                            vazio="Nenhuma"
+                            sortear
+                            aoMudar={(v) => mudar({ classe: montarClasse(m.classe ?? '', { sub: v }) })}
+                          />
+                        )}
+                      </>
                     )}
                   </>
                 )}
