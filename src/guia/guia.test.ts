@@ -6,6 +6,7 @@ import { filtrarPorLivroEscolhido, ordenarGuia } from './ordem'
 import { mecanicasDeRaca } from './mecanicasDeRaca'
 import { CLASSES, RACAS } from '../regras/dnd5e/dados'
 import { mecanicasDeClasse } from './mecanicasDeClasse'
+import { MAESTRIAS } from '../regras/dnd5e/maestrias'
 
 describe('favoritos', () => {
   it('liga e desliga uma chave', () => {
@@ -134,5 +135,19 @@ describe('mecânicas de classe no Guia', () => {
     const l = Object.fromEntries(mecanicasDeClasse(CLASSES.find((c) => c.id === 'barbaro')!))
     expect(l['Conjuração']).toBeUndefined()
     expect(l['Proficiências']).toContain('escudos')
+  })
+})
+
+describe('maestrias de arma no Guia', () => {
+  it('sem livro de 2024 não há cartão; com maestrias carregadas, ele traz as propriedades e as armas', () => {
+    expect(cartoesDeEquipamento().map((c) => c.id)).not.toContain('guia-maestrias')
+    MAESTRIAS.espadaLonga = 'afligir'
+    try {
+      const c = cartoesDeEquipamento().find((x) => x.id === 'guia-maestrias')!
+      expect(c.texto).toContain('Afligir |')
+      expect(c.texto).toContain('Espada longa | Afligir')
+    } finally {
+      delete MAESTRIAS.espadaLonga
+    }
   })
 })
