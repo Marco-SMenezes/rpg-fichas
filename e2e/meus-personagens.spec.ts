@@ -3,7 +3,7 @@ import { guardarPersonagensDoMestre, personagemDoMestre } from './fichas'
 import { ligarNuvem } from './nuvem-simulada'
 
 const aba = (page: Page, nome: string) =>
-  page.getByRole('group', { name: 'Seção do personagem' }).getByRole('button', { name: nome, exact: true }).click()
+  page.getByRole('navigation', { name: 'Seção do personagem' }).getByRole('button', { name: nome, exact: true }).click()
 
 test.beforeEach(async ({ page }) => {
   await ligarNuvem(page, { logado: false })

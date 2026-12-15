@@ -155,13 +155,19 @@ function Editor({ m }: { m: Monstro }) {
         }
       />
       <main id="conteudo" tabIndex={-1} className="pagina editor-monstro">
-        <div className="segmentos segmentos--cheio editor-monstro__abas" role="group" aria-label="Seção do personagem">
+        <nav className="abas-ficha" aria-label="Seção do personagem">
           {ABAS.map((a) => (
-            <button key={a.id} type="button" aria-pressed={aba === a.id} onClick={() => setAba(a.id)}>
+            <button
+              key={a.id}
+              type="button"
+              className="abas-ficha__aba"
+              aria-current={aba === a.id ? 'page' : undefined}
+              onClick={() => setAba(a.id)}
+            >
               {a.nome}
             </button>
           ))}
-        </div>
+        </nav>
         <div className="editor-monstro__form">
           <div className="editor-monstro__aba" hidden={aba !== 'geral'}>
             <section className="bloco">
