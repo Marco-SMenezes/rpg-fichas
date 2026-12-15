@@ -3,12 +3,11 @@
  * (cada pessoa arruma o seu escudo); os dados de cada bloco ficam onde sempre ficaram. Puro, para testar.
  */
 
-export type IdDaSecao = 'combate' | 'rolagens' | 'notas'
+export type IdDaSecao = 'combate' | 'rolagens'
 
 export const SECOES: { id: IdDaSecao; titulo: string }[] = [
   { id: 'combate', titulo: 'Combate em andamento' },
   { id: 'rolagens', titulo: 'Rolagens secretas' },
-  { id: 'notas', titulo: 'Anotações' },
 ]
 
 export interface OrganizacaoDaMesa {

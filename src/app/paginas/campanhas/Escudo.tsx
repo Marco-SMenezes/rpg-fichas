@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { alternarOculta, moverSecao, normalizarOrganizacao, SECOES, type IdDaSecao, type OrganizacaoDaMesa } from '../../../escudo/mesa'
 import { acrescentarNovosPadroes, blocosFiltrados, cartoesPadrao, moverCartao, normalizarCartoes, novoCartao, type Bloco, type Cartao } from '../../../escudo/cartoes'
-import { lerEscudo, salvarCartoes, salvarNotasDoMestre, type MinhaCampanha } from '../../../nuvem/campanhas'
+import { lerEscudo, salvarCartoes, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { DetalheDados, useRolador } from '../../componentes/Rolador'
 import { ConteudoDoCartao } from '../../componentes/ConteudoDoCartao'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
-import { CampoNotas, CombateAgora } from './Campanha'
+import { CombateAgora } from './Campanha'
 import { useCarga } from './usarCarga'
 
 type Parte = 'mesa' | 'consulta'
@@ -28,7 +28,7 @@ function gravarLocal(chave: string, valor: unknown) {
   }
 }
 
-/** Escudo do mestre: duas partes. "Mesa" (rolagens secretas e anotações) e "Consulta" (cartões de regras, com busca). */
+/** Escudo do mestre: duas partes. "Mesa" (combate e rolagens secretas) e "Consulta" (cartões de regras, com busca). */
 export function Escudo({ c }: { c: MinhaCampanha }) {
   const escudo = useCarga(() => lerEscudo(c.id), [c.id])
   const { historico, secretaPorPadrao, definirSecretaPorPadrao } = useRolador()
@@ -90,21 +90,6 @@ export function Escudo({ c }: { c: MinhaCampanha }) {
               </button>
             )}
           </>
-        )}
-      </section>
-    ),
-    notas: (
-<section className="bloco" aria-labelledby="t-notas-mestre">
-        <h2 id="t-notas-mestre">Anotações</h2>
-        {escudo.dados ? (
-          <CampoNotas
-            titulo="Só do mestre"
-            ajuda="Ninguém mais vê. Salva ao sair do campo."
-            inicial={escudo.dados.texto}
-            salvar={(t) => salvarNotasDoMestre(c.id, t)}
-          />
-        ) : (
-          <p className="suave">{escudo.erro || 'Carregando…'}</p>
         )}
       </section>
     ),

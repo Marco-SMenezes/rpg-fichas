@@ -701,17 +701,12 @@ function Notas({ c }: { c: MinhaCampanha }) {
     <section className="bloco">
       <h2>Anotações</h2>
       {c.souMestre ? (
-        <>
-          <CampoNotas
-            titulo="Da mesa"
-            ajuda="Todos da campanha leem. Salva ao sair do campo."
-            inicial={c.notas}
-            salvar={(t) => salvarNotas(c.id, t)}
-          />
-          <p className="campo__ajuda">
-            As anotações só suas ficam no <a href={caminho.campanha(c.id, 'escudo')}>Escudo</a>.
-          </p>
-        </>
+        <CampoNotas
+          titulo="Da mesa"
+          ajuda="Todos da campanha leem. Salva ao sair do campo."
+          inicial={c.notas}
+          salvar={(t) => salvarNotas(c.id, t)}
+        />
       ) : c.notas ? (
         <p className="campanha__notas">{c.notas}</p>
       ) : (
