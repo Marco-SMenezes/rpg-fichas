@@ -1,4 +1,4 @@
-import { obterRaca } from '../../../regras/dnd5e/dados'
+import { obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { criarPersonagem } from '../../../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
@@ -41,5 +41,6 @@ export function idiomasDoRascunho(r: Rascunho): string[] {
   } catch {
     // Rascunho incompleto: cai no que a raça e o antecedente já dão.
   }
-  return [...obterRaca(r.racaId).idiomas, ...r.idiomasEscolhidos.filter(Boolean)]
+  const raca = obterRaca(r.racaId)
+  return [...raca.idiomas, ...(obterSubraca(raca, r.subracaId)?.idiomas ?? []), ...r.idiomasEscolhidos.filter(Boolean)]
 }

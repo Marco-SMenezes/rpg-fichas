@@ -1,7 +1,7 @@
 import { obterAntecedente, obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
 import { edicaoDaFicha } from '../../../regras/dnd5e/edicoes'
-import { aumentosDaEspecieValem, aumentosValidosDoAntecedente, somarAumentos } from '../../../regras/dnd5e/motor/ficha'
+import { aumentosDaEspecieValem, aumentosLivres, aumentosValidosDoAntecedente, pesosDosAumentosLivres, somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import {
@@ -65,7 +65,7 @@ export function pendenciaNiveis(r: Rascunho): string | null {
 export function aumentosAEscolher(r: Rascunho): number {
   const raca = obterRaca(r.racaId)
   if (!aumentosDaEspecieValem(r, raca)) return 0
-  return [raca, obterSubraca(raca, r.subracaId)].reduce((n, x) => n + (x?.aumentosEscolha?.quantidade ?? 0), 0)
+  return pesosDosAumentosLivres([raca, obterSubraca(raca, r.subracaId)].map((x) => x?.aumentosEscolha), r.escolhasRaciais.distribuicao).length
 }
 
 /** Aumentos da espécie, da sub-raça, das escolhas raciais, do talento da espécie e do antecedente (2024). */
@@ -73,15 +73,11 @@ export function aumentosDaCriacao(r: Rascunho): Record<Atributo, number> {
   const raca = obterRaca(r.racaId)
   const daEspecie = aumentosDaEspecieValem(r, raca)
   const subraca = obterSubraca(raca, r.subracaId)
-  // Só vale o que a espécie realmente oferece à escolha: sobra de uma espécie anterior não soma.
-  const escolha = [raca, subraca].find((x) => x?.aumentosEscolha)?.aumentosEscolha
-  const escolhidos = escolha
-    ? Array.from(new Set(r.escolhasRaciais.aumentos)).filter((a) => !escolha.excluir.includes(a)).slice(0, escolha.quantidade)
-    : []
   return somarAumentos(
     daEspecie ? raca.aumentos : {},
     daEspecie ? (subraca?.aumentos ?? {}) : {},
-    daEspecie ? Object.fromEntries(escolhidos.map((a) => [a, 1])) : {},
+    // Só vale o que a espécie realmente oferece à escolha: sobra de uma espécie anterior não soma.
+    daEspecie ? aumentosLivres([raca, ...(subraca ? [subraca] : [])], r.escolhasRaciais) : {},
     raca.talento ? aumentosDoTalento(r.escolhasRaciais.talento) : {},
     edicaoDaFicha(r) === '2024' ? aumentosValidosDoAntecedente(obterAntecedente(r.antecedenteId), r.aumentosDoAntecedente) : {},
   )

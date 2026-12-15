@@ -11,7 +11,7 @@ export const misturaEdicoes = (ativos: LivroId[]): boolean => {
 }
 
 /** Livros que acrescentam ao Livro do Jogador (complementos): o selo mostra a sigla deles, não o ano. */
-const COMPLEMENTOS: LivroId[] = ['xge', 'tce']
+const COMPLEMENTOS: LivroId[] = ['xge', 'tce', 'vgm']
 
 /**
  * Selo discreto ao lado do nome. Itens do Livro do Jogador levam a edição ("E5" ou "E5.5"), só quando livros
