@@ -465,6 +465,8 @@ export interface ItemInventario {
   /** Peso unitário em kg. */
   peso: number
   equipado: boolean
+  /** Arma na mochila: não aparece nos ataques. Ausente = em uso (fichas antigas). */
+  guardado?: boolean
   notas: string
 }
 

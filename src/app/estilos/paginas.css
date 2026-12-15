@@ -1520,6 +1520,47 @@ html.com-trilhas .pagina {
   min-width: 0;
   flex: 1 1 160px;
 }
+.item__notas {
+  flex: 1 1 100%;
+  font-size: var(--t-14);
+}
+.item__notas summary {
+  cursor: pointer;
+  color: var(--suave);
+}
+.item__notas textarea {
+  inline-size: 100%;
+  margin-block-start: var(--e-8);
+}
+.busca-item__abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8);
+}
+.busca-item__abas [aria-pressed='true'],
+.busca-item__lista [aria-pressed='true'] {
+  background: var(--acento);
+  color: var(--sobre-acento, #fff);
+}
+.busca-item__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-block-size: 40vh;
+  overflow-y: auto;
+}
+.busca-item__lista button {
+  inline-size: 100%;
+  min-height: var(--toque);
+  padding: 0 var(--e-8);
+  text-align: start;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--linha);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
 .item__nome {
   font-weight: 700;
 }
