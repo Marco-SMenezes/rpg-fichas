@@ -143,6 +143,7 @@ test('NPC tem raça e classe em listas prontas; inimigo tem subtipo e não tem c
 
   await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue('Mago')
   await page.getByRole('combobox', { name: 'Raça', exact: true }).selectOption('tiefling')
+  await expect(page.getByRole('combobox', { name: 'Raça', exact: true }).locator('option', { hasText: 'anão (anão da colina)' })).toHaveCount(1)
   await page.getByRole('combobox', { name: 'Tendência', exact: true }).selectOption('caótico e bom')
   await page.getByRole('combobox', { name: 'Classe', exact: true }).selectOption('Bruxo')
   await expect(page.locator('.editor-monstro__previa')).toHaveCount(0)
