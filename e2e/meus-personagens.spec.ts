@@ -143,7 +143,12 @@ test('NPC tem raça e classe em listas prontas; inimigo tem subtipo e não tem c
 
   await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue('Mago')
   await page.getByRole('combobox', { name: 'Raça', exact: true }).selectOption('tiefling')
-  await expect(page.getByRole('combobox', { name: 'Raça', exact: true }).locator('option', { hasText: 'anão (anão da colina)' })).toHaveCount(1)
+  await expect(page.getByRole('combobox', { name: 'Raça', exact: true }).locator('option', { hasText: 'anão da colina' })).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Raça', exact: true }).selectOption('anão')
+  await page.getByRole('combobox', { name: 'Sub-raça', exact: true }).selectOption('anão da colina')
+  await expect(page.getByText('Ocupa 1,5 m de lado (1 quadrado)').first()).toBeVisible()
+  await page.getByRole('combobox', { name: 'Raça', exact: true }).selectOption('tiefling')
+  await expect(page.getByRole('combobox', { name: 'Sub-raça', exact: true })).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Tendência', exact: true }).selectOption('caótico e bom')
   await page.getByRole('combobox', { name: 'Classe', exact: true }).selectOption('Bruxo')
   for (const c of ['tamanho', 'tipo', 'raça', 'classe', 'tendência']) await page.getByRole('button', { name: `Sortear ${c}`, exact: true }).click()

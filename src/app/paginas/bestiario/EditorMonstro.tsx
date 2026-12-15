@@ -60,13 +60,31 @@ function semRepetir(nomes: string[]): string[] {
   })
 }
 
-/** Raças da lista fixa mais todas as espécies e sub-raças carregadas no site (2014 e 2024). */
+/** Raças da lista fixa mais todas as espécies carregadas no site (2014 e 2024), sem as sub-raças. */
 function racasDoSite(): string[] {
-  const doMotor = RACAS_DO_SITE.flatMap((r) => [
-    r.nome.toLowerCase(),
-    ...r.subracas.map((s) => `${r.nome.toLowerCase()} (${s.nome.toLowerCase()})`),
-  ])
-  return semRepetir([...RACAS, ...doMotor])
+  return semRepetir([...RACAS, ...RACAS_DO_SITE.map((r) => r.nome.toLowerCase())])
+}
+
+/** Separa "elfo (alto elfo)" em raça e sub-raça. */
+function dividirSubtipo(v: string): { raca: string; sub: string } {
+  if (racasDoSite().includes(v)) return { raca: v, sub: '' }
+  const m = v.match(/^(.*?)\s*\((.+)\)$/)
+  return m ? { raca: m[1]!, sub: m[2]! } : { raca: v, sub: '' }
+}
+
+/** Sub-raças que o site conhece para a raça escolhida. */
+function subracasDe(raca: string): string[] {
+  const r = RACAS_DO_SITE.filter((x) => x.nome.toLowerCase() === raca.toLowerCase())
+  return semRepetir(r.flatMap((x) => x.subracas.map((s) => s.nome.toLowerCase())))
+}
+
+const ESPACO_DO_TAMANHO: Record<string, string> = {
+  Miúdo: 'Ocupa até 75 cm de lado (menor que um quadrado)',
+  Pequeno: 'Ocupa 1,5 m de lado (1 quadrado)',
+  Médio: 'Ocupa 1,5 m de lado (1 quadrado)',
+  Grande: 'Ocupa 3 m de lado (2 × 2 quadrados)',
+  Enorme: 'Ocupa 4,5 m de lado (3 × 3 quadrados)',
+  Imenso: 'Ocupa 6 m de lado ou mais (4 × 4 quadrados ou mais)',
 }
 
 /** Classes da lista fixa mais todas as carregadas no site. */
@@ -186,15 +204,28 @@ function Editor({ m }: { m: Monstro }) {
                 </div>
               )}
               <div className="editor-monstro__grade">
-                <Lista rotulo="Tamanho" valor={m.tamanho} opcoes={TAMANHOS} semVazio sortear aoMudar={(v) => mudar({ tamanho: v })} />
+                <Lista rotulo="Tamanho" valor={m.tamanho} opcoes={TAMANHOS} ajuda={ESPACO_DO_TAMANHO[m.tamanho]} semVazio sortear aoMudar={(v) => mudar({ tamanho: v })} />
                 <Lista rotulo="Tipo" valor={m.tipo} opcoes={TIPOS_DE_MONSTRO} semVazio sortear aoMudar={(v) => mudar({ tipo: v })} />
                 <Lista
                   rotulo="Raça"
-                  valor={m.subtipo}
+                  valor={dividirSubtipo(m.subtipo).raca}
                   opcoes={papelDe(m) === 'inimigo' ? [...racasDoSite(), ...OUTROS_SUBTIPOS] : racasDoSite()}
                   sortear
                   aoMudar={(v) => mudar({ subtipo: v })}
                 />
+                {subracasDe(dividirSubtipo(m.subtipo).raca).length > 0 && (
+                  <Lista
+                    rotulo="Sub-raça"
+                    valor={dividirSubtipo(m.subtipo).sub}
+                    opcoes={subracasDe(dividirSubtipo(m.subtipo).raca)}
+                    vazio="Nenhuma"
+                    sortear
+                    aoMudar={(v) => {
+                      const { raca } = dividirSubtipo(m.subtipo)
+                      mudar({ subtipo: v ? `${raca} (${v})` : raca })
+                    }}
+                  />
+                )}
                 {m.origem === 'meu' && (
                   <Lista
                     rotulo="Classe"
@@ -498,6 +529,7 @@ function Lista({
   vazio = '—',
   semVazio = false,
   sortear = false,
+  ajuda,
 }: {
   rotulo: string
   valor: string
@@ -506,6 +538,7 @@ function Lista({
   vazio?: string
   semVazio?: boolean
   sortear?: boolean
+  ajuda?: string
 }) {
   return (
     <div className="campo">
@@ -532,6 +565,7 @@ function Lista({
           </option>
         ))}
       </select>
+      {ajuda && <span className="campo__ajuda">{ajuda}</span>}
     </div>
   )
 }
