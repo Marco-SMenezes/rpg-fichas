@@ -5,18 +5,6 @@
   margin: 0 auto;
   padding: var(--e-16) var(--margem) calc(var(--barra-inferior) + var(--e-48) + env(safe-area-inset-bottom));
 }
-/* Troca de seção: o conteúdo novo entra com esmaecer e um deslize curto; o topo fica parado. */
-@media (prefers-reduced-motion: no-preference) {
-  main.pagina {
-    animation: entrar-pagina var(--mov-pagina) var(--mov-curva);
-  }
-}
-@keyframes entrar-pagina {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
 @media (min-width: 900px) {
   :root {
     --margem: var(--e-32);
@@ -610,6 +598,27 @@
 .abas__aba[aria-current='page'] {
   color: var(--acento-forte);
   border-bottom-color: var(--acento);
+}
+/* Troca de seção: na aba que acabou de ficar ativa, o ícone cresce e o nome desliza para o lugar. */
+@media (prefers-reduced-motion: no-preference) {
+  .abas__aba[aria-current='page'] svg {
+    animation: aba-icone var(--mov-aba) cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .abas__aba[aria-current='page'] .abas__nome {
+    animation: aba-nome var(--mov-aba) var(--mov-curva);
+  }
+}
+@keyframes aba-icone {
+  from {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+}
+@keyframes aba-nome {
+  from {
+    transform: translateX(-6px);
+    opacity: 0;
+  }
 }
 /* Nome curto da aba (Meus personagens vira NPCs) quando falta espaço. */
 .abas__curto {
