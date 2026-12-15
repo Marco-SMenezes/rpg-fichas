@@ -9,7 +9,7 @@ const TELAS = [
   { rota: '#/guia', titulo: /Guia/ },
   { rota: '#/compendio', titulo: /Guia/ },
   { rota: '#/bestiario', titulo: /Bestiário/ },
-  { rota: '#/meus-personagens', titulo: /Meus personagens/ },
+  { rota: '#/meus-personagens', titulo: /Elenco/ },
   { rota: '#/modelos', titulo: /Construtor de fichas/ },
 ]
 

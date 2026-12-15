@@ -257,7 +257,7 @@ export function MeusPersonagens() {
       <main id="conteudo" tabIndex={-1} className="pagina lista">
         <div className="lista__cabeca">
           <div>
-            <h1>Meus personagens</h1>
+            <h1>Elenco</h1>
             <p className="suave">NPCs, inimigos e aliados para a campanha. Ficam na sua conta e só você vê.</p>
           </div>
           <div className="acoes">

@@ -75,7 +75,7 @@ export function fichaParaBloco(p: Personagem, { papel, tendencia = '' }: OpcoesD
     nomeOriginal: '',
     tamanho: raca.tamanho,
     tipo: 'Humanoide',
-    subtipo: (subraca?.nome ?? raca.nome).toLowerCase(),
+    subtipo: (subraca ? `${raca.nome} (${subraca.nome})` : raca.nome).toLowerCase(),
     tendencia,
     classe: `${classe.nome} ${p.nivel}${subclasse ? ` (${subclasse.nome})` : ''}`,
     ca: ficha.ca.valor,

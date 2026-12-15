@@ -59,7 +59,7 @@ export function SeletorDeMonstro({
       {!soMeus && !soSrd && (
         <div className="segmentos segmentos--cheio" role="group" aria-label="Origem">
           <button type="button" aria-pressed={origem === 'meus'} onClick={() => setOrigem('meus')}>
-            Meus personagens ({meus.length})
+            Elenco ({meus.length})
           </button>
           <button type="button" aria-pressed={origem === 'srd'} onClick={() => setOrigem('srd')}>
             SRD ({srd?.length ?? '…'})
@@ -155,10 +155,10 @@ export function SeletorDeMonstro({
                       type="button"
                       className="botao"
                       onClick={() => irPara(caminho.monstro(meusMonstros.copiar(m).id))}
-                      aria-label={`Copiar ${m.nome} para meus personagens`}
+                      aria-label={`Copiar ${m.nome} para o elenco`}
                     >
                       <Icone nome="copiar" />
-                      <span className="so-largo">Copiar para meus personagens</span>
+                      <span className="so-largo">Copiar para o elenco</span>
                       <span className="so-estreito" aria-hidden="true">
                         Copiar
                       </span>
@@ -207,7 +207,7 @@ export function Bestiario() {
           <div className="acoes">
             <a className="botao" href={caminho.meusPersonagens()}>
               <Icone nome="grade" />
-              Meus personagens
+              Elenco
             </a>
           </div>
         </div>

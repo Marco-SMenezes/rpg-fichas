@@ -905,7 +905,7 @@ function Monstros({
         <Contagem n={n} total={lista.length} nome="monstros" />
         <a className="botao" href={caminho.meusPersonagens()}>
           <Icone nome="grupo" />
-          Meus personagens{meus.length ? ` (${meus.length})` : ''}
+          Elenco{meus.length ? ` (${meus.length})` : ''}
         </a>
       </div>
       <div className="compendio__lista">

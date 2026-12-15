@@ -224,6 +224,6 @@ test('o fluxo antigo de fichas completas saiu: a barra do mestre não tem mais "
   await page.goto('#/c/c1/combate')
   await expect(page.getByRole('button', { name: 'Jogadores da mesa' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Monstro', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Meus personagens' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Elenco' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /como aliado|escondido/i })).toHaveCount(0)
 })
