@@ -60,7 +60,7 @@ import { SeletorDeMonstro } from '../bestiario/Bestiario'
 import { DialogoAtaque, type Alvo } from './Ataque'
 import { DialogoDoAtaque } from './DanoDoAtaque'
 import { papelDe } from '../../../bestiario/papeis'
-import { monstroMorto, mortoNaLinha } from '../../../combate/morte'
+import { marcarNaLinha, monstroMorto, mortoNaLinha, testeNaLinha, type ResultadoDoTeste } from '../../../combate/morte'
 import { xpDosDerrotados } from '../../../combate/xpDoCombate'
 import { EncerrarComXp } from './EncerrarComXp'
 import { fichaOuNulo } from '../../util'
@@ -838,7 +838,11 @@ function Linha({
       mexerRemoto(delta, (alvo) => alterarSegredo(p.id, { pv: alvo.pv, pv_temp: alvo.pv_temp }))
     } else if (c.souMestre && aliado && vida) {
       // Aliado criado por mim: sem ficha, a vida é a da linha. Direto, sem o canal de ajustes (nenhum aparelho de jogador o aplicaria).
-      mexerRemoto(delta, (alvo) => alterarVidaDoJogador(p.id, { pv: alvo.pv, pv_temp: alvo.pv_temp }))
+      mexerRemoto(delta, async (alvo) => {
+        await alterarVidaDoJogador(p.id, { pv: alvo.pv, pv_temp: alvo.pv_temp })
+        // Sair de 0 PV zera os testes contra a morte, como na ficha.
+        if (alvo.pv > 0 && ((p.morte_sucessos ?? 0) > 0 || (p.morte_falhas ?? 0) > 0)) await alterarParticipante(p.id, { morte_sucessos: 0, morte_falhas: 0 })
+      })
     } else if (c.souMestre && p.tipo === 'jogador' && vida) {
       // A linha muda na hora para todos; o aparelho do jogador aplica a soma dos ajustes na ficha e confirma.
       mexerRemoto(delta, async (alvo, somado) => {
@@ -885,6 +889,10 @@ function Linha({
   const podeTrazer = morto && (p.tipo === 'jogador' || podeMexer)
   const trazer = () => {
     if (p.tipo === 'monstro') mexer(1)
+    else if (aliado) acao(async () => {
+      await alterarVidaDoJogador(p.id, { pv: 1, pv_temp: 0 })
+      await alterarParticipante(p.id, { morte_sucessos: 0, morte_falhas: 0 })
+    })
     else if (fichaMinha) personagens.salvar(trazerDeVolta(fichaMinha))
     else acao(() => trazerDeVoltaNaMesa(p.id))
   }
@@ -897,6 +905,12 @@ function Linha({
   const caido = vida ? vida.pv === 0 : false
   const inimigo = ehInimigo(p)
   const aliado = ehAliadoCriatura(p)
+  // Aliado sem ficha: o mestre cuida dos testes contra a morte direto na linha. Três sucessos (ou um 20) devolvem 1 PV.
+  const aplicarNoAliado = (r: ResultadoDoTeste) =>
+    acao(async () => {
+      if (r.pv) await alterarVidaDoJogador(p.id, { pv: r.pv, pv_temp: 0 })
+      await alterarParticipante(p.id, { morte_sucessos: r.marcas.sucessos, morte_falhas: r.marcas.falhas })
+    })
   return (
     <li
       className={`combate__linha${naVez ? ' combate__linha--vez' : ''}${caido ? ' combate__linha--caido' : ''}${morto ? ' combate__linha--morto' : ''}${inimigo ? ' combate__linha--inimigo' : ''}`}
@@ -978,7 +992,9 @@ function Linha({
             </span>
           )
         ) : null}
-        {p.tipo === 'jogador' && !aliado && vida && vida.pv === 0 && vida.pv_temp === 0 && <TestesDeMorte p={p} ficha={fichaMinha} rolar={rolar} />}
+        {p.tipo === 'jogador' && vida && vida.pv === 0 && vida.pv_temp === 0 && (
+          <TestesDeMorte p={p} ficha={fichaMinha} rolar={rolar} aoMestrar={c.souMestre && aliado ? aplicarNoAliado : undefined} />
+        )}
         {(c.souMestre || podeCondicao || podeAtacar || podeTrazer) && (
           <span className="combate__acoes">
             {podeTrazer && (
@@ -1220,14 +1236,34 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * Testes contra a morte de quem caiu a 0 PV. O dono da ficha (jogador, ou o mestre nas fichas dele)
  * rola e marca com as regras da ficha; a mesa vê as marcas que a ficha manda para a linha.
  */
-function TestesDeMorte({ p, ficha, rolar }: { p: Participante; ficha: Personagem | undefined; rolar: ReturnType<typeof useRolador>['rolar'] }) {
+function TestesDeMorte({
+  p,
+  ficha,
+  rolar,
+  aoMestrar,
+}: {
+  p: Participante
+  ficha: Personagem | undefined
+  rolar: ReturnType<typeof useRolador>['rolar']
+  /** Só o mestre, num aliado sem ficha: grava as marcas na linha. */
+  aoMestrar?: (r: ResultadoDoTeste) => void
+}) {
   const sucessos = ficha ? ficha.estado.morte.sucessos : (p.morte_sucessos ?? 0)
   const falhas = ficha ? ficha.estado.morte.falhas : (p.morte_falhas ?? 0)
   const situacao = ficha ? situacaoDaMorte(ficha) : falhas >= 3 ? 'morto' : sucessos >= 3 ? 'estavel' : 'morrendo'
   const marcas = (tipo: 'sucessos' | 'falhas', atual: number) => (
-    <span className={`morte__marcas morte__linha--${tipo}`} aria-hidden={!ficha}>
+    <span className={`morte__marcas morte__linha--${tipo}`} aria-hidden={!ficha && !aoMestrar}>
       {[1, 2, 3].map((i) =>
-        ficha ? (
+        aoMestrar ? (
+          <button
+            key={i}
+            type="button"
+            className="morte__marca"
+            aria-pressed={atual >= i}
+            aria-label={`${tipo === 'sucessos' ? 'Sucessos' : 'Falhas'} de ${p.nome}: ${i}`}
+            onClick={() => aoMestrar(marcarNaLinha({ sucessos, falhas }, tipo, atual >= i ? i - 1 : i))}
+          />
+        ) : ficha ? (
           <button
             key={i}
             type="button"
@@ -1263,13 +1299,15 @@ function TestesDeMorte({ p, ficha, rolar }: { p: Participante; ficha: Personagem
         </span>
         {marcas('falhas', falhas)}
       </span>
-      {ficha && situacao === 'morrendo' && (
+      {(ficha || aoMestrar) && situacao === 'morrendo' && (
         <button
           type="button"
           className="botao"
           onClick={() => {
             const r = rolar('1d20', { rotulo: `Teste contra a morte · ${p.nome}`, modo: 'normal' })
-            if (r?.d20) personagens.salvar(salvamentoContraMorte(ficha, r.d20))
+            if (!r?.d20) return
+            if (ficha) personagens.salvar(salvamentoContraMorte(ficha, r.d20))
+            else aoMestrar?.(testeNaLinha({ sucessos, falhas }, r.d20))
           }}
         >
           <Icone nome="d20" />

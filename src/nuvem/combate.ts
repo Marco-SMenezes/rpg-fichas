@@ -265,7 +265,7 @@ export async function adicionarAliados(combateId: string, m: Monstro, quantidade
   await chamar((c) => c.rpc('adicionar_aliados', { c: combateId, aliados }))
 }
 
-export async function alterarParticipante(id: string, campos: Partial<Pick<Participante, 'iniciativa' | 'nome' | 'condicoes'>>) {
+export async function alterarParticipante(id: string, campos: Partial<Pick<Participante, 'iniciativa' | 'nome' | 'condicoes' | 'morte_sucessos' | 'morte_falhas'>>) {
   await chamar((c) => c.from('participantes').update(campos).eq('id', id))
 }
 

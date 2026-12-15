@@ -100,13 +100,40 @@ test.describe('Meus personagens no combate', () => {
     expect(nuvem.tabela('ajustes_de_vida')).toHaveLength(0)
   })
 
-  test('aliado a 0 PV: sem testes contra a morte nem Trazer de volta, e dá para tirar do combate', async ({ page }) => {
+  test('aliado a 0 PV: o mestre marca os testes contra a morte na linha, e três falhas deixam trazer de volta', async ({ page }) => {
     const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}], participantes: [aliadoPronto({ pv: 0 })] })
     await page.goto('#/c/c1/combate')
     const linha = page.locator('li.combate__linha', { hasText: 'Capitã Lia' })
     await expect(linha).toHaveClass(/combate__linha--caido/)
-    await expect(linha.locator('.combate__morte')).toHaveCount(0)
+    await expect(linha.locator('.combate__morte')).toContainText('Morrendo')
+    await expect(linha.getByRole('button', { name: 'Teste contra a morte' })).toBeVisible()
+    await linha.getByRole('button', { name: 'Falhas de Capitã Lia: 2' }).click()
+    await expect.poll(() => nuvem.tabela('participantes')[0]!.morte_falhas).toBe(2)
     await expect(page.getByRole('button', { name: 'Trazer de volta' })).toHaveCount(0)
+    await linha.getByRole('button', { name: 'Falhas de Capitã Lia: 3' }).click()
+    await expect(linha).toHaveClass(/combate__linha--morto/)
+    await page.getByRole('button', { name: 'Trazer de volta' }).click()
+    await expect.poll(() => nuvem.tabela('participantes')[0]).toMatchObject({ pv: 1, morte_falhas: 0, morte_sucessos: 0 })
+    expect(nuvem.tabela('ajustes_de_vida')).toHaveLength(0)
+  })
+
+  test('aliado a 0 PV: três sucessos o levantam com 1 PV; curar zera as marcas', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, {
+      campanhas: [{ id: 'c1', mestre: EU }],
+      combates: [{}],
+      participantes: [aliadoPronto({ pv: 0, morte_sucessos: 2, morte_falhas: 1 })],
+    })
+    await page.goto('#/c/c1/combate')
+    const linha = page.locator('li.combate__linha', { hasText: 'Capitã Lia' })
+    await linha.getByRole('button', { name: 'Sucessos de Capitã Lia: 3' }).click()
+    await expect.poll(() => nuvem.tabela('participantes')[0]).toMatchObject({ pv: 1, morte_sucessos: 0, morte_falhas: 0 })
+    await expect(linha.locator('.combate__morte')).toHaveCount(0)
+  })
+
+  test('aliado a 0 PV: dá para tirar do combate', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}], participantes: [aliadoPronto({ pv: 0 })] })
+    await page.goto('#/c/c1/combate')
+    const linha = page.locator('li.combate__linha', { hasText: 'Capitã Lia' })
     await linha.getByRole('button', { name: 'Tirar Capitã Lia do combate' }).click()
     await janela(page).getByRole('button', { name: 'Tirar', exact: true }).click()
     await expect(page.locator('li.combate__linha')).toHaveCount(0)
