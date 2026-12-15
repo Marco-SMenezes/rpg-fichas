@@ -1,6 +1,7 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ANTECEDENTES, CLASSES, RACAS } from '../../regras/dnd5e/dados'
 import { LIVROS, filtrarPorLivros, siglaDaPagina, type LivroId } from '../../regras/dnd5e/livros'
+import { gruposDeEscolhas } from '../../guia/escolhasDeClasse'
 import { mecanicasDeClasse } from '../../guia/mecanicasDeClasse'
 import { mecanicasDeRaca } from '../../guia/mecanicasDeRaca'
 import { filtrarPorLivroEscolhido, NOMES_DA_ORDEM, ordenarGuia, type OrdemDoGuia } from '../../guia/ordem'
@@ -18,7 +19,7 @@ import { comFoto, useFotosDeMonstros } from '../../bestiario/fotos'
 import { Icone, type NomeIcone } from '../componentes/Icone'
 import { caminho } from '../rotas'
 import { useMeusMonstros } from '../../bestiario/meus'
-import type { Antecedente, Habilidade, Magia } from '../../regras/dnd5e/tipos'
+import type { Antecedente, EscolhaDeClasse, Habilidade, Magia } from '../../regras/dnd5e/tipos'
 import { buscarItem } from '../../regras/dnd5e/dados/equipamento'
 import { Topo } from '../componentes/Topo'
 import { ConteudoDoCartao } from '../componentes/ConteudoDoCartao'
@@ -492,6 +493,16 @@ function Magias({ termo, soFav, limite, aoVerTodas, lista, nivel }: PropsDeLista
   )
 }
 
+function EscolhasDaClasse({ escolhas }: { escolhas?: EscolhaDeClasse[] }) {
+  const ativos = useLivrosAtivos()
+  const { livros } = useContext(RecorteDoGuia)
+  return gruposDeEscolhas(escolhas, ativos, livros).map((g) => (
+    <Item key={g.rotulo} titulo={g.rotulo} detalhe={`${g.opcoes.length} opções`}>
+      <ListaHabilidades itens={g.opcoes} />
+    </Item>
+  ))
+}
+
 function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
   const ativos = useLivrosAtivos()
   const { livros, ordem } = useContext(RecorteDoGuia)
@@ -506,6 +517,7 @@ function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
         termo,
         c.nome,
         ...c.habilidades.flatMap((h) => [h.nome, h.resumo]),
+        ...gruposDeEscolhas(c.escolhas, ativos, livros).flatMap((g) => g.opcoes.map((o) => o.nome)),
         ...subclassesDe(c).flatMap((s) => [s.nome, s.resumo, ...s.habilidades.map((h) => h.nome)]),
       ),
     ),
@@ -537,6 +549,7 @@ function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
             ))}
           </dl>
           <ListaHabilidades itens={filtrarPorLivros(c.habilidades, ativos)} nivel />
+          <EscolhasDaClasse escolhas={c.escolhas} />
           <h3>{c.nomeSubclasse}</h3>
           {subclassesDe(c).map((s) => (
             <Item
@@ -550,6 +563,7 @@ function Classes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
               detalhe={`${s.resumo} (${siglaDaPagina(s)})`}
             >
               <ListaHabilidades itens={s.habilidades} nivel />
+              <EscolhasDaClasse escolhas={s.escolhas} />
             </Item>
           ))}
         </Item>

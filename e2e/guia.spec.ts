@@ -70,6 +70,12 @@ test.describe('guia', () => {
     await expect(page.getByRole('term').filter({ hasText: 'Conjuração' }).first()).toBeVisible()
   })
 
+  test('classes mostram as listas de escolha, como as invocações do Bruxo', async ({ page }) => {
+    await page.getByRole('button', { name: 'Classes', exact: true }).click()
+    await page.locator('summary', { hasText: 'Bruxo' }).first().click()
+    await expect(page.locator('summary', { hasText: 'Invocação Mística' })).toHaveCount(1)
+  })
+
   test('as magias dizem "Concentração" por extenso', async ({ page }) => {
     await page.getByRole('searchbox', { name: 'Buscar' }).fill('bênção')
     await expect(page.getByText('Concentração', { exact: true }).first()).toBeVisible()
