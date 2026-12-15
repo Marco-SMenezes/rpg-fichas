@@ -3500,6 +3500,7 @@ html.na-aba-dados .resultado {
 }
 .editor-monstro__grade {
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: var(--e-12);
 }
