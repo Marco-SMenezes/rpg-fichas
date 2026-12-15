@@ -186,27 +186,13 @@ function Editor({ m }: { m: Monstro }) {
                 </div>
               )}
               <div className="editor-monstro__grade">
-                <label className="campo">
-                  <span className="rotulo">Tamanho</span>
-                  <select value={m.tamanho} onChange={(e) => mudar({ tamanho: e.target.value })}>
-                    {TAMANHOS.map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="campo">
-                  <span className="rotulo">Tipo</span>
-                  <select value={m.tipo} onChange={(e) => mudar({ tipo: e.target.value })}>
-                    {!TIPOS_DE_MONSTRO.includes(m.tipo) && <option value={m.tipo}>{m.tipo || '—'}</option>}
-                    {TIPOS_DE_MONSTRO.map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                </label>
+                <Lista rotulo="Tamanho" valor={m.tamanho} opcoes={TAMANHOS} semVazio sortear aoMudar={(v) => mudar({ tamanho: v })} />
+                <Lista rotulo="Tipo" valor={m.tipo} opcoes={TIPOS_DE_MONSTRO} semVazio sortear aoMudar={(v) => mudar({ tipo: v })} />
                 <Lista
                   rotulo="Raça"
                   valor={m.subtipo}
                   opcoes={papelDe(m) === 'inimigo' ? [...racasDoSite(), ...OUTROS_SUBTIPOS] : racasDoSite()}
+                  sortear
                   aoMudar={(v) => mudar({ subtipo: v })}
                 />
                 {m.origem === 'meu' && (
@@ -214,11 +200,12 @@ function Editor({ m }: { m: Monstro }) {
                     rotulo="Classe"
                     valor={m.classe ?? ''}
                     opcoes={classesDoSite()}
+                    sortear
                     vazio="Sem classe"
                     aoMudar={(v) => mudar({ classe: v || undefined })}
                   />
                 )}
-                <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} aoMudar={(v) => mudar({ tendencia: v })} />
+                <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} sortear aoMudar={(v) => mudar({ tendencia: v })} />
               </div>
             </section>
             {m.origem === 'meu' && (
@@ -230,16 +217,16 @@ function Editor({ m }: { m: Monstro }) {
                       {t}
                       <button
                         type="button"
-                        className="botao botao--fantasma botao--icone botao--grande"
+                        className="botao botao--fantasma botao--icone"
                         aria-label={`Sortear ${t.toLowerCase()}`}
                         title={`Sortear ${t.toLowerCase()}`}
                         onClick={() => mudar({ tracos: comTracoSorteado(m.tracos, t, Math.random) })}
                       >
-                        <Icone nome="d20" tamanho={26} />
+                        <Icone nome="d20" tamanho={16} />
                       </button>
                     </span>
                     <textarea
-                      className="editor-monstro__area editor-monstro__area--curta"
+                      className="editor-monstro__area editor-monstro__area--curta editor-monstro__area--historia"
                       rows={3}
                       aria-label={t}
                       value={m.tracos.find((x) => x.nome === t)?.texto ?? ''}
@@ -509,26 +496,43 @@ function Lista({
   opcoes,
   aoMudar,
   vazio = '—',
+  semVazio = false,
+  sortear = false,
 }: {
   rotulo: string
   valor: string
   opcoes: readonly string[]
   aoMudar: (v: string) => void
   vazio?: string
+  semVazio?: boolean
+  sortear?: boolean
 }) {
   return (
-    <label className="campo">
-      <span className="rotulo">{rotulo}</span>
-      <select value={valor} onChange={(e) => aoMudar(e.target.value)}>
-        <option value="">{vazio}</option>
-        {valor && !opcoes.includes(valor) && <option value={valor}>{valor}</option>}
+    <div className="campo">
+      <span className="rotulo editor-monstro__rotulo-atributo">
+        {rotulo}
+        {sortear && (
+          <button
+            type="button"
+            className="botao botao--fantasma botao--icone"
+            aria-label={`Sortear ${rotulo.toLowerCase()}`}
+            title={`Sortear ${rotulo.toLowerCase()}`}
+            onClick={() => opcoes.length && aoMudar(opcoes[Math.floor(Math.random() * opcoes.length)]!)}
+          >
+            <Icone nome="d20" tamanho={16} />
+          </button>
+        )}
+      </span>
+      <select aria-label={rotulo} value={valor} onChange={(e) => aoMudar(e.target.value)}>
+        {!semVazio && <option value="">{vazio}</option>}
+        {valor && !opcoes.includes(valor) && <option value={valor}>{valor || '—'}</option>}
         {opcoes.map((o) => (
           <option key={o} value={o}>
             {o}
           </option>
         ))}
       </select>
-    </label>
+    </div>
   )
 }
 
