@@ -13,6 +13,7 @@ import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { CLASSES, OUTROS_SUBTIPOS, RACAS, TENDENCIAS } from '../../../bestiario/opcoes'
+import { RACAS as RACAS_DO_SITE } from '../../../regras/dnd5e/dados'
 import {
   comTextoDoTraco,
   comTracoSorteado,
@@ -45,6 +46,19 @@ const LISTAS: [keyof Pick<Monstro, 'tracos' | 'acoes' | 'acoesBonus' | 'reacoes'
   ['reacoes', 'Reações'],
   ['lendarias', 'Ações lendárias'],
 ]
+
+/** Raças da lista fixa mais todas as espécies carregadas no site (2014 e 2024). */
+function racasDoSite(): string[] {
+  const vistos = new Set<string>()
+  const nomes: string[] = []
+  for (const n of [...RACAS, ...RACAS_DO_SITE.map((r) => r.nome.toLowerCase())]) {
+    if (!vistos.has(n)) {
+      vistos.add(n)
+      nomes.push(n)
+    }
+  }
+  return nomes
+}
 
 export function EditorMonstro({ id }: { id: string }) {
   const meus = useMeusMonstros()
@@ -180,7 +194,7 @@ function Editor({ m }: { m: Monstro }) {
                 <Lista
                   rotulo={papelDe(m) === 'inimigo' ? 'Subtipo' : 'Raça'}
                   valor={m.subtipo}
-                  opcoes={papelDe(m) === 'inimigo' ? [...RACAS, ...OUTROS_SUBTIPOS] : RACAS}
+                  opcoes={papelDe(m) === 'inimigo' ? [...racasDoSite(), ...OUTROS_SUBTIPOS] : racasDoSite()}
                   aoMudar={(v) => mudar({ subtipo: v })}
                 />
                 {m.origem === 'meu' && papelDe(m) !== 'inimigo' && (
