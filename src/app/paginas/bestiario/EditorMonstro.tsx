@@ -204,7 +204,6 @@ function Editor({ m }: { m: Monstro }) {
                 </div>
               )}
               <div className="editor-monstro__grade">
-                <Lista rotulo="Tamanho" valor={m.tamanho} opcoes={TAMANHOS} ajuda={ESPACO_DO_TAMANHO[m.tamanho]} semVazio sortear aoMudar={(v) => mudar({ tamanho: v })} />
                 <Lista rotulo="Tipo" valor={m.tipo} opcoes={TIPOS_DE_MONSTRO} semVazio sortear aoMudar={(v) => mudar({ tipo: v })} />
                 <Lista
                   rotulo="Raça"
@@ -237,6 +236,7 @@ function Editor({ m }: { m: Monstro }) {
                   />
                 )}
                 <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} sortear aoMudar={(v) => mudar({ tendencia: v })} />
+                <Lista rotulo="Tamanho" valor={m.tamanho} opcoes={TAMANHOS} ajuda={ESPACO_DO_TAMANHO[m.tamanho]} semVazio sortear aoMudar={(v) => mudar({ tamanho: v })} />
               </div>
             </section>
             {m.origem === 'meu' && (
