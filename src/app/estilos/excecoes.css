@@ -314,13 +314,6 @@
   width: auto;
 }
 
-/* Atalho da anotação de campanha de volta para todas as anotações. */
-.anotacoes__minhas {
-  justify-self: start;
-  margin-bottom: var(--e-8);
-}
-
-/* Subir e descer a anotação na lista. */
 /* Grupos de campanha na lista da página principal de anotações. */
 .anotacoes__campanha {
   display: grid;
