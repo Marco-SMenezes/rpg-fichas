@@ -130,6 +130,26 @@ test.describe('Meus personagens no combate', () => {
     await expect(linha.locator('.combate__morte')).toHaveCount(0)
   })
 
+  test('outra pessoa da mesa (não o mestre) marca os testes do aliado e da ficha de outra jogadora', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, {
+      campanhas: [{ id: 'c1', mestre: OUTRO }],
+      combates: [{}],
+      participantes: [
+        aliadoPronto({ pv: 0 }),
+        participante({ id: 'bruna', nome: 'Bruna', personagem_id: 'pj-bruna', usuario: OUTRO, pv: 0, pv_max: 12, morte_sucessos: 0, morte_falhas: 0 }),
+      ],
+    })
+    await page.goto('#/c/c1/combate')
+    const lia = page.locator('li.combate__linha', { hasText: 'Capitã Lia' })
+    await lia.getByRole('button', { name: 'Falhas de Capitã Lia: 2' }).click()
+    await expect.poll(() => nuvem.tabela('participantes').find((x) => x.id === 'lia')!.morte_falhas).toBe(2)
+    expect(nuvem.tabela('ajustes_de_vida')).toHaveLength(0)
+    const bruna = page.locator('li.combate__linha', { hasText: 'Bruna' })
+    await bruna.getByRole('button', { name: 'Sucessos de Bruna: 1' }).click()
+    await expect.poll(() => nuvem.tabela('participantes').find((x) => x.id === 'bruna')!.morte_sucessos).toBe(1)
+    expect(nuvem.tabela('ajustes_de_vida')).toContainEqual(expect.objectContaining({ participante_id: 'bruna', morte_sucessos: 1, morte_falhas: 0 }))
+  })
+
   test('aliado a 0 PV: dá para tirar do combate', async ({ page }) => {
     const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}], participantes: [aliadoPronto({ pv: 0 })] })
     await page.goto('#/c/c1/combate')

@@ -10,6 +10,7 @@ import { confirmarLiberacaoDoMestre, confirmarRecadoDeNivel, meusRecadosDeNivel,
 import { nuvem } from '../nuvem/nuvem'
 import { aplicarRecadoDeNivel } from '../regras/dnd5e/motor/xp'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import { marcarMorte } from '../regras/dnd5e/motor/progressao'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import type { FichaLivre, Modelo } from '../universal/modelo'
 import { ajustarVidaLivre, aplicarDeltas, comCondicao, condicoesDaFicha, vidaDaFichaLivre } from './regras'
@@ -184,6 +185,9 @@ async function ajustes(): Promise<number> {
       if (ajuste.delta !== null) {
         if (p) armazem.salvarPersonagem(aplicarDeltas(p, [ajuste.delta]))
         else if (f && modelo) armazem.salvarFichaLivre(ajustarVidaLivre(modelo, f, ajuste.delta))
+      } else if (p && ajuste.morte_sucessos != null && ajuste.morte_falhas != null) {
+        // A mesa marcou os testes contra a morte desta ficha; a ficha cuida de estabilizar com três sucessos.
+        armazem.salvarPersonagem(marcarMorte(marcarMorte(p, 'falhas', ajuste.morte_falhas), 'sucessos', ajuste.morte_sucessos))
       } else if (p && ajuste.condicao) {
         // Ficha personalizada não tem condições: a marca fica só na linha do combate.
         armazem.salvarPersonagem(comCondicao(p, ajuste.condicao, ajuste.ligar === true))

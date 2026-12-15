@@ -95,6 +95,15 @@ describe('ponte ficha ↔ combate', () => {
     expect(fichas[0]!.estado.condicoes).toEqual(['envenenado'])
   })
 
+  it('testes contra a morte marcados pela mesa vão para a ficha caída', async () => {
+    fichas[0] = { ...fichas[0]!, estado: { ...fichas[0]!.estado, pvAtual: 0, morte: { sucessos: 0, falhas: 0 } } }
+    const marcas = { delta: null, condicao: null, ligar: null, morte_sucessos: 1, morte_falhas: 2 }
+    nuvemCombate.meusAjustesPendentes.mockResolvedValue([{ id: 4, participante_id: 'part-1', ...marcas }])
+    nuvemCombate.pegarAjuste.mockResolvedValueOnce(marcas)
+    expect(await aplicarAjustesPendentes()).toBe(1)
+    expect(fichas[0]!.estado.morte).toEqual({ sucessos: 1, falhas: 2 })
+  })
+
   it('iniciativa rolada na ficha vai para o combate', async () => {
     await aoRolarIniciativa('pj-1', 17)
     expect(nuvemCombate.atualizarMeuParticipante).toHaveBeenCalledWith('part-1', { iniciativa: 17 })

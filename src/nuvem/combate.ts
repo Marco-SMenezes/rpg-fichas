@@ -77,6 +77,8 @@ export interface Ajuste {
   delta: number | null
   condicao: string | null
   ligar: boolean | null
+  morte_sucessos?: number | null
+  morte_falhas?: number | null
 }
 
 export interface NovaLinhaJogador {
@@ -302,6 +304,11 @@ export async function trazerDeVolta(participanteId: string) {
   await chamar((c) => c.rpc('trazer_de_volta', { p: participanteId }))
 }
 
+/** Qualquer pessoa da mesa marca os testes contra a morte de quem está a 0 PV; `volta` (20 natural) levanta com 1 PV. */
+export async function marcarMorteNaMesa(participanteId: string, sucessos: number, falhas: number, volta = false) {
+  await chamar((c) => c.rpc('marcar_morte', { p: participanteId, sucessos, falhas, volta }))
+}
+
 /**
  * Avisa quando chega um ajuste (de vida ou de condição) para uma ficha minha, em qualquer tela do app. Devolve a função
  * que para de ouvir.
@@ -399,6 +406,6 @@ export async function meusAjustesPendentes(): Promise<Ajuste[]> {
 }
 
 /** Marca o ajuste como aplicado e devolve o que fazer; null se outro aparelho já pegou. */
-export async function pegarAjuste(id: number): Promise<Pick<Ajuste, 'delta' | 'condicao' | 'ligar'> | null> {
-  return ((await chamar((c) => c.rpc('pegar_ajuste_completo', { a: id }))) as Pick<Ajuste, 'delta' | 'condicao' | 'ligar'> | null) ?? null
+export async function pegarAjuste(id: number): Promise<Pick<Ajuste, 'delta' | 'condicao' | 'ligar' | 'morte_sucessos' | 'morte_falhas'> | null> {
+  return ((await chamar((c) => c.rpc('pegar_ajuste_completo', { a: id }))) as Pick<Ajuste, 'delta' | 'condicao' | 'ligar' | 'morte_sucessos' | 'morte_falhas'> | null) ?? null
 }
