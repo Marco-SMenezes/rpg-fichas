@@ -432,7 +432,7 @@ export function Anotacoes({
   const linhaDaNota = (n: Anotacao) =>
     item('arquivo', n.titulo || 'Sem título', '', () => abrirNotaDaArvore(n), {
       notaId: n.id,
-      data: dataCurta(n.atualizado_em),
+      data: n.mostrar_data === false ? undefined : dataCurta(n.atualizado_em),
       extra: n.etiqueta ? <EtiquetaDeAnotacao id={n.etiqueta} /> : undefined,
     })
 
