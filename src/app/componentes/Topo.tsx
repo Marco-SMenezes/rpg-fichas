@@ -45,7 +45,7 @@ const ABAS: { nome: string; curto?: string; icone: NomeIcone; href: string; ativ
 ]
 
 // Posição da barra na troca anterior: cada página monta o topo de novo, então a barra parte de onde estava.
-const DURACAO_DA_BARRA = 220
+const DURACAO_DA_BARRA = 420
 let troca: { de: { esquerda: number; largura: number }; inicio: number } | null = null
 let barraAnterior: { esquerda: number; largura: number } | null = null
 
@@ -104,7 +104,7 @@ function Abas() {
             <span className="abas__longo">
               {i === ativa
                 ? [...a.nome].map((letra, j) => (
-                    <span key={j} className="abas__letra" style={{ animationDelay: `${j * 22}ms` }} aria-hidden="true">
+                    <span key={j} className="abas__letra" style={{ animationDelay: `${j * 45}ms` }} aria-hidden="true">
                       {letra}
                     </span>
                   ))

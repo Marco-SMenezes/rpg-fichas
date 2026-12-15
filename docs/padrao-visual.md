@@ -85,7 +85,7 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 
 ## Movimento
 
-- Curto e funcional: `--mov-curto` 120ms (botão, amostra), `--mov-medio` 200ms (barras), curva `--mov-curva` (`ease`). Animações de entrada usam `@keyframes surgir`. Troca de seção, só no topo: a barra da aba ativa é uma peça só que desliza da aba antiga para a nova (220ms, `Topo.tsx`), o ícone cresce de 0,6 a 1 (`--mov-aba` 240ms) e as letras do nome aparecem uma a uma (22ms entre letras). O conteúdo da página não anima.
+- Curto e funcional: `--mov-curto` 120ms (botão, amostra), `--mov-medio` 200ms (barras), curva `--mov-curva` (`ease`). Animações de entrada usam `@keyframes surgir`. Troca de seção, só no topo: a barra da aba ativa é uma peça só que desliza da aba antiga para a nova (420ms, `Topo.tsx`), o ícone cresce de 0,6 a 1 (`--mov-aba` 450ms) e as letras do nome aparecem uma a uma (45ms entre letras, 240ms cada). O conteúdo da página não anima.
 - Só `transform` e `opacity` (e cor) animam; nada de `transition: all`.
 - Decoração de hover (como o livro que sobe 4px) fica dentro de `@media (prefers-reduced-motion: no-preference)`. Em `base.css`, movimento reduzido corta durações para 0,01ms.
 
