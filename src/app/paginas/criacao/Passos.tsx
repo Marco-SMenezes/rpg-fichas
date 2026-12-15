@@ -110,56 +110,65 @@ function ListaDeVersoes<T extends { id: string; nome: string; fonte?: LivroId }>
   detalhe: (item: T) => ReactNode
   diferencas: (e5: T, e55: T) => DiferencasDeVersoes
 }) {
+  const grupos = agruparPorVersao(itens)
+  const opcao = (x: T, extra?: string[]) => (
+    <Opcao
+      key={x.id}
+      nome={nome}
+      marcado={x.id === marcadoId}
+      aoMudar={() => escolher(x)}
+      titulo={<>{x.nome}<SeloEdicao item={x} /></>}
+      detalhe={
+        <>
+          {detalhe(x)}
+          {extra && extra.length > 0 && (
+            <ul className="opcao__diferencas">
+              {extra.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      }
+    />
+  )
+  // O item aparece uma vez só na lista; a escolha da versão fica num bloco à parte, abaixo de toda a lista.
+  const doEscolhido = grupos.find((g) => g.versoes.length > 1 && g.versoes.some((x) => x.id === marcadoId))
   return (
     <>
-      {agruparPorVersao(itens).map((g) => {
-        const opcao = (x: T, extra?: string[]) => (
-          <Opcao
-            key={x.id}
-            nome={nome}
-            marcado={x.id === marcadoId}
-            aoMudar={() => escolher(x)}
-            titulo={<>{x.nome}<SeloEdicao item={x} /></>}
-            detalhe={
-              <>
-                {detalhe(x)}
-                {extra && extra.length > 0 && (
-                  <ul className="opcao__diferencas">
-                    {extra.map((t) => (
-                      <li key={t}>{t}</li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            }
-          />
-        )
-        if (g.versoes.length < 2) return opcao(g.versoes[0]!)
-        const [e5, e55] = g.versoes as [T, T]
-        const escolhida = g.versoes.find((x) => x.id === marcadoId)
-        const d = diferencas(e5, e55)
-        // O item aparece uma vez só; ao escolhê-lo, a escolha da versão abre logo embaixo.
-        return (
-          <div key={g.chave} className="versoes">
+      <div className="lista-opcoes">
+        {grupos.map((g) =>
+          g.versoes.length < 2 ? (
+            opcao(g.versoes[0]!)
+          ) : (
             <Opcao
+              key={g.chave}
               nome={`${nome}-grupo`}
-              marcado={!!escolhida}
-              aoMudar={() => escolher(e55)}
-              titulo={e5.nome}
-              detalhe={escolhida ? detalhe(escolhida) : 'Existe nas edições E5 e E5.5'}
+              marcado={g === doEscolhido}
+              aoMudar={() => escolher(g.versoes[1]!)}
+              titulo={g.versoes[0]!.nome}
+              detalhe={g === doEscolhido ? detalhe(g.versoes.find((x) => x.id === marcadoId)!) : 'Existe nas edições E5 e E5.5'}
             />
-            {escolhida && (
-              <fieldset className="versoes__versao">
-                <legend className="rotulo">Versão de {e5.nome}</legend>
-                <div className="versoes__lista">
+          ),
+        )}
+      </div>
+      {doEscolhido && (
+        <fieldset className="versoes__versao">
+          <legend className="rotulo">Versão de {doEscolhido.versoes[0]!.nome}</legend>
+          <div className="versoes__lista">
+            {(() => {
+              const [e5, e55] = doEscolhido.versoes as [T, T]
+              const d = diferencas(e5, e55)
+              return (
+                <>
                   {opcao(e5, d.e5)}
                   {opcao(e55, d.e55)}
-                </div>
-              </fieldset>
-            )}
+                </>
+              )
+            })()}
           </div>
-        )
-      })}
+        </fieldset>
+      )}
     </>
   )
 }
@@ -222,7 +231,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
     <div className="formulario">
       <fieldset className="grupo">
         <legend className="rotulo">Raça</legend>
-        <div className="lista-opcoes">
+        
           <ListaDeVersoes
             itens={RACAS}
             nome="raca"
@@ -240,7 +249,6 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
             }
             diferencas={diferencasDaEspecie}
           />
-        </div>
       </fieldset>
       {raca.subracas.length > 0 && (
         <fieldset className="grupo">
@@ -417,7 +425,7 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
     <div className="formulario">
       <fieldset className="grupo">
         <legend className="rotulo">Classe</legend>
-        <div className="lista-opcoes">
+        
           <ListaDeVersoes
             itens={filtrarPorLivros(CLASSES, ativos, (c) => c.id === r.classeId).filter(
               // Editando uma ficha, a edição das regras dela não muda: só as classes dessa edição.
@@ -445,7 +453,6 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
             detalhe={(c) => `Dado de vida d${c.dadoDeVida} · resistências ${c.resistencias.map((a) => NOME_ATRIBUTO[a]).join(' e ')} · ${siglaDaPagina(c)}`}
             diferencas={diferencasDaClasse}
           />
-        </div>
       </fieldset>
       <label className="campo campo--curto">
         <span className="rotulo">{editando ? 'Nível' : 'Nível inicial'}</span>
@@ -619,7 +626,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
     <div className="formulario">
       <fieldset className="grupo">
         <legend className="rotulo">Antecedente</legend>
-        <div className="lista-opcoes">
+        
           <ListaDeVersoes
             itens={ANTECEDENTES}
             nome="antecedente"
@@ -637,7 +644,6 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
             detalhe={(a) => `${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${siglaDaPagina(a)}`}
             diferencas={diferencasDoAntecedente}
           />
-        </div>
       </fieldset>
       <section className="bloco">
         <h3>{antecedente.caracteristica.nome}</h3>

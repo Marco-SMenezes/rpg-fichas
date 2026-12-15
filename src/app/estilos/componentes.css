@@ -768,9 +768,10 @@ html:has(dialog[open]) {
 .versoes__versao {
   display: grid;
   gap: var(--e-8);
-  margin: 0;
-  padding: 0;
+  margin: var(--e-16) 0 0;
+  padding: var(--e-12) 0 0;
   border: 0;
+  border-top: 1px solid var(--linha);
 }
 .versoes__lista {
   display: grid;
