@@ -256,7 +256,7 @@ exception when check_violation then raise notice 'ok: ajuste é de vida ou de co
 end $$;
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.esperar(pegar_ajuste(current_setting('tomo.ajuste2')::bigint) is null, 'versão antiga não engole ajuste de condição');
-select pg_temp.esperar(pegar_ajuste_completo(current_setting('tomo.ajuste2')::bigint) = '{"delta": null, "condicao": "Cego", "ligar": true}', 'jogadora pega o ajuste de condição');
+select pg_temp.esperar(pegar_ajuste_completo(current_setting('tomo.ajuste2')::bigint) = '{"delta": null, "condicao": "Cego", "ligar": true, "morte_falhas": null, "morte_sucessos": null}', 'jogadora pega o ajuste de condição');
 select pg_temp.esperar(pegar_ajuste_completo(current_setting('tomo.ajuste2')::bigint) is null, 'ajuste de condição só uma vez');
 
 -- Histórico (0018)
@@ -381,7 +381,7 @@ select pg_temp.esperar((select pv || '/' || morte_sucessos || '/' || morte_falha
 select pg_temp.esperar((select count(*) from ajustes_de_vida where participante_id = current_setting('tomo.pj')::uuid and delta = 1 and not aplicado) = 1, 'fica um ajuste de +1 PV para a ficha da dona aplicar');
 delete from membros where usuario = '00000000-0000-0000-0000-00000000000c' and campanha_id = current_setting('tomo.campanha')::uuid;
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
-select pg_temp.esperar(pegar_ajuste_completo((select id from ajustes_de_vida where delta = 1 and not aplicado)) = '{"delta": 1, "condicao": null, "ligar": null}', 'a dona pega o ajuste e a ficha volta com 1 PV');
+select pg_temp.esperar(pegar_ajuste_completo((select id from ajustes_de_vida where delta = 1 and not aplicado)) = '{"delta": 1, "condicao": null, "ligar": null, "morte_falhas": null, "morte_sucessos": null}', 'a dona pega o ajuste e a ficha volta com 1 PV');
 do $$ begin
   perform trazer_de_volta(current_setting('tomo.pj')::uuid);
   raise exception 'FALHOU: trouxe de volta duas vezes';
@@ -1077,4 +1077,74 @@ exception when check_violation then raise notice 'ok: no máximo 12 imagens por 
 end $$;
 delete from anotacoes where titulo = 'Taverneiro';
 select pg_temp.esperar((select count(*) from anotacoes_imagens) = 0, 'apagar a nota apaga as imagens');
+reset role;
+
+-- Marcar testes contra a morte pela mesa (0035)
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+with n as (insert into combates (campanha_id) values (current_setting('tomo.campanha')::uuid) returning id) select set_config('tomo.combate', id::text, false) from n;
+insert into participantes (combate_id, tipo, personagem_id, usuario, nome, pv, pv_max, pv_temp, iniciativa, morte_sucessos, morte_falhas)
+  values (current_setting('tomo.combate')::uuid, 'jogador', 'pj-b', '00000000-0000-0000-0000-00000000000b', 'Lia', 0, 12, 0, 18, 0, 0);
+insert into participantes (combate_id, tipo, nome, resumo, pv, pv_max, pv_temp, morte_sucessos, morte_falhas)
+  values (current_setting('tomo.combate')::uuid, 'jogador', 'Aliada', 'Aliado', 0, 10, 0, 0, 0);
+select adicionar_monstros(current_setting('tomo.combate')::uuid, '[{"nome":"Orc","resumo":"Monstro","desempate":1,"pv":5,"pv_max":5,"ca":12,"monstro":{}}]');
+reset role;
+select set_config('tomo.pj', (select id::text from participantes where nome = 'Lia'), false);
+select set_config('tomo.aliada', (select id::text from participantes where nome = 'Aliada'), false);
+select set_config('tomo.mon', (select id::text from participantes where nome = 'Orc'), false);
+insert into membros (campanha_id, usuario, apelido) values (current_setting('tomo.campanha')::uuid, '00000000-0000-0000-0000-00000000000c', 'Zed') on conflict do nothing;
+insert into privado.aprovados (usuario) values ('00000000-0000-0000-0000-00000000000c') on conflict do nothing;
+-- Outra pessoa da mesa marca na ficha de uma jogadora: a linha muda e fica um ajuste para a dona.
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select marcar_morte(current_setting('tomo.pj')::uuid, 1, 2);
+reset role;
+select pg_temp.esperar((select morte_sucessos || '/' || morte_falhas from participantes where id = current_setting('tomo.pj')::uuid) = '1/2', 'a mesa marca os testes na linha da jogadora');
+select pg_temp.esperar((select count(*) from ajustes_de_vida where participante_id = current_setting('tomo.pj')::uuid and morte_sucessos = 1 and morte_falhas = 2 and not aplicado) = 1, 'fica um ajuste de morte para a dona aplicar na ficha');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select (pegar_ajuste_completo(id) ->> 'morte_falhas')::int from ajustes_de_vida where morte_falhas is not null and not aplicado) = 2, 'a dona pega o ajuste de morte');
+-- Aliado: sem ajuste, e três sucessos o levantam.
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select marcar_morte(current_setting('tomo.aliada')::uuid, 0, 2);
+reset role;
+select pg_temp.esperar((select morte_falhas from participantes where id = current_setting('tomo.aliada')::uuid) = 2, 'a mesa marca os testes do aliado');
+select pg_temp.esperar((select count(*) from ajustes_de_vida where participante_id = current_setting('tomo.aliada')::uuid) = 0, 'aliado não gera ajuste');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select marcar_morte(current_setting('tomo.aliada')::uuid, 3, 2);
+reset role;
+select pg_temp.esperar((select pv || '/' || morte_sucessos || '/' || morte_falhas from participantes where id = current_setting('tomo.aliada')::uuid) = '1/0/0', 'três sucessos levantam o aliado com 1 PV');
+-- Quem está vivo, morto ou fora da mesa não marca; monstro não faz testes.
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform marcar_morte(current_setting('tomo.aliada')::uuid, 0, 1);
+  raise exception 'FALHOU: marcou em quem está de pé';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: quem tem PV não faz testes contra a morte';
+end $$;
+do $$ begin
+  perform marcar_morte(current_setting('tomo.mon')::uuid, 0, 1);
+  raise exception 'FALHOU: marcou em monstro';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: monstro não faz testes contra a morte';
+end $$;
+reset role;
+update participantes set pv = 0, morte_falhas = 3 where id = current_setting('tomo.aliada')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform marcar_morte(current_setting('tomo.aliada')::uuid, 0, 0);
+  raise exception 'FALHOU: marcou em quem já morreu';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: quem já morreu volta só pelo "Trazer de volta"';
+end $$;
+reset role;
+delete from membros where usuario = '00000000-0000-0000-0000-00000000000c' and campanha_id = current_setting('tomo.campanha')::uuid;
+update participantes set pv = 0, morte_falhas = 0 where id = current_setting('tomo.aliada')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform marcar_morte(current_setting('tomo.aliada')::uuid, 0, 1);
+  raise exception 'FALHOU: quem não está na mesa marcou';
+exception when insufficient_privilege then raise notice 'ok: quem não está na mesa não marca';
+end $$;
 reset role;

@@ -34,6 +34,7 @@ import {
   pedirAjuste,
   pedirAjusteDeCondicao,
   removerParticipante,
+  marcarMorteNaMesa,
   trazerDeVolta as trazerDeVoltaNaMesa,
   type Entrada,
   type EstadoDoCombate,
@@ -889,10 +890,6 @@ function Linha({
   const podeTrazer = morto && (p.tipo === 'jogador' || podeMexer)
   const trazer = () => {
     if (p.tipo === 'monstro') mexer(1)
-    else if (aliado) acao(async () => {
-      await alterarVidaDoJogador(p.id, { pv: 1, pv_temp: 0 })
-      await alterarParticipante(p.id, { morte_sucessos: 0, morte_falhas: 0 })
-    })
     else if (fichaMinha) personagens.salvar(trazerDeVolta(fichaMinha))
     else acao(() => trazerDeVoltaNaMesa(p.id))
   }
@@ -905,12 +902,9 @@ function Linha({
   const caido = vida ? vida.pv === 0 : false
   const inimigo = ehInimigo(p)
   const aliado = ehAliadoCriatura(p)
-  // Aliado sem ficha: o mestre cuida dos testes contra a morte direto na linha. Três sucessos (ou um 20) devolvem 1 PV.
-  const aplicarNoAliado = (r: ResultadoDoTeste) =>
-    acao(async () => {
-      if (r.pv) await alterarVidaDoJogador(p.id, { pv: r.pv, pv_temp: 0 })
-      await alterarParticipante(p.id, { morte_sucessos: r.marcas.sucessos, morte_falhas: r.marcas.falhas })
-    })
+  // Quem não é dono da ficha desta linha (aliado do mestre, ou ficha de outra pessoa) marca os testes contra a morte pela
+  // mesa: o banco muda a linha na hora e, se há dona, deixa um ajuste que o aparelho dela aplica na ficha.
+  const aplicarPelaMesa = (r: ResultadoDoTeste) => acao(() => marcarMorteNaMesa(p.id, r.marcas.sucessos, r.marcas.falhas, !!r.pv))
   return (
     <li
       className={`combate__linha${naVez ? ' combate__linha--vez' : ''}${caido ? ' combate__linha--caido' : ''}${morto ? ' combate__linha--morto' : ''}${inimigo ? ' combate__linha--inimigo' : ''}`}
@@ -993,7 +987,7 @@ function Linha({
           )
         ) : null}
         {p.tipo === 'jogador' && vida && vida.pv === 0 && vida.pv_temp === 0 && (
-          <TestesDeMorte p={p} ficha={fichaMinha} rolar={rolar} aoMestrar={c.souMestre && aliado ? aplicarNoAliado : undefined} />
+          <TestesDeMorte p={p} ficha={fichaMinha} rolar={rolar} aoMestrar={!fichaMinha && !livreMinha ? aplicarPelaMesa : undefined} />
         )}
         {(c.souMestre || podeCondicao || podeAtacar || podeTrazer) && (
           <span className="combate__acoes">
@@ -1245,7 +1239,7 @@ function TestesDeMorte({
   p: Participante
   ficha: Personagem | undefined
   rolar: ReturnType<typeof useRolador>['rolar']
-  /** Só o mestre, num aliado sem ficha: grava as marcas na linha. */
+  /** Quem não é dono da ficha: marca pela mesa. */
   aoMestrar?: (r: ResultadoDoTeste) => void
 }) {
   const sucessos = ficha ? ficha.estado.morte.sucessos : (p.morte_sucessos ?? 0)

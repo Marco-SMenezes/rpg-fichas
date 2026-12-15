@@ -189,7 +189,7 @@ export class NuvemSimulada {
         const a = this.tabela('ajustes_de_vida').find((x) => x.id === args.a && !x.aplicado)
         if (!a) return { status: 200, corpo: null }
         a.aplicado = true
-        return { status: 200, corpo: { delta: a.delta ?? null, condicao: a.condicao ?? null, ligar: a.ligar ?? null } }
+        return { status: 200, corpo: { delta: a.delta ?? null, condicao: a.condicao ?? null, ligar: a.ligar ?? null, morte_sucessos: a.morte_sucessos ?? null, morte_falhas: a.morte_falhas ?? null } }
       }
       case 'trazer_de_volta': {
         // Igual ao banco: só para quem está morto (jogador, 3 falhas, 0 PV); devolve 1 PV na linha e deixa um ajuste de +1.
@@ -197,7 +197,24 @@ export class NuvemSimulada {
         if (!linha || linha.tipo !== 'jogador' || Number(linha.morte_falhas) < 3 || Number(linha.pv) !== 0)
           return { status: 400, corpo: { code: 'P0001', message: 'Essa pessoa já não está morta' } }
         Object.assign(linha, { pv: 1, morte_sucessos: 0, morte_falhas: 0 })
-        this.tabela('ajustes_de_vida').push({ id: this.tabela('ajustes_de_vida').length + 1, participante_id: linha.id, delta: 1, aplicado: false })
+        if (linha.usuario) this.tabela('ajustes_de_vida').push({ id: this.tabela('ajustes_de_vida').length + 1, participante_id: linha.id, delta: 1, aplicado: false })
+        return { status: 200, corpo: null }
+      }
+      case 'marcar_morte': {
+        // Igual ao banco: só quem está a 0 PV e ainda não morreu; aliado (sem dona) levanta na linha, jogador deixa um ajuste.
+        const linha = this.tabela('participantes').find((x) => x.id === args.p)
+        if (!linha || linha.tipo !== 'jogador' || Number(linha.pv) !== 0 || Number(linha.morte_falhas) >= 3)
+          return { status: 400, corpo: { code: 'P0001', message: 'Essa pessoa não está morrendo' } }
+        const s = Math.max(0, Math.min(3, Number(args.sucessos)))
+        const f = Math.max(0, Math.min(3, Number(args.falhas)))
+        const ajustes = this.tabela('ajustes_de_vida')
+        if (args.volta || (f < 3 && s >= 3)) {
+          Object.assign(linha, { pv: 1, morte_sucessos: 0, morte_falhas: 0 })
+          if (linha.usuario) ajustes.push({ id: ajustes.length + 1, participante_id: linha.id, delta: 1, aplicado: false })
+        } else {
+          Object.assign(linha, { morte_sucessos: s, morte_falhas: f })
+          if (linha.usuario) ajustes.push({ id: ajustes.length + 1, participante_id: linha.id, morte_sucessos: s, morte_falhas: f, aplicado: false })
+        }
         return { status: 200, corpo: null }
       }
       case 'mesa_da_campanha':
