@@ -6,7 +6,7 @@ import { useLivrosAtivos } from '../livros'
 import { NOME_ATRIBUTO, NOME_PERICIA } from '../../regras/dnd5e/dados/atributos'
 import { CONDICOES, EXAUSTAO } from '../../regras/dnd5e/dados/condicoes'
 import { MAGIAS } from '../../regras/dnd5e/dados/magias'
-import { TALENTOS } from '../../regras/dnd5e/dados/talentos'
+import { TALENTOS, TALENTO_POR_ID } from '../../regras/dnd5e/dados/talentos'
 import { filtrarMonstros, ndComoNumero, TIPOS_DE_MONSTRO, type FiltroDeMonstros } from '../../regras/dnd5e/dados/monstros/busca'
 import { carregarSRD } from '../../regras/dnd5e/dados/monstros/srd'
 import type { Monstro } from '../../regras/dnd5e/dados/monstros/tipos'
@@ -16,7 +16,8 @@ import { comFoto, useFotosDeMonstros } from '../../bestiario/fotos'
 import { Icone, type NomeIcone } from '../componentes/Icone'
 import { caminho } from '../rotas'
 import { useMeusMonstros } from '../../bestiario/meus'
-import type { Habilidade, Magia } from '../../regras/dnd5e/tipos'
+import type { Antecedente, Habilidade, Magia } from '../../regras/dnd5e/tipos'
+import { buscarItem } from '../../regras/dnd5e/dados/equipamento'
 import { Topo } from '../componentes/Topo'
 import { ConteudoDoCartao } from '../componentes/ConteudoDoCartao'
 import { blocosFiltrados, type Cartao } from '../../escudo/cartoes'
@@ -602,6 +603,15 @@ function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
   )
 }
 
+const nomeComQuantidade = (nome: string, q: number) => (q > 1 ? `${q}× ${nome}` : nome)
+
+function equipamentoDoAntecedente(a: Antecedente): string {
+  return [
+    ...a.equipamento.map((e) => nomeComQuantidade(buscarItem(e.itemId)?.nome ?? e.itemId, e.quantidade)),
+    ...(a.equipamentoLivre ?? []).map((e) => nomeComQuantidade(e.nome, e.quantidade)),
+  ].join(', ')
+}
+
 function Antecedentes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
   const { livros, ordem } = useContext(RecorteDoGuia)
   const achados = ordenarGuia(filtrarPorLivroEscolhido(ANTECEDENTES, livros), ordem).filter((a) =>
@@ -631,6 +641,20 @@ function Antecedentes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
             <dd>{[...a.ferramentas, ...(a.escolhaFerramenta ? [a.escolhaFerramenta.rotulo] : [])].join(', ') || '—'}</dd>
             <dt>Idiomas</dt>
             <dd>{a.idiomasExtras ? `${a.idiomasExtras} à escolha` : '—'}</dd>
+            {a.atributos && (
+              <>
+                <dt>Atributos</dt>
+                <dd>{a.atributos.map((x) => NOME_ATRIBUTO[x]).join(', ')} (+2 e +1, ou +1 em cada um)</dd>
+              </>
+            )}
+            {a.talento && (
+              <>
+                <dt>Talento de Origem</dt>
+                <dd>{TALENTO_POR_ID[a.talento]?.nome ?? a.talento}</dd>
+              </>
+            )}
+            <dt>Equipamento</dt>
+            <dd>{equipamentoDoAntecedente(a) || '—'}</dd>
             <dt>Dinheiro</dt>
             <dd className="numeros">{a.moedasPo} po</dd>
           </dl>

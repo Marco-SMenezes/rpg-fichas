@@ -51,6 +51,12 @@ test.describe('guia', () => {
     await expect(page.locator('.guia__contagem')).toHaveText(/^\d+ de \d+ magias/)
   })
 
+  test('antecedentes mostram o equipamento', async ({ page }) => {
+    await page.getByRole('button', { name: 'Antecedentes', exact: true }).click()
+    await page.locator('summary', { hasText: 'Acólito' }).click()
+    await expect(page.getByRole('term').filter({ hasText: 'Equipamento' })).toBeVisible()
+  })
+
   test('as magias dizem "Concentração" por extenso', async ({ page }) => {
     await page.getByRole('searchbox', { name: 'Buscar' }).fill('bênção')
     await expect(page.getByText('Concentração', { exact: true }).first()).toBeVisible()
