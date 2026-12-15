@@ -626,12 +626,6 @@ export function Anotacoes({
           </p>
         )}
 
-        {!todas && (
-          <a className="botao botao--fantasma anotacoes__minhas" href={caminho.anotacoes()}>
-            <Icone nome="voltar" />
-            Minhas anotações
-          </a>
-        )}
         {!todas && <div className="anotacoes__comandos">{comandos}</div>}
 
         <div className="anotacoes__painel">
