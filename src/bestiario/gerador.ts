@@ -121,6 +121,26 @@ export function sortearIdiomas(texto: string, origem: keyof typeof NOMES, a: Ale
   return escolhidos.slice(0, total).join(', ')
 }
 
+const CONDICOES = ['amedrontado', 'atordoado', 'cego', 'enfeitiçado', 'envenenado', 'exaustão', 'imobilizado', 'paralisado', 'surdo']
+
+/** Sorteia de uma a três imunidades a condições. */
+export function sortearCondicoes(a: Aleatorio): string {
+  const resto = [...CONDICOES]
+  const total = 1 + Math.floor(a() * 3)
+  const escolhidos: string[] = []
+  while (escolhidos.length < total && resto.length) escolhidos.push(resto.splice(Math.min(resto.length - 1, Math.floor(a() * resto.length)), 1)[0]!)
+  return escolhidos.join(', ')
+}
+
+/** Sorteia Comum mais um a três outros idiomas. */
+export function sortearIdiomasLivres(a: Aleatorio): string {
+  const resto = [...OUTROS_IDIOMAS].filter((i) => i !== 'Comum')
+  const total = 1 + Math.floor(a() * 3)
+  const escolhidos = ['Comum']
+  while (escolhidos.length <= total && resto.length) escolhidos.push(resto.splice(Math.min(resto.length - 1, Math.floor(a() * resto.length)), 1)[0]!)
+  return escolhidos.join(', ')
+}
+
 export function sortearNome(origem: keyof typeof NOMES, a: Aleatorio, comSobrenome = true): string {
   const o = NOMES[origem]
   const nome = escolher(o.dados, a)
