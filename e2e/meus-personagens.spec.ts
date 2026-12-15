@@ -50,7 +50,7 @@ test('a lista mostra a etiqueta de cada papel', async ({ page }) => {
 
 test('a aba tem os botões de criar e a mensagem de lista vazia', async ({ page }) => {
   await page.goto('#/meus-personagens')
-  await expect(page.getByRole('heading', { name: 'Meus personagens' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Elenco' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Criar rápido' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Em branco' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Exportar' })).toBeVisible()
@@ -95,10 +95,22 @@ test('no editor, sortear nome troca o nome', async ({ page }) => {
   await expect(page.getByLabel('Nome', { exact: true })).not.toHaveValue('Fulano')
 })
 
+test('no editor, classe com nível e raça só com sub-raça aparecem nas listas', async ({ page }) => {
+  await guardarPersonagensDoMestre(page, [personagemDoMestre('Rosa', 'npc', { classe: 'Bruxo 3 (O Gênio)', subtipo: 'alto elfo' })])
+  await page.goto('#/meus-personagens')
+  await page.locator('li.bestiario__item', { hasText: 'Rosa' }).getByRole('link', { name: 'Editar' }).click()
+  await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue('Bruxo')
+  await expect(page.getByLabel('Nível e subclasse')).toHaveValue('3 (O Gênio)')
+  await expect(page.getByRole('combobox', { name: 'Raça', exact: true })).toHaveValue('elfo')
+  await expect(page.getByRole('combobox', { name: 'Sub-raça', exact: true })).toHaveValue('alto elfo')
+  await page.getByLabel('Nível e subclasse').fill('5 (Arquifada)')
+  await expect(page.getByLabel('Nível e subclasse')).toHaveValue('5 (Arquifada)')
+})
+
 test('o Bestiário mostra só o SRD e aponta para a aba dos personagens', async ({ page }) => {
   await page.goto('#/bestiario')
-  await expect(page.getByRole('button', { name: /Meus personagens \(/ })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Meus personagens' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Elenco \(/ })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Elenco' })).toBeVisible()
 })
 
 test('editor: rolar vida, perícias legíveis, sortear personalidade junto dos traços e nome sem sobrenome', async ({ page }) => {
@@ -235,7 +247,8 @@ test('criar rápido por raça, classe e nível: ficha pelo motor, ND igual ao n�
 
   await expect(page).toHaveURL(/#\/monstro\//)
   await expect(page.getByLabel('Nome', { exact: true })).toHaveValue('Selene')
-  await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue(/^Mago 5/)
+  await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue('Mago')
+  await expect(page.getByLabel('Nível e subclasse')).toHaveValue(/^5/)
   await expect(page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Aliado' })).toHaveAttribute('aria-pressed', 'true')
 
   await aba(page, 'Detalhes')

@@ -65,11 +65,22 @@ function racasDoSite(): string[] {
   return semRepetir([...RACAS, ...RACAS_DO_SITE.map((r) => r.nome.toLowerCase())])
 }
 
-/** Separa "elfo (alto elfo)" em raça e sub-raça. */
+/** Separa "elfo (alto elfo)" em raça e sub-raça; entende também um valor antigo que traz só a sub-raça ("alto elfo"). */
 function dividirSubtipo(v: string): { raca: string; sub: string } {
   if (racasDoSite().includes(v)) return { raca: v, sub: '' }
+  for (const r of RACAS_DO_SITE) {
+    for (const s of r.subracas) if (s.nome.toLowerCase() === v.toLowerCase()) return { raca: r.nome.toLowerCase(), sub: v }
+  }
   const m = v.match(/^(.*?)\s*\((.+)\)$/)
   return m ? { raca: m[1]!, sub: m[2]! } : { raca: v, sub: '' }
+}
+
+/** Separa "Bruxo 3 (O Gênio)" em a classe ("Bruxo") e o resto ("3 (O Gênio)"). */
+function dividirClasse(v: string): { base: string; resto: string } {
+  const base = classesDoSite()
+    .filter((c) => v === c || v.startsWith(`${c} `))
+    .sort((x, y) => y.length - x.length)[0]
+  return base ? { base, resto: v.slice(base.length).replace(/^\s+/, '') } : { base: v, resto: '' }
 }
 
 /** Sub-raças que o site conhece para a raça escolhida. */
@@ -111,7 +122,7 @@ export function EditorMonstro({ id }: { id: string }) {
           <h1>Personagem não encontrado</h1>
           <p className="suave">Ele pode ter sido excluído.</p>
           <a className="botao" href={caminho.meusPersonagens()}>
-            Ver meus personagens
+            Ver o elenco
           </a>
         </main>
       </>
@@ -232,14 +243,29 @@ function Editor({ m }: { m: Monstro }) {
                   />
                 )}
                 {m.origem === 'meu' && (
-                  <Lista
-                    rotulo="Classe"
-                    valor={m.classe ?? ''}
-                    opcoes={classesDoSite()}
-                    sortear
-                    vazio="Sem classe"
-                    aoMudar={(v) => mudar({ classe: v || undefined })}
-                  />
+                  <>
+                    <Lista
+                      rotulo="Classe"
+                      valor={dividirClasse(m.classe ?? '').base}
+                      opcoes={classesDoSite()}
+                      vazio="Sem classe"
+                      sortear
+                      aoMudar={(v) => mudar({ classe: v || undefined })}
+                    />
+                    {m.classe && (
+                      <label className="campo">
+                        <span className="rotulo">Nível e subclasse</span>
+                        <input
+                          value={dividirClasse(m.classe).resto}
+                          placeholder="3 (O Gênio)"
+                          onChange={(e) => {
+                            const base = dividirClasse(m.classe ?? '').base
+                            mudar({ classe: e.target.value ? `${base} ${e.target.value}` : base })
+                          }}
+                        />
+                      </label>
+                    )}
+                  </>
                 )}
                 <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} sortear aoMudar={(v) => mudar({ tendencia: v })} />
                 <Lista rotulo="Tamanho" valor={m.tamanho} opcoes={TAMANHOS} ajuda={ESPACO_DO_TAMANHO[m.tamanho]} semVazio sortear aoMudar={(v) => mudar({ tamanho: v })} />
