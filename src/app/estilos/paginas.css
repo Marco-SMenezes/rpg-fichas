@@ -5598,3 +5598,8 @@ span.termo {
     text-align: center;
   }
 }
+
+.editor-monstro__rotulo-atributo .botao--grande {
+  inline-size: calc(var(--toque) * 1.25);
+  block-size: calc(var(--toque) * 1.25);
+}

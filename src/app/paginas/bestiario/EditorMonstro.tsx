@@ -21,7 +21,9 @@ import {
   rolarAtributo,
   rolarAtributos,
   rolarVida,
+  sortearCondicoes,
   sortearDanos,
+  sortearIdiomasLivres,
   sortearNome,
   TIPOS_DE_TRACO,
 } from '../../../bestiario/gerador'
@@ -143,14 +145,6 @@ function Editor({ m }: { m: Monstro }) {
                 aoMudar={(foto) => (foto ? mudar({ foto }) : mudar({ foto: undefined }))}
               />
               {texto('nome', 'Nome')}
-              {m.geradoPor && (
-                <div className="acoes">
-                  <button type="button" className="botao" onClick={() => setRefazendo(true)}>
-                    <Icone nome="d20" />
-                    Refazer pelo motor
-                  </button>
-                </div>
-              )}
               {m.origem === 'meu' && (
                 <div className="acoes">
                   <button
@@ -169,8 +163,14 @@ function Editor({ m }: { m: Monstro }) {
                     onClick={() => mudar({ nome: sortearNome(ORIGENS_DE_NOME[Math.floor(Math.random() * ORIGENS_DE_NOME.length)]!.id, Math.random) })}
                   >
                     <Icone nome="d20" />
-                    Nome e sobrenome
+                    Sortear nome e sobrenome
                   </button>
+                  {m.geradoPor && (
+                    <button type="button" className="botao" onClick={() => setRefazendo(true)}>
+                      <Icone nome="d20" />
+                      Refazer pelo motor
+                    </button>
+                  )}
                 </div>
               )}
               <div className="editor-monstro__grade">
@@ -192,12 +192,12 @@ function Editor({ m }: { m: Monstro }) {
                   </select>
                 </label>
                 <Lista
-                  rotulo={papelDe(m) === 'inimigo' ? 'Subtipo' : 'Raça'}
+                  rotulo="Raça"
                   valor={m.subtipo}
                   opcoes={papelDe(m) === 'inimigo' ? [...racasDoSite(), ...OUTROS_SUBTIPOS] : racasDoSite()}
                   aoMudar={(v) => mudar({ subtipo: v })}
                 />
-                {m.origem === 'meu' && papelDe(m) !== 'inimigo' && (
+                {m.origem === 'meu' && (
                   <Lista
                     rotulo="Classe"
                     valor={m.classe ?? ''}
@@ -218,12 +218,12 @@ function Editor({ m }: { m: Monstro }) {
                       {t}
                       <button
                         type="button"
-                        className="botao botao--fantasma botao--icone"
+                        className="botao botao--fantasma botao--icone botao--grande"
                         aria-label={`Sortear ${t.toLowerCase()}`}
                         title={`Sortear ${t.toLowerCase()}`}
                         onClick={() => mudar({ tracos: comTracoSorteado(m.tracos, t, Math.random) })}
                       >
-                        <Icone nome="d20" tamanho={16} />
+                        <Icone nome="d20" tamanho={26} />
                       </button>
                     </span>
                     <textarea
@@ -340,9 +340,19 @@ function Editor({ m }: { m: Monstro }) {
                 aoMudar={(v) => mudar({ imunidades: v })}
                 sortear={() => sortearDanos(Math.random, 1)}
               />
-              {texto('imunidadesACondicao', 'Imunidades a condições')}
+              <CampoComSorteio
+                rotulo="Imunidades a condições"
+                valor={m.imunidadesACondicao}
+                aoMudar={(v) => mudar({ imunidadesACondicao: v })}
+                sortear={() => sortearCondicoes(Math.random)}
+              />
               {texto('sentidos', 'Sentidos', 'visão no escuro 18 m, Percepção passiva 10')}
-              {texto('idiomas', 'Idiomas')}
+              <CampoComSorteio
+                rotulo="Idiomas"
+                valor={m.idiomas}
+                aoMudar={(v) => mudar({ idiomas: v })}
+                sortear={() => sortearIdiomasLivres(Math.random)}
+              />
               <label className="campo">
                 <span className="rotulo">Nível de desafio</span>
                 <select value={m.nd} onChange={(e) => mudar({ nd: e.target.value, xp: xpDoNd(e.target.value) })}>

@@ -82,7 +82,7 @@ test('criar rápido: tudo aleatório cria um personagem com personalidade', asyn
   // Nenhum campo fica com o texto genérico do modelo ("qualquer raça", "qualquer tendência", "um idioma qualquer").
   for (const campo of ['Raça', 'Tendência']) await expect(page.getByRole('combobox', { name: campo, exact: true })).not.toHaveValue(/qualquer/)
   await aba(page, 'Detalhes')
-  await expect(page.getByLabel('Idiomas')).not.toHaveValue(/qualquer|quaisquer/)
+  await expect(page.getByLabel('Idiomas', { exact: true })).not.toHaveValue(/qualquer|quaisquer/)
   await aba(page, 'Geral')
   await expect(page.getByRole('textbox', { name: 'Personalidade', exact: true })).not.toHaveValue('')
 })
@@ -91,7 +91,7 @@ test('no editor, sortear nome troca o nome', async ({ page }) => {
   await guardarPersonagensDoMestre(page, [personagemDoMestre('Fulano', 'npc')])
   await page.goto('#/meus-personagens')
   await page.locator('li.bestiario__item', { hasText: 'Fulano' }).getByRole('link', { name: 'Editar' }).click()
-  await page.getByRole('button', { name: 'Sortear nome' }).click()
+  await page.getByRole('button', { name: 'Sortear nome', exact: true }).click()
   await expect(page.getByLabel('Nome', { exact: true })).not.toHaveValue('Fulano')
 })
 
@@ -153,8 +153,14 @@ test('NPC tem raça e classe em listas prontas; inimigo tem subtipo e não tem c
   await page.locator('li.bestiario__item').first().getByRole('link', { name: 'Editar' }).click()
 
   await page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Inimigo' }).click()
-  await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('combobox', { name: 'Subtipo', exact: true })).toHaveValue('tiefling')
+  await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue('Bruxo')
+  await expect(page.getByRole('combobox', { name: 'Raça', exact: true })).toHaveValue('tiefling')
+  await expect(page.getByRole('button', { name: 'Sortear nome e sobrenome' })).toBeVisible()
+  await page.getByRole('button', { name: 'Detalhes', exact: true }).click()
+  await page.getByRole('button', { name: 'Sortear imunidades a condições' }).click()
+  await expect(page.getByLabel('Imunidades a condições', { exact: true })).not.toHaveValue('')
+  await page.getByRole('button', { name: 'Sortear idiomas' }).click()
+  await expect(page.getByLabel('Idiomas', { exact: true })).toHaveValue(/Comum/)
 })
 
 test('editor: sortear cada traço sozinho, rolar atributos, sortear resistências e aba Resumo', async ({ page }) => {
