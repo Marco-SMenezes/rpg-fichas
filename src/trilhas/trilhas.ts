@@ -106,6 +106,18 @@ export function moverItem<T>(lista: T[], de: number, para: number): T[] {
   return copia
 }
 
+/** Leva a faixa para o fim de outra cena. Faixa ou cena desconhecida, ou a própria cena, devolve a mesma lista. */
+export function moverFaixaParaCena(t: Trilhas, faixaId: string, cenaId: string): Trilhas {
+  const origem = t.cenas.find((c) => c.faixas.some((f) => f.id === faixaId))
+  const faixa = origem?.faixas.find((f) => f.id === faixaId)
+  if (!origem || !faixa || origem.id === cenaId || !t.cenas.some((c) => c.id === cenaId)) return t
+  return {
+    cenas: t.cenas.map((c) =>
+      c.id === origem.id ? { ...c, faixas: c.faixas.filter((f) => f.id !== faixaId) } : c.id === cenaId ? { ...c, faixas: [...c.faixas, faixa] } : c,
+    ),
+  }
+}
+
 export function tamanhoDasTrilhas(t: Trilhas): number {
   return new TextEncoder().encode(JSON.stringify(t)).length
 }
