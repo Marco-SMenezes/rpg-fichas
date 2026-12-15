@@ -100,11 +100,12 @@ test('no editor, classe com nível e raça só com sub-raça aparecem nas listas
   await page.goto('#/meus-personagens')
   await page.locator('li.bestiario__item', { hasText: 'Rosa' }).getByRole('link', { name: 'Editar' }).click()
   await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue('Bruxo')
-  await expect(page.getByLabel('Nível e subclasse')).toHaveValue('3 (O Gênio)')
+  await expect(page.getByRole('combobox', { name: 'Nível', exact: true })).toHaveValue('3')
+  await expect(page.getByRole('combobox', { name: 'Subclasse', exact: true })).toHaveValue('O Gênio')
   await expect(page.getByRole('combobox', { name: 'Raça', exact: true })).toHaveValue('elfo')
   await expect(page.getByRole('combobox', { name: 'Sub-raça', exact: true })).toHaveValue('alto elfo')
-  await page.getByLabel('Nível e subclasse').fill('5 (Arquifada)')
-  await expect(page.getByLabel('Nível e subclasse')).toHaveValue('5 (Arquifada)')
+  await page.getByRole('combobox', { name: 'Nível', exact: true }).selectOption('5')
+  await expect(page.getByRole('combobox', { name: 'Subclasse', exact: true })).toHaveValue('O Gênio')
 })
 
 test('o Bestiário mostra só o SRD e aponta para a aba dos personagens', async ({ page }) => {
@@ -248,7 +249,7 @@ test('criar rápido por raça, classe e nível: ficha pelo motor, ND igual ao n�
   await expect(page).toHaveURL(/#\/monstro\//)
   await expect(page.getByLabel('Nome', { exact: true })).toHaveValue('Selene')
   await expect(page.getByRole('combobox', { name: 'Classe', exact: true })).toHaveValue('Mago')
-  await expect(page.getByLabel('Nível e subclasse')).toHaveValue(/^5/)
+  await expect(page.getByRole('combobox', { name: 'Nível', exact: true })).toHaveValue('5')
   await expect(page.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Aliado' })).toHaveAttribute('aria-pressed', 'true')
 
   await aba(page, 'Detalhes')
