@@ -57,6 +57,12 @@ test.describe('guia', () => {
     await expect(page.getByRole('term').filter({ hasText: 'Equipamento' })).toBeVisible()
   })
 
+  test('raças mostram as mecânicas fora dos traços', async ({ page }) => {
+    await page.getByRole('button', { name: 'Raças', exact: true }).click()
+    await page.locator('summary', { hasText: 'Anão' }).first().click()
+    await expect(page.getByRole('term').filter({ hasText: 'Visão no escuro' }).first()).toBeVisible()
+  })
+
   test('as magias dizem "Concentração" por extenso', async ({ page }) => {
     await page.getByRole('searchbox', { name: 'Buscar' }).fill('bênção')
     await expect(page.getByText('Concentração', { exact: true }).first()).toBeVisible()

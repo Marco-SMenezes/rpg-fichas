@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ANTECEDENTES, CLASSES, RACAS } from '../../regras/dnd5e/dados'
 import { LIVROS, filtrarPorLivros, siglaDaPagina, type LivroId } from '../../regras/dnd5e/livros'
+import { mecanicasDeRaca } from '../../guia/mecanicasDeRaca'
 import { filtrarPorLivroEscolhido, NOMES_DA_ORDEM, ordenarGuia, type OrdemDoGuia } from '../../guia/ordem'
 import { useLivrosAtivos } from '../livros'
 import { NOME_ATRIBUTO, NOME_PERICIA } from '../../regras/dnd5e/dados/atributos'
@@ -554,6 +555,21 @@ const textoAumentos = (a: Partial<Record<string, number>>) =>
     .map(([k, v]) => `${NOME_ATRIBUTO[k as keyof typeof NOME_ATRIBUTO]} +${v}`)
     .join(', ')
 
+function MecanicasDeRaca({ t }: { t: Parameters<typeof mecanicasDeRaca>[0] }) {
+  const linhas = mecanicasDeRaca(t)
+  if (linhas.length === 0) return null
+  return (
+    <dl className="definicoes definicoes--curtas">
+      {linhas.map(([rotulo, texto]) => (
+        <Fragment key={rotulo}>
+          <dt>{rotulo}</dt>
+          <dd>{texto}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  )
+}
+
 function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
   const { livros, ordem } = useContext(RecorteDoGuia)
   const subracasDe = (r: (typeof RACAS)[number]) => filtrarPorLivroEscolhido(r.subracas, livros)
@@ -578,6 +594,7 @@ function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
           }
           detalhe={`${textoAumentos(r.aumentos) || 'atributos à escolha'} · ${String(r.deslocamento).replace('.', ',')} m · ${r.tamanho.toLowerCase()}${pag(r.pagina)}`}
         >
+          <MecanicasDeRaca t={{ ...r, idiomas: undefined }} />
           <ListaHabilidades itens={r.tracos} />
           <p className="suave">
             Idiomas: {r.idiomas.join(', ')}
@@ -594,6 +611,7 @@ function Racas({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
               }
               detalhe={`${textoAumentos(s.aumentos)}${pag(s.pagina)}`}
             >
+              <MecanicasDeRaca t={s} />
               <ListaHabilidades itens={s.tracos} />
             </Item>
           ))}
