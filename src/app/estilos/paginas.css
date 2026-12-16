@@ -2537,7 +2537,10 @@ button.valor:hover .valor__pv strong {
   padding: 0;
   display: grid;
 }
-/* Lista compacta, um jogador por linha. */
+/* Lista compacta, um jogador por linha. A coluna não pode crescer com o texto (e-mail comprido). */
+.mesa {
+  grid-template-columns: minmax(0, 1fr);
+}
 .mesa__membro {
   display: flex;
   align-items: center;
@@ -2570,6 +2573,14 @@ button.valor:hover .valor__pv strong {
 }
 .mesa__acoes {
   display: flex;
+  flex: none;
+}
+/* Contas: o e-mail e as contagens quebram de linha em vez de sumir ou estourar a tela. */
+.contas .mesa__texto .suave {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.contas .mesa__membro .botao {
   flex: none;
 }
 /* Dar XP e liberar subida: linha própria abaixo do nome, também no celular. */
