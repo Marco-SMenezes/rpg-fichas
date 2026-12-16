@@ -5926,3 +5926,21 @@ span.termo {
   text-transform: uppercase;
   color: var(--tinta-suave);
 }
+.encontros__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8);
+}
+.encontros__confirma {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.encontros__confirma li {
+  display: grid;
+  padding: var(--e-8) 0;
+  border-top: 1px solid var(--linha);
+}
+.encontros__confirma li:first-child {
+  border-top: 0;
+}

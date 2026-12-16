@@ -10,6 +10,7 @@ import {
   comCondicao,
   condicoesDaFicha,
   ehAliadoCriatura,
+  nomesNumerados,
   ehInimigo,
   resumoDoPersonagem,
   vidaDaFichaLivre,
@@ -516,12 +517,13 @@ function BarraDoMestre({
   const [montando, setMontando] = useState(false)
   const cb = estado.combate!
 
-  async function trazerJogadores() {
+  async function trazerJogadores(soEstes?: string[]) {
     const mesa = await mesaDaCampanha(c.id)
     const ja = new Set(estado.participantes.map((p) => p.personagem_id))
     const linhas: NovaLinhaJogador[] = []
     let deFora = 0
     for (const m of mesa) {
+      if (soEstes && !soEstes.includes(m.usuario)) continue
       if (!m.personagem_id) {
         deFora++
         continue
@@ -547,24 +549,55 @@ function BarraDoMestre({
     )
   }
 
+  /** Rola em segredo a iniciativa das criaturas que ainda não têm; devolve quantas rolou. */
+  async function rolarIniciativas(participantes: Participante[]) {
+    const sem = participantes.filter((p) => (p.tipo === 'monstro' || ehAliadoCriatura(p)) && p.iniciativa === null)
+    for (const p of sem) {
+      const r = rolarExpressao(`1d20${sinal(p.desempate)}`, { rotulo: `Iniciativa · ${p.nome}`, secreta: true })
+      if (r) await alterarParticipante(p.id, { iniciativa: r.total })
+    }
+    return sem.length
+  }
+
   function rolarIniciativaDosMonstros() {
-    const sem = estado.participantes.filter((p) => (p.tipo === 'monstro' || ehAliadoCriatura(p)) && p.iniciativa === null)
-    if (!sem.length) {
+    if (!estado.participantes.some((p) => (p.tipo === 'monstro' || ehAliadoCriatura(p)) && p.iniciativa === null)) {
       setAviso('Todas as criaturas já têm iniciativa.')
       return
     }
     acao(async () => {
-      for (const p of sem) {
-        const r = rolarExpressao(`1d20${sinal(p.desempate)}`, { rotulo: `Iniciativa · ${p.nome}`, secreta: true })
-        if (r) await alterarParticipante(p.id, { iniciativa: r.total })
-      }
-      setAviso(`Iniciativa rolada em segredo para ${sem.length} ${sem.length === 1 ? 'criatura' : 'criaturas'}.`)
+      const n = await rolarIniciativas(estado.participantes)
+      setAviso(`Iniciativa rolada em segredo para ${n} ${n === 1 ? 'criatura' : 'criaturas'}.`)
     })
+  }
+
+  /** Um monstro (com a foto reduzida) entra no combate; o papel decide se a vida fica escondida. */
+  async function colocarMonstro(m: Monstro, qtd: number, rolar: boolean, nomes: string[]) {
+    // Foto do monstro vira miniatura (a do bestiário é grande demais para a linha do combate).
+    const foto = m.foto ? await miniatura(m.foto).catch(() => undefined) : undefined
+    const comFoto: Monstro = { ...m }
+    if (foto) comFoto.foto = foto
+    else delete comFoto.foto
+    // O papel manda: aliado entra com a vida visível à mesa; inimigo, com a vida escondida.
+    const adicionar = papelDe(m) === 'aliado' ? adicionarAliados : adicionarMonstros
+    await adicionar(cb.id, comFoto, qtd, rolar, nomes)
+  }
+
+  /** Leva o encontro montado: só os jogadores presentes, os monstros com PV rolados e a iniciativa deles rolada. */
+  async function levarEncontro(criaturas: { monstro: Monstro; quantidade: number }[], presentes: string[]) {
+    await trazerJogadores(presentes)
+    const nomes = estado.participantes.map((p) => p.nome)
+    for (const cr of criaturas) {
+      await colocarMonstro(cr.monstro, cr.quantidade, true, nomes)
+      nomes.push(...nomesNumerados(cr.monstro.nome, cr.quantidade, nomes))
+    }
+    const novo = await carregarCombate(c.id)
+    const n = await rolarIniciativas(novo.participantes)
+    setAviso(`Encontro levado ao combate. Iniciativa rolada em segredo para ${n} ${n === 1 ? 'criatura' : 'criaturas'}.`)
   }
 
   return (
     <div className="combate__barra">
-      <button type="button" className="botao" onClick={() => acao(trazerJogadores)}>
+      <button type="button" className="botao" onClick={() => acao(() => trazerJogadores())}>
         <Icone nome="mais" />
         Jogadores da mesa
       </button>
@@ -576,7 +609,15 @@ function BarraDoMestre({
         <Icone nome="mais" />
         Encontros
       </button>
-      <DialogoDeEncontros aberto={montando} campanhaId={c.id} aoFechar={() => setMontando(false)} />
+      <DialogoDeEncontros
+        aberto={montando}
+        campanhaId={c.id}
+        aoFechar={() => setMontando(false)}
+        aoLevar={(criaturas, presentes) => {
+          setMontando(false)
+          acao(() => levarEncontro(criaturas, presentes))
+        }}
+      />
       <button type="button" className="botao" onClick={rolarIniciativaDosMonstros}>
         <Icone nome="d20" />
         Iniciativa das criaturas
@@ -591,22 +632,7 @@ function BarraDoMestre({
         aoFechar={() => setEscolhendo(false)}
         aoAdicionar={(m, qtd, rolar) => {
           setEscolhendo(false)
-          acao(async () => {
-            // Foto do monstro vira miniatura (a do bestiário é grande demais para a linha do combate).
-            const foto = m.foto ? await miniatura(m.foto).catch(() => undefined) : undefined
-            const comFoto: Monstro = { ...m }
-            if (foto) comFoto.foto = foto
-            else delete comFoto.foto
-            // O papel manda: aliado entra com a vida visível à mesa; inimigo, com a vida escondida.
-            const adicionar = papelDe(m) === 'aliado' ? adicionarAliados : adicionarMonstros
-            await adicionar(
-              cb.id,
-              comFoto,
-              qtd,
-              rolar,
-              estado.participantes.map((p) => p.nome),
-            )
-          })
+          acao(() => colocarMonstro(m, qtd, rolar, estado.participantes.map((p) => p.nome)))
         }}
       />
       {c.xp_automatico && xpDosDerrotados(estado.participantes, estado.segredos).total > 0 ? (
