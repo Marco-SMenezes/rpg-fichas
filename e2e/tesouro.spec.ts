@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { guardarFichas, guerreiro } from './fichas'
 import { EU, ligarNuvem, OUTRO, type NuvemSimulada } from './nuvem-simulada'
 
 const bia = { campanha_id: 'c1', usuario: OUTRO, apelido: 'Bia', personagem_id: 'f1', sistema: 'dnd5e', nivel: 3 }
@@ -88,5 +89,33 @@ test.describe('Tesouro', () => {
     await expect(page.getByRole('button', { name: 'Entregar nas fichas' })).toBeEnabled()
     await page.getByRole('button', { name: 'Devolver Adaga de Caio' }).click()
     await expect(page.getByRole('button', { name: 'Entregar nas fichas' })).toBeDisabled()
+  })
+})
+
+test.describe('Tesouro no aparelho do jogador', () => {
+  test('a ficha recebe moedas e itens uma vez só, e a entrega é confirmada', async ({ page }) => {
+    const ficha = guerreiro(1)
+    const nuvem = await ligarNuvem(page, {
+      campanhas: [{ id: 'c1', nome: 'Mesa', mestre: OUTRO }],
+      membros: [{ campanha_id: 'c1', usuario: EU, apelido: 'Eu', personagem_id: ficha.id, sistema: 'dnd5e' }],
+    })
+    nuvem.tabela('entregas_de_tesouro').push({
+      id: 1,
+      campanha_id: 'c1',
+      usuario: EU,
+      personagem_id: ficha.id,
+      aplicado: false,
+      moedas: { pc: 0, pp: 0, pe: 0, po: 250, pl: 0 },
+      itens: [
+        { uid: 'a', nome: 'Anel de proteção', quantidade: 1, peso: 0, magico: { raridade: 'raro', sintonia: true, sintonizado: false, bonus: 1 } },
+      ],
+    })
+    await guardarFichas(page, [ficha])
+    await page.goto(`#/p/${ficha.id}`)
+    await expect.poll(() => nuvem.tabela('entregas_de_tesouro')[0]!.aplicado).toBe(true)
+    const guardada = await page.evaluate(() => JSON.parse(localStorage.getItem('tomo:personagens:v1')!)[0])
+    expect(guardada.moedas.po).toBe(ficha.moedas.po + 250)
+    expect(guardada.inventario.find((i: { nome: string }) => i.nome === 'Anel de proteção')).toMatchObject({ quantidade: 1, equipado: false })
+    expect(guardada.entregasDeTesouroAplicadas).toEqual([1])
   })
 })

@@ -7,7 +7,9 @@
  */
 import { alterarParticipante, alterarSegredo, atualizarMeuParticipante, meusAjustesPendentes, meusParticipantes, ouvirMeusAjustes, pegarAjuste } from '../nuvem/combate'
 import { confirmarLiberacaoDoMestre, confirmarRecadoDeNivel, meusRecadosDeNivel, ouvirMeusRecadosDeNivel } from '../nuvem/nivel'
+import { confirmarEntrega, minhasEntregasPendentes, ouvirMinhasEntregas } from '../nuvem/tesouro'
 import { nuvem } from '../nuvem/nuvem'
+import { aplicarEntregaDeTesouro } from '../regras/dnd5e/motor/tesouro'
 import { aplicarRecadoDeNivel } from '../regras/dnd5e/motor/xp'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
 import { marcarMorte } from '../regras/dnd5e/motor/progressao'
@@ -125,6 +127,7 @@ export function escutarAjustes() {
   escutando = true
   ouvirMeusAjustes(() => void aplicarAjustesPendentes())
   ouvirMeusRecadosDeNivel(() => void aplicarRecadosDeNivel())
+  ouvirMinhasEntregas(() => void aplicarRecadosDeNivel())
   window.addEventListener('focus', () => {
     void aplicarAjustesPendentes()
     void aplicarRecadosDeNivel()
@@ -150,7 +153,7 @@ async function exclusivo(trabalho: () => Promise<number>): Promise<number> {
       deNovo = false
       void exclusivo(async () => {
         await ajustes()
-        return recados()
+        return recadosEEntregas()
       })
     }
   }
@@ -164,7 +167,12 @@ export const aplicarAjustesPendentes = () => exclusivo(ajustes)
  * se o app morrer no meio, o código já está anotado na ficha e o recado só é confirmado, sem somar de novo.
  * Recado de ficha que não está neste aparelho fica pendente. Devolve quantos aplicou.
  */
-export const aplicarRecadosDeNivel = () => exclusivo(recados)
+export const aplicarRecadosDeNivel = () => exclusivo(recadosEEntregas)
+
+/** Os recados de nível e as entregas de tesouro seguem juntos, mas um não depende do outro: se um falhar, o outro roda. */
+async function recadosEEntregas(): Promise<number> {
+  return (await recados()) + (await entregas())
+}
 
 async function ajustes(): Promise<number> {
   if (!armazem) return 0
@@ -216,5 +224,24 @@ async function recados(): Promise<number> {
     return aplicados
   } catch {
     return aplicados
+  }
+}
+
+/** Entregas de tesouro do mestre: soma as moedas e põe os itens no inventário, salva e só então confirma. */
+async function entregas(): Promise<number> {
+  if (!armazem) return 0
+  let aplicadas = 0
+  try {
+    for (const e of await minhasEntregasPendentes()) {
+      const p = armazem.listarPersonagens().find((x) => x.id === e.personagem_id)
+      if (!p) continue // a ficha está em outro aparelho: ele aplica
+      const { ficha, mudou } = aplicarEntregaDeTesouro(p, e)
+      if (mudou) armazem.salvarPersonagem(ficha)
+      await confirmarEntrega(e.id)
+      if (mudou) aplicadas++
+    }
+    return aplicadas
+  } catch {
+    return aplicadas
   }
 }
