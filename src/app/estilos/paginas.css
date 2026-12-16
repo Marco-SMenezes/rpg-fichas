@@ -5794,6 +5794,8 @@ span.termo {
 }
 .tesouro__dar select {
   min-height: var(--toque);
+  width: 9.5rem;
+  max-width: 100%;
 }
 .tesouro__acoes {
   display: flex;
