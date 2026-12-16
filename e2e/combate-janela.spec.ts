@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { EU, ligarNuvem, participante } from './nuvem-simulada'
+import { acrescentar } from './menus'
 
 test.describe('janelas do combate', () => {
   test('a janela de escolher monstro abre maior no computador e ocupa a largura no celular', async ({ page }, info) => {
     await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}] })
     await page.goto('#/c/c1/combate')
-    await page.getByRole('button', { name: 'Monstro', exact: true }).click()
+    await acrescentar(page, 'Monstro')
     const largura = (await page.getByRole('dialog').boundingBox())!.width
     const tela = page.viewportSize()!.width
     if (info.project.name === 'computador') {

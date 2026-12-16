@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { guardarFichas, guerreiro } from './fichas'
+import { escolherNoMenu } from './menus'
 
 const colunas = (page: Page) => page.locator('.painel--colunas > .painel__coluna:has(.bloco-ficha)')
 const coluna = (page: Page, i: number) => colunas(page).nth(i)
@@ -27,7 +28,7 @@ test.describe('organizar a ficha em colunas (computador)', () => {
   })
 
   test('pelo ajuste, o bloco vai para uma coluna nova, volta, e a largura vale para a coluna toda', async ({ page }) => {
-    await page.getByRole('button', { name: 'Organizar' }).click()
+    await escolherNoMenu(page, 'Mais ações da ficha', 'Organizar')
     await page.getByRole('button', { name: 'Ajustar Iniciativa' }).click()
     const dialogo = page.getByRole('dialog')
     await dialogo.getByRole('button', { name: 'Nova coluna' }).click()
@@ -43,7 +44,7 @@ test.describe('organizar a ficha em colunas (computador)', () => {
   })
 
   test('arrastar um bloco para o fim de outra coluna', async ({ page }) => {
-    await page.getByRole('button', { name: 'Organizar' }).click()
+    await escolherNoMenu(page, 'Mais ações da ficha', 'Organizar')
     const alca = page.getByRole('button', { name: 'Arrastar Testes de resistência' })
     const destino = coluna(page, 0).locator('.painel__soltar')
     const a = (await alca.boundingBox())!

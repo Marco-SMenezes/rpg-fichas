@@ -64,7 +64,7 @@ A casca é neutra, e cada cinza leva 3 a 8% da cor de destaque (`color-mix`), en
 
 Todos já existem em `componentes.css`; reuse antes de criar.
 
-- **Botão** `.botao` + variações `--primario` (um por área), `--perigo`, `--fantasma`, `--icone`, `--bloco`. Altura mínima 44px, peso 600, hover só troca fundo e borda.
+- **Botão** `.botao` + variações `--primario` (um por área), `--perigo`, `--fantasma`, `--icone`, `--bloco`. Altura mínima 44px, peso 600, hover só troca fundo e borda. Ações secundárias ficam num menu (`MenuDeAcoes`): só ⋯ ou com texto ("Acrescentar", "Mais", "Arquivos"); ação destrutiva fica sozinha e afastada das outras.
 - **Campo** `.campo` (rótulo + controle + `.campo__ajuda`), controles com fundo `--superficie-2` e borda `--linha-forte`. Grades: `.grade-campos`, `.grade-textos`.
 - **Segmentos** `.segmentos` para 2–5 opções exclusivas curtas; **Opção** `.opcao` para escolhas com título e detalhe; **Contador** `.contador` (− valor +).
 - **Bloco** `.bloco`: filete em cima, título e conteúdo; separa seções sem cartão.

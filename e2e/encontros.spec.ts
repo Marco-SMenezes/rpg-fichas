@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { guardarPersonagensDoMestre, guerreiro, personagemDoMestre } from './fichas'
 import { EU, ligarNuvem } from './nuvem-simulada'
+import { acrescentar } from './menus'
 
 const jogador = (n: number) => `00000000-0000-0000-0000-0000000001${n}0`
 const MEMBROS = [1, 2, 3, 4, 5].map((n) => ({
@@ -19,7 +20,7 @@ async function abrir(page: Page) {
     personagemDoMestre('Bugbear Teste', 'inimigo', { nd: '1', xp: 200 }),
   ])
   await page.goto('#/c/c1/combate')
-  await page.getByRole('button', { name: 'Encontros', exact: true }).click()
+  await acrescentar(page, 'Encontros')
   return nuvem
 }
 
@@ -113,7 +114,7 @@ test.describe('montador de encontros', () => {
     await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }], combates: [{}] })
     await guardarPersonagensDoMestre(page, [personagemDoMestre('Tarrasque Teste', 'inimigo', { nd: '30', xp: 155000 })])
     await page.goto('#/c/c1/combate')
-    await page.getByRole('button', { name: 'Encontros', exact: true }).click()
+    await acrescentar(page, 'Encontros')
     await page.getByRole('button', { name: 'Novo encontro' }).click()
     await adicionar(page, 'Tarrasque Teste')
     const medidor = page.getByRole('region', { name: 'Dificuldade' })
@@ -129,7 +130,7 @@ test.describe('montador de encontros', () => {
       personagemDoMestre('Capitã Lia', 'aliado', { nd: '3', xp: 700 }),
     ])
     await page.goto('#/c/c1/combate')
-    await page.getByRole('button', { name: 'Encontros', exact: true }).click()
+    await acrescentar(page, 'Encontros')
     await page.getByRole('button', { name: 'Novo encontro' }).click()
     await adicionar(page, 'Bugbear Teste')
     await adicionar(page, 'Capitã Lia')

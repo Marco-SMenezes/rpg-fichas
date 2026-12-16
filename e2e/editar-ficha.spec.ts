@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { guardarFichas } from './fichas'
 import { ligarNuvem } from './nuvem-simulada'
 import { criarPersonagem } from '../src/regras/dnd5e/motor/criacao'
+import { escolherNoMenu } from './menus'
 
 const kael = {
   ...criarPersonagem(
@@ -21,7 +22,7 @@ test('Editar ficha reabre o assistente preenchido, muda o nome e mantém o resto
   await ligarNuvem(page, { logado: false })
   await guardarFichas(page, [kael])
   await page.goto('#/p/kael')
-  await page.getByRole('link', { name: 'Editar ficha' }).click()
+  await escolherNoMenu(page, 'Mais ações da ficha', 'Editar ficha')
   await expect(page.getByRole('heading', { name: 'Nome e conceito' })).toBeVisible()
   const nome = page.getByLabel('Nome do personagem')
   await expect(nome).toHaveValue('Kael')

@@ -76,7 +76,8 @@ test.describe('página da campanha, para o mestre', () => {
     const convite = mesa.getByRole('group', { name: 'Convite' })
     await expect(convite).toContainText('K7M2QX')
     await expect(convite.getByRole('button', { name: 'Copiar' })).toBeVisible()
-    await expect(convite.getByRole('button', { name: 'Gerar outro código' })).toBeVisible()
+    await convite.getByRole('button', { name: 'Mais ações do convite' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Gerar outro código' })).toBeVisible()
     await expect(page.getByLabel('Nome da campanha')).toHaveCount(0)
   })
 

@@ -3,13 +3,14 @@ import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { sinal } from '../../../rolagem/rolagem'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
 import { Icone } from '../../componentes/Icone'
+import { MenuDeAcoes } from '../../componentes/MenuDeAcoes'
 import { CampoRetrato, Retrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
 import { opcoesJaUsadas, SeletorEscolha } from '../../componentes/SeletorEscolha'
 import { escolhasPendentes } from '../../../regras/dnd5e/motor/progressao'
 import { Topo } from '../../componentes/Topo'
 import { personagens, usePersonagens } from '../../estado'
-import { caminho } from '../../rotas'
+import { caminho, irPara } from '../../rotas'
 import { useLivrosAtivos } from '../../livros'
 import { fichaDisponivel, resumoPersonagem } from '../../util'
 import { blocosDisponiveis, SECOES, type Bloco } from './blocos'
@@ -224,27 +225,21 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
           {somenteLeitura && <p className="etiqueta">Só leitura</p>}
           {!somenteLeitura && (
             <div className="ficha__modos">
-              <button type="button" className="botao" aria-pressed={jogando} onClick={alternarJogo}>
+              <button type="button" className="botao botao--primario" aria-pressed={jogando} onClick={alternarJogo}>
                 <Icone nome="d20" />
                 {jogando ? 'Sair do modo de jogo' : 'Modo de jogo'}
               </button>
               {!editando && !jogando && (
-                <a className="botao" href={caminho.editarFicha(p.id)}>
-                  <Icone nome="editar" />
-                  Editar ficha
-                </a>
-              )}
-              {!editando && !jogando && (
-                <button type="button" className="botao" onClick={() => setEditando(true)}>
-                  <Icone nome="grade" />
-                  Organizar
-                </button>
-              )}
-              {naMinha && !jogando && (
-                <button type="button" className="botao ficha__escolher" onClick={() => setEscolhendo(true)}>
-                  <Icone nome="olho" />
-                  Escolher o que aparece
-                </button>
+                <MenuDeAcoes
+                  rotulo="Mais ações da ficha"
+                  alinhar="inicio"
+                  gatilho={{ texto: 'Mais', icone: 'ajustes' }}
+                  acoes={[
+                    { texto: 'Editar ficha', icone: 'editar', aoEscolher: () => irPara(caminho.editarFicha(p.id)) },
+                    { texto: 'Organizar', icone: 'grade', aoEscolher: () => setEditando(true) },
+                    ...(naMinha ? [{ texto: 'Escolher o que aparece', icone: 'olho' as const, aoEscolher: () => setEscolhendo(true) }] : []),
+                  ]}
+                />
               )}
             </div>
           )}
