@@ -1148,3 +1148,36 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok: quem não está na mesa não marca';
 end $$;
 reset role;
+
+-- Encontros salvos do montador (0036): só o mestre da campanha lê e escreve.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into encontros (campanha_id, nome, criaturas, presentes)
+  values (current_setting('tomo.campanha')::uuid, 'Emboscada na estrada', '[{"monstro":{"nome":"Goblin"},"quantidade":3}]', '["00000000-0000-0000-0000-00000000000b"]');
+select pg_temp.esperar((select count(*) from encontros) = 1, 'mestre salva e lê o encontro');
+update encontros set nome = 'Emboscada' where nome = 'Emboscada na estrada';
+select pg_temp.esperar((select nome from encontros) = 'Emboscada', 'mestre renomeia o encontro');
+do $$ begin
+  insert into encontros (campanha_id, nome, criaturas) values (current_setting('tomo.campanha')::uuid, '', '[]');
+  raise exception 'FALHOU: aceitou encontro sem nome';
+exception when check_violation then raise notice 'ok: encontro precisa de nome';
+end $$;
+do $$ begin
+  insert into encontros (campanha_id, nome, criaturas) values (current_setting('tomo.campanha')::uuid, 'Torto', '{"a":1}');
+  raise exception 'FALHOU: aceitou criaturas que não é lista';
+exception when check_violation then raise notice 'ok: criaturas precisa ser uma lista';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from encontros) = 0, 'jogador da mesa não vê os encontros');
+update encontros set nome = 'Hackeado';
+delete from encontros;
+do $$ begin
+  insert into encontros (campanha_id, nome, criaturas) values (current_setting('tomo.campanha')::uuid, 'Do jogador', '[]');
+  raise exception 'FALHOU: jogador criou encontro';
+exception when insufficient_privilege then raise notice 'ok: jogador não cria encontro';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.esperar((select count(*) from encontros) = 0, 'quem não está na mesa não vê os encontros');
+reset role;
+select pg_temp.esperar((select nome from encontros) = 'Emboscada', 'ninguém além do mestre altera ou apaga encontro');
+delete from campanhas where id = current_setting('tomo.campanha')::uuid;
+select pg_temp.esperar((select count(*) from encontros) = 0, 'apagar a campanha apaga os encontros');
