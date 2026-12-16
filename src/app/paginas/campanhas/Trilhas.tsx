@@ -312,13 +312,14 @@ function DetalheDaCena({
         Cenas
       </button>
       <div className="trilhas__cabeca">
-        <input
-          className="trilhas__nome"
-          value={nome}
-          aria-label="Nome da cena"
-          onChange={(e) => setNome(e.target.value)}
-          onBlur={() => nome.trim() !== cena.nome && aoMudar((x) => ({ ...x, nome: nome.trim() || 'Cena' }))}
-        />
+        <label className="campo trilhas__nome">
+          <span className="rotulo">Nome da cena</span>
+          <input
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            onBlur={() => nome.trim() !== cena.nome && aoMudar((x) => ({ ...x, nome: nome.trim() || 'Cena' }))}
+          />
+        </label>
         <div className="trilhas__acoes">
           <button
             type="button"

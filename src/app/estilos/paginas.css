@@ -1246,7 +1246,7 @@
 .trilhas__cabeca {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--e-8);
   justify-content: space-between;
   margin-bottom: var(--e-12);
@@ -1254,14 +1254,6 @@
 .trilhas__nome {
   flex: 1 1 180px;
   min-width: 0;
-  font-family: var(--fonte-titulo);
-  font-size: var(--t-18);
-  font-weight: 700;
-}
-.trilhas__nome:not(:focus):not(:hover) {
-  border-color: transparent;
-  background: transparent;
-  padding-inline: 0;
 }
 .trilhas__acoes {
   display: flex;
@@ -5854,4 +5846,190 @@ span.termo {
   .tesouro__moedas {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+/* ---------- Encontros (montador dentro do combate) ---------- */
+.encontros {
+  display: grid;
+  gap: var(--e-16);
+}
+.encontros__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e-12);
+}
+@media (min-width: 900px) {
+  .encontros__lista {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.encontros__cartao {
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-g);
+  padding: var(--e-16);
+  display: grid;
+  gap: var(--e-8);
+}
+.encontros__cartao p {
+  margin: 0;
+}
+.encontros__titulo,
+.encontros__veredito {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+  flex-wrap: wrap;
+}
+.encontros__titulo h3 {
+  margin: 0;
+}
+.encontros__selo {
+  font-size: var(--t-12);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px var(--e-8);
+  border-radius: 3px;
+  border: 1px solid currentColor;
+  color: var(--tinta-suave);
+}
+.encontros__selo--facil {
+  color: var(--verde);
+}
+.encontros__selo--medio {
+  color: color-mix(in srgb, var(--verde) 45%, var(--acento-forte));
+}
+.encontros__selo--dificil {
+  color: var(--acento-forte);
+}
+.encontros__selo--mortal {
+  color: var(--sangue);
+}
+.encontros__pilulas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-8);
+}
+.encontros__pilula {
+  min-height: var(--toque);
+  padding: 0 var(--e-12);
+  border-radius: 999px;
+  border: 1px solid var(--linha-forte);
+  background: var(--superficie-2);
+  color: var(--tinta);
+  font-weight: 700;
+}
+.encontros__pilula small {
+  font-weight: 400;
+  color: var(--tinta-suave);
+}
+.encontros__pilula[aria-pressed='true'] {
+  background: var(--acento-fundo);
+  border-color: var(--acento);
+  color: var(--acento-forte);
+}
+.encontros__monstros {
+  list-style: none;
+  margin: 0 0 var(--e-12);
+  padding: 0;
+}
+.encontros__monstros li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'nome qtd xp' 'nome remover remover';
+  align-items: center;
+  gap: var(--e-4) var(--e-12);
+  padding: var(--e-8) 0;
+  border-top: 1px solid var(--linha);
+}
+.encontros__monstros li:first-child {
+  border-top: 0;
+}
+.encontros__nome {
+  grid-area: nome;
+  display: grid;
+}
+.encontros__qtd {
+  grid-area: qtd;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+}
+.encontros__qtd button {
+  width: var(--toque);
+  height: var(--toque);
+  background: none;
+  border: 0;
+  color: var(--tinta-2);
+  font-size: var(--t-22);
+}
+.encontros__qtd button:disabled {
+  opacity: 0.4;
+}
+.encontros__qtd output {
+  min-width: 2ch;
+  text-align: center;
+  font-weight: 700;
+}
+.encontros__xp {
+  grid-area: xp;
+  min-width: 7ch;
+  text-align: right;
+  color: var(--tinta-2);
+}
+.encontros__monstros li > .botao {
+  grid-area: remover;
+  justify-self: end;
+}
+.encontros__barra {
+  position: relative;
+  display: flex;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--superficie-3);
+  margin: var(--e-12) 0 var(--e-8);
+}
+.encontros__faixa {
+  height: 100%;
+}
+.encontros__faixa:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.encontros__faixa:last-of-type {
+  border-radius: 0 7px 7px 0;
+}
+.encontros__faixa--facil {
+  background: color-mix(in srgb, var(--verde) 60%, var(--superficie-3));
+}
+.encontros__faixa--medio {
+  background: color-mix(in srgb, color-mix(in srgb, var(--verde) 45%, var(--acento)) 60%, var(--superficie-3));
+}
+.encontros__faixa--dificil {
+  background: color-mix(in srgb, var(--acento) 60%, var(--superficie-3));
+}
+.encontros__faixa--mortal {
+  background: color-mix(in srgb, var(--sangue) 60%, var(--superficie-3));
+}
+.encontros__marca {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--tinta);
+}
+.encontros__legenda {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--e-8);
+  font-size: var(--t-12);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tinta-suave);
 }

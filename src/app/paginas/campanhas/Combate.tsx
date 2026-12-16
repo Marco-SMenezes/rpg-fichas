@@ -64,6 +64,7 @@ import { papelDe } from '../../../bestiario/papeis'
 import { marcarNaLinha, monstroMorto, mortoNaLinha, testeNaLinha, type ResultadoDoTeste } from '../../../combate/morte'
 import { xpDosDerrotados } from '../../../combate/xpDoCombate'
 import { EncerrarComXp } from './EncerrarComXp'
+import { DialogoDeEncontros } from './Encontros'
 import { fichaOuNulo } from '../../util'
 
 type Acao = (f: () => Promise<unknown>) => void
@@ -512,6 +513,7 @@ function BarraDoMestre({
 }) {
   const [escolhendo, setEscolhendo] = useState(false)
   const [encerrando, setEncerrando] = useState(false)
+  const [montando, setMontando] = useState(false)
   const cb = estado.combate!
 
   async function trazerJogadores() {
@@ -570,6 +572,11 @@ function BarraDoMestre({
         <Icone nome="mais" />
         Monstro
       </button>
+      <button type="button" className="botao" onClick={() => setMontando(true)}>
+        <Icone nome="mais" />
+        Encontros
+      </button>
+      <DialogoDeEncontros aberto={montando} campanhaId={c.id} aoFechar={() => setMontando(false)} />
       <button type="button" className="botao" onClick={rolarIniciativaDosMonstros}>
         <Icone nome="d20" />
         Iniciativa das criaturas
