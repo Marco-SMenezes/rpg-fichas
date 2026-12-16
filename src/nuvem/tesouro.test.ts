@@ -60,6 +60,35 @@ describe('leitura defensiva', () => {
     ])
     expect(itens[1]!.magico).toEqual({ raridade: 'incomum', sintonia: true, sintonizado: false, bonus: 3 })
   })
+  it('arma: valida o dano e as propriedades, e completa o resto', () => {
+    const [ok, ruim, lixo] = lerItens([
+      {
+        uid: 'a',
+        nome: 'Lâmina',
+        quantidade: 1,
+        arma: {
+          dano: '1d8+1d6',
+          tipoDano: 'concussao',
+          alcance: 'distancia',
+          categoria: 'simples',
+          propriedades: ['leve', 'voa'],
+          distancia: [10, 30],
+        },
+      },
+      { uid: 'b', nome: 'Falsa', quantidade: 1, arma: { dano: '1d8+99', tipoDano: 'cortante' } },
+      { uid: 'c', nome: 'Torta', quantidade: 1, arma: { dano: '2d6', tipoDano: 'fogo', propriedades: 'leve', distancia: [0, 5] } },
+    ])
+    expect(ok!.arma).toEqual({
+      categoria: 'simples',
+      alcance: 'distancia',
+      dano: '1d8+1d6',
+      tipoDano: 'concussao',
+      propriedades: ['leve'],
+      distancia: [10, 30],
+    })
+    expect(ruim!.arma).toBeUndefined()
+    expect(lixo!.arma).toEqual({ categoria: 'marcial', alcance: 'corpo', dano: '2d6', tipoDano: 'cortante', propriedades: [] })
+  })
   it('lerItens aceita qualquer coisa', () => {
     expect(lerItens(undefined)).toEqual([])
     expect(lerItens({})).toEqual([])

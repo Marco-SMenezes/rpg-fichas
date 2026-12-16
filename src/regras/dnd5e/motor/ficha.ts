@@ -642,8 +642,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const ataques: Ataque[] = []
   for (const item of p.inventario) {
     const doCatalogo = item.itemId ? buscarItem(item.itemId) : undefined
-    if (doCatalogo?.tipo !== 'arma' || item.guardado) continue
-    const catalogo = armaDaEdicao(doCatalogo, edicaoDaFicha(p))
+    if ((!item.arma && doCatalogo?.tipo !== 'arma') || item.guardado) continue
+    // Arma própria (do mestre ou editada) vale no lugar do catálogo; o id do catálogo fica, para as proficiências com a arma.
+    const catalogo: Arma = item.arma
+      ? { tipo: 'arma', id: item.itemId ?? item.uid, nome: item.nome, peso: item.peso, precoPo: 0, ...item.arma }
+      : armaDaEdicao(doCatalogo as Arma, edicaoDaFicha(p))
     const artesDoNivel = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
     const armaDeMonge =
       !!artesDoNivel &&
@@ -652,7 +655,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     const categoriasExtras = regras.flatMap((r) => r.armasCategorias ?? [])
     const ataque = calcularAtaque(
       item,
-      armaDeMonge ? { ...catalogo, propriedades: [...catalogo.propriedades, 'acuidade'], dano: maiorDado(catalogo.dano, artesDoNivel!) } : catalogo,
+      armaDeMonge ? { ...catalogo, propriedades: [...catalogo.propriedades, 'acuidade'], dano: catalogo.dano.includes('+') ? catalogo.dano : maiorDado(catalogo.dano, artesDoNivel!) } : catalogo,
       atributos,
       prof,
       proficienteComArma(catalogo, classe, armasExtras) || categoriasExtras.includes(catalogo.categoria),

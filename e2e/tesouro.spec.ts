@@ -100,6 +100,26 @@ test.describe('Tesouro', () => {
       .toMatchObject([{ nome: 'Adaga de prata', valorPo: 100 }])
   })
 
+  test('o dano de uma arma própria se monta apertando os dados', async ({ page }) => {
+    const nuvem = await abrir(page)
+    await page.getByRole('button', { name: 'Adicionar item' }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Adicionar item ao butim' })
+    await dialogo.getByRole('button', { name: 'Item em branco' }).click()
+    await dialogo.getByLabel('Nome').fill('Lâmina do vento')
+    await dialogo.getByRole('checkbox', { name: 'Arma' }).check()
+    await expect(dialogo.getByRole('button', { name: 'Adicionar', exact: true })).toBeDisabled()
+    await dialogo.getByRole('button', { name: 'Somar um d6 ao dano' }).click()
+    await expect(dialogo.getByRole('button', { name: 'Tirar um d6 do dano' })).toHaveText(/1d6/)
+    await dialogo.getByRole('button', { name: 'Somar um d6 ao dano' }).click()
+    await dialogo.getByRole('button', { name: 'Somar um d4 ao dano' }).click()
+    await expect(dialogo.getByRole('button', { name: 'Tirar um d6 do dano' })).toHaveText(/2d6/)
+    await dialogo.getByLabel('Tipo de dano').selectOption('perfurante')
+    await dialogo.getByRole('button', { name: 'Adicionar', exact: true }).click()
+    await expect
+      .poll(() => (nuvem.tabela('butim_da_campanha')[0]?.dados as { itens: Record<string, unknown>[] } | undefined)?.itens)
+      .toMatchObject([{ nome: 'Lâmina do vento', arma: { dano: '2d6+1d4', tipoDano: 'perfurante', alcance: 'corpo' } }])
+  })
+
   test('o butim fica guardado ao recarregar', async ({ page }) => {
     await abrir(page)
     await adicionarItem(page, 'Anel de proteção')

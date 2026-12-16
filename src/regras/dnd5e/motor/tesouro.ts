@@ -3,7 +3,7 @@
  * Puro, sem rede. Desenho em docs/superpowers/specs/2026-12-16-tesouro-e-butim-design.md.
  */
 import { CATALOGO } from '../dados/equipamento'
-import type { ItemCatalogo, ItemInventario, ItemMagico, Personagem } from '../tipos'
+import type { ArmaPropria, ItemCatalogo, ItemInventario, ItemMagico, Personagem } from '../tipos'
 import { novoId } from './criacao'
 
 export type Moedas = Personagem['moedas']
@@ -24,6 +24,8 @@ export interface ItemDoButim {
   /** Id no catálogo de equipamento, quando vem de lá. */
   itemId?: string | null
   magico?: ItemMagico
+  /** Dano e propriedades da arma; sem isso, vêm do catálogo. */
+  arma?: ArmaPropria
   cargas?: { atual: number; maximo: number }
   notas?: string
 }
@@ -100,6 +102,7 @@ function paraInventario(i: ItemDoButim): ItemInventario {
     equipado: false,
     guardado: true,
     ...(i.magico ? { magico: { ...i.magico, sintonizado: false } } : {}),
+    ...(i.arma ? { arma: { ...i.arma, propriedades: [...i.arma.propriedades] } } : {}),
     ...(i.cargas ? { cargas: { ...i.cargas } } : {}),
     notas: i.notas ?? '',
   }
@@ -155,5 +158,52 @@ export function buscarNoCatalogo(texto: string, limite = 40): ItemCatalogo[] {
 export function itemDoCatalogo(id: string, quantidade = 1): ItemDoButim | null {
   const i = CATALOGO[id]
   if (!i) return null
-  return { uid: novoId('butim'), nome: i.nome, quantidade: Math.max(1, Math.floor(quantidade)), peso: i.peso, valorPo: i.precoPo, itemId: i.id }
+  const arma: Pick<ItemDoButim, 'arma'> =
+    i.tipo === 'arma'
+      ? {
+          arma: {
+            categoria: i.categoria,
+            alcance: i.alcance,
+            dano: i.dano,
+            tipoDano: i.tipoDano,
+            propriedades: [...i.propriedades],
+            ...(i.versatil ? { versatil: i.versatil } : {}),
+            ...(i.distancia ? { distancia: i.distancia } : {}),
+          },
+        }
+      : {}
+  return {
+    uid: novoId('butim'),
+    nome: i.nome,
+    quantidade: Math.max(1, Math.floor(quantidade)),
+    peso: i.peso,
+    valorPo: i.precoPo,
+    itemId: i.id,
+    ...arma,
+  }
+}
+
+/** Dados que entram no dano de uma arma, do menor para o maior. */
+export const DADOS_DE_DANO = [4, 6, 8, 10, 12] as const
+
+const DANO_VALIDO = /^[1-9]\d?d(4|6|8|10|12)(\+[1-9]\d?d(4|6|8|10|12)){0,3}$/
+
+/** O dano é só dados somados ("1d8", "2d6+1d4"); o bônus de atributo e o mágico a ficha soma depois. */
+export const danoValido = (texto: string) => DANO_VALIDO.test(texto)
+
+/** Quantos dados de cada tipo há no dano ("2d6+1d4" vira { 6: 2, 4: 1 }). */
+export function contarDados(dano: string): Record<number, number> {
+  const contagem: Record<number, number> = {}
+  if (!danoValido(dano)) return contagem
+  for (const [, q, l] of dano.matchAll(/(\d+)d(\d+)/g)) contagem[Number(l)] = (contagem[Number(l)] ?? 0) + Number(q)
+  return contagem
+}
+
+/** O dano com os dados maiores primeiro ("1d8+1d4"); sem dado nenhum, vazio. */
+export function montarDano(contagem: Record<number, number>): string {
+  return [...DADOS_DE_DANO]
+    .reverse()
+    .filter((l) => (contagem[l] ?? 0) > 0)
+    .map((l) => `${Math.min(99, contagem[l]!)}d${l}`)
+    .join('+')
 }

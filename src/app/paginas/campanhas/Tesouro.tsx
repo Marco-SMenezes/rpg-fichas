@@ -4,15 +4,18 @@ import { mesaDaCampanha, type MembroDaMesa, type MinhaCampanha } from '../../../
 import { enviarEntrega, entregasDaCampanha, obterButim, salvarButim, type Butim, type EntregaDeTesouro } from '../../../nuvem/tesouro'
 import {
   aplicarAtribuicao,
+  DADOS_DE_DANO,
   buscarNoCatalogo,
+  contarDados,
   dividirMoedas,
   itemDoCatalogo,
+  montarDano,
   repartirQuantidade,
   valorEmPo,
   type ItemDoButim,
   type Moedas,
 } from '../../../regras/dnd5e/motor/tesouro'
-import type { Raridade } from '../../../regras/dnd5e/tipos'
+import type { ArmaPropria, CategoriaArma, PropriedadeArma, Raridade } from '../../../regras/dnd5e/tipos'
 import { novoId } from '../../../regras/dnd5e/motor/criacao'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
@@ -35,6 +38,21 @@ const RARIDADES: [Raridade, string][] = [
   ['lendario', 'Lendário'],
   ['artefato', 'Artefato'],
 ]
+const PROPRIEDADES_DA_ARMA: [PropriedadeArma, string][] = [
+  ['acuidade', 'Acuidade'],
+  ['leve', 'Leve'],
+  ['arremesso', 'Arremesso'],
+  ['municao', 'Munição'],
+  ['duasMaos', 'Duas mãos'],
+  ['pesada', 'Pesada'],
+  ['alcance', 'Alcance'],
+]
+const TIPOS_DE_DANO: [ArmaPropria['tipoDano'], string][] = [
+  ['cortante', 'Cortante'],
+  ['perfurante', 'Perfurante'],
+  ['concussao', 'Concussão'],
+]
+
 const NOME_DA_RARIDADE = Object.fromEntries(RARIDADES) as Record<Raridade, string>
 
 /** Quem recebe: membros com ficha de D&D 5e vinculada (o mestre não entra). */
@@ -454,6 +472,28 @@ function EditorDeItem({
   const [sintonia, setSintonia] = useState(false)
   const [bonus, setBonus] = useState('0')
   const [notas, setNotas] = useState('')
+  const [temArma, setTemArma] = useState(false)
+  const [dados, setDados] = useState<Record<number, number>>({})
+  const [tipoDano, setTipoDano] = useState<ArmaPropria['tipoDano']>('cortante')
+  const [alcanceDaArma, setAlcanceDaArma] = useState<ArmaPropria['alcance']>('corpo')
+  const [categoria, setCategoria] = useState<CategoriaArma>('simples')
+  const [propriedades, setPropriedades] = useState<PropriedadeArma[]>([])
+  const [distancia, setDistancia] = useState<[string, string]>(['', ''])
+  const [versatil, setVersatil] = useState<string | undefined>()
+
+  function carregarArma(a?: ArmaPropria) {
+    setTemArma(!!a)
+    setDados(a ? contarDados(a.dano) : {})
+    setTipoDano(a?.tipoDano ?? 'cortante')
+    setAlcanceDaArma(a?.alcance ?? 'corpo')
+    setCategoria(a?.categoria ?? 'simples')
+    setPropriedades(a?.propriedades ?? [])
+    setDistancia(a?.distancia ? [String(a.distancia[0]), String(a.distancia[1])] : ['', ''])
+    setVersatil(a?.versatil)
+  }
+  const dano = montarDano(dados)
+  const somarDado = (l: number) => setDados((d) => ({ ...d, [l]: Math.min(99, (d[l] ?? 0) + 1) }))
+  const tirarDado = (l: number) => setDados((d) => ({ ...d, [l]: Math.max(0, (d[l] ?? 0) - 1) }))
 
   // Abre sempre com os campos do item editado, ou vazios para um item novo.
   useEffect(() => {
@@ -470,6 +510,7 @@ function EditorDeItem({
     setSintonia(inicial?.magico?.sintonia ?? false)
     setBonus(String(inicial?.magico?.bonus ?? 0))
     setNotas(inicial?.notas ?? '')
+    carregarArma(inicial?.arma)
   }, [aberto, inicial])
 
   const resultados = useMemo(() => buscarNoCatalogo(busca, 500), [busca])
@@ -481,6 +522,7 @@ function EditorDeItem({
     setItemId(base.itemId ?? null)
     setValor(base.valorPo ? String(base.valorPo) : '')
     setPeso(base.peso ? String(base.peso) : '')
+    carregarArma(base.arma)
     setPasso('editar')
   }
 
@@ -489,6 +531,7 @@ function EditorDeItem({
     setItemId(null)
     setValor('')
     setPeso('')
+    carregarArma(undefined)
     setPasso('editar')
   }
 
@@ -496,7 +539,7 @@ function EditorDeItem({
 
   function enviar(e: FormEvent) {
     e.preventDefault()
-    if (!nome.trim()) return
+    if (!nome.trim() || (temArma && !dano)) return
     const q = Math.min(9999, Math.max(1, Math.floor(Number(quantidade) || 1)))
     const item: ItemDoButim = {
       uid: inicial?.uid ?? novoId('butim'),
@@ -506,6 +549,19 @@ function EditorDeItem({
       ...(valor ? { valorPo: decimal(valor) } : {}),
       ...(itemId ? { itemId } : {}),
       ...(magico ? { magico: { raridade, sintonia, sintonizado: false, bonus: Number(bonus) || 0 } } : {}),
+      ...(temArma
+        ? {
+            arma: {
+              categoria,
+              alcance: alcanceDaArma,
+              dano,
+              tipoDano,
+              propriedades,
+              ...(versatil ? { versatil } : {}),
+              ...(distancia[0] && distancia[1] ? { distancia: [Number(distancia[0]) || 0, Number(distancia[1]) || 0] as [number, number] } : {}),
+            },
+          }
+        : {}),
       ...(inicial?.cargas ? { cargas: inicial.cargas } : {}),
       ...(notas.trim() ? { notas: notas.trim() } : {}),
     }
@@ -599,11 +655,104 @@ function EditorDeItem({
               </label>
             </>
           )}
+          <label className="alternar">
+            <input type="checkbox" checked={temArma} onChange={(e) => setTemArma(e.target.checked)} />
+            Arma
+          </label>
+          {temArma && (
+            <fieldset className="tesouro__arma">
+              <legend className="rotulo">Dano</legend>
+              <div className="tesouro__dados">
+                {DADOS_DE_DANO.map((l) => (
+                  <button key={l} type="button" className="botao tesouro__dado" aria-label={`Somar um d${l} ao dano`} onClick={() => somarDado(l)}>
+                    d{l}
+                  </button>
+                ))}
+              </div>
+              <div className="tesouro__dano">
+                {dano ? (
+                  DADOS_DE_DANO.filter((l) => (dados[l] ?? 0) > 0).map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      className="tesouro__ficha numeros"
+                      aria-label={`Tirar um d${l} do dano`}
+                      onClick={() => tirarDado(l)}
+                    >
+                      {dados[l]}d{l} ×
+                    </button>
+                  ))
+                ) : (
+                  <span className="suave">Sem dados</span>
+                )}
+              </div>
+              <div className="tesouro__duas">
+                <label className="campo">
+                  <span className="rotulo">Tipo de dano</span>
+                  <select name="tipoDano" value={tipoDano} onChange={(e) => setTipoDano(e.target.value as ArmaPropria['tipoDano'])}>
+                    {TIPOS_DE_DANO.map(([id, t]) => (
+                      <option key={id} value={id}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="campo">
+                  <span className="rotulo">Ataque</span>
+                  <select name="alcanceDaArma" value={alcanceDaArma} onChange={(e) => setAlcanceDaArma(e.target.value as ArmaPropria['alcance'])}>
+                    <option value="corpo">Corpo a corpo</option>
+                    <option value="distancia">À distância</option>
+                  </select>
+                </label>
+              </div>
+              <label className="campo">
+                <span className="rotulo">Categoria</span>
+                <select name="categoria" value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaArma)}>
+                  <option value="simples">Simples</option>
+                  <option value="marcial">Marcial</option>
+                </select>
+              </label>
+              <div className="tesouro__propriedades">
+                {PROPRIEDADES_DA_ARMA.map(([id, r]) => (
+                  <label key={id} className="alternar">
+                    <input
+                      type="checkbox"
+                      checked={propriedades.includes(id)}
+                      onChange={(e) => setPropriedades((l) => (e.target.checked ? [...l, id] : l.filter((x) => x !== id)))}
+                    />
+                    {r}
+                  </label>
+                ))}
+              </div>
+              {alcanceDaArma === 'distancia' && (
+                <div className="tesouro__duas">
+                  <label className="campo">
+                    <span className="rotulo">Alcance normal (m)</span>
+                    <input
+                      name="alcanceNormal"
+                      inputMode="numeric"
+                      value={distancia[0]}
+                      onChange={(e) => setDistancia([e.target.value, distancia[1]])}
+                    />
+                  </label>
+                  <label className="campo">
+                    <span className="rotulo">Alcance longo (m)</span>
+                    <input
+                      name="alcanceLongo"
+                      inputMode="numeric"
+                      value={distancia[1]}
+                      onChange={(e) => setDistancia([distancia[0], e.target.value])}
+                    />
+                  </label>
+                </div>
+              )}
+            </fieldset>
+          )}
           <label className="campo">
             <span className="rotulo">Notas</span>
             <input name="notas" value={notas} onChange={(e) => setNotas(e.target.value)} autoComplete="off" />
           </label>
-          <button type="submit" className="botao botao--primario" disabled={!nome.trim()}>
+          <button type="submit" className="botao botao--primario" disabled={!nome.trim() || (temArma && !dano)}>
             {inicial ? 'Salvar' : 'Adicionar'}
           </button>
         </form>

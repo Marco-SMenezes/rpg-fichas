@@ -5,6 +5,9 @@ import {
   aplicarAtribuicao,
   aplicarEntregaDeTesouro,
   buscarNoCatalogo,
+  contarDados,
+  danoValido,
+  montarDano,
   dividirMoedas,
   itemDoCatalogo,
   receberEntrega,
@@ -119,5 +122,38 @@ describe('catálogo', () => {
     const i = itemDoCatalogo('adaga', 3)!
     expect(i).toMatchObject({ nome: 'Adaga', quantidade: 3, peso: 0.5, valorPo: 2, itemId: 'adaga' })
     expect(itemDoCatalogo('nao-existe')).toBeNull()
+  })
+})
+
+describe('dano por dados', () => {
+  it('monta o dano com os dados maiores primeiro', () => {
+    expect(montarDano({ 6: 1 })).toBe('1d6')
+    expect(montarDano({ 4: 1, 8: 2 })).toBe('2d8+1d4')
+    expect(montarDano({})).toBe('')
+    expect(montarDano({ 6: 0, 4: 1 })).toBe('1d4')
+  })
+  it('conta os dados de um dano e ignora o que não é só dado', () => {
+    expect(contarDados('2d6+1d4')).toEqual({ 6: 2, 4: 1 })
+    expect(contarDados('1d8+3')).toEqual({})
+    expect(contarDados('')).toEqual({})
+  })
+  it('valida o dano', () => {
+    expect(danoValido('1d8')).toBe(true)
+    expect(danoValido('2d6+1d4')).toBe(true)
+    for (const ruim of ['', '1d7', 'd8', '1d8+3', '0d6', '1d6+', '1d20', 'abc', '1d6+1d6+1d6+1d6+1d6']) expect(danoValido(ruim)).toBe(false)
+  })
+  it('a arma própria vai para o inventário, sem mexer no butim', () => {
+    const arma = {
+      categoria: 'marcial' as const,
+      alcance: 'corpo' as const,
+      dano: '1d8+1d6',
+      tipoDano: 'cortante' as const,
+      propriedades: ['leve' as const],
+    }
+    const p = receberEntrega(base, { moedas: SEM_MOEDAS, itens: [{ uid: 'x', nome: 'Lâmina viva', quantidade: 1, peso: 1, arma }] })
+    expect(p.inventario[0]!.arma).toEqual(arma)
+    expect(p.inventario[0]!.arma).not.toBe(arma)
+    expect(itemDoCatalogo('espadaLonga')!.arma).toMatchObject({ dano: '1d8', tipoDano: 'cortante', alcance: 'corpo', categoria: 'marcial' })
+    expect(itemDoCatalogo('mochila')?.arma).toBeUndefined()
   })
 })

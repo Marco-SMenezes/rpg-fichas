@@ -91,6 +91,17 @@ export interface Arma {
   distancia?: [number, number]
 }
 
+/** Arma criada pelo mestre (ou o dano de uma arma do catálogo, editado): vale no lugar dos dados do catálogo. */
+export interface ArmaPropria {
+  categoria: CategoriaArma
+  alcance: 'corpo' | 'distancia'
+  dano: string
+  tipoDano: 'perfurante' | 'cortante' | 'concussao'
+  propriedades: PropriedadeArma[]
+  versatil?: string
+  distancia?: [number, number]
+}
+
 export type PropriedadeArma =
   | 'acuidade'
   | 'leve'
@@ -480,6 +491,8 @@ export interface ItemInventario {
   /** Arma na mochila: não aparece nos ataques. Ausente = em uso (fichas antigas). */
   guardado?: boolean
   magico?: ItemMagico
+  /** Dano e propriedades próprios da arma; sem isso, vêm do catálogo (pelo `itemId`). */
+  arma?: ArmaPropria
   /** Cargas ou usos (varinha, poção, munição especial). */
   cargas?: { atual: number; maximo: number }
   /** Mochila, bolsa ou baú: guarda outros itens. `semPeso` = o conteúdo não pesa (bolsa de carga). */

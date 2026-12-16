@@ -6092,3 +6092,41 @@ span.termo {
 .tesouro__voltar {
   justify-self: start;
 }
+
+.tesouro__arma {
+  display: grid;
+  gap: var(--espaco-2, 0.5rem);
+  border: 1px solid var(--borda, currentColor);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin: 0;
+}
+.tesouro__dados {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.4rem;
+}
+.tesouro__dado {
+  min-height: 44px;
+  justify-content: center;
+}
+.tesouro__dano {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-height: 2rem;
+  align-items: center;
+}
+.tesouro__ficha {
+  border: 1px solid var(--borda, currentColor);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.tesouro__propriedades {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
