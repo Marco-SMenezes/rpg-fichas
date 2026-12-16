@@ -441,7 +441,8 @@ function EditorDeItem({
   aoFechar: () => void
   aoSalvar: (i: ItemDoButim) => void
 }) {
-  const [busca, setBusca] = useState('')
+  // Sugestões do catálogo aparecem enquanto se digita o nome de um item novo.
+  const [sugerir, setSugerir] = useState(false)
   const [nome, setNome] = useState('')
   const [itemId, setItemId] = useState<string | null>(null)
   const [quantidade, setQuantidade] = useState('1')
@@ -456,7 +457,7 @@ function EditorDeItem({
   // Abre sempre com os campos do item editado, ou vazios para um item novo.
   useEffect(() => {
     if (!aberto) return
-    setBusca('')
+    setSugerir(false)
     setNome(inicial?.nome ?? '')
     setItemId(inicial?.itemId ?? null)
     setQuantidade(String(inicial?.quantidade ?? 1))
@@ -469,7 +470,7 @@ function EditorDeItem({
     setNotas(inicial?.notas ?? '')
   }, [aberto, inicial])
 
-  const resultados = useMemo(() => (busca.trim() ? buscarNoCatalogo(busca, 8) : []), [busca])
+  const resultados = useMemo(() => (!inicial && sugerir && nome.trim() ? buscarNoCatalogo(nome, 6) : []), [inicial, sugerir, nome])
 
   function partirDe(id: string) {
     const base = itemDoCatalogo(id)
@@ -478,7 +479,7 @@ function EditorDeItem({
     setItemId(base.itemId ?? null)
     setValor(base.valorPo ? String(base.valorPo) : '')
     setPeso(base.peso ? String(base.peso) : '')
-    setBusca('')
+    setSugerir(false)
   }
 
   const decimal = (t: string) => Math.max(0, Number(t.replace(',', '.')) || 0)
@@ -504,32 +505,35 @@ function EditorDeItem({
   return (
     <Dialogo aberto={aberto} titulo={inicial ? 'Editar item do butim' : 'Adicionar item ao butim'} aoFechar={aoFechar}>
       <form className="tesouro__form" onSubmit={enviar}>
-        {!inicial && (
-          <div className="campo">
-            <label className="campo">
-              <span className="rotulo">Partir de um item do catálogo</span>
-              <input name="busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" />
-            </label>
-            {resultados.length > 0 && (
-              <ul className="tesouro__catalogo">
-                {resultados.map((i) => (
-                  <li key={i.id}>
-                    <button type="button" className="tesouro__opcao" onClick={() => partirDe(i.id)}>
-                      <strong>{i.nome}</strong>
-                      <span className="suave numeros">
-                        {formatarNumero(i.peso)} kg · {formatarNumero(i.precoPo)} PO
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-        <label className="campo">
-          <span className="rotulo">Nome</span>
-          <input name="nome" value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="off" />
-        </label>
+        <div className="campo">
+          <label className="campo">
+            <span className="rotulo">Nome</span>
+            <input
+              name="nome"
+              value={nome}
+              onChange={(e) => {
+                setNome(e.target.value)
+                setSugerir(true)
+              }}
+              required
+              autoComplete="off"
+            />
+          </label>
+          {resultados.length > 0 && (
+            <ul className="tesouro__catalogo" aria-label="Itens do catálogo">
+              {resultados.map((i) => (
+                <li key={i.id}>
+                  <button type="button" className="tesouro__opcao" onClick={() => partirDe(i.id)}>
+                    <strong>{i.nome}</strong>
+                    <span className="suave numeros">
+                      {formatarNumero(i.peso)} kg · {formatarNumero(i.precoPo)} PO
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div className="tesouro__tres">
           <label className="campo">
             <span className="rotulo">Quantidade</span>

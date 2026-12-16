@@ -66,7 +66,7 @@ test.describe('Tesouro', () => {
     const nuvem = await abrir(page)
     await page.getByRole('button', { name: 'Adicionar item' }).click()
     const dialogo = page.getByRole('dialog', { name: 'Adicionar item ao butim' })
-    await dialogo.getByLabel('Partir de um item do catálogo').fill('ESPADA lo')
+    await dialogo.getByLabel('Nome').fill('ESPADA lo')
     await dialogo.getByRole('button', { name: /^Espada longa/ }).click()
     // O livro preenche nome, valor e peso; dá para mudar tudo antes de entrar.
     await expect(dialogo.getByLabel('Nome')).toHaveValue('Espada longa')

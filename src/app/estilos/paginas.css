@@ -6069,7 +6069,7 @@ span.termo {
 }
 .tesouro__opcao {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--e-12);
   inline-size: 100%;
