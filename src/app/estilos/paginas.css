@@ -3615,9 +3615,17 @@ html.na-aba-dados .resultado {
   margin: 0;
 }
 .combate__barra {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--e-8);
+}
+.combate__barra .botao,
+.combate__proximo {
+  justify-content: center;
+  text-align: center;
+}
+.combate__proximo {
+  inline-size: 100%;
 }
 .combate__lista {
   list-style: none;
