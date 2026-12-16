@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { guardarPersonagensDoMestre, personagemDoMestre } from './fichas'
+import { guardarPersonagensDoMestre, guerreiro, personagemDoMestre } from './fichas'
 import { EU, ligarNuvem } from './nuvem-simulada'
 
 const jogador = (n: number) => `00000000-0000-0000-0000-0000000001${n}0`
@@ -68,5 +68,57 @@ test.describe('montador de encontros', () => {
     await expect(medidor).toContainText('Trivial')
     await page.getByRole('button', { name: 'Apagar' }).click()
     await expect(page.getByText('Nenhum encontro salvo.')).toBeVisible()
+  })
+
+  test('levar ao combate: só os presentes entram, com os monstros numerados e a iniciativa deles rolada', async ({ page }) => {
+    const nuvem = await abrir(page)
+    for (const m of MEMBROS) nuvem.tabela('personagens').push({ id: m.personagem_id, dados: { ...guerreiro(3), id: m.personagem_id, nome: m.apelido }, excluido: false })
+    await page.getByRole('button', { name: 'Novo encontro' }).click()
+    await page.getByRole('button', { name: /Bruno/ }).click()
+    await page.getByRole('button', { name: /Kael/ }).click()
+    await adicionar(page, 'Goblin Teste')
+    await page.getByRole('button', { name: 'Mais Goblin Teste' }).click()
+    await page.getByRole('button', { name: 'Levar ao combate' }).click()
+    await expect(page.getByRole('dialog', { name: 'Levar ao combate' })).toContainText('2 monstros')
+    await expect(page.getByRole('dialog', { name: 'Levar ao combate' })).toContainText('Lia, Thorin, Mira')
+    await page.getByRole('button', { name: 'Começar combate' }).click()
+    const linhas = page.locator('li.combate__linha')
+    await expect(linhas).toHaveCount(5)
+    await expect(linhas.filter({ hasText: 'Goblin Teste 1' })).toHaveCount(1)
+    await expect(linhas.filter({ hasText: 'Goblin Teste 2' })).toHaveCount(1)
+    await expect(linhas.filter({ hasText: 'Kael' })).toHaveCount(0)
+    await expect(linhas.filter({ hasText: 'Bruno' })).toHaveCount(0)
+    await expect(linhas.filter({ hasText: 'Lia' })).toHaveCount(1)
+    const monstros = nuvem.tabela('participantes').filter((x) => x.tipo === 'monstro')
+    expect(monstros).toHaveLength(2)
+    expect(monstros.every((x) => typeof x.iniciativa === 'number')).toBe(true)
+  })
+
+  test('sem combate iniciado o montador já está lá e levar ao combate abre o combate', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }], membros: MEMBROS })
+    for (const m of MEMBROS) nuvem.tabela('personagens').push({ id: m.personagem_id, dados: { ...guerreiro(3), id: m.personagem_id, nome: m.apelido }, excluido: false })
+    await guardarPersonagensDoMestre(page, [personagemDoMestre('Goblin Teste', 'inimigo', { nd: '1/4', xp: 50 })])
+    await page.goto('#/c/c1/combate')
+    await expect(page.getByText('Nenhum combate agora.')).toBeVisible()
+    await page.getByRole('button', { name: 'Encontros', exact: true }).click()
+    await page.getByRole('button', { name: 'Novo encontro' }).click()
+    await adicionar(page, 'Goblin Teste')
+    await page.getByRole('button', { name: 'Levar ao combate' }).click()
+    await page.getByRole('button', { name: 'Começar combate' }).click()
+    await expect(page.locator('li.combate__linha')).toHaveCount(6)
+    expect(nuvem.tabela('combates')).toHaveLength(1)
+  })
+
+  test('sem jogadores com ficha o monstro gigante não vira "trivial": a barra avisa que faltam presentes', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }], combates: [{}] })
+    await guardarPersonagensDoMestre(page, [personagemDoMestre('Tarrasque Teste', 'inimigo', { nd: '30', xp: 155000 })])
+    await page.goto('#/c/c1/combate')
+    await page.getByRole('button', { name: 'Encontros', exact: true }).click()
+    await page.getByRole('button', { name: 'Novo encontro' }).click()
+    await adicionar(page, 'Tarrasque Teste')
+    const medidor = page.getByRole('region', { name: 'Dificuldade' })
+    await expect(medidor).toContainText('Sem jogadores')
+    await expect(medidor).toContainText('155.000 XP ajustado')
+    await expect(medidor).not.toContainText('Trivial')
   })
 })

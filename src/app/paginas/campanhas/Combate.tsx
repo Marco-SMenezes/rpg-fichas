@@ -10,6 +10,7 @@ import {
   comCondicao,
   condicoesDaFicha,
   ehAliadoCriatura,
+  nomesNumerados,
   ehInimigo,
   resumoDoPersonagem,
   vidaDaFichaLivre,
@@ -73,6 +74,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
   const [estado, setEstado] = useState<EstadoDoCombate | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+  const [montando, setMontando] = useState(false)
   // Enquanto uma gravação não termina, os toques novos são ignorados (os botões não apagam, para não piscar a cada toque).
   const emAndamento = useRef(false)
   const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -174,7 +176,25 @@ export function Combate({ c }: { c: MinhaCampanha }) {
             <button type="button" className="botao botao--primario" onClick={() => acao(() => novoCombate(c.id))}>
               <Icone nome="mais" />
               Novo combate
+            </button>{' '}
+            <button type="button" className="botao" onClick={() => setMontando(true)}>
+              <Icone nome="mais" />
+              Encontros
             </button>
+            <DialogoDeEncontros
+              aberto={montando}
+              campanhaId={c.id}
+              aoFechar={() => setMontando(false)}
+              aoLevar={(criaturas, presentes) => {
+                setMontando(false)
+                // Sem combate ainda: abre um e leva o encontro para ele.
+                acao(async () => {
+                  await novoCombate(c.id)
+                  const novo = await carregarCombate(c.id)
+                  if (novo.combate) setAviso(await levarEncontroAoCombate(c.id, novo.combate.id, novo.participantes, criaturas, presentes))
+                })
+              }}
+            />
           </div>
         )}
       </section>
@@ -500,6 +520,76 @@ async function linhaDaFicha(f: FichaDaMesa, usuario: string): Promise<NovaLinhaJ
   }
 }
 
+/** Traz para o combate os jogadores da mesa com ficha na nuvem (só os de `soEstes`, se vier); devolve o aviso. */
+async function trazerJogadoresDaMesa(campanhaId: string, combateId: string, participantes: Participante[], soEstes?: string[]) {
+  const mesa = await mesaDaCampanha(campanhaId)
+  const ja = new Set(participantes.map((p) => p.personagem_id))
+  const linhas: NovaLinhaJogador[] = []
+  let deFora = 0
+  for (const m of mesa) {
+    if (soEstes && !soEstes.includes(m.usuario)) continue
+    if (!m.personagem_id) {
+      deFora++
+      continue
+    }
+    if (ja.has(m.personagem_id)) continue
+    const f = await lerFichaDaMesa(m.personagem_id).catch(() => null)
+    if (!f) {
+      deFora++
+      continue
+    }
+    linhas.push(await linhaDaFicha(f, m.usuario))
+  }
+  await adicionarJogadores(combateId, linhas)
+  return [
+    linhas.length ? `${linhas.length} ${linhas.length === 1 ? 'jogador entrou' : 'jogadores entraram'} no combate.` : 'Nenhum jogador novo para entrar.',
+    deFora ? `${deFora} ${deFora === 1 ? 'jogador sem ficha na nuvem ficou de fora' : 'jogadores sem ficha na nuvem ficaram de fora'}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+/** Rola em segredo a iniciativa das criaturas que ainda não têm; devolve quantas rolou. */
+async function rolarIniciativas(participantes: Participante[]) {
+  const sem = participantes.filter((p) => (p.tipo === 'monstro' || ehAliadoCriatura(p)) && p.iniciativa === null)
+  for (const p of sem) {
+    const r = rolarExpressao(`1d20${sinal(p.desempate)}`, { rotulo: `Iniciativa · ${p.nome}`, secreta: true })
+    if (r) await alterarParticipante(p.id, { iniciativa: r.total })
+  }
+  return sem.length
+}
+
+/** Um monstro (com a foto reduzida) entra no combate; o papel decide se a vida fica escondida. */
+async function colocarMonstro(combateId: string, m: Monstro, qtd: number, rolar: boolean, nomes: string[]) {
+  // Foto do monstro vira miniatura (a do bestiário é grande demais para a linha do combate).
+  const foto = m.foto ? await miniatura(m.foto).catch(() => undefined) : undefined
+  const comFoto: Monstro = { ...m }
+  if (foto) comFoto.foto = foto
+  else delete comFoto.foto
+  // O papel manda: aliado entra com a vida visível à mesa; inimigo, com a vida escondida.
+  const adicionar = papelDe(m) === 'aliado' ? adicionarAliados : adicionarMonstros
+  await adicionar(combateId, comFoto, qtd, rolar, nomes)
+}
+
+/** Leva o encontro montado: só os jogadores presentes, os monstros com PV rolados e a iniciativa deles rolada. */
+async function levarEncontroAoCombate(
+  campanhaId: string,
+  combateId: string,
+  participantes: Participante[],
+  criaturas: { monstro: Monstro; quantidade: number }[],
+  presentes: string[],
+) {
+  await trazerJogadoresDaMesa(campanhaId, combateId, participantes, presentes)
+  const nomes = participantes.map((p) => p.nome)
+  for (const cr of criaturas) {
+    await colocarMonstro(combateId, cr.monstro, cr.quantidade, true, nomes)
+    nomes.push(...nomesNumerados(cr.monstro.nome, cr.quantidade, nomes))
+  }
+  const novo = await carregarCombate(campanhaId)
+  const n = await rolarIniciativas(novo.participantes)
+  return `Encontro levado ao combate. Iniciativa rolada em segredo para ${n} ${n === 1 ? 'criatura' : 'criaturas'}.`
+}
+
 function BarraDoMestre({
   c,
   estado,
@@ -516,55 +606,22 @@ function BarraDoMestre({
   const [montando, setMontando] = useState(false)
   const cb = estado.combate!
 
-  async function trazerJogadores() {
-    const mesa = await mesaDaCampanha(c.id)
-    const ja = new Set(estado.participantes.map((p) => p.personagem_id))
-    const linhas: NovaLinhaJogador[] = []
-    let deFora = 0
-    for (const m of mesa) {
-      if (!m.personagem_id) {
-        deFora++
-        continue
-      }
-      if (ja.has(m.personagem_id)) continue
-      const f = await lerFichaDaMesa(m.personagem_id).catch(() => null)
-      if (!f) {
-        deFora++
-        continue
-      }
-      linhas.push(await linhaDaFicha(f, m.usuario))
-    }
-    await adicionarJogadores(cb.id, linhas)
-    setAviso(
-      [
-        linhas.length
-          ? `${linhas.length} ${linhas.length === 1 ? 'jogador entrou' : 'jogadores entraram'} no combate.`
-          : 'Nenhum jogador novo para entrar.',
-        deFora ? `${deFora} ${deFora === 1 ? 'jogador sem ficha na nuvem ficou de fora' : 'jogadores sem ficha na nuvem ficaram de fora'}.` : '',
-      ]
-        .filter(Boolean)
-        .join(' '),
-    )
-  }
+  const trazerJogadores = async (soEstes?: string[]) => setAviso(await trazerJogadoresDaMesa(c.id, cb.id, estado.participantes, soEstes))
 
   function rolarIniciativaDosMonstros() {
-    const sem = estado.participantes.filter((p) => (p.tipo === 'monstro' || ehAliadoCriatura(p)) && p.iniciativa === null)
-    if (!sem.length) {
+    if (!estado.participantes.some((p) => (p.tipo === 'monstro' || ehAliadoCriatura(p)) && p.iniciativa === null)) {
       setAviso('Todas as criaturas já têm iniciativa.')
       return
     }
     acao(async () => {
-      for (const p of sem) {
-        const r = rolarExpressao(`1d20${sinal(p.desempate)}`, { rotulo: `Iniciativa · ${p.nome}`, secreta: true })
-        if (r) await alterarParticipante(p.id, { iniciativa: r.total })
-      }
-      setAviso(`Iniciativa rolada em segredo para ${sem.length} ${sem.length === 1 ? 'criatura' : 'criaturas'}.`)
+      const n = await rolarIniciativas(estado.participantes)
+      setAviso(`Iniciativa rolada em segredo para ${n} ${n === 1 ? 'criatura' : 'criaturas'}.`)
     })
   }
 
   return (
     <div className="combate__barra">
-      <button type="button" className="botao" onClick={() => acao(trazerJogadores)}>
+      <button type="button" className="botao" onClick={() => acao(() => trazerJogadores())}>
         <Icone nome="mais" />
         Jogadores da mesa
       </button>
@@ -576,7 +633,15 @@ function BarraDoMestre({
         <Icone nome="mais" />
         Encontros
       </button>
-      <DialogoDeEncontros aberto={montando} campanhaId={c.id} aoFechar={() => setMontando(false)} />
+      <DialogoDeEncontros
+        aberto={montando}
+        campanhaId={c.id}
+        aoFechar={() => setMontando(false)}
+        aoLevar={(criaturas, presentes) => {
+          setMontando(false)
+          acao(async () => setAviso(await levarEncontroAoCombate(c.id, cb.id, estado.participantes, criaturas, presentes)))
+        }}
+      />
       <button type="button" className="botao" onClick={rolarIniciativaDosMonstros}>
         <Icone nome="d20" />
         Iniciativa das criaturas
@@ -591,22 +656,7 @@ function BarraDoMestre({
         aoFechar={() => setEscolhendo(false)}
         aoAdicionar={(m, qtd, rolar) => {
           setEscolhendo(false)
-          acao(async () => {
-            // Foto do monstro vira miniatura (a do bestiário é grande demais para a linha do combate).
-            const foto = m.foto ? await miniatura(m.foto).catch(() => undefined) : undefined
-            const comFoto: Monstro = { ...m }
-            if (foto) comFoto.foto = foto
-            else delete comFoto.foto
-            // O papel manda: aliado entra com a vida visível à mesa; inimigo, com a vida escondida.
-            const adicionar = papelDe(m) === 'aliado' ? adicionarAliados : adicionarMonstros
-            await adicionar(
-              cb.id,
-              comFoto,
-              qtd,
-              rolar,
-              estado.participantes.map((p) => p.nome),
-            )
-          })
+          acao(() => colocarMonstro(cb.id, m, qtd, rolar, estado.participantes.map((p) => p.nome)))
         }}
       />
       {c.xp_automatico && xpDosDerrotados(estado.participantes, estado.segredos).total > 0 ? (

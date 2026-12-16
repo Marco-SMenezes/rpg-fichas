@@ -31,13 +31,24 @@ function resumoDasCriaturas(cs: CriaturaDoEncontro[]) {
 }
 
 /** Montador de encontros do mestre: lista de salvos, editor com dificuldade e XP. Mora dentro do combate. */
-export function DialogoDeEncontros({ aberto, campanhaId, aoFechar }: { aberto: boolean; campanhaId: string; aoFechar: () => void }) {
+export function DialogoDeEncontros({
+  aberto,
+  campanhaId,
+  aoFechar,
+  aoLevar,
+}: {
+  aberto: boolean
+  campanhaId: string
+  aoFechar: () => void
+  aoLevar: (criaturas: CriaturaDoEncontro[], presentes: string[]) => void
+}) {
   const [encontros, setEncontros] = useState<Encontro[] | null>(null)
   const [mesa, setMesa] = useState<MembroDaMesa[]>([])
   const [erro, setErro] = useState('')
   const [rascunho, setRascunho] = useState<Rascunho | null>(null)
   const [escolhendo, setEscolhendo] = useState(false)
   const [salvando, setSalvando] = useState(false)
+  const [levando, setLevando] = useState<Rascunho | null>(null)
 
   useEffect(() => {
     if (!aberto) return
@@ -60,6 +71,7 @@ export function DialogoDeEncontros({ aberto, campanhaId, aoFechar }: { aberto: b
   function fechar() {
     setRascunho(null)
     setEscolhendo(false)
+    setLevando(null)
     aoFechar()
   }
 
@@ -95,7 +107,7 @@ export function DialogoDeEncontros({ aberto, campanhaId, aoFechar }: { aberto: b
     }
   }
 
-  const titulo = escolhendo ? 'Escolher monstro' : rascunho ? 'Encontro' : 'Encontros'
+  const titulo = escolhendo ? 'Escolher monstro' : levando ? 'Levar ao combate' : rascunho ? 'Encontro' : 'Encontros'
 
   return (
     <Dialogo
@@ -104,7 +116,24 @@ export function DialogoDeEncontros({ aberto, campanhaId, aoFechar }: { aberto: b
       titulo={titulo}
       aoFechar={fechar}
       rodape={
-        escolhendo ? (
+        levando ? (
+          <>
+            <button type="button" className="botao" onClick={() => setLevando(null)}>
+              Voltar
+            </button>
+            <button
+              type="button"
+              className="botao botao--primario"
+              onClick={() => {
+                aoLevar(levando.criaturas, levando.presentes)
+                setLevando(null)
+                setRascunho(null)
+              }}
+            >
+              Começar combate
+            </button>
+          </>
+        ) : escolhendo ? (
           <button type="button" className="botao" onClick={() => setEscolhendo(false)}>
             Voltar ao encontro
           </button>
@@ -118,8 +147,16 @@ export function DialogoDeEncontros({ aberto, campanhaId, aoFechar }: { aberto: b
                 Apagar
               </button>
             )}
-            <button type="button" className="botao botao--primario" disabled={salvando} onClick={salvar}>
+            <button type="button" className="botao" disabled={salvando} onClick={salvar}>
               Salvar
+            </button>
+            <button
+              type="button"
+              className="botao botao--primario"
+              disabled={rascunho.criaturas.length === 0}
+              onClick={() => setLevando(rascunho)}
+            >
+              Levar ao combate
             </button>
           </>
         ) : undefined
@@ -130,7 +167,9 @@ export function DialogoDeEncontros({ aberto, campanhaId, aoFechar }: { aberto: b
           {erro}
         </p>
       )}
-      {escolhendo ? (
+      {levando ? (
+        <Confirmacao r={levando} jogadores={jogadores} />
+      ) : escolhendo ? (
         <SeletorDeMonstro
           paraCombate
           aoEscolher={(m) => {
@@ -141,7 +180,13 @@ export function DialogoDeEncontros({ aberto, campanhaId, aoFechar }: { aberto: b
       ) : rascunho ? (
         <Editor rascunho={rascunho} aoMudar={setRascunho} jogadores={jogadores} aoAdicionar={() => setEscolhendo(true)} />
       ) : (
-        <Lista encontros={encontros} jogadores={jogadores} aoNovo={novo} aoEditar={(e) => setRascunho({ id: e.id, nome: e.nome, criaturas: e.criaturas, presentes: e.presentes })} />
+        <Lista
+          encontros={encontros}
+          jogadores={jogadores}
+          aoNovo={novo}
+          aoEditar={(e) => setRascunho({ id: e.id, nome: e.nome, criaturas: e.criaturas, presentes: e.presentes })}
+          aoLevar={(e) => setLevando({ id: e.id, nome: e.nome, criaturas: e.criaturas, presentes: e.presentes })}
+        />
       )}
     </Dialogo>
   )
@@ -162,11 +207,13 @@ function Lista({
   jogadores,
   aoNovo,
   aoEditar,
+  aoLevar,
 }: {
   encontros: Encontro[] | null
   jogadores: MembroDaMesa[]
   aoNovo: () => void
   aoEditar: (e: Encontro) => void
+  aoLevar: (e: Encontro) => void
 }) {
   return (
     <div className="encontros">
@@ -189,13 +236,22 @@ function Lista({
               <li key={e.id} className="encontros__cartao">
                 <div className="encontros__titulo">
                   <h3>{e.nome}</h3>
-                  <Selo d={r.dificuldade} />
+                  {niveis.length > 0 && <Selo d={r.dificuldade} />}
                 </div>
                 <p className="suave">{resumoDasCriaturas(e.criaturas)}</p>
                 <p className="suave numeros">
                   {milhar(r.xpAjustado)} XP ajustado · {plural(niveis.length, 'jogador', 'jogadores')}
                 </p>
                 <div className="encontros__acoes">
+                  <button
+                    type="button"
+                    className="botao botao--primario"
+                    disabled={e.criaturas.length === 0}
+                    onClick={() => aoLevar(e)}
+                    aria-label={`Levar ${e.nome} ao combate`}
+                  >
+                    Levar ao combate
+                  </button>
                   <button type="button" className="botao" onClick={() => aoEditar(e)} aria-label={`Editar ${e.nome}`}>
                     Editar
                   </button>
@@ -205,6 +261,32 @@ function Lista({
           })}
         </ul>
       )}
+    </div>
+  )
+}
+
+function Confirmacao({ r, jogadores }: { r: Rascunho; jogadores: MembroDaMesa[] }) {
+  const presentes = jogadores.filter((j) => r.presentes.includes(j.usuario))
+  const total = r.criaturas.reduce((t, c) => t + c.quantidade, 0)
+  return (
+    <div className="encontros">
+      <p>
+        <b>{r.nome}</b> entra no combate com:
+      </p>
+      <ul className="encontros__confirma">
+        <li>
+          <b>{plural(total, 'monstro', 'monstros')}</b>
+          <span className="suave">{resumoDasCriaturas(r.criaturas)} · PV rolados pelos dados de vida</span>
+        </li>
+        <li>
+          <b>{plural(presentes.length, 'jogador', 'jogadores')}</b>
+          <span className="suave">{presentes.map(nomeDoMembro).join(', ') || 'Nenhum'}</span>
+        </li>
+        <li>
+          <b>Iniciativa</b>
+          <span className="suave">Os monstros rolam agora, em segredo; os jogadores rolam na ficha.</span>
+        </li>
+      </ul>
     </div>
   )
 }
@@ -319,7 +401,7 @@ function Editor({
       <section className="encontros__medidor" aria-label="Dificuldade">
         <p className="rotulo">Dificuldade</p>
         <div className="encontros__veredito">
-          <Selo d={r.dificuldade} />
+          {presentes.length > 0 ? <Selo d={r.dificuldade} /> : <span className="encontros__selo">Sem jogadores</span>}
           <span className="suave numeros">
             {milhar(r.xpAjustado)} XP ajustado para {plural(presentes.length, 'jogador', 'jogadores')}
           </span>
