@@ -1,0 +1,514 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { DndContext, KeyboardSensor, MouseSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { mesaDaCampanha, type MembroDaMesa, type MinhaCampanha } from '../../../nuvem/campanhas'
+import { enviarEntrega, entregasDaCampanha, obterButim, salvarButim, type Butim, type EntregaDeTesouro } from '../../../nuvem/tesouro'
+import { aplicarAtribuicao, dividirMoedas, repartirQuantidade, valorEmPo, type ItemDoButim, type Moedas } from '../../../regras/dnd5e/motor/tesouro'
+import type { Raridade } from '../../../regras/dnd5e/tipos'
+import { novoId } from '../../../regras/dnd5e/motor/criacao'
+import { Dialogo } from '../../componentes/Dialogo'
+import { Icone } from '../../componentes/Icone'
+import { formatarNumero } from '../../util'
+import { useCarga } from './usarCarga'
+
+const MOEDAS = [
+  ['pc', 'PC'],
+  ['pp', 'PP'],
+  ['pe', 'PE'],
+  ['po', 'PO'],
+  ['pl', 'PL'],
+] as const
+
+const RARIDADES: [Raridade, string][] = [
+  ['comum', 'Comum'],
+  ['incomum', 'Incomum'],
+  ['raro', 'Raro'],
+  ['muitoRaro', 'Muito raro'],
+  ['lendario', 'Lendário'],
+  ['artefato', 'Artefato'],
+]
+const NOME_DA_RARIDADE = Object.fromEntries(RARIDADES) as Record<Raridade, string>
+
+/** Quem recebe: membros com ficha de D&D 5e vinculada (o mestre não entra). */
+const recebe = (m: MembroDaMesa, mestre: string) => !!m.personagem_id && m.sistema === 'dnd5e' && m.usuario !== mestre
+
+const nomeDe = (m: MembroDaMesa) => m.apelido || m.personagem_nome || 'Jogador'
+
+function resumoDeMoedas(m: Moedas): string {
+  return MOEDAS.filter(([t]) => m[t] > 0)
+    .map(([t, r]) => `${formatarNumero(m[t])} ${r}`)
+    .join(' · ')
+}
+
+function resumoDaEntrega(e: { moedas: Moedas; itens: ItemDoButim[] }): string {
+  const itens = e.itens.map((i) => (i.quantidade > 1 ? `${i.nome} ×${i.quantidade}` : i.nome))
+  return [resumoDeMoedas(e.moedas), ...itens].filter(Boolean).join(' · ')
+}
+
+/** Tesouro e butim: o mestre monta o butim, distribui entre as fichas vinculadas e entrega no inventário de cada uma. */
+export function Tesouro({ c }: { c: MinhaCampanha }) {
+  const butim = useCarga(() => obterButim(c.id), [c.id])
+  const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id])
+  if (!butim.dados || !mesa.dados) return <p className="suave">{butim.erro || mesa.erro || 'Carregando…'}</p>
+  return <Painel c={c} inicial={butim.dados} membros={mesa.dados.filter((m) => recebe(m, c.mestre))} />
+}
+
+type Atribuicao = Record<string, Record<string, number>>
+
+function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; membros: MembroDaMesa[] }) {
+  const [butim, setButim] = useState(inicial)
+  const [atribuicao, setAtribuicao] = useState<Atribuicao>({})
+  // Quem fica de fora da divisão das moedas (todos entram por padrão).
+  const [semMoedas, setSemMoedas] = useState<Record<string, boolean>>({})
+  const [adicionando, setAdicionando] = useState(false)
+  const [erro, setErro] = useState('')
+  const [entregando, setEntregando] = useState(false)
+  const [entregas, setEntregas] = useState<EntregaDeTesouro[]>([])
+  const [salvando, setSalvando] = useState<'' | 'salvando' | 'erro'>('')
+  const espera = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const sensores = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor))
+
+  // O butim fica guardado na campanha: salva pouco depois da última mudança.
+  function mudar(novo: Butim) {
+    setButim(novo)
+    setSalvando('salvando')
+    clearTimeout(espera.current)
+    espera.current = setTimeout(() => {
+      salvarButim(c.id, novo).then(
+        () => setSalvando(''),
+        () => setSalvando('erro'),
+      )
+    }, 500)
+  }
+  useEffect(() => () => clearTimeout(espera.current), [])
+
+  const nomes = useMemo(() => Object.fromEntries(membros.map((m) => [m.usuario, nomeDe(m)])), [membros])
+
+  // Entregas: relê ao abrir e a cada 10 s, para o "Aguardando" virar "Na ficha".
+  useEffect(() => {
+    let vivo = true
+    const ler = () =>
+      entregasDaCampanha(c.id).then(
+        (e) => vivo && setEntregas([...e].sort((a, b) => b.id - a.id)),
+        () => {},
+      )
+    void ler()
+    const t = setInterval(ler, 10_000)
+    return () => {
+      vivo = false
+      clearInterval(t)
+    }
+  }, [c.id])
+
+  const { entregas: porPessoa, restantes } = useMemo(() => aplicarAtribuicao(butim.itens, atribuicao), [butim.itens, atribuicao])
+  const recebemMoedas = membros.filter((m) => !semMoedas[m.usuario])
+  const { porPessoa: parte, sobra } = dividirMoedas(butim.moedas, recebemMoedas.length)
+
+  const atribuidos = (uid: string) => Object.values(atribuicao[uid] ?? {}).reduce((n, q) => n + q, 0)
+  const livre = (i: ItemDoButim) => i.quantidade - atribuidos(i.uid)
+
+  function darA(uid: string, usuario: string) {
+    const item = butim.itens.find((i) => i.uid === uid)
+    if (!item) return
+    setAtribuicao((a) => ({
+      ...a,
+      [uid]: { ...a[uid], [usuario]: (a[uid]?.[usuario] ?? 0) + item.quantidade - Object.values(a[uid] ?? {}).reduce((n, q) => n + q, 0) },
+    }))
+  }
+  function dividirEntreTodos(uid: string) {
+    const item = butim.itens.find((i) => i.uid === uid)
+    if (!item || membros.length === 0) return
+    const partes = repartirQuantidade(item.quantidade, membros.length)
+    setAtribuicao((a) => ({ ...a, [uid]: Object.fromEntries(membros.map((m, i) => [m.usuario, partes[i]!]).filter(([, q]) => (q as number) > 0)) }))
+  }
+  function devolver(uid: string, usuario: string) {
+    setAtribuicao((a) => {
+      const { [usuario]: _fora, ...resto } = a[uid] ?? {}
+      return { ...a, [uid]: resto }
+    })
+  }
+  function aoSoltar(e: DragEndEvent) {
+    if (e.over) darA(String(e.active.id), String(e.over.id))
+  }
+
+  function tirarItem(uid: string) {
+    mudar({ ...butim, itens: butim.itens.filter((i) => i.uid !== uid) })
+    setAtribuicao(({ [uid]: _fora, ...resto }) => resto)
+  }
+  function moeda(t: keyof Moedas, texto: string) {
+    const n = Math.min(100_000_000, Math.max(0, Math.floor(Number(texto) || 0)))
+    mudar({ ...butim, moedas: { ...butim.moedas, [t]: n } })
+  }
+
+  const conteudo = (usuario: string) => ({
+    moedas: semMoedas[usuario] ? { pc: 0, pp: 0, pe: 0, po: 0, pl: 0 } : parte,
+    itens: porPessoa[usuario] ?? [],
+  })
+  const vazio = (e: { moedas: Moedas; itens: ItemDoButim[] }) => e.itens.length === 0 && MOEDAS.every(([t]) => e.moedas[t] === 0)
+  const aEntregar = membros.filter((m) => !vazio(conteudo(m.usuario)))
+
+  async function entregar() {
+    setEntregando(true)
+    setErro('')
+    // Um salvamento pendente levaria o butim de antes da entrega: as entregas salvam por conta própria.
+    clearTimeout(espera.current)
+    let atual = butim
+    let atrib = atribuicao
+    for (const m of aEntregar) {
+      const e = conteudo(m.usuario)
+      try {
+        await enviarEntrega(c.id, m.usuario, m.personagem_id!, e)
+      } catch {
+        setErro(`Não foi possível entregar a ${nomeDe(m)}. Quem já recebeu não recebe de novo.`)
+        break
+      }
+      // Cada entrega feita sai do butim na hora: se a próxima falhar, nada se repete.
+      atual = {
+        moedas: Object.fromEntries(MOEDAS.map(([t]) => [t, atual.moedas[t] - e.moedas[t]])) as unknown as Moedas,
+        itens: atual.itens.map((i) => ({ ...i, quantidade: i.quantidade - (atrib[i.uid]?.[m.usuario] ?? 0) })).filter((i) => i.quantidade > 0),
+      }
+      atrib = Object.fromEntries(
+        Object.entries(atrib).map(([uid, q]) => [uid, Object.fromEntries(Object.entries(q).filter(([u]) => u !== m.usuario))]),
+      )
+      setButim(atual)
+      setAtribuicao(atrib)
+      try {
+        await salvarButim(c.id, atual)
+      } catch {
+        setSalvando('erro')
+      }
+    }
+    setEntregando(false)
+    void entregasDaCampanha(c.id).then(
+      (e) => setEntregas([...e].sort((a, b) => b.id - a.id)),
+      () => {},
+    )
+  }
+
+  function adicionar(item: ItemDoButim) {
+    mudar({ ...butim, itens: [...butim.itens, item] })
+    setAdicionando(false)
+  }
+
+  return (
+    <div className="tesouro">
+      <section className="bloco" aria-labelledby="t-butim">
+        <div className="bloco__cabeca">
+          <h2 id="t-butim">Butim</h2>
+          <span className="suave" role="status">
+            {salvando === 'salvando' ? 'Salvando…' : salvando === 'erro' ? 'Não foi possível salvar' : ''}
+          </span>
+        </div>
+        <div className="tesouro__moedas">
+          {MOEDAS.map(([t, rotulo]) => (
+            <label key={t} className="campo">
+              <span className="rotulo">{rotulo}</span>
+              <input
+                className="numeros"
+                inputMode="numeric"
+                name={`moeda-${t}`}
+                value={butim.moedas[t] || ''}
+                placeholder="0"
+                onChange={(e) => moeda(t, e.target.value)}
+              />
+            </label>
+          ))}
+        </div>
+        <ul className="tesouro__lista">
+          {butim.itens.map((i) => (
+            <ItemArrastavel
+              key={i.uid}
+              item={i}
+              livre={livre(i)}
+              membros={membros}
+              aoDar={(u) => darA(i.uid, u)}
+              aoDividir={() => dividirEntreTodos(i.uid)}
+              aoTirar={() => tirarItem(i.uid)}
+            />
+          ))}
+        </ul>
+        <div className="tesouro__acoes">
+          <button type="button" className="botao" onClick={() => setAdicionando(true)}>
+            <Icone nome="mais" />
+            Adicionar item
+          </button>
+          <span className="suave numeros">
+            {valorEmPo(butim.moedas, butim.itens) > 0 ? `≈ ${formatarNumero(valorEmPo(butim.moedas, butim.itens))} PO` : ''}
+          </span>
+        </div>
+      </section>
+
+      <section className="bloco" aria-labelledby="t-distribuir">
+        <h2 id="t-distribuir">Distribuir</h2>
+        {membros.length === 0 ? (
+          <p className="suave">Nenhum jogador com ficha de D&amp;D 5e vinculada.</p>
+        ) : (
+          <DndContext sensors={sensores} onDragEnd={aoSoltar}>
+            <div className="tesouro__colunas">
+              {membros.map((m) => (
+                <Coluna
+                  key={m.usuario}
+                  membro={m}
+                  conteudo={conteudo(m.usuario)}
+                  comMoedas={!semMoedas[m.usuario]}
+                  aoAlternarMoedas={() => setSemMoedas((s) => ({ ...s, [m.usuario]: !s[m.usuario] }))}
+                  aoDevolver={(uid) => devolver(uid, m.usuario)}
+                />
+              ))}
+            </div>
+          </DndContext>
+        )}
+        {restantes.length > 0 && membros.length > 0 && (
+          <p className="suave">Sem dono: {restantes.map((i) => (i.quantidade > 1 ? `${i.nome} ×${i.quantidade}` : i.nome)).join(', ')}</p>
+        )}
+        {MOEDAS.some(([t]) => sobra[t] > 0) && recebemMoedas.length > 0 && <p className="suave numeros">Sobram {resumoDeMoedas(sobra)}</p>}
+        {erro && (
+          <p className="aviso" role="alert">
+            {erro}
+          </p>
+        )}
+        <div className="tesouro__acoes">
+          <button type="button" className="botao botao--primario" disabled={entregando || aEntregar.length === 0} onClick={() => void entregar()}>
+            {entregando ? 'Entregando…' : 'Entregar nas fichas'}
+          </button>
+        </div>
+      </section>
+
+      {entregas.length > 0 && (
+        <section className="bloco" aria-labelledby="t-entregas">
+          <h2 id="t-entregas">Entregas</h2>
+          <ul className="tesouro__lista">
+            {entregas.slice(0, 12).map((e) => (
+              <li key={e.id} className="tesouro__entrega">
+                <div>
+                  <strong>{nomes[e.usuario] ?? 'Jogador'}</strong>
+                  <br />
+                  <span className="suave numeros">{resumoDaEntrega(e)}</span>
+                </div>
+                <span className={e.aplicado ? 'etiqueta etiqueta--aliado' : 'etiqueta'}>{e.aplicado ? 'Na ficha' : 'Aguardando'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <NovoItem aberto={adicionando} aoFechar={() => setAdicionando(false)} aoAdicionar={adicionar} />
+    </div>
+  )
+}
+
+function ItemArrastavel({
+  item,
+  livre,
+  membros,
+  aoDar,
+  aoDividir,
+  aoTirar,
+}: {
+  item: ItemDoButim
+  livre: number
+  membros: MembroDaMesa[]
+  aoDar: (usuario: string) => void
+  aoDividir: () => void
+  aoTirar: () => void
+}) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: item.uid })
+  const estilo = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 3 } : undefined
+  return (
+    <li ref={setNodeRef} style={estilo} className={`tesouro__item${isDragging ? ' tesouro__item--arrastando' : ''}`}>
+      <button type="button" className="tesouro__alca" aria-label={`Arrastar ${item.nome}`} {...attributes} {...listeners}>
+        <Icone nome="alca" />
+      </button>
+      <div className="tesouro__nome">
+        <strong>
+          {item.nome}
+          {item.quantidade > 1 && <span className="numeros"> ×{item.quantidade}</span>}
+        </strong>
+        <span className="suave">
+          {[
+            item.magico ? NOME_DA_RARIDADE[item.magico.raridade] : '',
+            item.magico?.sintonia ? 'requer sintonia' : '',
+            item.valorPo ? `${formatarNumero(item.valorPo)} PO cada` : '',
+            livre < item.quantidade ? (livre === 0 ? 'todos com dono' : `${livre} sem dono`) : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      </div>
+      <label className="tesouro__dar">
+        <select
+          aria-label={`Dar ${item.nome} a`}
+          value=""
+          disabled={livre === 0 || membros.length === 0}
+          onChange={(e) => {
+            if (e.target.value === '*') aoDividir()
+            else if (e.target.value) aoDar(e.target.value)
+          }}
+        >
+          <option value="">Dar a…</option>
+          {membros.map((m) => (
+            <option key={m.usuario} value={m.usuario}>
+              {nomeDe(m)}
+            </option>
+          ))}
+          {item.quantidade > 1 && membros.length > 1 && <option value="*">Dividir entre todos</option>}
+        </select>
+      </label>
+      <button type="button" className="botao" aria-label={`Tirar ${item.nome} do butim`} onClick={aoTirar}>
+        <Icone nome="lixo" />
+      </button>
+    </li>
+  )
+}
+
+function Coluna({
+  membro,
+  conteudo,
+  comMoedas,
+  aoAlternarMoedas,
+  aoDevolver,
+}: {
+  membro: MembroDaMesa
+  conteudo: { moedas: Moedas; itens: ItemDoButim[] }
+  comMoedas: boolean
+  aoAlternarMoedas: () => void
+  aoDevolver: (uid: string) => void
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: membro.usuario })
+  const nome = nomeDe(membro)
+  return (
+    <section ref={setNodeRef} className={`tesouro__coluna${isOver ? ' tesouro__coluna--sobre' : ''}`} aria-label={`Butim de ${nome}`}>
+      <h3>
+        {nome}
+        <span className="suave numeros">
+          {' '}
+          · {conteudo.itens.length} {conteudo.itens.length === 1 ? 'item' : 'itens'}
+        </span>
+      </h3>
+      <p className="numeros tesouro__parte">{comMoedas ? resumoDeMoedas(conteudo.moedas) || '—' : 'Sem moedas'}</p>
+      <label className="alternar">
+        <input type="checkbox" checked={comMoedas} onChange={aoAlternarMoedas} />
+        Moedas
+      </label>
+      <ul className="tesouro__lista">
+        {conteudo.itens.map((i) => (
+          <li key={i.uid} className="tesouro__com-dono">
+            <span>
+              {i.nome}
+              {i.quantidade > 1 && <span className="numeros"> ×{i.quantidade}</span>}
+            </span>
+            <button type="button" className="botao" aria-label={`Devolver ${i.nome} de ${nome}`} onClick={() => aoDevolver(i.uid)}>
+              <Icone nome="fechar" tamanho={16} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+type TipoDeItem = 'item' | 'magico' | 'gema'
+
+function NovoItem({ aberto, aoFechar, aoAdicionar }: { aberto: boolean; aoFechar: () => void; aoAdicionar: (i: ItemDoButim) => void }) {
+  const [tipo, setTipo] = useState<TipoDeItem>('item')
+  const [nome, setNome] = useState('')
+  const [quantidade, setQuantidade] = useState('1')
+  const [valor, setValor] = useState('')
+  const [peso, setPeso] = useState('')
+  const [raridade, setRaridade] = useState<Raridade>('incomum')
+  const [sintonia, setSintonia] = useState(false)
+  const [bonus, setBonus] = useState('0')
+
+  function enviar(e: FormEvent) {
+    e.preventDefault()
+    if (!nome.trim()) return
+    const q = Math.min(9999, Math.max(1, Math.floor(Number(quantidade) || 1)))
+    const item: ItemDoButim = {
+      uid: novoId('butim'),
+      nome: nome.trim(),
+      quantidade: q,
+      peso: tipo === 'gema' ? 0 : Math.max(0, Number(peso.replace(',', '.')) || 0),
+      ...(tipo === 'gema' || valor ? { valorPo: Math.max(0, Number(valor.replace(',', '.')) || 0) } : {}),
+      ...(tipo === 'magico' ? { magico: { raridade, sintonia, sintonizado: false, bonus: Number(bonus) || 0 } } : {}),
+    }
+    aoAdicionar(item)
+    setNome('')
+    setQuantidade('1')
+    setValor('')
+    setPeso('')
+    setSintonia(false)
+    setBonus('0')
+  }
+
+  return (
+    <Dialogo aberto={aberto} titulo="Adicionar item ao butim" aoFechar={aoFechar}>
+      <form className="tesouro__form" onSubmit={enviar}>
+        <div className="segmentos" role="group" aria-label="Tipo de item">
+          {(
+            [
+              ['item', 'Item'],
+              ['magico', 'Item mágico'],
+              ['gema', 'Gema ou arte'],
+            ] as const
+          ).map(([t, r]) => (
+            <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)}>
+              {r}
+            </button>
+          ))}
+        </div>
+        <label className="campo">
+          <span className="rotulo">Nome</span>
+          <input name="nome" value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="off" />
+        </label>
+        <div className="tesouro__duas">
+          <label className="campo">
+            <span className="rotulo">Quantidade</span>
+            <input name="quantidade" inputMode="numeric" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
+          </label>
+          <label className="campo">
+            <span className="rotulo">Valor (PO)</span>
+            <input name="valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
+          </label>
+        </div>
+        {tipo !== 'gema' && (
+          <label className="campo">
+            <span className="rotulo">Peso (kg)</span>
+            <input name="peso" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} />
+          </label>
+        )}
+        {tipo === 'magico' && (
+          <>
+            <div className="tesouro__duas">
+              <label className="campo">
+                <span className="rotulo">Raridade</span>
+                <select name="raridade" value={raridade} onChange={(e) => setRaridade(e.target.value as Raridade)}>
+                  {RARIDADES.map(([id, r]) => (
+                    <option key={id} value={id}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="campo">
+                <span className="rotulo">Bônus</span>
+                <select name="bonus" value={bonus} onChange={(e) => setBonus(e.target.value)}>
+                  {['0', '1', '2', '3'].map((b) => (
+                    <option key={b} value={b}>
+                      {b === '0' ? 'Nenhum' : `+${b}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="alternar">
+              <input type="checkbox" checked={sintonia} onChange={(e) => setSintonia(e.target.checked)} />
+              Requer sintonização
+            </label>
+          </>
+        )}
+        <button type="submit" className="botao botao--primario" disabled={!nome.trim()}>
+          Adicionar
+        </button>
+      </form>
+    </Dialogo>
+  )
+}

@@ -36,6 +36,7 @@ import { OpcoesDeRegra } from './OpcoesDeRegra'
 import { regrasDeCampanha } from '../../../regras/sistemas'
 import { Escudo } from './Escudo'
 import { Trilhas } from './Trilhas'
+import { Tesouro } from './Tesouro'
 import { useCarga } from './usarCarga'
 import { carregarCombate, ouvirCombate } from '../../../nuvem/combate'
 import { ordenarParticipantes } from '../../../combate/regras'
@@ -97,7 +98,8 @@ function ConteudoCampanha({
 }) {
   const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id, c.meuPersonagem])
   // O escudo só existe para o mestre; jogador que abrir o endereço vê a campanha.
-  const abaReal = (aba === 'escudo' || aba === 'trilhas') && !c.souMestre ? null : aba
+  const temTesouro = c.souMestre && c.sistema === 'dnd5e'
+  const abaReal = ((aba === 'escudo' || aba === 'trilhas') && !c.souMestre) || (aba === 'tesouro' && !temTesouro) ? null : aba
   const [editando, setEditando] = useState(false)
   return (
     <>
@@ -159,6 +161,12 @@ function ConteudoCampanha({
             Trilhas
           </a>
         )}
+        {temTesouro && (
+          <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'tesouro')} aria-current={abaReal === 'tesouro' ? 'page' : undefined}>
+            <Icone nome="tesouro" />
+            Tesouro
+          </a>
+        )}
       </nav>
 
       {aba === 'combate' ? (
@@ -169,6 +177,8 @@ function ConteudoCampanha({
         <Escudo c={c} />
       ) : abaReal === 'trilhas' ? (
         <Trilhas c={c} />
+      ) : abaReal === 'tesouro' ? (
+        <Tesouro c={c} />
       ) : (
         <>
           {/* Faixas inteiras, uma embaixo da outra: sem colunas, não sobram buracos. A mesa vem primeiro. */}

@@ -7,7 +7,7 @@ function consulta(tabela?: string) {
   const pedido = { tabela, passos: [] as unknown[][] }
   pedidos.push(pedido)
   const q: Record<string, unknown> = {}
-  for (const m of ['select', 'insert', 'upsert', 'eq', 'gt', 'order']) q[m] = (...a: unknown[]) => (pedido.passos.push([m, ...a]), q)
+  for (const m of ['select', 'insert', 'upsert', 'eq', 'order', 'limit']) q[m] = (...a: unknown[]) => (pedido.passos.push([m, ...a]), q)
   q.then = (ok: (r: unknown) => unknown, nok: (e: unknown) => unknown) =>
     Promise.resolve(respostas.shift() ?? { data: [], error: null }).then(ok, nok)
   return q
@@ -22,7 +22,17 @@ const cliente = {
 }
 vi.mock('./nuvem', () => ({ obterCliente: async () => cliente, usuarioAtual: () => 'eu', depoisDeSincronizar: () => {} }))
 
-import { confirmarEntrega, enviarEntrega, entregasDaCampanha, lerButim, lerItens, lerMoedas, minhasEntregasPendentes, obterButim, salvarButim } from './tesouro'
+import {
+  confirmarEntrega,
+  enviarEntrega,
+  entregasDaCampanha,
+  lerButim,
+  lerItens,
+  lerMoedas,
+  minhasEntregasPendentes,
+  obterButim,
+  salvarButim,
+} from './tesouro'
 
 beforeEach(() => {
   pedidos.length = 0
@@ -67,7 +77,8 @@ describe('butim', () => {
   })
   it('salvarButim faz upsert por campanha', async () => {
     await salvarButim('c1', { moedas: { pc: 0, pp: 0, pe: 0, po: 1, pl: 0 }, itens: [] })
-    const [m, linha] = pedidos[0]!.passos[0]! as [string, { campanha_id: string; dados: unknown }]
+    const [m, linha, opcoes] = pedidos[0]!.passos[0]! as [string, { campanha_id: string; dados: unknown }, { onConflict: string }]
+    expect(opcoes).toEqual({ onConflict: 'campanha_id' })
     expect(m).toBe('upsert')
     expect(linha.campanha_id).toBe('c1')
     expect(linha.dados).toEqual({ moedas: { pc: 0, pp: 0, pe: 0, po: 1, pl: 0 }, itens: [] })
@@ -81,10 +92,19 @@ describe('entregas', () => {
     expect(pedidos[0]!.passos[0]![1]).toMatchObject({ campanha_id: 'c1', usuario: 'u1', personagem_id: 'pj1', moedas: { po: 105 } })
   })
   it('minhasEntregasPendentes pede só as minhas, não aplicadas, e limpa o conteúdo', async () => {
-    respostas = [{ data: [{ id: 7, campanha_id: 'c1', usuario: 'eu', personagem_id: 'pj1', aplicado: false, moedas: { po: 3 }, itens: 'lixo' }], error: null }]
+    respostas = [
+      { data: [{ id: 7, campanha_id: 'c1', usuario: 'eu', personagem_id: 'pj1', aplicado: false, moedas: { po: 3 }, itens: 'lixo' }], error: null },
+    ]
     const e = await minhasEntregasPendentes()
-    expect(e).toEqual([{ id: 7, campanha_id: 'c1', usuario: 'eu', personagem_id: 'pj1', aplicado: false, moedas: { pc: 0, pp: 0, pe: 0, po: 3, pl: 0 }, itens: [] }])
-    expect(pedidos[0]!.passos).toEqual(expect.arrayContaining([['eq', 'usuario', 'eu'], ['eq', 'aplicado', false]]))
+    expect(e).toEqual([
+      { id: 7, campanha_id: 'c1', usuario: 'eu', personagem_id: 'pj1', aplicado: false, moedas: { pc: 0, pp: 0, pe: 0, po: 3, pl: 0 }, itens: [] },
+    ])
+    expect(pedidos[0]!.passos).toEqual(
+      expect.arrayContaining([
+        ['eq', 'usuario', 'eu'],
+        ['eq', 'aplicado', false],
+      ]),
+    )
   })
   it('entregasDaCampanha filtra pela campanha', async () => {
     await entregasDaCampanha('c9')
