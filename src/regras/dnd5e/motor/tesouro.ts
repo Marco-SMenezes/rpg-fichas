@@ -122,3 +122,15 @@ export function receberEntrega(p: Personagem, entrega: Entrega): Personagem {
   }
   return { ...p, inventario, moedas: somarMoedas(p.moedas, entrega.moedas) }
 }
+
+/**
+ * Aplica uma entrega do mestre uma vez só: o id fica anotado na ficha, então salvar e confirmar de novo (ou outro aparelho
+ * da mesma conta) não soma duas vezes.
+ */
+export function aplicarEntregaDeTesouro(p: Personagem, e: Entrega & { id: number }): { ficha: Personagem; mudou: boolean } {
+  const aplicadas = p.entregasDeTesouroAplicadas ?? []
+  if (aplicadas.includes(e.id)) return { ficha: p, mudou: false }
+  const ficha = receberEntrega(p, e)
+  ficha.entregasDeTesouroAplicadas = [...aplicadas, e.id].slice(-50)
+  return { ficha, mudou: true }
+}

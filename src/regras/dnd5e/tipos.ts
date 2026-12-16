@@ -700,6 +700,8 @@ export interface Personagem {
   liberacoes?: Record<string, number>
   /** Ids dos recados de nível já aplicados (só os 50 mais recentes). */
   ajustesDeNivelAplicados?: number[]
+  /** Ids das entregas de tesouro já aplicadas (só as 50 mais recentes). */
+  entregasDeTesouroAplicadas?: number[]
   /** Ids das liberações do mestre já recebidas. */
   liberacoesAplicadas?: number[]
   /** Foto do personagem (JPEG reduzido em data URL). Opcional. */

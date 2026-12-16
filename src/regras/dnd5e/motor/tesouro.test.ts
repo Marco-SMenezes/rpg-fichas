@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Personagem } from '../tipos'
-import { SEM_MOEDAS, aplicarAtribuicao, dividirMoedas, receberEntrega, repartirQuantidade, valorEmPo, type ItemDoButim } from './tesouro'
+import {
+  SEM_MOEDAS,
+  aplicarAtribuicao,
+  aplicarEntregaDeTesouro,
+  dividirMoedas,
+  receberEntrega,
+  repartirQuantidade,
+  valorEmPo,
+  type ItemDoButim,
+} from './tesouro'
 
 const base = { inventario: [], moedas: { pc: 1, pp: 2, pe: 3, po: 4, pl: 5 } } as unknown as Personagem
 const poção: ItemDoButim = { uid: 'a', nome: 'Poção de cura', quantidade: 2, peso: 0.25 }
@@ -72,5 +81,27 @@ describe('receberEntrega', () => {
     expect(p).not.toBe(base)
     expect(base.inventario).toHaveLength(0)
     expect(base.moedas.po).toBe(4)
+  })
+})
+
+describe('aplicarEntregaDeTesouro', () => {
+  const entrega = { id: 7, moedas: { ...SEM_MOEDAS, po: 10 }, itens: [poção] }
+  it('aplica uma vez e anota o id na ficha', () => {
+    const { ficha, mudou } = aplicarEntregaDeTesouro(base, entrega)
+    expect(mudou).toBe(true)
+    expect(ficha.moedas.po).toBe(14)
+    expect(ficha.entregasDeTesouroAplicadas).toEqual([7])
+  })
+  it('a mesma entrega de novo não soma outra vez', () => {
+    const { ficha } = aplicarEntregaDeTesouro(base, entrega)
+    const de_novo = aplicarEntregaDeTesouro(ficha, entrega)
+    expect(de_novo.mudou).toBe(false)
+    expect(de_novo.ficha).toBe(ficha)
+  })
+  it('guarda só os 50 ids mais recentes', () => {
+    let f = base
+    for (let id = 1; id <= 55; id++) f = aplicarEntregaDeTesouro(f, { ...entrega, id }).ficha
+    expect(f.entregasDeTesouroAplicadas).toHaveLength(50)
+    expect(f.entregasDeTesouroAplicadas?.[0]).toBe(6)
   })
 })

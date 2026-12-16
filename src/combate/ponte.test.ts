@@ -19,9 +19,23 @@ const nuvemNivel = vi.hoisted(() => ({
   ouvirMeusRecadosDeNivel: vi.fn(),
 }))
 vi.mock('../nuvem/nivel', () => nuvemNivel)
+const nuvemTesouro = vi.hoisted(() => ({
+  minhasEntregasPendentes: vi.fn(),
+  confirmarEntrega: vi.fn(),
+  ouvirMinhasEntregas: vi.fn(),
+}))
+vi.mock('../nuvem/tesouro', () => nuvemTesouro)
 vi.mock('../nuvem/nuvem', () => ({ nuvem: { ler: () => ({ status: 'logado', aprovado: true }) } }))
 
-import { aoRolarIniciativa, aoSalvarFicha, aplicarAjustesPendentes, aplicarRecadosDeNivel, configurarPonte, reenviarPendentes, vidaParaEnviar } from './ponte'
+import {
+  aoRolarIniciativa,
+  aoSalvarFicha,
+  aplicarAjustesPendentes,
+  aplicarRecadosDeNivel,
+  configurarPonte,
+  reenviarPendentes,
+  vidaParaEnviar,
+} from './ponte'
 
 const escolhas: EscolhasDeCriacao = {
   nome: 'T',
@@ -57,6 +71,7 @@ beforeEach(() => {
     salvarFichaLivre: (f) => f,
     listarModelos: () => [],
   })
+  nuvemTesouro.minhasEntregasPendentes.mockResolvedValue([])
   nuvemCombate.meusParticipantes.mockResolvedValue([{ id: 'part-1', personagem_id: 'pj-1', tipo: 'jogador' }])
 })
 
@@ -145,6 +160,51 @@ describe('ponte ficha ↔ combate', () => {
     const { pv, pv_max, pv_temp, condicoes, ca } = vidaParaEnviar(fichas[0]!)
     // Na ficha escondida as marcas de morte não vão (o segredo não tem essas colunas).
     expect(nuvemCombate.alterarSegredo).toHaveBeenCalledWith('esc-1', { pv, pv_max, pv_temp, condicoes, ca })
+  })
+})
+
+describe('entregas de tesouro do mestre', () => {
+  const entrega = {
+    id: 21,
+    personagem_id: 'pj-1',
+    moedas: { pc: 0, pp: 0, pe: 0, po: 25, pl: 0 },
+    itens: [{ uid: 'a', nome: 'Poção de cura', quantidade: 2, peso: 0.25 }],
+  }
+  beforeEach(() => {
+    nuvemNivel.meusRecadosDeNivel.mockResolvedValue([])
+    nuvemTesouro.confirmarEntrega.mockResolvedValue(undefined)
+  })
+
+  it('põe moedas e itens na ficha, salva e só depois confirma', async () => {
+    const po = fichas[0]!.moedas.po
+    nuvemTesouro.minhasEntregasPendentes.mockResolvedValue([entrega])
+    expect(await aplicarRecadosDeNivel()).toBe(1)
+    expect(fichas[0]!.moedas.po).toBe(po + 25)
+    expect(fichas[0]!.inventario.find((i) => i.nome === 'Poção de cura')?.quantidade).toBe(2)
+    expect(nuvemTesouro.confirmarEntrega).toHaveBeenCalledWith(21)
+    expect(salvar.mock.invocationCallOrder[0]!).toBeLessThan(nuvemTesouro.confirmarEntrega.mock.invocationCallOrder[0]!)
+  })
+
+  it('app morreu depois de salvar: não soma de novo e confirma', async () => {
+    fichas = [{ ...fichas[0]!, entregasDeTesouroAplicadas: [21] }]
+    const po = fichas[0]!.moedas.po
+    nuvemTesouro.minhasEntregasPendentes.mockResolvedValue([entrega])
+    expect(await aplicarRecadosDeNivel()).toBe(0)
+    expect(fichas[0]!.moedas.po).toBe(po)
+    expect(salvar).not.toHaveBeenCalled()
+    expect(nuvemTesouro.confirmarEntrega).toHaveBeenCalledWith(21)
+  })
+
+  it('entrega de ficha de outro aparelho fica pendente', async () => {
+    nuvemTesouro.minhasEntregasPendentes.mockResolvedValue([{ ...entrega, personagem_id: 'outra' }])
+    expect(await aplicarRecadosDeNivel()).toBe(0)
+    expect(nuvemTesouro.confirmarEntrega).not.toHaveBeenCalled()
+  })
+
+  it('falha dos recados de nível não impede as entregas', async () => {
+    nuvemNivel.meusRecadosDeNivel.mockRejectedValue(new Error('sem rede'))
+    nuvemTesouro.minhasEntregasPendentes.mockResolvedValue([entrega])
+    expect(await aplicarRecadosDeNivel()).toBe(1)
   })
 })
 

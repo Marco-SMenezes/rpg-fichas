@@ -246,6 +246,11 @@ export class NuvemSimulada {
         if (a && a.usuario === EU && this.tabela('membros').some((m) => m.campanha_id === a.campanha_id && m.usuario === EU)) a.aplicado = true
         return { status: 200, corpo: null }
       }
+      case 'confirmar_entrega_de_tesouro': {
+        const a = this.tabela('entregas_de_tesouro').find((x) => x.id === args.a)
+        if (a && a.usuario === EU && this.tabela('membros').some((m) => m.campanha_id === a.campanha_id && m.usuario === EU)) a.aplicado = true
+        return { status: 200, corpo: null }
+      }
       default:
         return { status: 200, corpo: null }
     }
@@ -295,6 +300,8 @@ export class NuvemSimulada {
         const linha =
           nome === 'campanhas'
             ? campanha({ mestre: EU, ...nova })
+            : nome === 'entregas_de_tesouro'
+              ? { id: tabela.length + 1, aplicado: false, criado_em: new Date().toISOString(), ...nova }
             : nome === 'ajustes_de_nivel'
               ? { id: tabela.length + 1, xp: null, liberar: null, liberacao: null, aplicado: false, criado_em: new Date().toISOString(), ...nova }
               : { id: `id-${tabela.length + 1}`, ...nova }

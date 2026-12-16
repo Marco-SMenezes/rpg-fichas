@@ -5739,6 +5739,115 @@ span.termo {
   line-height: 1.55;
 }
 
+/* ---------- Tesouro ---------- */
+.tesouro {
+  display: grid;
+  gap: var(--e-24);
+}
+.tesouro__moedas {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--e-8);
+}
+.tesouro__lista {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--e-8);
+}
+.tesouro__item {
+  display: flex;
+  align-items: center;
+  gap: var(--e-12);
+  flex-wrap: wrap;
+  padding: var(--e-8) var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+.tesouro__item--arrastando {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+}
+.tesouro__nome {
+  flex: 1 1 160px;
+  display: grid;
+  min-width: 0;
+}
+.tesouro__alca {
+  display: none;
+  min-height: var(--toque);
+  min-width: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--tinta-suave);
+  cursor: grab;
+  touch-action: none;
+}
+.tesouro__dar select {
+  min-height: var(--toque);
+}
+.tesouro__acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-12);
+  flex-wrap: wrap;
+}
+.tesouro__colunas {
+  display: grid;
+  gap: var(--e-12);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+.tesouro__coluna {
+  display: grid;
+  align-content: start;
+  gap: var(--e-8);
+  padding: var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+}
+.tesouro__coluna--sobre {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+}
+.tesouro__parte {
+  font-size: var(--t-14);
+  color: var(--tinta-2);
+}
+.tesouro__com-dono,
+.tesouro__entrega {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+  padding: var(--e-8) var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie-2);
+}
+.tesouro__form {
+  display: grid;
+  gap: var(--e-12);
+}
+.tesouro__duas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e-12);
+}
+@media (min-width: 900px) {
+  .tesouro__alca {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+@media (max-width: 479px) {
+  .tesouro__moedas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* ---------- Encontros (montador dentro do combate) ---------- */
 .encontros {
   display: grid;
