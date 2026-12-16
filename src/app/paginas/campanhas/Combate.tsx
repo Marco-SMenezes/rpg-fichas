@@ -263,14 +263,6 @@ export function Combate({ c }: { c: MinhaCampanha }) {
             >
               Desfazer
             </button>
-            <button type="button" className="botao" disabled={!estado.participantes.length} onClick={() => setAreaAberta(true)}>
-              <Icone nome="area" />
-              Dano em área
-            </button>
-            <button type="button" className="botao botao--primario" disabled={!estado.participantes.length} onClick={passarOTurno}>
-              Próximo turno
-              <Icone nome="avancar" />
-            </button>
           </span>
         )}
       </div>
@@ -298,7 +290,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
           </button>
         </p>
       ))}
-      {c.souMestre && <BarraDoMestre c={c} estado={estado} acao={acao} setAviso={setAviso} />}
+      {c.souMestre && <BarraDoMestre c={c} estado={estado} acao={acao} setAviso={setAviso} abrirArea={() => setAreaAberta(true)} />}
       {c.souMestre && (
         <DialogoDoAtaque
           aberto={areaAberta}
@@ -313,6 +305,12 @@ export function Combate({ c }: { c: MinhaCampanha }) {
         />
       )}
 
+      {c.souMestre && (
+        <button type="button" className="botao botao--primario combate__proximo" disabled={!estado.participantes.length} onClick={passarOTurno}>
+          Próximo turno
+          <Icone nome="avancar" />
+        </button>
+      )}
       {estado.participantes.length === 0 ? (
         <p className="suave">{c.souMestre ? 'Adicione os jogadores da mesa e os monstros.' : 'O mestre ainda está montando o combate.'}</p>
       ) : (
@@ -595,11 +593,13 @@ function BarraDoMestre({
   estado,
   acao,
   setAviso,
+  abrirArea,
 }: {
   c: MinhaCampanha
   estado: EstadoDoCombate
   acao: Acao
   setAviso: (t: string) => void
+  abrirArea: () => void
 }) {
   const [escolhendo, setEscolhendo] = useState(false)
   const [encerrando, setEncerrando] = useState(false)
@@ -646,7 +646,11 @@ function BarraDoMestre({
         <Icone nome="d20" />
         Iniciativa das criaturas
       </button>
-      <button type="button" className="botao botao--fantasma" onClick={() => setEncerrando(true)}>
+      <button type="button" className="botao" disabled={!estado.participantes.length} onClick={abrirArea}>
+        <Icone nome="area" />
+        Dano em área
+      </button>
+      <button type="button" className="botao botao--perigo" onClick={() => setEncerrando(true)}>
         Encerrar
       </button>
 
