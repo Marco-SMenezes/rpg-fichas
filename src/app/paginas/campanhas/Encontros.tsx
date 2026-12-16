@@ -13,6 +13,7 @@ import {
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
+import { papelDe } from '../../../bestiario/papeis'
 import { SeletorDeMonstro } from '../bestiario/Bestiario'
 
 interface Rascunho {
@@ -26,8 +27,11 @@ const nomeDoMembro = (m: MembroDaMesa) => m.personagem_nome || m.apelido || 'Jog
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 const milhar = (n: number) => n.toLocaleString('pt-BR')
 
+/** Aliado do mestre luta ao lado do grupo: não conta no XP nem na dificuldade. */
+const ehAliada = (c: CriaturaDoEncontro) => papelDe(c.monstro) === 'aliado'
+
 function resumoDasCriaturas(cs: CriaturaDoEncontro[]) {
-  return cs.length ? cs.map((c) => `${c.monstro.nome} × ${c.quantidade}`).join(', ') : 'Sem monstros'
+  return cs.length ? cs.map((c) => `${c.monstro.nome} × ${c.quantidade}${ehAliada(c) ? ' (aliado)' : ''}`).join(', ') : 'Sem monstros'
 }
 
 /** Montador de encontros do mestre: lista de salvos, editor com dificuldade e XP. Mora dentro do combate. */
@@ -199,7 +203,10 @@ function somar(cs: CriaturaDoEncontro[], m: Monstro): CriaturaDoEncontro[] {
 }
 
 function avaliar(niveis: number[], criaturas: CriaturaDoEncontro[]) {
-  return avaliarEncontro(niveis, criaturas.map((c) => ({ xp: c.monstro.xp, quantidade: c.quantidade })))
+  return avaliarEncontro(
+    niveis,
+    criaturas.filter((c) => !ehAliada(c)).map((c) => ({ xp: c.monstro.xp, quantidade: c.quantidade })),
+  )
 }
 
 function Lista({
@@ -267,17 +274,27 @@ function Lista({
 
 function Confirmacao({ r, jogadores }: { r: Rascunho; jogadores: MembroDaMesa[] }) {
   const presentes = jogadores.filter((j) => r.presentes.includes(j.usuario))
-  const total = r.criaturas.reduce((t, c) => t + c.quantidade, 0)
+  const soma = (cs: CriaturaDoEncontro[]) => cs.reduce((t, c) => t + c.quantidade, 0)
+  const inimigos = r.criaturas.filter((c) => !ehAliada(c))
+  const aliados = r.criaturas.filter(ehAliada)
   return (
     <div className="encontros">
       <p>
         <b>{r.nome}</b> entra no combate com:
       </p>
       <ul className="encontros__confirma">
-        <li>
-          <b>{plural(total, 'monstro', 'monstros')}</b>
-          <span className="suave">{resumoDasCriaturas(r.criaturas)} · PV rolados pelos dados de vida</span>
-        </li>
+        {inimigos.length > 0 && (
+          <li>
+            <b>{plural(soma(inimigos), 'monstro', 'monstros')}</b>
+            <span className="suave">{resumoDasCriaturas(inimigos)} · PV rolados pelos dados de vida</span>
+          </li>
+        )}
+        {aliados.length > 0 && (
+          <li>
+            <b>{plural(soma(aliados), 'aliado', 'aliados')}</b>
+            <span className="suave">{resumoDasCriaturas(aliados).replaceAll(' (aliado)', '')} · PV rolados, vida visível à mesa</span>
+          </li>
+        )}
         <li>
           <b>{plural(presentes.length, 'jogador', 'jogadores')}</b>
           <span className="suave">{presentes.map(nomeDoMembro).join(', ') || 'Nenhum'}</span>
@@ -363,7 +380,7 @@ function Editor({
               <div className="encontros__nome">
                 <b>{c.monstro.nome}</b>
                 <span className="suave">
-                  ND {c.monstro.nd} · {milhar(c.monstro.xp)} XP cada
+                  {ehAliada(c) ? 'Aliado · não conta na dificuldade' : `ND ${c.monstro.nd} · ${milhar(c.monstro.xp)} XP cada`}
                 </span>
               </div>
               <div className="encontros__qtd" role="group" aria-label={`Quantidade de ${c.monstro.nome}`}>
@@ -380,7 +397,7 @@ function Editor({
                   +
                 </button>
               </div>
-              <span className="encontros__xp numeros">{milhar(c.monstro.xp * c.quantidade)} XP</span>
+              <span className="encontros__xp numeros">{ehAliada(c) ? '—' : `${milhar(c.monstro.xp * c.quantidade)} XP`}</span>
               <button
                 type="button"
                 className="botao botao--fantasma"
