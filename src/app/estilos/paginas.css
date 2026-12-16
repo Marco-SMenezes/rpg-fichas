@@ -5846,6 +5846,8 @@ span.termo {
   .tesouro__moedas {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
 /* ---------- Encontros (montador dentro do combate) ---------- */
 .encontros {
   display: grid;
