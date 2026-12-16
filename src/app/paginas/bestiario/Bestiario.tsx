@@ -112,7 +112,7 @@ export function SeletorDeMonstro({
 
       <ul className="lista__itens">
         {achados.map((m) => (
-          <li key={m.id} className={aoEscolher ? 'bestiario__item bestiario__item--escolher' : 'bestiario__item'}>
+          <li key={m.id} className={aoEscolher || m.origem === 'meu' ? 'bestiario__item bestiario__item--na-linha' : 'bestiario__item'}>
             <div className="pj">
               <button
                 type="button"
@@ -138,7 +138,7 @@ export function SeletorDeMonstro({
                 ) : m.origem === 'meu' ? (
                   <a className="botao" href={caminho.monstro(m.id)}>
                     <Icone nome="ajustes" />
-                    Editar
+                    <span className="bestiario__editar">Editar</span>
                   </a>
                 ) : (
                   <>

@@ -6155,20 +6155,35 @@ span.termo {
   gap: 0.25rem 1rem;
 }
 
-/* Escolher monstro dentro do montador: o botão fica na mesma linha, à direita, e os filtros dividem a largura. */
-.bestiario__item--escolher .pj {
+/* Escolher monstro no montador e Editar no Elenco: o botão fica na mesma linha, à direita, e os filtros dividem a largura. */
+.bestiario__item--na-linha .pj {
   flex-wrap: nowrap;
   align-items: center;
   gap: var(--e-8);
 }
-.bestiario__item--escolher .pj__link {
+.bestiario__item--na-linha .pj__link {
   flex: 1 1 auto;
   min-width: 0;
   padding-bottom: var(--e-16);
 }
-.bestiario__item--escolher .pj__acoes {
+.bestiario__item--na-linha .pj__acoes {
   margin: 0;
   flex: none;
+}
+/* No celular, o Editar do Elenco vira só o ícone (o texto segue para leitores de tela). */
+@media (max-width: 599px) {
+  .bestiario__item--na-linha .pj__acoes .botao:has(.bestiario__editar) {
+    width: var(--toque);
+    padding: 0;
+  }
+  .bestiario__editar {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .compendio__filtros--escolher {
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
