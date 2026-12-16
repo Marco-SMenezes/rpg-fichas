@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Icone } from './Icone'
+import { Icone, type NomeIcone } from './Icone'
 
 export interface AcaoDoMenu {
   texto: string
@@ -10,10 +10,32 @@ export interface AcaoDoMenu {
   manter?: boolean
   /** Título de grupo antes desta ação. */
   grupo?: string
+  icone?: NomeIcone
+  /** Linha de explicação sob o texto. */
+  detalhe?: string
+}
+
+/** Gatilho com texto (em vez do ⋯ só com ícone). */
+export interface GatilhoDoMenu {
+  texto: string
+  icone?: NomeIcone
+  /** Classes do botão; padrão: fantasma. */
+  classe?: string
 }
 
 /** Botão ⋯ que abre uma lista de ações. Fecha ao escolher, ao clicar fora e com Esc; setas percorrem as ações. */
-export function MenuDeAcoes({ rotulo, acoes }: { rotulo: string; acoes: AcaoDoMenu[] }) {
+export function MenuDeAcoes({
+  rotulo,
+  acoes,
+  gatilho,
+  alinhar = 'fim',
+}: {
+  rotulo: string
+  acoes: AcaoDoMenu[]
+  gatilho?: GatilhoDoMenu
+  /** De que lado do gatilho a lista se alinha. */
+  alinhar?: 'inicio' | 'fim'
+}) {
   const [aberto, setAberto] = useState(false)
   const raiz = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -46,10 +68,10 @@ export function MenuDeAcoes({ rotulo, acoes }: { rotulo: string; acoes: AcaoDoMe
   }
 
   return (
-    <div className="menu-acoes" ref={raiz} onKeyDown={aoTeclar}>
+    <div className={`menu-acoes${alinhar === 'inicio' ? ' menu-acoes--inicio' : ''}`} ref={raiz} onKeyDown={aoTeclar}>
       <button
         type="button"
-        className="botao botao--fantasma botao--icone"
+        className={gatilho ? `botao ${gatilho.classe ?? 'botao--fantasma'}` : 'botao botao--fantasma botao--icone'}
         aria-haspopup="menu"
         aria-expanded={aberto}
         aria-controls={aberto ? id : undefined}
@@ -57,7 +79,15 @@ export function MenuDeAcoes({ rotulo, acoes }: { rotulo: string; acoes: AcaoDoMe
         title={rotulo}
         onClick={() => setAberto(!aberto)}
       >
-        <Icone nome="mais_opcoes" />
+        {gatilho ? (
+          <>
+            {gatilho.icone && <Icone nome={gatilho.icone} />}
+            {gatilho.texto}
+            <Icone nome="baixo" tamanho={16} />
+          </>
+        ) : (
+          <Icone nome="mais_opcoes" />
+        )}
       </button>
       {aberto && (
         <div className="menu-acoes__lista" role="menu" id={id} aria-label={rotulo}>
@@ -74,7 +104,11 @@ export function MenuDeAcoes({ rotulo, acoes }: { rotulo: string; acoes: AcaoDoMe
                   if (!a.manter) setAberto(false)
                 }}
               >
-                {a.texto}
+                {a.icone && <Icone nome={a.icone} tamanho={18} />}
+                <span>
+                  {a.texto}
+                  {a.detalhe && <small className="menu-acoes__detalhe">{a.detalhe}</small>}
+                </span>
               </button>
             </div>
           ))}

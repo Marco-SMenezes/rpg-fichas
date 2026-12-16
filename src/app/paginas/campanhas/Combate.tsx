@@ -56,6 +56,7 @@ import { RetratoDeMonstro } from '../../componentes/IconeDeMonstro'
 import { tipoDoResumo } from '../../../regras/dnd5e/dados/monstros/busca'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
+import { MenuDeAcoes } from '../../componentes/MenuDeAcoes'
 import { useRolador } from '../../componentes/Rolador'
 import { personagens, usePersonagens } from '../../estado'
 import { SeletorDeMonstro } from '../bestiario/Bestiario'
@@ -621,18 +622,18 @@ function BarraDoMestre({
 
   return (
     <div className="combate__barra">
-      <button type="button" className="botao" onClick={() => acao(() => trazerJogadores())}>
-        <Icone nome="mais" />
-        Jogadores da mesa
-      </button>
-      <button type="button" className="botao" onClick={() => setEscolhendo(true)}>
-        <Icone nome="mais" />
-        Monstro
-      </button>
-      <button type="button" className="botao" onClick={() => setMontando(true)}>
-        <Icone nome="mais" />
-        Encontros
-      </button>
+      <div className="combate__acrescentar">
+        <MenuDeAcoes
+          rotulo="Acrescentar ao combate"
+          alinhar="inicio"
+          gatilho={{ texto: 'Acrescentar', icone: 'mais', classe: '' }}
+          acoes={[
+            { texto: 'Jogadores da mesa', icone: 'mais', aoEscolher: () => acao(() => trazerJogadores()) },
+            { texto: 'Monstro', icone: 'mais', aoEscolher: () => setEscolhendo(true) },
+            { texto: 'Encontros', icone: 'mais', aoEscolher: () => setMontando(true) },
+          ]}
+        />
+      </div>
       <DialogoDeEncontros
         aberto={montando}
         campanhaId={c.id}
@@ -650,8 +651,8 @@ function BarraDoMestre({
         <Icone nome="area" />
         Dano em área
       </button>
-      <button type="button" className="botao botao--perigo" onClick={() => setEncerrando(true)}>
-        Encerrar
+      <button type="button" className="botao botao--perigo botao--fantasma combate__encerrar" onClick={() => setEncerrando(true)}>
+        Encerrar combate
       </button>
 
       <DialogoMonstro
@@ -1088,7 +1089,7 @@ function Linha({
             {c.souMestre && (
               <button
                 type="button"
-                className="botao botao--fantasma botao--icone"
+                className="botao botao--fantasma botao--icone combate__tirar"
                 onClick={() => setRemovendo(true)}
                 aria-label={`Tirar ${p.nome} do combate`}
                 title="Tirar do combate"

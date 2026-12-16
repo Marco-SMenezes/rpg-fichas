@@ -23,6 +23,7 @@ import { CLASSES, RACAS } from '../../../regras/dnd5e/dados'
 import { Dialogo } from '../../componentes/Dialogo'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Icone } from '../../componentes/Icone'
+import { MenuDeAcoes } from '../../componentes/MenuDeAcoes'
 import { DetalheDados } from '../../componentes/Rolador'
 import { Topo } from '../../componentes/Topo'
 import { useNuvem, usePersonagens } from '../../estado'
@@ -266,14 +267,17 @@ function Convite({ c, aoMudar }: { c: MinhaCampanha; aoMudar: (c: MinhaCampanha)
           <Icone nome="copiar" />
           {copiado ? 'Copiado' : 'Copiar'}
         </button>
-        <button
-          type="button"
-          className="botao botao--fantasma"
-          title="Um código novo impede novas entradas pelo antigo; quem já entrou continua."
-          onClick={() => void trocarCodigo(c.id).then((codigo) => aoMudar({ ...c, codigo }))}
-        >
-          Gerar outro código
-        </button>
+        <MenuDeAcoes
+          rotulo="Mais ações do convite"
+          acoes={[
+            {
+              texto: 'Gerar outro código',
+              icone: 'historico',
+              detalhe: 'O código antigo deixa de valer; quem já entrou continua.',
+              aoEscolher: () => void trocarCodigo(c.id).then((codigo) => aoMudar({ ...c, codigo })),
+            },
+          ]}
+        />
       </span>
     </div>
   )

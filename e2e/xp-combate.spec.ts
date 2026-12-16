@@ -40,7 +40,7 @@ async function mesa(
     })
   }
   await page.goto('#/c/c1/combate')
-  if (opcoes.abrir !== false) await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+  if (opcoes.abrir !== false) await page.getByRole('button', { name: 'Encerrar combate', exact: true }).click()
   return nuvem
 }
 
@@ -124,14 +124,14 @@ test.describe('Encerrar o combate dando XP', () => {
 
   test('monstro que morre antes de abrir o diálogo entra no total', async ({ page }) => {
     const nuvem = await mesa(page, { xp: true, mortos: 1, abrir: false })
-    await expect(page.getByRole('button', { name: 'Encerrar', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Encerrar combate', exact: true })).toBeVisible()
     // O segundo goblin cai (o gatilho do banco marca a linha) com a tela já aberta.
     nuvem.tabela('participantes').find((p) => p.id === 'g2')!.morto = true
     nuvem.tabela('segredos_do_combate').find((x) => x.participante_id === 'g2')!.pv = 0
     // Passar o turno faz a tela reler o combate, sem fechar nem recarregar a página.
     await page.getByRole('button', { name: /Próximo turno/ }).click()
     await expect(page.locator('li.combate__linha--morto')).toHaveCount(2)
-    await page.getByRole('button', { name: 'Encerrar', exact: true }).click()
+    await page.getByRole('button', { name: 'Encerrar combate', exact: true }).click()
     await expect(janela(page).getByLabel('XP total')).toHaveValue('450')
   })
 })

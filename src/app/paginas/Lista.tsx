@@ -5,6 +5,7 @@ import { converterPara2024, podeConverterPara2024 } from '../../regras/dnd5e/mot
 import { calcularFicha } from '../../regras/dnd5e/motor/ficha'
 import type { Personagem } from '../../regras/dnd5e/tipos'
 import { Dialogo } from '../componentes/Dialogo'
+import { MenuDeAcoes } from '../componentes/MenuDeAcoes'
 import { Icone } from '../componentes/Icone'
 import { Topo } from '../componentes/Topo'
 import { exportarModelo, livres, useFichasLivres, useModelos } from '../../universal/armazenamento'
@@ -136,28 +137,25 @@ export function Lista() {
             <p className="suave">{conectado ? 'Salvos neste aparelho e na sua conta.' : 'Salvos neste aparelho.'}</p>
           </div>
           <div className="acoes">
-            <button type="button" className="botao botao--fantasma" onClick={() => entrada.current?.click()}>
-              <Icone nome="subir" />
-              Importar
-            </button>
-            <button type="button" className="botao botao--fantasma" onClick={() => {
-                aguardandoModelo.current = null
-                setTutorialAberto(true)
-              }}
-            >
-              <Icone nome="subir" />
-              Trocar modelo do PDF
-            </button>
-            {lista.length > 1 && (
-              <button
-                type="button"
-                className="botao botao--fantasma"
-                onClick={() => baixarArquivo('tomo-personagens.json', exportar(lista))}
-              >
-                <Icone nome="baixar" />
-                Exportar todos
-              </button>
-            )}
+            <MenuDeAcoes
+              rotulo="Arquivos"
+              alinhar="inicio"
+              gatilho={{ texto: 'Arquivos', icone: 'baixar' }}
+              acoes={[
+                { texto: 'Importar', icone: 'subir', aoEscolher: () => entrada.current?.click() },
+                ...(lista.length > 1
+                  ? [{ texto: 'Exportar todos', icone: 'baixar' as const, aoEscolher: () => baixarArquivo('tomo-personagens.json', exportar(lista)) }]
+                  : []),
+                {
+                  texto: 'Trocar modelo do PDF',
+                  icone: 'subir',
+                  aoEscolher: () => {
+                    aguardandoModelo.current = null
+                    setTutorialAberto(true)
+                  },
+                },
+              ]}
+            />
             <a className="botao botao--primario" href={caminho.criacao()}>
               <Icone nome="mais" />
               Novo personagem

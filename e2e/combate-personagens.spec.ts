@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { guardarPersonagensDoMestre, personagemDoMestre } from './fichas'
 import { EU, ligarNuvem, OUTRO, participante, type NuvemSimulada } from './nuvem-simulada'
+import { acrescentar } from './menus'
 
 const PERSONAGENS = () => [
   personagemDoMestre('Orc Chefe', 'inimigo'),
@@ -14,7 +15,7 @@ async function abrirJanela(page: Page): Promise<NuvemSimulada> {
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }], combates: [{}] })
   await guardarPersonagensDoMestre(page, PERSONAGENS())
   await page.goto('#/c/c1/combate')
-  await page.getByRole('button', { name: 'Monstro', exact: true }).click()
+  await acrescentar(page, 'Monstro')
   return nuvem
 }
 
@@ -222,8 +223,9 @@ test.describe('Meus personagens no combate', () => {
 test('o fluxo antigo de fichas completas saiu: a barra do mestre não tem mais "Meus personagens"', async ({ page }) => {
   await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}] })
   await page.goto('#/c/c1/combate')
-  await expect(page.getByRole('button', { name: 'Jogadores da mesa' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Monstro', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Acrescentar ao combate', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Jogadores da mesa' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Monstro', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Elenco' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /como aliado|escondido/i })).toHaveCount(0)
 })
