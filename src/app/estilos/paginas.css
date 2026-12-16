@@ -6064,7 +6064,7 @@ span.termo {
   padding: 0;
   display: grid;
   gap: var(--e-4);
-  max-block-size: min(50vh, 360px);
+  max-block-size: min(55vh, 420px);
   overflow-y: auto;
 }
 .tesouro__opcao {
@@ -6083,4 +6083,12 @@ span.termo {
 }
 .tesouro__opcao:hover {
   border-color: var(--acento);
+}
+
+.tesouro__opcao--branco {
+  border-style: dashed;
+  color: var(--acento-forte);
+}
+.tesouro__voltar {
+  justify-self: start;
 }

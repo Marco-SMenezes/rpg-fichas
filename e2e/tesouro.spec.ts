@@ -17,6 +17,7 @@ async function abrir(page: Page, opcoes: { mestre?: boolean; sistema?: string } 
 async function adicionarItem(page: Page, nome: string, quantidade = '1') {
   await page.getByRole('button', { name: 'Adicionar item' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Adicionar item ao butim' })
+  await dialogo.getByRole('button', { name: 'Item em branco' }).click()
   await dialogo.getByLabel('Nome').fill(nome)
   await dialogo.getByLabel('Quantidade').fill(quantidade)
   await dialogo.getByRole('button', { name: 'Adicionar', exact: true }).click()
@@ -66,7 +67,7 @@ test.describe('Tesouro', () => {
     const nuvem = await abrir(page)
     await page.getByRole('button', { name: 'Adicionar item' }).click()
     const dialogo = page.getByRole('dialog', { name: 'Adicionar item ao butim' })
-    await dialogo.getByLabel('Nome').fill('ESPADA lo')
+    await dialogo.getByLabel('Buscar').fill('ESPADA lo')
     await dialogo.getByRole('button', { name: /^Espada longa/ }).click()
     // O livro preenche nome, valor e peso; dá para mudar tudo antes de entrar.
     await expect(dialogo.getByLabel('Nome')).toHaveValue('Espada longa')
