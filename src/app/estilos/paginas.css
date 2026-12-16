@@ -1246,7 +1246,7 @@
 .trilhas__cabeca {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--e-8);
   justify-content: space-between;
   margin-bottom: var(--e-12);
@@ -1254,14 +1254,6 @@
 .trilhas__nome {
   flex: 1 1 180px;
   min-width: 0;
-  font-family: var(--fonte-titulo);
-  font-size: var(--t-18);
-  font-weight: 700;
-}
-.trilhas__nome:not(:focus):not(:hover) {
-  border-color: transparent;
-  background: transparent;
-  padding-inline: 0;
 }
 .trilhas__acoes {
   display: flex;
