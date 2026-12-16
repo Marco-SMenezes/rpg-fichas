@@ -62,6 +62,43 @@ test.describe('Tesouro', () => {
     await expect.poll(() => (nuvem.tabela('butim_da_campanha')[0]?.dados as { moedas: { po: number } } | undefined)?.moedas.po).toBe(1)
   })
 
+  test('parte de um item do catálogo, edita e adiciona', async ({ page }) => {
+    const nuvem = await abrir(page)
+    await page.getByRole('button', { name: 'Adicionar item' }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Adicionar item ao butim' })
+    await dialogo.getByLabel('Partir de um item do catálogo').fill('ESPADA lo')
+    await dialogo.getByRole('button', { name: /^Espada longa/ }).click()
+    // O livro preenche nome, valor e peso; dá para mudar tudo antes de entrar.
+    await expect(dialogo.getByLabel('Nome')).toHaveValue('Espada longa')
+    await expect(dialogo.getByLabel('Valor (PO)')).toHaveValue('15')
+    await dialogo.getByLabel('Nome').fill('Espada longa +1')
+    await dialogo.getByLabel('Item mágico').check()
+    await dialogo.getByLabel('Bônus').selectOption('1')
+    await dialogo.getByLabel('Quantidade').fill('2')
+    await dialogo.getByRole('button', { name: 'Adicionar', exact: true }).click()
+    await expect(page.getByRole('strong').filter({ hasText: 'Espada longa +1' })).toBeVisible()
+    await expect(page.getByText('Incomum · 15 PO cada')).toBeVisible()
+    await expect
+      .poll(() => (nuvem.tabela('butim_da_campanha')[0]?.dados as { itens: Record<string, unknown>[] } | undefined)?.itens[0])
+      .toMatchObject({ itemId: 'espadaLonga', nome: 'Espada longa +1', quantidade: 2, magico: { bonus: 1 } })
+  })
+
+  test('edita um item que já está no butim', async ({ page }) => {
+    const nuvem = await abrir(page)
+    await adicionarItem(page, 'Adaga')
+    await page.getByRole('button', { name: 'Editar Adaga' }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Editar item do butim' })
+    await expect(dialogo.getByLabel('Nome')).toHaveValue('Adaga')
+    await dialogo.getByLabel('Nome').fill('Adaga de prata')
+    await dialogo.getByLabel('Valor (PO)').fill('100')
+    await dialogo.getByRole('button', { name: 'Salvar' }).click()
+    await expect(page.getByRole('strong').filter({ hasText: 'Adaga de prata' })).toBeVisible()
+    await expect(page.getByRole('strong').filter({ hasText: /^Adaga$/ })).toHaveCount(0)
+    await expect
+      .poll(() => (nuvem.tabela('butim_da_campanha')[0]?.dados as { itens: Record<string, unknown>[] } | undefined)?.itens)
+      .toMatchObject([{ nome: 'Adaga de prata', valorPo: 100 }])
+  })
+
   test('o butim fica guardado ao recarregar', async ({ page }) => {
     await abrir(page)
     await adicionarItem(page, 'Anel de proteção')

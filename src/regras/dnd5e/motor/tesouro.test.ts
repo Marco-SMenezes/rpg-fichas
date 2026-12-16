@@ -4,7 +4,9 @@ import {
   SEM_MOEDAS,
   aplicarAtribuicao,
   aplicarEntregaDeTesouro,
+  buscarNoCatalogo,
   dividirMoedas,
+  itemDoCatalogo,
   receberEntrega,
   repartirQuantidade,
   valorEmPo,
@@ -103,5 +105,19 @@ describe('aplicarEntregaDeTesouro', () => {
     for (let id = 1; id <= 55; id++) f = aplicarEntregaDeTesouro(f, { ...entrega, id }).ficha
     expect(f.entregasDeTesouroAplicadas).toHaveLength(50)
     expect(f.entregasDeTesouroAplicadas?.[0]).toBe(6)
+  })
+})
+
+describe('catálogo', () => {
+  it('busca sem acento nem caixa, em ordem alfabética', () => {
+    expect(buscarNoCatalogo('ESPADA').map((i) => i.nome)).toContain('Espada longa')
+    expect(buscarNoCatalogo('cota de').map((i) => i.id)).toContain('cotaDeMalha')
+    expect(buscarNoCatalogo('')).toHaveLength(40)
+    expect(buscarNoCatalogo('xyzxyz')).toEqual([])
+  })
+  it('monta o item do butim com peso, preço e id do livro', () => {
+    const i = itemDoCatalogo('adaga', 3)!
+    expect(i).toMatchObject({ nome: 'Adaga', quantidade: 3, peso: 0.5, valorPo: 2, itemId: 'adaga' })
+    expect(itemDoCatalogo('nao-existe')).toBeNull()
   })
 })

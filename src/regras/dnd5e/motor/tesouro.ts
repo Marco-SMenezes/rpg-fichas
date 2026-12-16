@@ -2,7 +2,8 @@
  * Tesouro e butim: divisão de moedas, repartição de itens e aplicação de uma entrega na ficha.
  * Puro, sem rede. Desenho em docs/superpowers/specs/2026-12-16-tesouro-e-butim-design.md.
  */
-import type { ItemInventario, ItemMagico, Personagem } from '../tipos'
+import { CATALOGO } from '../dados/equipamento'
+import type { ItemCatalogo, ItemInventario, ItemMagico, Personagem } from '../tipos'
 import { novoId } from './criacao'
 
 export type Moedas = Personagem['moedas']
@@ -133,4 +134,26 @@ export function aplicarEntregaDeTesouro(p: Personagem, e: Entrega & { id: number
   const ficha = receberEntrega(p, e)
   ficha.entregasDeTesouroAplicadas = [...aplicadas, e.id].slice(-50)
   return { ficha, mudou: true }
+}
+
+const semAcento = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+/** Itens do catálogo de equipamento que combinam com o texto (sem acento nem caixa); sem texto, devolve a lista toda. */
+export function buscarNoCatalogo(texto: string, limite = 40): ItemCatalogo[] {
+  const q = semAcento(texto.trim())
+  return Object.values(CATALOGO)
+    .filter((i) => !q || semAcento(i.nome).includes(q))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    .slice(0, limite)
+}
+
+/** Um item do catálogo no butim, com o peso e o preço do livro. */
+export function itemDoCatalogo(id: string, quantidade = 1): ItemDoButim | null {
+  const i = CATALOGO[id]
+  if (!i) return null
+  return { uid: novoId('butim'), nome: i.nome, quantidade: Math.max(1, Math.floor(quantidade)), peso: i.peso, valorPo: i.precoPo, itemId: i.id }
 }

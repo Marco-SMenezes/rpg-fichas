@@ -2,7 +2,16 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { DndContext, KeyboardSensor, MouseSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { mesaDaCampanha, type MembroDaMesa, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { enviarEntrega, entregasDaCampanha, obterButim, salvarButim, type Butim, type EntregaDeTesouro } from '../../../nuvem/tesouro'
-import { aplicarAtribuicao, dividirMoedas, repartirQuantidade, valorEmPo, type ItemDoButim, type Moedas } from '../../../regras/dnd5e/motor/tesouro'
+import {
+  aplicarAtribuicao,
+  buscarNoCatalogo,
+  dividirMoedas,
+  itemDoCatalogo,
+  repartirQuantidade,
+  valorEmPo,
+  type ItemDoButim,
+  type Moedas,
+} from '../../../regras/dnd5e/motor/tesouro'
 import type { Raridade } from '../../../regras/dnd5e/tipos'
 import { novoId } from '../../../regras/dnd5e/motor/criacao'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -59,7 +68,8 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
   const [atribuicao, setAtribuicao] = useState<Atribuicao>({})
   // Quem fica de fora da divisão das moedas (todos entram por padrão).
   const [semMoedas, setSemMoedas] = useState<Record<string, boolean>>({})
-  const [adicionando, setAdicionando] = useState(false)
+  // 'novo' abre o editor vazio; um item abre o editor com ele.
+  const [editando, setEditando] = useState<ItemDoButim | 'novo' | null>(null)
   const [erro, setErro] = useState('')
   const [entregando, setEntregando] = useState(false)
   const [entregas, setEntregas] = useState<EntregaDeTesouro[]>([])
@@ -184,9 +194,10 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
     )
   }
 
-  function adicionar(item: ItemDoButim) {
-    mudar({ ...butim, itens: [...butim.itens, item] })
-    setAdicionando(false)
+  function salvarItem(item: ItemDoButim) {
+    const existe = butim.itens.some((i) => i.uid === item.uid)
+    mudar({ ...butim, itens: existe ? butim.itens.map((i) => (i.uid === item.uid ? item : i)) : [...butim.itens, item] })
+    setEditando(null)
   }
 
   return (
@@ -223,11 +234,12 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
               aoDar={(u) => darA(i.uid, u)}
               aoDividir={() => dividirEntreTodos(i.uid)}
               aoTirar={() => tirarItem(i.uid)}
+              aoEditar={() => setEditando(i)}
             />
           ))}
         </ul>
         <div className="tesouro__acoes">
-          <button type="button" className="botao" onClick={() => setAdicionando(true)}>
+          <button type="button" className="botao" onClick={() => setEditando('novo')}>
             <Icone nome="mais" />
             Adicionar item
           </button>
@@ -291,7 +303,12 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
         </section>
       )}
 
-      <NovoItem aberto={adicionando} aoFechar={() => setAdicionando(false)} aoAdicionar={adicionar} />
+      <EditorDeItem
+        aberto={editando !== null}
+        inicial={editando === 'novo' ? null : editando}
+        aoFechar={() => setEditando(null)}
+        aoSalvar={salvarItem}
+      />
     </div>
   )
 }
@@ -303,6 +320,7 @@ function ItemArrastavel({
   aoDar,
   aoDividir,
   aoTirar,
+  aoEditar,
 }: {
   item: ItemDoButim
   livre: number
@@ -310,6 +328,7 @@ function ItemArrastavel({
   aoDar: (usuario: string) => void
   aoDividir: () => void
   aoTirar: () => void
+  aoEditar: () => void
 }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: item.uid })
   const estilo = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 3 } : undefined
@@ -353,6 +372,9 @@ function ItemArrastavel({
           {item.quantidade > 1 && membros.length > 1 && <option value="*">Dividir entre todos</option>}
         </select>
       </label>
+      <button type="button" className="botao" aria-label={`Editar ${item.nome}`} onClick={aoEditar}>
+        <Icone nome="editar" />
+      </button>
       <button type="button" className="botao" aria-label={`Tirar ${item.nome} do butim`} onClick={aoTirar}>
         <Icone nome="lixo" />
       </button>
@@ -406,60 +428,109 @@ function Coluna({
   )
 }
 
-type TipoDeItem = 'item' | 'magico' | 'gema'
-
-function NovoItem({ aberto, aoFechar, aoAdicionar }: { aberto: boolean; aoFechar: () => void; aoAdicionar: (i: ItemDoButim) => void }) {
-  const [tipo, setTipo] = useState<TipoDeItem>('item')
+/** Cria ou edita um item do butim. Dá para partir de um item do catálogo (o livro preenche peso e preço) e mudar o que quiser. */
+function EditorDeItem({
+  aberto,
+  inicial,
+  aoFechar,
+  aoSalvar,
+}: {
+  aberto: boolean
+  /** Item que está sendo editado; sem ele, é um item novo. */
+  inicial: ItemDoButim | null
+  aoFechar: () => void
+  aoSalvar: (i: ItemDoButim) => void
+}) {
+  const [busca, setBusca] = useState('')
   const [nome, setNome] = useState('')
+  const [itemId, setItemId] = useState<string | null>(null)
   const [quantidade, setQuantidade] = useState('1')
   const [valor, setValor] = useState('')
   const [peso, setPeso] = useState('')
+  const [magico, setMagico] = useState(false)
   const [raridade, setRaridade] = useState<Raridade>('incomum')
   const [sintonia, setSintonia] = useState(false)
   const [bonus, setBonus] = useState('0')
+  const [notas, setNotas] = useState('')
+
+  // Abre sempre com os campos do item editado, ou vazios para um item novo.
+  useEffect(() => {
+    if (!aberto) return
+    setBusca('')
+    setNome(inicial?.nome ?? '')
+    setItemId(inicial?.itemId ?? null)
+    setQuantidade(String(inicial?.quantidade ?? 1))
+    setValor(inicial?.valorPo ? String(inicial.valorPo) : '')
+    setPeso(inicial?.peso ? String(inicial.peso) : '')
+    setMagico(!!inicial?.magico)
+    setRaridade(inicial?.magico?.raridade ?? 'incomum')
+    setSintonia(inicial?.magico?.sintonia ?? false)
+    setBonus(String(inicial?.magico?.bonus ?? 0))
+    setNotas(inicial?.notas ?? '')
+  }, [aberto, inicial])
+
+  const resultados = useMemo(() => (busca.trim() ? buscarNoCatalogo(busca, 8) : []), [busca])
+
+  function partirDe(id: string) {
+    const base = itemDoCatalogo(id)
+    if (!base) return
+    setNome(base.nome)
+    setItemId(base.itemId ?? null)
+    setValor(base.valorPo ? String(base.valorPo) : '')
+    setPeso(base.peso ? String(base.peso) : '')
+    setBusca('')
+  }
+
+  const decimal = (t: string) => Math.max(0, Number(t.replace(',', '.')) || 0)
 
   function enviar(e: FormEvent) {
     e.preventDefault()
     if (!nome.trim()) return
     const q = Math.min(9999, Math.max(1, Math.floor(Number(quantidade) || 1)))
     const item: ItemDoButim = {
-      uid: novoId('butim'),
+      uid: inicial?.uid ?? novoId('butim'),
       nome: nome.trim(),
       quantidade: q,
-      peso: tipo === 'gema' ? 0 : Math.max(0, Number(peso.replace(',', '.')) || 0),
-      ...(tipo === 'gema' || valor ? { valorPo: Math.max(0, Number(valor.replace(',', '.')) || 0) } : {}),
-      ...(tipo === 'magico' ? { magico: { raridade, sintonia, sintonizado: false, bonus: Number(bonus) || 0 } } : {}),
+      peso: decimal(peso),
+      ...(valor ? { valorPo: decimal(valor) } : {}),
+      ...(itemId ? { itemId } : {}),
+      ...(magico ? { magico: { raridade, sintonia, sintonizado: false, bonus: Number(bonus) || 0 } } : {}),
+      ...(inicial?.cargas ? { cargas: inicial.cargas } : {}),
+      ...(notas.trim() ? { notas: notas.trim() } : {}),
     }
-    aoAdicionar(item)
-    setNome('')
-    setQuantidade('1')
-    setValor('')
-    setPeso('')
-    setSintonia(false)
-    setBonus('0')
+    aoSalvar(item)
   }
 
   return (
-    <Dialogo aberto={aberto} titulo="Adicionar item ao butim" aoFechar={aoFechar}>
+    <Dialogo aberto={aberto} titulo={inicial ? 'Editar item do butim' : 'Adicionar item ao butim'} aoFechar={aoFechar}>
       <form className="tesouro__form" onSubmit={enviar}>
-        <div className="segmentos" role="group" aria-label="Tipo de item">
-          {(
-            [
-              ['item', 'Item'],
-              ['magico', 'Item mágico'],
-              ['gema', 'Gema ou arte'],
-            ] as const
-          ).map(([t, r]) => (
-            <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)}>
-              {r}
-            </button>
-          ))}
-        </div>
+        {!inicial && (
+          <div className="campo">
+            <label className="campo">
+              <span className="rotulo">Partir de um item do catálogo</span>
+              <input name="busca" type="search" value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" />
+            </label>
+            {resultados.length > 0 && (
+              <ul className="tesouro__catalogo">
+                {resultados.map((i) => (
+                  <li key={i.id}>
+                    <button type="button" className="tesouro__opcao" onClick={() => partirDe(i.id)}>
+                      <strong>{i.nome}</strong>
+                      <span className="suave numeros">
+                        {formatarNumero(i.peso)} kg · {formatarNumero(i.precoPo)} PO
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
         <label className="campo">
           <span className="rotulo">Nome</span>
           <input name="nome" value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="off" />
         </label>
-        <div className="tesouro__duas">
+        <div className="tesouro__tres">
           <label className="campo">
             <span className="rotulo">Quantidade</span>
             <input name="quantidade" inputMode="numeric" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
@@ -468,14 +539,16 @@ function NovoItem({ aberto, aoFechar, aoAdicionar }: { aberto: boolean; aoFechar
             <span className="rotulo">Valor (PO)</span>
             <input name="valor" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
           </label>
-        </div>
-        {tipo !== 'gema' && (
           <label className="campo">
             <span className="rotulo">Peso (kg)</span>
             <input name="peso" inputMode="decimal" value={peso} onChange={(e) => setPeso(e.target.value)} />
           </label>
-        )}
-        {tipo === 'magico' && (
+        </div>
+        <label className="alternar">
+          <input type="checkbox" checked={magico} onChange={(e) => setMagico(e.target.checked)} />
+          Item mágico
+        </label>
+        {magico && (
           <>
             <div className="tesouro__duas">
               <label className="campo">
@@ -505,8 +578,12 @@ function NovoItem({ aberto, aoFechar, aoAdicionar }: { aberto: boolean; aoFechar
             </label>
           </>
         )}
+        <label className="campo">
+          <span className="rotulo">Notas</span>
+          <input name="notas" value={notas} onChange={(e) => setNotas(e.target.value)} autoComplete="off" />
+        </label>
         <button type="submit" className="botao botao--primario" disabled={!nome.trim()}>
-          Adicionar
+          {inicial ? 'Salvar' : 'Adicionar'}
         </button>
       </form>
     </Dialogo>
