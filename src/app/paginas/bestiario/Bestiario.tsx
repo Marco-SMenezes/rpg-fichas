@@ -66,7 +66,7 @@ export function SeletorDeMonstro({
           </button>
         </div>
       )}
-      <div className="compendio__filtros">
+      <div className={aoEscolher ? 'compendio__filtros compendio__filtros--escolher' : 'compendio__filtros'}>
         <label className="campo">
           <span className="rotulo">Buscar</span>
           <input
@@ -112,7 +112,7 @@ export function SeletorDeMonstro({
 
       <ul className="lista__itens">
         {achados.map((m) => (
-          <li key={m.id} className="bestiario__item">
+          <li key={m.id} className={aoEscolher ? 'bestiario__item bestiario__item--escolher' : 'bestiario__item'}>
             <div className="pj">
               <button
                 type="button"

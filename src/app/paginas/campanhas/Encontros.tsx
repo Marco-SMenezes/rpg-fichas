@@ -13,6 +13,7 @@ import {
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
+import { RetratoDeMonstro } from '../../componentes/IconeDeMonstro'
 import { papelDe } from '../../../bestiario/papeis'
 import { SeletorDeMonstro } from '../bestiario/Bestiario'
 
@@ -377,6 +378,7 @@ function Editor({
         <ul className="encontros__monstros">
           {rascunho.criaturas.map((c) => (
             <li key={c.monstro.id}>
+              <RetratoDeMonstro foto={c.monstro.foto} tipo={c.monstro.tipo} nome={c.monstro.nome} tamanho={44} />
               <div className="encontros__nome">
                 <b>{c.monstro.nome}</b>
                 <span className="suave">
@@ -423,19 +425,23 @@ function Editor({
             {milhar(r.xpAjustado)} XP ajustado para {plural(presentes.length, 'jogador', 'jogadores')}
           </span>
         </div>
-        <div className="encontros__barra" role="img" aria-label={`${NOME_DA_DIFICULDADE[r.dificuldade]}: ${r.xpAjustado} de ${limiares.mortal} XP para mortal`}>
-          <span className="encontros__faixa encontros__faixa--facil" style={{ width: pct(limiares.medio) }} />
-          <span className="encontros__faixa encontros__faixa--medio" style={{ width: `calc(${pct(limiares.dificil)} - ${pct(limiares.medio)})` }} />
-          <span className="encontros__faixa encontros__faixa--dificil" style={{ width: `calc(${pct(limiares.mortal)} - ${pct(limiares.dificil)})` }} />
-          <span className="encontros__faixa encontros__faixa--mortal" style={{ flex: 1 }} />
-          <i className="encontros__marca" style={{ left: pct(r.xpAjustado) }} />
-        </div>
-        <div className="encontros__legenda numeros">
-          <span>Fácil {milhar(limiares.facil)}</span>
-          <span>Médio {milhar(limiares.medio)}</span>
-          <span>Difícil {milhar(limiares.dificil)}</span>
-          <span>Mortal {milhar(limiares.mortal)}</span>
-        </div>
+        {presentes.length > 0 && (
+          <>
+            <div className="encontros__barra" role="img" aria-label={`${NOME_DA_DIFICULDADE[r.dificuldade]}: ${r.xpAjustado} de ${limiares.mortal} XP para mortal`}>
+              <span className="encontros__faixa encontros__faixa--facil" style={{ width: pct(limiares.medio) }} />
+              <span className="encontros__faixa encontros__faixa--medio" style={{ width: `calc(${pct(limiares.dificil)} - ${pct(limiares.medio)})` }} />
+              <span className="encontros__faixa encontros__faixa--dificil" style={{ width: `calc(${pct(limiares.mortal)} - ${pct(limiares.dificil)})` }} />
+              <span className="encontros__faixa encontros__faixa--mortal" style={{ flex: 1 }} />
+              <i className="encontros__marca" style={{ left: pct(r.xpAjustado) }} />
+            </div>
+            <div className="encontros__legenda numeros">
+              <span>Fácil {milhar(limiares.facil)}</span>
+              <span>Médio {milhar(limiares.medio)}</span>
+              <span>Difícil {milhar(limiares.dificil)}</span>
+              <span>Mortal {milhar(limiares.mortal)}</span>
+            </div>
+          </>
+        )}
         {r.xpBase > 0 && (
           <p className="suave numeros">
             XP base {milhar(r.xpBase)} × {String(r.multiplicador).replace('.', ',')} = {milhar(r.xpAjustado)}.

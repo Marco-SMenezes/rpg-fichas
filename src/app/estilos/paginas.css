@@ -5944,8 +5944,8 @@ span.termo {
 }
 .encontros__monstros li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-areas: 'nome qtd xp' 'nome remover remover';
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'ico nome qtd xp' 'ico nome remover remover';
   align-items: center;
   gap: var(--e-4) var(--e-12);
   padding: var(--e-8) 0;
@@ -5953,6 +5953,9 @@ span.termo {
 }
 .encontros__monstros li:first-child {
   border-top: 0;
+}
+.encontros__monstros li > .retrato {
+  grid-area: ico;
 }
 .encontros__nome {
   grid-area: nome;
@@ -6129,4 +6132,41 @@ span.termo {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
+}
+
+/* Escolher monstro dentro do montador: o botão fica na mesma linha, à direita, e os filtros dividem a largura. */
+.bestiario__item--escolher .pj {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--e-8);
+}
+.bestiario__item--escolher .pj__link {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: var(--e-16);
+}
+.bestiario__item--escolher .pj__acoes {
+  margin: 0;
+  flex: none;
+}
+.compendio__filtros--escolher {
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+}
+.compendio__filtros--escolher > .campo:first-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 599px) {
+  /* No celular, o nome ganha a largura toda e a quantidade e o "Remover" descem para a segunda linha. */
+  .encontros__monstros li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'ico nome xp' 'ico qtd remover';
+    align-items: start;
+  }
+  .encontros__monstros li > .botao {
+    justify-self: end;
+    align-self: center;
+  }
+  .encontros__qtd {
+    justify-self: start;
+  }
 }
