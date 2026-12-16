@@ -236,7 +236,7 @@ function Lista({
               <li key={e.id} className="encontros__cartao">
                 <div className="encontros__titulo">
                   <h3>{e.nome}</h3>
-                  <Selo d={r.dificuldade} />
+                  {niveis.length > 0 && <Selo d={r.dificuldade} />}
                 </div>
                 <p className="suave">{resumoDasCriaturas(e.criaturas)}</p>
                 <p className="suave numeros">
@@ -401,7 +401,7 @@ function Editor({
       <section className="encontros__medidor" aria-label="Dificuldade">
         <p className="rotulo">Dificuldade</p>
         <div className="encontros__veredito">
-          <Selo d={r.dificuldade} />
+          {presentes.length > 0 ? <Selo d={r.dificuldade} /> : <span className="encontros__selo">Sem jogadores</span>}
           <span className="suave numeros">
             {milhar(r.xpAjustado)} XP ajustado para {plural(presentes.length, 'jogador', 'jogadores')}
           </span>
