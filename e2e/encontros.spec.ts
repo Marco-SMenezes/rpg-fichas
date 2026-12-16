@@ -121,4 +121,24 @@ test.describe('montador de encontros', () => {
     await expect(medidor).toContainText('155.000 XP ajustado')
     await expect(medidor).not.toContainText('Trivial')
   })
+
+  test('aliado do Elenco entra como aliado: não conta no XP nem na dificuldade e aparece separado ao levar', async ({ page }) => {
+    await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }], combates: [{}], membros: MEMBROS })
+    await guardarPersonagensDoMestre(page, [
+      personagemDoMestre('Bugbear Teste', 'inimigo', { nd: '1', xp: 200 }),
+      personagemDoMestre('Capitã Lia', 'aliado', { nd: '3', xp: 700 }),
+    ])
+    await page.goto('#/c/c1/combate')
+    await page.getByRole('button', { name: 'Encontros', exact: true }).click()
+    await page.getByRole('button', { name: 'Novo encontro' }).click()
+    await adicionar(page, 'Bugbear Teste')
+    await adicionar(page, 'Capitã Lia')
+    const medidor = page.getByRole('region', { name: 'Dificuldade' })
+    await expect(medidor).toContainText('XP base 200 × 1 = 200')
+    await expect(page.getByRole('region', { name: 'Monstros' })).toContainText('Aliado · não conta na dificuldade')
+    await page.getByRole('button', { name: 'Levar ao combate' }).click()
+    const confirma = page.getByRole('dialog', { name: 'Levar ao combate' })
+    await expect(confirma).toContainText('1 monstro')
+    await expect(confirma).toContainText('1 aliado')
+  })
 })
