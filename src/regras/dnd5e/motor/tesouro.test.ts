@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import type { Personagem } from '../tipos'
+import { SEM_MOEDAS, aplicarAtribuicao, dividirMoedas, receberEntrega, repartirQuantidade, valorEmPo, type ItemDoButim } from './tesouro'
+
+const base = { inventario: [], moedas: { pc: 1, pp: 2, pe: 3, po: 4, pl: 5 } } as unknown as Personagem
+const poção: ItemDoButim = { uid: 'a', nome: 'Poção de cura', quantidade: 2, peso: 0.25 }
+const espada: ItemDoButim = {
+  uid: 'b',
+  nome: 'Espada longa +1',
+  quantidade: 1,
+  peso: 1.5,
+  itemId: 'espada-longa',
+  magico: { raridade: 'incomum', sintonia: false, sintonizado: true, bonus: 1 },
+}
+
+describe('dividirMoedas', () => {
+  it('divide cada tipo e deixa a sobra', () => {
+    const { porPessoa, sobra } = dividirMoedas({ pc: 0, pp: 1150, pe: 0, po: 420, pl: 30 }, 4)
+    expect(porPessoa).toEqual({ pc: 0, pp: 287, pe: 0, po: 105, pl: 7 })
+    expect(sobra).toEqual({ pc: 0, pp: 2, pe: 0, po: 0, pl: 2 })
+  })
+  it('uma pessoa leva tudo; zero pessoas não quebra', () => {
+    expect(dividirMoedas({ ...SEM_MOEDAS, po: 9 }, 1).porPessoa.po).toBe(9)
+    expect(dividirMoedas({ ...SEM_MOEDAS, po: 9 }, 0).porPessoa.po).toBe(9)
+  })
+})
+
+describe('repartirQuantidade', () => {
+  it('a soma fecha e quem vem primeiro leva o resto', () => {
+    expect(repartirQuantidade(10, 4)).toEqual([3, 3, 2, 2])
+    expect(repartirQuantidade(2, 4)).toEqual([1, 1, 0, 0])
+  })
+})
+
+describe('valorEmPo', () => {
+  it('converte moedas e soma gemas', () => {
+    expect(valorEmPo({ pc: 100, pp: 10, pe: 2, po: 5, pl: 1 }, [{ uid: 'g', nome: 'Ágata', quantidade: 3, peso: 0, valorPo: 10 }])).toBe(48)
+  })
+})
+
+describe('aplicarAtribuicao', () => {
+  it('entrega por pessoa e devolve o que sobra', () => {
+    const { entregas, restantes } = aplicarAtribuicao([poção, espada], { a: { kael: 1 }, b: { mira: 1 } })
+    expect(entregas.kael).toEqual([{ ...poção, quantidade: 1 }])
+    expect(entregas.mira).toEqual([espada])
+    expect(restantes).toEqual([{ ...poção, quantidade: 1 }])
+  })
+  it('não entrega mais do que existe', () => {
+    const { entregas, restantes } = aplicarAtribuicao([poção], { a: { kael: 2, mira: 2 } })
+    expect(entregas.kael?.[0]?.quantidade).toBe(2)
+    expect(entregas.mira).toBeUndefined()
+    expect(restantes).toEqual([])
+  })
+})
+
+describe('receberEntrega', () => {
+  it('soma moedas e põe o item mágico na mochila, sem sintonizar', () => {
+    const p = receberEntrega(base, { moedas: { ...SEM_MOEDAS, po: 105 }, itens: [espada] })
+    expect(p.moedas).toEqual({ pc: 1, pp: 2, pe: 3, po: 109, pl: 5 })
+    expect(p.inventario).toHaveLength(1)
+    expect(p.inventario[0]!).toMatchObject({ nome: 'Espada longa +1', itemId: 'espada-longa', equipado: false, guardado: true })
+    expect(p.inventario[0]!.magico?.sintonizado).toBe(false)
+  })
+  it('itens comuns iguais somam a quantidade; mágicos ficam em linhas separadas', () => {
+    const um = receberEntrega(base, { moedas: SEM_MOEDAS, itens: [poção] })
+    const dois = receberEntrega(um, { moedas: SEM_MOEDAS, itens: [poção, espada, espada] })
+    expect(dois.inventario.find((i) => i.nome === 'Poção de cura')?.quantidade).toBe(4)
+    expect(dois.inventario.filter((i) => i.nome === 'Espada longa +1')).toHaveLength(2)
+  })
+  it('não altera a ficha original', () => {
+    const p = receberEntrega(base, { moedas: { ...SEM_MOEDAS, po: 1 }, itens: [poção] })
+    expect(p).not.toBe(base)
+    expect(base.inventario).toHaveLength(0)
+    expect(base.moedas.po).toBe(4)
+  })
+})
