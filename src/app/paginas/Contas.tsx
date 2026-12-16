@@ -94,7 +94,7 @@ export function Contas() {
                       </span>
                     </span>
                     {!c.admin && (
-                      <button type="button" className="botao botao--fantasma" onClick={() => setConfirmando(c)}>
+                      <button type="button" className="botao botao--perigo" onClick={() => setConfirmando(c)}>
                         Tirar acesso
                       </button>
                     )}
