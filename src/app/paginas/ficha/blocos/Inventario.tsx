@@ -103,7 +103,7 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
         {ordenados.map((i) => {
           const catalogo = i.itemId ? buscarItem(i.itemId) : undefined
           const equipavel = catalogo?.tipo === 'armadura'
-          const eArma = catalogo?.tipo === 'arma'
+          const eArma = catalogo?.tipo === 'arma' || !!i.arma
           return (
             <li key={i.uid} className={`item${i.dentroDe ? ' item--dentro' : ''}`}>
               <div className="item__principal">

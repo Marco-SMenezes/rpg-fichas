@@ -3,8 +3,8 @@
  * e confirma. As regras de acesso estão em supabase/migrations/0036_tesouro.sql; as contas, no motor
  * (regras/dnd5e/motor/tesouro.ts). Aqui ficam só as chamadas e a leitura defensiva do que vem do banco.
  */
-import { SEM_MOEDAS, type Entrega, type ItemDoButim, type Moedas } from '../regras/dnd5e/motor/tesouro'
-import type { ItemMagico, Raridade } from '../regras/dnd5e/tipos'
+import { SEM_MOEDAS, danoValido, type Entrega, type ItemDoButim, type Moedas } from '../regras/dnd5e/motor/tesouro'
+import type { ArmaPropria, ItemMagico, PropriedadeArma, Raridade } from '../regras/dnd5e/tipos'
 import { chamar } from './campanhas'
 import { obterCliente, usuarioAtual } from './nuvem'
 
@@ -46,6 +46,24 @@ function lerMagico(bruto: unknown): ItemMagico | undefined {
   }
 }
 
+const PROPRIEDADES: PropriedadeArma[] = ['acuidade', 'leve', 'arremesso', 'municao', 'duasMaos', 'pesada', 'alcance']
+
+function lerArma(bruto: unknown): ArmaPropria | undefined {
+  const o = objeto(bruto)
+  if (!o || typeof o.dano !== 'string' || !danoValido(o.dano)) return undefined
+  const d = Array.isArray(o.distancia) ? o.distancia : []
+  const distancia = d.length === 2 && d.every((n) => typeof n === 'number' && n > 0 && n <= 1000) ? ([d[0], d[1]] as [number, number]) : undefined
+  return {
+    categoria: o.categoria === 'simples' ? 'simples' : 'marcial',
+    alcance: o.alcance === 'distancia' ? 'distancia' : 'corpo',
+    dano: o.dano,
+    tipoDano: o.tipoDano === 'perfurante' || o.tipoDano === 'concussao' ? o.tipoDano : 'cortante',
+    propriedades: PROPRIEDADES.filter((x) => Array.isArray(o.propriedades) && o.propriedades.includes(x)),
+    ...(typeof o.versatil === 'string' && danoValido(o.versatil) ? { versatil: o.versatil } : {}),
+    ...(distancia ? { distancia } : {}),
+  }
+}
+
 /** Itens vindos do banco: o que não for um item com nome é descartado, e os números são limpos. */
 export function lerItens(bruto: unknown): ItemDoButim[] {
   if (!Array.isArray(bruto)) return []
@@ -57,6 +75,7 @@ export function lerItens(bruto: unknown): ItemDoButim[] {
     if (quantidade < 1) continue
     const cargas = objeto(o.cargas)
     const magico = lerMagico(o.magico)
+    const arma = lerArma(o.arma)
     itens.push({
       uid: o.uid.slice(0, 60),
       nome: o.nome.trim().slice(0, 120),
@@ -65,6 +84,7 @@ export function lerItens(bruto: unknown): ItemDoButim[] {
       ...(typeof o.valorPo === 'number' ? { valorPo: numero(o.valorPo, LIMITE_DE_MOEDA) } : {}),
       ...(typeof o.itemId === 'string' ? { itemId: o.itemId.slice(0, 80) } : {}),
       ...(magico ? { magico } : {}),
+      ...(arma ? { arma } : {}),
       ...(cargas ? { cargas: { atual: inteiro(cargas.atual, 9999), maximo: inteiro(cargas.maximo, 9999) } } : {}),
       ...(typeof o.notas === 'string' && o.notas ? { notas: o.notas.slice(0, 500) } : {}),
     })

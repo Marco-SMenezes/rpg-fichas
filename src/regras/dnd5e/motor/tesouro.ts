@@ -2,7 +2,8 @@
  * Tesouro e butim: divisão de moedas, repartição de itens e aplicação de uma entrega na ficha.
  * Puro, sem rede. Desenho em docs/superpowers/specs/2026-12-16-tesouro-e-butim-design.md.
  */
-import type { ItemInventario, ItemMagico, Personagem } from '../tipos'
+import { CATALOGO } from '../dados/equipamento'
+import type { ArmaPropria, ItemCatalogo, ItemInventario, ItemMagico, Personagem } from '../tipos'
 import { novoId } from './criacao'
 
 export type Moedas = Personagem['moedas']
@@ -23,6 +24,8 @@ export interface ItemDoButim {
   /** Id no catálogo de equipamento, quando vem de lá. */
   itemId?: string | null
   magico?: ItemMagico
+  /** Dano e propriedades da arma; sem isso, vêm do catálogo. */
+  arma?: ArmaPropria
   cargas?: { atual: number; maximo: number }
   notas?: string
 }
@@ -99,6 +102,7 @@ function paraInventario(i: ItemDoButim): ItemInventario {
     equipado: false,
     guardado: true,
     ...(i.magico ? { magico: { ...i.magico, sintonizado: false } } : {}),
+    ...(i.arma ? { arma: { ...i.arma, propriedades: [...i.arma.propriedades] } } : {}),
     ...(i.cargas ? { cargas: { ...i.cargas } } : {}),
     notas: i.notas ?? '',
   }
@@ -133,4 +137,73 @@ export function aplicarEntregaDeTesouro(p: Personagem, e: Entrega & { id: number
   const ficha = receberEntrega(p, e)
   ficha.entregasDeTesouroAplicadas = [...aplicadas, e.id].slice(-50)
   return { ficha, mudou: true }
+}
+
+const semAcento = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+/** Itens do catálogo de equipamento que combinam com o texto (sem acento nem caixa); sem texto, devolve a lista toda. */
+export function buscarNoCatalogo(texto: string, limite = 40): ItemCatalogo[] {
+  const q = semAcento(texto.trim())
+  return Object.values(CATALOGO)
+    .filter((i) => !q || semAcento(i.nome).includes(q))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    .slice(0, limite)
+}
+
+/** Um item do catálogo no butim, com o peso e o preço do livro. */
+export function itemDoCatalogo(id: string, quantidade = 1): ItemDoButim | null {
+  const i = CATALOGO[id]
+  if (!i) return null
+  const arma: Pick<ItemDoButim, 'arma'> =
+    i.tipo === 'arma'
+      ? {
+          arma: {
+            categoria: i.categoria,
+            alcance: i.alcance,
+            dano: i.dano,
+            tipoDano: i.tipoDano,
+            propriedades: [...i.propriedades],
+            ...(i.versatil ? { versatil: i.versatil } : {}),
+            ...(i.distancia ? { distancia: i.distancia } : {}),
+          },
+        }
+      : {}
+  return {
+    uid: novoId('butim'),
+    nome: i.nome,
+    quantidade: Math.max(1, Math.floor(quantidade)),
+    peso: i.peso,
+    valorPo: i.precoPo,
+    itemId: i.id,
+    ...arma,
+  }
+}
+
+/** Dados que entram no dano de uma arma, do menor para o maior. */
+export const DADOS_DE_DANO = [4, 6, 8, 10, 12] as const
+
+const DANO_VALIDO = /^[1-9]\d?d(4|6|8|10|12)(\+[1-9]\d?d(4|6|8|10|12)){0,3}$/
+
+/** O dano é só dados somados ("1d8", "2d6+1d4"); o bônus de atributo e o mágico a ficha soma depois. */
+export const danoValido = (texto: string) => DANO_VALIDO.test(texto)
+
+/** Quantos dados de cada tipo há no dano ("2d6+1d4" vira { 6: 2, 4: 1 }). */
+export function contarDados(dano: string): Record<number, number> {
+  const contagem: Record<number, number> = {}
+  if (!danoValido(dano)) return contagem
+  for (const [, q, l] of dano.matchAll(/(\d+)d(\d+)/g)) contagem[Number(l)] = (contagem[Number(l)] ?? 0) + Number(q)
+  return contagem
+}
+
+/** O dano com os dados maiores primeiro ("1d8+1d4"); sem dado nenhum, vazio. */
+export function montarDano(contagem: Record<number, number>): string {
+  return [...DADOS_DE_DANO]
+    .reverse()
+    .filter((l) => (contagem[l] ?? 0) > 0)
+    .map((l) => `${Math.min(99, contagem[l]!)}d${l}`)
+    .join('+')
 }

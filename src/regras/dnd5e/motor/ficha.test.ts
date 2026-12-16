@@ -335,3 +335,26 @@ describe('Especialização marcada depois da criação', () => {
     expect(calcularFicha(alternarEspecializacao(p, 'furtividade')).pericias.find((x) => x.id === 'furtividade')!.grau).toBe(1)
   })
 })
+
+describe('arma própria no inventário', () => {
+  const arma = { categoria: 'marcial' as const, alcance: 'corpo' as const, dano: '1d8+1d6', tipoDano: 'cortante' as const, propriedades: [] }
+  const comArma = (extra: Record<string, unknown> = {}): Personagem => {
+    const p = novo()
+    return { ...p, inventario: [...p.inventario, { uid: 'lamina', itemId: null, nome: 'Lâmina viva', quantidade: 1, peso: 1, equipado: false, notas: '', arma, ...extra }] }
+  }
+  it('vira um ataque com o dano dado, somando o bônus mágico', () => {
+    const a = calcularFicha(comArma({ magico: { raridade: 'raro', sintonia: false, sintonizado: false, bonus: 2 } })).ataques.find((x) => x.nome === 'Lâmina viva')!
+    expect(a.dano).toBe('1d8+1d6+1')
+    expect(a.tipoDano).toBe('cortante')
+  })
+  it('guardada na mochila, não ataca', () => {
+    expect(calcularFicha(comArma({ guardado: true })).ataques.some((x) => x.nome === 'Lâmina viva')).toBe(false)
+  })
+  it('o dano próprio vale no lugar do catálogo', () => {
+    const p = novo()
+    const rapieira = p.inventario.find((i) => i.itemId === 'rapieira')!
+    const editada: Personagem = { ...p, inventario: p.inventario.map((i) => (i === rapieira ? { ...i, arma: { ...arma, dano: '3d4', propriedades: ['acuidade' as const] } } : i)) }
+    expect(calcularFicha(editada).ataques.find((x) => x.nome === 'Rapieira')!.dano.startsWith('3d4')).toBe(true)
+  })
+})
+
