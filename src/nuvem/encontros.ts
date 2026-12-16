@@ -1,5 +1,5 @@
 /**
- * Encontros salvos do montador de combate (migração 0036). Só o mestre lê e escreve (RLS).
+ * Encontros salvos do montador de combate (migração 0037). Só o mestre lê e escreve (RLS).
  * Cada criatura guarda uma cópia do bloco do monstro, sem a foto (grande demais), para o encontro continuar valendo
  * mesmo que o personagem do Bestiário mude depois.
  */

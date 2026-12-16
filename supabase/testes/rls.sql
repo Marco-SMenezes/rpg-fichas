@@ -1149,7 +1149,128 @@ exception when insufficient_privilege then raise notice 'ok: quem não está na 
 end $$;
 reset role;
 
--- Encontros salvos do montador (0036): só o mestre da campanha lê e escreve.
+-- Tesouro e butim (0036)
+-- Mesas do teste: D&D 5e do mestre (a jogadora entra com pj-b), personalizada (livre-b) e uma de outro mestre.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into campanhas (nome) values ('Tesouro');
+insert into campanhas (nome, sistema) values ('Tesouro livre', 'personalizada');
+select set_config('tomo.tesouro', (select id::text from campanhas where nome = 'Tesouro'), false);
+select set_config('tomo.codigo_tesouro', (select codigo from campanhas where nome = 'Tesouro'), false);
+select set_config('tomo.livre', (select id::text from campanhas where nome = 'Tesouro livre'), false);
+select set_config('tomo.codigo_livre', (select codigo from campanhas where nome = 'Tesouro livre'), false);
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+insert into campanhas (nome) values ('Tesouro de outro');
+select set_config('tomo.outra', (select id::text from campanhas where nome = 'Tesouro de outro'), false);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select entrar_na_campanha(current_setting('tomo.codigo_tesouro'));
+update membros set personagem_id = 'pj-b' where campanha_id = current_setting('tomo.tesouro')::uuid;
+select entrar_na_campanha(current_setting('tomo.codigo_livre'));
+update membros set personagem_id = 'livre-b' where campanha_id = current_setting('tomo.livre')::uuid;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into butim_da_campanha (campanha_id, dados) values (current_setting('tomo.tesouro')::uuid, '{"itens":[{"uid":"a","nome":"Espada longa +1","quantidade":1}]}');
+update butim_da_campanha set dados = '{"itens":[]}' where campanha_id = current_setting('tomo.tesouro')::uuid;
+select pg_temp.esperar((select count(*) from butim_da_campanha) = 1, 'o mestre guarda e edita o butim');
+do $$ begin
+  update butim_da_campanha set dados = '[]';
+  raise exception 'FALHOU: butim que não é objeto';
+exception when check_violation then raise notice 'ok: o butim é um objeto';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from butim_da_campanha) = 0, 'a jogadora não lê o butim');
+update butim_da_campanha set dados = '{"itens":["x"]}';
+delete from butim_da_campanha;
+do $$ begin
+  insert into butim_da_campanha (campanha_id, dados) values (current_setting('tomo.tesouro')::uuid, '{}');
+  raise exception 'FALHOU: jogadora criou butim';
+exception when others then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: a jogadora não cria butim';
+end $$;
+reset role;
+select pg_temp.esperar((select count(*) from butim_da_campanha where dados = '{"itens":[]}') = 1, 'a jogadora não edita nem apaga o butim');
+
+-- Entregas.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas, itens)
+  values (current_setting('tomo.tesouro')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', '{"pc":0,"pp":287,"pe":0,"po":105,"pl":7}', '[{"nome":"Poção de cura","quantidade":2}]');
+select set_config('tomo.entrega', (select id::text from entregas_de_tesouro limit 1), false);
+select pg_temp.esperar((select count(*) from entregas_de_tesouro where not aplicado) = 1, 'o mestre deixa uma entrega, que nasce pendente');
+do $$ declare m text; begin
+  foreach m in array array['{"po":1}', '{"pc":0,"pp":0,"pe":0,"po":-1,"pl":0}', '{"pc":0,"pp":0,"pe":0,"po":1.5,"pl":0}', '{"pc":0,"pp":0,"pe":0,"po":"9","pl":0}', '{"pc":0,"pp":0,"pe":0,"po":100000001,"pl":0}', '[]'] loop
+    begin
+      insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas) values (current_setting('tomo.tesouro')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', m::jsonb);
+      raise exception 'FALHOU: moedas % aceitas', m;
+    exception when check_violation then raise notice 'ok: moedas % recusadas', m;
+    end;
+  end loop;
+end $$;
+do $$ begin
+  insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas, itens) values (current_setting('tomo.tesouro')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', '{"pc":0,"pp":0,"pe":0,"po":1,"pl":0}', '{}');
+  raise exception 'FALHOU: itens que não são lista';
+exception when check_violation then raise notice 'ok: itens precisam ser uma lista';
+end $$;
+do $$ begin
+  insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas, itens) values (current_setting('tomo.tesouro')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', '{"pc":0,"pp":0,"pe":0,"po":1,"pl":0}', (select jsonb_agg('{"nome":"x"}'::jsonb) from generate_series(1, 51)));
+  raise exception 'FALHOU: mais de 50 itens numa entrega';
+exception when check_violation then raise notice 'ok: no máximo 50 itens por entrega';
+end $$;
+do $$ begin
+  insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas) values (current_setting('tomo.tesouro')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-x', '{"pc":0,"pp":0,"pe":0,"po":1,"pl":0}');
+  raise exception 'FALHOU: entrega para ficha não vinculada';
+exception when insufficient_privilege then raise notice 'ok: só entrega para a ficha vinculada do membro';
+end $$;
+do $$ begin
+  insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas) values (current_setting('tomo.outra')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', '{"pc":0,"pp":0,"pe":0,"po":1,"pl":0}');
+  raise exception 'FALHOU: entrega em campanha de outro mestre';
+exception when insufficient_privilege then raise notice 'ok: só o mestre da campanha entrega';
+end $$;
+do $$ begin
+  insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas) values (current_setting('tomo.livre')::uuid, '00000000-0000-0000-0000-00000000000b', 'livre-b', '{"pc":0,"pp":0,"pe":0,"po":1,"pl":0}');
+  raise exception 'FALHOU: entrega em campanha personalizada';
+exception when insufficient_privilege then raise notice 'ok: tesouro só em campanha de D&D 5e';
+end $$;
+do $$ begin
+  insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas, aplicado) values (current_setting('tomo.tesouro')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', '{"pc":0,"pp":0,"pe":0,"po":1,"pl":0}', true);
+  raise exception 'FALHOU: entrega já nascida aplicada';
+exception when insufficient_privilege then raise notice 'ok: a entrega nasce pendente';
+end $$;
+
+-- Quem lê, quem confirma.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from entregas_de_tesouro) = 1, 'a dona lê a entrega dela');
+do $$ begin
+  insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas) values (current_setting('tomo.tesouro')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', '{"pc":0,"pp":0,"pe":0,"po":999,"pl":0}');
+  raise exception 'FALHOU: a jogadora se deu tesouro';
+exception when insufficient_privilege then raise notice 'ok: a jogadora não cria entrega';
+end $$;
+update entregas_de_tesouro set aplicado = true, moedas = '{"pc":0,"pp":0,"pe":0,"po":999,"pl":0}';
+delete from entregas_de_tesouro;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.esperar((select count(*) from entregas_de_tesouro) = 0, 'quem não é dono nem mestre não lê entregas');
+select confirmar_entrega_de_tesouro(current_setting('tomo.entrega')::bigint);
+reset role;
+select pg_temp.esperar((select count(*) from entregas_de_tesouro where not aplicado and (moedas ->> 'po') = '105') = 1, 'a dona não edita nem apaga, e outra conta não confirma');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select confirmar_entrega_de_tesouro(current_setting('tomo.entrega')::bigint);
+reset role;
+select pg_temp.esperar((select count(*) from entregas_de_tesouro where not aplicado) = 1, 'o mestre não confirma a entrega da jogadora');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select confirmar_entrega_de_tesouro(current_setting('tomo.entrega')::bigint);
+select confirmar_entrega_de_tesouro(current_setting('tomo.entrega')::bigint);
+reset role;
+select pg_temp.esperar((select aplicado from entregas_de_tesouro where id = current_setting('tomo.entrega')::bigint), 'a dona confirma, duas vezes sem erro');
+
+-- Conta pendente não lê nem confirma; campanha apagada leva o butim e as entregas.
+insert into entregas_de_tesouro (campanha_id, usuario, personagem_id, moedas) values (current_setting('tomo.tesouro')::uuid, '00000000-0000-0000-0000-00000000000b', 'pj-b', '{"pc":1,"pp":0,"pe":0,"po":0,"pl":0}');
+delete from privado.aprovados where usuario = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from entregas_de_tesouro) = 0, 'conta pendente não lê entregas');
+select confirmar_entrega_de_tesouro((select max(id) from entregas_de_tesouro));
+reset role;
+select pg_temp.esperar((select count(*) from entregas_de_tesouro where not aplicado) = 1, 'conta pendente não confirma entrega');
+insert into privado.aprovados (usuario) values ('00000000-0000-0000-0000-00000000000b') on conflict do nothing;
+-- Encontros salvos do montador (0037): só o mestre da campanha lê e escreve.
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 insert into encontros (campanha_id, nome, criaturas, presentes)
   values (current_setting('tomo.campanha')::uuid, 'Emboscada na estrada', '[{"monstro":{"nome":"Goblin"},"quantidade":3}]', '["00000000-0000-0000-0000-00000000000b"]');
