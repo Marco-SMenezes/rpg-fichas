@@ -285,16 +285,18 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
           ))}
         </ul>
         <div className="tesouro__acoes">
-          <button type="button" className="botao" onClick={() => setEditando('novo')}>
-            <Icone nome="mais" />
-            Adicionar item
-          </button>
-          {livros.length > 0 && (
-            <button type="button" className="botao" onClick={() => setSorteando(true)}>
-              <Icone nome="dados" />
-              Sortear
+          <div className="tesouro__botoes">
+            <button type="button" className="botao" onClick={() => setEditando('novo')}>
+              <Icone nome="mais" />
+              Adicionar item
             </button>
-          )}
+            {livros.length > 0 && (
+              <button type="button" className="botao" onClick={() => setSorteando(true)}>
+                <Icone nome="dados" />
+                Sortear
+              </button>
+            )}
+          </div>
           <span className="suave numeros">
             {valorEmPo(butim.moedas, butim.itens) > 0 ? `≈ ${formatarNumero(valorEmPo(butim.moedas, butim.itens))} PO` : ''}
           </span>
