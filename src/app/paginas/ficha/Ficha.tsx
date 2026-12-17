@@ -232,7 +232,6 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
               {!editando && !jogando && (
                 <MenuDeAcoes
                   rotulo="Mais ações da ficha"
-                  alinhar="inicio"
                   gatilho={{ texto: 'Mais', icone: 'ajustes' }}
                   acoes={[
                     { texto: 'Editar ficha', icone: 'editar', aoEscolher: () => irPara(caminho.editarFicha(p.id)) },
