@@ -48,4 +48,4 @@ Depois de um combate, o mestre monta o butim (moedas, gemas, itens mágicos e co
 2. Migração (`butim_da_campanha`, `entregas_de_tesouro`, confirmação) + testes de acesso + camada `src/nuvem/tesouro.ts`.
 3. Aba Tesouro: montar à mão, distribuir (B), entregar, status por jogador; e2e.
 4. Lado do jogador: aplicar entregas na ficha (aviso curto "Você recebeu…") e confirmar.
-5. Sortear por nível de desafio (quando houver os dados).
+5. Sortear por nível de desafio. Tabelas do Guia do Mestre 2014 (tesouro individual, pilha de tesouro, itens mágicos A–I, nomes de gemas) em `livros_dados`, livro `dmg14`, lidas por `src/nuvem/tabelasDeTesouro.ts`; o motor (`sorteioDeTesouro.ts`) só conhece o formato. Botão Sortear na aba Tesouro: tipo (pilha ou individual), nível de desafio (0–4, 5–10, 11–16, 17+), criaturas (no individual), resultado com "Sortear de novo" e "Pôr no butim". Sem a tabela na nuvem o botão não aparece. Edição 2024 do Livro do Mestre: segundo PR, mesmo formato (`dmg24`).
