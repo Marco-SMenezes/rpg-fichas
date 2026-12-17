@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { DndContext, KeyboardSensor, MouseSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { mesaDaCampanha, type MembroDaMesa, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { enviarEntrega, entregasDaCampanha, obterButim, salvarButim, type Butim, type EntregaDeTesouro } from '../../../nuvem/tesouro'
+import { carregarTabelasDeTesouro, type TabelasDoLivro } from '../../../nuvem/tabelasDeTesouro'
 import {
   aplicarAtribuicao,
   DADOS_DE_DANO,
@@ -11,10 +12,20 @@ import {
   itemDoCatalogo,
   montarDano,
   repartirQuantidade,
+  somarMoedas,
   valorEmPo,
   type ItemDoButim,
   type Moedas,
 } from '../../../regras/dnd5e/motor/tesouro'
+import {
+  NIVEIS_DE_DESAFIO,
+  ROTULO_DO_ND,
+  sortearIndividual,
+  sortearPilha,
+  temNiveis,
+  type NivelDeDesafio,
+  type TesouroSorteado,
+} from '../../../regras/dnd5e/motor/sorteioDeTesouro'
 import type { ArmaPropria, CategoriaArma, PropriedadeArma, Raridade } from '../../../regras/dnd5e/tipos'
 import { novoId } from '../../../regras/dnd5e/motor/criacao'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -88,6 +99,9 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
   const [semMoedas, setSemMoedas] = useState<Record<string, boolean>>({})
   // 'novo' abre o editor vazio; um item abre o editor com ele.
   const [editando, setEditando] = useState<ItemDoButim | 'novo' | null>(null)
+  // Tabelas de tesouro dos livros (nuvem); sem elas o botão Sortear nem aparece.
+  const [livros, setLivros] = useState<TabelasDoLivro[]>([])
+  const [sorteando, setSorteando] = useState(false)
   const [erro, setErro] = useState('')
   const [entregando, setEntregando] = useState(false)
   const [entregas, setEntregas] = useState<EntregaDeTesouro[]>([])
@@ -108,6 +122,13 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
     }, 500)
   }
   useEffect(() => () => clearTimeout(espera.current), [])
+  useEffect(() => {
+    let vivo = true
+    void carregarTabelasDeTesouro().then((l) => vivo && setLivros(l))
+    return () => {
+      vivo = false
+    }
+  }, [])
 
   const nomes = useMemo(() => Object.fromEntries(membros.map((m) => [m.usuario, nomeDe(m)])), [membros])
 
@@ -212,6 +233,11 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
     )
   }
 
+  function poNoButim(s: TesouroSorteado) {
+    mudar({ moedas: somarMoedas(butim.moedas, s.moedas), itens: [...butim.itens, ...s.itens] })
+    setSorteando(false)
+  }
+
   function salvarItem(item: ItemDoButim) {
     const existe = butim.itens.some((i) => i.uid === item.uid)
     mudar({ ...butim, itens: existe ? butim.itens.map((i) => (i.uid === item.uid ? item : i)) : [...butim.itens, item] })
@@ -261,6 +287,12 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
             <Icone nome="mais" />
             Adicionar item
           </button>
+          {livros.length > 0 && (
+            <button type="button" className="botao" onClick={() => setSorteando(true)}>
+              <Icone nome="dados" />
+              Sortear
+            </button>
+          )}
           <span className="suave numeros">
             {valorEmPo(butim.moedas, butim.itens) > 0 ? `≈ ${formatarNumero(valorEmPo(butim.moedas, butim.itens))} PO` : ''}
           </span>
@@ -321,6 +353,7 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
         </section>
       )}
 
+      <SorteioDeTesouro aberto={sorteando} livros={livros} aoFechar={() => setSorteando(false)} aoAdicionar={poNoButim} />
       <EditorDeItem
         aberto={editando !== null}
         inicial={editando === 'novo' ? null : editando}
@@ -391,12 +424,12 @@ function ItemArrastavel({
         </select>
       </label>
       <div className="tesouro__botoes">
-      <button type="button" className="botao" aria-label={`Editar ${item.nome}`} onClick={aoEditar}>
-        <Icone nome="editar" />
-      </button>
-      <button type="button" className="botao" aria-label={`Tirar ${item.nome} do butim`} onClick={aoTirar}>
-        <Icone nome="lixo" />
-      </button>
+        <button type="button" className="botao" aria-label={`Editar ${item.nome}`} onClick={aoEditar}>
+          <Icone nome="editar" />
+        </button>
+        <button type="button" className="botao" aria-label={`Tirar ${item.nome} do butim`} onClick={aoTirar}>
+          <Icone nome="lixo" />
+        </button>
       </div>
     </li>
   )
@@ -759,6 +792,130 @@ function EditorDeItem({
           </button>
         </form>
       )}
+    </Dialogo>
+  )
+}
+
+/** Sorteia moedas, gemas, arte e itens mágicos pelas tabelas de tesouro e deixa pôr o resultado no butim. */
+function SorteioDeTesouro({
+  aberto,
+  livros,
+  aoFechar,
+  aoAdicionar,
+}: {
+  aberto: boolean
+  livros: TabelasDoLivro[]
+  aoFechar: () => void
+  aoAdicionar: (s: TesouroSorteado) => void
+}) {
+  const [livroId, setLivroId] = useState('')
+  const [tipo, setTipo] = useState<'pilha' | 'individual'>('pilha')
+  const [nd, setNd] = useState<NivelDeDesafio>('0-4')
+  const [criaturas, setCriaturas] = useState('1')
+  const [resultado, setResultado] = useState<TesouroSorteado | null>(null)
+
+  useEffect(() => {
+    if (aberto) {
+      setResultado(null)
+      setLivroId((atual) => (livros.some((l) => l.id === atual) ? atual : (livros[0]?.id ?? '')))
+    }
+  }, [aberto, livros])
+
+  const livro = livros.find((l) => l.id === livroId)
+  const niveis = livro ? temNiveis(livro.tabelas, tipo) : []
+  const nivel = niveis.includes(nd) ? nd : (niveis[0] ?? nd)
+
+  function sortear() {
+    if (!livro) return
+    const r =
+      tipo === 'pilha'
+        ? sortearPilha(livro.tabelas, nivel, Math.random)
+        : sortearIndividual(livro.tabelas, nivel, Number(criaturas) || 1, Math.random)
+    setResultado(r)
+  }
+  const mudou =
+    <T,>(f: (v: T) => void) =>
+    (v: T) => {
+      f(v)
+      setResultado(null)
+    }
+
+  return (
+    <Dialogo aberto={aberto} titulo="Sortear tesouro" aoFechar={aoFechar}>
+      <div className="tesouro__form">
+        {livros.length > 1 && (
+          <div className="segmentos" role="group" aria-label="Livro">
+            {livros.map((l) => (
+              <button key={l.id} type="button" aria-pressed={l.id === livroId} onClick={() => mudou(setLivroId)(l.id)}>
+                {l.edicao}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="segmentos" role="group" aria-label="Tipo de tesouro">
+          <button type="button" aria-pressed={tipo === 'pilha'} onClick={() => mudou(setTipo)('pilha')}>
+            Pilha de tesouro
+          </button>
+          <button type="button" aria-pressed={tipo === 'individual'} onClick={() => mudou(setTipo)('individual')}>
+            Individual
+          </button>
+        </div>
+        <div className="campo">
+          <span className="rotulo" id="sorteio-nd">
+            Nível de desafio
+          </span>
+          <div className="segmentos" role="group" aria-labelledby="sorteio-nd">
+            {NIVEIS_DE_DESAFIO.filter((n) => niveis.includes(n)).map((n) => (
+              <button key={n} type="button" aria-pressed={n === nivel} onClick={() => mudou(setNd)(n)}>
+                {ROTULO_DO_ND[n]}
+              </button>
+            ))}
+          </div>
+        </div>
+        {tipo === 'individual' && (
+          <label className="campo">
+            <span className="rotulo">Criaturas</span>
+            <input name="criaturas" inputMode="numeric" value={criaturas} onChange={(e) => mudou(setCriaturas)(e.target.value)} />
+          </label>
+        )}
+        {resultado ? (
+          <>
+            <ul className="tesouro__sorteio" aria-label="Resultado do sorteio">
+              {MOEDAS.some(([t]) => resultado.moedas[t] > 0) && (
+                <li>
+                  <strong className="numeros">{resumoDeMoedas(resultado.moedas)}</strong>
+                </li>
+              )}
+              {resultado.itens.map((i) => (
+                <li key={i.uid}>
+                  <span>
+                    {i.nome}
+                    {i.quantidade > 1 ? ` ×${i.quantidade}` : ''}
+                  </span>
+                  <span className="suave numeros">
+                    {i.magico ? NOME_DA_RARIDADE[i.magico.raridade] : i.valorPo ? `${formatarNumero(i.valorPo)} PO cada` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="suave numeros">≈ {formatarNumero(valorEmPo(resultado.moedas, resultado.itens))} PO</p>
+            <div className="tesouro__acoes">
+              <button type="button" className="botao" onClick={sortear}>
+                <Icone nome="dados" />
+                Sortear de novo
+              </button>
+              <button type="button" className="botao botao--primario" onClick={() => aoAdicionar(resultado)}>
+                Pôr no butim
+              </button>
+            </div>
+          </>
+        ) : (
+          <button type="button" className="botao botao--primario" disabled={!livro || niveis.length === 0} onClick={sortear}>
+            <Icone nome="dados" />
+            Sortear
+          </button>
+        )}
+      </div>
     </Dialogo>
   )
 }

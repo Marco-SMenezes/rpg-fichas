@@ -6324,3 +6324,21 @@ span.termo {
     gap: var(--e-12);
   }
 }
+
+.tesouro__sorteio {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--e-8);
+}
+.tesouro__sorteio li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--e-12);
+  padding: var(--e-8) var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}

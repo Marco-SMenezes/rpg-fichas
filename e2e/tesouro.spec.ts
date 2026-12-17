@@ -5,11 +5,34 @@ import { EU, ligarNuvem, OUTRO, type NuvemSimulada } from './nuvem-simulada'
 const bia = { campanha_id: 'c1', usuario: OUTRO, apelido: 'Bia', personagem_id: 'f1', sistema: 'dnd5e', nivel: 3 }
 const caio = { campanha_id: 'c1', usuario: 'caio-1', apelido: 'Caio', personagem_id: 'f2', sistema: 'dnd5e', nivel: 3 }
 
-async function abrir(page: Page, opcoes: { mestre?: boolean; sistema?: string } = {}): Promise<NuvemSimulada> {
+// Tabelas de tesouro inventadas só para o teste: o conteúdo de verdade mora na nuvem, nunca no repositório.
+const TABELAS_DE_TESTE = {
+  edicao: '2014',
+  individual: [
+    { nd: '0-4', linhas: [{ de: 1, ate: 100, moedas: { pc: { d: '1d6' } } }] },
+    { nd: '5-10', linhas: [{ de: 1, ate: 100, moedas: { po: { d: '1d6', x: 10 } } }] },
+  ],
+  pilha: [
+    { nd: '0-4', moedas: { pc: { d: '1d6', x: 100 } }, linhas: [{ de: 1, ate: 100 }] },
+    {
+      nd: '5-10',
+      moedas: { po: { d: '1d6', x: 100 } },
+      linhas: [
+        { de: 1, ate: 50 },
+        { de: 51, ate: 100, pedras: { d: '2d4', tipo: 'gema', valor: 50 }, magicos: [{ tabela: 'X', vezes: '1' }] },
+      ],
+    },
+  ],
+  magicos: { X: { raridade: 'raro', linhas: [{ de: 1, ate: 100, nome: 'Anel de teste +1' }] } },
+  gemas: { '50': ['Alfa', 'Beta'] },
+}
+
+async function abrir(page: Page, opcoes: { mestre?: boolean; sistema?: string; tabelas?: boolean } = {}): Promise<NuvemSimulada> {
   const nuvem = await ligarNuvem(page, {
     campanhas: [{ id: 'c1', nome: 'Mesa', mestre: opcoes.mestre === false ? OUTRO : EU, sistema: opcoes.sistema ?? 'dnd5e' }],
     membros: [bia, caio],
   })
+  if (opcoes.tabelas) nuvem.tabela('livros_dados').push({ livro: 'dmg14', versao: 1, dados: TABELAS_DE_TESTE })
   await page.goto('#/c/c1/tesouro')
   return nuvem
 }
@@ -118,6 +141,55 @@ test.describe('Tesouro', () => {
     await expect
       .poll(() => (nuvem.tabela('butim_da_campanha')[0]?.dados as { itens: Record<string, unknown>[] } | undefined)?.itens)
       .toMatchObject([{ nome: 'Lâmina do vento', arma: { dano: '2d6+1d4', tipoDano: 'perfurante', alcance: 'corpo' } }])
+  })
+
+  test('sem tabelas de tesouro na nuvem o botão Sortear não aparece', async ({ page }) => {
+    await abrir(page)
+    await expect(page.getByRole('button', { name: 'Adicionar item' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sortear', exact: true })).toHaveCount(0)
+  })
+
+  test('sorteia uma pilha de tesouro e põe o resultado no butim', async ({ page }) => {
+    // Dados sempre no máximo; tabelas inventadas para o teste (as de verdade só existem na nuvem).
+    await page.addInitScript(() => {
+      Math.random = () => 0.99
+    })
+    const nuvem = await abrir(page, { tabelas: true })
+    await page.getByRole('button', { name: 'Sortear', exact: true }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Sortear tesouro' })
+    await dialogo.getByRole('button', { name: '5–10', exact: true }).click()
+    await dialogo.getByRole('button', { name: 'Sortear', exact: true }).click()
+    const lista = dialogo.getByRole('list', { name: 'Resultado do sorteio' })
+    await expect(lista.getByText('600 PO')).toBeVisible()
+    await expect(lista.getByText('Beta (gema) ×8')).toBeVisible()
+    await expect(lista.getByText('Anel de teste +1')).toBeVisible()
+    await dialogo.getByRole('button', { name: 'Pôr no butim' }).click()
+
+    await expect(page.locator('input[name="moeda-po"]')).toHaveValue('600')
+    await expect(page.getByRole('strong').filter({ hasText: 'Beta (gema)' })).toBeVisible()
+    await expect(page.getByRole('strong').filter({ hasText: 'Anel de teste +1' })).toBeVisible()
+    await expect
+      .poll(() => (nuvem.tabela('butim_da_campanha')[0]?.dados as { itens: Record<string, unknown>[] } | undefined)?.itens)
+      .toMatchObject([
+        { nome: 'Beta (gema)', quantidade: 8, valorPo: 50 },
+        { nome: 'Anel de teste +1', quantidade: 1, magico: { raridade: 'raro', bonus: 1 } },
+      ])
+  })
+
+  test('sorteia o tesouro individual de um grupo de criaturas', async ({ page }) => {
+    await page.addInitScript(() => {
+      Math.random = () => 0.99
+    })
+    await abrir(page, { tabelas: true })
+    await page.getByRole('button', { name: 'Sortear', exact: true }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Sortear tesouro' })
+    await dialogo.getByRole('button', { name: 'Individual', exact: true }).click()
+    await dialogo.getByLabel('Criaturas').fill('3')
+    await dialogo.getByRole('button', { name: 'Sortear', exact: true }).click()
+    await expect(dialogo.getByRole('list', { name: 'Resultado do sorteio' }).getByText('18 PC')).toBeVisible()
+    // Trocar o nível limpa o resultado.
+    await dialogo.getByRole('button', { name: '5–10', exact: true }).click()
+    await expect(dialogo.getByRole('list', { name: 'Resultado do sorteio' })).toHaveCount(0)
   })
 
   test('o butim fica guardado ao recarregar', async ({ page }) => {
