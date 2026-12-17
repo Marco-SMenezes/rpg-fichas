@@ -145,4 +145,25 @@ test.describe('a vida muda na hora, antes de a nuvem responder', () => {
     await page.waitForTimeout(1000)
     await expect(page.getByRole('alert')).toBeVisible()
   })
+
+  test('toque com a releitura da nuvem ainda em andamento não perde a soma', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}], participantes: [aliada()] })
+    // Gravar é rápido e reler é lento: as releituras de dois toques seguidos ficam abertas ao mesmo tempo.
+    await page.route(/\/rest\/v1\/(participantes|segredos_do_combate)/, async (route) => {
+      if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 500))
+      await route.fallback()
+    })
+    await page.goto('#/c/c1/combate')
+    await expect(vidaDe(page, 'Capitã Lia')).toContainText('10/20')
+    await botao(page, 'Dar 1 PV a Capitã Lia').click()
+    await page.waitForTimeout(150)
+    await botao(page, 'Dar 1 PV a Capitã Lia').click()
+    await page.waitForTimeout(150)
+    for (let i = 0; i < 6; i++) {
+      await botao(page, 'Dar 1 PV a Capitã Lia').click()
+      await page.waitForTimeout(150)
+    }
+    await expect.poll(() => nuvem.tabela('participantes')[0]!.pv, { timeout: 8000 }).toBe(18)
+    await expect(vidaDe(page, 'Capitã Lia')).toContainText('18/20')
+  })
 })
