@@ -78,21 +78,10 @@ export function SeletorTema() {
           <span className="campo__ajuda">Automático segue o tema do aparelho.</span>
         </div>
 
-        <div className="campo">
-          <span className="rotulo">Animações</span>
-          <div className="segmentos" role="group" aria-label="Animações">
-            {(
-              [
-                [true, 'Ligadas'],
-                [false, 'Desligadas'],
-              ] as const
-            ).map(([ligadas, nome]) => (
-              <button key={nome} type="button" aria-pressed={pref.animacoes === ligadas} onClick={() => setPref({ ...pref, animacoes: ligadas })}>
-                {nome}
-              </button>
-            ))}
-          </div>
-        </div>
+        <label className="alternar">
+          <input type="checkbox" checked={pref.animacoes} onChange={(e) => setPref({ ...pref, animacoes: e.target.checked })} />
+          Animações
+        </label>
 
         <fieldset className="grupo">
           <legend className="rotulo">Cor de destaque</legend>

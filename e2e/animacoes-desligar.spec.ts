@@ -1,19 +1,21 @@
 import { expect, test } from '@playwright/test'
 
-test('Aparência > Animações desliga as animações, e a escolha fica guardada', async ({ page }) => {
+test('Aparência: desmarcar Animações desliga as animações, e a escolha fica guardada', async ({ page }) => {
   await page.goto('#/')
   const raiz = page.locator('html')
   await expect(raiz).toHaveAttribute('data-animacoes', 'ligadas')
   await page.getByRole('button', { name: 'Aparência' }).click()
-  const grupo = page.getByRole('group', { name: 'Animações' })
-  await expect(grupo.getByRole('button', { name: 'Ligadas', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await grupo.getByRole('button', { name: 'Desligadas' }).click()
+  const caixa = page.getByRole('checkbox', { name: 'Animações' })
+  await expect(caixa).toBeChecked()
+  await caixa.uncheck()
   await expect(raiz).toHaveAttribute('data-animacoes', 'desligadas')
   // Com tudo desligado, nem a janela aberta tem animação.
   const animacao = await page.getByRole('dialog').evaluate((d) => getComputedStyle(d).animationName)
   expect(animacao).toBe('none')
   await page.reload()
   await expect(raiz).toHaveAttribute('data-animacoes', 'desligadas')
+  await page.getByRole('button', { name: 'Aparência' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Animações' })).not.toBeChecked()
 })
 
 test('com as animações ligadas e movimento permitido, a janela anima ao abrir', async ({ browser }) => {
