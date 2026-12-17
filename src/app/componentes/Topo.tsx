@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { caminho, useRota, type Rota } from '../rotas'
 import { semMovimento } from '../movimento'
 import { Icone, type NomeIcone } from './Icone'
@@ -12,6 +12,22 @@ interface Props {
   acoes?: ReactNode
 }
 
+/** Ao clicar na marca, o dado gira como se tivesse sido jogado (recomeça a cada clique). */
+function girarDado(e: MouseEvent<HTMLAnchorElement>) {
+  if (semMovimento()) return
+  e.currentTarget
+    .querySelector('svg')
+    ?.animate(
+      [
+        { transform: 'rotate(0) scale(1)' },
+        { transform: 'rotate(200deg) scale(1.3)', offset: 0.35 },
+        { transform: 'rotate(520deg) scale(1.1)', offset: 0.75 },
+        { transform: 'rotate(720deg) scale(1)' },
+      ],
+      { duration: 650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+}
+
 export function Topo({ titulo, voltarPara, acoes }: Props) {
   return (
     <header className="topo">
@@ -21,7 +37,7 @@ export function Topo({ titulo, voltarPara, acoes }: Props) {
             <Icone nome="voltar" />
           </a>
         ) : (
-          <a className="topo__marca" href={caminho.lista()} translate="no">
+          <a className="topo__marca" href={caminho.lista()} translate="no" onClick={girarDado}>
             <Icone nome="d20" tamanho={24} />
             Tomo
           </a>
@@ -56,7 +72,6 @@ function medir(nav: HTMLElement, aba: HTMLElement) {
 const DURACAO_DA_BARRA = 420
 let troca: { de: { esquerda: number; largura: number }; inicio: number } | null = null
 let barraAnterior: { esquerda: number; largura: number } | null = null
-
 
 /** Abas principais do topo (nas páginas de primeiro nível). */
 function Abas() {
