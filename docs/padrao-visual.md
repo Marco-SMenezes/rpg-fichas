@@ -86,6 +86,11 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 ## Movimento
 
 - Curto e funcional: `--mov-curto` 120ms (botão, amostra), `--mov-medio` 200ms (barras), curva `--mov-curva` (`ease`). Animações de entrada usam `@keyframes surgir`. Troca de seção, só no topo: a barra da aba ativa é uma peça só que desliza da aba antiga para a nova (420ms, `Topo.tsx`), o ícone cresce de 0,6 a 1 (`--mov-aba` 450ms) e as letras do nome aparecem uma a uma (45ms entre letras, 240ms cada). O conteúdo da página não anima.
+- Janelas (`.dialogo`): `--mov-janela` 280ms; no computador esmaecem e sobem 14px, no celular sobem de baixo como folha, e o fundo escuro esmaece junto.
+- Abas da ficha e da campanha (`.abas-ficha`): a barra da aba ativa é uma peça só que desliza entre as abas (420ms, `BarraDaAba.tsx`), como no topo.
+- Seções que abrem e fecham: `<details>` (Guia, itens, trilha de evolução) animam a altura em `--mov-abrir` 280ms onde o navegador suporta `::details-content`; os painéis criados no clique (detalhe da magia, lista de livros) entram com `abrir-painel`.
+- Vida no combate: o número pisca vermelho ao perder e verde ao ganhar (900ms, `pv-dano` e `pv-cura`).
+- Listas (`.elenco__lista`, `.prateleira__livros`): os itens entram em sequência (`--mov-lista` 320ms, 60ms de espera entre os sete primeiros; do oitavo em diante entram juntos).
 - Só `transform` e `opacity` (e cor) animam; nada de `transition: all`.
 - Decoração de hover (como o livro que sobe 4px) fica dentro de `@media (prefers-reduced-motion: no-preference)`. Em `base.css`, movimento reduzido corta durações para 0,01ms.
 
