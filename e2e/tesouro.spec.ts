@@ -27,12 +27,26 @@ const TABELAS_DE_TESTE = {
   gemas: { '50': ['Alfa', 'Beta'] },
 }
 
-async function abrir(page: Page, opcoes: { mestre?: boolean; sistema?: string; tabelas?: boolean } = {}): Promise<NuvemSimulada> {
+// Livro de outra edição, com covil por tema e raridade (também inventado).
+const TABELAS_COVIL_DE_TESTE = {
+  edicao: '2024',
+  individual: [{ nd: '0-4', linhas: [{ de: 1, ate: 100, moedas: { po: { d: '1d6' } } }] }],
+  pilha: [{ nd: '0-4', moedas: { po: { d: '1d4', x: 100 } }, itens: '1d4-1', linhas: [] }],
+  magicos: {
+    'arcano-comum': { raridade: 'comum', linhas: [{ de: 1, ate: 100, nome: 'Item alfa de teste' }] },
+    'belico-comum': { raridade: 'comum', linhas: [{ de: 1, ate: 100, nome: 'Item beta de teste' }] },
+  },
+  temas: ['arcano', 'belico'],
+  raridades: [{ nd: '0-4', linhas: [{ de: 1, ate: 100, raridade: 'comum' }] }],
+}
+
+async function abrir(page: Page, opcoes: { mestre?: boolean; sistema?: string; tabelas?: boolean; covil?: boolean } = {}): Promise<NuvemSimulada> {
   const nuvem = await ligarNuvem(page, {
     campanhas: [{ id: 'c1', nome: 'Mesa', mestre: opcoes.mestre === false ? OUTRO : EU, sistema: opcoes.sistema ?? 'dnd5e' }],
     membros: [bia, caio],
   })
   if (opcoes.tabelas) nuvem.tabela('livros_dados').push({ livro: 'dmg14', versao: 1, dados: TABELAS_DE_TESTE })
+  if (opcoes.covil) nuvem.tabela('livros_dados').push({ livro: 'dmg24', versao: 1, dados: TABELAS_COVIL_DE_TESTE })
   await page.goto('#/c/c1/tesouro')
   return nuvem
 }
@@ -174,6 +188,27 @@ test.describe('Tesouro', () => {
         { nome: 'Beta (gema)', quantidade: 8, valorPo: 50 },
         { nome: 'Anel de teste +1', quantidade: 1, magico: { raridade: 'raro', bonus: 1 } },
       ])
+  })
+
+  test('com duas edições, o covil da 2024 pede o tema e põe os itens no butim', async ({ page }) => {
+    await page.addInitScript(() => {
+      Math.random = () => 0.99
+    })
+    await abrir(page, { tabelas: true, covil: true })
+    await page.getByRole('button', { name: 'Sortear', exact: true }).click()
+    const dialogo = page.getByRole('dialog', { name: 'Sortear tesouro' })
+    await expect(dialogo.getByRole('button', { name: 'Pilha de tesouro' })).toBeVisible()
+    await dialogo.getByRole('button', { name: '2024', exact: true }).click()
+    await expect(dialogo.getByRole('button', { name: 'Tesouro de covil' })).toBeVisible()
+    await dialogo.getByRole('button', { name: 'Bélicos' }).click()
+    await dialogo.getByRole('button', { name: 'Sortear', exact: true }).click()
+    const lista = dialogo.getByRole('list', { name: 'Resultado do sorteio' })
+    // 1d4 de moedas no máximo (4 × 100) e 1d4−1 itens no máximo (3), todos do tema escolhido.
+    await expect(lista.getByText('400 PO')).toBeVisible()
+    await expect(lista.getByText('Item beta de teste')).toHaveCount(3)
+    await expect(lista.getByText('Item alfa de teste')).toHaveCount(0)
+    await dialogo.getByRole('button', { name: 'Pôr no butim' }).click()
+    await expect(page.locator('input[name="moeda-po"]')).toHaveValue('400')
   })
 
   test('sorteia o tesouro individual de um grupo de criaturas', async ({ page }) => {

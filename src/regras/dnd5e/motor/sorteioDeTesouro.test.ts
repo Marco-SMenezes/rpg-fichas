@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lerTabelasDeTesouro, rolarDados, sortearIndividual, sortearPilha, type TabelasDeTesouro } from './sorteioDeTesouro'
+import { lerTabelasDeTesouro, rolarDados, sortearCovil, sortearIndividual, sortearPilha, temCovil, type TabelasDeTesouro } from './sorteioDeTesouro'
 
 // Tabelas inventadas só para os testes: o conteúdo de verdade mora na nuvem, nunca no repositório.
 const TABELAS = {
@@ -178,5 +178,69 @@ describe('sortearPilha', () => {
 
   it('devolve nulo para um nível que a tabela não tem', () => {
     expect(sortearPilha(TABELAS, '0-4', dados([100, 1]))).toBeNull()
+  })
+})
+
+describe('tesouro de covil (itens por tema e raridade)', () => {
+  const COVIL = {
+    edicao: 'teste2',
+    individual: [],
+    pilha: [{ nd: '5-10', moedas: { po: { d: '1d4', x: 100 } }, itens: '1d3-1', linhas: [] }],
+    magicos: {
+      'alfa-comum': { raridade: 'comum', linhas: [{ de: 1, ate: 100, nome: 'Item alfa comum' }] },
+      'alfa-incomum': { raridade: 'incomum', linhas: [{ de: 1, ate: 100, nome: 'Item alfa incomum' }] },
+      'beta-incomum': { raridade: 'incomum', linhas: [{ de: 1, ate: 100, nome: 'Item beta incomum' }] },
+    },
+    temas: ['alfa', 'beta'],
+    raridades: [
+      {
+        nd: '5-10',
+        linhas: [
+          { de: 1, ate: 40, raridade: 'comum' },
+          { de: 41, ate: 100, raridade: 'incomum' },
+        ],
+      },
+    ],
+  } satisfies TabelasDeTesouro
+
+  it('lê as tabelas e reconhece que têm covil', () => {
+    const t = lerTabelasDeTesouro(COVIL)
+    expect(t && temCovil(t)).toBe(true)
+    expect(t!.pilha[0]!.itens).toBe('1d3-1')
+  })
+
+  it('recusa quantidade de itens fora do formato', () => {
+    expect(lerTabelasDeTesouro({ ...COVIL, pilha: [{ ...COVIL.pilha[0], itens: '1d3-0' }] })).toBeNull()
+    expect(lerTabelasDeTesouro({ ...COVIL, pilha: [{ ...COVIL.pilha[0], itens: 'muitos' }] })).toBeNull()
+    expect(lerTabelasDeTesouro({ ...COVIL, raridades: [{ nd: '5-10', linhas: [{ de: 1, ate: 100, raridade: 'raríssimo' }] }] })).toBeNull()
+  })
+
+  it('sorteia moedas e a quantidade de itens, com a raridade do nível e o tema escolhido', () => {
+    // moedas 1d4 = 3 (×100); itens 1d3-1 com d3 = 3 → 2 itens; raridade d100 = 10 (comum) e 90 (incomum)
+    const r = sortearCovil(COVIL, '5-10', 'alfa', dados([4, 3], [3, 3], [100, 10], [100, 1], [100, 90], [100, 1]))!
+    expect(r.moedas.po).toBe(300)
+    expect(r.itens.map((i) => [i.nome, i.magico?.raridade])).toEqual([
+      ['Item alfa comum', 'comum'],
+      ['Item alfa incomum', 'incomum'],
+    ])
+  })
+
+  it('sem tema escolhido, sorteia o tema de cada item', () => {
+    // d3 = 3 → 2 itens; item 1: raridade 90 (incomum), tema d2... aleatorio()*2: 0.9 → beta; item 2: 0.1 → alfa
+    const valores = [0.5, 0.9, 0.9, 0.1, 0.9, 0.1]
+    const r = sortearCovil(COVIL, '5-10', null, () => valores.shift() ?? 0.5)!
+    expect(r.itens.length).toBeGreaterThan(0)
+    expect(r.itens.every((i) => i.nome.startsWith('Item '))).toBe(true)
+  })
+
+  it('devolve nulo sem raridades ou para nível que o livro não tem', () => {
+    expect(sortearCovil(COVIL, '0-4', null, dados())).toBeNull()
+    expect(sortearCovil({ ...COVIL, raridades: undefined }, '5-10', null, dados())).toBeNull()
+  })
+
+  it('a quantidade de itens nunca fica abaixo de zero', () => {
+    // 1d3-1 com d3 = 1 → 0 itens
+    const r = sortearCovil(COVIL, '5-10', 'alfa', dados([4, 1], [3, 1]))!
+    expect(r.itens).toEqual([])
   })
 })

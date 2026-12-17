@@ -42,11 +42,22 @@ export interface LinhaMagica {
   sub?: { d: string; nome: string }[]
 }
 
+export interface LinhaDeRaridade {
+  de: number
+  ate: number
+  raridade: Raridade
+}
+
 export interface TabelasDeTesouro {
   edicao: string
   individual: { nd: string; linhas: LinhaIndividual[] }[]
-  pilha: { nd: string; moedas: MoedasSorteadas; linhas: LinhaDePilha[] }[]
+  /** `itens` ("1d4-1", "1d6"): quantos itens mágicos o covil traz (edição 2024; o tipo de cada um vem de `temas` e `raridades`). */
+  pilha: { nd: string; moedas: MoedasSorteadas; itens?: string; linhas: LinhaDePilha[] }[]
   magicos: Record<string, { raridade: Raridade; linhas: LinhaMagica[] }>
+  /** Edição 2024: temas do tesouro; as tabelas de itens se chamam `<tema>-<raridade>`. */
+  temas?: string[]
+  /** Edição 2024: raridade sorteada por nível de desafio. */
+  raridades?: { nd: string; linhas: LinhaDeRaridade[] }[]
   /** Nomes de gemas por valor em PO ("50": [...]). */
   gemas?: Record<string, string[]>
 }
@@ -64,7 +75,7 @@ const objeto = (x: unknown): Record<string, unknown> | null =>
   x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null
 const inteiroEm = (x: unknown, min: number, max: number) => (typeof x === 'number' && Number.isInteger(x) && x >= min && x <= max ? x : null)
 
-const eDados = (x: unknown): x is string => typeof x === 'string' && /^[1-9]\d?d(?:4|6|8|10|12|20|100)$/.test(x)
+const eDados = (x: unknown): x is string => typeof x === 'string' && /^[1-9]\d?d(?:3|4|6|8|10|12|20|100)$/.test(x)
 
 function lerDados(x: unknown): Dados | null {
   const o = objeto(x)
@@ -91,6 +102,9 @@ function faixa(o: Record<string, unknown>): { de: number; ate: number } | null {
   const ate = inteiroEm(o.ate, 1, 100)
   return de != null && ate != null && de <= ate ? { de, ate } : null
 }
+
+/** Quantidade de itens do covil: "1d4", "1d4-1" ou "2". */
+const eContagem = (x: unknown): x is string => typeof x === 'string' && /^(?:[1-9]\d?|[1-9]\d?d(?:3|4|6|8|10|12|20|100)(?:-[1-9])?)$/.test(x)
 
 /** "1d4" ou "1" (uma vez). */
 const lerVezes = (x: unknown) => (typeof x === 'string' && (x === '1' || eDados(x)) ? x : null)
@@ -123,6 +137,7 @@ export function lerTabelasDeTesouro(bruto: unknown): TabelasDeTesouro | null {
     const to = objeto(t)
     const moedas = to && lerMoedas(to.moedas)
     if (!to || typeof to.nd !== 'string' || !moedas || !Array.isArray(to.linhas)) return null
+    if (to.itens !== undefined && !eContagem(to.itens)) return null
     const linhas: LinhaDePilha[] = []
     for (const l of to.linhas) {
       const lo = objeto(l)
@@ -147,7 +162,7 @@ export function lerTabelasDeTesouro(bruto: unknown): TabelasDeTesouro | null {
       }
       linhas.push(linha)
     }
-    pilha.push({ nd: to.nd, moedas, linhas })
+    pilha.push({ nd: to.nd, moedas, ...(typeof to.itens === 'string' ? { itens: to.itens } : {}), linhas })
   }
 
   const magicos: TabelasDeTesouro['magicos'] = {}
@@ -158,7 +173,7 @@ export function lerTabelasDeTesouro(bruto: unknown): TabelasDeTesouro | null {
     for (const l of to.linhas) {
       const lo = objeto(l)
       const f = lo && faixa(lo)
-      if (!lo || !f || typeof lo.nome !== 'string' || !lo.nome.trim() || lo.nome.length > 120) return null
+      if (!lo || !f || typeof lo.nome !== 'string' || !lo.nome.trim() || lo.nome.length > 200) return null
       const linha: LinhaMagica = { ...f, nome: lo.nome }
       if (lo.sub !== undefined) {
         if (!Array.isArray(lo.sub) || lo.sub.length === 0) return null
@@ -185,7 +200,31 @@ export function lerTabelasDeTesouro(bruto: unknown): TabelasDeTesouro | null {
     }
   }
 
-  return { edicao: o.edicao, individual, pilha, magicos, gemas }
+  let temas: string[] | undefined
+  if (o.temas !== undefined) {
+    if (!Array.isArray(o.temas) || !o.temas.every((t) => typeof t === 'string' && /^[a-z]{1,20}$/.test(t))) return null
+    temas = o.temas as string[]
+  }
+
+  let raridades: TabelasDeTesouro['raridades']
+  if (o.raridades !== undefined) {
+    if (!Array.isArray(o.raridades)) return null
+    raridades = []
+    for (const t of o.raridades) {
+      const to = objeto(t)
+      if (!to || typeof to.nd !== 'string' || !Array.isArray(to.linhas)) return null
+      const linhas: LinhaDeRaridade[] = []
+      for (const l of to.linhas) {
+        const lo = objeto(l)
+        const f = lo && faixa(lo)
+        if (!lo || !f || !RARIDADES.includes(lo.raridade as Raridade)) return null
+        linhas.push({ ...f, raridade: lo.raridade as Raridade })
+      }
+      raridades.push({ nd: to.nd, linhas })
+    }
+  }
+
+  return { edicao: o.edicao, individual, pilha, magicos, gemas, temas, raridades }
 }
 
 /** Rola "NdM" e soma, multiplicando por `x`. */
@@ -308,6 +347,38 @@ export function sortearPilha(t: TabelasDeTesouro, nd: string, aleatorio: Aleator
       const item = sortearMagico(t, m.tabela, aleatorio)
       if (item) itens.push(item)
     }
+  }
+  return { moedas, itens }
+}
+
+/** Rola "1d4-1", "1d6" ou "2" (nunca menos que zero). */
+function rolarContagem(texto: string, aleatorio: Aleatorio): number {
+  const m = /^(?:(\d+)|(\d+d\d+)(?:-(\d+))?)$/.exec(texto)
+  if (!m) return 0
+  if (m[1]) return Number(m[1])
+  return Math.max(0, rolarTexto(m[2]!, aleatorio) - Number(m[3] ?? 0))
+}
+
+/** O livro traz covil com itens por tema e raridade (edição 2024). */
+export const temCovil = (t: TabelasDeTesouro) => !!t.temas?.length && !!t.raridades?.length && t.pilha.some((p) => p.itens !== undefined)
+
+/**
+ * Tesouro de covil (2024): moedas fixas e alguns itens mágicos. A raridade de cada item sai do nível de desafio
+ * e o tema é o escolhido (nulo: um d4 por item, como manda o livro para itens sem tema).
+ */
+export function sortearCovil(t: TabelasDeTesouro, nd: string, tema: string | null, aleatorio: Aleatorio): TesouroSorteado | null {
+  const tabela = t.pilha.find((x) => x.nd === nd)
+  const raridades = t.raridades?.find((x) => x.nd === nd)
+  const temas = t.temas
+  if (!tabela || tabela.itens === undefined || !raridades || !temas?.length) return null
+  const moedas = moedasDe(tabela.moedas, aleatorio)
+  const itens: ItemDoButim[] = []
+  const quantidade = rolarContagem(tabela.itens, aleatorio)
+  for (let i = 0; i < quantidade; i++) {
+    const raridade = acha(raridades.linhas, d100(aleatorio))?.raridade
+    const doTema = tema && temas.includes(tema) ? tema : temas[Math.floor(aleatorio() * temas.length)]
+    const item = raridade && sortearMagico(t, `${doTema}-${raridade}`, aleatorio)
+    if (item) itens.push(item)
   }
   return { moedas, itens }
 }

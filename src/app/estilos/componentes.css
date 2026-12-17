@@ -165,6 +165,10 @@
 .segmentos button:last-child {
   border-right: 0;
 }
+/* Opções do mesmo tamanho: duas linhas seguidas ficam com a divisória no mesmo lugar. */
+.segmentos--iguais button {
+  flex: 1 1 0;
+}
 .segmentos button[aria-pressed='true'] {
   background: var(--acento-fundo);
   color: var(--acento-forte);
