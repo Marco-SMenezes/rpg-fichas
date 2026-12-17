@@ -40,6 +40,7 @@ import { Trilhas } from './Trilhas'
 import { Tesouro } from './Tesouro'
 import { useCarga } from './usarCarga'
 import { carregarCombate, ouvirCombate } from '../../../nuvem/combate'
+import { BarraDaAba } from '../../componentes/BarraDaAba'
 import { ordenarParticipantes } from '../../../combate/regras'
 
 const nomeDaClasse = (id: string | null) => CLASSES.find((c) => c.id === id)?.nome ?? ''
@@ -168,6 +169,7 @@ function ConteudoCampanha({
             Tesouro
           </a>
         )}
+        <BarraDaAba ativa={abaReal ?? 'campanha'} />
       </nav>
 
       {aba === 'combate' ? (

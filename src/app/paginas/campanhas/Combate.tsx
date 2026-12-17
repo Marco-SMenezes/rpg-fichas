@@ -1248,6 +1248,13 @@ function ValorDeVida({
 }) {
   const [texto, setTexto] = useState<string | null>(null)
   const total = vida.pv + vida.pv_temp
+  // A vida muda na tela do jogo (dele ou da mesa): o número pisca vermelho ao perder e verde ao ganhar.
+  const [visto, setVisto] = useState(total)
+  const [piscar, setPiscar] = useState<{ tipo: 'dano' | 'cura'; n: number } | null>(null)
+  if (total !== visto) {
+    setVisto(total)
+    setPiscar({ tipo: total < visto ? 'dano' : 'cura', n: (piscar?.n ?? 0) + 1 })
+  }
   if (texto !== null) {
     const confirmar = () => {
       const n = Math.trunc(Number(texto))
@@ -1274,8 +1281,9 @@ function ValorDeVida({
   }
   return (
     <button
+      key={piscar?.n ?? 0}
       type="button"
-      className="numeros combate__pv-valor"
+      className={`numeros combate__pv-valor${piscar ? ` combate__pv-valor--${piscar.tipo}` : ''}`}
       onClick={() => setTexto(String(total))}
       aria-label={`Vida de ${nome}: ${vida.pv} de ${vida.pv_max}${vida.pv_temp ? ` mais ${vida.pv_temp} temporários` : ''}. Tocar para digitar.`}
     >

@@ -8,6 +8,7 @@ import { Topo } from '../../componentes/Topo'
 import { caminho, irPara } from '../../rotas'
 import { baixarArquivo, nomeDeArquivo } from '../../util'
 import { useAbaLembrada } from '../../useAbaLembrada'
+import { BarraDaAba } from '../../componentes/BarraDaAba'
 
 const formatar = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','))
 
@@ -128,6 +129,7 @@ function Ficha({
                 {s}
               </button>
             ))}
+            <BarraDaAba ativa={abaAtual} />
           </nav>
         )}
 

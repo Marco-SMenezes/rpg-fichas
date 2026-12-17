@@ -34,6 +34,9 @@
   --mov-curto: 120ms;
   --mov-medio: 200ms;
   --mov-aba: 450ms;
+  --mov-janela: 280ms;
+  --mov-abrir: 280ms;
+  --mov-lista: 320ms;
   --mov-curva: ease;
 
   --acento: #d0783f;

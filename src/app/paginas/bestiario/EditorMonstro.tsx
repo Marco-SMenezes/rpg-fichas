@@ -5,6 +5,7 @@ import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
 import { TIPOS_DE_MONSTRO, xpDoNd } from '../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro, TextoDeMonstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { BlocoMonstro } from '../../componentes/BlocoMonstro'
+import { BarraDaAba } from '../../componentes/BarraDaAba'
 import { PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Confirmar } from '../../componentes/Confirmar'
@@ -201,6 +202,7 @@ function Editor({ m }: { m: Monstro }) {
               {a.nome}
             </button>
           ))}
+          <BarraDaAba ativa={aba} />
         </nav>
         <div className="editor-monstro__form">
           <div className="editor-monstro__aba" hidden={aba !== 'geral'}>
