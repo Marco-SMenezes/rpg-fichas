@@ -53,7 +53,9 @@ test('a aba tem os botões de criar e a mensagem de lista vazia', async ({ page 
   await expect(page.getByRole('heading', { name: 'Elenco' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Criar rápido' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Em branco' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Exportar' })).toBeVisible()
+  await page.getByRole('button', { name: 'Mais ações do elenco', exact: true }).click()
+  for (const item of ['Importar', 'Exportar', 'Bestiário SRD']) await expect(page.getByRole('menuitem', { name: item })).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.getByText('Você ainda não tem personagens próprios.')).toBeVisible()
 })
 

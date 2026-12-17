@@ -112,7 +112,7 @@ export function SeletorDeMonstro({
 
       <ul className="lista__itens">
         {achados.map((m) => (
-          <li key={m.id} className={aoEscolher || m.origem === 'meu' ? 'bestiario__item bestiario__item--na-linha' : 'bestiario__item'}>
+          <li key={m.id} className={'bestiario__item bestiario__item--na-linha'}>
             <div className="pj">
               <button
                 type="button"
@@ -144,7 +144,7 @@ export function SeletorDeMonstro({
                   <>
                     <button
                       type="button"
-                      className="botao botao--fantasma botao--icone"
+                      className="botao botao--icone"
                       onClick={() => setPondoFoto(m)}
                       aria-label={`Foto de ${m.nome}`}
                       title="Pôr foto"
@@ -153,15 +153,12 @@ export function SeletorDeMonstro({
                     </button>
                     <button
                       type="button"
-                      className="botao"
+                      className="botao botao--icone"
+                      title="Copiar para o elenco"
                       onClick={() => irPara(caminho.monstro(meusMonstros.copiar(m).id))}
                       aria-label={`Copiar ${m.nome} para o elenco`}
                     >
                       <Icone nome="copiar" />
-                      <span className="so-largo">Copiar para o elenco</span>
-                      <span className="so-estreito" aria-hidden="true">
-                        Copiar
-                      </span>
                     </button>
                   </>
                 )}
