@@ -21,7 +21,9 @@ import {
   NIVEIS_DE_DESAFIO,
   ROTULO_DO_ND,
   sortearIndividual,
+  sortearCovil,
   sortearPilha,
+  temCovil,
   temNiveis,
   type NivelDeDesafio,
   type TesouroSorteado,
@@ -796,6 +798,8 @@ function EditorDeItem({
   )
 }
 
+const NOME_DO_TEMA: Record<string, string> = { arcano: 'Arcanos', belico: 'Bélicos', utilitario: 'Utilitários', religioso: 'Religiosos' }
+
 /** Sorteia moedas, gemas, arte e itens mágicos pelas tabelas de tesouro e deixa pôr o resultado no butim. */
 function SorteioDeTesouro({
   aberto,
@@ -812,6 +816,7 @@ function SorteioDeTesouro({
   const [tipo, setTipo] = useState<'pilha' | 'individual'>('pilha')
   const [nd, setNd] = useState<NivelDeDesafio>('0-4')
   const [criaturas, setCriaturas] = useState('1')
+  const [tema, setTema] = useState('')
   const [resultado, setResultado] = useState<TesouroSorteado | null>(null)
 
   useEffect(() => {
@@ -824,12 +829,16 @@ function SorteioDeTesouro({
   const livro = livros.find((l) => l.id === livroId)
   const niveis = livro ? temNiveis(livro.tabelas, tipo) : []
   const nivel = niveis.includes(nd) ? nd : (niveis[0] ?? nd)
+  const covil = !!livro && temCovil(livro.tabelas)
+  const temas = livro?.tabelas.temas ?? []
 
   function sortear() {
     if (!livro) return
     const r =
       tipo === 'pilha'
-        ? sortearPilha(livro.tabelas, nivel, Math.random)
+        ? covil
+          ? sortearCovil(livro.tabelas, nivel, tema || null, Math.random)
+          : sortearPilha(livro.tabelas, nivel, Math.random)
         : sortearIndividual(livro.tabelas, nivel, Number(criaturas) || 1, Math.random)
     setResultado(r)
   }
@@ -854,7 +863,7 @@ function SorteioDeTesouro({
         )}
         <div className="segmentos" role="group" aria-label="Tipo de tesouro">
           <button type="button" aria-pressed={tipo === 'pilha'} onClick={() => mudou(setTipo)('pilha')}>
-            Pilha de tesouro
+            {covil ? 'Tesouro de covil' : 'Pilha de tesouro'}
           </button>
           <button type="button" aria-pressed={tipo === 'individual'} onClick={() => mudou(setTipo)('individual')}>
             Individual
@@ -872,6 +881,23 @@ function SorteioDeTesouro({
             ))}
           </div>
         </div>
+        {tipo === 'pilha' && covil && temas.length > 0 && (
+          <div className="campo">
+            <span className="rotulo" id="sorteio-tema">
+              Tema dos itens
+            </span>
+            <div className="segmentos" role="group" aria-labelledby="sorteio-tema">
+              <button type="button" aria-pressed={tema === ''} onClick={() => mudou(setTema)('')}>
+                Qualquer
+              </button>
+              {temas.map((t) => (
+                <button key={t} type="button" aria-pressed={t === tema} onClick={() => mudou(setTema)(t)}>
+                  {NOME_DO_TEMA[t] ?? t}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {tipo === 'individual' && (
           <label className="campo">
             <span className="rotulo">Criaturas</span>

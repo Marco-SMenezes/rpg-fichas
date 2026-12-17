@@ -6,7 +6,10 @@ import { lerTabelasDeTesouro, type TabelasDeTesouro } from '../regras/dnd5e/moto
 import { chamar } from './campanhas'
 
 /** Livros com tabelas de tesouro, na ordem em que aparecem. O id é o de `livros_dados.livro`. */
-export const LIVROS_DE_TESOURO = [{ id: 'dmg14', edicao: '2014', nome: 'Guia do Mestre (2014)' }] as const
+export const LIVROS_DE_TESOURO = [
+  { id: 'dmg14', edicao: '2014', nome: 'Guia do Mestre (2014)' },
+  { id: 'dmg24', edicao: '2024', nome: 'Livro do Mestre (2024)' },
+] as const
 
 export interface TabelasDoLivro {
   id: string
