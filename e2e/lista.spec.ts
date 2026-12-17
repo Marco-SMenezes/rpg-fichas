@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { PDFDocument } from 'pdf-lib'
 import { calcularFicha } from '../src/regras/dnd5e/motor/ficha'
 import { guardarFichaLivre, guardarFichas, guerreiro } from './fichas'
@@ -31,26 +32,40 @@ test.describe('lista de personagens em grupo', () => {
     await expect(resumo(page)).toContainText(String(f.ca.valor))
   })
 
-  test('exportar uma ficha de D&D pede o modelo uma vez e baixa o PDF preenchido', async ({ page }) => {
-    // Modelo inventado só com dois campos: o PDF de verdade nunca entra no repositório.
+  test('exportar uma ficha de D&D baixa direto o PDF editável do Tomo, preenchido', async ({ page }) => {
+    const baixando = page.waitForEvent('download')
+    await resumo(page).getByRole('button', { name: 'Exportar' }).click()
+    const download = await baixando
+    expect(download.suggestedFilename()).toBe('thorin-pedrafunda.pdf')
+    const form = (await PDFDocument.load(readFileSync((await download.path())!))).getForm()
+    expect(form.getTextField('Nome do Personagem').getText()).toBe('Thorin Pedrafunda')
+    expect(form.getTextField('Classe & Nível').getText()).toContain('5')
+  })
+
+  test('com um modelo A-d.pdf escolhido no aparelho, a exportação usa o modelo; dá para voltar à ficha do Tomo', async ({ page }) => {
+    // Modelo inventado só com um campo: o PDF de verdade nunca entra no repositório.
     const doc = await PDFDocument.create()
-    const pagina = doc.addPage()
-    doc.getForm().createTextField('Nome do Personagem').addToPage(pagina, { x: 20, y: 700, width: 150, height: 20 })
+    doc.getForm().createTextField('Nome do Personagem').addToPage(doc.addPage(), { x: 20, y: 700, width: 150, height: 20 })
     const modelo = Buffer.from(await doc.save())
 
-    await resumo(page).getByRole('button', { name: 'Exportar' }).click()
-    // Antes do seletor de arquivo, um aviso explica que é para escolher o modelo base.
-    await expect(page.getByRole('dialog', { name: 'Escolha o modelo da ficha em PDF' })).toBeVisible()
+    await page.getByRole('button', { name: 'Arquivos' }).click()
+    await page.getByRole('menuitem', { name: 'Usar o modelo A-d.pdf' }).click()
     const escolhendo = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'Escolher o PDF' }).click()
-    const baixando = page.waitForEvent('download')
     await (await escolhendo).setFiles({ name: 'modelo.pdf', mimeType: 'application/pdf', buffer: modelo })
-    expect((await baixando).suggestedFilename()).toBe('thorin-pedrafunda.pdf')
+    await expect(page.getByText('Modelo guardado')).toBeVisible()
 
-    // Na segunda vez o modelo já está guardado: baixa direto, sem pedir arquivo.
-    const direto = page.waitForEvent('download')
+    const baixando = page.waitForEvent('download')
     await resumo(page).getByRole('button', { name: 'Exportar' }).click()
-    expect((await direto).suggestedFilename()).toBe('thorin-pedrafunda.pdf')
+    const form = (await PDFDocument.load(readFileSync((await (await baixando).path())!))).getForm()
+    expect(form.getFields()).toHaveLength(1)
+
+    await page.getByRole('button', { name: 'Arquivos' }).click()
+    await page.getByRole('menuitem', { name: 'Voltar à ficha do Tomo' }).click()
+    const outro = page.waitForEvent('download')
+    await resumo(page).getByRole('button', { name: 'Exportar' }).click()
+    const propria = (await PDFDocument.load(readFileSync((await (await outro).path())!))).getForm()
+    expect(propria.getFields().length).toBeGreaterThan(300)
   })
 
   test('"Abrir ficha" leva à ficha do escolhido', async ({ page }) => {
@@ -94,7 +109,10 @@ test.describe('lista de personagens em grupo', () => {
     // O filtro fica lembrado ao voltar à lista.
     await page.goto('#/dados')
     await page.goto('#/')
-    await expect(grupo(page).getByRole('group', { name: 'Sistema' }).getByRole('button', { name: 'Modelo básico' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(grupo(page).getByRole('group', { name: 'Sistema' }).getByRole('button', { name: 'Modelo básico' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   test('a ficha personalizada mostra seus campos e tem duplicar, exportar e excluir', async ({ page }) => {

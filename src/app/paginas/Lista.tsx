@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { duplicarPersonagem, exportar, importar } from '../../armazenamento/personagens'
 import { vidaDaFichaLivre } from '../../combate/regras'
 import { converterPara2024, podeConverterPara2024 } from '../../regras/dnd5e/motor/conversao'
@@ -14,7 +14,7 @@ import { ResumoFichaLivre, ResumoPersonagem } from '../componentes/ResumoPersona
 import { Retrato } from '../componentes/CampoRetrato'
 import { personagens, useNuvem, usePersonagens } from '../estado'
 import { caminho } from '../rotas'
-import { ModeloDiferente, baixarPdf, esquecerModelo, guardarModelo, modeloGuardado, modeloServe, preencherModelo } from '../../exportacao/pdf'
+import { ModeloDiferente, baixarPdf, esquecerModelo, guardarModelo, modeloGuardado, modeloServe, preencherFichaPropria, preencherModelo } from '../../exportacao/pdf'
 import { useLivrosAtivos } from '../livros'
 import { semMovimento } from '../movimento'
 import { baixarArquivo, fichaDisponivel, nomeDeArquivo, resumoPersonagem } from '../util'
@@ -31,7 +31,10 @@ export function Lista() {
   const [excluindo, setExcluindo] = useState<ItemDoGrupo | null>(null)
   const resumo = useRef<HTMLDivElement>(null)
   const entradaModelo = useRef<HTMLInputElement>(null)
-  const aguardandoModelo = useRef<Personagem | null>(null)
+  const [temModelo, setTemModelo] = useState(false)
+  useEffect(() => {
+    void modeloGuardado().then((m) => setTemModelo(!!m))
+  }, [])
 
   const gerarPdf = async (p: Personagem, modelo: Uint8Array) => {
     try {
@@ -39,23 +42,22 @@ export function Lista() {
       setMensagem(`${p.nome} exportado em PDF.`)
     } catch (erro) {
       await esquecerModelo()
+      setTemModelo(false)
       setMensagem(
         erro instanceof ModeloDiferente
-          ? 'Esse PDF não é o modelo de ficha esperado (os campos têm outros nomes). Use a ficha editável de D&D em português com o campo "Nome do Personagem", como o A-d.pdf.'
-          : 'Não consegui preencher este PDF. Escolha de novo o modelo de ficha editável de D&D.',
+          ? 'Esse PDF não é o modelo de ficha esperado (os campos têm outros nomes). Voltei para a ficha do Tomo.'
+          : 'Não consegui preencher este PDF. Voltei para a ficha do Tomo.',
       )
     }
   }
-  /** Exporta no PDF editável. Na primeira vez pede o modelo, que fica guardado neste aparelho. */
+  /** Exporta no PDF editável: na ficha própria do Tomo, ou no modelo A-d.pdf se a pessoa escolheu um neste aparelho. */
   const exportarPdf = async (p: Personagem) => {
     const modelo = await modeloGuardado()
     if (modelo) return gerarPdf(p, modelo)
-    aguardandoModelo.current = p
-    setTutorialAberto(true)
+    baixarPdf(`${nomeDeArquivo(p.nome)}.pdf`, await preencherFichaPropria(p))
+    setMensagem(`${p.nome} exportado em PDF.`)
   }
   const aoEscolherModelo = async (arquivo: File | undefined) => {
-    const p = aguardandoModelo.current
-    aguardandoModelo.current = null
     if (!arquivo) return
     const bytes = new Uint8Array(await arquivo.arrayBuffer())
     if (!(await modeloServe(bytes))) {
@@ -63,8 +65,8 @@ export function Lista() {
       return
     }
     await guardarModelo(bytes)
-    if (!p) return setMensagem('Modelo do PDF trocado.')
-    await gerarPdf(p, bytes)
+    setTemModelo(true)
+    setMensagem('Modelo guardado. As próximas exportações em PDF usam ele.')
   }
   const itens = useMemo(() => itensDoGrupo(lista, livresDoAparelho, modelosDoAparelho), [lista, livresDoAparelho, modelosDoAparelho])
   const sistemas = useMemo(() => sistemasDoGrupo(itens), [itens])
@@ -147,14 +149,21 @@ export function Lista() {
                 ...(lista.length > 1
                   ? [{ texto: 'Exportar todos', icone: 'baixar' as const, aoEscolher: () => baixarArquivo('tomo-personagens.json', exportar(lista)) }]
                   : []),
-                {
-                  texto: 'Trocar modelo do PDF',
-                  icone: 'subir',
-                  aoEscolher: () => {
-                    aguardandoModelo.current = null
-                    setTutorialAberto(true)
-                  },
-                },
+                { texto: temModelo ? 'Trocar modelo do PDF' : 'Usar o modelo A-d.pdf', icone: 'subir', aoEscolher: () => setTutorialAberto(true) },
+                ...(temModelo
+                  ? [
+                      {
+                        texto: 'Voltar à ficha do Tomo',
+                        icone: 'baixar' as const,
+                        aoEscolher: () => {
+                          void esquecerModelo().then(() => {
+                            setTemModelo(false)
+                            setMensagem('As exportações em PDF voltaram a usar a ficha do Tomo.')
+                          })
+                        },
+                      },
+                    ]
+                  : []),
               ]}
             />
             <a className="botao botao--primario" href={caminho.criacao()}>
@@ -329,17 +338,7 @@ export function Lista() {
           </>
         }
       >
-        <p>Para exportar, o Tomo preenche a ficha editável de D&D em português. Ela não vem no site, então você escolhe o arquivo uma vez.</p>
-        <ol>
-          <li>
-            Toque em <strong>Escolher o PDF</strong>.
-          </li>
-          <li>
-            Selecione o modelo base, o arquivo <strong>A-d.pdf</strong> (a ficha em branco com os campos editáveis).
-          </li>
-          <li>O Tomo preenche a ficha e baixa o PDF. O modelo fica guardado só neste aparelho, e você não precisa escolher de novo.</li>
-        </ol>
-        <p className="suave">Para trocar o modelo depois, use o botão "Trocar modelo do PDF".</p>
+        <p>O Tomo já exporta uma ficha editável própria. Se você prefere o visual do A-d.pdf, escolha o arquivo aqui: ele fica guardado só neste aparelho e passa a ser usado nas exportações.</p>
       </Dialogo>
 
       <Dialogo
