@@ -853,7 +853,7 @@ function SorteioDeTesouro({
     <Dialogo aberto={aberto} titulo="Sortear tesouro" aoFechar={aoFechar}>
       <div className="tesouro__form">
         {livros.length > 1 && (
-          <div className="segmentos" role="group" aria-label="Livro">
+          <div className="segmentos segmentos--iguais" role="group" aria-label="Livro">
             {livros.map((l) => (
               <button key={l.id} type="button" aria-pressed={l.id === livroId} onClick={() => mudou(setLivroId)(l.id)}>
                 {l.edicao}
@@ -861,7 +861,7 @@ function SorteioDeTesouro({
             ))}
           </div>
         )}
-        <div className="segmentos" role="group" aria-label="Tipo de tesouro">
+        <div className="segmentos segmentos--iguais" role="group" aria-label="Tipo de tesouro">
           <button type="button" aria-pressed={tipo === 'pilha'} onClick={() => mudou(setTipo)('pilha')}>
             {covil ? 'Tesouro de covil' : 'Pilha de tesouro'}
           </button>
