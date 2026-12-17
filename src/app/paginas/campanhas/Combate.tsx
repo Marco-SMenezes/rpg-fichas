@@ -119,9 +119,14 @@ export function Combate({ c }: { c: MinhaCampanha }) {
   // Só o erro de carregar some quando o carregamento volta a dar certo. O erro de uma ação (gravar vida, passar o turno…)
   // fica na tela até a próxima ação começar: reler a nuvem logo depois da falha não pode apagá-lo.
   const erroDeCarga = useRef(false)
+  const ultimaLeitura = useRef(0)
   const recarregar = useCallback(async () => {
+    // Leituras podem voltar fora de ordem: só vale a última que começou, senão uma resposta velha traz a vida de antes.
+    const minha = ++ultimaLeitura.current
     try {
-      setEstado(await carregarCombate(c.id))
+      const lido = await carregarCombate(c.id)
+      if (minha !== ultimaLeitura.current) return
+      setEstado(lido)
       if (erroDeCarga.current) {
         erroDeCarga.current = false
         setErro('')
