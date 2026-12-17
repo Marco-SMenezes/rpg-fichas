@@ -1,5 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { DndContext, KeyboardSensor, MouseSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  pointerWithin,
+  rectIntersection,
+  type CollisionDetection,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
 import { mesaDaCampanha, type MembroDaMesa, type MinhaCampanha } from '../../../nuvem/campanhas'
 import { enviarEntrega, entregasDaCampanha, obterButim, salvarButim, type Butim, type EntregaDeTesouro } from '../../../nuvem/tesouro'
 import { carregarTabelasDeTesouro, type TabelasDoLivro } from '../../../nuvem/tabelasDeTesouro'
@@ -85,6 +98,12 @@ function resumoDaEntrega(e: { moedas: Moedas; itens: ItemDoButim[] }): string {
 }
 
 /** Tesouro e butim: o mestre monta o butim, distribui entre as fichas vinculadas e entrega no inventário de cada uma. */
+/** A linha do item é larga e encosta em várias colunas: vale a coluna sob o ponteiro (no teclado, a que mais se sobrepõe). */
+const ondeSoltou: CollisionDetection = (args) => {
+  const sob = pointerWithin(args)
+  return sob.length > 0 ? sob : rectIntersection(args)
+}
+
 export function Tesouro({ c }: { c: MinhaCampanha }) {
   const butim = useCarga(() => obterButim(c.id), [c.id])
   const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id])
@@ -177,6 +196,8 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
       return { ...a, [uid]: resto }
     })
   }
+  const [arrastando, setArrastando] = useState<string | null>(null)
+  const itemArrastado = butim.itens.find((i) => i.uid === arrastando)
   function aoSoltar(e: DragEndEvent) {
     if (e.over) darA(String(e.active.id), String(e.over.id))
   }
@@ -248,67 +269,76 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
 
   return (
     <div className="tesouro">
-      <section className="bloco" aria-labelledby="t-butim">
-        <div className="bloco__cabeca">
-          <h2 id="t-butim">Butim</h2>
-          <span className="suave" role="status">
-            {salvando === 'salvando' ? 'Salvando…' : salvando === 'erro' ? 'Não foi possível salvar' : ''}
-          </span>
-        </div>
-        <div className="tesouro__moedas">
-          {MOEDAS.map(([t, rotulo]) => (
-            <label key={t} className="campo">
-              <span className="rotulo">{rotulo}</span>
-              <input
-                className="numeros"
-                inputMode="numeric"
-                name={`moeda-${t}`}
-                value={butim.moedas[t] || ''}
-                placeholder="0"
-                onChange={(e) => moeda(t, e.target.value)}
-              />
-            </label>
-          ))}
-        </div>
-        <ul className="tesouro__lista">
-          {butim.itens.map((i) => (
-            <ItemArrastavel
-              key={i.uid}
-              item={i}
-              livre={livre(i)}
-              membros={membros}
-              aoDar={(u) => darA(i.uid, u)}
-              aoDividir={() => dividirEntreTodos(i.uid)}
-              aoTirar={() => tirarItem(i.uid)}
-              aoEditar={() => setEditando(i)}
-            />
-          ))}
-        </ul>
-        <div className="tesouro__acoes">
-          <div className="tesouro__botoes">
-            <button type="button" className="botao" onClick={() => setEditando('novo')}>
-              <Icone nome="mais" />
-              Adicionar item
-            </button>
-            {livros.length > 0 && (
-              <button type="button" className="botao" onClick={() => setSorteando(true)}>
-                <Icone nome="dados" />
-                Sortear
-              </button>
-            )}
+      <DndContext
+        sensors={sensores}
+        collisionDetection={ondeSoltou}
+        onDragStart={(e) => setArrastando(String(e.active.id))}
+        onDragCancel={() => setArrastando(null)}
+        onDragEnd={(e) => {
+          setArrastando(null)
+          aoSoltar(e)
+        }}
+      >
+        <section className="bloco" aria-labelledby="t-butim">
+          <div className="bloco__cabeca">
+            <h2 id="t-butim">Butim</h2>
+            <span className="suave" role="status">
+              {salvando === 'salvando' ? 'Salvando…' : salvando === 'erro' ? 'Não foi possível salvar' : ''}
+            </span>
           </div>
-          <span className="suave numeros">
-            {valorEmPo(butim.moedas, butim.itens) > 0 ? `≈ ${formatarNumero(valorEmPo(butim.moedas, butim.itens))} PO` : ''}
-          </span>
-        </div>
-      </section>
+          <div className="tesouro__moedas">
+            {MOEDAS.map(([t, rotulo]) => (
+              <label key={t} className="campo">
+                <span className="rotulo">{rotulo}</span>
+                <input
+                  className="numeros"
+                  inputMode="numeric"
+                  name={`moeda-${t}`}
+                  value={butim.moedas[t] || ''}
+                  placeholder="0"
+                  onChange={(e) => moeda(t, e.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+          <ul className="tesouro__lista">
+            {butim.itens.map((i) => (
+              <ItemArrastavel
+                key={i.uid}
+                item={i}
+                livre={livre(i)}
+                membros={membros}
+                aoDar={(u) => darA(i.uid, u)}
+                aoDividir={() => dividirEntreTodos(i.uid)}
+                aoTirar={() => tirarItem(i.uid)}
+                aoEditar={() => setEditando(i)}
+              />
+            ))}
+          </ul>
+          <div className="tesouro__acoes">
+            <div className="tesouro__botoes">
+              <button type="button" className="botao" onClick={() => setEditando('novo')}>
+                <Icone nome="mais" />
+                Adicionar item
+              </button>
+              {livros.length > 0 && (
+                <button type="button" className="botao" onClick={() => setSorteando(true)}>
+                  <Icone nome="dados" />
+                  Sortear
+                </button>
+              )}
+            </div>
+            <span className="suave numeros">
+              {valorEmPo(butim.moedas, butim.itens) > 0 ? `≈ ${formatarNumero(valorEmPo(butim.moedas, butim.itens))} PO` : ''}
+            </span>
+          </div>
+        </section>
 
-      <section className="bloco" aria-labelledby="t-distribuir">
-        <h2 id="t-distribuir">Distribuir</h2>
-        {membros.length === 0 ? (
-          <p className="suave">Nenhum jogador com ficha de D&amp;D 5e vinculada.</p>
-        ) : (
-          <DndContext sensors={sensores} onDragEnd={aoSoltar}>
+        <section className="bloco" aria-labelledby="t-distribuir">
+          <h2 id="t-distribuir">Distribuir</h2>
+          {membros.length === 0 ? (
+            <p className="suave">Nenhum jogador com ficha de D&amp;D 5e vinculada.</p>
+          ) : (
             <div className="tesouro__colunas">
               {membros.map((m) => (
                 <Coluna
@@ -321,23 +351,34 @@ function Painel({ c, inicial, membros }: { c: MinhaCampanha; inicial: Butim; mem
                 />
               ))}
             </div>
-          </DndContext>
-        )}
-        {restantes.length > 0 && membros.length > 0 && (
-          <p className="suave">Sem dono: {restantes.map((i) => (i.quantidade > 1 ? `${i.nome} ×${i.quantidade}` : i.nome)).join(', ')}</p>
-        )}
-        {MOEDAS.some(([t]) => sobra[t] > 0) && recebemMoedas.length > 0 && <p className="suave numeros">Sobram {resumoDeMoedas(sobra)}</p>}
-        {erro && (
-          <p className="aviso" role="alert">
-            {erro}
-          </p>
-        )}
-        <div className="tesouro__acoes">
-          <button type="button" className="botao botao--primario" disabled={entregando || aEntregar.length === 0} onClick={() => void entregar()}>
-            {entregando ? 'Entregando…' : 'Entregar nas fichas'}
-          </button>
-        </div>
-      </section>
+          )}
+          {restantes.length > 0 && membros.length > 0 && (
+            <p className="suave">Sem dono: {restantes.map((i) => (i.quantidade > 1 ? `${i.nome} ×${i.quantidade}` : i.nome)).join(', ')}</p>
+          )}
+          {MOEDAS.some(([t]) => sobra[t] > 0) && recebemMoedas.length > 0 && <p className="suave numeros">Sobram {resumoDeMoedas(sobra)}</p>}
+          {erro && (
+            <p className="aviso" role="alert">
+              {erro}
+            </p>
+          )}
+          <div className="tesouro__acoes">
+            <button type="button" className="botao botao--primario" disabled={entregando || aEntregar.length === 0} onClick={() => void entregar()}>
+              {entregando ? 'Entregando…' : 'Entregar nas fichas'}
+            </button>
+          </div>
+        </section>
+        <DragOverlay dropAnimation={null}>
+          {itemArrastado && (
+            <div className="tesouro__fantasma">
+              <Icone nome="alca" />
+              <strong>
+                {itemArrastado.nome}
+                {itemArrastado.quantidade > 1 && <span className="numeros"> ×{itemArrastado.quantidade}</span>}
+              </strong>
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
 
       {entregas.length > 0 && (
         <section className="bloco" aria-labelledby="t-entregas">
@@ -385,13 +426,14 @@ function ItemArrastavel({
   aoTirar: () => void
   aoEditar: () => void
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: item.uid })
-  const estilo = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 3 } : undefined
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.uid })
   return (
-    <li ref={setNodeRef} style={estilo} className={`tesouro__item${isDragging ? ' tesouro__item--arrastando' : ''}`}>
-      <button type="button" className="tesouro__alca" aria-label={`Arrastar ${item.nome}`} {...attributes} {...listeners}>
-        <Icone nome="alca" />
-      </button>
+    <li ref={setNodeRef} className={`tesouro__item${isDragging ? ' tesouro__item--arrastando' : ''}`}>
+      {membros.length > 0 && (
+        <button type="button" className="tesouro__alca" aria-label={`Arrastar ${item.nome}`} {...attributes} {...listeners}>
+          <Icone nome="alca" />
+        </button>
+      )}
       <div className="tesouro__nome">
         <strong>
           {item.nome}

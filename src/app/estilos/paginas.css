@@ -5872,8 +5872,19 @@ span.termo {
   background: var(--superficie);
 }
 .tesouro__item--arrastando {
-  border-color: var(--acento);
+  opacity: 0.45;
+}
+.tesouro__fantasma {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-8);
+  max-width: 18rem;
+  padding: var(--e-8) var(--e-12);
+  border: 1px solid var(--acento);
+  border-radius: var(--raio);
   background: var(--acento-fundo);
+  color: var(--tinta);
+  cursor: grabbing;
 }
 .tesouro__nome {
   flex: 1 1 160px;
