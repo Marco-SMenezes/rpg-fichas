@@ -1,14 +1,16 @@
-/** Preferências de aparência: modo claro/escuro e cor de destaque. */
+/** Preferências de aparência: modo claro/escuro, cor de destaque e animações. */
 
 export type Modo = 'sistema' | 'claro' | 'escuro'
 
 export interface PreferenciasTema {
   modo: Modo
   acento: string
+  /** Falso desliga as animações do site (o aparelho com "reduzir movimento" já as desliga, mesmo com isto ligado). */
+  animacoes: boolean
 }
 
 export const ACENTO_PADRAO = '#d0783f'
-export const PREFERENCIAS_PADRAO: PreferenciasTema = { modo: 'sistema', acento: ACENTO_PADRAO }
+export const PREFERENCIAS_PADRAO: PreferenciasTema = { modo: 'sistema', acento: ACENTO_PADRAO, animacoes: true }
 
 /** Cores prontas para o destaque. */
 export const CORES: { nome: string; hex: string }[] = [
@@ -68,6 +70,7 @@ export function lerPreferencias(bruto: string | null): PreferenciasTema {
     return {
       modo: p.modo === 'claro' || p.modo === 'escuro' || p.modo === 'sistema' ? p.modo : PREFERENCIAS_PADRAO.modo,
       acento: (typeof p.acento === 'string' && normalizarHex(p.acento)) || ACENTO_PADRAO,
+      animacoes: p.animacoes !== false,
     }
   } catch {
     return PREFERENCIAS_PADRAO

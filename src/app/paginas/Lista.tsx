@@ -16,6 +16,7 @@ import { personagens, useNuvem, usePersonagens } from '../estado'
 import { caminho } from '../rotas'
 import { ModeloDiferente, baixarPdf, esquecerModelo, guardarModelo, modeloGuardado, modeloServe, preencherModelo } from '../../exportacao/pdf'
 import { useLivrosAtivos } from '../livros'
+import { semMovimento } from '../movimento'
 import { baixarArquivo, fichaDisponivel, nomeDeArquivo, resumoPersonagem } from '../util'
 
 export function Lista() {
@@ -84,7 +85,7 @@ export function Lista() {
     guardarSessao(CHAVE_ESCOLHIDO, id)
     // No celular o resumo fica abaixo da lista: leva até ele.
     if (window.matchMedia('(max-width: 720px)').matches) {
-      const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const suave = !semMovimento()
       requestAnimationFrame(() => resumo.current?.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' }))
     }
   }

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import { semMovimento } from '../movimento'
 
 interface Posicao {
   esquerda: number
@@ -36,12 +37,7 @@ export function BarraDaAba({ ativa }: { ativa: string | null }) {
     pôr(agora)
     const antes = anterior.current
     anterior.current = agora
-    if (
-      agora &&
-      antes &&
-      (antes.esquerda !== agora.esquerda || antes.largura !== agora.largura) &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (agora && antes && (antes.esquerda !== agora.esquerda || antes.largura !== agora.largura) && !semMovimento()) {
       b.animate([{ transform: `translateX(${antes.esquerda - agora.esquerda}px) scaleX(${antes.largura / agora.largura})` }, { transform: 'none' }], {
         duration: DURACAO,
         easing: 'cubic-bezier(0.3, 0.8, 0.3, 1)',

@@ -86,6 +86,7 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 ## Movimento
 
 - Curto e funcional: `--mov-curto` 120ms (botão, amostra), `--mov-medio` 200ms (barras), curva `--mov-curva` (`ease`). Animações de entrada usam `@keyframes surgir`. Troca de seção, só no topo: a barra da aba ativa é uma peça só que desliza da aba antiga para a nova (420ms, `Topo.tsx`), o ícone cresce de 0,6 a 1 (`--mov-aba` 450ms) e as letras do nome aparecem uma a uma (45ms entre letras, 240ms cada). O conteúdo da página não anima.
+- Aparência > Animações > Desligadas (`data-animacoes` na raiz, guardado com o tema) corta todas as animações e transições; o aparelho com movimento reduzido já faz o mesmo. Código em JavaScript usa `semMovimento()` (`src/app/movimento.ts`).
 - Janelas (`.dialogo`): `--mov-janela` 280ms; no computador esmaecem e sobem 14px, no celular sobem de baixo como folha, e o fundo escuro esmaece junto.
 - Abas da ficha e da campanha (`.abas-ficha`): a barra da aba ativa é uma peça só que desliza entre as abas (420ms, `BarraDaAba.tsx`), como no topo.
 - Seções que abrem e fecham: `<details>` (Guia, itens, trilha de evolução) animam a altura em `--mov-abrir` 280ms onde o navegador suporta `::details-content`; os painéis criados no clique (detalhe da magia, lista de livros) entram com `abrir-painel`.

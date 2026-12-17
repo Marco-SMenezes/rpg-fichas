@@ -19,6 +19,7 @@ function aplicar(p: PreferenciasTema) {
   const modo = resolverModo(p.modo, window.matchMedia(ESCURO).matches)
   const raiz = document.documentElement
   raiz.dataset.tema = modo
+  raiz.dataset.animacoes = p.animacoes ? 'ligadas' : 'desligadas'
   raiz.style.setProperty('--acento', p.acento)
   raiz.style.setProperty('--sobre-acento', textoSobre(p.acento))
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', COR_DO_FUNDO[modo])
@@ -75,6 +76,22 @@ export function SeletorTema() {
             ))}
           </div>
           <span className="campo__ajuda">Automático segue o tema do aparelho.</span>
+        </div>
+
+        <div className="campo">
+          <span className="rotulo">Animações</span>
+          <div className="segmentos" role="group" aria-label="Animações">
+            {(
+              [
+                [true, 'Ligadas'],
+                [false, 'Desligadas'],
+              ] as const
+            ).map(([ligadas, nome]) => (
+              <button key={nome} type="button" aria-pressed={pref.animacoes === ligadas} onClick={() => setPref({ ...pref, animacoes: ligadas })}>
+                {nome}
+              </button>
+            ))}
+          </div>
         </div>
 
         <fieldset className="grupo">

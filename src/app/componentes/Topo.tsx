@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { caminho, useRota, type Rota } from '../rotas'
+import { semMovimento } from '../movimento'
 import { Icone, type NomeIcone } from './Icone'
 import { BotaoConta } from './Conta'
 import { BotaoLivros } from './BotaoLivros'
@@ -56,7 +57,6 @@ const DURACAO_DA_BARRA = 420
 let troca: { de: { esquerda: number; largura: number }; inicio: number } | null = null
 let barraAnterior: { esquerda: number; largura: number } | null = null
 
-const semMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Abas principais do topo (nas páginas de primeiro nível). */
 function Abas() {
