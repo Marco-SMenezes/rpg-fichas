@@ -5,6 +5,7 @@
 import type { PDFDocument, PDFForm, PDFTextField } from 'pdf-lib'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import { camposDoPdf } from './camposDoPdf'
+import type { NomeDoTema } from './fichaPropria'
 import { cortarParaCaber, paraWinAnsi, tamanhoQueCabe } from './caber'
 
 const BANCO = 'tomo-modelo-pdf'
@@ -170,9 +171,9 @@ function tamanhoDeUmaLinha(campo: PDFTextField, valor: string, caixa: { width: n
 }
 
 /** Preenche a ficha própria do Tomo (desenhada em código, sem arquivo) e devolve o PDF pronto. */
-export async function preencherFichaPropria(p: Personagem): Promise<Uint8Array> {
+export async function preencherFichaPropria(p: Personagem, tema?: NomeDoTema): Promise<Uint8Array> {
   const { criarFichaPropria } = await import('./fichaPropria')
-  return preencherModelo(await criarFichaPropria(), p, true)
+  return preencherModelo(await criarFichaPropria(tema), p, true)
 }
 
 /**

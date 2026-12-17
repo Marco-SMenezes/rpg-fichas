@@ -18,36 +18,157 @@ const COLUNA = [
 const LINHAS_DE_MAGIA = [12, 13, 13, 13, 9, 9, 9, 7, 7]
 const ABREVIATURA = Object.fromEntries(ATRIBUTOS.map((a) => [a.id, a.abrev[0] + a.abrev.slice(1).toLowerCase()]))
 
-export async function criarFichaPropria(): Promise<Uint8Array> {
-  const { PDFDocument, StandardFonts, TextAlignment, rgb } = await import('pdf-lib')
+export type NomeDoTema = 'tomo' | 'pergaminho' | 'grimorio' | 'moderno'
+type Cor = [number, number, number]
+interface Tema {
+  pagina: Cor | null
+  caixa: Cor
+  borda: Cor
+  tinta: Cor
+  suave: Cor
+  acento: Cor
+  sobreAcento: Cor
+  raio: number
+  duplo: boolean
+  secao: 'filete' | 'faixa' | 'bloco'
+  atributoCheio: boolean
+  moldura: boolean
+  fonte: 'Helvetica' | 'TimesRoman'
+}
+const TEMAS: Record<NomeDoTema, Tema> = {
+  tomo: {
+    pagina: null,
+    caixa: [0.972, 0.968, 0.96],
+    borda: [0.62, 0.62, 0.64],
+    tinta: [0.1, 0.1, 0.12],
+    suave: [0.43, 0.43, 0.47],
+    acento: [0.69, 0.36, 0.14],
+    sobreAcento: [1, 1, 1],
+    raio: 0,
+    duplo: false,
+    secao: 'filete',
+    atributoCheio: false,
+    moldura: false,
+    fonte: 'Helvetica',
+  },
+  pergaminho: {
+    pagina: [0.957, 0.925, 0.842],
+    caixa: [0.985, 0.962, 0.9],
+    borda: [0.36, 0.2, 0.1],
+    tinta: [0.17, 0.1, 0.05],
+    suave: [0.4, 0.28, 0.18],
+    acento: [0.5, 0.1, 0.1],
+    sobreAcento: [0.98, 0.94, 0.84],
+    raio: 3,
+    duplo: true,
+    secao: 'faixa',
+    atributoCheio: false,
+    moldura: true,
+    fonte: 'TimesRoman',
+  },
+  grimorio: {
+    pagina: [0.075, 0.07, 0.085],
+    caixa: [0.13, 0.12, 0.14],
+    borda: [0.55, 0.33, 0.19],
+    tinta: [0.93, 0.91, 0.87],
+    suave: [0.62, 0.6, 0.6],
+    acento: [0.88, 0.52, 0.27],
+    sobreAcento: [0.1, 0.07, 0.05],
+    raio: 5,
+    duplo: false,
+    secao: 'bloco',
+    atributoCheio: false,
+    moldura: true,
+    fonte: 'TimesRoman',
+  },
+  moderno: {
+    pagina: null,
+    caixa: [0.95, 0.95, 0.94],
+    borda: [0.95, 0.95, 0.94],
+    tinta: [0.08, 0.08, 0.09],
+    suave: [0.45, 0.45, 0.48],
+    acento: [0.86, 0.36, 0.1],
+    sobreAcento: [1, 1, 1],
+    raio: 6,
+    duplo: false,
+    secao: 'bloco',
+    atributoCheio: true,
+    moldura: false,
+    fonte: 'Helvetica',
+  },
+}
+
+export async function criarFichaPropria(nomeDoTema: NomeDoTema = 'tomo'): Promise<Uint8Array> {
+  const { PDFDict, PDFDocument, PDFName, StandardFonts, TextAlignment, rgb } = await import('pdf-lib')
+  const T = TEMAS[nomeDoTema]
+  const cor = (c: Cor) => rgb(c[0], c[1], c[2])
   const doc = await PDFDocument.create()
   doc.setTitle('Ficha de personagem - Tomo')
   doc.setCreator('Tomo')
   const form = doc.getForm()
-  const fonte = await doc.embedFont(StandardFonts.Helvetica)
-  const negrito = await doc.embedFont(StandardFonts.HelveticaBold)
+  const serifa = T.fonte === 'TimesRoman'
+  const fonte = await doc.embedFont(serifa ? StandardFonts.TimesRoman : StandardFonts.Helvetica)
+  const negrito = await doc.embedFont(serifa ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold)
 
-  const TINTA = rgb(0.1, 0.1, 0.12)
-  const SUAVE = rgb(0.43, 0.43, 0.47)
-  const ACENTO = rgb(0.69, 0.36, 0.14)
-  const LINHA = rgb(0.62, 0.62, 0.64)
-  const FUNDO = rgb(0.972, 0.968, 0.96)
+  const TINTA = cor(T.tinta)
+  const SUAVE = cor(T.suave)
+  const ACENTO = cor(T.acento)
+  const LINHA = cor(T.borda)
+  const FUNDO = cor(T.caixa)
+  const SOBRE = cor(T.sobreAcento)
 
   let pagina!: PDFPage
-  const novaPagina = () => (pagina = doc.addPage([LARGURA, ALTURA]))
+  const novaPagina = () => {
+    pagina = doc.addPage([LARGURA, ALTURA])
+    if (T.pagina) pagina.drawRectangle({ x: 0, y: 0, width: LARGURA, height: ALTURA, color: cor(T.pagina) })
+    if (T.moldura) {
+      pagina.drawRectangle({ x: 12, y: 12, width: LARGURA - 24, height: ALTURA - 24, borderColor: ACENTO, borderWidth: 1.4 })
+      pagina.drawRectangle({ x: 16, y: 16, width: LARGURA - 32, height: ALTURA - 32, borderColor: LINHA, borderWidth: 0.5 })
+      for (const [cx, cy] of [
+        [12, 12],
+        [LARGURA - 12, 12],
+        [12, ALTURA - 12],
+        [LARGURA - 12, ALTURA - 12],
+      ] as const)
+        pagina.drawCircle({ x: cx, y: cy, size: 3.2, color: ACENTO })
+    }
+    return pagina
+  }
 
   const texto = (s: string, x: number, y: number, tam: number, opts: { negrito?: boolean; cor?: typeof TINTA; centro?: number } = {}) => {
     const f: PDFFont = opts.negrito ? negrito : fonte
     const dx = opts.centro ? (opts.centro - f.widthOfTextAtSize(s, tam)) / 2 : 0
     pagina.drawText(s, { x: x + dx, y, size: tam, font: f, color: opts.cor ?? SUAVE })
   }
-  const moldura = (x: number, y: number, w: number, h: number) =>
-    pagina.drawRectangle({ x, y, width: w, height: h, color: FUNDO, borderColor: LINHA, borderWidth: 0.6 })
+  const caminhoArredondado = (w: number, h: number, r: number) =>
+    `M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`
+  const moldura = (x: number, y: number, w: number, h: number, cheia?: boolean) => {
+    const semBorda = nomeDoTema === 'moderno'
+    const preenchimento = cheia ? ACENTO : FUNDO
+    if (T.raio > 0)
+      pagina.drawSvgPath(caminhoArredondado(w, h, T.raio), {
+        x,
+        y: y + h,
+        color: preenchimento,
+        borderColor: semBorda ? undefined : LINHA,
+        borderWidth: semBorda ? 0 : 0.7,
+      })
+    else pagina.drawRectangle({ x, y, width: w, height: h, color: preenchimento, borderColor: LINHA, borderWidth: 0.6 })
+    if (T.duplo && !cheia) pagina.drawRectangle({ x: x + 1.8, y: y + 1.8, width: w - 3.6, height: h - 3.6, borderColor: LINHA, borderWidth: 0.25 })
+  }
 
-  /** Título de seção com filete; devolve o topo livre logo abaixo. */
+  /** Título de seção; devolve o topo livre logo abaixo. */
   const secao = (titulo: string, x: number, topo: number, w: number) => {
-    texto(titulo, x, topo - 7, 6.5, { negrito: true, cor: ACENTO })
-    pagina.drawLine({ start: { x, y: topo - 9.5 }, end: { x: x + w, y: topo - 9.5 }, thickness: 0.8, color: ACENTO })
+    if (T.secao === 'faixa') {
+      pagina.drawRectangle({ x, y: topo - 10, width: w, height: 10, color: ACENTO })
+      texto(titulo, x + 4, topo - 7.4, 6.5, { negrito: true, cor: SOBRE })
+    } else if (T.secao === 'bloco') {
+      pagina.drawRectangle({ x, y: topo - 8.5, width: 5, height: 5, color: ACENTO })
+      texto(titulo, x + 9, topo - 8, 7.5, { negrito: true, cor: TINTA })
+    } else {
+      texto(titulo, x, topo - 7, 6.5, { negrito: true, cor: ACENTO })
+      pagina.drawLine({ start: { x, y: topo - 9.5 }, end: { x: x + w, y: topo - 9.5 }, thickness: 0.8, color: ACENTO })
+    }
     return topo - 12
   }
 
@@ -57,17 +178,36 @@ export async function criarFichaPropria(): Promise<Uint8Array> {
     tam?: number
     centro?: boolean
     negrito?: boolean
+    cor?: ReturnType<typeof rgb>
+  }
+  /** A biblioteca põe fundo branco e borda preta em todo campo: tira, para o campo aparecer sobre a cor da caixa. */
+  const semFundo = (widgets: ReturnType<ReturnType<PDFForm['createTextField']>['acroField']['getWidgets']>) => {
+    for (const w of widgets) {
+      const mk = w.dict.lookupMaybe(PDFName.of('MK'), PDFDict)
+      mk?.delete(PDFName.of('BG'))
+      mk?.delete(PDFName.of('BC'))
+    }
   }
   const campo = (nome: string, x: number, y: number, w: number, h: number, o: OpcoesCampo = {}) => {
     const c: ReturnType<PDFForm['createTextField']> = form.createTextField(nome)
     if (o.multi) c.enableMultiline()
     c.setAlignment(o.centro ? TextAlignment.Center : TextAlignment.Left)
-    c.addToPage(pagina, { x, y, width: w, height: h, font: o.negrito ? negrito : fonte, textColor: TINTA, borderWidth: 0 })
+    c.addToPage(pagina, { x, y, width: w, height: h, font: o.negrito ? negrito : fonte, textColor: o.cor ?? TINTA, borderWidth: 0 })
     c.setFontSize(o.tam ?? 9)
+    semFundo(c.acroField.getWidgets())
   }
   const caixaDeMarcar = (nome: string, x: number, y: number, tam = 8) => {
     const c = form.createCheckBox(nome)
-    c.addToPage(pagina, { x, y, width: tam, height: tam, borderColor: LINHA, borderWidth: 0.7, backgroundColor: rgb(1, 1, 1), textColor: TINTA })
+    c.addToPage(pagina, {
+      x,
+      y,
+      width: tam,
+      height: tam,
+      borderColor: LINHA,
+      borderWidth: 0.7,
+      backgroundColor: nomeDoTema === 'grimorio' ? FUNDO : rgb(1, 1, 1),
+      textColor: nomeDoTema === 'grimorio' ? ACENTO : TINTA,
+    })
   }
 
   /** Caixa com um campo de uma linha e o rótulo embaixo. */
@@ -111,12 +251,15 @@ export async function criarFichaPropria(): Promise<Uint8Array> {
   let topo = 718
   for (const a of ATRIBUTOS) {
     const y = topo - 38
-    moldura(c1.x, y, c1.w, 38)
-    texto(a.nome.toUpperCase(), c1.x + 5, y + 29, 6.5, { negrito: true, cor: ACENTO })
-    campo(`Modificador de ${a.nome}`, c1.x + 4, y + 9, 80, 19, { tam: 15, centro: true, negrito: true })
-    texto('MODIFICADOR', c1.x + 4, y + 3, 4.5, { centro: 80 })
-    campo(a.nome, c1.x + 98, y + 11, 46, 16, { tam: 10, centro: true })
-    texto('VALOR', c1.x + 98, y + 3, 4.5, { centro: 46 })
+    const cheio = T.atributoCheio
+    moldura(c1.x, y, c1.w, 38, cheio)
+    const sobre = cheio ? SOBRE : undefined
+    texto(a.nome.toUpperCase(), c1.x + 5, y + 29, 6.5, { negrito: true, cor: sobre ?? ACENTO })
+    campo(`Modificador de ${a.nome}`, c1.x + 4, y + 9, 80, 19, { tam: 15, centro: true, negrito: true, cor: sobre })
+    texto('MODIFICADOR', c1.x + 4, y + 3, 4.5, { centro: 80, cor: sobre })
+    if (cheio) pagina.drawSvgPath(caminhoArredondado(46, 17, 8), { x: c1.x + 98, y: y + 28, color: rgb(1, 1, 1) })
+    campo(a.nome, c1.x + 98, y + 11, 46, 16, { tam: 10, centro: true, cor: cheio ? TINTA : undefined })
+    texto('VALOR', c1.x + 98, y + 3, 4.5, { centro: 46, cor: sobre })
     topo -= 42
   }
 
