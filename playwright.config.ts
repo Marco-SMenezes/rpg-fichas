@@ -14,6 +14,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173/rpg-fichas/',
     trace: 'off',
+    // As animações (janela subindo, itens entrando) mexem na posição dos elementos por uns 300 ms: os testes medem o layout parado.
+    reducedMotion: 'reduce',
     screenshot: 'only-on-failure',
     // O Livro do Jogador além do SRD vem da nuvem; nos testes ele já está guardado no aparelho (com os textos trocados por um texto de teste).
     storageState: {
