@@ -24,7 +24,7 @@ function girarDado(e: MouseEvent<HTMLAnchorElement>) {
         { transform: 'rotate(520deg) scale(1.1)', offset: 0.75 },
         { transform: 'rotate(720deg) scale(1)' },
       ],
-      { duration: 650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      { duration: 1400, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
 }
 
