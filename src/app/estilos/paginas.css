@@ -2825,6 +2825,7 @@ html.na-aba-dados .resultado {
 
 /* ---------- Abas da ficha ---------- */
 .abas-ficha {
+  position: relative;
   display: flex;
   gap: var(--e-4);
   margin: 0 0 var(--e-16);
@@ -2850,7 +2851,15 @@ html.na-aba-dados .resultado {
 }
 .abas-ficha__aba[aria-current='page'] {
   color: var(--acento-forte);
-  border-bottom-color: var(--acento);
+}
+/* A barra da aba ativa é uma peça só que desliza de uma aba para outra (ver BarraDaAba.tsx). */
+.abas-ficha__barra {
+  position: absolute;
+  bottom: 0;
+  height: 2px;
+  background: var(--acento);
+  transform-origin: left;
+  pointer-events: none;
 }
 .painel__vazio {
   grid-column: 1 / -1;
@@ -4459,6 +4468,27 @@ button.combate__pv-valor {
 }
 button.combate__pv-valor:hover {
   border-color: var(--linha-forte);
+}
+/* A vida mudou: o número pisca vermelho (dano) ou verde (cura) e volta ao normal. */
+@media (prefers-reduced-motion: no-preference) {
+  button.combate__pv-valor--dano {
+    animation: pv-dano 900ms ease-out;
+  }
+  button.combate__pv-valor--cura {
+    animation: pv-cura 900ms ease-out;
+  }
+}
+@keyframes pv-dano {
+  from {
+    background: color-mix(in srgb, var(--sangue) 45%, transparent);
+    transform: scale(1.18);
+  }
+}
+@keyframes pv-cura {
+  from {
+    background: color-mix(in srgb, var(--verde) 45%, transparent);
+    transform: scale(1.18);
+  }
 }
 .combate__pv-entrada {
   text-align: center;

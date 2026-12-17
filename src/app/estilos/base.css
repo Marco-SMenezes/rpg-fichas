@@ -139,6 +139,16 @@ textarea::placeholder {
   top: var(--e-8);
 }
 
+/* Aparência > Animações > Desligadas: nada anima, nem as entradas nem as transições. */
+:root[data-animacoes='desligadas'] *,
+:root[data-animacoes='desligadas'] *::before,
+:root[data-animacoes='desligadas'] *::after,
+:root[data-animacoes='desligadas'] *::details-content,
+:root[data-animacoes='desligadas'] dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -371,6 +371,36 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+/* A janela entra com esmaecer e um deslize curto (no celular, sobe de baixo, como folha); o fundo escuro esmaece junto. */
+@media (prefers-reduced-motion: no-preference) {
+  .dialogo[open] {
+    animation: dialogo-entrar var(--mov-janela) cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .dialogo[open]::backdrop {
+    animation: dialogo-fundo var(--mov-janela) var(--mov-curva);
+  }
+  @media (max-width: 599px) {
+    .dialogo[open] {
+      animation-name: dialogo-subir;
+    }
+  }
+}
+@keyframes dialogo-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes dialogo-subir {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes dialogo-fundo {
+  from {
+    opacity: 0;
+  }
+}
 
 .grade-campos {
   display: grid;
@@ -822,4 +852,72 @@ html:has(dialog[open]) {
   padding-left: var(--e-16);
   font-size: var(--t-14);
   color: var(--tinta-2);
+}
+
+/* ---------- Seções que abrem e fecham ---------- */
+/* <details>: a altura cresce e encolhe (onde o navegador sabe animar o conteúdo); nos demais, abre de uma vez, como antes. */
+@supports selector(::details-content) {
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.compendio__item, .item__notas, .trilha__possivel) {
+      interpolate-size: allow-keywords;
+    }
+    :is(.compendio__item, .item__notas, .trilha__possivel)::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size var(--mov-abrir) var(--mov-curva),
+        content-visibility var(--mov-abrir) allow-discrete;
+    }
+    :is(.compendio__item, .item__notas, .trilha__possivel)[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
+/* Painéis que a tela cria ao clicar (detalhe da magia, lista de livros): entram com esmaecer e um deslize curto. */
+@media (prefers-reduced-motion: no-preference) {
+  .magia__detalhe,
+  .guia__livros-lista {
+    animation: abrir-painel var(--mov-abrir) var(--mov-curva);
+  }
+}
+@keyframes abrir-painel {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------- Listas que entram em sequência ---------- */
+/* Só os primeiros itens esperam a vez, para a lista longa não demorar; o resto entra junto com o oitavo. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.elenco__lista, .prateleira__livros) > li {
+    animation: lista-entrar var(--mov-lista) var(--mov-curva) backwards;
+  }
+  :is(.elenco__lista, .prateleira__livros) > li:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  :is(.elenco__lista, .prateleira__livros) > li:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  :is(.elenco__lista, .prateleira__livros) > li:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  :is(.elenco__lista, .prateleira__livros) > li:nth-child(5) {
+    animation-delay: 240ms;
+  }
+  :is(.elenco__lista, .prateleira__livros) > li:nth-child(6) {
+    animation-delay: 300ms;
+  }
+  :is(.elenco__lista, .prateleira__livros) > li:nth-child(7) {
+    animation-delay: 360ms;
+  }
+  :is(.elenco__lista, .prateleira__livros) > li:nth-child(n + 8) {
+    animation-delay: 420ms;
+  }
+}
+@keyframes lista-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }

@@ -23,6 +23,7 @@ import { useRegrasDaCampanha } from './useRegrasDaCampanha'
 import { TROCA_DE_TRUQUES } from '../../../regras/dnd5e/campanha'
 import { avisoDeEdicao } from '../../../regras/dnd5e/edicoes'
 import { Painel } from './Painel'
+import { BarraDaAba } from '../../componentes/BarraDaAba'
 import { useAbaLembrada } from '../../useAbaLembrada'
 import { useLayout, useTela } from './useLayout'
 
@@ -289,6 +290,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
               {x.titulo}
             </button>
           ))}
+          <BarraDaAba ativa={abaAtual} />
         </nav>
 
         {somenteLeitura ? (

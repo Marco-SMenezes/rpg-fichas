@@ -21,7 +21,12 @@ describe('tema', () => {
     expect(resolverModo('claro', true)).toBe('claro')
   })
   it('preferências inválidas voltam ao padrão', () => {
-    expect(lerPreferencias('{lixo')).toEqual({ modo: 'sistema', acento: '#d0783f' })
-    expect(lerPreferencias('{"modo":"rosa","acento":"#123"}')).toEqual({ modo: 'sistema', acento: '#112233' })
+    expect(lerPreferencias('{lixo')).toEqual({ modo: 'sistema', acento: '#d0783f', animacoes: true })
+    expect(lerPreferencias('{"modo":"rosa","acento":"#123"}')).toEqual({ modo: 'sistema', acento: '#112233', animacoes: true })
+  })
+  it('animações vêm ligadas e só desligam quando a preferência diz false', () => {
+    expect(lerPreferencias('{"animacoes":false}').animacoes).toBe(false)
+    expect(lerPreferencias('{"animacoes":"nao"}').animacoes).toBe(true)
+    expect(lerPreferencias(null).animacoes).toBe(true)
   })
 })
