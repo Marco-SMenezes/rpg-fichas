@@ -851,7 +851,7 @@ function Linha({
   // `otimista` é o que a tela mostra, `ultima` o valor mais novo (sem esperar a tela pintar), `fila` o que falta gravar.
   const [otimista, setOtimista] = useState<Vida | null>(null)
   const ultima = useRef<Vida | null>(null)
-  const fila = useRef({ delta: 0, emVoo: false })
+  const fila = useRef({ delta: 0, emVoo: false, abertos: 0 })
   const vida = otimista ?? vidaReal
   // Morto neste combate. Jogador (três falhas): qualquer pessoa pode trazer de volta; a ficha local vale na hora, a linha
   // vale para a mesa. Monstro (0 PV): a linha toda fica desativada e só o mestre o traz de volta, dando PV.
@@ -867,6 +867,7 @@ function Linha({
     fila.current.delta += delta
     if (fila.current.emVoo) return
     fila.current.emVoo = true
+    fila.current.abertos += 1
     void (async () => {
       try {
         while (fila.current.delta !== 0) {
@@ -879,9 +880,9 @@ function Linha({
         relatarErro(e instanceof Error ? e.message : 'Algo deu errado.')
       } finally {
         fila.current.emVoo = false
-        await recarregar()
-        // Se chegou toque novo enquanto relia a nuvem, o ciclo dele cuida de limpar.
-        if (!fila.current.emVoo && fila.current.delta === 0) {
+        await recarregar().finally(() => (fila.current.abertos -= 1))
+        // Só limpa quando nenhum ciclo está gravando nem relendo: uma releitura aberta ainda traz a vida velha.
+        if (fila.current.abertos === 0 && !fila.current.emVoo && fila.current.delta === 0) {
           ultima.current = null
           setOtimista(null)
         }
