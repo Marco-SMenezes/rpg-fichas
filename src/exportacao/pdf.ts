@@ -2,7 +2,7 @@
  * Preenche o PDF editável de D&D com os campos da ficha. O modelo (PDF) nunca vai para o repositório:
  * cada aparelho guarda o dele, escolhido uma vez pela pessoa (IndexedDB).
  */
-import type { PDFDocument, PDFForm } from 'pdf-lib'
+import type { PDFDocument, PDFForm, PDFTextField } from 'pdf-lib'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import { camposDoPdf } from './camposDoPdf'
 import { cortarParaCaber, paraWinAnsi, tamanhoQueCabe } from './caber'
@@ -161,8 +161,25 @@ const CONTINUACOES: { de: string; para: string; titulo: string; antes: boolean }
   { de: 'Equipamento', para: 'Tesouro', titulo: 'Equipamento (continuação):', antes: true },
 ]
 
-/** Preenche o modelo e devolve o PDF pronto. Campo que o modelo não tem é ignorado. */
-export async function preencherModelo(modelo: Uint8Array, p: Personagem): Promise<Uint8Array> {
+/** Na ficha própria: a letra do campo de uma linha encolhe até o valor caber na largura (a letra declarada é o máximo). */
+function tamanhoDeUmaLinha(campo: PDFTextField, valor: string, caixa: { width: number; height: number }, medir: (t: string, n: number) => number) {
+  const declarado = Number(/([\d.]+)\s+Tf/.exec(campo.acroField.getDefaultAppearance() ?? '')?.[1])
+  let tam = declarado || Math.min(caixa.height * 0.7, 18)
+  while (tam > 5 && medir(valor, tam) * 1.06 > caixa.width - 6) tam -= 0.5
+  return tam
+}
+
+/** Preenche a ficha própria do Tomo (desenhada em código, sem arquivo) e devolve o PDF pronto. */
+export async function preencherFichaPropria(p: Personagem): Promise<Uint8Array> {
+  const { criarFichaPropria } = await import('./fichaPropria')
+  return preencherModelo(await criarFichaPropria(), p, true)
+}
+
+/**
+ * Preenche o modelo e devolve o PDF pronto. Campo que o modelo não tem é ignorado. Na ficha própria (`propria`) as caixas
+ * já nascem no lugar certo e a Aparência é um campo de texto de verdade.
+ */
+export async function preencherModelo(modelo: Uint8Array, p: Personagem, propria = false): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts } = await import('pdf-lib')
   const doc = await PDFDocument.load(modelo)
   const form = doc.getForm()
@@ -174,8 +191,11 @@ export async function preencherModelo(modelo: Uint8Array, p: Personagem): Promis
   const { texto: bruto, marcadas, aparencia: aparenciaBruta } = camposDoPdf(p)
   const texto = Object.fromEntries(Object.entries(bruto).map(([nome, valor]) => [nome, paraWinAnsi(valor, suportados)]))
   const aparencia = paraWinAnsi(aparenciaBruta, suportados)
-  endireitarRetangulos(form)
-  ajustarCaixas(form)
+  if (propria) texto['Aparência do Personagem'] = aparencia
+  else {
+    endireitarRetangulos(form)
+    ajustarCaixas(form)
+  }
   const caixaDe = (nome: string) => {
     try {
       return form.getTextField(nome).acroField.getWidgets()[0]?.getRectangle()
@@ -198,6 +218,7 @@ export async function preencherModelo(modelo: Uint8Array, p: Personagem): Promis
       const caixa = campo.acroField.getWidgets()[0]?.getRectangle()
       // Campo de várias linhas vem com letra automática enorme: escolhe o maior tamanho em que o texto cabe.
       if (campo.isMultiline()) campo.setFontSize(tamanhoQueCabe(medir, valor, caixa))
+      else if (propria && caixa) campo.setFontSize(tamanhoDeUmaLinha(campo, valor, caixa, medir))
       else if (ehNomeDeMagia(nome) && caixa && medir(valor, TAMANHO_DA_MAGIA) <= caixa.width - 4) campo.setFontSize(TAMANHO_DA_MAGIA)
       campo.setText(valor)
     } catch {
@@ -211,7 +232,7 @@ export async function preencherModelo(modelo: Uint8Array, p: Personagem): Promis
       /* o modelo não tem essa caixa */
     }
   }
-  if (aparencia) await escreverAparencia(doc, form, aparencia)
+  if (aparencia && !propria) await escreverAparencia(doc, form, aparencia)
   return doc.save()
 }
 
