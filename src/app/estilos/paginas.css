@@ -6263,3 +6263,34 @@ span.termo {
     justify-self: start;
   }
 }
+
+/* Tesouro: no celular o nome ocupa a linha e "Dar a…" divide a de baixo com os ícones. */
+.tesouro__botoes {
+  display: flex;
+  gap: var(--e-8);
+}
+@media (max-width: 599px) {
+  .tesouro__nome {
+    flex: 1 1 100%;
+  }
+  .tesouro__dar {
+    flex: 1;
+  }
+  .tesouro__dar select {
+    width: 100%;
+  }
+}
+
+/* Modo Organizar: "Restaurar padrão" longe do "Pronto" para não tocar no errado. */
+.barra-organizar .acoes {
+  display: flex;
+  align-items: center;
+  gap: var(--e-24);
+}
+@media (max-width: 599px) {
+  .barra-organizar .acoes {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: var(--e-12);
+  }
+}

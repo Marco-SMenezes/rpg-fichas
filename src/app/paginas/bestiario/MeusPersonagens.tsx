@@ -6,6 +6,7 @@ import { PAPEIS, type PapelDePersonagem } from '../../../bestiario/papeis'
 import type { Edicao } from '../../../regras/dnd5e/edicoes'
 import { obterRaca } from '../../../regras/dnd5e/dados'
 import { Dialogo } from '../../componentes/Dialogo'
+import { MenuDeAcoes } from '../../componentes/MenuDeAcoes'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { caminho, irPara } from '../../rotas'
@@ -269,23 +270,15 @@ export function MeusPersonagens() {
               <Icone nome="mais" />
               Em branco
             </button>
-            <button type="button" className="botao" onClick={() => entrada.current?.click()}>
-              <Icone nome="subir" />
-              Importar
-            </button>
-            <button
-              type="button"
-              className="botao"
-              disabled={!meus.length}
-              onClick={() => baixarArquivo('meus-personagens.json', exportarMonstros(meus))}
-            >
-              <Icone nome="baixar" />
-              Exportar
-            </button>
-            <a className="botao" href={caminho.bestiario()}>
-              <Icone nome="livro" />
-              Bestiário SRD
-            </a>
+            <MenuDeAcoes
+              rotulo="Mais ações do elenco"
+              gatilho={{ texto: 'Mais', icone: 'ajustes', classe: 'botao' }}
+              acoes={[
+                { texto: 'Importar', icone: 'subir', aoEscolher: () => entrada.current?.click() },
+                { texto: 'Exportar', icone: 'baixar', desabilitado: !meus.length, aoEscolher: () => baixarArquivo('meus-personagens.json', exportarMonstros(meus)) },
+                { texto: 'Bestiário SRD', icone: 'livro', aoEscolher: () => irPara(caminho.bestiario()) },
+              ]}
+            />
           </div>
           <input
             ref={entrada}

@@ -390,12 +390,14 @@ function ItemArrastavel({
           {item.quantidade > 1 && membros.length > 1 && <option value="*">Dividir entre todos</option>}
         </select>
       </label>
+      <div className="tesouro__botoes">
       <button type="button" className="botao" aria-label={`Editar ${item.nome}`} onClick={aoEditar}>
         <Icone nome="editar" />
       </button>
       <button type="button" className="botao" aria-label={`Tirar ${item.nome} do butim`} onClick={aoTirar}>
         <Icone nome="lixo" />
       </button>
+      </div>
     </li>
   )
 }
