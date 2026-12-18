@@ -166,4 +166,26 @@ test.describe('a vida muda na hora, antes de a nuvem responder', () => {
     await expect.poll(() => nuvem.tabela('participantes')[0]!.pv, { timeout: 8000 }).toBe(18)
     await expect(vidaDe(page, 'Capitã Lia')).toContainText('18/20')
   })
+
+  test('uma releitura mais nova em andamento não mostra a vida de antes quando os toques terminam', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', mestre: EU }], combates: [{}], participantes: [aliada()] })
+    await page.goto('#/c/c1/combate')
+    await expect(vidaDe(page, 'Capitã Lia')).toContainText('10/20')
+    // Daqui em diante reler é lento (no celular, com sinal fraco). Outra releitura começa logo depois da dos toques,
+    // como acontece quando a nuvem avisa da própria gravação.
+    await page.route(/\/rest\/v1\/(participantes|segredos_do_combate|combates|historico_do_combate)/, async (route) => {
+      if (route.request().method() === 'GET') await new Promise((r) => setTimeout(r, 700))
+      await route.fallback()
+    })
+    for (let i = 0; i < 5; i++) await botao(page, 'Dar 1 PV a Capitã Lia').click()
+    await expect.poll(() => nuvem.tabela('participantes')[0]!.pv, { timeout: 5000 }).toBe(15)
+    await page.waitForTimeout(100)
+    await page.getByRole('button', { name: /Próximo turno/ }).click()
+    const vistos: string[] = []
+    for (let i = 0; i < 100; i++) {
+      vistos.push((await vidaDe(page, 'Capitã Lia').textContent()) ?? '')
+      await page.waitForTimeout(40)
+    }
+    expect(vistos.filter((v) => !v.includes('15/20'))).toEqual([])
+  })
 })
