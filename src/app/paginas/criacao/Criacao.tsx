@@ -265,6 +265,23 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
       mudar({ passo: passo + 1, alcancado: Math.max(alcancado, passo + 1) })
       return
     }
+    gravar()
+  }
+
+  /** Salva a ficha editada de qualquer passo, parando no primeiro passo com pendência. */
+  const salvarDeAgora = () => {
+    for (let i = 0; i < PASSOS.length; i++) {
+      const falta = pendencia(r, PASSOS[i]!.id, original)
+      if (falta) {
+        mudar({ passo: i, alcancado: Math.max(alcancado, i) })
+        setErro(falta)
+        return
+      }
+    }
+    gravar()
+  }
+
+  const gravar = () => {
     const p = montarComMagias(r)
     if (!p) return
     if (original) {
@@ -298,16 +315,23 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
         titulo={original ? `Editar ${original.nome}` : 'Novo personagem'}
         voltarPara={original ? caminho.ficha(original.id) : caminho.lista()}
         acoes={
-          <button
-            type="button"
-            className="botao botao--fantasma"
-            onClick={() => {
-              setR(original ? rascunhoDaFicha(original) : rascunhoInicial())
-              setErro('')
-            }}
-          >
-            {original ? 'Desfazer alterações' : 'Recomeçar'}
-          </button>
+          <>
+            <button
+              type="button"
+              className="botao botao--fantasma"
+              onClick={() => {
+                setR(original ? rascunhoDaFicha(original) : rascunhoInicial())
+                setErro('')
+              }}
+            >
+              {original ? 'Desfazer alterações' : 'Recomeçar'}
+            </button>
+            {editando && passo < PASSOS.length - 1 && (
+              <button type="button" className="botao botao--primario criacao__salvar-topo" onClick={salvarDeAgora}>
+                Salvar
+              </button>
+            )}
+          </>
         }
       />
       <main id="conteudo" tabIndex={-1} className={`pagina criacao${atual.id === 'atributos' ? ' criacao--atributos' : ''}`}>
@@ -352,7 +376,12 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
               <Icone nome="voltar" />
               Voltar
             </button>
-            <button type="submit" className="botao botao--primario">
+            {editando && passo < PASSOS.length - 1 && (
+              <button type="button" className="botao botao--primario criacao__salvar-baixo" onClick={salvarDeAgora}>
+                Salvar
+              </button>
+            )}
+            <button type="submit" className={editando && passo < PASSOS.length - 1 ? 'botao' : 'botao botao--primario'}>
               {passo === PASSOS.length - 1 ? (editando ? 'Salvar alterações' : 'Criar personagem') : 'Próximo'}
               {passo < PASSOS.length - 1 && <Icone nome="avancar" />}
             </button>

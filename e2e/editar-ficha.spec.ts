@@ -36,3 +36,14 @@ test('Editar ficha reabre o assistente preenchido, muda o nome e mantém o resto
   const salvos = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('tomo:personagens')).map(([, v]) => v).join(''))
   expect(salvos).toContain('Devo ouro ao Tavares')
 })
+
+test('Editar ficha salva do primeiro passo, sem percorrer o assistente', async ({ page }) => {
+  await ligarNuvem(page, { logado: false })
+  await guardarFichas(page, [kael])
+  await page.goto('#/p/kael')
+  await escolherNoMenu(page, 'Mais ações da ficha', 'Editar ficha')
+  await page.getByLabel('Nome do personagem').fill('Kael Rápido')
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await expect(page).toHaveURL(/#\/p\/kael$/)
+  await expect(page.getByRole('heading', { name: 'Kael Rápido', level: 1 })).toBeVisible()
+})

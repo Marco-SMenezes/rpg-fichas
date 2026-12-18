@@ -295,6 +295,18 @@
   flex: 1;
   max-width: 220px;
 }
+/* Salvar da edição: embaixo no celular, no topo nas telas largas. */
+.criacao__salvar-topo {
+  display: none;
+}
+@media (min-width: 600px) {
+  .criacao__salvar-topo {
+    display: inline-flex;
+  }
+  .criacao__navegacao .criacao__salvar-baixo {
+    display: none;
+  }
+}
 .aviso-campo {
   min-height: 1.5em;
   color: var(--sangue);
