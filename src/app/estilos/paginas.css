@@ -295,10 +295,16 @@
   flex: 1;
   max-width: 220px;
 }
-/* Telas largas: Salvar fica colado no Próximo, à direita; o meio fica vazio. */
+/* Salvar da edição: embaixo no celular, no topo nas telas largas. */
+.criacao__salvar-topo {
+  display: none;
+}
 @media (min-width: 600px) {
-  .criacao__navegacao .criacao__salvar {
-    margin-left: auto;
+  .criacao__salvar-topo {
+    display: inline-flex;
+  }
+  .criacao__navegacao .criacao__salvar-baixo {
+    display: none;
   }
 }
 .aviso-campo {

@@ -315,16 +315,23 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
         titulo={original ? `Editar ${original.nome}` : 'Novo personagem'}
         voltarPara={original ? caminho.ficha(original.id) : caminho.lista()}
         acoes={
-          <button
-            type="button"
-            className="botao botao--fantasma"
-            onClick={() => {
-              setR(original ? rascunhoDaFicha(original) : rascunhoInicial())
-              setErro('')
-            }}
-          >
-            {original ? 'Desfazer alterações' : 'Recomeçar'}
-          </button>
+          <>
+            <button
+              type="button"
+              className="botao botao--fantasma"
+              onClick={() => {
+                setR(original ? rascunhoDaFicha(original) : rascunhoInicial())
+                setErro('')
+              }}
+            >
+              {original ? 'Desfazer alterações' : 'Recomeçar'}
+            </button>
+            {editando && passo < PASSOS.length - 1 && (
+              <button type="button" className="botao botao--primario criacao__salvar-topo" onClick={salvarDeAgora}>
+                Salvar
+              </button>
+            )}
+          </>
         }
       />
       <main id="conteudo" tabIndex={-1} className={`pagina criacao${atual.id === 'atributos' ? ' criacao--atributos' : ''}`}>
@@ -370,7 +377,7 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
               Voltar
             </button>
             {editando && passo < PASSOS.length - 1 && (
-              <button type="button" className="botao botao--primario criacao__salvar" onClick={salvarDeAgora}>
+              <button type="button" className="botao botao--primario criacao__salvar-baixo" onClick={salvarDeAgora}>
                 Salvar
               </button>
             )}
