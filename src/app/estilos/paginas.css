@@ -295,6 +295,12 @@
   flex: 1;
   max-width: 220px;
 }
+/* Telas largas: Salvar fica colado no Próximo, à direita; o meio fica vazio. */
+@media (min-width: 600px) {
+  .criacao__navegacao .criacao__salvar {
+    margin-left: auto;
+  }
+}
 .aviso-campo {
   min-height: 1.5em;
   color: var(--sangue);

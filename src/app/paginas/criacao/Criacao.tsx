@@ -370,7 +370,7 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
               Voltar
             </button>
             {editando && passo < PASSOS.length - 1 && (
-              <button type="button" className="botao botao--primario" onClick={salvarDeAgora}>
+              <button type="button" className="botao botao--primario criacao__salvar" onClick={salvarDeAgora}>
                 Salvar
               </button>
             )}
