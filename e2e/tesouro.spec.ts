@@ -157,6 +157,34 @@ test.describe('Tesouro', () => {
       .toMatchObject([{ nome: 'Lâmina do vento', arma: { dano: '2d6+1d4', tipoDano: 'perfurante', alcance: 'corpo' } }])
   })
 
+  test('arrasta um item do butim para a coluna de um jogador', async ({ page }) => {
+    // No celular não há alça: lá se usa o "Dar a…".
+    test.skip((page.viewportSize()?.width ?? 0) < 900, 'a alça só aparece no computador')
+    await abrir(page)
+    await adicionarItem(page, 'Espada longa +1')
+    // Janela alta: o item e a coluna ficam à vista ao mesmo tempo, sem rolar no meio do arrasto.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 3000 })
+    const alca = page.getByRole('button', { name: 'Arrastar Espada longa +1' })
+    const coluna = page.getByRole('region', { name: 'Butim de Bia' })
+    const a = (await alca.boundingBox())!
+    const c = (await coluna.boundingBox())!
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(a.x + 20, a.y + 20, { steps: 4 })
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 12 })
+    await expect(page.locator('.tesouro__coluna--sobre')).toHaveCount(1)
+    await page.mouse.up()
+    await expect(coluna.getByText('Espada longa +1')).toBeVisible()
+  })
+
+  test('sem jogadores com ficha não há alça de arrastar', async ({ page }) => {
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU, sistema: 'dnd5e' }], membros: [] })
+    void nuvem
+    await page.goto('#/c/c1/tesouro')
+    await adicionarItem(page, 'Espada longa +1')
+    await expect(page.getByRole('button', { name: 'Arrastar Espada longa +1' })).toHaveCount(0)
+  })
+
   test('sem tabelas de tesouro na nuvem o botão Sortear não aparece', async ({ page }) => {
     await abrir(page)
     await expect(page.getByRole('button', { name: 'Adicionar item' })).toBeVisible()
