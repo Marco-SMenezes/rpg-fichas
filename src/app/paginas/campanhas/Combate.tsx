@@ -120,20 +120,22 @@ export function Combate({ c }: { c: MinhaCampanha }) {
   // fica na tela até a próxima ação começar: reler a nuvem logo depois da falha não pode apagá-lo.
   const erroDeCarga = useRef(false)
   const ultimaLeitura = useRef(0)
-  const recarregar = useCallback(async () => {
+  const recarregar = useCallback(async (): Promise<boolean> => {
     // Leituras podem voltar fora de ordem: só vale a última que começou, senão uma resposta velha traz a vida de antes.
     const minha = ++ultimaLeitura.current
     try {
       const lido = await carregarCombate(c.id)
-      if (minha !== ultimaLeitura.current) return
+      if (minha !== ultimaLeitura.current) return false
       setEstado(lido)
       if (erroDeCarga.current) {
         erroDeCarga.current = false
         setErro('')
       }
+      return true
     } catch (e) {
       erroDeCarga.current = true
       setErro(e instanceof Error ? e.message : 'Não foi possível carregar o combate.')
+      return false
     }
   }, [c.id])
 
@@ -813,7 +815,7 @@ function Linha({
   estado: EstadoDoCombate
   acao: Acao
   /** A vida muda na hora na tela; ao terminar de gravar, a linha volta a ler a nuvem. */
-  recarregar: () => Promise<void>
+  recarregar: () => Promise<boolean>
   relatarErro: (mensagem: string) => void
   notas: Notas
   mudarNotas: (f: (n: Notas) => Notas) => void
@@ -856,8 +858,20 @@ function Linha({
   // `otimista` é o que a tela mostra, `ultima` o valor mais novo (sem esperar a tela pintar), `fila` o que falta gravar.
   const [otimista, setOtimista] = useState<Vida | null>(null)
   const ultima = useRef<Vida | null>(null)
-  const fila = useRef({ delta: 0, emVoo: false, abertos: 0 })
+  const fila = useRef({ delta: 0, emVoo: false, abertos: 0, limpar: false, falhou: false })
   const vida = otimista ?? vidaReal
+  const limparOtimista = () => {
+    fila.current.limpar = false
+    fila.current.falhou = false
+    ultima.current = null
+    setOtimista(null)
+  }
+  // A leitura mais nova chegou depois da dos toques: agora a vida da nuvem já é a certa.
+  useEffect(() => {
+    const f = fila.current
+    if (f.limpar && !f.emVoo && f.abertos === 0 && f.delta === 0) limparOtimista()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vidaReal])
   // Morto neste combate. Jogador (três falhas): qualquer pessoa pode trazer de volta; a ficha local vale na hora, a linha
   // vale para a mesa. Monstro (0 PV): a linha toda fica desativada e só o mestre o traz de volta, dando PV.
   const monstroSemVida = monstroMorto(p, vida)
@@ -882,14 +896,17 @@ function Linha({
         }
       } catch (e) {
         fila.current.delta = 0
+        fila.current.falhou = true
         relatarErro(e instanceof Error ? e.message : 'Algo deu errado.')
       } finally {
         fila.current.emVoo = false
-        await recarregar().finally(() => (fila.current.abertos -= 1))
-        // Só limpa quando nenhum ciclo está gravando nem relendo: uma releitura aberta ainda traz a vida velha.
+        const aplicou = await recarregar()
+        fila.current.abertos -= 1
+        // Só limpa quando nenhum ciclo está gravando nem relendo. E só se a leitura que acabou valeu: se outra, mais nova,
+        // ainda está a caminho, a tela segura o número dos toques até ela chegar (senão a vida velha aparece por um instante).
         if (fila.current.abertos === 0 && !fila.current.emVoo && fila.current.delta === 0) {
-          ultima.current = null
-          setOtimista(null)
+          if (aplicou || fila.current.falhou) limparOtimista()
+          else fila.current.limpar = true
         }
       }
     })()
