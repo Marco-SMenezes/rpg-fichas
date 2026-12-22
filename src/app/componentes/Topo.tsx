@@ -12,11 +12,12 @@ interface Props {
   acoes?: ReactNode
 }
 
-/** Ao clicar na marca, o dado gira como se tivesse sido jogado (recomeça a cada clique). */
-function girarDado(e: MouseEvent<HTMLAnchorElement>) {
-  if (semMovimento()) return
-  e.currentTarget
-    .querySelector('svg')
+/** Clicou na marca em outra tela: a tela da lista monta um Topo novo, que gira o dado ao aparecer. */
+let girarAoMontar = false
+
+function animarDado(marca: HTMLElement | null) {
+  marca
+    ?.querySelector('svg')
     ?.animate(
       [
         { transform: 'rotate(0) scale(1)' },
@@ -28,7 +29,20 @@ function girarDado(e: MouseEvent<HTMLAnchorElement>) {
     )
 }
 
+/** Ao clicar na marca, o dado gira como se tivesse sido jogado (recomeça a cada clique). */
+function girarDado(e: MouseEvent<HTMLAnchorElement>) {
+  if (semMovimento()) return
+  if (new URL(e.currentTarget.href).hash === window.location.hash) animarDado(e.currentTarget)
+  else girarAoMontar = true
+}
+
 export function Topo({ titulo, voltarPara, acoes }: Props) {
+  const marca = useRef<HTMLAnchorElement>(null)
+  useLayoutEffect(() => {
+    if (!girarAoMontar) return
+    girarAoMontar = false
+    if (!semMovimento()) animarDado(marca.current)
+  }, [])
   return (
     <header className="topo">
       <div className="topo__dentro">
@@ -37,7 +51,7 @@ export function Topo({ titulo, voltarPara, acoes }: Props) {
             <Icone nome="voltar" />
           </a>
         ) : (
-          <a className="topo__marca" href={caminho.lista()} translate="no" onClick={girarDado}>
+          <a ref={marca} className="topo__marca" href={caminho.lista()} translate="no" onClick={girarDado}>
             <Icone nome="d20" tamanho={24} />
             Tomo
           </a>
