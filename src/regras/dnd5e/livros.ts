@@ -6,7 +6,7 @@
  */
 import type { Pagina } from './tipos'
 
-export type LivroId = 'srd' | 'phb14' | 'xge' | 'tce' | 'phb24' | 'vgm'
+export type LivroId = 'srd' | 'phb14' | 'xge' | 'tce' | 'phb24' | 'vgm' | 'ggr'
 
 export interface Livro {
   id: LivroId
@@ -30,6 +30,7 @@ export const LIVROS: Livro[] = [
   { id: 'tce', nome: 'Caldeirão de Tasha para Tudo', sigla: 'CTT', edicao: '2014', base: false, conteudo: true },
   { id: 'phb24', nome: 'Livro do Jogador (2024)', sigla: 'LdJ24', edicao: '2024', base: false, conteudo: true },
   { id: 'vgm', nome: 'Guia de Volo e Monstros do Multiverso', sigla: 'GVM', edicao: '2014', base: false, conteudo: true },
+  { id: 'ggr', nome: 'Guia de Ravnica para Mestres de Guilda', sigla: 'GRMG', edicao: '2014', base: false, conteudo: true },
 ]
 
 export const LIVRO_BASE: LivroId = 'srd'
