@@ -9,6 +9,14 @@ html {
   text-size-adjust: 100%;
 }
 
+/* Reserva o espaço da barra de rolagem: sem isso o conteúdo anda ~15 px ao trocar entre abas curtas e longas.
+   Só em telas largas (no celular a barra some por cima do conteúdo e não ocupa espaço). */
+@media (min-width: 720px) {
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
 body {
   margin: 0;
   background: var(--fundo);
