@@ -7,6 +7,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Reserva o espaço da barra de rolagem: sem isso o conteúdo anda ~19 px ao trocar entre abas curtas e longas. */
+  scrollbar-gutter: stable;
 }
 
 body {
