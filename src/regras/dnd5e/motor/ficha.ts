@@ -223,6 +223,8 @@ export function mecanicasRaciais(p: Personagem) {
     resistenciasDano: [...fontes.flatMap((x) => x.resistenciasDano ?? []), ...(ancestral ? [ancestral.dano] : [])],
     visaoNoEscuro: subraca?.visaoNoEscuro ?? raca.visaoNoEscuro ?? null,
     pvPorNivel: fontes.reduce((n, x) => n + (x.pvPorNivel ?? 0), 0),
+    caNatural: fontes.find((x) => x.caNatural)?.caNatural ?? null,
+    compleicaoPoderosa: fontes.some((x) => x.compleicaoPoderosa),
     deslocamento: subraca?.deslocamento ?? raca.deslocamento,
     idiomasDaSubraca: subraca?.idiomas ?? [],
     recursos: fontes.flatMap((x) => x.recursos ?? []),
@@ -549,11 +551,22 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       }
     }
   }
-  if (armadura && estilos.includes('defesa')) {
+  // CA natural da espécie: vale no lugar da armadura (e sem Des) quando der mais; escudo continua somando.
+  let usouNatural = false
+  if (racial.caNatural) {
+    const n = racial.caNatural
+    const valor = n.base + atributos[n.atributo].modificador + (escudo ? 2 : 0)
+    if (valor > ca) {
+      ca = valor
+      usouNatural = true
+      descricaoCa = `Armadura natural (${n.base} + ${NOME_ABREV[n.atributo]})${escudo ? ' + escudo' : ''}`
+    }
+  }
+  if (armadura && estilos.includes('defesa') && !usouNatural) {
     ca += 1
     descricaoCa += ' + Defesa'
   }
-  if (bonusDeArmadura) {
+  if (bonusDeArmadura && !usouNatural) {
     ca += bonusDeArmadura
     descricaoCa += ` + item mágico (${bonusDeArmadura > 0 ? '+' : ''}${bonusDeArmadura})`
   }
@@ -580,9 +593,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
 
   // Deslocamento
-  const { carga: capacidade, arrastar } = capacidadeDeCarga(atributos.for.valor)
+  const dobro = racial.compleicaoPoderosa ? 2 : 1
+  const { carga: cargaBase, arrastar: arrastarBase } = capacidadeDeCarga(atributos.for.valor)
+  const capacidade = cargaBase * dobro
+  const arrastar = arrastarBase * dobro
   const peso = pesoTotal(p.inventario, p.moedas)
-  const limites = { sobrecarregado: atributos.for.valor * 2.5, muito: atributos.for.valor * 5 }
+  const limites = { sobrecarregado: atributos.for.valor * 2.5 * dobro, muito: atributos.for.valor * 5 * dobro }
   const faixa = !p.cargaVariante ? 'normal' : peso > limites.muito ? 'muitoSobrecarregado' : peso > limites.sobrecarregado ? 'sobrecarregado' : 'normal'
   let deslocamento = racial.deslocamento + talentos.deslocamento
   if (faixa !== 'normal') {
