@@ -177,6 +177,8 @@ export interface TracosMecanicos {
   caNatural?: { base: number; atributo: Atributo }
   /** Conta como uma categoria de tamanho maior para carga, empurrar, arrastar e erguer (dobra a capacidade). */
   compleicaoPoderosa?: boolean
+  /** Tromba: mostra quanto ela ergue (2,5 kg × Força, a mesma conta de 0,5 kg por libra da carga). */
+  tromba?: boolean
   tracos: Habilidade[]
 }
 

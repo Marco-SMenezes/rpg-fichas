@@ -17,6 +17,7 @@ const especie: Raca = {
   armas: [],
   caNatural: { base: 12, atributo: 'con' },
   compleicaoPoderosa: true,
+  tromba: true,
   tracos: [],
   subracas: [],
 }
@@ -51,5 +52,6 @@ describe('espécie com CA natural e compleição poderosa', () => {
     expect(f.ca.descricao).toContain('Armadura natural')
     expect(f.carga.capacidade).toBe(10 * 7.5 * 2)
     expect(f.carga.arrastar).toBe(10 * 15 * 2)
+    expect(f.extras).toContainEqual({ nome: 'Tromba', valor: 'ergue até 25 kg, alcance 1,5 m' })
   })
 })
