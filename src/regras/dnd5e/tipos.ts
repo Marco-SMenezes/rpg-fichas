@@ -686,6 +686,11 @@ export interface FormaSelvagemAtiva {
   tracos: { nome: string; texto: string }[]
 }
 
+/** Uma criatura chamada por magia (Invocar Animais, Invocar Elemental…): vida própria, CA e ataques, ao lado da ficha. */
+export interface InvocacaoAtiva extends FormaSelvagemAtiva {
+  uid: string
+}
+
 export interface EstadoDeJogo {
   pvAtual: number
   pvTemporario: number
@@ -711,6 +716,8 @@ export interface EstadoDeJogo {
   efeitos?: EfeitoAtivo[]
   /** Forma Selvagem ativa; some ao voltar ao normal, ao zerar os PV da fera e ao descansar. */
   forma?: FormaSelvagemAtiva | null
+  /** Criaturas chamadas por magia; somem no descanso longo ou ao serem dispensadas. */
+  invocacoes?: InvocacaoAtiva[]
   /** Formas conhecidas da Forma Selvagem de 2024 (ids do bestiário). */
   formasConhecidas?: string[]
 }

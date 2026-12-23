@@ -10,6 +10,7 @@ import { curar, gastarEspaco, motivoParaNaoAtacar, usarRecurso } from '../../../
 import { dadosDaDestruicao, type AcaoRolavel, type DanoExtra } from '../../../../regras/dnd5e/motor/habilidadesDeCombate'
 import type { Personagem } from '../../../../regras/dnd5e/tipos'
 import { AtaquesDaFera } from './FormaSelvagem'
+import { Invocacoes } from './Invocacoes'
 import type { PropsBloco } from '../contexto'
 
 export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
@@ -80,6 +81,7 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
           </ul>
         </section>
       )}
+      <Invocacoes p={p} f={f} atualizar={atualizar} />
       <DialogoAtaque
         ataque={ataque}
         furtivo={f.ataqueFurtivo}

@@ -6386,3 +6386,31 @@ span.termo {
   gap: var(--e-4);
   font-size: var(--t-14);
 }
+
+/* Criaturas chamadas por magia, na aba Combate. */
+.invocacoes {
+  display: grid;
+  gap: var(--e-12);
+  margin-top: var(--e-16);
+}
+.invocacoes__lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--e-12);
+}
+.invocacao {
+  display: grid;
+  gap: var(--e-8);
+  padding: var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+.invocacao__vida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8);
+}
