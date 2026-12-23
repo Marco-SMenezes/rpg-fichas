@@ -80,7 +80,7 @@ export const PATRULHEIRO: Classe = {
   ].map((e) => ({ ...e, opcoes: e.opcoes.map((o) => ({ ...o, resumo: o.resumo || 'Bônus no dano e vantagem para rastrear e lembrar informações.' })) })),
   habilidades: [
     { nivel: 1, id: 'patrulheiro-inimigo', nome: 'Inimigo Favorito', pagina: 117, resumo: '+2 no dano com arma contra o tipo escolhido, vantagem para rastreá-lo e lembrar informações sobre ele, e um idioma falado por ele.' },
-    { nivel: 1, id: 'patrulheiro-explorador', nome: 'Explorador Natural', pagina: 117, resumo: 'Ignora terreno difícil, vantagem na iniciativa e, no primeiro turno, vantagem contra quem ainda não agiu. Viajando, não se perde e encontra comida com facilidade.' },
+    { nivel: 1, id: 'patrulheiro-explorador', nome: 'Explorador Natural', pagina: 117, resumo: 'Ignora terreno difícil, vantagem na iniciativa e, no primeiro turno, vantagem contra quem ainda não agiu. Viajando, não se perde e encontra comida com facilidade.', vantagens: [{ em: 'iniciativa' }] },
     { nivel: 2, id: 'patrulheiro-estilo', nome: 'Estilo de Luta', pagina: 117, resumo: 'Arquearia, Defesa, Duelismo ou Combate com Duas Armas.' },
     { nivel: 2, id: 'patrulheiro-conjuracao', nome: 'Conjuração', pagina: 117, resumo: 'Conhece magias de patrulheiro e conjura com Sabedoria, como meio conjurador.' },
     { nivel: 3, id: 'patrulheiro-conclave', nome: 'Conclave de Patrulheiro', pagina: 118, resumo: 'Escolha do conclave (Besta, Caçador ou Rastreador Subterrâneo), com habilidades no 3º, 5º, 7º, 11º e 15º níveis.' },

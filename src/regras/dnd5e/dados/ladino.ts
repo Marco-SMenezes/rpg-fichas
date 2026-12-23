@@ -97,7 +97,7 @@ export const LADINO: Classe = {
       habilidades: [
         { nivel: 3, id: 'ladrao-maos', nome: 'Mãos Rápidas', pagina: 92, resumo: 'A Ação Ardilosa também serve para Prestidigitação, ferramentas de ladrão ou Usar um Objeto.' },
         { nivel: 3, id: 'ladrao-telhados', nome: 'Andarilho de Telhados', pagina: 92, resumo: 'Escalar não gasta movimento extra; salto com corrida mais longo (0,3 m × Des).' },
-        { nivel: 9, id: 'ladrao-furtividade', nome: 'Furtividade Suprema', pagina: 93, resumo: 'Vantagem em Furtividade se mover no máximo metade do deslocamento no turno.' },
+        { nivel: 9, id: 'ladrao-furtividade', nome: 'Furtividade Suprema', pagina: 93, resumo: 'Vantagem em Furtividade se mover no máximo metade do deslocamento no turno.', vantagens: [{ em: 'teste', pericias: ['furtividade'], contra: 'movendo-se até metade do deslocamento' }] },
         { nivel: 13, id: 'ladrao-instrumento', nome: 'Usar Instrumento Mágico', pagina: 93, resumo: 'Ignora requisitos de classe, raça e nível para usar itens mágicos.' },
         { nivel: 17, id: 'ladrao-reflexos', nome: 'Reflexos de Ladrão', pagina: 93, resumo: 'Dois turnos na primeira rodada de combate: um na iniciativa e outro na iniciativa − 10.' },
       ],

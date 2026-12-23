@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { interpretar, rolar as rolarExpressao, type Modo, type Rolagem } from '../../rolagem/rolagem'
+import { combinarModo, vantagensPara, type AlvoDeRolagem, type VantagemAtiva } from '../../regras/dnd5e/motor/vantagens'
 import { Contador } from './Contador'
 import { Dialogo } from './Dialogo'
 import { Icone } from './Icone'
@@ -19,6 +20,11 @@ interface OpcoesRolar {
 interface Contexto {
   /** Rola, mostra o resultado e devolve a rolagem (ou null se a expressão for inválida). */
   rolar: (expressao: string, opcoes?: OpcoesRolar) => Rolagem | null
+  /**
+   * Rola um teste da ficha aplicando as vantagens das habilidades: as que sempre valem entram sozinhas;
+   * as que dependem da situação abrem uma pergunta curta antes de rolar.
+   */
+  rolarTeste: (vantagens: VantagemAtiva[], alvo: AlvoDeRolagem, expressao: string, rotulo: string) => void
   modo: Modo
   setModo: (m: Modo) => void
   historico: Rolagem[]
@@ -95,16 +101,66 @@ export function RoladorProvider({
     [modo, aoRolar, secretaPorPadrao],
   )
 
+  const [pergunta, setPergunta] = useState<{
+    expressao: string
+    rotulo: string
+    sempre: VantagemAtiva[]
+    condicionais: VantagemAtiva[]
+  } | null>(null)
+
+  const rolarComOrigens = useCallback(
+    (expressao: string, rotulo: string, origens: VantagemAtiva[]) => {
+      if (origens.length === 0) {
+        rolar(expressao, { rotulo })
+        return
+      }
+      const nomes = [...new Set(origens.map((v) => v.origem))].join(', ')
+      const usaD20 = interpretar(expressao)?.dados.some((d) => d.lados === 20 && d.quantidade === 1) ?? false
+      rolar(expressao, { rotulo: `${rotulo} (${nomes})`, modo: combinarModo(usaD20 ? modo : 'normal', true) })
+      if (usaD20) setModo('normal')
+    },
+    [rolar, modo],
+  )
+
+  const rolarTeste = useCallback<Contexto['rolarTeste']>(
+    (vantagens, alvo, expressao, rotulo) => {
+      const { sempre, condicionais } = vantagensPara(vantagens, alvo)
+      if (condicionais.length === 0) rolarComOrigens(expressao, rotulo, sempre)
+      else setPergunta({ expressao, rotulo, sempre, condicionais })
+    },
+    [rolarComOrigens],
+  )
+
+  const responder = (origens: VantagemAtiva[]) => {
+    const p = pergunta
+    setPergunta(null)
+    if (!p) return
+    // Espera o diálogo fechar, para o resultado não ser desenhado dentro dele.
+    setTimeout(() => rolarComOrigens(p.expressao, p.rotulo, origens), 0)
+  }
+
   const limparHistorico = useCallback(() => setHistorico([]), [])
   const valor = useMemo(
-    () => ({ rolar, modo, setModo, historico, limparHistorico, secretaPorPadrao, definirSecretaPorPadrao }),
-    [rolar, modo, historico, limparHistorico, secretaPorPadrao],
+    () => ({ rolar, rolarTeste, modo, setModo, historico, limparHistorico, secretaPorPadrao, definirSecretaPorPadrao }),
+    [rolar, rolarTeste, modo, historico, limparHistorico, secretaPorPadrao],
   )
 
   return (
     <RoladorContexto.Provider value={valor}>
       {children}
       <ResultadoFlutuante rolagem={ultima} aoFechar={() => setUltima(null)} />
+      <Dialogo aberto={pergunta !== null} titulo={pergunta?.rotulo ?? 'Vantagem'} aoFechar={() => setPergunta(null)}>
+        <div className="pergunta-vantagem">
+          {pergunta?.condicionais.map((v) => (
+            <button key={`${v.origem}-${v.contra}`} type="button" className="botao botao--primario" onClick={() => responder([...pergunta.sempre, v])}>
+              Vantagem contra {v.contra} <span className="suave">{v.origem}</span>
+            </button>
+          ))}
+          <button type="button" className="botao" onClick={() => responder(pergunta?.sempre ?? [])}>
+            Sem vantagem
+          </button>
+        </div>
+      </Dialogo>
       {mostrarBarra && (
       <nav className="barra-dados" aria-label="Rolador de dados">
         <div className="barra-dados__dentro">

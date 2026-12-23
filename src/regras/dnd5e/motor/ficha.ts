@@ -2,6 +2,7 @@
  * Motor de regras: recebe as escolhas do personagem e devolve a ficha calculada.
  * Nada aqui depende da interface.
  */
+import { vantagensDaFicha, type VantagemAtiva } from './vantagens'
 import { ATRIBUTOS, NOME_PERICIA, PERICIAS } from '../dados/atributos'
 import { armaDaEdicao, buscarItem } from '../dados/equipamento'
 import {
@@ -111,6 +112,8 @@ export interface FichaCalculada {
   /** Bônus em testes com ferramentas de ladrão (Des + proficiência, dobrada com Especialização). */
   ferramentasDeLadrao: number | null
   habilidades: HabilidadeNaFicha[]
+  /** Vantagens de d20 que as habilidades dão (a ficha aplica ao rolar). */
+  vantagens: VantagemAtiva[]
   proficiencias: { armaduras: string[]; armas: string[]; ferramentas: string[]; idiomas: string[] }
   conjuracao: {
     atributo: Atributo
@@ -810,6 +813,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       : null,
     ataqueFurtivo: classe.id === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
     habilidades,
+    vantagens: vantagensDaFicha(habilidades),
     proficiencias: {
       armaduras: armadurasProficientes.map((c) => NOME_CATEGORIA_ARMADURA[c]),
       armas: Array.from(new Set(nomesArmas)),
