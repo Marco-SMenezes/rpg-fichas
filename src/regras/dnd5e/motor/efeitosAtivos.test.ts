@@ -105,3 +105,12 @@ describe('Pele-Casca', () => {
     expect(calcularFicha(descansoLongo(com)).ca.valor).toBe(base)
   })
 })
+
+describe('Emissário da Paz', () => {
+  it('soma 5 só nos testes de Persuasão', () => {
+    const { d20 } = resolverEfeitos(alternarEfeito(ficha(), 'emissario-da-paz').estado.efeitos)
+    expect(comExtrasDeD20('1d20+2', d20, 'teste', 'persuasao').expressao).toBe('1d20+2+5')
+    expect(comExtrasDeD20('1d20+2', d20, 'teste', 'furtividade').expressao).toBe('1d20+2')
+    expect(comExtrasDeD20('1d20+2', d20, 'teste').expressao).toBe('1d20+2')
+  })
+})

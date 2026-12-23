@@ -19,7 +19,7 @@ export interface EfeitoAtivoDef {
   /** Bônus fixo somado em todas as resistências. */
   resistencias?: number
   /** Dado (ou valor) somado em cada rolagem destes tipos; negativo desconta. `{v}` vira o valor escolhido. */
-  d20?: { em: RolagemComExtra[]; expressao: string }
+  d20?: { em: RolagemComExtra[]; expressao: string; /** Só vale nestas perícias (ids). */ pericias?: string[] }
   /** O número que a pessoa escolhe (lado do dado da Inspiração, bônus da Aura). */
   valor?: { rotulo: string; opcoes: number[]; padrao: number }
 }
@@ -74,8 +74,15 @@ export const EFEITOS_ATIVOS: EfeitoAtivoDef[] = [
     id: 'ataque-dirigido',
     nome: 'Ataque Dirigido',
     origem: 'Canalizar Divindade (Guerra)',
-    resumo: '+10 numa jogada de ataque; desligue depois de usar.',
+    resumo: '+10 numa jogada de ataque, seu ou, pela Bênção do Deus da Guerra, de um aliado; desligue depois de usar.',
     d20: { em: ['ataque'], expressao: '+10' },
+  },
+  {
+    id: 'emissario-da-paz',
+    nome: 'Emissário da Paz',
+    origem: 'Canalizar Divindade (Redenção)',
+    resumo: '+5 nos testes de Persuasão por 10 minutos.',
+    d20: { em: ['teste'], expressao: '+5', pericias: ['persuasao'] },
   },
   { id: 'escudo-da-fe', nome: 'Escudo da Fé', origem: 'Escudo da Fé (magia)', resumo: '+2 na CA.', ca: 2 },
   { id: 'escudo-arcano', nome: 'Escudo Arcano', origem: 'Escudo Arcano (magia)', resumo: '+5 na CA até o início do seu próximo turno.', ca: 5 },
