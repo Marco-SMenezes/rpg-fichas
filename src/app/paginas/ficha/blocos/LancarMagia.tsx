@@ -118,6 +118,16 @@ export function LancarMagia({
               {plano.projeteis > 1 ? ` (${plano.projeteis} ${magia.nome === 'Mísseis Mágicos' ? 'dardos' : 'projéteis'})` : ''}
             </p>
           )}
+          {plano.segundo && (
+            <p className="numeros">
+              {plano.segundo.rotulo}: <strong>{plano.segundo.dano}</strong> {plano.segundo.tipoDano}
+            </p>
+          )}
+          {plano.limitePv !== null && (
+            <p className="numeros">
+              Alvo com <strong>{plano.limitePv} PV</strong> ou menos morre; com mais, sofre o dano.
+            </p>
+          )}
           {plano.cura && (
             <p className="numeros">
               Cura <strong>{plano.cura}</strong>
@@ -160,6 +170,11 @@ export function LancarMagia({
                 onClick={() => rolar(plano.dano!, { rotulo: `Dano: ${magia.nome}`, critico: plano.ataque !== null && critico })}
               >
                 Rolar dano{plano.ataque !== null && critico ? ' (crítico)' : ''}
+              </button>
+            )}
+            {plano.segundo && (
+              <button type="button" className="botao" disabled={!conjurada} onClick={() => rolar(plano.segundo!.dano, { rotulo: `${plano.segundo!.rotulo}: ${magia.nome}` })}>
+                Rolar {plano.segundo.rotulo.toLowerCase()}
               </button>
             )}
             {plano.cura && (

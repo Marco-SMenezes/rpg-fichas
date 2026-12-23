@@ -55,6 +55,24 @@ describe('plano da magia', () => {
   })
 })
 
+describe('segundo dano e limite de PV', () => {
+  const faca = { id: 'faca-24', nivel: 1, efeito: { ataque: true, dano: '1d10', tipoDano: 'perfurante', porNivel: '1d6', segundo: { dano: '2d6', tipoDano: 'gélido', rotulo: 'Explosão', porNivel: '1d6' } } }
+  it('Faca de Gelo: a explosão cresce por espaço acima do 1º', () => {
+    expect(planoDaMagia(faca, { ...ctx, espaco: 1 })?.segundo).toEqual({ dano: '2d6', tipoDano: 'gélido', rotulo: 'Explosão' })
+    expect(planoDaMagia(faca, { ...ctx, espaco: 3 })?.segundo?.dano).toBe('4d6')
+  })
+  it('Palavra de Poder: Matar guarda o limite de PV', () => {
+    const p = planoDaMagia({ id: 'matar-24', nivel: 9, efeito: { dano: '12d12', tipoDano: 'psíquico', limitePv: 100 } }, { ...ctx, espaco: 9 })!
+    expect(p.limitePv).toBe(100)
+    expect(p.segundo).toBeNull()
+  })
+  it('recusa segundo dano e limite malformados', () => {
+    expect(efeitoValido({ dano: '1d6', segundo: { dano: 'x', tipoDano: 'a', rotulo: 'b' } })).toBe(false)
+    expect(efeitoValido({ dano: '1d6', limitePv: -1 })).toBe(false)
+    expect(efeitoValido({ dano: '1d6', limitePv: 100, segundo: { dano: '2d6', tipoDano: 'a', rotulo: 'b' } })).toBe(true)
+  })
+})
+
 describe('tabela do SRD', () => {
   it('só cita magias que existem e toda expressão rola', () => {
     for (const [id, e] of Object.entries(EFEITOS_DE_MAGIA)) {

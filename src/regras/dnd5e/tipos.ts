@@ -92,6 +92,10 @@ export interface EfeitoDeMagia {
   projeteisPorNivel?: number
   /** Truque que cresce nos níveis 5, 11 e 17 do personagem: mais dados no dano, ou mais raios. */
   truque?: 'dados' | 'raios'
+  /** Segundo dano da mesma magia (Faca de Gelo: o ataque e a explosão). `rotulo` diz quando vale. */
+  segundo?: { dano: string; tipoDano: string; rotulo: string; porNivel?: string; acada?: number }
+  /** O alvo com esta quantidade de PV ou menos morre; com mais, sofre o dano (Palavra de Poder: Matar). */
+  limitePv?: number
 }
 
 export interface Magia {
