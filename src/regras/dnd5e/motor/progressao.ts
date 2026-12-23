@@ -99,7 +99,10 @@ export function motivoParaNaoAtacar(p: Personagem): string | null {
 /** Quem não pode atacar também não conjura (precisa de ação ou reação). Devolve o motivo, ou null se pode. */
 export function motivoParaNaoConjurar(p: Personagem): string | null {
   const m = motivoParaNaoAtacar(p)
-  return m ? m.replace('não pode atacar', 'não pode conjurar').replace('então não pode atacar', 'então não pode conjurar') : null
+  if (m) return m.replace('não pode atacar', 'não pode conjurar').replace('então não pode atacar', 'então não pode conjurar')
+  // Na Forma Selvagem não se conjura, até as Magias da Besta no 18º nível (LdJ p. 73–74).
+  if (p.estado.forma && !(p.classeId === 'druida' && p.nivel >= 18)) return 'Em Forma Selvagem: não pode conjurar.'
+  return null
 }
 
 /**
@@ -203,6 +206,7 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
   const pacto = obterClasse(p.classeId).conjuracao?.tipo === 'pacto'
   return comEstado(curado, {
     furia: false,
+    forma: null,
     efeitos: [],
     dadosDeVidaGastos: p.estado.dadosDeVidaGastos + gastos,
     recursosGastos,
@@ -220,6 +224,7 @@ export function descansoLongo(p: Personagem): Personagem {
   const recuperados = dadosDeVidaRecuperados(ficha.dadosDeVidaTotal, edicaoDaFicha(p))
   return comEstado(p, {
     furia: false,
+    forma: null,
     efeitos: [],
     pvAtual: ficha.pvMaximo,
     pvTemporario: 0,

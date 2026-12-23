@@ -83,33 +83,40 @@ export function danosExtrasDe(c: ContextoDeCombate): DanoExtra[] {
 export const dadosDaDestruicao = (nivelDoEspaco: number, d: NonNullable<DanoExtra['porEspaco']>): number =>
   Math.min(d.maximoDeDados, d.dadosBase + Math.max(0, nivelDoEspaco - d.minimo))
 
+/** Classes de 2024 vêm com o sufixo `-24` (monge-24); as regras de combate tratam as duas edições. */
+const semEdicao = (classeId: string): string => classeId.replace(/-24$/, '')
+
 export function acoesRolaveisDe(c: ContextoDeCombate): AcaoRolavel[] {
   const lista: AcaoRolavel[] = []
-  if (c.classeId === 'guerreiro') {
+  const classe = semEdicao(c.classeId)
+  const de2024 = c.classeId.endsWith('-24')
+  if (classe === 'guerreiro') {
     lista.push({
       id: 'retomar-folego',
       nome: 'Retomar o Fôlego',
       expressao: `1d10+${c.nivel}`,
       detalhe: 'Ação bônus: recupera estes PV.',
       cura: true,
-      recursoId: 'folego',
+      recursoId: de2024 ? 'folego24' : 'folego',
     })
   }
-  if (c.classeId === 'monge' && c.nivel >= 3) {
+  if (classe === 'monge' && c.nivel >= 3) {
     lista.push({
       id: 'defletir-projeteis',
-      nome: 'Defletir Projéteis',
+      nome: de2024 ? 'Defletir Ataques' : 'Defletir Projéteis',
       expressao: `1d10+${c.modDes + c.nivel}`.replace('+-', '-'),
-      detalhe: 'Reação: reduz o dano de um ataque à distância. Se zerar, gaste 1 chi para devolver.',
+      detalhe: de2024
+        ? 'Reação: reduz o dano de um ataque que cause dano contundente, cortante ou perfurante. Se zerar, gaste 1 Ponto de Foco para redirecionar.'
+        : 'Reação: reduz o dano de um ataque à distância. Se zerar, gaste 1 chi para devolver.',
     })
   }
-  if (c.classeId === 'bardo') {
+  if (classe === 'bardo') {
     lista.push({
       id: 'inspiracao-bardo',
       nome: 'Inspiração de Bardo',
       expressao: `1${dadoDeInspiracao(c.nivel)}`,
       detalhe: 'Dado entregue a um aliado (ação bônus).',
-      recursoId: 'inspiracao-bardo',
+      recursoId: de2024 ? undefined : 'inspiracao-bardo',
     })
   }
   return lista
@@ -117,4 +124,4 @@ export function acoesRolaveisDe(c: ContextoDeCombate): AcaoRolavel[] {
 
 /** Evasão: sucesso na resistência de Destreza contra dano pela metade = nenhum dano, falha = metade. */
 export const temEvasao = (c: Pick<ContextoDeCombate, 'classeId' | 'nivel'>): boolean =>
-  (c.classeId === 'monge' || c.classeId === 'ladino') && c.nivel >= 7
+  (semEdicao(c.classeId) === 'monge' || semEdicao(c.classeId) === 'ladino') && c.nivel >= 7

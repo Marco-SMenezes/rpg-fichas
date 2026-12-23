@@ -655,6 +655,22 @@ export interface EfeitoAtivo {
   valor?: number
 }
 
+/** A fera em que o druida está transformado (LdJ p. 73): uma cópia do que importa do bloco dela. */
+export interface FormaSelvagemAtiva {
+  monstroId: string
+  nome: string
+  nd: string
+  ca: number
+  pv: number
+  pvMaximo: number
+  deslocamento: string
+  sentidos: string
+  /** Força, Destreza e Constituição da fera; Inteligência, Sabedoria e Carisma ficam os do druida. */
+  atributos: Record<'for' | 'des' | 'con', number>
+  ataques: { nome: string; bonus: number; dano: string; tipo: string }[]
+  tracos: { nome: string; texto: string }[]
+}
+
 export interface EstadoDeJogo {
   pvAtual: number
   pvTemporario: number
@@ -678,6 +694,8 @@ export interface EstadoDeJogo {
   furia?: boolean
   /** Efeitos temporários ligados; somam sozinhos na CA e nas rolagens e acabam ao descansar. */
   efeitos?: EfeitoAtivo[]
+  /** Forma Selvagem ativa; some ao voltar ao normal, ao zerar os PV da fera e ao descansar. */
+  forma?: FormaSelvagemAtiva | null
 }
 
 export interface EscolhasRaciais {

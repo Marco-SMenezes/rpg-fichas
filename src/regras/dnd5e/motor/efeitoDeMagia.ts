@@ -8,6 +8,23 @@ import type { Atributo, EfeitoDeMagia, Magia } from '../tipos'
 /** O efeito da magia: o que vem nos dados dela ou, no SRD, a tabela do código. */
 export const efeitoDaMagia = (m: Pick<Magia, 'id' | 'efeito'>): EfeitoDeMagia | null => m.efeito ?? EFEITOS_DE_MAGIA[m.id] ?? null
 
+const DADOS = /^(?:[1-9]\d*d\d+|[1-9]\d*)(?:\+(?:[1-9]\d*d\d+|\d+))*$/
+const ATRIBUTOS_VALIDOS = ['for', 'des', 'con', 'int', 'sab', 'car']
+
+/** Confere o `efeito` que vem dos dados de um livro: um valor torto não pode derrubar a ficha. */
+export function efeitoValido(e: unknown): e is EfeitoDeMagia {
+  if (!e || typeof e !== 'object') return false
+  const x = e as Record<string, unknown>
+  for (const campo of ['dano', 'cura', 'porNivel'])
+    if (x[campo] !== undefined && !(typeof x[campo] === 'string' && DADOS.test(x[campo] as string))) return false
+  if (x.dano === undefined && x.cura === undefined) return false
+  if (x.teste !== undefined && !ATRIBUTOS_VALIDOS.includes(x.teste as string)) return false
+  for (const campo of ['acada', 'projeteis', 'projeteisPorNivel'])
+    if (x[campo] !== undefined && !(Number.isInteger(x[campo]) && (x[campo] as number) >= 0 && (x[campo] as number) <= 20)) return false
+  if (x.truque !== undefined && x.truque !== 'dados' && x.truque !== 'raios') return false
+  return true
+}
+
 export interface ContextoDoEfeito {
   /** Nível do espaço gasto (ignorado nos truques). */
   espaco: number
