@@ -536,3 +536,54 @@ export function problemaNoTalento(p: Personagem, te: TalentoEscolhido): string |
   if (!t) return 'Escolha um talento.'
   return requisitoDoTalento(p, t) ?? problemaNasEscolhasDoTalento(te, p)
 }
+
+/* ---------- Reservas de pontos (Cura pelas Mãos, pontos de feitiçaria) ---------- */
+
+/** Recursos que são uma reserva de pontos gasta em quantidades, não de um em um. */
+export const RESERVAS_DE_CURA = ['cura-pelas-maos', 'maos-consagradas24']
+export const RESERVAS_DE_FEITICARIA = ['pontos-feiticaria', 'pontos-feiticaria24']
+export const ehReserva = (id: string) => RESERVAS_DE_CURA.includes(id) || RESERVAS_DE_FEITICARIA.includes(id)
+
+/** Quanto ainda há na reserva (null se a ficha não tem esse recurso). */
+export function restanteDaReserva(p: Personagem, id: string): number | null {
+  const r = calcularFicha(p).recursos.find((x) => x.id === id)
+  return r && r.maximo !== null ? Math.max(0, r.maximo - r.gastos) : null
+}
+
+/** Gasta `quantidade` pontos da reserva (negativa devolve); nunca passa de 0 nem do máximo. */
+export function gastarDaReserva(p: Personagem, id: string, quantidade: number): Personagem {
+  const r = calcularFicha(p).recursos.find((x) => x.id === id)
+  if (!r || r.maximo === null) return p
+  const gastos = Math.min(r.maximo, Math.max(0, r.gastos + Math.trunc(quantidade)))
+  return comEstado(p, { recursosGastos: { ...p.estado.recursosGastos, [id]: gastos } })
+}
+
+/** Cura pelas Mãos em você mesmo: gasta a reserva e soma os PV (até o máximo). Devolve null se não houver pontos. */
+export function curarComReserva(p: Personagem, id: string, quantidade: number): Personagem | null {
+  const q = Math.trunc(quantidade)
+  if (q < 1 || q > (restanteDaReserva(p, id) ?? 0)) return null
+  return curar(gastarDaReserva(p, id, q), q)
+}
+
+/** Custo em pontos de feitiçaria de criar um espaço (LdJ p. 80); só até o 5º nível. */
+export const CUSTO_DO_ESPACO: Record<number, number> = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7 }
+
+export const reservaDeFeiticaria = (p: Personagem): string | null =>
+  calcularFicha(p).recursos.find((r) => RESERVAS_DE_FEITICARIA.includes(r.id))?.id ?? null
+
+/** Converte pontos em um espaço de magia (devolve um espaço já gasto do nível). Null se não puder. */
+export function criarEspacoComPontos(p: Personagem, nivel: number): Personagem | null {
+  const id = reservaDeFeiticaria(p)
+  const custo = CUSTO_DO_ESPACO[nivel]
+  if (!id || custo === undefined || (restanteDaReserva(p, id) ?? 0) < custo) return null
+  if ((p.estado.espacosGastos[nivel - 1] ?? 0) < 1) return null
+  return gastarEspaco(gastarDaReserva(p, id, custo), nivel, -1)
+}
+
+/** Converte um espaço de magia livre em pontos de feitiçaria (tantos quanto o nível, sem passar do máximo). Null se não puder. */
+export function converterEspacoEmPontos(p: Personagem, nivel: number): Personagem | null {
+  const id = reservaDeFeiticaria(p)
+  const c = calcularFicha(p).conjuracao
+  if (!id || !c || ((c.espacos[nivel - 1] ?? 0) - (p.estado.espacosGastos[nivel - 1] ?? 0)) < 1) return null
+  return gastarEspaco(gastarDaReserva(p, id, -nivel), nivel, 1)
+}
