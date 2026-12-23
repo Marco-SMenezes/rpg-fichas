@@ -886,7 +886,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       : null,
     ataqueFurtivo: classe.id === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
     habilidades,
-    vantagens: vantagensDaFicha(habilidades, { furia: furia?.ativa }),
+    vantagens: [
+      ...vantagensDaFicha(habilidades, { furia: furia?.ativa }),
+      ...efeitos.lista.flatMap((e) => (e.def.vantagem ?? []).map((v) => ({ ...v, origem: e.def.nome }))),
+    ],
     furia,
     desvantagens,
     proficiencias: {

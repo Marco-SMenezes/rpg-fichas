@@ -114,3 +114,11 @@ describe('Emissário da Paz', () => {
     expect(comExtrasDeD20('1d20+2', d20, 'teste').expressao).toBe('1d20+2')
   })
 })
+
+describe('Atleta Inigualável', () => {
+  it('dá vantagem em Atletismo enquanto ligado e some ao descansar', () => {
+    const p = alternarEfeito(ficha(), 'atleta-inigualavel')
+    expect(calcularFicha(p).vantagens.some((v) => v.origem === 'Atleta Inigualável' && v.pericias?.includes('atletismo'))).toBe(true)
+    expect(calcularFicha(descansoLongo(p)).vantagens.some((v) => v.origem === 'Atleta Inigualável')).toBe(false)
+  })
+})

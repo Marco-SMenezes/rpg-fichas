@@ -2,6 +2,8 @@
  * Efeitos temporários que a ficha soma sozinha enquanto estão ligados: magias de aliados (Bênção),
  * magias de defesa (Escudo da Fé) e auras. Acabam ao descansar ou quando a pessoa desliga.
  */
+import type { VantagemDeTraco } from '../tipos'
+
 export type RolagemComExtra = 'ataque' | 'resistencia' | 'teste'
 
 export interface EfeitoAtivoDef {
@@ -20,6 +22,8 @@ export interface EfeitoAtivoDef {
   resistencias?: number
   /** Dado (ou valor) somado em cada rolagem destes tipos; negativo desconta. `{v}` vira o valor escolhido. */
   d20?: { em: RolagemComExtra[]; expressao: string; /** Só vale nestas perícias (ids). */ pericias?: string[] }
+  /** Vantagens em d20 enquanto o efeito está ligado (a rolagem já sai com vantagem). */
+  vantagem?: VantagemDeTraco[]
   /** O número que a pessoa escolhe (lado do dado da Inspiração, bônus da Aura). */
   valor?: { rotulo: string; opcoes: number[]; padrao: number }
 }
@@ -83,6 +87,13 @@ export const EFEITOS_ATIVOS: EfeitoAtivoDef[] = [
     origem: 'Canalizar Divindade (Redenção)',
     resumo: '+5 nos testes de Persuasão por 10 minutos.',
     d20: { em: ['teste'], expressao: '+5', pericias: ['persuasao'] },
+  },
+  {
+    id: 'atleta-inigualavel',
+    nome: 'Atleta Inigualável',
+    origem: 'Canalizar Divindade (Glória)',
+    resumo: 'Vantagem em Atletismo e Acrobacia e +3 m em saltos por 1 hora.',
+    vantagem: [{ em: 'teste', pericias: ['atletismo', 'acrobacia'] }],
   },
   { id: 'escudo-da-fe', nome: 'Escudo da Fé', origem: 'Escudo da Fé (magia)', resumo: '+2 na CA.', ca: 2 },
   { id: 'escudo-arcano', nome: 'Escudo Arcano', origem: 'Escudo Arcano (magia)', resumo: '+5 na CA até o início do seu próximo turno.', ca: 5 },
