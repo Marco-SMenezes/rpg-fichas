@@ -66,7 +66,10 @@ export function assumirForma(p: Personagem, forma: FormaSelvagemAtiva): Personag
   if (!eDruida2024(p)) return comForma(novo, forma)
   // 2024: PV temporários não se somam (fica o maior); no Círculo da Lua a CA é 13 + Sabedoria se for maior.
   const ca = luaDe2024(p) ? Math.max(forma.ca, 13 + calcularFicha(p).atributos.sab.modificador) : forma.ca
-  novo = { ...novo, estado: { ...novo.estado, pvTemporario: jaEmForma ? novo.estado.pvTemporario : Math.max(novo.estado.pvTemporario, pvTemporariosDaForma(p)) } }
+  novo = {
+    ...novo,
+    estado: { ...novo.estado, pvTemporario: jaEmForma ? novo.estado.pvTemporario : Math.max(novo.estado.pvTemporario, pvTemporariosDaForma(p)) },
+  }
   return comForma(novo, { ...forma, edicao: '2024', ca, pv: 0, pvMaximo: 0 })
 }
 
