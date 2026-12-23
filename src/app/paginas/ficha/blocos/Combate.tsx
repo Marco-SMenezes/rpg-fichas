@@ -9,12 +9,26 @@ import { useRolador } from '../../../componentes/Rolador'
 import { curar, gastarEspaco, motivoParaNaoAtacar, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
 import { dadosDaDestruicao, type AcaoRolavel, type DanoExtra } from '../../../../regras/dnd5e/motor/habilidadesDeCombate'
 import type { Personagem } from '../../../../regras/dnd5e/tipos'
+import { AtaquesDaFera } from './FormaSelvagem'
 import type { PropsBloco } from '../contexto'
 
 export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
   const [ataque, setAtaque] = useState<Ataque | null>(null)
   const assassino = p.subclasseId === 'assassino' && p.nivel >= 3
-  const semAtaque = motivoParaNaoAtacar(p) ?? (p.estado.forma ? `Na Forma Selvagem (${p.estado.forma.nome}): use os ataques da fera, no bloco Forma Selvagem.` : null)
+  const semAtaque = motivoParaNaoAtacar(p)
+
+  if (p.estado.forma) {
+    return (
+      <>
+        {semAtaque && (
+          <p className="aviso" role="status">
+            {semAtaque}
+          </p>
+        )}
+        <AtaquesDaFera forma={p.estado.forma} desativado={!!semAtaque} />
+      </>
+    )
+  }
 
   return (
     <>

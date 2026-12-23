@@ -96,12 +96,16 @@ export function motivoParaNaoAtacar(p: Personagem): string | null {
   return motivoDeCondicoes(p.estado.condicoes ?? [])
 }
 
+/** Quem pode conjurar na forma: ninguém, exceto o druida de 18º (Magias da Besta) e o Círculo da Lua de 2024 (magias do círculo). */
+const podeConjurarNaForma = (p: Personagem): boolean =>
+  (p.nivel >= 18 && (p.classeId === 'druida' || p.classeId === 'druida-24')) || p.subclasseId === 'lua-24'
+
 /** Quem não pode atacar também não conjura (precisa de ação ou reação). Devolve o motivo, ou null se pode. */
 export function motivoParaNaoConjurar(p: Personagem): string | null {
   const m = motivoParaNaoAtacar(p)
   if (m) return m.replace('não pode atacar', 'não pode conjurar').replace('então não pode atacar', 'então não pode conjurar')
   // Na Forma Selvagem não se conjura, até as Magias da Besta no 18º nível (LdJ p. 73–74).
-  if (p.estado.forma && !(p.classeId === 'druida' && p.nivel >= 18)) return 'Em Forma Selvagem: não pode conjurar.'
+  if (p.estado.forma && !podeConjurarNaForma(p)) return 'Em Forma Selvagem: não pode conjurar.'
   return null
 }
 

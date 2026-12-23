@@ -22,6 +22,8 @@ test('assume uma fera, sofre dano, volta ao normal e gasta um uso', async ({ pag
   await janela.locator('input[name="busca-fera"]').fill('lobo')
   await janela.getByRole('button', { name: /^Lobo ND/ }).click()
   await expect(page.getByText('ND 1/4').first()).toBeVisible()
+  await expect(page.getByText(/seus ataques são os da fera/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Alabarda/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Sofrer 1 de dano' }).click()
   await expect(page.getByRole('status', { name: /Vida da fera 10 de 11/ })).toBeVisible()
   let p = await salvo(page)
@@ -31,6 +33,7 @@ test('assume uma fera, sofre dano, volta ao normal e gasta um uso', async ({ pag
   await expect(page.getByRole('button', { name: 'Assumir uma forma' })).toBeVisible()
   p = await salvo(page)
   expect(p.estado.forma).toBeNull()
+  await expect(page.getByRole('button', { name: /Alabarda/ })).toBeVisible()
   expect(erros).toEqual([])
 })
 

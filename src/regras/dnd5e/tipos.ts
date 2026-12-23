@@ -657,6 +657,8 @@ export interface EfeitoAtivo {
 
 /** A fera em que o druida está transformado (LdJ p. 73): uma cópia do que importa do bloco dela. */
 export interface FormaSelvagemAtiva {
+  /** 2024: a fera não tem vida própria (você segue com a sua, mais PV temporários); pv e pvMaximo ficam em 0. */
+  edicao?: '2024'
   monstroId: string
   nome: string
   nd: string
@@ -696,6 +698,8 @@ export interface EstadoDeJogo {
   efeitos?: EfeitoAtivo[]
   /** Forma Selvagem ativa; some ao voltar ao normal, ao zerar os PV da fera e ao descansar. */
   forma?: FormaSelvagemAtiva | null
+  /** Formas conhecidas da Forma Selvagem de 2024 (ids do bestiário). */
+  formasConhecidas?: string[]
 }
 
 export interface EscolhasRaciais {
