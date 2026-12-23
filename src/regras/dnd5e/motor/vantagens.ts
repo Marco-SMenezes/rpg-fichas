@@ -26,7 +26,7 @@ export function vantagensValidas(v: unknown): VantagemDeTraco[] | undefined {
   if (!Array.isArray(v)) return undefined
   const ok = v.filter(
     (x): x is VantagemDeTraco =>
-      !!x && ['resistencia', 'teste', 'iniciativa'].includes(x.em) && (x.contra === undefined || typeof x.contra === 'string'),
+      !!x && ['resistencia', 'teste', 'iniciativa', 'morte'].includes(x.em) && (x.contra === undefined || typeof x.contra === 'string'),
   )
   return ok.length ? ok : undefined
 }
@@ -38,7 +38,7 @@ export function vantagensDaFicha(habilidades: { nome: string; vantagens?: unknow
 
 function serve(v: VantagemAtiva, alvo: AlvoComDesvantagem): boolean {
   if (v.em !== alvo.em) return false
-  if (v.em === 'iniciativa') return true
+  if (v.em === 'iniciativa' || v.em === 'morte') return true
   if (v.em === 'resistencia') return !v.atributos || (alvo.atributo !== undefined && v.atributos.includes(alvo.atributo))
   // teste de atributo ou de perícia
   if (!v.pericias && !v.atributos) return true

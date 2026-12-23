@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
 import { ajustarPV, curar, definirVidaTotal, encerrarConcentracao, marcarMorte, salvamentoContraMorte, situacaoDaMorte } from '../../../../regras/dnd5e/motor/progressao'
+import { vantagensPara } from '../../../../regras/dnd5e/motor/vantagens'
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { Icone } from '../../../componentes/Icone'
 import { Confirmar } from '../../../componentes/Confirmar'
@@ -122,7 +123,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
   return (
     <div className="pv-zerado">
       {vida}
-      <TestesContraMorte p={p} atualizar={atualizar} />
+      <TestesContraMorte p={p} f={f} atualizar={atualizar} />
     </div>
   )
 }
@@ -148,12 +149,18 @@ function TesteDeConcentracao({ magia, cd, aoRolar, aoIgnorar }: { magia: string;
 }
 
 /** Com 0 PV: três sucessos estabilizam, três falhas matam (LdJ p. 199). */
-function TestesContraMorte({ p, atualizar }: Pick<PropsBloco, 'p' | 'atualizar'>) {
+function TestesContraMorte({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'atualizar'>) {
   const { rolar } = useRolador()
   const situacao = situacaoDaMorte(p)
   const { sucessos, falhas } = p.estado.morte
   const rolarTeste = () => {
-    const r = rolar('1d20', { rotulo: 'Teste contra a morte', modo: 'normal' })
+    // Só vantagens fixas (Resistente, Sobrevivente): o teste contra a morte não tem situação a perguntar.
+    const vant = vantagensPara(f.vantagens, { em: 'morte' }).sempre
+    const origens = [...new Set(vant.map((v) => v.origem))].join(', ')
+    const r = rolar('1d20', {
+      rotulo: `Teste contra a morte${origens ? ` (${origens})` : ''}`,
+      modo: vant.length ? 'vantagem' : 'normal',
+    })
     if (r?.d20) atualizar(salvamentoContraMorte(p, r.d20))
   }
   const marcas = (tipo: 'sucessos' | 'falhas', atual: number) => (

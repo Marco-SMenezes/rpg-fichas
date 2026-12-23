@@ -32,8 +32,8 @@ export type Pagina = number | null
 /** Texto curto em palavras próprias + página do livro. Nunca o texto original. */
 /** Onde uma habilidade dá vantagem numa rolagem de d20 da própria ficha. */
 export interface VantagemDeTraco {
-  /** resistencia = salvaguarda; teste = teste de atributo ou de perícia; iniciativa. */
-  em: 'resistencia' | 'teste' | 'iniciativa'
+  /** resistencia = salvaguarda; teste = teste de atributo ou de perícia; iniciativa; morte = teste contra a morte. */
+  em: 'resistencia' | 'teste' | 'iniciativa' | 'morte'
   /** Atributos em que vale (resistência, teste de atributo e perícias desse atributo). Ausente (sem perícias) = todos. */
   atributos?: Atributo[]
   /** Ids de perícias em que vale (só em `teste`). */

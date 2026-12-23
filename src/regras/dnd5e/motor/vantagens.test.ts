@@ -70,3 +70,14 @@ describe('desvantagens', () => {
     expect(modoDeD20('normal', false, false)).toBe('normal')
   })
 })
+
+describe('testes contra a morte', () => {
+  it('só pega vantagem do tipo morte', () => {
+    const l = vantagensDaFicha([
+      { nome: 'Resistente', vantagens: [{ em: 'morte' }] },
+      { nome: 'Serenidade', vantagens: [{ em: 'resistencia', contra: 'enfeitiçado' }] },
+    ])
+    expect(vantagensPara(l, { em: 'morte' }).sempre.map((v) => v.origem)).toEqual(['Resistente'])
+    expect(vantagensPara(l, { em: 'resistencia', atributo: 'sab' }).sempre).toEqual([])
+  })
+})
