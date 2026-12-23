@@ -126,6 +126,17 @@ describe('registro de livros', () => {
     expect(TALENTO_POR_ID['sortudo']).toBe(original)
   })
 
+  it('talento do livro leva as vantagens bem formadas e descarta as malformadas', () => {
+    registrarLivro('xge', {
+      talentos: [
+        { id: 'xge-vant', nome: 'Com Vantagem', pagina: 1, resumo: 'x', vantagens: [{ em: 'teste', pericias: ['furtividade'], contra: 'esconder-se' }, { em: 'ataque' }] },
+        { id: 'xge-sem', nome: 'Sem', pagina: 1, resumo: 'x', vantagens: 'sim' },
+      ],
+    })
+    expect(TALENTO_POR_ID['xge-vant']!.vantagens).toEqual([{ em: 'teste', pericias: ['furtividade'], contra: 'esconder-se' }])
+    expect(TALENTO_POR_ID['xge-sem']!.vantagens).toBeUndefined()
+  })
+
   it('talento racial só serve para a raça ou sub-raça do pré-requisito', () => {
     registrarLivro('xge', {
       talentos: [{ id: 'xge-drow', nome: 'Drow', pagina: 74, resumo: 'x', requisito: { texto: 'Elfo (drow)', racas: ['elfo-drow'] } }],

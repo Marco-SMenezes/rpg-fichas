@@ -41,6 +41,7 @@ import type {
   Talento,
   TipoConjurador,
 } from './tipos'
+import { vantagensValidas } from './motor/vantagens'
 
 /** Opção de escolha vinda do livro: pode trazer contas que valem quando é a escolhida. */
 /** Regra opcional de classe: o texto e, se houver, as contas que valem quando a ficha a usa. */
@@ -128,6 +129,7 @@ export interface TalentoDeLivro {
   /** Atributos que podem servir de atributo de conjuração das magias do talento (sem aumentar o atributo). Com vários, a pessoa escolhe. */
   conjuracao?: Atributo[]
   repetivel?: boolean
+  vantagens?: unknown
   escolhas?: EscolhaDeTalentoDeLivro[]
   mecanicas?: MecanicaDeLivro[]
   magias?: MagiaDeTalentoDeLivro[]
@@ -807,6 +809,7 @@ function montarTalento(t: TalentoDeLivro, livro: LivroId, relatorio: RelatorioDo
         }
       : {}),
     ...(t.repetivel ? { repetivel: true } : {}),
+    ...(vantagensValidas(t.vantagens) ? { vantagens: vantagensValidas(t.vantagens) } : {}),
   }
   const escolhas: EscolhaDeTalento[] = []
   if (aumento.length > 1) {

@@ -39,3 +39,10 @@ describe('combinarModo', () => {
     expect(combinarModo('desvantagem', false)).toBe('desvantagem')
   })
 })
+
+describe('vantagens vindas de livros da nuvem', () => {
+  it('ignora itens malformados', () => {
+    const l = vantagensDaFicha([{ nome: 'X', vantagens: [{ em: 'ataque' }, null, { em: 'iniciativa' }, { em: 'teste', contra: 3 }] }, { nome: 'Y', vantagens: 'sim' }])
+    expect(l.map((v) => `${v.origem}:${v.em}`)).toEqual(['X:iniciativa'])
+  })
+})
