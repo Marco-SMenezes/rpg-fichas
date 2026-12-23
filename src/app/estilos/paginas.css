@@ -6425,3 +6425,11 @@ span.termo {
   white-space: normal;
   overflow: visible;
 }
+
+/* Celular estreito: os títulos dos quadros pequenos (Deslocamento) cabem inteiros, sem reticências. */
+@media (max-width: 480px) {
+  .ficha--dnd .bloco-ficha--compacto .bloco-ficha__titulo {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+}
