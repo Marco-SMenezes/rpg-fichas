@@ -30,7 +30,7 @@ import {
   segredosMagicos,
   type MagiaDeTalento,
 } from '../../../../regras/dnd5e/motor/magias'
-import { gastarEspaco, iniciarConcentracao, magiasTravadas, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
+import { gastarEspaco, iniciarConcentracao, magiasTravadas, motivoParaNaoConjurar, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
 import { mecanicasRaciais } from '../../../../regras/dnd5e/motor/ficha'
 import type { Atributo, Magia, Personagem } from '../../../../regras/dnd5e/tipos'
 import { sinal } from '../../../../rolagem/rolagem'
@@ -190,6 +190,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
   /** Magia com números (ataque, dano, cura) aberta na janela de conjurar e rolar. */
   const [lancando, setLancando] = useState<Magia | null>(null)
   const c = f.conjuracao!
+  const semAcao = motivoParaNaoConjurar(p)
   const minhas = magiasDoPersonagem(p)
   const limites = limitesDeMagia(p)
   const conta = contagemDeMagias(p)
@@ -229,6 +230,11 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
 
   return (
     <>
+      {semAcao && (
+        <p className="aviso" role="status">
+          {semAcao}
+        </p>
+      )}
       <LancarMagia magia={lancando} p={p} f={f} atualizar={atualizar} aoFechar={() => setLancando(null)} />
       <dl className="destaques numeros">
         <div>
@@ -339,7 +345,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
                     {m.nome} <span className="suave">{m.nivel === 0 ? 'truque' : `${m.nivel}º`}</span> <Etiquetas m={m} />
                   </button>
                   {m.nivel > 0 && (
-                    <button type="button" className="botao botao--fantasma magia__conjurar" onClick={() => abrirOuConjurar(m)}>
+                    <button type="button" className="botao botao--fantasma magia__conjurar" onClick={() => abrirOuConjurar(m)} disabled={!!semAcao}>
                       Conjurar
                     </button>
                   )}
@@ -386,13 +392,13 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
                       type="button"
                       className="botao botao--fantasma magia__conjurar"
                       onClick={() => abrirOuConjurar(m)}
-                      disabled={usada || (prepara && !m.preparada)}
+                      disabled={usada || (prepara && !m.preparada) || !!semAcao}
                     >
                       {usada ? 'Usada' : 'Conjurar'}
                     </button>
                   )}
                   {m.nivel === 0 && temEfeito(m) && (
-                    <button type="button" className="botao botao--fantasma magia__conjurar" onClick={() => setLancando(m)}>
+                    <button type="button" className="botao botao--fantasma magia__conjurar" onClick={() => setLancando(m)} disabled={!!semAcao}>
                       Rolar
                     </button>
                   )}

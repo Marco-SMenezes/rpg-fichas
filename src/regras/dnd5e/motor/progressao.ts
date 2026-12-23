@@ -22,7 +22,7 @@ import { problemaNasMagiasDoNivel } from './travas'
 import { talentosDe } from './talentos'
 import { TALENTO_POR_ID } from '../dados/talentos'
 import { MAGIA_POR_ID } from '../dados/magias'
-import { CONDICOES } from '../dados/condicoes'
+import { CONDICAO_POR_ID, CONDICOES } from '../dados/condicoes'
 
 function comEstado(p: Personagem, estado: Partial<EstadoDeJogo>): Personagem {
   return { ...p, estado: { ...p.estado, ...estado } }
@@ -41,10 +41,13 @@ export function aplicarDano(p: Personagem, dano: number, critico = false): Perso
   if (restante > 0 && p.estado.pvAtual === 0) morte.falhas = Math.min(3, morte.falhas + (critico ? 2 : 1))
   const sobra = restante - p.estado.pvAtual
   if (restante > 0 && sobra >= calcularFicha(p).pvMaximo) morte.falhas = 3
+  const pvAtual = Math.max(0, p.estado.pvAtual - restante)
   return comEstado(p, {
     pvTemporario: p.estado.pvTemporario - doTemporario,
-    pvAtual: Math.max(0, p.estado.pvAtual - restante),
+    pvAtual,
     morte,
+    // Cair a 0 PV encerra a concentração (LdJ p. 203).
+    ...(pvAtual === 0 ? { concentracao: null } : {}),
   })
 }
 
@@ -93,6 +96,12 @@ export function motivoParaNaoAtacar(p: Personagem): string | null {
   return motivoDeCondicoes(p.estado.condicoes ?? [])
 }
 
+/** Quem não pode atacar também não conjura (precisa de ação ou reação). Devolve o motivo, ou null se pode. */
+export function motivoParaNaoConjurar(p: Personagem): string | null {
+  const m = motivoParaNaoAtacar(p)
+  return m ? m.replace('não pode atacar', 'não pode conjurar').replace('então não pode atacar', 'então não pode conjurar') : null
+}
+
 /**
  * Três sucessos estabilizam. A regra manda a pessoa voltar com 1 PV em 1d4 horas (LdJ p. 199); como o Tomo não conta
  * o tempo, a vida volta na hora: 1 PV e os testes zerados. Quem já tem três falhas não volta.
@@ -127,7 +136,10 @@ export function marcarMorte(p: Personagem, tipo: 'sucessos' | 'falhas', quantida
 
 export function alternarCondicao(p: Personagem, id: string): Personagem {
   const atuais = p.estado.condicoes ?? []
-  return comEstado(p, { condicoes: atuais.includes(id) ? atuais.filter((x) => x !== id) : [...atuais, id] })
+  const ligando = !atuais.includes(id)
+  // Ficar incapacitado encerra a concentração (LdJ p. 203).
+  const perdeConcentracao = ligando && !!CONDICAO_POR_ID[id]?.incapacita
+  return comEstado(p, { condicoes: ligando ? [...atuais, id] : atuais.filter((x) => x !== id), ...(perdeConcentracao ? { concentracao: null } : {}) })
 }
 
 /** Liga ou desliga um efeito temporário (Bênção, Escudo da Fé…). Eles acabam ao descansar. */

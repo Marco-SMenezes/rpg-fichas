@@ -31,3 +31,13 @@ test('Destruição Divina entra no dano e gasta um espaço de magia', async ({ p
   const salvo = await page.evaluate(() => JSON.parse(localStorage.getItem('tomo:personagens:v1')!)[0])
   expect(salvo.estado.espacosGastos[0]).toBe(1)
 })
+
+test('Paralisado: resistência de Força falha sozinha', async ({ page }) => {
+  const f = guerreiro(1)
+  await ligarNuvem(page, { logado: false })
+  await guardarFichas(page, [{ ...f, estado: { ...f.estado, condicoes: ['paralisado'] } }])
+  await page.goto(`#/p/${f.id}`)
+  await page.getByRole('navigation', { name: 'Seções da ficha' }).getByRole('button', { name: 'Geral', exact: true }).click()
+  await expect(page.getByText('Falha automática: Paralisado').first()).toBeAttached()
+  await expect(page.locator('button.linha', { hasText: 'Força' }).filter({ hasText: 'falha' }).first()).toBeDisabled()
+})

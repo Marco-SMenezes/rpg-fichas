@@ -54,7 +54,7 @@ export function LancarMagia({
       : null
 
   const desv = desvantagensPara(f.desvantagens, { em: 'ataque', atributo: c?.atributo })
-  const modoFinal: Modo = modoDeD20(modo, false, desv.sempre.length > 0)
+  const modoFinal: Modo = modoDeD20(modo, f.vantagemNosAtaques.length > 0, desv.sempre.length > 0)
   const semEspaco = !!magia && magia.nivel > 0 && niveis.length === 0
 
   const conjurar = () => {

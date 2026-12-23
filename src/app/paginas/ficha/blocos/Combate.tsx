@@ -53,7 +53,7 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
           aparecem ao tocar no ataque.
         </p>
       )}
-      <AcoesRolaveis p={p} f={f} atualizar={atualizar} />
+      <AcoesRolaveis p={p} f={f} atualizar={atualizar} desativado={!!semAtaque} />
       <DialogoAtaque
         ataque={ataque}
         furtivo={f.ataqueFurtivo}
@@ -61,6 +61,7 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
         desvantagens={f.desvantagens}
         extras={f.dadosExtras}
         danosExtras={f.danosExtras}
+        vantagemDe={f.vantagemNosAtaques}
         p={p}
         espacos={f.conjuracao?.espacos ?? []}
         atualizar={atualizar}
@@ -95,6 +96,7 @@ function DialogoAtaque({
   desvantagens,
   extras,
   danosExtras,
+  vantagemDe,
   p,
   espacos,
   atualizar,
@@ -106,6 +108,7 @@ function DialogoAtaque({
   desvantagens: DesvantagemAtiva[]
   extras: ExtraDeD20[]
   danosExtras: DanoExtra[]
+  vantagemDe: string[]
   p: Personagem
   espacos: number[]
   atualizar: (novo: Personagem) => void
@@ -142,7 +145,7 @@ function DialogoAtaque({
 
   const doAtaque = desvantagensPara(desvantagens, { em: 'ataque', atributo: ataque?.atributo })
   const desvAplicadas = [...doAtaque.sempre, ...doAtaque.condicionais.filter((d) => condMarcadas.includes(chaveDe(d)))]
-  const modoFinal: Modo = modoDeD20(modo, naoAgiu, desvAplicadas.length > 0)
+  const modoFinal: Modo = modoDeD20(modo, naoAgiu || vantagemDe.length > 0, desvAplicadas.length > 0)
   const ehCritico = critico || surpreso
   const podeFurtivo = !!furtivo && !!ataque?.furtivo
 
@@ -164,6 +167,7 @@ function DialogoAtaque({
                 </button>
               ))}
             </div>
+            {vantagemDe.length > 0 && <span className="suave">Vantagem: {vantagemDe.join(', ')}</span>}
             {doAtaque.sempre.length > 0 && (
               <span className="suave">Desvantagem: {[...new Set(doAtaque.sempre.map((d) => d.origem))].join(', ')}</span>
             )}
@@ -330,7 +334,7 @@ function DialogoAtaque({
 }
 
 /** Habilidades que rolam um dado: cura (Retomar o Fôlego), redução (Defletir Projéteis), inspiração do bardo. */
-function AcoesRolaveis({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'atualizar'>) {
+function AcoesRolaveis({ p, f, atualizar, desativado }: Pick<PropsBloco, 'p' | 'f' | 'atualizar'> & { desativado: boolean }) {
   const { rolar } = useRolador()
   if (f.acoesRolaveis.length === 0) return null
   const usar = (a: AcaoRolavel) => {
@@ -348,7 +352,7 @@ function AcoesRolaveis({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'atuali
         const esgotado = !!r && r.maximo !== null && r.gastos >= r.maximo
         return (
           <li key={a.id}>
-            <button type="button" className="ataque" disabled={esgotado} onClick={() => usar(a)}>
+            <button type="button" className="ataque" disabled={esgotado || desativado} onClick={() => usar(a)}>
               <span className="ataque__nome">{a.nome}</span>
               <span className="ataque__bonus numeros">{a.expressao}</span>
               <span className="ataque__detalhe">{esgotado ? 'Sem usos restantes.' : a.detalhe}</span>

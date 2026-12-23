@@ -134,6 +134,10 @@ export interface FichaCalculada {
   acoesRolaveis: AcaoRolavel[]
   /** Evasão (Monge e Ladino, 7º nível). */
   evasao: boolean
+  /** Resistências em que falha sozinha (Paralisado, Atordoado…), com a condição que causa. */
+  falhasAutomaticas: { atributo: Atributo; origem: string }[]
+  /** Condições que dão vantagem aos seus ataques (Invisível). */
+  vantagemNosAtaques: string[]
   proficiencias: { armaduras: string[]; armas: string[]; ferramentas: string[]; idiomas: string[] }
   conjuracao: {
     atributo: Atributo
@@ -853,6 +857,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     danosExtras: danosExtrasDe(ctxCombate),
     acoesRolaveis: acoesRolaveisDe(ctxCombate),
     evasao: temEvasao(ctxCombate),
+    falhasAutomaticas: (p.estado.condicoes ?? []).flatMap((id) => (CONDICAO_POR_ID[id]?.falhaAutomatica ?? []).map((atributo) => ({ atributo, origem: CONDICAO_POR_ID[id]!.nome }))),
+    vantagemNosAtaques: (p.estado.condicoes ?? []).filter((id) => CONDICAO_POR_ID[id]?.vantagemNosAtaques).map((id) => CONDICAO_POR_ID[id]!.nome),
     iniciativa: atributos.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
     deslocamento,
     exaustao,
