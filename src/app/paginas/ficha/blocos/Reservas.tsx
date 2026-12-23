@@ -82,7 +82,7 @@ export function FonteDeMagia({
             <li key={nivel}>
               <span className="rotulo">{nivel}º nível</span>
               <span className="numeros suave">
-                {total - gastos} de {total} livres
+                {total - gastos} de {total} {total - gastos === 1 ? 'livre' : 'livres'}
               </span>
               {CUSTO_DO_ESPACO[nivel] !== undefined && (
                 <button

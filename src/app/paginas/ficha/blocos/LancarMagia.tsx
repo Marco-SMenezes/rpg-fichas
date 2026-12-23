@@ -80,7 +80,7 @@ export function LancarMagia({
               <select id="espaco-da-magia" value={espaco} disabled={conjurada || semEspaco} onChange={(e) => setEspaco(Number(e.target.value))}>
                 {(niveis.length > 0 ? niveis : [magia.nivel]).map((n) => (
                   <option key={n} value={n}>
-                    {n}º nível ({livres(n)} livres){n > magia.nivel ? ' · mais forte' : ''}
+                    {n}º nível ({livres(n)} {livres(n) === 1 ? 'livre' : 'livres'}){n > magia.nivel ? ' · mais forte' : ''}
                   </option>
                 ))}
               </select>
