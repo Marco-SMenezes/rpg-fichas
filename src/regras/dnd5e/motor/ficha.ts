@@ -597,6 +597,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       }
     }
   }
+  if (efeitos.caMinima > ca) {
+    ca = efeitos.caMinima
+    descricaoCa = 'Pele-Casca (CA mínima 17)'
+  }
   // CA natural da espécie: vale no lugar da armadura (e sem Des) quando der mais; escudo continua somando.
   let usouNatural = false
   if (racial.caNatural) {

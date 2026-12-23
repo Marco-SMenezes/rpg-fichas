@@ -14,6 +14,8 @@ export interface EfeitoAtivoDef {
   ca?: number
   /** CA de 13 + Des quando está sem armadura (Armadura Arcana). */
   caBase13?: boolean
+  /** A CA não fica abaixo deste valor (Pele-Casca: 17). */
+  caMinima?: number
   /** Bônus fixo somado em todas as resistências. */
   resistencias?: number
   /** Dado (ou valor) somado em cada rolagem destes tipos; negativo desconta. `{v}` vira o valor escolhido. */
@@ -84,6 +86,7 @@ export const EFEITOS_ATIVOS: EfeitoAtivoDef[] = [
     resumo: '+2 na CA, vantagem em resistências de Destreza e deslocamento dobrado.',
     ca: 2,
   },
+  { id: 'pele-casca', nome: 'Pele-Casca', origem: 'Pele-Casca (magia)', resumo: 'A CA não fica abaixo de 17, seja qual for a armadura.', caMinima: 17 },
   { id: 'armadura-arcana', nome: 'Armadura Arcana', origem: 'Armadura Arcana (magia)', resumo: 'Sem armadura, a CA vira 13 + Des.', caBase13: true },
 ]
 

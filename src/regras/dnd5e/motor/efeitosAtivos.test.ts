@@ -95,3 +95,13 @@ describe('Enfeitiçado', () => {
     expect(f.avisos.some((a) => a.startsWith('Enfeitiçado'))).toBe(true)
   })
 })
+
+describe('Pele-Casca', () => {
+  it('eleva a CA para 17 e some ao descansar', () => {
+    const p = ficha()
+    const base = calcularFicha(p).ca.valor
+    const com = alternarEfeito(p, 'pele-casca')
+    expect(calcularFicha(com).ca.valor).toBe(Math.max(base, 17))
+    expect(calcularFicha(descansoLongo(com)).ca.valor).toBe(base)
+  })
+})
