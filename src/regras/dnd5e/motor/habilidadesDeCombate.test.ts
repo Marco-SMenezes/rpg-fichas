@@ -43,3 +43,24 @@ describe('ações com dado', () => {
     expect(temEvasao({ classeId: 'guerreiro', nivel: 20 })).toBe(false)
   })
 })
+
+describe('classes de 2024', () => {
+  it('Recuperar Fôlego gasta o recurso folego24', () => {
+    expect(acoesRolaveisDe({ ...base, classeId: 'guerreiro-24', nivel: 5 })[0]).toMatchObject({
+      expressao: '1d10+5',
+      cura: true,
+      recursoId: 'folego24',
+    })
+  })
+  it('Defletir Ataques vale para o monge de 2024 a partir do 3º', () => {
+    expect(acoesRolaveisDe({ ...base, classeId: 'monge-24', nivel: 2 })).toEqual([])
+    expect(acoesRolaveisDe({ ...base, classeId: 'monge-24', nivel: 3 })[0]).toMatchObject({ nome: 'Defletir Ataques', expressao: '1d10+5' })
+  })
+  it('Evasão no 7º de monge e ladino de 2024', () => {
+    expect(temEvasao({ classeId: 'monge-24', nivel: 7 })).toBe(true)
+    expect(temEvasao({ classeId: 'ladino-24', nivel: 6 })).toBe(false)
+  })
+  it('Inspiração de Bardo de 2024 não gasta recurso do 2014', () => {
+    expect(acoesRolaveisDe({ ...base, classeId: 'bardo-24', nivel: 5 })[0]).toMatchObject({ expressao: '1d8', recursoId: undefined })
+  })
+})
