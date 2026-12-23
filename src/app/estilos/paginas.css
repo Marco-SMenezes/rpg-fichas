@@ -6414,3 +6414,14 @@ span.termo {
   align-items: center;
   gap: var(--e-8);
 }
+
+/* Deslocamento: o "m" pequeno ao lado do número; escalada, natação e voo podem quebrar de linha no celular. */
+.valor__unidade {
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.valor__detalhe--quebra {
+  white-space: normal;
+  overflow: visible;
+}

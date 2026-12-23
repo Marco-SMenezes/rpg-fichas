@@ -19,5 +19,6 @@ test('o bloco de deslocamento mostra escalada e natação que vêm de um livro',
   await page.goto(`#/p/${f.id}`)
   const bloco = page.locator('.valor', { hasText: 'escalada' })
   await expect(bloco).toContainText('natação 12')
+  await expect(bloco.locator('.valor__numero')).toContainText('9 m')
   if (process.env.PREVIA) await page.screenshot({ path: `${process.env.PREVIA}/movimentos-${test.info().project.name}.png` })
 })
