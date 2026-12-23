@@ -1,11 +1,12 @@
 import { CONDICOES, CONDICAO_POR_ID, EXAUSTAO } from '../../../../regras/dnd5e/dados/condicoes'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
-import { alternarCondicao, definirExaustao, encerrarConcentracao } from '../../../../regras/dnd5e/motor/progressao'
+import { alternarCondicao, alternarEfeito, definirExaustao, encerrarConcentracao, valorDoEfeito } from '../../../../regras/dnd5e/motor/progressao'
+import { EFEITOS_ATIVOS } from '../../../../regras/dnd5e/dados/efeitosAtivos'
 import { Contador } from '../../../componentes/Contador'
 import type { PropsBloco } from '../contexto'
 
 /** Concentração, exaustão e condições (LdJ p. 205, 291–293). */
-export function BlocoCondicoes({ p, atualizar }: PropsBloco) {
+export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
   const ativas = p.estado.condicoes ?? []
   const exaustao = p.estado.exaustao ?? 0
   const concentracao = p.estado.concentracao
@@ -50,6 +51,45 @@ export function BlocoCondicoes({ p, atualizar }: PropsBloco) {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="condicoes__linha">
+        <span className="rotulo">Efeitos ativos</span>
+        <div className="condicoes__lista" role="group" aria-label="Efeitos ativos">
+          {EFEITOS_ATIVOS.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              className="condicao"
+              title={e.resumo}
+              aria-pressed={(p.estado.efeitos ?? []).some((x) => x.id === e.id)}
+              onClick={() => atualizar(alternarEfeito(p, e.id))}
+            >
+              {e.nome}
+            </button>
+          ))}
+        </div>
+        {f.efeitos.length > 0 && (
+          <ul className="condicoes__ativas">
+            {f.efeitos.map(({ def, valor }) => (
+              <li key={def.id}>
+                <strong>{def.nome}.</strong> {def.resumo}
+                {def.valor && valor !== null && (
+                  <label className="campo campo--linha">
+                    <span className="rotulo">{def.valor.rotulo}</span>
+                    <select value={valor} onChange={(e) => atualizar(valorDoEfeito(p, def.id, Number(e.target.value)))}>
+                      {def.valor.opcoes.map((o) => (
+                        <option key={o} value={o}>
+                          {def.id === 'inspiracao-bardo' ? `d${o}` : `+${o}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {ativas.length > 0 && (

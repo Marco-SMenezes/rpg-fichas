@@ -649,6 +649,12 @@ export interface MagiaDoTalento {
   recursoId?: string
 }
 
+/** Efeito temporário ligado (Bênção, Escudo da Fé, aura de um aliado…); `valor` só nos que pedem um número. */
+export interface EfeitoAtivo {
+  id: string
+  valor?: number
+}
+
 export interface EstadoDeJogo {
   pvAtual: number
   pvTemporario: number
@@ -670,6 +676,8 @@ export interface EstadoDeJogo {
   duasArmas?: boolean
   /** Fúria do bárbaro ligada (vale o dano e as vantagens dela; acaba ao descansar). */
   furia?: boolean
+  /** Efeitos temporários ligados; somam sozinhos na CA e nas rolagens e acabam ao descansar. */
+  efeitos?: EfeitoAtivo[]
 }
 
 export interface EscolhasRaciais {

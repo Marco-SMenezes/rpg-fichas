@@ -1,4 +1,5 @@
 /** Ficha em jogo: dano, cura, descansos e subida de nível. Tudo imutável. */
+import { desligarEfeito, ligarEfeito, mudarValorDoEfeito } from './efeitosAtivos'
 import { xpEfetivo, xpMinimoDoNivel } from './xp'
 import { obterClasse } from '../dados'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
@@ -129,6 +130,16 @@ export function alternarCondicao(p: Personagem, id: string): Personagem {
   return comEstado(p, { condicoes: atuais.includes(id) ? atuais.filter((x) => x !== id) : [...atuais, id] })
 }
 
+/** Liga ou desliga um efeito temporário (Bênção, Escudo da Fé…). Eles acabam ao descansar. */
+export function alternarEfeito(p: Personagem, id: string): Personagem {
+  const lista = p.estado.efeitos ?? []
+  return comEstado(p, { efeitos: lista.some((e) => e.id === id) ? desligarEfeito(lista, id) : ligarEfeito(lista, id) })
+}
+
+export function valorDoEfeito(p: Personagem, id: string, valor: number): Personagem {
+  return comEstado(p, { efeitos: mudarValorDoEfeito(p.estado.efeitos, id, valor) })
+}
+
 export function definirExaustao(p: Personagem, nivel: number): Personagem {
   return comEstado(p, { exaustao: Math.max(0, Math.min(6, Math.floor(nivel))) })
 }
@@ -180,6 +191,7 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
   const pacto = obterClasse(p.classeId).conjuracao?.tipo === 'pacto'
   return comEstado(curado, {
     furia: false,
+    efeitos: [],
     dadosDeVidaGastos: p.estado.dadosDeVidaGastos + gastos,
     recursosGastos,
     ...(pacto ? { espacosGastos: [] } : {}),
@@ -196,6 +208,7 @@ export function descansoLongo(p: Personagem): Personagem {
   const recuperados = dadosDeVidaRecuperados(ficha.dadosDeVidaTotal, edicaoDaFicha(p))
   return comEstado(p, {
     furia: false,
+    efeitos: [],
     pvAtual: ficha.pvMaximo,
     pvTemporario: 0,
     dadosDeVidaGastos: Math.max(0, p.estado.dadosDeVidaGastos - recuperados),

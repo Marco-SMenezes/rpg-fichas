@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { efeitoDaMagia, planoDaMagia } from '../../../../regras/dnd5e/motor/efeitoDeMagia'
 import { gastarEspaco, iniciarConcentracao } from '../../../../regras/dnd5e/motor/progressao'
+import { comExtrasDeD20 } from '../../../../regras/dnd5e/motor/efeitosAtivos'
 import { desvantagensPara, modoDeD20 } from '../../../../regras/dnd5e/motor/vantagens'
 import type { Magia } from '../../../../regras/dnd5e/tipos'
 import { expressaoTeste, sinal, type Modo } from '../../../../rolagem/rolagem'
@@ -140,7 +141,11 @@ export function LancarMagia({
                 className="botao botao--primario"
                 disabled={!conjurada}
                 onClick={() => {
-                  const r = rolar(expressaoTeste(plano.ataque!), { rotulo: `Ataque: ${magia.nome}`, modo: modoFinal })
+                  const extra = comExtrasDeD20(expressaoTeste(plano.ataque!), f.dadosExtras, 'ataque')
+                  const r = rolar(extra.expressao, {
+                    rotulo: `Ataque: ${magia.nome}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}`,
+                    modo: modoFinal,
+                  })
                   if (r?.d20 === 20) setCritico(true)
                 }}
               >

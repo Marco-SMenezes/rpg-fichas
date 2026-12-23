@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { criarPersonagem } from './criacao'
+import { calcularFicha } from './ficha'
+import { comExtrasDeD20, ligarEfeito, resolverEfeitos } from './efeitosAtivos'
+import { alternarEfeito, descansoCurto, descansoLongo, valorDoEfeito } from './progressao'
+import type { Personagem } from '../tipos'
+
+function ficha(classeId = 'clerigo'): Personagem {
+  return criarPersonagem({
+    nome: 'Teste',
+    conceito: '',
+    jogador: '',
+    racaId: 'humano',
+    subracaId: null,
+    classeId,
+    subclasseId: classeId === 'clerigo' ? 'vida' : null,
+    antecedenteId: 'soldado',
+    metodoAtributos: 'manual',
+    atributosBase: { for: 10, des: 14, con: 12, int: 10, sab: 15, car: 10 },
+    periciasEscolhidas: [],
+    especializacoes: [],
+    ferramentasEscolhidas: [],
+    idiomasEscolhidos: [],
+    equipamento: {},
+  })
+}
+
+describe('efeitos ativos', () => {
+  it('Escudo da Fé soma 2 na CA e some ao descansar', () => {
+    const p = ficha()
+    const base = calcularFicha(p).ca.valor
+    const com = alternarEfeito(p, 'escudo-da-fe')
+    expect(calcularFicha(com).ca.valor).toBe(base + 2)
+    expect(calcularFicha(com).ca.descricao).toContain('Escudo da Fé')
+    expect(calcularFicha(descansoCurto(com, [])).ca.valor).toBe(base)
+    expect(descansoLongo(com).estado.efeitos).toEqual([])
+    expect(calcularFicha(alternarEfeito(com, 'escudo-da-fe')).ca.valor).toBe(base)
+  })
+
+  it('Armadura Arcana vira 13 + Des sem armadura e não vale com armadura', () => {
+    const semArmadura = { ...ficha('mago'), inventario: [] }
+    const f = calcularFicha(alternarEfeito(semArmadura, 'armadura-arcana'))
+    expect(f.ca.valor).toBe(13 + 2)
+    expect(f.ca.descricao).toContain('Armadura Arcana')
+  })
+
+  it('Aura de Proteção de aliado soma o valor escolhido nas resistências', () => {
+    const p = ficha()
+    const antes = calcularFicha(p).resistencias.sab.bonus
+    const com = valorDoEfeito(alternarEfeito(p, 'aura-de-protecao'), 'aura-de-protecao', 4)
+    expect(calcularFicha(com).resistencias.sab.bonus).toBe(antes + 4)
+    expect(calcularFicha(com).resistencias.for.bonus).toBe(calcularFicha(p).resistencias.for.bonus + 4)
+  })
+
+  it('Bênção e inspiração entram como dados extras no tipo certo de rolagem', () => {
+    let lista = ligarEfeito(undefined, 'bencao')
+    lista = ligarEfeito(lista, 'inspiracao-bardo')
+    const r = resolverEfeitos(lista)
+    expect(comExtrasDeD20('1d20+5', r.d20, 'ataque')).toEqual({ expressao: '1d20+5+1d4+1d6', origens: ['Bênção', 'Inspiração de Bardo recebida'] })
+    expect(comExtrasDeD20('1d20+5', r.d20, 'teste').expressao).toBe('1d20+5+1d6')
+  })
+
+  it('Perdição desconta 1d4', () => {
+    const r = resolverEfeitos(ligarEfeito(undefined, 'perdicao'))
+    expect(comExtrasDeD20('1d20', r.d20, 'resistencia').expressao).toBe('1d20-1d4')
+  })
+
+  it('id desconhecido de uma ficha antiga é ignorado', () => {
+    expect(resolverEfeitos([{ id: 'nao-existe' }]).lista).toEqual([])
+  })
+})

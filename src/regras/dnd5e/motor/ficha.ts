@@ -13,6 +13,7 @@ import {
   obterSubraca,
 } from '../dados'
 import { dadosAtaqueFurtivo } from '../dados/ladino'
+import { resolverEfeitos, type EfeitosResolvidos, type ExtraDeD20 } from './efeitosAtivos'
 import { dadosSopro } from '../dados/racas'
 import { espacosDeMagia } from '../dados/magia'
 import { MAGIA_POR_ID } from '../dados/magias'
@@ -123,6 +124,9 @@ export interface FichaCalculada {
   furia: { ativa: boolean; dano: number } | null
   /** Desvantagens em d20 de armadura, sobrecarga, exaustão e condições (a ficha aplica ao rolar). */
   desvantagens: DesvantagemAtiva[]
+  /** Efeitos temporários ligados (Bênção, Escudo da Fé…) e os dados que somam nas rolagens de d20. */
+  efeitos: EfeitosResolvidos['lista']
+  dadosExtras: ExtraDeD20[]
   proficiencias: { armaduras: string[]; armas: string[]; ferramentas: string[]; idiomas: string[] }
   conjuracao: {
     atributo: Atributo
@@ -519,7 +523,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ...talentos.resistencias,
   ])
   const resistencias = {} as FichaCalculada['resistencias']
-  const bonusResist = regras.reduce((n, r) => n + (r.bonusResistencias?.(ctx) ?? 0), 0)
+  const efeitos = resolverEfeitos(p.estado.efeitos)
+  const bonusResist = regras.reduce((n, r) => n + (r.bonusResistencias?.(ctx) ?? 0), 0) + efeitos.resistencias
   for (const { id } of ATRIBUTOS) {
     const proficiente = resistenciasProf.has(id)
     resistencias[id] = {
@@ -563,12 +568,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   let ca = classeDeArmadura(atributos.des.modificador, armadura, escudo, talentos.desMaxArmaduraMedia || undefined)
   let descricaoCa = [armadura ? armadura.nome : 'Sem armadura', escudo ? 'escudo' : null].filter(Boolean).join(' + ')
   if (!armadura) {
-    for (const d of [...regras.map((r) => r.defesaSemArmadura), talentos.defesaSemArmadura]) {
+    for (const d of [...regras.map((r) => r.defesaSemArmadura), talentos.defesaSemArmadura, efeitos.caBase13 ? { base: 13, permiteEscudo: true } : undefined]) {
       if (!d || (escudo && !d.permiteEscudo)) continue
       const valor = (d.base ?? 10) + atributos.des.modificador + (d.atributo ? atributos[d.atributo].modificador : 0) + (escudo ? 2 : 0)
       if (valor > ca) {
         ca = valor
-        descricaoCa = `Defesa sem armadura (${d.base ?? 10} + Des${d.atributo ? ` + ${NOME_ABREV[d.atributo]}` : ''})${escudo ? ' + escudo' : ''}`
+        descricaoCa = `${efeitos.caBase13 && d.base === 13 ? 'Armadura Arcana' : 'Defesa sem armadura'} (${d.base ?? 10} + Des${d.atributo ? ` + ${NOME_ABREV[d.atributo]}` : ''})${escudo ? ' + escudo' : ''}`
       }
     }
   }
@@ -593,6 +598,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
   for (const b of regras.flatMap((r) => r.caExtra?.(ctx, { armadura: armadura?.categoria ?? null, escudo }) ?? [])) {
     if (!b.bonus) continue
+    ca += b.bonus
+    descricaoCa += ` + ${b.nome}`
+  }
+  for (const b of efeitos.ca) {
     ca += b.bonus
     descricaoCa += ` + ${b.nome}`
   }
@@ -824,6 +833,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     // A passiva não rola dado: a penalidade de exaustão de 2024 não conta.
     percepcaoPassiva: percepcaoPassiva(percepcao.bonus + penalidadeD20) + talentos.passivas,
     ca: { valor: ca, descricao: descricaoCa },
+    efeitos: efeitos.lista,
+    dadosExtras: efeitos.d20,
     iniciativa: atributos.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
     deslocamento,
     exaustao,

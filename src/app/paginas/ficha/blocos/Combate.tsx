@@ -3,6 +3,7 @@ import type { Ataque } from '../../../../regras/dnd5e/motor/ficha'
 import { desvantagensPara, modoDeD20, type DesvantagemAtiva } from '../../../../regras/dnd5e/motor/vantagens'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { expressaoTeste, sinal, type Modo } from '../../../../rolagem/rolagem'
+import { comExtrasDeD20, type ExtraDeD20 } from '../../../../regras/dnd5e/motor/efeitosAtivos'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
 import { motivoParaNaoAtacar } from '../../../../regras/dnd5e/motor/progressao'
@@ -50,7 +51,7 @@ export function BlocoAtaques({ p, f }: PropsBloco) {
           aparecem ao tocar no ataque.
         </p>
       )}
-      <DialogoAtaque ataque={ataque} furtivo={f.ataqueFurtivo} assassino={assassino} desvantagens={f.desvantagens} aoFechar={() => setAtaque(null)} />
+      <DialogoAtaque ataque={ataque} furtivo={f.ataqueFurtivo} assassino={assassino} desvantagens={f.desvantagens} extras={f.dadosExtras} aoFechar={() => setAtaque(null)} />
     </>
   )
 }
@@ -78,12 +79,14 @@ function DialogoAtaque({
   furtivo,
   assassino,
   desvantagens,
+  extras,
   aoFechar,
 }: {
   ataque: Ataque | null
   furtivo: string | null
   assassino: boolean
   desvantagens: DesvantagemAtiva[]
+  extras: ExtraDeD20[]
   aoFechar: () => void
 }) {
   const { rolar, modo: modoGlobal } = useRolador()
@@ -203,8 +206,9 @@ function DialogoAtaque({
               type="button"
               className="botao botao--primario"
               onClick={() => {
-                rolar(expressaoTeste(ataque.bonusAtaque), {
-                  rotulo: `Ataque: ${ataque.nome}${desvAplicadas.length ? ` (${[...new Set(desvAplicadas.map((d) => d.origem))].join(', ')})` : ''}`,
+                const extra = comExtrasDeD20(expressaoTeste(ataque.bonusAtaque), extras, 'ataque')
+                rolar(extra.expressao, {
+                  rotulo: `Ataque: ${ataque.nome}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}${desvAplicadas.length ? ` (${[...new Set(desvAplicadas.map((d) => d.origem))].join(', ')})` : ''}`,
                   modo: modoFinal,
                 })
                 aoFechar()

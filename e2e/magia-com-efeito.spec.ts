@@ -56,3 +56,16 @@ test('truque de ataque rola sem gastar espaço', async ({ page }) => {
   await janela.getByRole('button', { name: 'Rolar ataque' }).click()
   await janela.getByRole('button', { name: /Rolar dano/ }).click()
 })
+
+test('Bênção ligada soma 1d4 no ataque e Escudo da Fé sobe a CA', async ({ page }) => {
+  await abrir(page, mago(['raio-de-fogo']))
+  await page.getByRole('navigation', { name: 'Seções da ficha' }).getByRole('button', { name: 'Geral', exact: true }).click()
+  const grupo = page.getByRole('group', { name: 'Efeitos ativos' })
+  await grupo.getByRole('button', { name: 'Bênção', exact: true }).click()
+  await grupo.getByRole('button', { name: 'Escudo da Fé', exact: true }).click()
+  await expect(page.getByText('Escudo da Fé. +2 na CA.')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Seções da ficha' }).getByRole('button', { name: 'Magias', exact: true }).click()
+  await page.getByRole('button', { name: 'Rolar', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Raio de Fogo' }).getByRole('button', { name: 'Rolar ataque' }).click()
+  await expect(page.getByText(/Ataque: Raio de Fogo \(\+ Bênção\)/).first()).toBeVisible()
+})
