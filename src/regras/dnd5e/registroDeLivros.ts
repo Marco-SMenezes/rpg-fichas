@@ -333,7 +333,7 @@ const subclasseValida = (s: SubclasseDeLivro) =>
   typeof s.id === 'string' && !!s.id && typeof s.nome === 'string' && !!s.nome && Array.isArray(s.habilidades) && s.habilidades.length > 0
 
 /** Complementos de 2014: as subclasses deles valem em qualquer versão da classe (E5 ou E5.5). */
-const COMPLEMENTOS_DE_SUBCLASSE: LivroId[] = ['xge', 'tce', 'vgm']
+const COMPLEMENTOS_DE_SUBCLASSE: LivroId[] = ['xge', 'tce', 'vgm', 'ggr']
 
 /**
  * Põe na classe de 2024 (`ladino-24`) as subclasses de complementos ligadas à de 2014 (`ladino`). É a mesma subclasse
