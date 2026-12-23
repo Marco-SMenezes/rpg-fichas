@@ -6,7 +6,8 @@ describe('lembretes de reação', () => {
     expect(fraseDeReacao('Fica feliz. Reação: ao sofrer dano de criatura a até 1,5 m, faz um ataque corpo a corpo contra ela.')).toBe(
       'Ao sofrer dano de criatura a até 1,5 m, faz um ataque corpo a corpo contra ela.',
     )
-    expect(fraseDeReacao('Reação ao ser atingido a 1,5 m: 2d8 no atacante.')).toBe('Ao ser atingido a 1,5 m: 2d8 no atacante.')
+    expect(fraseDeReacao('Reação ao ser atingido a 1,5 m: 2d8 no atacante.')).toBe('Reação ao ser atingido a 1,5 m: 2d8 no atacante.')
+    expect(fraseDeReacao('Reação e 2 pontos: soma 1d4 à jogada.')).toBe('Reação e 2 pontos: soma 1d4 à jogada.')
   })
 
   it('ignora quem só cita reação no meio da frase e repetidos', () => {

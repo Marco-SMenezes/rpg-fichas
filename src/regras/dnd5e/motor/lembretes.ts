@@ -15,7 +15,8 @@ export function fraseDeReacao(resumo: string): string | null {
   const frases = resumo.split(/(?<=[.!?])\s+/)
   const achada = frases.find((f) => /^Reação\b/.test(f))
   if (!achada) return null
-  const limpa = achada.replace(/^Reação:?\s*/, '').trim()
+  // Só tira o "Reação:" da frente; "Reação ao sofrer dano: …" e "Reação e 2 pontos: …" ficam inteiros para a frase fazer sentido.
+  const limpa = achada.replace(/^Reação:\s*/, '').trim()
   if (!limpa) return null
   const comPonto = limpa.length > LIMITE ? `${limpa.slice(0, LIMITE - 1).trimEnd()}…` : limpa
   return comPonto.charAt(0).toUpperCase() + comPonto.slice(1)
