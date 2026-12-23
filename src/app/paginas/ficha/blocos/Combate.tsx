@@ -14,7 +14,7 @@ import type { PropsBloco } from '../contexto'
 export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
   const [ataque, setAtaque] = useState<Ataque | null>(null)
   const assassino = p.subclasseId === 'assassino' && p.nivel >= 3
-  const semAtaque = motivoParaNaoAtacar(p)
+  const semAtaque = motivoParaNaoAtacar(p) ?? (p.estado.forma ? `Na Forma Selvagem (${p.estado.forma.nome}): use os ataques da fera, no bloco Forma Selvagem.` : null)
 
   return (
     <>

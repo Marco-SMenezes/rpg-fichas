@@ -5,6 +5,7 @@ import type { PropsBloco } from '../contexto'
 import { BlocoClasse } from './Classe'
 import { BlocoCondicoes } from './Condicoes'
 import { BlocoAtaques } from './Combate'
+import { BlocoFormaSelvagem, temRecursoDeForma } from './FormaSelvagem'
 import { BlocoConjuracao } from './Magias'
 import { BlocoEvolucao } from './Evolucao'
 import { BlocoHabilidades } from './Habilidades'
@@ -70,6 +71,7 @@ export const BLOCOS: Bloco[] = [
   // Combate
   b('combate', 'ataques', 'Ataques', 6, 8, BlocoAtaques),
   b('combate', 'classe', 'Recursos de classe', 6, 4, BlocoClasse, D),
+  b('combate', 'forma', 'Forma Selvagem', 6, 8, BlocoFormaSelvagem, { disponivel: temRecursoDeForma }),
   // Perícias
   b('pericias', 'pericias', 'Perícias', 6, 6, BlocoPericias),
   b('pericias', 'proficiencias', 'Proficiências e defesas', 6, 6, BlocoProficiencias, D),
