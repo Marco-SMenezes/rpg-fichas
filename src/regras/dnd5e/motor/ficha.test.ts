@@ -358,3 +358,16 @@ describe('arma própria no inventário', () => {
   })
 })
 
+
+describe('desvantagens em d20', () => {
+  it('condição Envenenado e exaustão de 2014 dão desvantagem; sem condição, nada', () => {
+    const p = novo()
+    expect(calcularFicha(p).desvantagens).toEqual([])
+    const f = calcularFicha({ ...p, estado: { ...p.estado, condicoes: ['envenenado'], exaustao: 3 } })
+    const origens = f.desvantagens.map((d) => `${d.em}:${d.origem}`)
+    expect(origens).toContain('teste:Envenenado')
+    expect(origens).toContain('ataque:Envenenado')
+    expect(origens).toContain('teste:Exaustão 3')
+    expect(origens).toContain('resistencia:Exaustão 3')
+  })
+})

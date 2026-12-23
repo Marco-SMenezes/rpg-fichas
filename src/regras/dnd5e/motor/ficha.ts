@@ -2,7 +2,7 @@
  * Motor de regras: recebe as escolhas do personagem e devolve a ficha calculada.
  * Nada aqui depende da interface.
  */
-import { vantagensDaFicha, type VantagemAtiva } from './vantagens'
+import { vantagensDaFicha, type DesvantagemAtiva, type VantagemAtiva } from './vantagens'
 import { ATRIBUTOS, NOME_PERICIA, PERICIAS } from '../dados/atributos'
 import { armaDaEdicao, buscarItem } from '../dados/equipamento'
 import {
@@ -83,6 +83,11 @@ export interface Ataque {
   furtivo: boolean
 }
 
+/** Testes, resistências e ataques dos atributos dados passam a ter desvantagem. */
+function desvantagensDeForcaEDestreza(lista: DesvantagemAtiva[], atributos: Atributo[], origem: string) {
+  for (const em of ['teste', 'resistencia', 'ataque'] as const) lista.push({ em, atributos, origem })
+}
+
 export interface HabilidadeNaFicha extends Habilidade {
   origem: string
 }
@@ -114,6 +119,8 @@ export interface FichaCalculada {
   habilidades: HabilidadeNaFicha[]
   /** Vantagens de d20 que as habilidades dão (a ficha aplica ao rolar). */
   vantagens: VantagemAtiva[]
+  /** Desvantagens em d20 de armadura, sobrecarga, exaustão e condições (a ficha aplica ao rolar). */
+  desvantagens: DesvantagemAtiva[]
   proficiencias: { armaduras: string[]; armas: string[]; ferramentas: string[]; idiomas: string[] }
   conjuracao: {
     atributo: Atributo
@@ -476,6 +483,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const subclasse = obterSubclasse(classe, p.subclasseId)
   const antecedente = obterAntecedente(p.antecedenteId)
   const avisos: string[] = []
+  const desvantagens: DesvantagemAtiva[] = []
 
   const nivel = p.nivel
   const prof = bonusProficiencia(nivel)
@@ -492,6 +500,13 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const exaustao = p.estado.exaustao ?? 0
   const em2024 = edicaoDaFicha(p) === '2024'
   const penalidadeD20 = em2024 ? 2 * exaustao : 0
+  // Exaustão de 2014: nível 1 desvantagem em testes; nível 3 em ataques e resistências.
+  if (!em2024 && exaustao >= 1) desvantagens.push({ em: 'teste', origem: `Exaustão ${exaustao}` })
+  if (!em2024 && exaustao >= 3) desvantagens.push({ em: 'ataque', origem: `Exaustão ${exaustao}` }, { em: 'resistencia', origem: `Exaustão ${exaustao}` })
+  for (const id of p.estado.condicoes ?? []) {
+    const c = CONDICAO_POR_ID[id]
+    for (const d of c?.desvantagens ?? []) desvantagens.push({ ...d, origem: c!.nome })
+  }
 
   // Testes de resistência
   const resistenciasProf = new Set<Atributo>([
@@ -591,9 +606,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   )
   if (armadura && !armadurasProficientes.includes(armadura.categoria)) {
     avisos.push(`Sem proficiência em ${armadura.nome}: desvantagem em testes e ataques de Força e Destreza.`)
+    desvantagensDeForcaEDestreza(desvantagens, ['for', 'des'], `Sem proficiência em ${armadura.nome}`)
   }
   if (escudo && !armadurasProficientes.includes('escudo')) {
     avisos.push('Sem proficiência com escudo: desvantagem em testes e ataques de Força e Destreza.')
+    desvantagensDeForcaEDestreza(desvantagens, ['for', 'des'], 'Sem proficiência com escudo')
   }
 
   // Deslocamento
@@ -612,6 +629,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
         ? 'Sobrecarregado: deslocamento −3 m.'
         : 'Muito sobrecarregado: deslocamento −6 m e desvantagem em testes de atributo, ataques e salvaguardas de Força, Destreza e Constituição.',
     )
+    if (faixa === 'muitoSobrecarregado') desvantagensDeForcaEDestreza(desvantagens, ['for', 'des', 'con'], 'Muito sobrecarregado')
   }
   if (armadura?.forcaMinima && atributos.for.valor < armadura.forcaMinima && !raca.ignoraForcaArmadura) {
     deslocamento -= 3
@@ -815,6 +833,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ataqueFurtivo: classe.id === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
     habilidades,
     vantagens: vantagensDaFicha(habilidades),
+    desvantagens,
     proficiencias: {
       armaduras: armadurasProficientes.map((c) => NOME_CATEGORIA_ARMADURA[c]),
       armas: Array.from(new Set(nomesArmas)),

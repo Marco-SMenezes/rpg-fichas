@@ -2,17 +2,23 @@ import { ATRIBUTOS, NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atribut
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { useRolador } from '../../../componentes/Rolador'
 import { useState } from 'react'
-import { especializacoesDe } from '../../../../regras/dnd5e/motor/ficha'
+import { especializacoesDe, type FichaCalculada } from '../../../../regras/dnd5e/motor/ficha'
 import { alternarEspecializacao, especializacoesDaClasse } from '../../../../regras/dnd5e/motor/progressao'
-import { vantagensPara, type AlvoDeRolagem, type VantagemAtiva } from '../../../../regras/dnd5e/motor/vantagens'
+import { desvantagensPara, vantagensPara, type AlvoComDesvantagem } from '../../../../regras/dnd5e/motor/vantagens'
 import type { PropsBloco } from '../contexto'
 
-/** Etiqueta curta da linha: "vant. contra veneno". Vazia quando não há vantagem. */
-function EtiquetaDeVantagem({ lista, alvo }: { lista: VantagemAtiva[]; alvo: AlvoDeRolagem }) {
-  const { sempre, condicionais } = vantagensPara(lista, alvo)
-  const textos = [...sempre.map(() => 'vantagem'), ...condicionais.map((v) => `contra ${v.contra}`)]
-  if (textos.length === 0) return null
-  return <span className="suave linha__vantagem">vant. {textos.join('; ').replace(/^vantagem$/, 'sempre')}</span>
+/** Etiqueta curta da linha: "vant. contra veneno" ou "desv. Envenenado". Vazia quando não há nada. */
+function EtiquetaDeVantagem({ f, alvo }: { f: FichaCalculada; alvo: AlvoComDesvantagem }) {
+  const v = vantagensPara(f.vantagens, alvo)
+  const d = desvantagensPara(f.desvantagens, alvo)
+  const partes = [
+    v.sempre.length ? 'vant. sempre' : '',
+    ...v.condicionais.map((x) => `vant. contra ${x.contra}`),
+    d.sempre.length ? `desv. ${[...new Set(d.sempre.map((x) => x.origem))].join(', ')}` : '',
+    ...d.condicionais.map((x) => `desv. ${x.contra}`),
+  ].filter(Boolean)
+  if (partes.length === 0) return null
+  return <span className="suave linha__vantagem">{partes.join('; ')}</span>
 }
 
 export function BlocoAtributos({ f }: PropsBloco) {
@@ -26,7 +32,7 @@ export function BlocoAtributos({ f }: PropsBloco) {
             <button
               type="button"
               className="atributo"
-              onClick={() => rolarTeste(f.vantagens, { em: 'teste', atributo: id }, expressaoTeste(a.modificador), `Teste de ${nome}`)}
+              onClick={() => rolarTeste(f, { em: 'teste', atributo: id }, expressaoTeste(a.modificador), `Teste de ${nome}`)}
               aria-label={`${nome} ${a.valor}, modificador ${sinal(a.modificador)}. Rolar teste.`}
             >
               <span className="rotulo">{abrev}</span>
@@ -51,11 +57,11 @@ export function BlocoResistencias({ f }: PropsBloco) {
             <button
               type="button"
               className="linha"
-              onClick={() => rolarTeste(f.vantagens, { em: 'resistencia', atributo: id }, expressaoTeste(r.bonus), `Resistência de ${NOME_ATRIBUTO[id]}`)}
+              onClick={() => rolarTeste(f, { em: 'resistencia', atributo: id }, expressaoTeste(r.bonus), `Resistência de ${NOME_ATRIBUTO[id]}`)}
             >
               <span className={`marca ${r.proficiente ? 'marca--cheia' : ''}`} aria-hidden="true" />
               <span className="linha__nome">
-                {NOME_ATRIBUTO[id]} <EtiquetaDeVantagem lista={f.vantagens} alvo={{ em: 'resistencia', atributo: id }} />
+                {NOME_ATRIBUTO[id]} <EtiquetaDeVantagem f={f} alvo={{ em: 'resistencia', atributo: id }} />
               </span>
               {r.proficiente && <span className="visualmente-oculto">(proficiente)</span>}
               <span className="linha__valor numeros">{sinal(r.bonus)}</span>
@@ -92,14 +98,14 @@ export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
                 <span className="visualmente-oculto">Especialização em {x.nome}</span>
               </label>
             )}
-            <button type="button" className="linha" onClick={() => rolarTeste(f.vantagens, { em: 'teste', atributo: x.atributo, pericia: x.id }, expressaoTeste(x.bonus), x.nome)}>
+            <button type="button" className="linha" onClick={() => rolarTeste(f, { em: 'teste', atributo: x.atributo, pericia: x.id }, expressaoTeste(x.bonus), x.nome)}>
               <span
                 className={`marca ${x.grau >= 1 ? 'marca--cheia' : ''} ${x.grau === 2 ? 'marca--dupla' : ''}`}
                 aria-hidden="true"
               />
               <span className="linha__nome">
                 {x.nome} <span className="suave">{ATRIBUTOS.find((a) => a.id === x.atributo)!.abrev.toLowerCase()}</span>{' '}
-                <EtiquetaDeVantagem lista={f.vantagens} alvo={{ em: 'teste', atributo: x.atributo, pericia: x.id }} />
+                <EtiquetaDeVantagem f={f} alvo={{ em: 'teste', atributo: x.atributo, pericia: x.id }} />
               </span>
               {x.grau > 0 && <span className="visualmente-oculto">{x.grau === 2 ? '(especialização)' : '(proficiente)'}</span>}
               <span className="linha__valor numeros">{sinal(x.bonus)}</span>

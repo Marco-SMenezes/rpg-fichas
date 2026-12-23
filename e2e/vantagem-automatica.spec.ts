@@ -34,3 +34,17 @@ test.describe('vantagem automática nas rolagens', () => {
     await expect(page.getByRole('dialog')).toBeHidden()
   })
 })
+
+test('condição Envenenado dá desvantagem sozinha no teste de perícia', async ({ page }) => {
+  await ligarNuvem(page, { logado: false })
+  const envenenado = { ...guerreiro(1), id: 'env', nome: 'Doente' }
+  envenenado.estado = { ...envenenado.estado, condicoes: ['envenenado'] }
+  await page.addInitScript((f) => localStorage.setItem('tomo:personagens:v1', JSON.stringify([f])), envenenado)
+  await page.goto('#/p/env')
+  await page.getByRole('navigation', { name: 'Seções da ficha' }).getByRole('button', { name: 'Perícias' }).click()
+  await page.locator('button.linha', { hasText: 'Atletismo' }).click()
+  const resultado = page.locator('.resultado')
+  await expect(resultado).toContainText('Atletismo (Envenenado)')
+  await expect(resultado).toContainText('desvantagem')
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
