@@ -26,6 +26,10 @@ const subclasse: SubclasseDeLivro = {
     { nivel: 7, se: { elementoInventado: 'gelo' }, resistenciasDano: ['frio'] },
     { nivel: 7, se: { elementoInventado: 'brasa' }, resistenciasDano: ['fogo'] },
     { nivel: 15, imunidades: ['frio'], ca: { bonus: 1, nome: 'Pele inventada' } },
+    { nivel: 5, ate: 6, danoExtra: { nome: 'Golpe Inventado', expressao: '1d8', detalhe: 'Uma vez por turno, ao acertar com arma.' } },
+    { nivel: 7, danoExtra: { nome: 'Golpe Inventado', expressao: '2d8', detalhe: 'Uma vez por turno, ao acertar com arma.' } },
+    { nivel: 5, movimento: { tipo: 'escalada' } },
+    { nivel: 5, movimento: { tipo: 'natacao', metros: 6 } },
     { nivel: 3, pericias: ['natureza'], idiomas: ['Primordial'], ferramentas: ['Ferramentas de ferreiro'] },
   ],
 }
@@ -47,6 +51,23 @@ describe('mecânicas de livro na ficha', () => {
     expect(f.pericias.find((p) => p.id === 'natureza')?.grau).toBe(1)
     expect(f.proficiencias.idiomas).toContain('Primordial')
     expect(f.proficiencias.ferramentas).toContain('Ferramentas de ferreiro')
+  })
+
+  it('escalada, natação e voo: "igual ao deslocamento" ou metros fixos, só quando o nível chega', () => {
+    registrarLivro('xge', { subclasses: [subclasse] })
+    const antes = calcularFicha(em('guerreiro', 3, 'xge-caminho-inventado', { elementoInventado: 'gelo' }))
+    expect(antes.movimentos).toEqual([])
+    const f = calcularFicha(em('guerreiro', 5, 'xge-caminho-inventado', { elementoInventado: 'gelo' }))
+    expect(f.movimentos).toContainEqual({ tipo: 'escalada', metros: f.deslocamento })
+    expect(f.movimentos).toContainEqual({ tipo: 'natacao', metros: 6 })
+  })
+
+  it('dano extra de livro entra na lista de danos extras, com a expressão do nível', () => {
+    registrarLivro('xge', { subclasses: [subclasse] })
+    const dano = (nivel: number) => calcularFicha(em('guerreiro', nivel, 'xge-caminho-inventado', { elementoInventado: 'gelo' })).danosExtras.find((d) => d.nome === 'Golpe Inventado')
+    expect(dano(3)).toBeUndefined()
+    expect(dano(5)?.expressao).toBe('1d8')
+    expect(dano(7)?.expressao).toBe('2d8')
   })
 
   it('o nível e a escolha decidem o que vale; imunidade tira a resistência repetida', () => {

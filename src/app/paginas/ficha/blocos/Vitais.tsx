@@ -233,11 +233,18 @@ export function BlocoIniciativa({ f }: PropsBloco) {
   )
 }
 
+const NOME_MOVIMENTO = { escalada: 'escalada', natacao: 'natação', voo: 'voo' } as const
+
 export function BlocoDeslocamento({ f }: PropsBloco) {
   return (
     <div className="valor">
       <span className="valor__numero numeros">{formatarNumero(f.deslocamento)}</span>
       <span className="valor__detalhe">metros</span>
+      {f.movimentos.length > 0 && (
+        <span className="valor__detalhe">
+          {f.movimentos.map((m) => `${NOME_MOVIMENTO[m.tipo]} ${formatarNumero(m.metros)}`).join(' · ')}
+        </span>
+      )}
     </div>
   )
 }

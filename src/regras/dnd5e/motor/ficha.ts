@@ -39,6 +39,7 @@ import type {
   PericiaId,
   Raca,
   RegrasDeClasse,
+  TipoMovimento,
   TracosMecanicos,
   ValoresAtributos,
 } from '../tipos'
@@ -104,6 +105,8 @@ export interface FichaCalculada {
   ca: { valor: number; descricao: string }
   iniciativa: number
   deslocamento: number
+  /** Escalada, natação e voo (em metros), além da caminhada. */
+  movimentos: { tipo: TipoMovimento; metros: number }[]
   /** Nível de exaustão (0 a 6). */
   exaustao: number
   /** Tem o talento Ambidestro (a ficha mostra a marcação de duas armas). */
@@ -253,6 +256,7 @@ export function mecanicasRaciais(p: Personagem) {
     caNatural: fontes.find((x) => x.caNatural)?.caNatural ?? null,
     compleicaoPoderosa: fontes.some((x) => x.compleicaoPoderosa),
     tromba: fontes.some((x) => x.tromba),
+    movimentos: fontes.flatMap((x) => x.movimentos ?? []),
     deslocamento: subraca?.deslocamento ?? raca.deslocamento,
     idiomasDaSubraca: subraca?.idiomas ?? [],
     recursos: fontes.flatMap((x) => x.recursos ?? []),
@@ -709,6 +713,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     )
   }
   if (parado) avisos.push(`${parado.nome}: deslocamento 0.`)
+  const maiorMovimento = new Map<TipoMovimento, number>()
+  for (const m of [...racial.movimentos, ...talentos.movimentos, ...regras.flatMap((r) => r.movimentosExtras?.(ctx) ?? [])]) {
+    const metros = m.metros ?? deslocamento
+    if (metros > 0) maiorMovimento.set(m.tipo, Math.max(maiorMovimento.get(m.tipo) ?? 0, metros))
+  }
+  const movimentosDaFicha = [...maiorMovimento].map(([tipo, metros]) => ({ tipo, metros }))
 
   // Ataques: armas no inventário
   const armasExtras = [...racial.armas, ...talentos.armas]
@@ -859,13 +869,14 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ca: { valor: ca, descricao: descricaoCa },
     efeitos: efeitos.lista,
     dadosExtras: efeitos.d20,
-    danosExtras: danosExtrasDe(ctxCombate),
+    danosExtras: [...danosExtrasDe(ctxCombate), ...regras.flatMap((r) => r.danosExtrasDeLivro?.(ctx) ?? [])],
     acoesRolaveis: acoesRolaveisDe(ctxCombate),
     evasao: temEvasao(ctxCombate),
     falhasAutomaticas: (p.estado.condicoes ?? []).flatMap((id) => (CONDICAO_POR_ID[id]?.falhaAutomatica ?? []).map((atributo) => ({ atributo, origem: CONDICAO_POR_ID[id]!.nome }))),
     vantagemNosAtaques: (p.estado.condicoes ?? []).filter((id) => CONDICAO_POR_ID[id]?.vantagemNosAtaques).map((id) => CONDICAO_POR_ID[id]!.nome),
     iniciativa: atributos.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
     deslocamento,
+    movimentos: movimentosDaFicha,
     exaustao,
     ambidestro,
     magiasDeTalento:

@@ -68,6 +68,8 @@ export type EscolaDeMagia =
   | 'transmutação'
 
 /** O que a magia faz em números, para a ficha rolar: ataque, resistência, dano ou cura. */
+export type TipoMovimento = 'escalada' | 'natacao' | 'voo'
+
 export interface EfeitoDeMagia {
   /** Pede jogada de ataque de magia. */
   ataque?: boolean
@@ -228,6 +230,8 @@ export interface TracosMecanicos {
   compleicaoPoderosa?: boolean
   /** Tromba: mostra quanto ela ergue (2,5 kg × Força, a mesma conta de 0,5 kg por libra da carga). */
   tromba?: boolean
+  /** Escalada, natação ou voo da espécie (sem `metros`: igual ao deslocamento). */
+  movimentos?: { tipo: TipoMovimento; metros?: number }[]
   tracos: Habilidade[]
 }
 
@@ -455,6 +459,10 @@ export interface RegrasDeClasse {
   ferramentasExtras?: (c: ContextoEscolhas) => string[]
   /** Metros a mais de deslocamento ('qualquer': vale com qualquer armadura). */
   deslocamentosExtras?: (c: ContextoEscolhas) => { metros: number; semArmadura: 'nenhuma' | 'pesada' | 'qualquer' }[]
+  /** Dano extra no ataque vindo de mecânica de livro (a ficha oferece na hora de rolar). */
+  danosExtrasDeLivro?: (c: ContextoClasse) => { id: string; nome: string; expressao: string; detalhe: string; marcado?: boolean }[]
+  /** Escalada, natação ou voo (sem `metros`: igual ao deslocamento). */
+  movimentosExtras?: (c: ContextoEscolhas) => { tipo: TipoMovimento; metros?: number }[]
   /** PV máximos a mais (total, já multiplicado pelo nível). */
   pvExtra?: (c: ContextoClasse) => number
 }
@@ -579,6 +587,7 @@ export interface EfeitosDeTalento {
   /** PV máximos a mais, fixos (Dádiva da Fortitude). */
   pvFixo?: number
   deslocamento?: number
+  movimentos?: { tipo: TipoMovimento; metros?: number }[]
   /** Soma na Percepção passiva (e Investigação passiva). */
   passivas?: number
   resistencias?: Atributo[]
