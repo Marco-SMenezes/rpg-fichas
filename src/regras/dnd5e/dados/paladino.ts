@@ -78,7 +78,10 @@ export const PALADINO: Classe = {
     ...(nivel >= 3 ? [{ id: 'canalizar', nome: 'Canalizar Divindade', maximo: 1, recarga: 'curto' as const, detalhe: 'opção do juramento', pagina: 111 }] : []),
     ...(nivel >= 14 ? [{ id: 'toque-purificador', nome: 'Toque Purificador', maximo: Math.max(1, mod.car), recarga: 'longo' as const, detalhe: 'encerra uma magia', pagina: 111 }] : []),
   ],
-  extras: ({ nivel, mod }) => (nivel >= 6 ? [{ nome: 'Aura de Proteção', valor: `+${Math.max(1, mod.car)} nas resistências (${nivel >= 18 ? 9 : 3} m)` }] : []),
+  extras: ({ nivel, mod, proficiencia }) => [
+    ...(nivel >= 3 ? [{ nome: 'CD do Canalizar Divindade', valor: String(8 + proficiencia + mod.car) }] : []),
+    ...(nivel >= 6 ? [{ nome: 'Aura de Proteção', valor: `+${Math.max(1, mod.car)} nas resistências (${nivel >= 18 ? 9 : 3} m)` }] : []),
+  ],
   subclasses: [
     juramento({
       id: 'devocao',

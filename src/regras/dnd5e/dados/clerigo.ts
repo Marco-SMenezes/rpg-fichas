@@ -88,7 +88,8 @@ export const CLERIGO: Classe = {
     nivel >= 2
       ? [{ id: 'canalizar', nome: 'Canalizar Divindade', maximo: nivel >= 18 ? 3 : nivel >= 6 ? 2 : 1, recarga: 'curto', detalhe: 'expulsar mortos-vivos ou opção do domínio', pagina: 65 }]
       : [],
-  extras: ({ nivel }) => [
+  extras: ({ nivel, proficiencia, mod }) => [
+    ...(nivel >= 2 ? [{ nome: 'CD do Canalizar Divindade', valor: String(8 + proficiencia + mod.sab) }] : []),
     ...(ndDestruirMortosVivos(nivel) ? [{ nome: 'Destruir mortos-vivos', valor: `ND ${ndDestruirMortosVivos(nivel)} ou menor` }] : []),
     ...(nivel >= 10 ? [{ nome: 'Intervenção divina', valor: nivel >= 20 ? 'automática' : `d100 ≤ ${nivel}` }] : []),
   ],
@@ -110,6 +111,7 @@ export const CLERIGO: Classe = {
         ],
       }),
       armaduras: ['pesada'],
+      extras: ({ nivel }) => (nivel >= 2 ? [{ nome: 'Preservar a Vida: cura a distribuir', valor: String(5 * nivel) }] : []),
     },
   ],
 }

@@ -78,3 +78,12 @@ describe('efeitos ativos', () => {
     expect(resolverEfeitos([{ id: 'nao-existe' }]).lista).toEqual([])
   })
 })
+
+describe('números do Canalizar Divindade', () => {
+  it('Clérigo da Vida mostra a CD e a cura de Preservar a Vida', () => {
+    const f = calcularFicha({ ...ficha(), nivel: 5 })
+    const nomes = Object.fromEntries(f.extras.map((e) => [e.nome, e.valor]))
+    expect(nomes['CD do Canalizar Divindade']).toBe('14')
+    expect(nomes['Preservar a Vida: cura a distribuir']).toBe('25')
+  })
+})
