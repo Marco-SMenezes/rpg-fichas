@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
+import { alternarFuria, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
 import { Confirmar } from '../../../componentes/Confirmar'
 import { Contador } from '../../../componentes/Contador'
 import type { PropsBloco } from '../contexto'
@@ -35,6 +35,16 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
                     {r.detalhe} · volta no descanso {r.recarga}
                   </span>
                 </div>
+                {f.furia && /^furia(24)?$/.test(r.id) && (
+                  <div className="segmentos" role="group" aria-label="Fúria">
+                    <button type="button" aria-pressed={!p.estado.furia} onClick={() => atualizar(alternarFuria(p, false))}>
+                      Fora
+                    </button>
+                    <button type="button" aria-pressed={!!p.estado.furia} onClick={() => atualizar(alternarFuria(p, true))}>
+                      Em fúria
+                    </button>
+                  </div>
+                )}
                 {restantes === null ? (
                   <span className="recurso__ilimitado">ilimitado</span>
                 ) : (

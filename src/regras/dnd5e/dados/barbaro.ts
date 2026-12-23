@@ -46,7 +46,7 @@ export const BARBARO: Classe = {
     },
   ],
   habilidades: [
-    { nivel: 1, id: 'barbaro-furia', nome: 'Fúria', pagina: 48, resumo: 'Ação bônus, dura 1 minuto. Sem armadura pesada: vantagem em testes e resistências de Força, bônus no dano corpo a corpo com Força e resistência a dano de concussão, cortante e perfurante. Não conjura nem se concentra.', vantagens: [{ em: 'teste', atributos: ['for'], contra: 'em fúria' }, { em: 'resistencia', atributos: ['for'], contra: 'em fúria' }] },
+    { nivel: 1, id: 'barbaro-furia', nome: 'Fúria', pagina: 48, resumo: 'Ação bônus, dura 1 minuto. Sem armadura pesada: vantagem em testes e resistências de Força, bônus no dano corpo a corpo com Força e resistência a dano de concussão, cortante e perfurante. Não conjura nem se concentra.', vantagens: [{ em: 'teste', atributos: ['for'], quando: 'furia' }, { em: 'resistencia', atributos: ['for'], quando: 'furia' }] },
     { nivel: 1, id: 'barbaro-defesa', nome: 'Defesa sem Armadura', pagina: 48, resumo: 'Sem armadura, CA = 10 + Des + Con. Pode usar escudo.' },
     { nivel: 2, id: 'barbaro-descuidado', nome: 'Ataque Descuidado', pagina: 48, resumo: 'No primeiro ataque do turno, pode ganhar vantagem nos ataques corpo a corpo com Força; ataques contra você também ganham vantagem até seu próximo turno.' },
     { nivel: 2, id: 'barbaro-perigo', nome: 'Sentido de Perigo', pagina: 48, resumo: 'Vantagem em resistências de Destreza contra efeitos que você possa ver, se não estiver cego, surdo ou incapacitado.', vantagens: [{ em: 'resistencia', atributos: ['des'], contra: 'efeito que você veja' }] },

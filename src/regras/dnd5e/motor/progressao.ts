@@ -159,6 +159,11 @@ export function definirTemporario(p: Personagem, valor: number): Personagem {
  * Descanso curto: gasta dados de vida. Cada dado rolado + mod. Con, mínimo 0 em 2014 (LdJ p. 188) e 1 em 2024.
  * `rolagens` são os resultados dos dados gastos.
  */
+/** Liga ou desliga a Fúria (só tem efeito para quem a tem). */
+export function alternarFuria(p: Personagem, ativa: boolean): Personagem {
+  return comEstado(p, { furia: ativa })
+}
+
 export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
   const ficha = calcularFicha(p)
   const gastos = Math.min(rolagens.length, ficha.dadosDeVidaRestantes)
@@ -174,6 +179,7 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
   // Magia de pacto (bruxo): os espaços voltam no descanso curto.
   const pacto = obterClasse(p.classeId).conjuracao?.tipo === 'pacto'
   return comEstado(curado, {
+    furia: false,
     dadosDeVidaGastos: p.estado.dadosDeVidaGastos + gastos,
     recursosGastos,
     ...(pacto ? { espacosGastos: [] } : {}),
@@ -189,6 +195,7 @@ export function descansoLongo(p: Personagem): Personagem {
   const ficha = calcularFicha(p)
   const recuperados = dadosDeVidaRecuperados(ficha.dadosDeVidaTotal, edicaoDaFicha(p))
   return comEstado(p, {
+    furia: false,
     pvAtual: ficha.pvMaximo,
     pvTemporario: 0,
     dadosDeVidaGastos: Math.max(0, p.estado.dadosDeVidaGastos - recuperados),

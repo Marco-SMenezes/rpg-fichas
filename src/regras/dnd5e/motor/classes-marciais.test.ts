@@ -55,6 +55,20 @@ describe('bárbaro (LdJ p. 46)', () => {
     expect(f.recursos.find((r) => r.id === 'furia')).toMatchObject({ maximo: 2, recarga: 'longo' })
     expect(f.extras).toContainEqual({ nome: 'Dano de fúria', valor: '+2' })
   })
+  it('fúria ligada: vantagem de Força sem perguntar, dano extra no corpo a corpo com Força e some ao descansar', () => {
+    const base1 = ate('barbaro', 1, 'furioso')
+    const p = { ...base1, inventario: [{ uid: 'm1', itemId: 'machadoGrande', nome: 'Machado grande', quantidade: 1, peso: 3.5, equipado: true, notas: '' }] }
+    const fora = calcularFicha(p)
+    expect(fora.furia).toEqual({ ativa: false, dano: 2 })
+    expect(fora.vantagens.some((v) => v.origem === 'Fúria')).toBe(false)
+    const dentro = calcularFicha({ ...p, estado: { ...p.estado, furia: true } })
+    expect(dentro.furia?.ativa).toBe(true)
+    expect(dentro.vantagens.filter((v) => v.origem === 'Fúria').map((v) => `${v.em}:${v.contra ?? 'sempre'}`)).toEqual(['teste:sempre', 'resistencia:sempre'])
+    const corpo = dentro.ataques.find((a) => a.atributo === 'for' && !/^\d+\/\d+/.test(a.alcance))
+    expect(corpo).toBeDefined()
+    expect(corpo!.dano).toBe(fora.ataques.find((a) => a.uid === corpo!.uid)!.dano.replace(/([+-]\d+)$/, (m) => String(Number(m) + 2).replace(/^(\d)/, '+$1')))
+    expect(descansoLongo({ ...p, estado: { ...p.estado, furia: true } }).estado.furia).toBe(false)
+  })
   it('5º: dois ataques e +3 m sem armadura pesada; 9º: fúria +3 e crítico brutal', () => {
     expect(calcularFicha(ate('barbaro', 5, 'furioso'))).toMatchObject({ ataquesPorAcao: 2, deslocamento: 12 })
     const f9 = calcularFicha(ate('barbaro', 9, 'furioso'))

@@ -40,6 +40,8 @@ export interface VantagemDeTraco {
   pericias?: string[]
   /** Quando só vale numa situação, escrita como aparece ao rolar (ex.: "enfeitiçado, amedrontado"). Ausente = sempre vale. */
   contra?: string
+  /** Só vale enquanto este estado da ficha está ligado (ex.: a Fúria do bárbaro); com ele ligado, vale sem perguntar. */
+  quando?: 'furia'
 }
 
 export interface Habilidade {
@@ -637,6 +639,8 @@ export interface EstadoDeJogo {
   concentracao?: string | null
   /** Empunhando uma arma corpo a corpo em cada mão (vale para o talento Ambidestro). */
   duasArmas?: boolean
+  /** Fúria do bárbaro ligada (vale o dano e as vantagens dela; acaba ao descansar). */
+  furia?: boolean
 }
 
 export interface EscolhasRaciais {
