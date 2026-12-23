@@ -57,7 +57,7 @@ describe('bárbaro (LdJ p. 46)', () => {
   })
   it('fúria ligada: vantagem de Força sem perguntar, dano extra no corpo a corpo com Força e some ao descansar', () => {
     const base1 = ate('barbaro', 1, 'furioso')
-    const p = { ...base1, inventario: [{ uid: 'm1', itemId: 'machadoGrande', nome: 'Machado grande', quantidade: 1, peso: 3.5, equipado: true }] }
+    const p = { ...base1, inventario: [{ uid: 'm1', itemId: 'machadoGrande', nome: 'Machado grande', quantidade: 1, peso: 3.5, equipado: true, notas: '' }] }
     const fora = calcularFicha(p)
     expect(fora.furia).toEqual({ ativa: false, dano: 2 })
     expect(fora.vantagens.some((v) => v.origem === 'Fúria')).toBe(false)
