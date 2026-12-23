@@ -523,6 +523,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   for (const id of p.estado.condicoes ?? []) {
     const c = CONDICAO_POR_ID[id]
     for (const d of c?.desvantagens ?? []) desvantagens.push({ ...d, origem: c!.nome })
+    if (c?.aviso) avisos.push(c.aviso)
   }
 
   // Testes de resistência

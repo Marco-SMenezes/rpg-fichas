@@ -87,3 +87,11 @@ describe('números do Canalizar Divindade', () => {
     expect(nomes['Preservar a Vida: cura a distribuir']).toBe('25')
   })
 })
+
+describe('Enfeitiçado', () => {
+  it('avisa que não pode atacar quem o enfeitiçou', () => {
+    const p = ficha()
+    const f = calcularFicha({ ...p, estado: { ...p.estado, condicoes: ['enfeiticado'] } })
+    expect(f.avisos.some((a) => a.startsWith('Enfeitiçado'))).toBe(true)
+  })
+})
