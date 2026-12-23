@@ -20,6 +20,7 @@ import {
 import { sinal } from '../../../../rolagem/rolagem'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
+import type { FormaSelvagemAtiva } from '../../../../regras/dnd5e/tipos'
 import type { PropsBloco } from '../contexto'
 
 export const temRecursoDeForma = (f: PropsBloco['f']): boolean =>
@@ -94,7 +95,6 @@ function FormaAtiva({
   fecharTroca,
 }: Pick<PropsBloco, 'p' | 'atualizar'> & { abrirTroca: () => void; troca: boolean; fecharTroca: () => void }) {
   const forma = p.estado.forma!
-  const { rolar } = useRolador()
   const [quanto, setQuanto] = useState(1)
   const valor = Math.max(1, Math.trunc(quanto) || 1)
   const de2024 = forma.edicao === '2024'
@@ -151,30 +151,6 @@ function FormaAtiva({
           </li>
         ))}
       </ul>
-      {forma.ataques.length > 0 && (
-        <ul className="ataques">
-          {forma.ataques.map((a) => (
-            <li key={a.nome}>
-              <button
-                type="button"
-                className="ataque"
-                onClick={() => rolar(`1d20${a.bonus < 0 ? a.bonus : `+${a.bonus}`}`, { rotulo: `${a.nome} (${forma.nome})` })}
-              >
-                <span className="ataque__nome">{a.nome}</span>
-                <span className="ataque__bonus numeros">{sinal(a.bonus)}</span>
-                <span className="ataque__dano numeros">
-                  {a.dano} {a.tipo}
-                </span>
-              </button>
-              {a.dano && (
-                <button type="button" className="botao botao--fantasma" onClick={() => rolar(a.dano, { rotulo: `Dano: ${a.nome}` })}>
-                  Rolar dano
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
       {forma.tracos.length > 0 && (
         <ul className="nota">
           {forma.tracos.map((t) => (
@@ -283,5 +259,49 @@ function EscolherFera({
         </ul>
       )}
     </Dialogo>
+  )
+}
+
+/** Os ataques da fera, que tomam o lugar dos da ficha no bloco Ataques enquanto a Forma Selvagem durar. */
+export function AtaquesDaFera({ forma, desativado }: { forma: FormaSelvagemAtiva; desativado: boolean }) {
+  const { rolar } = useRolador()
+  return (
+    <>
+      <p className="nota" role="status">
+        Na Forma Selvagem ({forma.nome}) seus ataques são os da fera. As armas ficam de lado, e você não conjura, até voltar à forma normal.
+      </p>
+      {forma.ataques.length === 0 ? (
+        <p className="suave">Esta fera não tem ataque com acerto.</p>
+      ) : (
+        <ul className="ataques">
+          {forma.ataques.map((a) => (
+            <li key={a.nome}>
+              <button
+                type="button"
+                className="ataque"
+                disabled={desativado}
+                onClick={() => rolar(`1d20${a.bonus < 0 ? a.bonus : `+${a.bonus}`}`, { rotulo: `${a.nome} (${forma.nome})` })}
+              >
+                <span className="ataque__nome">{a.nome}</span>
+                <span className="ataque__bonus numeros">{sinal(a.bonus)}</span>
+                <span className="ataque__dano numeros">
+                  {a.dano} {a.tipo}
+                </span>
+              </button>
+              {a.dano && (
+                <button
+                  type="button"
+                  className="botao botao--fantasma"
+                  disabled={desativado}
+                  onClick={() => rolar(a.dano, { rotulo: `Dano: ${a.nome}` })}
+                >
+                  Rolar dano
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
