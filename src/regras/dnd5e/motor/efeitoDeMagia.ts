@@ -22,6 +22,13 @@ export function efeitoValido(e: unknown): e is EfeitoDeMagia {
   for (const campo of ['acada', 'projeteis', 'projeteisPorNivel'])
     if (x[campo] !== undefined && !(Number.isInteger(x[campo]) && (x[campo] as number) >= 0 && (x[campo] as number) <= 20)) return false
   if (x.truque !== undefined && x.truque !== 'dados' && x.truque !== 'raios') return false
+  if (x.limitePv !== undefined && !(Number.isInteger(x.limitePv) && (x.limitePv as number) > 0 && (x.limitePv as number) < 10000)) return false
+  if (x.segundo !== undefined) {
+    const g = x.segundo as Record<string, unknown> | null
+    if (!g || typeof g !== 'object' || typeof g.dano !== 'string' || !DADOS.test(g.dano) || typeof g.tipoDano !== 'string' || typeof g.rotulo !== 'string') return false
+    if (g.porNivel !== undefined && !(typeof g.porNivel === 'string' && DADOS.test(g.porNivel))) return false
+    if (g.acada !== undefined && !(Number.isInteger(g.acada) && (g.acada as number) >= 1 && (g.acada as number) <= 9)) return false
+  }
   return true
 }
 
@@ -45,6 +52,10 @@ export interface PlanoDeMagia {
   cura: string | null
   /** Quantos projéteis saem (1 se não for de projéteis). */
   projeteis: number
+  /** Segundo dano da magia, já com o aumento pelo espaço. */
+  segundo: { dano: string; tipoDano: string; rotulo: string } | null
+  /** Alvo com este tanto de PV ou menos morre. */
+  limitePv: number | null
 }
 
 const FORMA = /^(\d+)d(\d+)(?:([+-]\d+))?$/
@@ -107,6 +118,14 @@ export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: Con
     tipoDano: e.tipoDano ?? '',
     cura,
     projeteis,
+    segundo: e.segundo
+      ? {
+          dano: e.segundo.porNivel && acima > 0 ? somarExpressoes(e.segundo.dano, repetir(e.segundo.porNivel, Math.floor(acima / (e.segundo.acada ?? 1)))) : e.segundo.dano,
+          tipoDano: e.segundo.tipoDano,
+          rotulo: e.segundo.rotulo,
+        }
+      : null,
+    limitePv: e.limitePv ?? null,
   }
 }
 

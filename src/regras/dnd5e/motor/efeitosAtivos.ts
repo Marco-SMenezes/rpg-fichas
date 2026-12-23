@@ -13,6 +13,7 @@ export interface EfeitosResolvidos {
   lista: { def: EfeitoAtivoDef; valor: number | null }[]
   ca: { bonus: number; nome: string }[]
   caBase13: boolean
+  caMinima: number
   resistencias: number
   d20: ExtraDeD20[]
 }
@@ -26,6 +27,7 @@ export function resolverEfeitos(ativos: EfeitoAtivo[] | undefined): EfeitosResol
     lista,
     ca: lista.filter((e) => e.def.ca).map((e) => ({ bonus: e.def.ca!, nome: e.def.nome })),
     caBase13: lista.some((e) => e.def.caBase13),
+    caMinima: Math.max(0, ...lista.map((e) => e.def.caMinima ?? 0)),
     resistencias: lista.reduce((n, e) => n + (e.def.resistencias !== undefined ? (e.valor ?? e.def.resistencias) : 0), 0),
     d20: lista.flatMap((e) =>
       e.def.d20 ? e.def.d20.em.map((em) => ({ em, expressao: e.def.d20!.expressao.replace('{v}', String(e.valor ?? '')), origem: e.def.nome })) : [],

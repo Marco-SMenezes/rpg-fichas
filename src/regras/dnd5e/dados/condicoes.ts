@@ -13,6 +13,8 @@ export interface Condicao {
   falhaAutomatica?: Atributo[]
   /** Os ataques de quem tem a condição saem com vantagem. */
   vantagemNosAtaques?: boolean
+  /** Frase que a ficha mostra nos avisos enquanto a condição está ligada (regra sem número para somar). */
+  aviso?: string
   /** Desvantagens em d20 que a condição dá a quem a tem (a ficha as aplica ao rolar). */
   desvantagens?: { em: 'resistencia' | 'teste' | 'iniciativa' | 'ataque'; atributos?: Atributo[]; contra?: string }[]
 }
@@ -23,7 +25,7 @@ export const CONDICOES: Condicao[] = [
   { id: 'atordoado', falhaAutomatica: ['for', 'des'], nome: 'Atordoado', pagina: 291, paraDeslocamento: true, incapacita: true, resumo: 'Incapacitado, não se move e fala com dificuldade. Falha em resistências de For e Des; ataques contra você têm vantagem.' },
   { id: 'caido', nome: 'Caído', pagina: 291, desvantagens: [{ em: 'ataque' }], resumo: 'Só rasteja (ou se levanta gastando metade do deslocamento). Desvantagem nos seus ataques; ataques a até 1,5 m contra você têm vantagem, mais longe têm desvantagem.' },
   { id: 'cego', nome: 'Cego', pagina: 291, desvantagens: [{ em: 'ataque' }], resumo: 'Não vê e falha em testes que dependem da visão. Ataques contra você têm vantagem; os seus têm desvantagem.' },
-  { id: 'enfeiticado', nome: 'Enfeitiçado', pagina: 292, resumo: 'Não ataca nem mira com efeitos nocivos quem o enfeitiçou, e essa criatura tem vantagem em testes sociais com você.' },
+  { id: 'enfeiticado', nome: 'Enfeitiçado', pagina: 292, aviso: 'Enfeitiçado: você não pode atacar nem mirar efeitos nocivos em quem o enfeitiçou, e essa criatura tem vantagem nos testes sociais contra você.', resumo: 'Não ataca nem mira com efeitos nocivos quem o enfeitiçou, e essa criatura tem vantagem em testes sociais com você.' },
   { id: 'envenenado', nome: 'Envenenado', pagina: 292, desvantagens: [{ em: 'teste' }, { em: 'ataque' }], resumo: 'Desvantagem em jogadas de ataque e testes de habilidade.' },
   { id: 'impedido', nome: 'Impedido', pagina: 292, paraDeslocamento: true, desvantagens: [{ em: 'ataque' }, { em: 'resistencia', atributos: ['des'] }], resumo: 'Deslocamento 0. Desvantagem nos seus ataques e em resistências de Des; ataques contra você têm vantagem.' },
   { id: 'incapacitado', nome: 'Incapacitado', pagina: 292, incapacita: true, resumo: 'Não pode fazer ações nem reações.' },

@@ -25,6 +25,15 @@ function ficha(classeId = 'clerigo'): Personagem {
   })
 }
 
+describe('efeitos do Canalizar Divindade', () => {
+  it('Arma Sagrada soma o Carisma escolhido nos ataques e Ataque Dirigido soma 10', () => {
+    const p = alternarEfeito(alternarEfeito(ficha(), 'arma-sagrada'), 'ataque-dirigido')
+    const { d20 } = resolverEfeitos(p.estado.efeitos)
+    expect(comExtrasDeD20('1d20+5', d20, 'ataque').expressao).toBe('1d20+5+3+10')
+    expect(comExtrasDeD20('1d20+5', d20, 'teste').expressao).toBe('1d20+5')
+  })
+})
+
 describe('efeitos ativos', () => {
   it('Escudo da Fé soma 2 na CA e some ao descansar', () => {
     const p = ficha()
@@ -67,5 +76,32 @@ describe('efeitos ativos', () => {
 
   it('id desconhecido de uma ficha antiga é ignorado', () => {
     expect(resolverEfeitos([{ id: 'nao-existe' }]).lista).toEqual([])
+  })
+})
+
+describe('números do Canalizar Divindade', () => {
+  it('Clérigo da Vida mostra a CD e a cura de Preservar a Vida', () => {
+    const f = calcularFicha({ ...ficha(), nivel: 5 })
+    const nomes = Object.fromEntries(f.extras.map((e) => [e.nome, e.valor]))
+    expect(nomes['CD do Canalizar Divindade']).toBe('14')
+    expect(nomes['Preservar a Vida: cura a distribuir']).toBe('25')
+  })
+})
+
+describe('Enfeitiçado', () => {
+  it('avisa que não pode atacar quem o enfeitiçou', () => {
+    const p = ficha()
+    const f = calcularFicha({ ...p, estado: { ...p.estado, condicoes: ['enfeiticado'] } })
+    expect(f.avisos.some((a) => a.startsWith('Enfeitiçado'))).toBe(true)
+  })
+})
+
+describe('Pele-Casca', () => {
+  it('eleva a CA para 17 e some ao descansar', () => {
+    const p = ficha()
+    const base = calcularFicha(p).ca.valor
+    const com = alternarEfeito(p, 'pele-casca')
+    expect(calcularFicha(com).ca.valor).toBe(Math.max(base, 17))
+    expect(calcularFicha(descansoLongo(com)).ca.valor).toBe(base)
   })
 })

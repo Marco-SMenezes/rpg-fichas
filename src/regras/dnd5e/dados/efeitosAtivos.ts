@@ -14,6 +14,8 @@ export interface EfeitoAtivoDef {
   ca?: number
   /** CA de 13 + Des quando está sem armadura (Armadura Arcana). */
   caBase13?: boolean
+  /** A CA não fica abaixo deste valor (Pele-Casca: 17). */
+  caMinima?: number
   /** Bônus fixo somado em todas as resistências. */
   resistencias?: number
   /** Dado (ou valor) somado em cada rolagem destes tipos; negativo desconta. `{v}` vira o valor escolhido. */
@@ -60,6 +62,21 @@ export const EFEITOS_ATIVOS: EfeitoAtivoDef[] = [
     resistencias: 1,
     valor: { rotulo: 'Bônus nas resistências', opcoes: [1, 2, 3, 4, 5], padrao: 2 },
   },
+  {
+    id: 'arma-sagrada',
+    nome: 'Arma Sagrada',
+    origem: 'Canalizar Divindade (Paladino)',
+    resumo: 'Soma o Carisma nas jogadas de ataque com a arma por 10 minutos.',
+    d20: { em: ['ataque'], expressao: '+{v}' },
+    valor: { rotulo: 'Bônus de Carisma', opcoes: [1, 2, 3, 4, 5], padrao: 3 },
+  },
+  {
+    id: 'ataque-dirigido',
+    nome: 'Ataque Dirigido',
+    origem: 'Canalizar Divindade (Guerra)',
+    resumo: '+10 numa jogada de ataque; desligue depois de usar.',
+    d20: { em: ['ataque'], expressao: '+10' },
+  },
   { id: 'escudo-da-fe', nome: 'Escudo da Fé', origem: 'Escudo da Fé (magia)', resumo: '+2 na CA.', ca: 2 },
   { id: 'escudo-arcano', nome: 'Escudo Arcano', origem: 'Escudo Arcano (magia)', resumo: '+5 na CA até o início do seu próximo turno.', ca: 5 },
   {
@@ -69,6 +86,7 @@ export const EFEITOS_ATIVOS: EfeitoAtivoDef[] = [
     resumo: '+2 na CA, vantagem em resistências de Destreza e deslocamento dobrado.',
     ca: 2,
   },
+  { id: 'pele-casca', nome: 'Pele-Casca', origem: 'Pele-Casca (magia)', resumo: 'A CA não fica abaixo de 17, seja qual for a armadura.', caMinima: 17 },
   { id: 'armadura-arcana', nome: 'Armadura Arcana', origem: 'Armadura Arcana (magia)', resumo: 'Sem armadura, a CA vira 13 + Des.', caBase13: true },
 ]
 

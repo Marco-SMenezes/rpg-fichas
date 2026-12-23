@@ -523,6 +523,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   for (const id of p.estado.condicoes ?? []) {
     const c = CONDICAO_POR_ID[id]
     for (const d of c?.desvantagens ?? []) desvantagens.push({ ...d, origem: c!.nome })
+    if (c?.aviso) avisos.push(c.aviso)
   }
 
   // Testes de resistência
@@ -595,6 +596,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
         descricaoCa = `${efeitos.caBase13 && d.base === 13 ? 'Armadura Arcana' : 'Defesa sem armadura'} (${d.base ?? 10} + Des${d.atributo ? ` + ${NOME_ABREV[d.atributo]}` : ''})${escudo ? ' + escudo' : ''}`
       }
     }
+  }
+  if (efeitos.caMinima > ca) {
+    ca = efeitos.caMinima
+    descricaoCa = 'Pele-Casca (CA mínima 17)'
   }
   // CA natural da espécie: vale no lugar da armadura (e sem Des) quando der mais; escudo continua somando.
   let usouNatural = false
