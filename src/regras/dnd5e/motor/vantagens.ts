@@ -21,9 +21,19 @@ export interface VantagensDaRolagem {
   condicionais: VantagemAtiva[]
 }
 
+/** Só aceita vantagens bem formadas (os livros vêm da nuvem). */
+export function vantagensValidas(v: unknown): VantagemDeTraco[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  const ok = v.filter(
+    (x): x is VantagemDeTraco =>
+      !!x && ['resistencia', 'teste', 'iniciativa'].includes(x.em) && (x.contra === undefined || typeof x.contra === 'string'),
+  )
+  return ok.length ? ok : undefined
+}
+
 /** Junta as vantagens de todas as habilidades da ficha. */
-export function vantagensDaFicha(habilidades: { nome: string; vantagens?: VantagemDeTraco[] }[]): VantagemAtiva[] {
-  return habilidades.flatMap((h) => (h.vantagens ?? []).map((v) => ({ ...v, origem: h.nome })))
+export function vantagensDaFicha(habilidades: { nome: string; vantagens?: unknown }[]): VantagemAtiva[] {
+  return habilidades.flatMap((h) => (vantagensValidas(h.vantagens) ?? []).map((v) => ({ ...v, origem: h.nome })))
 }
 
 function serve(v: VantagemAtiva, alvo: AlvoDeRolagem): boolean {

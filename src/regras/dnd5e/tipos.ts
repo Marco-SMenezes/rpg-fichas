@@ -599,6 +599,8 @@ export interface Talento {
     racas?: string[]
   }
   repetivel?: boolean
+  /** Vantagens em d20 que o talento dá (a ficha as aplica ao rolar). */
+  vantagens?: VantagemDeTraco[]
   escolhas?: EscolhaDeTalento[]
   /** `ctx` (nível, proficiência e modificadores) só vem no cálculo da ficha; sem ele, contas usam zero. */
   efeitos?: (escolhas: Record<string, string>, ctx?: ContextoClasse) => EfeitosDeTalento
