@@ -57,7 +57,7 @@ export function BlocoResistencias({ f }: PropsBloco) {
             <button
               type="button"
               className="linha"
-              onClick={() => rolarTeste(f, { em: 'resistencia', atributo: id }, expressaoTeste(r.bonus), `Resistência de ${NOME_ATRIBUTO[id]}`)}
+              onClick={() => rolarTeste(f, { em: 'resistencia', atributo: id }, expressaoTeste(r.bonus), `Resistência de ${NOME_ATRIBUTO[id]}${id === 'des' && f.evasao ? ' (Evasão: passou, nenhum dano; falhou, metade)' : ''}`)}
             >
               <span className={`marca ${r.proficiente ? 'marca--cheia' : ''}`} aria-hidden="true" />
               <span className="linha__nome">

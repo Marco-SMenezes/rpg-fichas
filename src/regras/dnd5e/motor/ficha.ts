@@ -13,6 +13,7 @@ import {
   obterSubraca,
 } from '../dados'
 import { dadosAtaqueFurtivo } from '../dados/ladino'
+import { acoesRolaveisDe, danosExtrasDe, temEvasao, type AcaoRolavel, type DanoExtra } from './habilidadesDeCombate'
 import { resolverEfeitos, type EfeitosResolvidos, type ExtraDeD20 } from './efeitosAtivos'
 import { dadosSopro } from '../dados/racas'
 import { espacosDeMagia } from '../dados/magia'
@@ -127,6 +128,12 @@ export interface FichaCalculada {
   /** Efeitos temporários ligados (Bênção, Escudo da Fé…) e os dados que somam nas rolagens de d20. */
   efeitos: EfeitosResolvidos['lista']
   dadosExtras: ExtraDeD20[]
+  /** Dano extra que o ataque pode levar (Destruição Divina, Golpe Divino…). */
+  danosExtras: DanoExtra[]
+  /** Habilidades que rolam um dado (cura, redução, inspiração). */
+  acoesRolaveis: AcaoRolavel[]
+  /** Evasão (Monge e Ladino, 7º nível). */
+  evasao: boolean
   proficiencias: { armaduras: string[]; armas: string[]; ferramentas: string[]; idiomas: string[] }
   conjuracao: {
     atributo: Atributo
@@ -524,6 +531,14 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   ])
   const resistencias = {} as FichaCalculada['resistencias']
   const efeitos = resolverEfeitos(p.estado.efeitos)
+  const ctxCombate = {
+    classeId: p.classeId,
+    subclasseId: p.subclasseId,
+    nivel,
+    modDes: atributos.des.modificador,
+    modCar: atributos.car.modificador,
+    concentracao: p.estado.concentracao ?? null,
+  }
   const bonusResist = regras.reduce((n, r) => n + (r.bonusResistencias?.(ctx) ?? 0), 0) + efeitos.resistencias
   for (const { id } of ATRIBUTOS) {
     const proficiente = resistenciasProf.has(id)
@@ -835,6 +850,9 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ca: { valor: ca, descricao: descricaoCa },
     efeitos: efeitos.lista,
     dadosExtras: efeitos.d20,
+    danosExtras: danosExtrasDe(ctxCombate),
+    acoesRolaveis: acoesRolaveisDe(ctxCombate),
+    evasao: temEvasao(ctxCombate),
     iniciativa: atributos.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
     deslocamento,
     exaustao,
