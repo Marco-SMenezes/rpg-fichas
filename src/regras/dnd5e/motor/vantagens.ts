@@ -26,14 +26,25 @@ export function vantagensValidas(v: unknown): VantagemDeTraco[] | undefined {
   if (!Array.isArray(v)) return undefined
   const ok = v.filter(
     (x): x is VantagemDeTraco =>
-      !!x && ['resistencia', 'teste', 'iniciativa', 'morte'].includes(x.em) && (x.contra === undefined || typeof x.contra === 'string'),
+      !!x &&
+      ['resistencia', 'teste', 'iniciativa', 'morte'].includes(x.em) &&
+      (x.contra === undefined || typeof x.contra === 'string') &&
+      (x.quando === undefined || x.quando === 'furia'),
   )
   return ok.length ? ok : undefined
 }
 
 /** Junta as vantagens de todas as habilidades da ficha. */
-export function vantagensDaFicha(habilidades: { nome: string; vantagens?: unknown }[]): VantagemAtiva[] {
-  return habilidades.flatMap((h) => (vantagensValidas(h.vantagens) ?? []).map((v) => ({ ...v, origem: h.nome })))
+export function vantagensDaFicha(habilidades: { nome: string; vantagens?: unknown }[], estados: { furia?: boolean } = {}): VantagemAtiva[] {
+  return habilidades.flatMap((h) =>
+    (vantagensValidas(h.vantagens) ?? []).flatMap((v): VantagemAtiva[] => {
+      if (!v.quando) return [{ ...v, origem: h.nome }]
+      // Vantagem presa a um estado da ficha: com o estado ligado vale sem perguntar; desligado, não vale.
+      if (!estados[v.quando]) return []
+      const { quando: _, ...resto } = v
+      return [{ ...resto, origem: h.nome }]
+    }),
+  )
 }
 
 function serve(v: VantagemAtiva, alvo: AlvoComDesvantagem): boolean {

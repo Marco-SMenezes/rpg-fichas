@@ -119,6 +119,8 @@ export interface FichaCalculada {
   habilidades: HabilidadeNaFicha[]
   /** Vantagens de d20 que as habilidades dão (a ficha aplica ao rolar). */
   vantagens: VantagemAtiva[]
+  /** Fúria do bárbaro: `dano` é o bônus (ausente se a classe não tem Fúria); `ativa` vale só sem armadura pesada. */
+  furia: { ativa: boolean; dano: number } | null
   /** Desvantagens em d20 de armadura, sobrecarga, exaustão e condições (a ficha aplica ao rolar). */
   desvantagens: DesvantagemAtiva[]
   proficiencias: { armaduras: string[]; armas: string[]; ferramentas: string[]; idiomas: string[] }
@@ -731,6 +733,18 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     })
   }
 
+  // Fúria ligada (bárbaro): +dano nos ataques corpo a corpo com Força; a vantagem de Força entra pelas habilidades.
+  const textoDano = regras.flatMap((r) => r.extras?.(ctx) ?? []).find((x) => /^dano d[ae] f[úu]ria$/i.test(x.nome))?.valor
+  const danoDaFuria = textoDano ? Number(/\d+/.exec(textoDano)?.[0]) || 0 : 0
+  const furia = danoDaFuria > 0 ? { ativa: !!p.estado.furia && armadura?.categoria !== 'pesada', dano: danoDaFuria } : null
+  if (furia?.ativa) {
+    for (const a of ataques) {
+      if (a.atributo !== 'for' || /^\d+\/\d+/.test(a.alcance)) continue
+      a.dano = somarAoDano(a.dano, furia.dano)
+      if (a.danoVersatil) a.danoVersatil = somarAoDano(a.danoVersatil, furia.dano)
+    }
+  }
+
   // Habilidades
   const substituidas = substituidasPorOpcionais(p)
   const tiradas = new Set(opcionaisEmUso(p).flatMap((h) => h.tira ?? []))
@@ -832,7 +846,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       : null,
     ataqueFurtivo: classe.id === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
     habilidades,
-    vantagens: vantagensDaFicha(habilidades),
+    vantagens: vantagensDaFicha(habilidades, { furia: furia?.ativa }),
+    furia,
     desvantagens,
     proficiencias: {
       armaduras: armadurasProficientes.map((c) => NOME_CATEGORIA_ARMADURA[c]),
