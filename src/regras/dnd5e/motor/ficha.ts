@@ -13,6 +13,7 @@ import {
   obterSubraca,
 } from '../dados'
 import { dadosAtaqueFurtivo } from '../dados/ladino'
+import { lembretesDeReacao, type Lembrete } from './lembretes'
 import { acoesRolaveisDe, danosExtrasDe, temEvasao, type AcaoRolavel, type DanoExtra } from './habilidadesDeCombate'
 import { resolverEfeitos, type EfeitosResolvidos, type ExtraDeD20 } from './efeitosAtivos'
 import { dadosSopro } from '../dados/racas'
@@ -122,6 +123,8 @@ export interface FichaCalculada {
   /** Bônus em testes com ferramentas de ladrão (Des + proficiência, dobrada com Especialização). */
   ferramentasDeLadrao: number | null
   habilidades: HabilidadeNaFicha[]
+  /** Reações que as habilidades dão, em uma frase cada. */
+  lembretes: Lembrete[]
   /** Vantagens de d20 que as habilidades dão (a ficha aplica ao rolar). */
   vantagens: VantagemAtiva[]
   /** Fúria do bárbaro: `dano` é o bônus (ausente se a classe não tem Fúria); `ativa` vale só sem armadura pesada. */
@@ -897,6 +900,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       : null,
     ataqueFurtivo: classe.id === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
     habilidades,
+    lembretes: lembretesDeReacao(habilidades),
     vantagens: [
       ...vantagensDaFicha(habilidades, { furia: furia?.ativa }),
       ...efeitos.lista.flatMap((e) => (e.def.vantagem ?? []).map((v) => ({ ...v, origem: e.def.nome }))),

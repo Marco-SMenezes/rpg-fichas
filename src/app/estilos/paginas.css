@@ -6371,3 +6371,18 @@ span.termo {
   border-radius: var(--raio);
   background: var(--superficie);
 }
+
+/* Reações da ficha: uma frase por habilidade, na aba Combate. */
+.lembretes {
+  display: grid;
+  gap: var(--e-8);
+  margin-top: var(--e-16);
+}
+.lembretes ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--e-4);
+  font-size: var(--t-14);
+}

@@ -68,6 +68,18 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
         </p>
       )}
       <AcoesRolaveis p={p} f={f} atualizar={atualizar} desativado={!!semAtaque} />
+      {f.lembretes.length > 0 && (
+        <section className="lembretes" aria-label="Reações">
+          <span className="rotulo">Reações</span>
+          <ul>
+            {f.lembretes.map((l) => (
+              <li key={l.nome}>
+                <strong>{l.nome}.</strong> {l.texto}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <DialogoAtaque
         ataque={ataque}
         furtivo={f.ataqueFurtivo}
