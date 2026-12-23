@@ -1,0 +1,101 @@
+/**
+ * Conta do efeito de uma magia: o que rolar (ataque, dano, cura) e a resistência do alvo,
+ * já com o aumento pelo espaço usado e pelo nível do personagem (truques). Puro, para testar.
+ */
+import { EFEITOS_DE_MAGIA } from '../dados/efeitosDeMagia'
+import type { Atributo, EfeitoDeMagia, Magia } from '../tipos'
+
+/** O efeito da magia: o que vem nos dados dela ou, no SRD, a tabela do código. */
+export const efeitoDaMagia = (m: Pick<Magia, 'id' | 'efeito'>): EfeitoDeMagia | null => m.efeito ?? EFEITOS_DE_MAGIA[m.id] ?? null
+
+export interface ContextoDoEfeito {
+  /** Nível do espaço gasto (ignorado nos truques). */
+  espaco: number
+  nivelDoPersonagem: number
+  /** Modificador do atributo de conjuração. */
+  mod: number
+  cd: number
+  ataque: number
+}
+
+export interface PlanoDeMagia {
+  /** Bônus da jogada de ataque, ou null se a magia não ataca. */
+  ataque: number | null
+  teste: { atributo: Atributo; cd: number; metade: boolean } | null
+  /** Expressão do dano (cada projétil já somado), ou null. */
+  dano: string | null
+  tipoDano: string
+  cura: string | null
+  /** Quantos projéteis saem (1 se não for de projéteis). */
+  projeteis: number
+}
+
+const FORMA = /^(\d+)d(\d+)(?:([+-]\d+))?$/
+
+/** Junta termos de dados e valores fixos: "8d6" + "2d6" → "10d6"; "1d4+1" × 3 → "3d4+3". */
+export function somarExpressoes(...partes: string[]): string {
+  const porLado = new Map<number, number>()
+  let fixo = 0
+  for (const parte of partes) {
+    for (const termo of parte.replace(/\s+/g, '').match(/[+-]?[^+-]+/g) ?? []) {
+      const m = /^([+-]?)(\d*)d(\d+)$/.exec(termo)
+      if (m) {
+        const n = (m[2] === '' ? 1 : Number(m[2])) * (m[1] === '-' ? -1 : 1)
+        porLado.set(Number(m[3]), (porLado.get(Number(m[3])) ?? 0) + n)
+      } else fixo += Number(termo)
+    }
+  }
+  const dados = [...porLado.entries()]
+    .filter(([, n]) => n !== 0)
+    .sort((a, b) => b[0] - a[0])
+    .map(([lados, n]) => `${n}d${lados}`)
+  const resto = fixo === 0 ? '' : fixo > 0 ? `+${fixo}` : `${fixo}`
+  const texto = dados.join('+') + resto
+  return texto.startsWith('+') ? texto.slice(1) : texto || '0'
+}
+
+/** Repete a expressão `vezes` vezes ("1d4+1" × 3 = "3d4+3"). */
+export const repetir = (expressao: string, vezes: number): string => somarExpressoes(...Array.from({ length: vezes }, () => expressao))
+
+/** Dados extras de um truque conforme o nível do personagem: 1 até o 4º, 2 do 5º, 3 do 11º, 4 do 17º. */
+export const multiplicadorDeTruque = (nivel: number): number => 1 + (nivel >= 5 ? 1 : 0) + (nivel >= 11 ? 1 : 0) + (nivel >= 17 ? 1 : 0)
+
+export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: ContextoDoEfeito): PlanoDeMagia | null {
+  const e = efeitoDaMagia(m)
+  if (!e) return null
+  const acima = m.nivel === 0 ? 0 : Math.max(0, ctx.espaco - m.nivel)
+  const extras = Math.floor(acima / (e.acada ?? 1))
+  const somaMod = e.somaMod ? ctx.mod : 0
+
+  let projeteis = e.projeteis ?? 1
+  if (e.truque === 'raios') projeteis = multiplicadorDeTruque(ctx.nivelDoPersonagem)
+  else projeteis += (e.projeteisPorNivel ?? 0) * acima
+
+  const partes = (base: string, vezes: number) => {
+    const lista = [vezes > 1 ? repetir(base, vezes) : base]
+    if (e.porNivel && extras > 0) lista.push(repetir(e.porNivel, extras))
+    if (somaMod) lista.push(String(somaMod))
+    return somarExpressoes(...lista)
+  }
+  const porProjetil = e.projeteis !== undefined || e.truque === 'raios'
+  const dano = e.dano
+    ? partes(e.truque === 'dados' ? repetirDados(e.dano, multiplicadorDeTruque(ctx.nivelDoPersonagem)) : e.dano, porProjetil ? projeteis : 1)
+    : null
+  const cura = e.cura ? partes(e.cura, 1) : null
+
+  return {
+    ataque: e.ataque ? ctx.ataque : null,
+    teste: e.teste ? { atributo: e.teste, cd: ctx.cd, metade: !!e.metade } : null,
+    dano,
+    tipoDano: e.tipoDano ?? '',
+    cura,
+    projeteis,
+  }
+}
+
+/** Multiplica só a quantidade de dados ("1d8" × 2 = "2d8"), sem mexer em valores fixos. */
+function repetirDados(expressao: string, vezes: number): string {
+  const m = FORMA.exec(expressao.replace(/\s+/g, ''))
+  if (!m) return expressao
+  return `${Number(m[1]) * vezes}d${m[2]}${m[3] ?? ''}`
+}

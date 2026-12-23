@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import { MAGIAS } from '../dados/magias'
+import { EFEITOS_DE_MAGIA } from '../dados/efeitosDeMagia'
+import { interpretar } from '../../../rolagem/rolagem'
+import { efeitoDaMagia, multiplicadorDeTruque, planoDaMagia, repetir, somarExpressoes } from './efeitoDeMagia'
+
+const ctx = { espaco: 3, nivelDoPersonagem: 5, mod: 3, cd: 15, ataque: 7 }
+const magia = (id: string) => MAGIAS.find((m) => m.id === id)!
+
+describe('expressões', () => {
+  it('soma dados do mesmo lado e valores fixos', () => {
+    expect(somarExpressoes('8d6', '2d6')).toBe('10d6')
+    expect(somarExpressoes('1d8', '3')).toBe('1d8+3')
+    expect(somarExpressoes('2d8', '4d6', '-2')).toBe('2d8+4d6-2'.replace('2d8+4d6', '2d8+4d6'))
+    expect(repetir('1d4+1', 3)).toBe('3d4+3')
+    expect(somarExpressoes('70')).toBe('70')
+  })
+  it('truque cresce nos níveis 5, 11 e 17', () => {
+    expect([1, 4, 5, 10, 11, 16, 17, 20].map(multiplicadorDeTruque)).toEqual([1, 1, 2, 2, 3, 3, 4, 4])
+  })
+})
+
+describe('plano da magia', () => {
+  it('Bola de Fogo sobe 1d6 por nível de espaço acima do 3º', () => {
+    expect(planoDaMagia(magia('bola-de-fogo'), ctx)?.dano).toBe('8d6')
+    const p = planoDaMagia(magia('bola-de-fogo'), { ...ctx, espaco: 5 })!
+    expect(p.dano).toBe('10d6')
+    expect(p.teste).toEqual({ atributo: 'des', cd: 15, metade: true })
+    expect(p.ataque).toBeNull()
+  })
+  it('Mísseis Mágicos: três dardos, mais um por nível', () => {
+    expect(planoDaMagia(magia('misseis-magicos'), { ...ctx, espaco: 1 })?.dano).toBe('3d4+3')
+    expect(planoDaMagia(magia('misseis-magicos'), { ...ctx, espaco: 3 })?.dano).toBe('5d4+5')
+  })
+  it('truque de dano cresce com o nível do personagem', () => {
+    expect(planoDaMagia(magia('raio-de-fogo'), { ...ctx, nivelDoPersonagem: 4 })?.dano).toBe('1d10')
+    const p = planoDaMagia(magia('raio-de-fogo'), { ...ctx, nivelDoPersonagem: 11 })!
+    expect(p.dano).toBe('3d10')
+    expect(p.ataque).toBe(7)
+  })
+  it('Rajada Mística: um raio a mais nos níveis 5, 11 e 17', () => {
+    expect(planoDaMagia(magia('rajada-mistica'), { ...ctx, nivelDoPersonagem: 5 })).toMatchObject({ dano: '2d10', projeteis: 2 })
+    expect(planoDaMagia(magia('rajada-mistica'), { ...ctx, nivelDoPersonagem: 1 })).toMatchObject({ dano: '1d10', projeteis: 1 })
+  })
+  it('cura soma o modificador de conjuração e o dado por nível', () => {
+    expect(planoDaMagia(magia('curar-ferimentos'), { ...ctx, espaco: 1 })?.cura).toBe('1d8+3')
+    expect(planoDaMagia(magia('curar-ferimentos'), { ...ctx, espaco: 3 })?.cura).toBe('3d8+3')
+  })
+  it('dado extra a cada 2 níveis (Lâmina Flamejante)', () => {
+    expect(planoDaMagia(magia('lamina-flamejante'), { ...ctx, espaco: 3 })?.dano).toBe('3d6')
+    expect(planoDaMagia(magia('lamina-flamejante'), { ...ctx, espaco: 4 })?.dano).toBe('4d6')
+  })
+  it('magia sem efeito não tem plano', () => {
+    expect(planoDaMagia(magia('luz'), ctx)).toBeNull()
+  })
+})
+
+describe('tabela do SRD', () => {
+  it('só cita magias que existem e toda expressão rola', () => {
+    for (const [id, e] of Object.entries(EFEITOS_DE_MAGIA)) {
+      const m = MAGIAS.find((x) => x.id === id)
+      expect(m, id).toBeTruthy()
+      expect(efeitoDaMagia(m!)).toBe(e)
+      for (const expr of [e.dano, e.cura, e.porNivel]) if (expr) expect(interpretar(expr), `${id}: ${expr}`).not.toBeNull()
+    }
+  })
+})
