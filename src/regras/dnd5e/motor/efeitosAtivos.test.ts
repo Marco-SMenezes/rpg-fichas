@@ -25,6 +25,15 @@ function ficha(classeId = 'clerigo'): Personagem {
   })
 }
 
+describe('efeitos do Canalizar Divindade', () => {
+  it('Arma Sagrada soma o Carisma escolhido nos ataques e Ataque Dirigido soma 10', () => {
+    const p = alternarEfeito(alternarEfeito(ficha(), 'arma-sagrada'), 'ataque-dirigido')
+    const { d20 } = resolverEfeitos(p.estado.efeitos)
+    expect(comExtrasDeD20('1d20+5', d20, 'ataque').expressao).toBe('1d20+5+3+10')
+    expect(comExtrasDeD20('1d20+5', d20, 'teste').expressao).toBe('1d20+5')
+  })
+})
+
 describe('efeitos ativos', () => {
   it('Escudo da Fé soma 2 na CA e some ao descansar', () => {
     const p = ficha()

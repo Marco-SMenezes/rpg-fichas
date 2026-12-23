@@ -60,6 +60,21 @@ export const EFEITOS_ATIVOS: EfeitoAtivoDef[] = [
     resistencias: 1,
     valor: { rotulo: 'Bônus nas resistências', opcoes: [1, 2, 3, 4, 5], padrao: 2 },
   },
+  {
+    id: 'arma-sagrada',
+    nome: 'Arma Sagrada',
+    origem: 'Canalizar Divindade (Paladino)',
+    resumo: 'Soma o Carisma nas jogadas de ataque com a arma por 10 minutos.',
+    d20: { em: ['ataque'], expressao: '+{v}' },
+    valor: { rotulo: 'Bônus de Carisma', opcoes: [1, 2, 3, 4, 5], padrao: 3 },
+  },
+  {
+    id: 'ataque-dirigido',
+    nome: 'Ataque Dirigido',
+    origem: 'Canalizar Divindade (Guerra)',
+    resumo: '+10 numa jogada de ataque; desligue depois de usar.',
+    d20: { em: ['ataque'], expressao: '+10' },
+  },
   { id: 'escudo-da-fe', nome: 'Escudo da Fé', origem: 'Escudo da Fé (magia)', resumo: '+2 na CA.', ca: 2 },
   { id: 'escudo-arcano', nome: 'Escudo Arcano', origem: 'Escudo Arcano (magia)', resumo: '+5 na CA até o início do seu próximo turno.', ca: 5 },
   {
