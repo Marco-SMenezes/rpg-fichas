@@ -30,11 +30,25 @@ export type ValoresAtributos = Record<Atributo, number>
 export type Pagina = number | null
 
 /** Texto curto em palavras próprias + página do livro. Nunca o texto original. */
+/** Onde uma habilidade dá vantagem numa rolagem de d20 da própria ficha. */
+export interface VantagemDeTraco {
+  /** resistencia = salvaguarda; teste = teste de atributo ou de perícia; iniciativa. */
+  em: 'resistencia' | 'teste' | 'iniciativa'
+  /** Atributos em que vale (resistência, teste de atributo e perícias desse atributo). Ausente (sem perícias) = todos. */
+  atributos?: Atributo[]
+  /** Ids de perícias em que vale (só em `teste`). */
+  pericias?: string[]
+  /** Quando só vale numa situação, escrita como aparece ao rolar (ex.: "enfeitiçado, amedrontado"). Ausente = sempre vale. */
+  contra?: string
+}
+
 export interface Habilidade {
   id: string
   nome: string
   resumo: string
   pagina: Pagina
+  /** Vantagens em d20 que a habilidade dá; a ficha as aplica ao rolar. */
+  vantagens?: VantagemDeTraco[]
   /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
   /** Regra opcional de livro (Caldeirão de Tasha): só aparece com o livro ligado, e o mestre decide se vale. */

@@ -1,6 +1,13 @@
-import type { Classe, HabilidadeDeClasse, Subclasse } from '../tipos'
+import type { Classe, HabilidadeDeClasse, Subclasse, VantagemDeTraco } from '../tipos'
 
-const h = (nivel: number, id: string, nome: string, pagina: number, resumo: string): HabilidadeDeClasse => ({ nivel, id, nome, pagina, resumo })
+const h = (nivel: number, id: string, nome: string, pagina: number, resumo: string, vantagens?: VantagemDeTraco[]): HabilidadeDeClasse => ({
+  nivel,
+  id,
+  nome,
+  pagina,
+  resumo,
+  ...(vantagens ? { vantagens } : {}),
+})
 
 const escola = (id: string, nome: string, pagina: number, resumo: string, habilidades: HabilidadeDeClasse[], extra: Partial<Subclasse> = {}): Subclasse => ({
   id,
@@ -72,7 +79,7 @@ export const MAGO: Classe = {
       h(2, 'abj-protecao', 'Proteção Arcana', 97, 'Ao conjurar abjuração de 1º nível ou mais, cria uma proteção com 2 × nível + Int PV que absorve dano; recarrega com novas abjurações.'),
       h(6, 'abj-projetada', 'Proteção Projetada', 97, 'Reação: a Proteção Arcana absorve dano de uma criatura a 9 m.'),
       h(10, 'abj-aprimorada', 'Abjuração Aprimorada', 97, 'Soma a proficiência nos testes de atributo de magias de abjuração (como contramágica).'),
-      h(14, 'abj-resistencia', 'Resistência à Magia', 98, 'Vantagem em resistências contra magia e resistência a dano de magias.'),
+      h(14, 'abj-resistencia', 'Resistência à Magia', 98, 'Vantagem em resistências contra magia e resistência a dano de magias.', [{ em: 'resistencia', contra: 'magia' }]),
     ]),
     escola('adivinhacao', 'Escola de Adivinhação', 98, 'Ver o futuro e desvendar segredos.', [
       h(2, 'adiv-instruida', 'Adivinhação Instruída', 98, 'Copia magias de adivinhação pela metade do tempo e do custo.'),

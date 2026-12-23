@@ -217,9 +217,9 @@ export function BlocoCA({ p, f, atualizar }: PropsBloco) {
 }
 
 export function BlocoIniciativa({ f }: PropsBloco) {
-  const { rolar } = useRolador()
+  const { rolarTeste } = useRolador()
   return (
-    <button type="button" className="valor" onClick={() => rolar(expressaoTeste(f.iniciativa), { rotulo: 'Iniciativa' })}>
+    <button type="button" className="valor" onClick={() => rolarTeste(f.vantagens, { em: 'iniciativa' }, expressaoTeste(f.iniciativa), 'Iniciativa')}>
       <span className="valor__numero numeros">{sinal(f.iniciativa)}</span>
       <span className="valor__detalhe">tocar para rolar</span>
     </button>

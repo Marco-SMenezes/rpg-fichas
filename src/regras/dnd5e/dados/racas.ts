@@ -1,8 +1,14 @@
-import type { AncestralDraconico, Habilidade, Raca } from '../tipos'
+import type { AncestralDraconico, Habilidade, Raca, VantagemDeTraco } from '../tipos'
 
 /** Raças do Livro do Jogador (cap. 2). Resumos em palavras próprias. */
 
-const t = (id: string, nome: string, resumo: string, pagina: number): Habilidade => ({ id, nome, resumo, pagina })
+const t = (id: string, nome: string, resumo: string, pagina: number, vantagens?: VantagemDeTraco[]): Habilidade => ({
+  id,
+  nome,
+  resumo,
+  pagina,
+  ...(vantagens ? { vantagens } : {}),
+})
 
 const visao = (raca: string, pagina: number, alcance = 18) =>
   t(`${raca}-visao`, 'Visão no Escuro', `Enxerga na penumbra a até ${alcance} m como em luz plena, e no escuro como penumbra (sem cores).`, pagina)
@@ -27,7 +33,7 @@ export const ANAO: Raca = {
   tracos: [
     t('anao-deslocamento', 'Deslocamento', '7,5 m, e armadura pesada não reduz o deslocamento.', 20),
     visao('anao', 20),
-    t('anao-resiliencia', 'Resiliência Anã', 'Vantagem em resistências contra veneno e resistência a dano de veneno.', 20),
+    t('anao-resiliencia', 'Resiliência Anã', 'Vantagem em resistências contra veneno e resistência a dano de veneno.', 20, [{ em: 'resistencia', contra: 'veneno' }]),
     t('anao-combate', 'Treinamento Anão em Combate', 'Proficiência com machado de batalha, machadinha, martelo leve e martelo de guerra.', 20),
     t('anao-ferramenta', 'Proficiência com Ferramentas', 'Uma ferramenta de artesão à escolha: ferreiro, cervejeiro ou pedreiro.', 21),
     t('anao-rochas', 'Especialização em Rochas', 'Em testes de História sobre a origem de trabalhos em pedra, conta como proficiente e dobra o bônus.', 21),
@@ -62,7 +68,7 @@ export const ELFO: Raca = {
   tracos: [
     visao('elfo', 23),
     t('elfo-sentidos', 'Sentidos Aguçados', 'Proficiência em Percepção.', 23),
-    t('elfo-ancestral', 'Ancestral Feérico', 'Vantagem em resistências contra ficar enfeitiçado; magia não o põe para dormir.', 23),
+    t('elfo-ancestral', 'Ancestral Feérico', 'Vantagem em resistências contra ficar enfeitiçado; magia não o põe para dormir.', 23, [{ em: 'resistencia', contra: 'enfeitiçado' }]),
     t('elfo-transe', 'Transe', 'Não dorme: medita 4 horas e recebe o mesmo benefício de 8 horas de sono.', 23),
   ],
   subracas: [
@@ -95,7 +101,7 @@ export const HALFLING: Raca = {
   armas: [],
   tracos: [
     t('halfling-sortudo', 'Sortudo', 'Ao tirar 1 natural num ataque, teste ou resistência, rola de novo e fica com o novo resultado.', 28),
-    t('halfling-bravura', 'Bravura', 'Vantagem em resistências contra ficar amedrontado.', 28),
+    t('halfling-bravura', 'Bravura', 'Vantagem em resistências contra ficar amedrontado.', 28, [{ em: 'resistencia', contra: 'amedrontado' }]),
     t('halfling-agilidade', 'Agilidade Halfling', 'Pode atravessar o espaço de criaturas maiores que você.', 28),
   ],
   subracas: [
@@ -184,7 +190,7 @@ export const GNOMO: Raca = {
   visaoNoEscuro: 18,
   tracos: [
     visao('gnomo', 36),
-    t('gnomo-esperteza', 'Esperteza Gnômica', 'Vantagem em resistências de Inteligência, Sabedoria e Carisma contra magia.', 36),
+    t('gnomo-esperteza', 'Esperteza Gnômica', 'Vantagem em resistências de Inteligência, Sabedoria e Carisma contra magia.', 36, [{ em: 'resistencia', atributos: ['int', 'sab', 'car'], contra: 'magia' }]),
   ],
   subracas: [
     {
@@ -220,7 +226,7 @@ export const MEIO_ELFO: Raca = {
   tracos: [
     t('meio-elfo-atributos', 'Aumento no Valor de Habilidade', 'Carisma +2 e +1 em outros dois atributos à escolha.', 39),
     visao('meio-elfo', 39),
-    t('meio-elfo-ancestral', 'Ancestral Feérico', 'Vantagem em resistências contra ficar enfeitiçado; magia não o põe para dormir.', 39),
+    t('meio-elfo-ancestral', 'Ancestral Feérico', 'Vantagem em resistências contra ficar enfeitiçado; magia não o põe para dormir.', 39, [{ em: 'resistencia', contra: 'enfeitiçado' }]),
     t('meio-elfo-versatilidade', 'Versatilidade em Perícia', 'Proficiência em duas perícias à escolha.', 39),
     t('meio-elfo-idioma', 'Idiomas', 'Comum, Élfico e mais um à escolha.', 39),
   ],

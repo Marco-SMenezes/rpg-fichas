@@ -925,3 +925,16 @@ html:has(dialog[open]) {
     transform: translateY(10px);
   }
 }
+
+.pergunta-vantagem {
+  display: grid;
+  gap: var(--e-8);
+}
+.pergunta-vantagem .botao {
+  justify-content: space-between;
+  gap: var(--e-8);
+}
+.pergunta-vantagem .botao .suave {
+  color: inherit;
+  opacity: 0.75;
+}
