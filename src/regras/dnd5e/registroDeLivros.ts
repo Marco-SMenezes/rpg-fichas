@@ -4,6 +4,7 @@
  * As telas escondem o que é de livro desligado (`filtrarPorLivros`).
  * Só entra dado simples (texto e números); regras que exigem cálculo próprio ficam como texto até terem código.
  */
+import { efeitoValido } from './motor/efeitoDeMagia'
 import { ANTECEDENTES, CLASSES, RACAS } from './dados'
 import { ARMAS } from './dados/equipamento'
 import { MAESTRIAS, propriedadeDeMaestria } from './maestrias'
@@ -362,6 +363,11 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       continue
     }
     const nova = { ...m, fonte: livro }
+    // Números da magia com defeito não entram: a magia fica só com o texto.
+    if (nova.efeito !== undefined && !efeitoValido(nova.efeito)) {
+      relatorio.ignorados.push(`${m.id}: efeito da magia inválido`)
+      delete nova.efeito
+    }
     MAGIAS.push(nova)
     // A ficha procura magias pelo id: sem isto, magia de livro escolhida sumiria da lista do personagem.
     MAGIA_POR_ID[nova.id] = nova

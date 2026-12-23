@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAGIAS } from '../dados/magias'
 import { EFEITOS_DE_MAGIA } from '../dados/efeitosDeMagia'
 import { interpretar } from '../../../rolagem/rolagem'
-import { efeitoDaMagia, multiplicadorDeTruque, planoDaMagia, repetir, somarExpressoes } from './efeitoDeMagia'
+import { efeitoDaMagia, efeitoValido, multiplicadorDeTruque, planoDaMagia, repetir, somarExpressoes } from './efeitoDeMagia'
 
 const ctx = { espaco: 3, nivelDoPersonagem: 5, mod: 3, cd: 15, ataque: 7 }
 const magia = (id: string) => MAGIAS.find((m) => m.id === id)!
@@ -63,5 +63,19 @@ describe('tabela do SRD', () => {
       expect(efeitoDaMagia(m!)).toBe(e)
       for (const expr of [e.dano, e.cura, e.porNivel]) if (expr) expect(interpretar(expr), `${id}: ${expr}`).not.toBeNull()
     }
+  })
+})
+
+describe('efeito vindo de um livro', () => {
+  it('aceita números bem formados e recusa o resto', () => {
+    expect(efeitoValido({ teste: 'des', dano: '8d6', tipoDano: 'fogo', metade: true, porNivel: '1d6' })).toBe(true)
+    expect(efeitoValido({ cura: '70' })).toBe(true)
+    expect(efeitoValido({ dano: '2d10+4d6' })).toBe(true)
+    expect(efeitoValido({ dano: '0d6' })).toBe(false)
+    expect(efeitoValido({ dano: 'muito' })).toBe(false)
+    expect(efeitoValido({ ataque: true })).toBe(false)
+    expect(efeitoValido({ dano: '1d6', teste: 'xyz' })).toBe(false)
+    expect(efeitoValido({ dano: '1d6', truque: 'sempre' })).toBe(false)
+    expect(efeitoValido(null)).toBe(false)
   })
 })
