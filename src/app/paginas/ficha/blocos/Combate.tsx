@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Ataque } from '../../../../regras/dnd5e/motor/ficha'
+import { desvantagensPara, modoDeD20, type DesvantagemAtiva } from '../../../../regras/dnd5e/motor/vantagens'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { expressaoTeste, sinal, type Modo } from '../../../../rolagem/rolagem'
 import { Dialogo } from '../../../componentes/Dialogo'
@@ -49,7 +50,7 @@ export function BlocoAtaques({ p, f }: PropsBloco) {
           aparecem ao tocar no ataque.
         </p>
       )}
-      <DialogoAtaque ataque={ataque} furtivo={f.ataqueFurtivo} assassino={assassino} aoFechar={() => setAtaque(null)} />
+      <DialogoAtaque ataque={ataque} furtivo={f.ataqueFurtivo} assassino={assassino} desvantagens={f.desvantagens} aoFechar={() => setAtaque(null)} />
     </>
   )
 }
@@ -70,15 +71,19 @@ function Sopro({ sopro, desativado }: { sopro: NonNullable<PropsBloco['f']['sopr
   )
 }
 
+const chaveDe = (d: DesvantagemAtiva) => `${d.origem}|${d.contra}`
+
 function DialogoAtaque({
   ataque,
   furtivo,
   assassino,
+  desvantagens,
   aoFechar,
 }: {
   ataque: Ataque | null
   furtivo: string | null
   assassino: boolean
+  desvantagens: DesvantagemAtiva[]
   aoFechar: () => void
 }) {
   const { rolar, modo: modoGlobal } = useRolador()
@@ -89,6 +94,7 @@ function DialogoAtaque({
   const [critico, setCritico] = useState(false)
   const [duasMaos, setDuasMaos] = useState(false)
   const [aberto, setAberto] = useState<string | null>(null)
+  const [condMarcadas, setCondMarcadas] = useState<string[]>([])
 
   // Cada ataque é uma situação nova: as opções voltam ao padrão sempre que a janela abre.
   if (ataque && aberto !== ataque.uid) {
@@ -99,10 +105,13 @@ function DialogoAtaque({
     setSurpreso(false)
     setCritico(false)
     setDuasMaos(false)
+    setCondMarcadas([])
   }
   if (!ataque && aberto) setAberto(null)
 
-  const modoFinal: Modo = naoAgiu && modo !== 'desvantagem' ? 'vantagem' : naoAgiu && modo === 'desvantagem' ? 'normal' : modo
+  const doAtaque = desvantagensPara(desvantagens, { em: 'ataque', atributo: ataque?.atributo })
+  const desvAplicadas = [...doAtaque.sempre, ...doAtaque.condicionais.filter((d) => condMarcadas.includes(chaveDe(d)))]
+  const modoFinal: Modo = modoDeD20(modo, naoAgiu, desvAplicadas.length > 0)
   const ehCritico = critico || surpreso
   const podeFurtivo = !!furtivo && !!ataque?.furtivo
 
@@ -124,9 +133,25 @@ function DialogoAtaque({
                 </button>
               ))}
             </div>
+            {doAtaque.sempre.length > 0 && (
+              <span className="suave">Desvantagem: {[...new Set(doAtaque.sempre.map((d) => d.origem))].join(', ')}</span>
+            )}
           </div>
 
           <div className="lista-opcoes">
+            {doAtaque.condicionais.map((d) => (
+              <label key={chaveDe(d)} className="opcao">
+                <input
+                  type="checkbox"
+                  checked={condMarcadas.includes(chaveDe(d))}
+                  onChange={(e) => setCondMarcadas((m) => (e.target.checked ? [...m, chaveDe(d)] : m.filter((x) => x !== chaveDe(d))))}
+                />
+                <span className="opcao__texto">
+                  <span className="opcao__titulo">Desvantagem: {d.contra}</span>
+                  <span className="opcao__detalhe">{d.origem}</span>
+                </span>
+              </label>
+            ))}
             {assassino && (
               <>
                 <label className="opcao">
@@ -178,7 +203,10 @@ function DialogoAtaque({
               type="button"
               className="botao botao--primario"
               onClick={() => {
-                rolar(expressaoTeste(ataque.bonusAtaque), { rotulo: `Ataque: ${ataque.nome}`, modo: modoFinal })
+                rolar(expressaoTeste(ataque.bonusAtaque), {
+                  rotulo: `Ataque: ${ataque.nome}${desvAplicadas.length ? ` (${[...new Set(desvAplicadas.map((d) => d.origem))].join(', ')})` : ''}`,
+                  modo: modoFinal,
+                })
                 aoFechar()
               }}
             >

@@ -36,7 +36,7 @@ export function vantagensDaFicha(habilidades: { nome: string; vantagens?: unknow
   return habilidades.flatMap((h) => (vantagensValidas(h.vantagens) ?? []).map((v) => ({ ...v, origem: h.nome })))
 }
 
-function serve(v: VantagemAtiva, alvo: AlvoDeRolagem): boolean {
+function serve(v: VantagemAtiva, alvo: AlvoComDesvantagem): boolean {
   if (v.em !== alvo.em) return false
   if (v.em === 'iniciativa') return true
   if (v.em === 'resistencia') return !v.atributos || (alvo.atributo !== undefined && v.atributos.includes(alvo.atributo))
@@ -46,13 +46,52 @@ function serve(v: VantagemAtiva, alvo: AlvoDeRolagem): boolean {
   return !!v.atributos && alvo.atributo !== undefined && v.atributos.includes(alvo.atributo)
 }
 
-export function vantagensPara(lista: VantagemAtiva[], alvo: AlvoDeRolagem): VantagensDaRolagem {
+export function vantagensPara(lista: VantagemAtiva[], alvo: AlvoComDesvantagem): VantagensDaRolagem {
   const servem = lista.filter((v) => serve(v, alvo))
   return { sempre: servem.filter((v) => !v.contra), condicionais: servem.filter((v) => v.contra) }
 }
 
-/** Vantagem e desvantagem se anulam; várias vantagens contam como uma só (LdJ p. 173). */
+/** Uma desvantagem de d20 que a ficha tem (armadura, sobrecarga, condição…), com o que a causa. */
+export interface DesvantagemAtiva {
+  em: VantagemDeTraco['em'] | 'ataque'
+  /** Atributos em que vale. Ausente = todos. */
+  atributos?: Atributo[]
+  /** Só vale numa situação (ex.: "vê a fonte do medo"). Ausente = sempre vale. */
+  contra?: string
+  origem: string
+}
+
+/** O que está sendo rolado, incluindo ataques (só as desvantagens afetam ataques por aqui). */
+export interface AlvoComDesvantagem extends Omit<AlvoDeRolagem, 'em'> {
+  em: AlvoDeRolagem['em'] | 'ataque'
+}
+
+export interface DesvantagensDaRolagem {
+  sempre: DesvantagemAtiva[]
+  condicionais: DesvantagemAtiva[]
+}
+
+export function desvantagensPara(lista: DesvantagemAtiva[], alvo: AlvoComDesvantagem): DesvantagensDaRolagem {
+  // A iniciativa é um teste de Destreza.
+  const em = alvo.em === 'iniciativa' ? 'teste' : alvo.em
+  const atributo = alvo.em === 'iniciativa' ? 'des' : alvo.atributo
+  const servem = lista.filter((d) => {
+    const dEm = d.em === 'iniciativa' ? 'teste' : d.em
+    if (dEm !== em) return false
+    return !d.atributos || (atributo !== undefined && d.atributos.includes(atributo))
+  })
+  return { sempre: servem.filter((d) => !d.contra), condicionais: servem.filter((d) => d.contra) }
+}
+
+/** Vantagem e desvantagem se anulam, qualquer que seja o número de cada uma (LdJ p. 173). */
+export function modoDeD20(manual: Modo, comVantagem: boolean, comDesvantagem: boolean): Modo {
+  const vant = comVantagem || manual === 'vantagem'
+  const desv = comDesvantagem || manual === 'desvantagem'
+  if (vant && desv) return 'normal'
+  return vant ? 'vantagem' : desv ? 'desvantagem' : 'normal'
+}
+
+/** Soma uma vantagem ao modo manual (atalho de `modoDeD20`). */
 export function combinarModo(manual: Modo, comVantagem: boolean): Modo {
-  if (!comVantagem) return manual
-  return manual === 'desvantagem' ? 'normal' : 'vantagem'
+  return modoDeD20(manual, comVantagem, false)
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { combinarModo, vantagensDaFicha, vantagensPara } from './vantagens'
+import { combinarModo, desvantagensPara, modoDeD20, vantagensDaFicha, vantagensPara } from './vantagens'
 
 const lista = vantagensDaFicha([
   { nome: 'Serenidade', vantagens: [{ em: 'resistencia', contra: 'enfeitiçado, amedrontado' }] },
@@ -44,5 +44,29 @@ describe('vantagens vindas de livros da nuvem', () => {
   it('ignora itens malformados', () => {
     const l = vantagensDaFicha([{ nome: 'X', vantagens: [{ em: 'ataque' }, null, { em: 'iniciativa' }, { em: 'teste', contra: 3 }] }, { nome: 'Y', vantagens: 'sim' }])
     expect(l.map((v) => `${v.origem}:${v.em}`)).toEqual(['X:iniciativa'])
+  })
+})
+
+describe('desvantagens', () => {
+  const lista = [
+    { em: 'teste' as const, atributos: ['for' as const, 'des' as const], origem: 'Sem proficiência em Cota de malha' },
+    { em: 'ataque' as const, contra: 'vê a fonte do medo', origem: 'Amedrontado' },
+    { em: 'resistencia' as const, atributos: ['des' as const], origem: 'Impedido' },
+  ]
+  it('filtra por tipo e atributo, separando as condicionais', () => {
+    expect(desvantagensPara(lista, { em: 'teste', atributo: 'for' }).sempre.map((d) => d.origem)).toEqual(['Sem proficiência em Cota de malha'])
+    expect(desvantagensPara(lista, { em: 'teste', atributo: 'sab' }).sempre).toEqual([])
+    expect(desvantagensPara(lista, { em: 'ataque', atributo: 'for' }).condicionais.map((d) => d.origem)).toEqual(['Amedrontado'])
+    expect(desvantagensPara(lista, { em: 'resistencia', atributo: 'des' }).sempre.map((d) => d.origem)).toEqual(['Impedido'])
+  })
+  it('a iniciativa conta como teste de Destreza', () => {
+    expect(desvantagensPara(lista, { em: 'iniciativa' }).sempre).toHaveLength(1)
+  })
+  it('vantagem e desvantagem se anulam, qualquer que seja o número de cada', () => {
+    expect(modoDeD20('normal', false, true)).toBe('desvantagem')
+    expect(modoDeD20('normal', true, true)).toBe('normal')
+    expect(modoDeD20('vantagem', false, true)).toBe('normal')
+    expect(modoDeD20('desvantagem', true, false)).toBe('normal')
+    expect(modoDeD20('normal', false, false)).toBe('normal')
   })
 })
