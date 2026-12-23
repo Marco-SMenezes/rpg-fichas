@@ -6,9 +6,13 @@ import type { Monstro } from '../../../../regras/dnd5e/dados/monstros/tipos'
 import { modificador } from '../../../../regras/dnd5e/motor/calculos'
 import {
   RECURSO_FORMA_SELVAGEM,
+  RECURSO_FORMA_SELVAGEM_2024,
+  alternarFormaConhecida,
   assumirForma,
   curaNaForma,
   danoNaForma,
+  eDruida2024,
+  formasConhecidasMaximo,
   motivoDaFeraNaoServir,
   sairDaForma,
   usosDaFormaSelvagem,
@@ -18,31 +22,64 @@ import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
 import type { PropsBloco } from '../contexto'
 
-export const temRecursoDeForma = (f: PropsBloco['f']): boolean => f.recursos.some((r) => r.id === RECURSO_FORMA_SELVAGEM)
+export const temRecursoDeForma = (f: PropsBloco['f']): boolean =>
+  f.recursos.some((r) => r.id === RECURSO_FORMA_SELVAGEM || r.id === RECURSO_FORMA_SELVAGEM_2024)
 
 const ROTULO: Record<'for' | 'des' | 'con', string> = { for: 'FOR', des: 'DES', con: 'CON' }
 
 export function BlocoFormaSelvagem({ p, atualizar }: PropsBloco) {
   const [escolhendo, setEscolhendo] = useState(false)
+  const [conhecendo, setConhecendo] = useState(false)
   const forma = p.estado.forma
   const usos = usosDaFormaSelvagem(p)
 
   if (!forma) {
+    const de2024 = eDruida2024(p)
+    const conhecidas = p.estado.formasConhecidas ?? []
     return (
       <>
-        <p className="numeros">{usos === null ? 'Sem limite de usos.' : `${usos} ${usos === 1 ? 'uso' : 'usos'} até o próximo descanso curto.`}</p>
-        <button type="button" className="botao botao--primario" disabled={usos !== null && usos < 1} onClick={() => setEscolhendo(true)}>
-          Assumir uma forma
-        </button>
+        <p className="numeros">
+          {usos === null ? 'Sem limite de usos.' : `${usos} ${usos === 1 ? 'uso' : 'usos'} ${de2024 ? 'restantes' : 'até o próximo descanso curto'}.`}
+        </p>
+        {de2024 && (
+          <p className="numeros">
+            Formas conhecidas: {conhecidas.length} de {formasConhecidasMaximo(p.nivel)}
+          </p>
+        )}
+        <div className="acoes acoes--duas">
+          <button
+            type="button"
+            className="botao botao--primario"
+            disabled={(usos !== null && usos < 1) || (de2024 && conhecidas.length === 0)}
+            onClick={() => setEscolhendo(true)}
+          >
+            Assumir uma forma
+          </button>
+          {de2024 && (
+            <button type="button" className="botao" onClick={() => setConhecendo(true)}>
+              Escolher formas conhecidas
+            </button>
+          )}
+        </div>
         <EscolherFera
           aberto={escolhendo}
           p={p}
+          conhecidas={de2024 ? conhecidas : null}
           aoEscolher={(m) => {
             atualizar(assumirForma(p, formaDoMonstro(m)))
             setEscolhendo(false)
           }}
           aoFechar={() => setEscolhendo(false)}
         />
+        {de2024 && (
+          <EscolherFera
+            aberto={conhecendo}
+            p={p}
+            conhecidas={conhecidas}
+            aoAlternar={(m) => atualizar(alternarFormaConhecida(p, m.id))}
+            aoFechar={() => setConhecendo(false)}
+          />
+        )}
       </>
     )
   }
@@ -60,37 +97,45 @@ function FormaAtiva({
   const { rolar } = useRolador()
   const [quanto, setQuanto] = useState(1)
   const valor = Math.max(1, Math.trunc(quanto) || 1)
+  const de2024 = forma.edicao === '2024'
   const pct = Math.max(0, Math.min(100, (forma.pv / forma.pvMaximo) * 100))
+  const conhecidas = p.estado.formasConhecidas ?? []
   return (
     <>
       <p className="numeros">
         <strong>{forma.nome}</strong> · ND {forma.nd}
       </p>
-      <div className="pv">
-        <div className="pv__linha">
-          <span className="pv__valor numeros" role="status" aria-label={`Vida da fera ${forma.pv} de ${forma.pvMaximo}`}>
-            {forma.pv}
-            <span className="suave">/{forma.pvMaximo}</span>
-          </span>
-        </div>
-        <span className="medidor" aria-hidden="true">
-          <span style={{ inlineSize: `${pct}%` }} className={pct <= 25 ? 'medidor--perigo' : pct <= 50 ? 'medidor--alerta' : ''} />
-        </span>
-      </div>
-      <div className="acoes acoes--duas">
-        <label className="campo">
-          <span className="rotulo">Quanto</span>
-          <input type="number" inputMode="numeric" min={1} value={quanto} onChange={(e) => setQuanto(Number(e.target.value))} />
-        </label>
-      </div>
-      <div className="acoes acoes--duas">
-        <button type="button" className="botao" onClick={() => atualizar(danoNaForma(p, valor))}>
-          Sofrer {valor} de dano
-        </button>
-        <button type="button" className="botao" disabled={forma.pv >= forma.pvMaximo} onClick={() => atualizar(curaNaForma(p, valor))}>
-          Curar {valor}
-        </button>
-      </div>
+      {de2024 ? (
+        <p className="numeros">PV temporários: {p.estado.pvTemporario} (sua vida segue a mesma, no bloco de pontos de vida).</p>
+      ) : (
+        <>
+          <div className="pv">
+            <div className="pv__linha">
+              <span className="pv__valor numeros" role="status" aria-label={`Vida da fera ${forma.pv} de ${forma.pvMaximo}`}>
+                {forma.pv}
+                <span className="suave">/{forma.pvMaximo}</span>
+              </span>
+            </div>
+            <span className="medidor" aria-hidden="true">
+              <span style={{ inlineSize: `${pct}%` }} className={pct <= 25 ? 'medidor--perigo' : pct <= 50 ? 'medidor--alerta' : ''} />
+            </span>
+          </div>
+          <div className="acoes acoes--duas">
+            <label className="campo">
+              <span className="rotulo">Quanto</span>
+              <input type="number" inputMode="numeric" min={1} value={quanto} onChange={(e) => setQuanto(Number(e.target.value))} />
+            </label>
+          </div>
+          <div className="acoes acoes--duas">
+            <button type="button" className="botao" onClick={() => atualizar(danoNaForma(p, valor))}>
+              Sofrer {valor} de dano
+            </button>
+            <button type="button" className="botao" disabled={forma.pv >= forma.pvMaximo} onClick={() => atualizar(curaNaForma(p, valor))}>
+              Curar {valor}
+            </button>
+          </div>
+        </>
+      )}
       <p className="numeros">
         CA {forma.ca} · {forma.deslocamento}
         {forma.sentidos && ` · ${forma.sentidos}`}
@@ -140,7 +185,9 @@ function FormaAtiva({
         </ul>
       )}
       <p className="nota">
-        Você mantém Inteligência, Sabedoria e Carisma, as proficiências e a personalidade. Não conjura nem usa itens até voltar ao normal.
+        {de2024
+          ? 'Você mantém a sua vida, Inteligência, Sabedoria e Carisma, as proficiências e a personalidade. Não conjura (no Círculo da Lua, só as magias do círculo). Acaba ao ficar Incapacitado, e a qualquer hora como ação bônus.'
+          : 'Você mantém Inteligência, Sabedoria e Carisma, as proficiências e a personalidade. Não conjura nem usa itens até voltar ao normal.'}
       </p>
       <div className="acoes acoes--duas">
         <button type="button" className="botao" onClick={abrirTroca}>
@@ -153,6 +200,7 @@ function FormaAtiva({
       <EscolherFera
         aberto={troca}
         p={p}
+        conhecidas={de2024 ? conhecidas : null}
         aoEscolher={(m) => {
           atualizar(assumirForma(p, formaDoMonstro(m)))
           fecharTroca()
@@ -166,9 +214,18 @@ function FormaAtiva({
 function EscolherFera({
   aberto,
   p,
+  conhecidas,
   aoEscolher,
+  aoAlternar,
   aoFechar,
-}: Pick<PropsBloco, 'p'> & { aberto: boolean; aoEscolher: (m: Monstro) => void; aoFechar: () => void }) {
+}: Pick<PropsBloco, 'p'> & {
+  aberto: boolean
+  /** 2024: ids das formas conhecidas. Com `aoEscolher`, só elas aparecem; com `aoAlternar`, é a lista para marcar. */
+  conhecidas: string[] | null
+  aoEscolher?: (m: Monstro) => void
+  aoAlternar?: (m: Monstro) => void
+  aoFechar: () => void
+}) {
   const [bestas, setBestas] = useState<Monstro[] | null>(null)
   const [busca, setBusca] = useState('')
   useEffect(() => {
@@ -183,13 +240,19 @@ function EscolherFera({
     const termo = busca.trim().toLowerCase()
     return (bestas ?? [])
       .filter((m) => !termo || m.nome.toLowerCase().includes(termo))
+      .filter((m) => aoAlternar || conhecidas === null || conhecidas.includes(m.id))
       .map((m) => ({ m, motivo: motivoDaFeraNaoServir(p, m) }))
       .sort(
         (a, b) => Number(!!a.motivo) - Number(!!b.motivo) || ndComoNumero(a.m.nd) - ndComoNumero(b.m.nd) || a.m.nome.localeCompare(b.m.nome, 'pt-BR'),
       )
-  }, [bestas, busca, p])
+  }, [bestas, busca, p, conhecidas, aoAlternar])
   return (
-    <Dialogo aberto={aberto} titulo="Escolher a fera" aoFechar={aoFechar}>
+    <Dialogo aberto={aberto} titulo={aoAlternar ? 'Formas conhecidas' : 'Escolher a fera'} aoFechar={aoFechar}>
+      {aoAlternar && (
+        <p className="numeros">
+          {conhecidas?.length ?? 0} de {formasConhecidasMaximo(p.nivel)} formas. Ao completar um descanso longo você pode trocar uma.
+        </p>
+      )}
       <label className="campo">
         <span className="rotulo">Buscar</span>
         <input type="search" name="busca-fera" value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -200,9 +263,19 @@ function EscolherFera({
         <ul className="ataques">
           {lista.map(({ m, motivo }) => (
             <li key={m.id}>
-              <button type="button" className="ataque" disabled={!!motivo} onClick={() => aoEscolher(m)}>
+              <button
+                type="button"
+                className="ataque"
+                disabled={
+                  aoAlternar ? !!motivo || (!conhecidas?.includes(m.id) && (conhecidas?.length ?? 0) >= formasConhecidasMaximo(p.nivel)) : !!motivo
+                }
+                aria-pressed={aoAlternar ? !!conhecidas?.includes(m.id) : undefined}
+                onClick={() => (aoAlternar ?? aoEscolher)?.(m)}
+              >
                 <span className="ataque__nome">{m.nome}</span>
-                <span className="ataque__bonus numeros">ND {m.nd}</span>
+                <span className="ataque__bonus numeros">
+                  {aoAlternar && conhecidas?.includes(m.id) ? '✓ ' : ''}ND {m.nd}
+                </span>
                 <span className="ataque__detalhe">{motivo ?? `CA ${m.ca} · ${m.pv} PV · ${m.deslocamento}`}</span>
               </button>
             </li>

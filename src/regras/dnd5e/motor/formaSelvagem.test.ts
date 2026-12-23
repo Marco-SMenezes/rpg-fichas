@@ -1,7 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { descarregarLivro, registrarLivro, type ClasseDeLivro } from '../registroDeLivros'
 import type { FormaSelvagemAtiva, Personagem } from '../tipos'
 import { criarPersonagem } from './criacao'
-import { assumirForma, curaNaForma, danoNaForma, motivoDaFeraNaoServir, ndMaximoDaForma, sairDaForma, usosDaFormaSelvagem } from './formaSelvagem'
+import {
+  alternarFormaConhecida,
+  assumirForma,
+  curaNaForma,
+  danoNaForma,
+  motivoDaFeraNaoServir,
+  ndMaximoDaForma,
+  sairDaForma,
+  usosDaFormaSelvagem,
+} from './formaSelvagem'
 import { descansoCurto, descansoLongo, motivoParaNaoConjurar } from './progressao'
 
 function druida(nivel: number, subclasseId: string | null = null): Personagem {
@@ -100,5 +110,90 @@ describe('Forma Selvagem', () => {
     const p = assumirForma(druida(4), lobo)
     expect(descansoCurto(p, []).estado.forma).toBeNull()
     expect(descansoLongo(p).estado.forma).toBeNull()
+  })
+})
+
+const classe2024 = {
+  id: 'druida-24',
+  nome: 'Druida 2024',
+  pagina: 1,
+  dadoDeVida: 8,
+  resistencias: ['int', 'sab'],
+  armaduras: ['leve'],
+  armas: { categorias: ['simples'], especificas: [] },
+  ferramentas: [],
+  pericias: { quantidade: 2, opcoes: ['atletismo', 'percepcao', 'historia'] },
+  equipamentoFixo: [],
+  equipamentoEscolhas: [],
+  habilidades: [{ nivel: 1, id: 'h1', nome: 'Habilidade', pagina: 1, resumo: 'Faz algo.' }],
+  niveisIncremento: [4, 8, 12, 16],
+  nivelSubclasse: 3,
+  nomeSubclasse: 'Círculo',
+  recursos: [
+    {
+      id: 'forma24',
+      nome: 'Forma Selvagem',
+      pagina: 93,
+      detalhe: '',
+      recarga: 'longo',
+      curtoRecupera: 1,
+      porNivel: [0, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4],
+      apartirDe: 2,
+    },
+  ],
+} as unknown as ClasseDeLivro
+
+function druida2024(nivel: number, subclasseId: string | null = null): Personagem {
+  return { ...druida(nivel), classeId: 'druida-24', subclasseId }
+}
+
+describe('Forma Selvagem de 2024', () => {
+  afterEach(() => descarregarLivro('phb24'))
+  const registrar = () => registrarLivro('phb24', { classes: [classe2024] })
+
+  it('o ND e o voo seguem o nível; o Círculo da Lua usa nível ÷ 3', () => {
+    registrar()
+    expect(ndMaximoDaForma(druida2024(2))).toBe(0.25)
+    expect(ndMaximoDaForma(druida2024(4))).toBe(0.5)
+    expect(ndMaximoDaForma(druida2024(8))).toBe(1)
+    expect(ndMaximoDaForma(druida2024(9, 'lua-24'))).toBe(3)
+    const aguia = { tipo: 'Besta', nome: 'Águia', nd: '1/8', deslocamento: '3 m, voo 18 m' }
+    expect(motivoDaFeraNaoServir(druida2024(7), aguia)).toMatch(/voo/)
+    expect(motivoDaFeraNaoServir(druida2024(8), aguia)).toBeNull()
+    const polvo = { tipo: 'Besta', nome: 'Polvo', nd: '1/8', deslocamento: '1,5 m, natação 9 m' }
+    expect(motivoDaFeraNaoServir(druida2024(2), polvo)).toBeNull()
+  })
+
+  it('dá PV temporários iguais ao nível, sem tirar os que já eram maiores, e não cria vida própria para a fera', () => {
+    registrar()
+    let p = assumirForma(druida2024(4), lobo)
+    expect(p.estado.pvTemporario).toBe(4)
+    expect(p.estado.forma).toMatchObject({ edicao: '2024', pv: 0 })
+    expect(usosDaFormaSelvagem(p)).toBe(1)
+    const alto = { ...druida2024(4), estado: { ...druida2024(4).estado, pvTemporario: 9 } }
+    expect(assumirForma(alto, lobo).estado.pvTemporario).toBe(9)
+    p = danoNaForma(p, 6)
+    expect(p.estado.forma).toBeTruthy()
+    expect(p.estado.pvTemporario).toBe(0)
+    expect(p.estado.pvAtual).toBe(18)
+  })
+
+  it('Círculo da Lua: PV temporários ×3 e CA de 13 + Sabedoria se for maior; pode conjurar', () => {
+    registrar()
+    const p = assumirForma(druida2024(6, 'lua-24'), lobo)
+    expect(p.estado.pvTemporario).toBe(18)
+    expect(p.estado.forma!.ca).toBe(16)
+    expect(motivoParaNaoConjurar(p)).toBeNull()
+    expect(motivoParaNaoConjurar(assumirForma(druida2024(6), lobo))).toMatch(/Forma Selvagem/)
+  })
+
+  it('guarda até 4 formas conhecidas (6 no 4º nível, 8 no 8º)', () => {
+    let p = druida2024(2)
+    for (const id of ['a', 'b', 'c', 'd', 'e']) p = alternarFormaConhecida(p, id)
+    expect(p.estado.formasConhecidas).toEqual(['a', 'b', 'c', 'd'])
+    expect(alternarFormaConhecida(p, 'b').estado.formasConhecidas).toEqual(['a', 'c', 'd'])
+    let q = druida2024(4)
+    for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) q = alternarFormaConhecida(q, id)
+    expect(q.estado.formasConhecidas).toHaveLength(6)
   })
 })
