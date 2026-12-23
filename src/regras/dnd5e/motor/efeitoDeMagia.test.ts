@@ -79,3 +79,27 @@ describe('efeito vindo de um livro', () => {
     expect(efeitoValido(null)).toBe(false)
   })
 })
+
+describe('magias de livros como estão na nuvem', () => {
+  const ctx = (espaco: number) => ({ espaco, nivelDoPersonagem: 5, mod: 3, cd: 14, ataque: 6 })
+  const doLivro = (id: string, nivel: number, efeito: unknown) => ({ id, nivel, efeito: efeito as never })
+
+  it('Lâmina Flamejante 2024 soma o modificador e sobe 1d6 por nível', () => {
+    const m = doLivro('lamina-flamejante-24', 2, { dano: '3d6', ataque: true, somaMod: true, porNivel: '1d6', tipoDano: 'fogo' })
+    expect(efeitoValido(m.efeito)).toBe(true)
+    expect(planoDaMagia(m, ctx(2))?.dano).toBe('3d6+3')
+    expect(planoDaMagia(m, ctx(4))?.dano).toBe('5d6+3')
+  })
+
+  it('Curar Ferimentos 2024 cura 2d8 + mod, +2d8 por nível', () => {
+    const m = doLivro('curar-ferimentos-24', 1, { cura: '2d8', somaMod: true, porNivel: '2d8' })
+    expect(efeitoValido(m.efeito)).toBe(true)
+    expect(planoDaMagia(m, ctx(3))?.cura).toBe('6d8+3')
+  })
+
+  it('Raio Místico 2024 (truque de raios) usa o nível do personagem', () => {
+    const m = doLivro('raio-mistico-24', 0, { dano: '1d10', ataque: true, truque: 'raios', tipoDano: 'energia', projeteis: 1 })
+    expect(efeitoValido(m.efeito)).toBe(true)
+    expect(planoDaMagia(m, ctx(0))?.projeteis).toBe(2)
+  })
+})
