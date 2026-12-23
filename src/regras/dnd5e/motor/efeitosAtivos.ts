@@ -7,6 +7,8 @@ export interface ExtraDeD20 {
   /** Parte a somar na expressão, com sinal ("+1d4"). */
   expressao: string
   origem: string
+  /** Só vale nestas perícias. */
+  pericias?: string[]
 }
 
 export interface EfeitosResolvidos {
@@ -30,14 +32,19 @@ export function resolverEfeitos(ativos: EfeitoAtivo[] | undefined): EfeitosResol
     caMinima: Math.max(0, ...lista.map((e) => e.def.caMinima ?? 0)),
     resistencias: lista.reduce((n, e) => n + (e.def.resistencias !== undefined ? (e.valor ?? e.def.resistencias) : 0), 0),
     d20: lista.flatMap((e) =>
-      e.def.d20 ? e.def.d20.em.map((em) => ({ em, expressao: e.def.d20!.expressao.replace('{v}', String(e.valor ?? '')), origem: e.def.nome })) : [],
+      e.def.d20 ? e.def.d20.em.map((em) => ({
+            em,
+            expressao: e.def.d20!.expressao.replace('{v}', String(e.valor ?? '')),
+            origem: e.def.nome,
+            ...(e.def.d20!.pericias ? { pericias: e.def.d20!.pericias } : {}),
+          })) : [],
     ),
   }
 }
 
 /** A expressão com os dados extras dos efeitos ligados para este tipo de rolagem, e os nomes deles. */
-export function comExtrasDeD20(expressao: string, extras: ExtraDeD20[], em: RolagemComExtra): { expressao: string; origens: string[] } {
-  const servem = extras.filter((x) => x.em === em)
+export function comExtrasDeD20(expressao: string, extras: ExtraDeD20[], em: RolagemComExtra, pericia?: string): { expressao: string; origens: string[] } {
+  const servem = extras.filter((x) => x.em === em && (!x.pericias || (pericia !== undefined && x.pericias.includes(pericia))))
   return { expressao: expressao + servem.map((x) => x.expressao).join(''), origens: servem.map((x) => x.origem) }
 }
 
