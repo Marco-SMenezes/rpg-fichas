@@ -1,4 +1,5 @@
 /** Ficha em jogo: dano, cura, descansos e subida de nível. Tudo imutável. */
+import { desligarEfeito, ligarEfeito, mudarValorDoEfeito } from './efeitosAtivos'
 import { xpEfetivo, xpMinimoDoNivel } from './xp'
 import { obterClasse } from '../dados'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
@@ -21,7 +22,7 @@ import { problemaNasMagiasDoNivel } from './travas'
 import { talentosDe } from './talentos'
 import { TALENTO_POR_ID } from '../dados/talentos'
 import { MAGIA_POR_ID } from '../dados/magias'
-import { CONDICOES } from '../dados/condicoes'
+import { CONDICAO_POR_ID, CONDICOES } from '../dados/condicoes'
 
 function comEstado(p: Personagem, estado: Partial<EstadoDeJogo>): Personagem {
   return { ...p, estado: { ...p.estado, ...estado } }
@@ -40,10 +41,13 @@ export function aplicarDano(p: Personagem, dano: number, critico = false): Perso
   if (restante > 0 && p.estado.pvAtual === 0) morte.falhas = Math.min(3, morte.falhas + (critico ? 2 : 1))
   const sobra = restante - p.estado.pvAtual
   if (restante > 0 && sobra >= calcularFicha(p).pvMaximo) morte.falhas = 3
+  const pvAtual = Math.max(0, p.estado.pvAtual - restante)
   return comEstado(p, {
     pvTemporario: p.estado.pvTemporario - doTemporario,
-    pvAtual: Math.max(0, p.estado.pvAtual - restante),
+    pvAtual,
     morte,
+    // Cair a 0 PV encerra a concentração (LdJ p. 203).
+    ...(pvAtual === 0 ? { concentracao: null } : {}),
   })
 }
 
@@ -92,6 +96,12 @@ export function motivoParaNaoAtacar(p: Personagem): string | null {
   return motivoDeCondicoes(p.estado.condicoes ?? [])
 }
 
+/** Quem não pode atacar também não conjura (precisa de ação ou reação). Devolve o motivo, ou null se pode. */
+export function motivoParaNaoConjurar(p: Personagem): string | null {
+  const m = motivoParaNaoAtacar(p)
+  return m ? m.replace('não pode atacar', 'não pode conjurar').replace('então não pode atacar', 'então não pode conjurar') : null
+}
+
 /**
  * Três sucessos estabilizam. A regra manda a pessoa voltar com 1 PV em 1d4 horas (LdJ p. 199); como o Tomo não conta
  * o tempo, a vida volta na hora: 1 PV e os testes zerados. Quem já tem três falhas não volta.
@@ -126,7 +136,20 @@ export function marcarMorte(p: Personagem, tipo: 'sucessos' | 'falhas', quantida
 
 export function alternarCondicao(p: Personagem, id: string): Personagem {
   const atuais = p.estado.condicoes ?? []
-  return comEstado(p, { condicoes: atuais.includes(id) ? atuais.filter((x) => x !== id) : [...atuais, id] })
+  const ligando = !atuais.includes(id)
+  // Ficar incapacitado encerra a concentração (LdJ p. 203).
+  const perdeConcentracao = ligando && !!CONDICAO_POR_ID[id]?.incapacita
+  return comEstado(p, { condicoes: ligando ? [...atuais, id] : atuais.filter((x) => x !== id), ...(perdeConcentracao ? { concentracao: null } : {}) })
+}
+
+/** Liga ou desliga um efeito temporário (Bênção, Escudo da Fé…). Eles acabam ao descansar. */
+export function alternarEfeito(p: Personagem, id: string): Personagem {
+  const lista = p.estado.efeitos ?? []
+  return comEstado(p, { efeitos: lista.some((e) => e.id === id) ? desligarEfeito(lista, id) : ligarEfeito(lista, id) })
+}
+
+export function valorDoEfeito(p: Personagem, id: string, valor: number): Personagem {
+  return comEstado(p, { efeitos: mudarValorDoEfeito(p.estado.efeitos, id, valor) })
 }
 
 export function definirExaustao(p: Personagem, nivel: number): Personagem {
@@ -180,6 +203,7 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
   const pacto = obterClasse(p.classeId).conjuracao?.tipo === 'pacto'
   return comEstado(curado, {
     furia: false,
+    efeitos: [],
     dadosDeVidaGastos: p.estado.dadosDeVidaGastos + gastos,
     recursosGastos,
     ...(pacto ? { espacosGastos: [] } : {}),
@@ -196,6 +220,7 @@ export function descansoLongo(p: Personagem): Personagem {
   const recuperados = dadosDeVidaRecuperados(ficha.dadosDeVidaTotal, edicaoDaFicha(p))
   return comEstado(p, {
     furia: false,
+    efeitos: [],
     pvAtual: ficha.pvMaximo,
     pvTemporario: 0,
     dadosDeVidaGastos: Math.max(0, p.estado.dadosDeVidaGastos - recuperados),
@@ -522,4 +547,55 @@ export function problemaNoTalento(p: Personagem, te: TalentoEscolhido): string |
   const t = TALENTO_POR_ID[te.id]
   if (!t) return 'Escolha um talento.'
   return requisitoDoTalento(p, t) ?? problemaNasEscolhasDoTalento(te, p)
+}
+
+/* ---------- Reservas de pontos (Cura pelas Mãos, pontos de feitiçaria) ---------- */
+
+/** Recursos que são uma reserva de pontos gasta em quantidades, não de um em um. */
+export const RESERVAS_DE_CURA = ['cura-pelas-maos', 'maos-consagradas24']
+export const RESERVAS_DE_FEITICARIA = ['pontos-feiticaria', 'pontos-feiticaria24']
+export const ehReserva = (id: string) => RESERVAS_DE_CURA.includes(id) || RESERVAS_DE_FEITICARIA.includes(id)
+
+/** Quanto ainda há na reserva (null se a ficha não tem esse recurso). */
+export function restanteDaReserva(p: Personagem, id: string): number | null {
+  const r = calcularFicha(p).recursos.find((x) => x.id === id)
+  return r && r.maximo !== null ? Math.max(0, r.maximo - r.gastos) : null
+}
+
+/** Gasta `quantidade` pontos da reserva (negativa devolve); nunca passa de 0 nem do máximo. */
+export function gastarDaReserva(p: Personagem, id: string, quantidade: number): Personagem {
+  const r = calcularFicha(p).recursos.find((x) => x.id === id)
+  if (!r || r.maximo === null) return p
+  const gastos = Math.min(r.maximo, Math.max(0, r.gastos + Math.trunc(quantidade)))
+  return comEstado(p, { recursosGastos: { ...p.estado.recursosGastos, [id]: gastos } })
+}
+
+/** Cura pelas Mãos em você mesmo: gasta a reserva e soma os PV (até o máximo). Devolve null se não houver pontos. */
+export function curarComReserva(p: Personagem, id: string, quantidade: number): Personagem | null {
+  const q = Math.trunc(quantidade)
+  if (q < 1 || q > (restanteDaReserva(p, id) ?? 0)) return null
+  return curar(gastarDaReserva(p, id, q), q)
+}
+
+/** Custo em pontos de feitiçaria de criar um espaço (LdJ p. 80); só até o 5º nível. */
+export const CUSTO_DO_ESPACO: Record<number, number> = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7 }
+
+export const reservaDeFeiticaria = (p: Personagem): string | null =>
+  calcularFicha(p).recursos.find((r) => RESERVAS_DE_FEITICARIA.includes(r.id))?.id ?? null
+
+/** Converte pontos em um espaço de magia (devolve um espaço já gasto do nível). Null se não puder. */
+export function criarEspacoComPontos(p: Personagem, nivel: number): Personagem | null {
+  const id = reservaDeFeiticaria(p)
+  const custo = CUSTO_DO_ESPACO[nivel]
+  if (!id || custo === undefined || (restanteDaReserva(p, id) ?? 0) < custo) return null
+  if ((p.estado.espacosGastos[nivel - 1] ?? 0) < 1) return null
+  return gastarEspaco(gastarDaReserva(p, id, custo), nivel, -1)
+}
+
+/** Converte um espaço de magia livre em pontos de feitiçaria (tantos quanto o nível, sem passar do máximo). Null se não puder. */
+export function converterEspacoEmPontos(p: Personagem, nivel: number): Personagem | null {
+  const id = reservaDeFeiticaria(p)
+  const c = calcularFicha(p).conjuracao
+  if (!id || !c || ((c.espacos[nivel - 1] ?? 0) - (p.estado.espacosGastos[nivel - 1] ?? 0)) < 1) return null
+  return gastarEspaco(gastarDaReserva(p, id, -nivel), nivel, 1)
 }

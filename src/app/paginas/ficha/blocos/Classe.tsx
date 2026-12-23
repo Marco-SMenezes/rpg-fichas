@@ -1,13 +1,17 @@
 import { useState } from 'react'
-import { alternarFuria, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
+import { RESERVAS_DE_FEITICARIA, alternarFuria, ehReserva, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
 import { Confirmar } from '../../../componentes/Confirmar'
 import { Contador } from '../../../componentes/Contador'
 import type { PropsBloco } from '../contexto'
+import { FonteDeMagia, GastarDaReserva } from './Reservas'
 
 /** Recursos de classe (com quanto sobra) e valores de classe. */
 export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
   /** Recurso cujo uso se quer devolver (pede confirmação), ou null. */
   const [devolver, setDevolver] = useState<string | null>(null)
+  /** Reserva de pontos aberta para gastar uma quantidade, ou null. */
+  const [reserva, setReserva] = useState<string | null>(null)
+  const [fonte, setFonte] = useState(false)
   const linhas = [
     ...(f.ataquesPorAcao > 1 ? [{ nome: 'Ataques por ação', valor: String(f.ataquesPorAcao) }] : []),
     ...(f.margemCritico < 20 ? [{ nome: 'Crítico', valor: `${f.margemCritico}–20` }] : []),
@@ -23,6 +27,8 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
         aoConfirmar={() => atualizar(usarRecurso(p, devolver!, -1))}
         aoFechar={() => setDevolver(null)}
       />
+      <GastarDaReserva p={p} atualizar={atualizar} id={reserva} aoFechar={() => setReserva(null)} />
+      <FonteDeMagia p={p} f={f} atualizar={atualizar} aberto={fonte} aoFechar={() => setFonte(false)} />
       {f.recursos.length > 0 && (
         <ul className="recursos">
           {f.recursos.map((r) => {
@@ -57,6 +63,16 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
                       aoMudar={(v) => (v < restantes ? atualizar(usarRecurso(p, r.id, 1)) : setDevolver(r.id))}
                     />
                     <span className="suave numeros">de {r.maximo}</span>
+                    {ehReserva(r.id) && (
+                      <button type="button" className="botao botao--fantasma" onClick={() => setReserva(r.id)}>
+                        Gastar…
+                      </button>
+                    )}
+                    {RESERVAS_DE_FEITICARIA.includes(r.id) && (
+                      <button type="button" className="botao botao--fantasma" onClick={() => setFonte(true)}>
+                        Espaços
+                      </button>
+                    )}
                   </div>
                 )}
               </li>

@@ -9,6 +9,7 @@ import {
   type DesvantagemAtiva,
   type VantagemAtiva,
 } from '../../regras/dnd5e/motor/vantagens'
+import { comExtrasDeD20, type ExtraDeD20 } from '../../regras/dnd5e/motor/efeitosAtivos'
 import { Contador } from './Contador'
 import { Dialogo } from './Dialogo'
 import { Icone } from './Icone'
@@ -34,7 +35,7 @@ interface Contexto {
    * as que dependem da situação abrem uma pergunta curta antes de rolar.
    */
   rolarTeste: (
-    fonte: { vantagens: VantagemAtiva[]; desvantagens: DesvantagemAtiva[] },
+    fonte: { vantagens: VantagemAtiva[]; desvantagens: DesvantagemAtiva[]; dadosExtras?: ExtraDeD20[] },
     alvo: AlvoComDesvantagem,
     expressao: string,
     rotulo: string,
@@ -141,7 +142,11 @@ export function RoladorProvider({
   )
 
   const rolarTeste = useCallback<Contexto['rolarTeste']>(
-    (fonte, alvo, expressao, rotulo) => {
+    (fonte, alvo, base, nome) => {
+      // Efeitos ligados (Bênção, inspiração…) somam dados nesta rolagem e aparecem no nome dela.
+      const extra = comExtrasDeD20(base, fonte.dadosExtras ?? [], alvo.em === 'resistencia' || alvo.em === 'morte' ? 'resistencia' : 'teste')
+      const expressao = extra.expressao
+      const rotulo = extra.origens.length ? `${nome} (+ ${extra.origens.join(', ')})` : nome
       const v = vantagensPara(fonte.vantagens, alvo)
       const d = desvantagensPara(fonte.desvantagens, alvo)
       const sempre = { vant: v.sempre, desv: d.sempre }

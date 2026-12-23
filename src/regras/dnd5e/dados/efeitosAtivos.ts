@@ -1,0 +1,75 @@
+/**
+ * Efeitos temporários que a ficha soma sozinha enquanto estão ligados: magias de aliados (Bênção),
+ * magias de defesa (Escudo da Fé) e auras. Acabam ao descansar ou quando a pessoa desliga.
+ */
+export type RolagemComExtra = 'ataque' | 'resistencia' | 'teste'
+
+export interface EfeitoAtivoDef {
+  id: string
+  nome: string
+  /** De onde vem (magia, habilidade). */
+  origem: string
+  resumo: string
+  /** Bônus somado na CA. */
+  ca?: number
+  /** CA de 13 + Des quando está sem armadura (Armadura Arcana). */
+  caBase13?: boolean
+  /** Bônus fixo somado em todas as resistências. */
+  resistencias?: number
+  /** Dado (ou valor) somado em cada rolagem destes tipos; negativo desconta. `{v}` vira o valor escolhido. */
+  d20?: { em: RolagemComExtra[]; expressao: string }
+  /** O número que a pessoa escolhe (lado do dado da Inspiração, bônus da Aura). */
+  valor?: { rotulo: string; opcoes: number[]; padrao: number }
+}
+
+export const EFEITOS_ATIVOS: EfeitoAtivoDef[] = [
+  {
+    id: 'bencao',
+    nome: 'Bênção',
+    origem: 'Bênção (magia)',
+    resumo: '+1d4 nas jogadas de ataque e nas resistências.',
+    d20: { em: ['ataque', 'resistencia'], expressao: '+1d4' },
+  },
+  {
+    id: 'perdicao',
+    nome: 'Perdição',
+    origem: 'Perdição (magia)',
+    resumo: '−1d4 nas jogadas de ataque e nas resistências.',
+    d20: { em: ['ataque', 'resistencia'], expressao: '-1d4' },
+  },
+  {
+    id: 'orientacao',
+    nome: 'Orientação',
+    origem: 'Orientação (truque)',
+    resumo: '+1d4 em um teste de habilidade; desligue depois de usar.',
+    d20: { em: ['teste'], expressao: '+1d4' },
+  },
+  {
+    id: 'inspiracao-bardo',
+    nome: 'Inspiração de Bardo recebida',
+    origem: 'Inspiração de Bardo',
+    resumo: 'Um dado para somar em um ataque, teste ou resistência; desligue depois de usar.',
+    d20: { em: ['ataque', 'resistencia', 'teste'], expressao: '+1d{v}' },
+    valor: { rotulo: 'Dado da inspiração', opcoes: [6, 8, 10, 12], padrao: 6 },
+  },
+  {
+    id: 'aura-de-protecao',
+    nome: 'Aura de Proteção de um aliado',
+    origem: 'Aura de Proteção (Paladino aliado)',
+    resumo: 'Soma o Carisma do Paladino em todas as resistências, perto dele.',
+    resistencias: 1,
+    valor: { rotulo: 'Bônus nas resistências', opcoes: [1, 2, 3, 4, 5], padrao: 2 },
+  },
+  { id: 'escudo-da-fe', nome: 'Escudo da Fé', origem: 'Escudo da Fé (magia)', resumo: '+2 na CA.', ca: 2 },
+  { id: 'escudo-arcano', nome: 'Escudo Arcano', origem: 'Escudo Arcano (magia)', resumo: '+5 na CA até o início do seu próximo turno.', ca: 5 },
+  {
+    id: 'velocidade',
+    nome: 'Velocidade',
+    origem: 'Velocidade (magia)',
+    resumo: '+2 na CA, vantagem em resistências de Destreza e deslocamento dobrado.',
+    ca: 2,
+  },
+  { id: 'armadura-arcana', nome: 'Armadura Arcana', origem: 'Armadura Arcana (magia)', resumo: 'Sem armadura, a CA vira 13 + Des.', caBase13: true },
+]
+
+export const EFEITO_ATIVO_POR_ID: Record<string, EfeitoAtivoDef> = Object.fromEntries(EFEITOS_ATIVOS.map((e) => [e.id, e]))

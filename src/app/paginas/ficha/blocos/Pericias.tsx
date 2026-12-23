@@ -52,19 +52,22 @@ export function BlocoResistencias({ f }: PropsBloco) {
     <ul className="linhas">
       {ATRIBUTOS.map(({ id }) => {
         const r = f.resistencias[id]
+        const falha = f.falhasAutomaticas.find((x) => x.atributo === id)
         return (
           <li key={id}>
             <button
               type="button"
               className="linha"
-              onClick={() => rolarTeste(f, { em: 'resistencia', atributo: id }, expressaoTeste(r.bonus), `Resistência de ${NOME_ATRIBUTO[id]}`)}
+              disabled={!!falha}
+              onClick={() => rolarTeste(f, { em: 'resistencia', atributo: id }, expressaoTeste(r.bonus), `Resistência de ${NOME_ATRIBUTO[id]}${id === 'des' && f.evasao ? ' (Evasão: passou, nenhum dano; falhou, metade)' : ''}`)}
             >
               <span className={`marca ${r.proficiente ? 'marca--cheia' : ''}`} aria-hidden="true" />
               <span className="linha__nome">
                 {NOME_ATRIBUTO[id]} <EtiquetaDeVantagem f={f} alvo={{ em: 'resistencia', atributo: id }} />
               </span>
               {r.proficiente && <span className="visualmente-oculto">(proficiente)</span>}
-              <span className="linha__valor numeros">{sinal(r.bonus)}</span>
+              <span className="linha__valor numeros">{falha ? 'falha' : sinal(r.bonus)}</span>
+              {falha && <span className="visualmente-oculto">Falha automática: {falha.origem}</span>}
             </button>
           </li>
         )

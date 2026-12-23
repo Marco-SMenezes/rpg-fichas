@@ -67,6 +67,33 @@ export type EscolaDeMagia =
   | 'necromancia'
   | 'transmutação'
 
+/** O que a magia faz em números, para a ficha rolar: ataque, resistência, dano ou cura. */
+export interface EfeitoDeMagia {
+  /** Pede jogada de ataque de magia. */
+  ataque?: boolean
+  /** Pede resistência do alvo neste atributo (CD da conjuração). */
+  teste?: Atributo
+  /** Dano base com o espaço do nível da magia: "8d6", ou "1d4+1" de cada projétil. */
+  dano?: string
+  tipoDano?: string
+  /** Quem passa na resistência sofre metade. */
+  metade?: boolean
+  /** Cura base (soma o modificador de conjuração com `somaMod`). */
+  cura?: string
+  /** Soma o modificador do atributo de conjuração ao dano ou à cura. */
+  somaMod?: boolean
+  /** Dado extra a cada `acada` níveis de espaço acima do da magia (ex.: "1d6"). */
+  porNivel?: string
+  /** De quantos em quantos níveis acima entra o dado extra (padrão 1). */
+  acada?: number
+  /** Dardos ou raios que saem juntos (cada um rola o `dano`). */
+  projeteis?: number
+  /** Projéteis a mais por nível de espaço acima do da magia. */
+  projeteisPorNivel?: number
+  /** Truque que cresce nos níveis 5, 11 e 17 do personagem: mais dados no dano, ou mais raios. */
+  truque?: 'dados' | 'raios'
+}
+
 export interface Magia {
   /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
@@ -85,6 +112,8 @@ export interface Magia {
   classes: string[]
   pagina: number
   resumo: string
+  /** Números da magia que a ficha rola (ausente: só o texto). */
+  efeito?: EfeitoDeMagia
 }
 
 export type CategoriaArmadura = 'leve' | 'media' | 'pesada' | 'escudo'
@@ -620,6 +649,12 @@ export interface MagiaDoTalento {
   recursoId?: string
 }
 
+/** Efeito temporário ligado (Bênção, Escudo da Fé, aura de um aliado…); `valor` só nos que pedem um número. */
+export interface EfeitoAtivo {
+  id: string
+  valor?: number
+}
+
 export interface EstadoDeJogo {
   pvAtual: number
   pvTemporario: number
@@ -641,6 +676,8 @@ export interface EstadoDeJogo {
   duasArmas?: boolean
   /** Fúria do bárbaro ligada (vale o dano e as vantagens dela; acaba ao descansar). */
   furia?: boolean
+  /** Efeitos temporários ligados; somam sozinhos na CA e nas rolagens e acabam ao descansar. */
+  efeitos?: EfeitoAtivo[]
 }
 
 export interface EscolhasRaciais {
