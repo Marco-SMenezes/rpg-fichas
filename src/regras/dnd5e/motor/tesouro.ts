@@ -129,7 +129,16 @@ export function receberEntrega(p: Personagem, entrega: Entrega): Personagem {
   for (const item of entrega.itens) {
     const novo = paraInventario(item)
     const igual = empilha(novo)
-      ? inventario.find((x) => empilha(x) && !x.equipado && !x.dentroDe && x.nome === novo.nome && x.itemId === novo.itemId && x.peso === novo.peso && mesmaArma(x, novo))
+      ? inventario.find(
+          (x) =>
+            empilha(x) &&
+            !x.equipado &&
+            !x.dentroDe &&
+            x.nome === novo.nome &&
+            x.itemId === novo.itemId &&
+            x.peso === novo.peso &&
+            mesmaArma(x, novo),
+        )
       : undefined
     if (igual) igual.quantidade += novo.quantidade
     else inventario.push(novo)
