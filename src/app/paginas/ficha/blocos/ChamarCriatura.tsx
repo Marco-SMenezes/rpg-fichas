@@ -8,6 +8,7 @@ import {
   bestiarioDaMagia,
   criaturasDaMagia,
   espiritoDaMagia,
+  limiteDeVarios,
   montarEspirito,
   opcoesDoBestiario,
 } from '../../../../regras/dnd5e/motor/invocacaoDeMagia'
@@ -38,6 +39,7 @@ export function ChamarCriatura({
         atualizar={atualizar}
         ataque={f.conjuracao.ataque}
         cd={f.conjuracao.cd}
+        mod={f.conjuracao.ataque - f.proficiencia}
       />
     )
   if (regra) return <DoBestiario key={magia.id} regra={regra} espaco={espaco} conjurada={conjurada} p={p} atualizar={atualizar} />
@@ -52,22 +54,29 @@ function Espirito({
   atualizar,
   ataque,
   cd,
+  mod,
 }: Pick<PropsBloco, 'p' | 'atualizar'> & {
   modelo: ModeloDeEspirito
   espaco: number
   conjurada: boolean
   ataque: number
   cd: number
+  mod: number
 }) {
   const [opcao, setOpcao] = useState(modelo.opcoes[0]!)
   const [chamado, setChamado] = useState(false)
-  const ficha = montarEspirito(modelo, opcao, espaco, { ataque, cd })
+  const [gasto, setGasto] = useState(0)
+  const varios = limiteDeVarios(modelo, espaco, mod)
+  const ficha = montarEspirito(modelo, opcao, espaco, { ataque, cd, mod })
+  const custo = varios?.custo[opcao] ?? 0
+  const cabe = !varios || gasto + custo <= varios.limite
+  const travado = varios ? false : chamado
   return (
     <div className="campo">
       <span className="rotulo">{modelo.nome}</span>
       <div className="segmentos" role="group" aria-label={modelo.rotulo}>
         {modelo.opcoes.map((o) => (
-          <button key={o} type="button" aria-pressed={opcao === o} disabled={chamado} onClick={() => setOpcao(o)}>
+          <button key={o} type="button" aria-pressed={opcao === o} disabled={travado} onClick={() => setOpcao(o)}>
             {o}
           </button>
         ))}
@@ -76,16 +85,22 @@ function Espirito({
         CA {ficha.ca} · {ficha.pvMaximo} PV · {ficha.deslocamento}
       </p>
       <p className="numeros">{ficha.ataques.map((a) => `${a.nome} ${a.dano} ${a.tipo}`).join(' · ')}</p>
+      {varios && (
+        <p className="numeros" aria-live="polite">
+          Objetos: {gasto} de {varios.limite} · {opcao} gasta {custo}
+        </p>
+      )}
       <button
         type="button"
         className="botao botao--primario"
-        disabled={!conjurada || chamado}
+        disabled={!conjurada || travado || !cabe}
         onClick={() => {
           atualizar(chamarInvocacao(p, ficha, novoId()))
           setChamado(true)
+          setGasto((g) => g + custo)
         }}
       >
-        {chamado ? 'Chamado (veja na aba Combate)' : 'Chamar o espírito'}
+        {varios ? (chamado ? 'Chamar outro (veja na aba Combate)' : 'Chamar') : chamado ? 'Chamado (veja na aba Combate)' : 'Chamar o espírito'}
       </button>
     </div>
   )

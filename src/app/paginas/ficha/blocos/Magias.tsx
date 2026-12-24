@@ -236,7 +236,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
         </p>
       )}
       <LancarMagia magia={lancando} p={p} f={f} atualizar={atualizar} aoFechar={() => setLancando(null)} />
-      <dl className="destaques numeros">
+      <dl className="destaques destaques--palavra numeros">
         <div>
           <dt className="rotulo">Atributo</dt>
           <dd className="destaques__palavra">{NOME_ATRIBUTO[c.atributo]}</dd>

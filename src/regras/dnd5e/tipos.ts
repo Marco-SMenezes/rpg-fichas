@@ -88,6 +88,8 @@ export interface EfeitoDeMagia {
   porNivel?: string
   /** De quantos em quantos níveis acima entra o dado extra (padrão 1). */
   acada?: number
+  /** Quantos níveis acima o primeiro dado extra entra, quando não é o mesmo que `acada` (Lâmina Sombria: 3º, 5º, 7º = primeiroEm 1, acada 2). */
+  primeiroEm?: number
   /** Dardos ou raios que saem juntos (cada um rola o `dano`). */
   projeteis?: number
   /** Projéteis a mais por nível de espaço acima do da magia. */
@@ -95,9 +97,36 @@ export interface EfeitoDeMagia {
   /** Truque que cresce nos níveis 5, 11 e 17 do personagem: mais dados no dano, ou mais raios. */
   truque?: 'dados' | 'raios'
   /** Segundo dano da mesma magia (Faca de Gelo: o ataque e a explosão). `rotulo` diz quando vale. */
-  segundo?: { dano: string; tipoDano: string; rotulo: string; porNivel?: string; acada?: number }
+  segundo?: { dano: string; tipoDano: string; rotulo: string; porNivel?: string; acada?: number; truque?: boolean }
+  /** Nome do que a rolagem de dano ou de cura dá, quando não é dano nem cura (Sono: "PV afetados"; Vitalidade Falsa: "PV temporários"). */
+  rotuloDano?: string
+  rotuloCura?: string
   /** O alvo com esta quantidade de PV ou menos morre; com mais, sofre o dano (Palavra de Poder: Matar). */
   limitePv?: number
+}
+
+export interface AtributosDeEspirito {
+  for: number
+  des: number
+  con: number
+}
+
+export interface AtaqueDeEspirito {
+  nome: string
+  so?: string[]
+  dado: string
+  /** Soma ao dano, além do círculo do espaço (a menos que `semCirculo`). */
+  fixo: number
+  tipo: string | Record<string, string>
+  distancia?: boolean
+  /** O círculo do espaço não entra no dano. */
+  semCirculo?: boolean
+  /** Soma o modificador de atributo de conjuração ao dano. */
+  somaMod?: boolean
+  /** Bônus de ataque fixo; ausente, vale o ataque de magia do conjurador. */
+  bonus?: number
+  /** Dados a mais por círculo acima de `acima` (mesma face do `dado`). */
+  maisDado?: { acima: number; dado: string }
 }
 
 /** Ficha de espírito chamado por magia. `{n}` vira o círculo do espaço, `{n/2}` a metade dele e `{cd}` a CD da magia nos textos. */
@@ -108,13 +137,16 @@ export interface ModeloDeEspirito {
   /** O que o conjurador escolhe (ambiente, material, humor…). */
   rotulo: string
   opcoes: string[]
-  ca: { base: number; extra?: Record<string, number> }
+  /** CA: `base` (ou uma por opção) mais o círculo do espaço, a menos que `fixa`. */
+  ca: { base: number | Record<string, number>; extra?: Record<string, number>; fixa?: boolean }
   /** Vida: `base` (ou uma por opção) mais `porCirculo` para cada círculo acima de `acima`. */
   pv: { base: number | Record<string, number>; porCirculo: number; acima: number }
   deslocamento: string | Record<string, string>
   sentidos: string
-  atributos: { for: number; des: number; con: number }
-  ataques: { nome: string; so?: string[]; dado: string; fixo: number; tipo: string | Record<string, string>; distancia?: boolean }[]
+  atributos: AtributosDeEspirito | Record<string, AtributosDeEspirito>
+  ataques: AtaqueDeEspirito[]
+  /** Várias criaturas por conjuração (Animar Objetos): `limite` é o número ou o modificador de conjuração, mais `porCirculo` por círculo acima de `acima`; `custo` é o que cada opção gasta. */
+  varios?: { limite: number | 'mod'; porCirculo?: number; acima?: number; custo: Record<string, number> }
   tracos: { nome: string; texto: string; so?: string[] }[]
 }
 
@@ -129,6 +161,10 @@ export interface RegraDoBestiario {
   porQuantidade?: { nd: string; qtd: number }[]
   /** Círculos em que a quantidade dobra, triplica… */
   multiplica?: number[]
+  /** Só estas criaturas do bestiário (ids), em vez de todas do tipo (familiares, montarias). */
+  ids?: string[]
+  /** Criaturas a mais por círculo acima do base (Animar Mortos: 2). */
+  maisPorCirculo?: number
   /** Uma criatura só: o ND máximo no círculo base, no seguinte… (o último vale dali em diante). */
   ndPorCirculo?: number[]
 }

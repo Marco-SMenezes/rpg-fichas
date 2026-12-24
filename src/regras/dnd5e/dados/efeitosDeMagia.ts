@@ -6,6 +6,7 @@ import type { EfeitoDeMagia } from '../tipos'
 
 export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   // Truques
+  orientacao: { dano: '1d4', rotuloDano: 'Bônus' },
   'chama-sagrada': { teste: 'des', dano: '1d8', tipoDano: 'radiante', truque: 'dados' },
   'criar-chamas': { ataque: true, dano: '1d8', tipoDano: 'fogo', truque: 'dados' },
   'espirro-acido': { teste: 'des', dano: '1d6', tipoDano: 'ácido', truque: 'dados' },
@@ -17,6 +18,8 @@ export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   'toque-chocante': { ataque: true, dano: '1d8', tipoDano: 'elétrico', truque: 'dados' },
   'zombaria-viciosa': { teste: 'sab', dano: '1d4', tipoDano: 'psíquico', truque: 'dados' },
   // 1º nível
+  bencao: { dano: '1d4', rotuloDano: 'Bônus' },
+  'marca-do-cacador': { dano: '1d6', tipoDano: 'da arma', rotuloDano: 'Extra por acerto' },
   'misseis-magicos': { dano: '1d4+1', tipoDano: 'energia', projeteis: 3, projeteisPorNivel: 1 },
   'maos-flamejantes': { teste: 'des', dano: '3d6', tipoDano: 'fogo', metade: true, porNivel: '1d6' },
   'onda-trovejante': { teste: 'con', dano: '2d8', tipoDano: 'trovejante', metade: true, porNivel: '1d8' },
@@ -25,6 +28,9 @@ export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   'repreensao-infernal': { teste: 'des', dano: '2d10', tipoDano: 'fogo', metade: true, porNivel: '1d10' },
   'curar-ferimentos': { cura: '1d8', somaMod: true, porNivel: '1d8' },
   'palavra-curativa': { cura: '1d4', somaMod: true, porNivel: '1d4' },
+  'vitalidade-falsa': { cura: '1d4+4', porNivel: '5', rotuloCura: 'PV temporários' },
+  sono: { dano: '5d8', porNivel: '2d8', tipoDano: 'de PV afetados', rotuloDano: 'Total' },
+  'leque-cromatico': { dano: '6d10', porNivel: '2d10', tipoDano: 'de PV afetados', rotuloDano: 'Total' },
   // 2º nível
   'raio-ardente': { ataque: true, dano: '2d6', tipoDano: 'fogo', projeteis: 3, projeteisPorNivel: 1 },
   'flecha-acida-de-melf': { ataque: true, dano: '4d4', tipoDano: 'ácido', porNivel: '1d4' },
@@ -56,7 +62,9 @@ export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   'circulo-da-morte': { teste: 'con', dano: '8d6', tipoDano: 'necrótico', metade: true, porNivel: '2d6' },
   'esfera-congelante-de-otiluke': { teste: 'con', dano: '10d6', tipoDano: 'frio', metade: true, porNivel: '1d6' },
   'raio-solar': { teste: 'con', dano: '6d8', tipoDano: 'radiante', metade: true },
+  'doenca-plena': { teste: 'con', dano: '14d6', tipoDano: 'necrótico', metade: true },
   // 7º ao 9º nível
+  regeneracao: { cura: '4d8+15' },
   'bola-de-fogo-controlavel': { teste: 'des', dano: '12d6', tipoDano: 'fogo', metade: true, porNivel: '1d6' },
   'dedo-da-morte': { teste: 'con', dano: '7d8+30', tipoDano: 'necrótico', metade: true },
   'tempestade-de-fogo': { teste: 'des', dano: '7d10', tipoDano: 'fogo', metade: true },
