@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import {
+  alcance,
+  apagarArea,
+  bordaEntre,
+  mapaVazio,
+  marcarBorda,
+  metrosDoTexto,
+  normalizarMapa,
+  paredes,
+  pintarArea,
+  porObjeto,
+  revelarArea,
+  revelarNoTamanhoNovo,
+  vistaDaMesa,
+} from './mapa'
+
+const sala = () => pintarArea(mapaVazio(8, 6), { x: 1, y: 1 }, { x: 3, y: 3 }, 'p')
+const chaves = (cs: { x: number; y: number }[]) => cs.map((c) => `${c.x},${c.y}`)
+
+describe('mapa', () => {
+  it('pinta uma área em qualquer sentido do arraste', () => {
+    const m = pintarArea(mapaVazio(8, 6), { x: 3, y: 3 }, { x: 1, y: 1 }, 'p')
+    expect(m.chao).toBe(sala().chao)
+    expect([...m.chao].filter((c) => c === 'p')).toHaveLength(9)
+  })
+  it('desenha parede no contorno do piso', () => {
+    expect(paredes(sala())).toHaveLength(12)
+  })
+  it('apagar tira piso, portas e objetos da área', () => {
+    let m = porObjeto(sala(), { x: 1, y: 1 }, 'bau')
+    m = marcarBorda(m, bordaEntre({ x: 1, y: 1 }, 'leste'), 'porta')
+    m = apagarArea(m, { x: 1, y: 1 }, { x: 1, y: 1 })
+    expect(m.objetos).toEqual([])
+    expect(m.bordas).toEqual({})
+  })
+  it('marcar a mesma borda de novo tira a marca', () => {
+    const b = bordaEntre({ x: 1, y: 1 }, 'leste')
+    expect(b).toBe(bordaEntre({ x: 2, y: 1 }, 'oeste'))
+    expect(marcarBorda(marcarBorda(sala(), b, 'parede'), b, 'parede').bordas).toEqual({})
+  })
+  it('alcance conta 1,5 m por casa, com diagonal, sem sair do piso', () => {
+    const r = chaves(alcance(sala(), { x: 1, y: 1 }, 1.5))
+    expect(r.sort()).toEqual(['1,2', '2,1', '2,2'])
+  })
+  it('alcance não atravessa parede e passa por porta', () => {
+    let m = pintarArea(mapaVazio(5, 1), { x: 0, y: 0 }, { x: 4, y: 0 }, 'p')
+    m = marcarBorda(m, bordaEntre({ x: 1, y: 0 }, 'leste'), 'parede')
+    expect(chaves(alcance(m, { x: 0, y: 0 }, 9))).toEqual(['1,0'])
+    m = marcarBorda(m, bordaEntre({ x: 1, y: 0 }, 'leste'), 'porta')
+    expect(chaves(alcance(m, { x: 0, y: 0 }, 9))).toContain('4,0')
+  })
+  it('lê o primeiro deslocamento em metros do bloco do monstro', () => {
+    expect(metrosDoTexto('9 m, escalada 6 m')).toBe(9)
+    expect(metrosDoTexto('7,5 m')).toBe(7.5)
+    expect(metrosDoTexto('')).toBeNull()
+  })
+  it('a vista da mesa não leva nada do que está escondido', () => {
+    let m = porObjeto(sala(), { x: 3, y: 3 }, 'bau')
+    m = marcarBorda(m, bordaEntre({ x: 3, y: 2 }, 'oeste'), 'porta')
+    const revelado = revelarArea('0'.repeat(48), m, { x: 1, y: 1 }, { x: 1, y: 3 }, true)
+    const v = vistaDaMesa(m, revelado)
+    expect(v.objetos).toEqual([])
+    expect(v.bordas).toEqual({})
+    expect(v.chao[1 * 8 + 1]).toBe('p')
+    expect(v.chao[1 * 8 + 3]).toBe('?')
+    // A rocha encostada no que foi revelado aparece, para a parede ser desenhada.
+    expect(v.chao[1 * 8 + 0]).toBe(' ')
+    expect(v.chao[0 * 8 + 6]).toBe('?')
+    expect(paredes(v).length).toBeGreaterThan(0)
+  })
+  it('sem esconder nada, a vista é o mapa inteiro', () => {
+    expect(vistaDaMesa(sala(), null).chao).toBe(sala().chao)
+  })
+  it('mudar o tamanho mantém o revelado nas mesmas casas', () => {
+    const r = revelarArea('0'.repeat(25), mapaVazio(5, 5), { x: 1, y: 1 }, { x: 1, y: 1 }, true)
+    const novo = revelarNoTamanhoNovo(r, 5, mapaVazio(10, 5))
+    expect(novo.indexOf('1')).toBe(11)
+    expect(novo).toHaveLength(50)
+  })
+  it('normaliza dados tortos', () => {
+    const m = normalizarMapa({ largura: 999, altura: 2, chao: 'px', objetos: [{ x: 50, y: 0, tipo: 'bau' }, null], bordas: { x: 'porta' } })
+    expect(m.largura).toBe(40)
+    expect(m.altura).toBe(5)
+    expect(m.chao).toHaveLength(200)
+    expect(m.objetos).toEqual([])
+    expect(m.bordas).toEqual({})
+  })
+})

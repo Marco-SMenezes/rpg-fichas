@@ -46,6 +46,7 @@ import {
 } from '../../../nuvem/combate'
 import { CONDICOES } from '../../../regras/dnd5e/dados/condicoes'
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
+import { MapaDoCombate } from './MapaDoCombate'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { caNaForma, vidaEmJogo } from '../../../regras/dnd5e/motor/formaSelvagem'
 import { marcarMorte, motivoDeCondicoes, motivoParaNaoAtacar, salvamentoContraMorte, situacaoDaMorte, trazerDeVolta } from '../../../regras/dnd5e/motor/progressao'
@@ -321,6 +322,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
           <Icone nome="avancar" />
         </button>
       )}
+      <MapaDoCombate c={c} combateId={cb.id} vez={cb.vez} participantes={estado.participantes} segredos={estado.segredos} />
       {estado.participantes.length === 0 ? (
         <p className="suave">{c.souMestre ? 'Adicione os jogadores da mesa e os monstros.' : 'O mestre ainda está montando o combate.'}</p>
       ) : (

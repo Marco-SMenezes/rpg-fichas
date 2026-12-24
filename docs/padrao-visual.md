@@ -140,3 +140,8 @@ Regras:
 A skill `site-sem-cara-de-ia` manda ler este documento primeiro: ele substitui a escolha de uma marca de referência. Perguntas de direção só valem para o que este padrão não cobre.
 
 - Poderes ligáveis (aba Geral): botão `.condicao--poder` ligado usa o destaque do site (`--acento`), não o vermelho das condições, porque é benefício e não problema.
+
+## Mapas de batalha
+
+O desenho do mapa (pedra, água, porta, névoa e fichas) tem cores próprias em `src/app/estilos/mapas.css` e não muda com
+o tema. Alcance, seleção e ficha da vez usam `--acento`.

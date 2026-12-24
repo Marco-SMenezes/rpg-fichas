@@ -31,6 +31,7 @@ import { useFichasLivres, useModelos } from '../../../universal/armazenamento'
 import { caminho, irPara, type AbaDaCampanha } from '../../rotas'
 import { Anotacoes } from './Anotacoes'
 import { Combate } from './Combate'
+import { Mapas } from './Mapas'
 import { AcoesDeNivel } from './AcoesDeNivel'
 import { AcoesDeLiberacao } from './AcoesDeLiberacao'
 import { OpcoesDeRegra } from './OpcoesDeRegra'
@@ -101,7 +102,7 @@ function ConteudoCampanha({
   const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id, c.meuPersonagem])
   // O escudo só existe para o mestre; jogador que abrir o endereço vê a campanha.
   const temTesouro = c.souMestre && c.sistema === 'dnd5e'
-  const abaReal = ((aba === 'escudo' || aba === 'trilhas') && !c.souMestre) || (aba === 'tesouro' && !temTesouro) ? null : aba
+  const abaReal = ((aba === 'escudo' || aba === 'trilhas' || aba === 'mapas') && !c.souMestre) || (aba === 'tesouro' && !temTesouro) ? null : aba
   const [editando, setEditando] = useState(false)
   return (
     <>
@@ -147,6 +148,12 @@ function ConteudoCampanha({
           <Icone nome="espadas" />
           Combate
         </a>
+        {c.souMestre && (
+          <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'mapas')} aria-current={abaReal === 'mapas' ? 'page' : undefined}>
+            <Icone nome="grade" />
+            Mapas
+          </a>
+        )}
         <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'anotacoes')} aria-current={aba === 'anotacoes' ? 'page' : undefined}>
           <Icone nome="livro" />
           Anotações
@@ -174,6 +181,8 @@ function ConteudoCampanha({
 
       {aba === 'combate' ? (
         <Combate c={c} />
+      ) : abaReal === 'mapas' ? (
+        <Mapas c={c} abrir={nota} />
       ) : aba === 'anotacoes' ? (
         <Anotacoes c={c} abrirNota={nota} />
       ) : abaReal === 'escudo' ? (

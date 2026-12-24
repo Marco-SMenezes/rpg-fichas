@@ -1,0 +1,185 @@
+/*
+ * Mapas de batalha. As cores do desenho (pedra, água, porta) são do mapa e não mudam com o tema;
+ * o destaque (alcance, seleção, vez) segue a cor escolhida pela pessoa.
+ */
+.mapas {
+  display: grid;
+  gap: var(--e-12);
+  min-width: 0;
+}
+.mapas h2 {
+  margin: 0;
+}
+.mapas__cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+}
+.mapas__nome,
+.mapa__escolha {
+  display: grid;
+  gap: var(--e-4);
+}
+.mapas__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mapas__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+  min-height: var(--toque);
+  border-bottom: 1px solid var(--linha);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.mapa__ferramentas,
+.mapa__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8);
+}
+.mapa__ferramentas [aria-pressed='true'],
+.mapa__barra [aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+.mapa__barra label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-8);
+}
+.mapa__usar {
+  margin-left: auto;
+}
+.mapas__apagar {
+  margin-left: auto;
+}
+.mapa__marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-8);
+  min-height: var(--toque);
+}
+.mapa__marca {
+  white-space: nowrap;
+}
+.mapa__marca input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--acento);
+}
+.mapa__quadro {
+  max-width: 100%;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+  background: #17161a;
+}
+.mapa__desenho {
+  display: block;
+  margin: 0 auto;
+  user-select: none;
+}
+.mapa__desenho--desenhando {
+  touch-action: none;
+  cursor: crosshair;
+}
+.mapa__rocha {
+  fill: #17161a;
+}
+.mapa__piso {
+  fill: #938a7a;
+}
+.mapa__piso--2 {
+  fill: #8a8172;
+}
+.mapa__agua {
+  fill: #3d6c80;
+}
+.mapa__nevoa {
+  fill: #0b0b0d;
+}
+.mapa__grade {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.08);
+}
+.mapa__parede {
+  stroke: #2b2621;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.mapa__porta {
+  stroke: #b06f34;
+  stroke-width: 8;
+}
+.mapa__objeto {
+  fill: #6d5a44;
+  stroke: #2b2621;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.mapa__alcance {
+  fill: var(--acento);
+  opacity: 0.35;
+}
+.mapa__escondida {
+  fill: #000;
+  opacity: 0.6;
+}
+.mapa__previa {
+  fill: rgb(255 255 255 / 0.12);
+  stroke: var(--acento);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 5;
+}
+.mapa__ficha {
+  cursor: pointer;
+  outline: none;
+}
+.mapa__ficha circle {
+  stroke: #f4ecdd;
+  stroke-width: 2;
+}
+.mapa__ficha--jogador circle,
+.mapa__marcador--jogador {
+  fill: #3f6fb0;
+  background: #3f6fb0;
+}
+.mapa__ficha--inimigo circle,
+.mapa__marcador--inimigo {
+  fill: #a8402f;
+  background: #a8402f;
+}
+.mapa__ficha text {
+  fill: #fff;
+  font: 700 13px var(--fonte-titulo);
+}
+.mapa__ficha--vez circle {
+  stroke: var(--acento);
+  stroke-width: 4;
+}
+.mapa__ficha--selecionada circle,
+.mapa__ficha:focus-visible circle {
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-dasharray: 5 3;
+}
+.mapa__ficha--morta {
+  opacity: 0.45;
+}
+.mapa__marcador {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: none;
+}

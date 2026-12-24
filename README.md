@@ -91,6 +91,8 @@ no segundo cérebro (Drive) e nos desenhos em `docs/superpowers/specs/`; aqui s�
 - **XP automático** (opção da campanha D&D 5e, migração `0025`; liga e nunca desliga): o XP fica na ficha (`xp`) e chega
   por recados na tabela `ajustes_de_nivel` (`src/nuvem/nivel.ts`), aplicados uma vez pelo aparelho do dono
   (`src/combate/ponte.ts`). Sob XP o botão de subir de nível trava até o XP bastar ou o mestre liberar.
+- **Mapas de batalha** (migração `0038`): grade em `src/mapas/mapa.ts`. `mapas` é só do mestre; a mesa lê `mapas_na_mesa` (vista
+  já sem o que está escondido) e `posicoes_no_mapa`. O jogador só move a própria ficha, para casa revelada.
 - **Escudo do mestre** (migração `0014`): rolagens secretas, anotações só do mestre e cartões de consulta
   (`src/escudo/cartoes.ts`). **Trilhas sonoras:** `notas_mestre.trilhas`, player em `src/trilhas/PlayerDeTrilhas.tsx`.
 

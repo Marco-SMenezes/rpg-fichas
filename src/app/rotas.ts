@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export type AbaDaCampanha = 'combate' | 'anotacoes' | 'escudo' | 'trilhas' | 'tesouro'
+export type AbaDaCampanha = 'combate' | 'anotacoes' | 'escudo' | 'trilhas' | 'tesouro' | 'mapas'
 
 export type Rota =
   | { nome: 'lista' }
@@ -45,8 +45,8 @@ export function lerRota(hash: string): Rota {
     return {
       nome: 'campanha',
       id: partes[1],
-      aba: ['combate', 'anotacoes', 'escudo', 'trilhas', 'tesouro'].includes(partes[2] ?? '') ? (partes[2] as AbaDaCampanha) : null,
-      nota: partes[2] === 'anotacoes' ? (partes[3] ?? null) : null,
+      aba: ['combate', 'anotacoes', 'escudo', 'trilhas', 'tesouro', 'mapas'].includes(partes[2] ?? '') ? (partes[2] as AbaDaCampanha) : null,
+      nota: partes[2] === 'anotacoes' || partes[2] === 'mapas' ? (partes[3] ?? null) : null,
     }
   return { nome: 'nao-encontrada' }
 }
@@ -68,7 +68,7 @@ export const caminho = {
   modelo: (id: string) => `#/modelo/${encodeURIComponent(id)}`,
   livre: (id: string) => `#/livre/${encodeURIComponent(id)}`,
   campanha: (id: string, aba?: AbaDaCampanha, nota?: string) =>
-    `#/c/${encodeURIComponent(id)}${aba ? `/${aba}` : ''}${aba === 'anotacoes' && nota ? `/${encodeURIComponent(nota)}` : ''}`,
+    `#/c/${encodeURIComponent(id)}${aba ? `/${aba}` : ''}${(aba === 'anotacoes' || aba === 'mapas') && nota ? `/${encodeURIComponent(nota)}` : ''}`,
   fichaMesa: (campanhaId: string, personagemId: string) => `#/c/${encodeURIComponent(campanhaId)}/p/${encodeURIComponent(personagemId)}`,
 }
 

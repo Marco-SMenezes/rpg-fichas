@@ -1302,3 +1302,66 @@ reset role;
 select pg_temp.esperar((select nome from encontros) = 'Emboscada', 'ninguém além do mestre altera ou apaga encontro');
 delete from campanhas where id = current_setting('tomo.campanha')::uuid;
 select pg_temp.esperar((select count(*) from encontros) = 0, 'apagar a campanha apaga os encontros');
+
+-- Mapas de batalha (0038): o mapa inteiro é só do mestre; a mesa recebe a vista filtrada e as posições reveladas.
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into campanhas (nome) values ('Cripta');
+select set_config('tomo.mapas', (select id::text from campanhas where nome = 'Cripta'), false);
+select set_config('tomo.mapas_codigo', (select codigo from campanhas where nome = 'Cripta'), false);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select entrar_na_campanha(current_setting('tomo.mapas_codigo'));
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into mapas (campanha_id, nome, dados) values (current_setting('tomo.mapas')::uuid, 'Torre', '{"largura":5,"altura":5}');
+select pg_temp.esperar((select count(*) from mapas) = 1, 'mestre salva e lê o mapa');
+insert into combates (campanha_id) values (current_setting('tomo.mapas')::uuid);
+select set_config('tomo.cb', (select id::text from combates where campanha_id = current_setting('tomo.mapas')::uuid), false);
+insert into participantes (combate_id, tipo, usuario, nome) values (current_setting('tomo.cb')::uuid, 'jogador', '00000000-0000-0000-0000-00000000000b', 'Lia');
+insert into participantes (combate_id, tipo, nome) values (current_setting('tomo.cb')::uuid, 'monstro', 'Goblin');
+select set_config('tomo.lia', (select id::text from participantes where nome = 'Lia' and combate_id = current_setting('tomo.cb')::uuid), false);
+select set_config('tomo.goblin', (select id::text from participantes where nome = 'Goblin' and combate_id = current_setting('tomo.cb')::uuid), false);
+-- Vista 5 × 5: só as duas primeiras casas da primeira linha estão reveladas.
+insert into mapas_na_mesa (combate_id, mapa_id, dados)
+  select current_setting('tomo.cb')::uuid, id, jsonb_build_object('largura', 5, 'altura', 5, 'chao', 'pp' || repeat('?', 23)) from mapas;
+insert into posicoes_no_mapa (participante_id, combate_id, x, y) values
+  (current_setting('tomo.lia')::uuid, current_setting('tomo.cb')::uuid, 0, 0),
+  (current_setting('tomo.goblin')::uuid, current_setting('tomo.cb')::uuid, 4, 4);
+select pg_temp.esperar((select count(*) from posicoes_no_mapa) = 2, 'mestre põe qualquer ficha em qualquer casa');
+
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar((select count(*) from mapas) = 0, 'jogador não lê o mapa inteiro');
+select pg_temp.esperar((select count(*) from mapas_na_mesa) = 1, 'jogador lê a vista da mesa');
+select pg_temp.esperar((select count(*) from posicoes_no_mapa) = 1, 'jogador não lê ficha em casa escondida');
+update mapas_na_mesa set dados = '{}';
+delete from mapas_na_mesa;
+update posicoes_no_mapa set x = 1 where participante_id = current_setting('tomo.lia')::uuid;
+select pg_temp.esperar((select x from posicoes_no_mapa where participante_id = current_setting('tomo.lia')::uuid) = 1, 'jogador move a própria ficha para casa revelada');
+insert into posicoes_no_mapa (participante_id, combate_id, x, y) values (current_setting('tomo.lia')::uuid, current_setting('tomo.cb')::uuid, 0, 0)
+  on conflict (participante_id) do update set x = excluded.x, y = excluded.y;
+select pg_temp.esperar((select x from posicoes_no_mapa where participante_id = current_setting('tomo.lia')::uuid) = 0, 'jogador grava a própria casa de novo (upsert)');
+do $$ begin
+  update posicoes_no_mapa set x = 3 where participante_id = current_setting('tomo.lia')::uuid;
+  raise exception 'FALHOU: andou para casa escondida';
+exception when insufficient_privilege then raise notice 'ok: não anda para casa escondida';
+end $$;
+update posicoes_no_mapa set x = 1, y = 0 where participante_id = current_setting('tomo.goblin')::uuid;
+do $$ begin
+  insert into posicoes_no_mapa (participante_id, combate_id, x, y) values (current_setting('tomo.goblin')::uuid, current_setting('tomo.cb')::uuid, 0, 0)
+    on conflict (participante_id) do update set x = 0, y = 0;
+  raise exception 'FALHOU: moveu o monstro';
+exception when insufficient_privilege then raise notice 'ok: jogador não move ficha dos outros';
+end $$;
+do $$ begin
+  insert into mapas (campanha_id, nome) values (current_setting('tomo.mapas')::uuid, 'Do jogador');
+  raise exception 'FALHOU: jogador criou mapa';
+exception when insufficient_privilege then raise notice 'ok: jogador não cria mapa';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.esperar((select count(*) from mapas_na_mesa) + (select count(*) from posicoes_no_mapa) = 0, 'quem não está na mesa não vê mapa nem posições');
+reset role;
+select pg_temp.esperar((select x = 4 and y = 4 from posicoes_no_mapa where participante_id = current_setting('tomo.goblin')::uuid), 'o monstro continua onde o mestre pôs');
+delete from combates where id = current_setting('tomo.cb')::uuid;
+select pg_temp.esperar((select count(*) from mapas_na_mesa) + (select count(*) from posicoes_no_mapa) = 0, 'encerrar o combate tira o mapa da mesa');
+select pg_temp.esperar((select count(*) from mapas) = 1, 'o mapa salvo continua');
+delete from campanhas where id = current_setting('tomo.mapas')::uuid;
+select pg_temp.esperar((select count(*) from mapas) = 0, 'apagar a campanha apaga os mapas');

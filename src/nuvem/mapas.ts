@@ -1,0 +1,102 @@
+/**
+ * Mapas de batalha no Supabase (migração 0038). O mapa inteiro só o mestre lê; a mesa recebe a vista filtrada
+ * (`mapas_na_mesa`) e as posições das fichas em casas reveladas. Quem manda é o banco (RLS).
+ */
+import { normalizarMapa, vistaDaMesa, type Casa, type Mapa, type VistaDaMesa } from '../mapas/mapa'
+import { erroLegivel } from './campanhas'
+import { obterCliente } from './nuvem'
+
+export interface MapaSalvo {
+  id: string
+  campanha_id: string
+  nome: string
+  dados: Mapa
+}
+export interface MapaNaMesa {
+  mapa_id: string
+  vista: VistaDaMesa
+}
+export type Posicoes = Record<string, Casa>
+
+async function chamar<T>(f: (c: Awaited<ReturnType<typeof obterCliente>>) => PromiseLike<{ data: T; error: unknown }>): Promise<T> {
+  try {
+    const c = await obterCliente()
+    const { data, error } = await f(c)
+    if (error) throw error
+    return data
+  } catch (e) {
+    throw erroLegivel(e)
+  }
+}
+
+const COLUNAS = 'id, campanha_id, nome, dados'
+const lerMapa = (m: MapaSalvo): MapaSalvo => ({ ...m, dados: normalizarMapa(m.dados) })
+
+export async function listarMapas(campanhaId: string): Promise<MapaSalvo[]> {
+  const linhas = (await chamar((c) => c.from('mapas').select(COLUNAS).eq('campanha_id', campanhaId).order('criado_em'))) as MapaSalvo[]
+  return linhas.map(lerMapa)
+}
+
+export async function criarMapa(campanhaId: string, nome: string, dados: Mapa): Promise<MapaSalvo> {
+  return lerMapa((await chamar((c) => c.from('mapas').insert({ campanha_id: campanhaId, nome, dados }).select(COLUNAS).single())) as MapaSalvo)
+}
+
+export async function salvarMapa(id: string, nome: string, dados: Mapa): Promise<void> {
+  const limpo = nome.trim().slice(0, 80) || 'Mapa sem nome'
+  await chamar((c) => c.from('mapas').update({ nome: limpo, dados, atualizado_em: new Date().toISOString() }).eq('id', id))
+}
+
+export async function apagarMapa(id: string): Promise<void> {
+  await chamar((c) => c.from('mapas').delete().eq('id', id))
+}
+
+export async function carregarMesa(combateId: string): Promise<{ naMesa: MapaNaMesa | null; posicoes: Posicoes }> {
+  const [mapas, posicoes] = await Promise.all([
+    chamar((c) => c.from('mapas_na_mesa').select('mapa_id, dados').eq('combate_id', combateId)) as Promise<{ mapa_id: string; dados: VistaDaMesa }[]>,
+    chamar((c) => c.from('posicoes_no_mapa').select('participante_id, x, y').eq('combate_id', combateId)) as Promise<
+      { participante_id: string; x: number; y: number }[]
+    >,
+  ])
+  const m = mapas[0]
+  return {
+    naMesa: m ? { mapa_id: m.mapa_id, vista: { ...normalizarMapa(m.dados), revelado: m.dados.revelado ?? null } } : null,
+    posicoes: Object.fromEntries(posicoes.map((p) => [p.participante_id, { x: p.x, y: p.y }])),
+  }
+}
+
+/** Mostra (ou atualiza) o mapa na mesa. Só a vista filtrada sai daqui. */
+export async function porNaMesa(combateId: string, mapaId: string, mapa: Mapa, revelado: string | null): Promise<void> {
+  await chamar((c) =>
+    c.from('mapas_na_mesa').upsert({ combate_id: combateId, mapa_id: mapaId, dados: vistaDaMesa(mapa, revelado) }, { onConflict: 'combate_id' }),
+  )
+}
+
+export async function tirarDaMesa(combateId: string): Promise<void> {
+  await chamar((c) => c.from('posicoes_no_mapa').delete().eq('combate_id', combateId))
+  await chamar((c) => c.from('mapas_na_mesa').delete().eq('combate_id', combateId))
+}
+
+export async function moverFicha(participanteId: string, combateId: string, casa: Casa): Promise<void> {
+  await chamar((c) =>
+    c
+      .from('posicoes_no_mapa')
+      .upsert({ participante_id: participanteId, combate_id: combateId, x: casa.x, y: casa.y }, { onConflict: 'participante_id' }),
+  )
+}
+
+export function ouvirMapa(combateId: string, aoMudar: () => void): () => void {
+  let parar = () => {}
+  let parado = false
+  void obterCliente().then((c) => {
+    if (parado) return
+    let canal = c.channel(`mapa:${combateId}`)
+    for (const tabela of ['mapas_na_mesa', 'posicoes_no_mapa'])
+      canal = canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => aoMudar())
+    canal.subscribe()
+    parar = () => void c.removeChannel(canal)
+  })
+  return () => {
+    parado = true
+    parar()
+  }
+}
