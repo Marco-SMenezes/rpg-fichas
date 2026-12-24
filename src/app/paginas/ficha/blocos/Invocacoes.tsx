@@ -5,10 +5,14 @@ import { ndComoNumero } from '../../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro } from '../../../../regras/dnd5e/dados/monstros/tipos'
 import { novoId } from '../../../../regras/dnd5e/motor/criacao'
 import { chamarInvocacao, dispensarInvocacao, invocacoesDe, mudarPvDaInvocacao } from '../../../../regras/dnd5e/motor/invocacoes'
+import type { InvocacaoAtiva } from '../../../../regras/dnd5e/tipos'
 import { sinal } from '../../../../rolagem/rolagem'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
 import type { PropsBloco } from '../contexto'
+
+export const textoSemConcentracao = (i: InvocacaoAtiva) =>
+  i.ficaHostil ? 'Sem concentração: não some e fica hostil.' : 'Sem concentração.'
 
 /** Criaturas chamadas por magia (Invocar Animais, Invocar Elemental…): vida e ataques próprios, na aba Combate. */
 export function Invocacoes({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'atualizar'>) {
@@ -26,6 +30,7 @@ export function Invocacoes({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'at
               <p className="numeros">
                 <strong>{i.nome}</strong> · CA {i.ca} · {i.deslocamento}
               </p>
+              {i.concentracao && i.concentracao !== 'presa' && <p className="aviso">{textoSemConcentracao(i)}</p>}
               <div className="invocacao__vida">
                 <button type="button" className="botao" aria-label={`Tirar 1 PV de ${i.nome}`} disabled={i.pv <= 0} onClick={() => atualizar(mudarPvDaInvocacao(p, i.uid, -1))}>
                   −
