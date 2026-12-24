@@ -23,9 +23,12 @@ import { talentosDe } from './talentos'
 import { TALENTO_POR_ID } from '../dados/talentos'
 import { MAGIA_POR_ID } from '../dados/magias'
 import { CONDICAO_POR_ID, CONDICOES } from '../dados/condicoes'
+import { soltarInvocacoes } from './invocacoes'
 
 function comEstado(p: Personagem, estado: Partial<EstadoDeJogo>): Personagem {
-  return { ...p, estado: { ...p.estado, ...estado } }
+  const novo = { ...p.estado, ...estado }
+  // Toda mudança de concentração passa por aqui, inclusive conjurar de novo a mesma magia.
+  return { ...p, estado: 'concentracao' in estado ? soltarInvocacoes(novo) : novo }
 }
 
 /**

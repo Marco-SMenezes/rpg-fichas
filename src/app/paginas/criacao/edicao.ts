@@ -1,4 +1,5 @@
 import { obterClasse } from '../../../regras/dnd5e/dados'
+import { soltarInvocacoes } from '../../../regras/dnd5e/motor/invocacoes'
 import { VALORES_PADRAO } from '../../../regras/dnd5e/dados/atributos'
 import { custoCompraPontos } from '../../../regras/dnd5e/motor/criacao'
 import { PONTOS_DISPONIVEIS } from '../../../regras/dnd5e/dados/atributos'
@@ -127,7 +128,7 @@ export function aplicarEdicao(original: Personagem, refeita: Personagem): Person
   if (mudouDeClasse) {
     delete novo.opcionaisEmUso
     delete novo.maestriasEscolhidas
-    novo.estado = { ...novo.estado, recursosGastos: {}, espacosGastos: [], concentracao: null }
+    novo.estado = soltarInvocacoes({ ...novo.estado, recursosGastos: {}, espacosGastos: [], concentracao: null })
   }
   // A vida atual não passa do novo máximo (a constituição ou a classe podem ter mudado).
   const maximo = calcularFicha(novo).pvMaximo

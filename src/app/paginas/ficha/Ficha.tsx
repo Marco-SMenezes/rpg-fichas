@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AvisoDeInvocacoes } from './AvisoDeInvocacoes'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { sinal } from '../../../rolagem/rolagem'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
@@ -275,6 +276,8 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
             {a}
           </p>
         ))}
+
+        {!somenteLeitura && <AvisoDeInvocacoes p={p} atualizar={atualizar} />}
 
         {!somenteLeitura && !jogando && <EscolhasPendentes p={p} atualizar={atualizar} />}
 

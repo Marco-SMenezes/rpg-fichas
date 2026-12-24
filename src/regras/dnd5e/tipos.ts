@@ -177,6 +177,7 @@ export interface RegraDoBestiario {
 export interface InvocacaoDeMagia {
   espirito?: ModeloDeEspirito
   bestiario?: RegraDoBestiario
+  ficaHostil?: boolean
 }
 
 export interface Magia {
@@ -831,6 +832,10 @@ export interface FormaSelvagemAtiva {
 /** Uma criatura chamada por magia (Invocar Animais, Invocar Elemental…): vida própria, CA e ataques, ao lado da ficha. */
 export interface InvocacaoAtiva extends FormaSelvagemAtiva {
   uid: string
+  /** Só de magia com concentração: 'avisar' quando ela acaba, 'perdida' depois do ok. */
+  concentracao?: 'presa' | 'avisar' | 'perdida'
+  /** Sem concentração a criatura não some: fica hostil (Conjurar Elemental e Fada). */
+  ficaHostil?: boolean
 }
 
 export interface EstadoDeJogo {

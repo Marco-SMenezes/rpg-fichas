@@ -33,6 +33,7 @@ export function ChamarCriatura({
       <Espirito
         key={magia.id}
         modelo={modelo}
+        magia={magia}
         espaco={espaco}
         conjurada={conjurada}
         p={p}
@@ -42,11 +43,12 @@ export function ChamarCriatura({
         mod={f.conjuracao.ataque - f.proficiencia}
       />
     )
-  if (regra) return <DoBestiario key={magia.id} regra={regra} espaco={espaco} conjurada={conjurada} p={p} atualizar={atualizar} />
+  if (regra) return <DoBestiario key={magia.id} magia={magia} regra={regra} espaco={espaco} conjurada={conjurada} p={p} atualizar={atualizar} />
   return null
 }
 
 function Espirito({
+  magia,
   modelo,
   espaco,
   conjurada,
@@ -56,6 +58,7 @@ function Espirito({
   cd,
   mod,
 }: Pick<PropsBloco, 'p' | 'atualizar'> & {
+  magia: Magia
   modelo: ModeloDeEspirito
   espaco: number
   conjurada: boolean
@@ -95,7 +98,7 @@ function Espirito({
         className="botao botao--primario"
         disabled={!conjurada || travado || !cabe}
         onClick={() => {
-          atualizar(chamarInvocacao(p, ficha, novoId()))
+          atualizar(chamarInvocacao(p, ficha, novoId(), magia))
           setChamado(true)
           setGasto((g) => g + custo)
         }}
@@ -107,12 +110,13 @@ function Espirito({
 }
 
 function DoBestiario({
+  magia,
   regra,
   espaco,
   conjurada,
   p,
   atualizar,
-}: Pick<PropsBloco, 'p' | 'atualizar'> & { regra: RegraDoBestiario; espaco: number; conjurada: boolean }) {
+}: Pick<PropsBloco, 'p' | 'atualizar'> & { magia: Magia; regra: RegraDoBestiario; espaco: number; conjurada: boolean }) {
   const linhas = opcoesDoBestiario(regra, espaco)
   const [indice, setIndice] = useState(0)
   const [todos, setTodos] = useState<Monstro[] | null>(null)
@@ -165,7 +169,7 @@ function DoBestiario({
                 className="ataque"
                 disabled={!conjurada || fim}
                 onClick={() => {
-                  atualizar(chamarInvocacao(p, formaDoMonstro(m), novoId()))
+                  atualizar(chamarInvocacao(p, formaDoMonstro(m), novoId(), magia))
                   setChamados((c) => c + 1)
                 }}
               >

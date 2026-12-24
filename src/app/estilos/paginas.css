@@ -6429,6 +6429,17 @@ span.termo {
   border-radius: var(--raio);
   background: var(--superficie);
 }
+.aviso-invocacoes {
+  position: sticky;
+  top: 56px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-12);
+  /* Fica por cima do conteúdo ao rolar: o fundo do aviso precisa ser opaco. */
+  background: linear-gradient(var(--sangue-fundo), var(--sangue-fundo)), var(--fundo);
+}
 .invocacao__vida {
   display: flex;
   flex-wrap: wrap;

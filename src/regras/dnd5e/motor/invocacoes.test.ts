@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarPersonagem } from './criacao'
-import { descansoLongo } from './progressao'
-import { chamarInvocacao, dispensarInvocacao, invocacoesDe, mudarPvDaInvocacao } from './invocacoes'
+import { alternarCondicao, aplicarDano, descansoLongo, encerrarConcentracao, iniciarConcentracao } from './progressao'
+import { chamarInvocacao, dispensarInvocacao, invocacoesAAvisar, invocacoesDe, marcarAvisoVisto, mudarPvDaInvocacao } from './invocacoes'
 import type { FormaSelvagemAtiva, Personagem } from '../tipos'
 
 const lobo: FormaSelvagemAtiva = {
@@ -32,5 +32,47 @@ describe('invocações', () => {
   it('o descanso longo dispensa as criaturas', () => {
     const p = chamarInvocacao(base(), lobo, 'a')
     expect(invocacoesDe(descansoLongo(p))).toEqual([])
+  })
+})
+
+describe('invocações presas à concentração', () => {
+  const conjurar = (magia = 'conjurar-animais') => chamarInvocacao(iniciarConcentracao(base(), magia), lobo, 'a', { id: magia, concentracao: true })
+  const estadoDa = (p: Personagem) => invocacoesDe(p)[0]!.concentracao
+
+  it('avisa quando a concentração acaba, sem tirar a criatura', () => {
+    const casos = [
+      encerrarConcentracao(conjurar()),
+      iniciarConcentracao(conjurar(), 'bencao'),
+      // Conjurar de novo a mesma magia encerra a anterior.
+      iniciarConcentracao(conjurar(), 'conjurar-animais'),
+      aplicarDano(conjurar(), 999),
+      alternarCondicao(conjurar(), 'atordoado'),
+    ]
+    for (const p of casos) {
+      expect(invocacoesDe(p)).toHaveLength(1)
+      expect(estadoDa(p)).toBe('avisar')
+      expect(invocacoesAAvisar(p)).toHaveLength(1)
+    }
+  })
+
+  it('não avisa enquanto a concentração dura nem em magia sem concentração', () => {
+    expect(estadoDa(conjurar())).toBe('presa')
+    expect(estadoDa(aplicarDano(conjurar(), 1))).toBe('presa')
+    const familiar = chamarInvocacao(base(), lobo, 'a', { id: 'convocar-familiar', concentracao: false })
+    expect(estadoDa(encerrarConcentracao(familiar))).toBeUndefined()
+    expect(estadoDa(encerrarConcentracao(chamarInvocacao(base(), lobo, 'a')))).toBeUndefined()
+  })
+
+  it('depois do ok a criatura continua marcada, sem avisar de novo', () => {
+    const p = marcarAvisoVisto(encerrarConcentracao(conjurar()))
+    expect(estadoDa(p)).toBe('perdida')
+    expect(invocacoesAAvisar(p)).toEqual([])
+    expect(estadoDa(iniciarConcentracao(p, 'bencao'))).toBe('perdida')
+  })
+
+  it('o elemental e a fada ficam hostis em vez de sumir', () => {
+    expect(invocacoesDe(conjurar('conjurar-elemental'))[0]!.ficaHostil).toBe(true)
+    expect(invocacoesDe(conjurar('conjurar-fada'))[0]!.ficaHostil).toBe(true)
+    expect(invocacoesDe(conjurar())[0]!.ficaHostil).toBeUndefined()
   })
 })
