@@ -81,9 +81,12 @@ export function RoladorProvider({
   children,
   mostrarBarra = true,
   aoRolar,
+  chaveDaTela,
 }: {
   children: ReactNode
   mostrarBarra?: boolean
+  /** Ao mudar (outra ficha, outra tela), o aviso da última rolagem some. */
+  chaveDaTela?: string
   /** Chamado a cada rolagem (ex.: compartilhar com a campanha). */
   aoRolar?: (r: Rolagem) => void
 }) {
@@ -94,6 +97,7 @@ export function RoladorProvider({
   const [secretaPorPadrao, definirSecretaPorPadrao] = useState(false)
 
   useEffect(() => gravarHistorico(historico), [historico])
+  useEffect(() => setUltima(null), [chaveDaTela])
 
   // Sem a barra, o espaço reservado para ela no rodapé some (variável --barra-inferior).
   useEffect(() => {

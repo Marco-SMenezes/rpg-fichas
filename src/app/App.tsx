@@ -65,6 +65,7 @@ export function App() {
     <RoladorProvider
       mostrarBarra={rota.nome === 'ficha' || rota.nome === 'campanha' || rota.nome === 'ficha-mesa' || rota.nome === 'livre'}
       aoRolar={aoRolar}
+      chaveDaTela={`${rota.nome}:${rotaId ?? ''}`}
     >
       <a
         className="pular"

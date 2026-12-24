@@ -424,7 +424,7 @@ export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personag
     throw new Error('Esse arquétipo não é da sua classe.')
   }
   if (req.incremento && escolhas.talento) {
-    const erro = problemaNoTalento(p, escolhas.talento)
+    const erro = problemaNoTalento(p, escolhas.talento, req.novoNivel)
     if (erro) throw new Error(erro)
   } else if (req.incremento && (!escolhas.incremento || !incrementoValido(escolhas.incremento))) {
     throw new Error('Incremento de atributo inválido.')
@@ -528,14 +528,15 @@ export function faltaRacaDoTalento(t: Talento, racaId: string, subracaId: string
   return `Requer ${t.requisito!.texto}.`
 }
 
-export function requisitoDoTalento(p: Personagem, t: Talento): string | null {
+/** `nivel` é o nível em que o talento será pego (na subida, o novo nível); sem ele vale o nível atual. */
+export function requisitoDoTalento(p: Personagem, t: Talento, nivel = p.nivel): string | null {
   const jaTem = talentosDe(p).filter((x) => x.talento.id === t.id)
   if (jaTem.length > 0 && !t.repetivel) return 'Você já tem este talento.'
   const r = t.requisito
   if (!r) return null
   const raca = faltaRacaDoTalento(t, p.racaId, p.subracaId)
   if (raca) return raca
-  if (r.nivel && p.nivel < r.nivel) return `Requer ${r.texto.toLowerCase()}.`
+  if (r.nivel && nivel < r.nivel) return `Requer ${r.texto.toLowerCase()}.`
   if (r.atributos && r.minimo) {
     const at = calcularAtributos(p)
     if (!r.atributos.some((a) => at[a].valor >= r.minimo!)) return `Requer ${r.texto}.`
@@ -566,10 +567,10 @@ export function problemaNasEscolhasDoTalento(te: TalentoEscolhido, p?: Personage
   return null
 }
 
-export function problemaNoTalento(p: Personagem, te: TalentoEscolhido): string | null {
+export function problemaNoTalento(p: Personagem, te: TalentoEscolhido, nivel = p.nivel): string | null {
   const t = TALENTO_POR_ID[te.id]
   if (!t) return 'Escolha um talento.'
-  return requisitoDoTalento(p, t) ?? problemaNasEscolhasDoTalento(te, p)
+  return requisitoDoTalento(p, t, nivel) ?? problemaNasEscolhasDoTalento(te, p)
 }
 
 /* ---------- Reservas de pontos (Cura pelas Mãos, pontos de feitiçaria) ---------- */
