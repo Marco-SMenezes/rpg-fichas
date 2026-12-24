@@ -415,3 +415,28 @@ html[data-anot-fundo='pergaminho'] .anotacoes__editor .editor-texto__area {
   outline-offset: -2px;
   border-radius: 12px;
 }
+
+/* Nome comprido de campanha (na árvore ou no seletor) não pode alargar a página no celular. */
+.anotacoes,
+.anotacoes__arvore,
+.anotacoes__grupo,
+.anotacoes__campanha,
+.anotacoes__dentro {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 599px) {
+  .anotacoes__painel,
+  .anotacoes__lista,
+  .anotacoes__editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .anotacoes .anotacoes__mover,
+  .anotacoes .anotacoes__mover select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .anotacoes .anotacoes__barra > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

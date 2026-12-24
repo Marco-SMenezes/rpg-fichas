@@ -159,7 +159,7 @@
   }
 }
 /* Passo Atributos: o passo inteiro (número, título e formulário) numa coluna centralizada, com letra e linhas maiores. */
-.criacao--atributos > :is(.faixa-livros, .rotulo, .criacao__titulo, .criacao__corpo) {
+.criacao--atributos > :is(.faixa-livros, .criacao__passo, .criacao__titulo, .criacao__corpo) {
   max-inline-size: 58rem;
   margin-inline: auto;
 }
@@ -268,6 +268,23 @@
 }
 .faixa-livros__titulo svg {
   color: var(--acento);
+}
+.criacao__passo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+}
+.criacao__recomecar {
+  display: none;
+}
+@media (max-width: 599px) {
+  .criacao__recomecar {
+    display: inline-flex;
+  }
+  .topo .criacao__recomecar-topo {
+    display: none;
+  }
 }
 .criacao__titulo {
   font-size: var(--t-36);
@@ -3247,6 +3264,29 @@ html.na-aba-dados .resultado {
   min-width: 0;
   width: 100%;
   color: var(--tinta);
+}
+.ficha-livre__campo-nome {
+  display: grid;
+}
+.ficha-livre__campo-nome::after {
+  content: attr(data-nome) ' ';
+  visibility: hidden;
+  white-space: pre-wrap;
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-36);
+  font-weight: 700;
+}
+.ficha-livre__campo-nome > .ficha-livre__nome,
+.ficha-livre__campo-nome::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.ficha-livre__campo-nome > textarea.ficha-livre__nome {
+  min-height: 0;
+  resize: none;
+  overflow: hidden;
 }
 .livre-numero {
   display: flex;
