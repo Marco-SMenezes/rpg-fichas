@@ -309,7 +309,20 @@ export interface TracosMecanicos {
   tromba?: boolean
   /** Escalada, natação ou voo da espécie (sem `metros`: igual ao deslocamento). */
   movimentos?: { tipo: TipoMovimento; metros?: number }[]
+  /** Poderes que se ligam e desligam (voo temporário, forma maior): o que mudam só vale com o poder ligado. */
+  poderes?: PoderDaEspecie[]
   tracos: Habilidade[]
+}
+
+export interface PoderDaEspecie extends PoderAtivavel {
+  /** Nível de personagem em que passa a valer (padrão 1). */
+  apartirDe?: number
+  movimentos?: { tipo: TipoMovimento; metros?: number }[]
+  resistenciasDano?: string[]
+  /** Metros somados ao deslocamento de caminhada. */
+  deslocamento?: number
+  /** Dano extra que o ataque pode levar enquanto o poder está ligado (`{prof}` e outras contas valem na expressão). */
+  danoExtra?: { nome: string; expressao: string; detalhe: string }
 }
 
 export interface MagiaDeEspecie {
@@ -403,13 +416,22 @@ export type TipoConjurador = 'completo' | 'meio' | 'terco' | 'pacto' | 'artifice
 
 /** Contexto que as regras de uma classe usam para calcular recursos e bônus. */
 /** O mínimo para regras que só dependem do nível e das escolhas. */
-export type ContextoEscolhas = Pick<ContextoClasse, 'nivel' | 'escolhas'>
+export type ContextoEscolhas = Pick<ContextoClasse, 'nivel' | 'escolhas' | 'ativos'>
 
 export interface ContextoClasse {
   nivel: number
   proficiencia: number
   mod: Record<Atributo, number>
   escolhas: Record<string, string>
+  /** Poderes ligados na ficha e, com a Fúria ativa, o id `furia`: só então as mecânicas `ativavel` e `quando` valem. */
+  ativos?: string[]
+}
+
+/** Poder que se liga e desliga na ficha (voo temporário, forma, aura): o que ele muda só vale enquanto está ligado. */
+export interface PoderAtivavel {
+  id: string
+  nome: string
+  resumo: string
 }
 
 /** Recurso que se gasta e volta no descanso (fúria, chi, surto de ação…). */
@@ -453,6 +475,8 @@ export interface EscolhaDeClasse {
   pagina: Pagina
   /** Escolha de idioma: a tela esconde os idiomas que o personagem já fala. */
   idioma?: boolean
+  /** Dá para trocar depois da criação: a cada descanso curto, a cada descanso longo ou a cada vez que a Fúria é ativada. */
+  troca?: 'curto' | 'longo' | 'furia'
 }
 
 export type EstiloDeLuta = 'arquearia' | 'defesa' | 'duelismo' | 'armasGrandes' | 'protecao' | 'duasArmas'
@@ -530,14 +554,18 @@ export interface RegrasDeClasse {
   resistenciasDanoExtras?: (c: ContextoEscolhas) => string[]
   imunidadesDano?: (c: ContextoEscolhas) => string[]
   /** Visão no escuro: `metros` se não tiver; com `soma`, quem já tem ganha esse tanto a mais. */
-  visaoNoEscuroExtra?: (nivel: number) => { metros: number; soma?: number } | null
+  visaoNoEscuroExtra?: (c: ContextoEscolhas) => { metros: number; soma?: number } | null
+  /** Poderes que se ligam e desligam (os que valem neste nível e escolhas, ligados ou não). */
+  poderesDeLivro?: (c: ContextoEscolhas) => PoderAtivavel[]
+  /** Lembretes que aparecem na janela de ataque (efeitos de uma vez por turno que dependem do tipo de dano). */
+  dicasDeAtaqueDeLivro?: (c: ContextoClasse) => DicaDeAtaque[]
   /** Proficiências em resistências que dependem de escolhas ou do nível. */
   resistenciasDinamicas?: (c: ContextoEscolhas) => Atributo[]
   ferramentasExtras?: (c: ContextoEscolhas) => string[]
   /** Metros a mais de deslocamento ('qualquer': vale com qualquer armadura). */
   deslocamentosExtras?: (c: ContextoEscolhas) => { metros: number; semArmadura: 'nenhuma' | 'pesada' | 'qualquer' }[]
   /** Dano extra no ataque vindo de mecânica de livro (a ficha oferece na hora de rolar). */
-  danosExtrasDeLivro?: (c: ContextoClasse) => { id: string; nome: string; expressao: string; detalhe: string; marcado?: boolean }[]
+  danosExtrasDeLivro?: (c: ContextoClasse) => DanoExtraDeLivro[]
   /** Escalada, natação ou voo (sem `metros`: igual ao deslocamento). */
   movimentosExtras?: (c: ContextoEscolhas) => { tipo: TipoMovimento; metros?: number }[]
   /** PV máximos a mais (total, já multiplicado pelo nível). */
@@ -657,8 +685,36 @@ export interface TalentoEscolhido {
 }
 
 /** O que um talento muda nas contas da ficha. */
+/** Armas a que um efeito de ataque se aplica: com a propriedade Pesada, à distância ou corpo a corpo. */
+export type ArmasDoEfeito = 'pesada' | 'distancia' | 'corpo'
+
+/** Dano extra de livro: pode custar um redutor na jogada de ataque e valer só para certas armas. */
+export interface DanoExtraDeLivro {
+  id: string
+  nome: string
+  expressao: string
+  detalhe: string
+  marcado?: boolean
+  /** Soma na jogada de ataque quando o dano extra é usado (−5). */
+  ataque?: number
+  armas?: ArmasDoEfeito
+  /** Só vale em arma com a qual há proficiência. */
+  proficiente?: boolean
+}
+
+/** Lembrete na janela de ataque; `tipos` limita aos ataques com esse tipo de dano. */
+export interface DicaDeAtaque {
+  nome: string
+  detalhe: string
+  tipos?: string[]
+  armas?: ArmasDoEfeito
+}
+
 export interface EfeitosDeTalento {
   aumentos?: Partial<ValoresAtributos>
+  danosExtras?: DanoExtraDeLivro[]
+  dicasDeAtaque?: DicaDeAtaque[]
+  poderes?: PoderAtivavel[]
   iniciativa?: number
   pvPorNivel?: number
   /** PV máximos a mais, fixos (Dádiva da Fortitude). */
@@ -791,6 +847,8 @@ export interface EstadoDeJogo {
   furia?: boolean
   /** Efeitos temporários ligados; somam sozinhos na CA e nas rolagens e acabam ao descansar. */
   efeitos?: EfeitoAtivo[]
+  /** Poderes ligados (ids); o que eles mudam vale enquanto estão ligados e acaba ao descansar. */
+  poderes?: string[]
   /** Forma Selvagem ativa; some ao voltar ao normal, ao zerar os PV da fera e ao descansar. */
   forma?: FormaSelvagemAtiva | null
   /** Criaturas chamadas por magia; somem no descanso longo ou ao serem dispensadas. */

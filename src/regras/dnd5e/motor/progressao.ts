@@ -155,6 +155,17 @@ export function alternarEfeito(p: Personagem, id: string): Personagem {
   return comEstado(p, { efeitos: lista.some((e) => e.id === id) ? desligarEfeito(lista, id) : ligarEfeito(lista, id) })
 }
 
+/** Liga ou desliga um poder (voo temporário, forma maior…). Eles acabam ao descansar. */
+export function alternarPoder(p: Personagem, id: string): Personagem {
+  const lista = p.estado.poderes ?? []
+  return comEstado(p, { poderes: lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id] })
+}
+
+/** Muda uma escolha que pode ser trocada depois da criação (terreno do druida, tipo de dano). */
+export function trocarEscolha(p: Personagem, id: string, valor: string): Personagem {
+  return { ...p, escolhasDeClasse: { ...p.escolhasDeClasse, [id]: valor } }
+}
+
 export function valorDoEfeito(p: Personagem, id: string, valor: number): Personagem {
   return comEstado(p, { efeitos: mudarValorDoEfeito(p.estado.efeitos, id, valor) })
 }
@@ -212,6 +223,7 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
     furia: false,
     forma: null,
     efeitos: [],
+    poderes: [],
     dadosDeVidaGastos: p.estado.dadosDeVidaGastos + gastos,
     recursosGastos,
     ...(pacto ? { espacosGastos: [] } : {}),
@@ -231,6 +243,7 @@ export function descansoLongo(p: Personagem): Personagem {
     forma: null,
     invocacoes: [],
     efeitos: [],
+    poderes: [],
     pvAtual: ficha.pvMaximo,
     pvTemporario: 0,
     dadosDeVidaGastos: Math.max(0, p.estado.dadosDeVidaGastos - recuperados),

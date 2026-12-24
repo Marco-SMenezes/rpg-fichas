@@ -95,6 +95,15 @@ export const FEITICEIRO: Classe = {
         const a = ANCESTRAIS_DRACONICOS.find((x) => x.id === escolhas.ancestralDraconico)
         return a ? [{ nome: 'Afinidade elemental (6º)', valor: `+Car no dano de ${a.dano}` }] : []
       },
+      poderesDeLivro: ({ nivel }) => [
+        ...(nivel >= 6 ? [{ id: 'afinidade-elemental', nome: 'Resistência da Afinidade', resumo: '1 ponto de feitiçaria: resistência ao tipo de dano do ancestral por 1 hora.' }] : []),
+        ...(nivel >= 14 ? [{ id: 'asas-de-dragao', nome: 'Asas de Dragão', resumo: 'Voo igual ao deslocamento enquanto as asas estiverem abertas.' }] : []),
+      ],
+      movimentosExtras: ({ nivel, ativos }) => (nivel >= 14 && ativos?.includes('asas-de-dragao') ? [{ tipo: 'voo' as const }] : []),
+      resistenciasDanoExtras: ({ nivel, escolhas, ativos }) => {
+        const a = ANCESTRAIS_DRACONICOS.find((x) => x.id === escolhas.ancestralDraconico)
+        return nivel >= 6 && a && ativos?.includes('afinidade-elemental') ? [a.dano] : []
+      },
       habilidades: [
         { nivel: 1, id: 'draconica-ancestral', nome: 'Ancestral Dracônico', pagina: 80, resumo: 'Fala Dracônico e dobra a proficiência em testes de Carisma com dragões.' },
         { nivel: 1, id: 'draconica-resiliencia', nome: 'Resiliência Dracônica', pagina: 80, resumo: '+1 PV por nível de feiticeiro e, sem armadura, CA = 13 + Des.' },

@@ -23,6 +23,7 @@ import { TALENTO_POR_ID } from '../dados/talentos'
 import { CONDICAO_POR_ID, EXAUSTAO } from '../dados/condicoes'
 import { edicaoDaFicha, edicaoDoItem, type Edicao } from '../edicoes'
 import { aumentosDoTalento, descricaoDoTalento, efeitosDosTalentos, talentosDe } from './talentos'
+import { preencher, variaveisDe } from '../formulas'
 import type {
   Incremento,
   Arma,
@@ -30,14 +31,17 @@ import type {
   Atributo,
   Classe,
   ContextoClasse,
+  DicaDeAtaque,
   EstiloDeLuta,
   Habilidade,
   Recurso,
   RecursoDeEspecie,
   HabilidadeDeClasse,
   ItemInventario,
+  OpcaoDeEscolha,
   Personagem,
   PericiaId,
+  PoderAtivavel,
   Raca,
   RegrasDeClasse,
   TipoMovimento,
@@ -85,6 +89,8 @@ export interface Ataque {
   alcance: string
   propriedades: string[]
   furtivo: boolean
+  /** Arma de ataque à distância (ausente nos ataques sem arma). */
+  aDistancia?: boolean
 }
 
 /** Testes, resistências e ataques dos atributos dados passam a ter desvantagem. */
@@ -136,6 +142,12 @@ export interface FichaCalculada {
   dadosExtras: ExtraDeD20[]
   /** Dano extra que o ataque pode levar (Destruição Divina, Golpe Divino…). */
   danosExtras: DanoExtra[]
+  /** Lembretes que aparecem na janela de ataque (efeitos de uma vez por turno que dependem do tipo de dano). */
+  dicasDeAtaque: DicaDeAtaque[]
+  /** Poderes que se ligam e desligam (voo temporário, forma maior): `ativo` quando estão ligados. */
+  poderes: (PoderAtivavel & { ativo: boolean })[]
+  /** Escolhas que se trocam depois da criação (terreno, tipo de dano), com a opção atual. */
+  trocas: { id: string; rotulo: string; quando: 'curto' | 'longo' | 'furia'; opcoes: OpcaoDeEscolha[]; valor: string }[]
   /** Habilidades que rolam um dado (cura, redução, inspiração). */
   acoesRolaveis: AcaoRolavel[]
   /** Evasão (Monge e Ladino, 7º nível). */
@@ -260,6 +272,7 @@ export function mecanicasRaciais(p: Personagem) {
     compleicaoPoderosa: fontes.some((x) => x.compleicaoPoderosa),
     tromba: fontes.some((x) => x.tromba),
     movimentos: fontes.flatMap((x) => x.movimentos ?? []),
+    poderes: fontes.flatMap((x) => x.poderes ?? []).filter((x) => p.nivel >= (x.apartirDe ?? 1)),
     deslocamento: subraca?.deslocamento ?? raca.deslocamento,
     idiomasDaSubraca: subraca?.idiomas ?? [],
     recursos: fontes.flatMap((x) => x.recursos ?? []),
@@ -475,6 +488,7 @@ export function calcularAtaque(
     alcance: alcance.replace('.', ','),
     propriedades: arma.propriedades.map((x) => NOME_PROPRIEDADE[x] ?? x),
     furtivo: arma.propriedades.includes('acuidade') || arma.alcance === 'distancia',
+    aDistancia: arma.alcance === 'distancia',
   }
 }
 
@@ -512,11 +526,20 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const nivel = p.nivel
   const prof = bonusProficiencia(nivel)
   const atributos = calcularAtributos(p)
+  // A Fúria só vale sem armadura pesada, como no cálculo do dano dela mais abaixo.
+  const vestidas = p.inventario.flatMap((i) => (i.equipado && i.itemId ? [buscarItem(i.itemId) as Armadura | undefined] : [])).filter((x) => x?.tipo === 'armadura')
+  const vestePesada = vestidas.some((x) => x?.categoria === 'pesada')
+  const furiaLigada = !!p.estado.furia && !vestePesada
   const ctx: ContextoClasse = {
     nivel,
     proficiencia: prof,
     mod: Object.fromEntries(ATRIBUTOS.map(({ id }) => [id, atributos[id].modificador])) as Record<Atributo, number>,
     escolhas: p.escolhasDeClasse ?? {},
+    ativos: [
+      ...(p.estado.poderes ?? []),
+      ...(furiaLigada ? ['furia'] : []),
+      ...(furiaLigada && !vestidas.some((x) => x?.categoria !== 'escudo') ? ['furia-sem-armadura'] : []),
+    ],
   }
   const regras = regrasDeCalculo(p)
   const talentos = efeitosDosTalentos(p, ctx)
@@ -717,11 +740,23 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
   if (parado) avisos.push(`${parado.nome}: deslocamento 0.`)
   const maiorMovimento = new Map<TipoMovimento, number>()
-  for (const m of [...racial.movimentos, ...talentos.movimentos, ...regras.flatMap((r) => r.movimentosExtras?.(ctx) ?? [])]) {
+  const poderesDaEspecie = racial.poderes.filter((x) => ctx.ativos?.includes(x.id))
+  for (const m of [
+    ...racial.movimentos,
+    ...poderesDaEspecie.flatMap((x) => x.movimentos ?? []),
+    ...talentos.movimentos,
+    ...regras.flatMap((r) => r.movimentosExtras?.(ctx) ?? []),
+  ]) {
     const metros = m.metros ?? deslocamento
     if (metros > 0) maiorMovimento.set(m.tipo, Math.max(maiorMovimento.get(m.tipo) ?? 0, metros))
   }
   const movimentosDaFicha = [...maiorMovimento].map(([tipo, metros]) => ({ tipo, metros }))
+  const danosDaEspecie = poderesDaEspecie.flatMap((x) =>
+    x.danoExtra ? [{ id: `especie-${x.id}`, nome: x.danoExtra.nome, expressao: preencher(x.danoExtra.expressao, variaveisDe(ctx)), detalhe: x.danoExtra.detalhe }] : [],
+  )
+  const poderesDaFicha = [...racial.poderes, ...regras.flatMap((r) => r.poderesDeLivro?.(ctx) ?? []), ...talentos.poderes]
+    .filter((x, i, todos) => todos.findIndex((y) => y.id === x.id) === i)
+    .map((x) => ({ id: x.id, nome: x.nome, resumo: x.resumo, ativo: !!ctx.ativos?.includes(x.id) }))
 
   // Ataques: armas no inventário
   const armasExtras = [...racial.armas, ...talentos.armas]
@@ -872,7 +907,13 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ca: { valor: ca, descricao: descricaoCa },
     efeitos: efeitos.lista,
     dadosExtras: efeitos.d20,
-    danosExtras: [...danosExtrasDe(ctxCombate), ...regras.flatMap((r) => r.danosExtrasDeLivro?.(ctx) ?? [])],
+    danosExtras: [...danosExtrasDe(ctxCombate), ...regras.flatMap((r) => r.danosExtrasDeLivro?.(ctx) ?? []), ...talentos.danosExtras, ...danosDaEspecie],
+    dicasDeAtaque: [...regras.flatMap((r) => r.dicasDeAtaqueDeLivro?.(ctx) ?? []), ...talentos.dicasDeAtaque],
+    poderes: poderesDaFicha,
+    trocas: regras
+      .flatMap((r) => r.escolhas ?? [])
+      .filter((e) => e.troca && e.nivel <= nivel)
+      .map((e) => ({ id: e.id, rotulo: e.rotulo, quando: e.troca!, opcoes: e.opcoes, valor: ctx.escolhas[e.id] ?? '' })),
     acoesRolaveis: acoesRolaveisDe(ctxCombate),
     evasao: temEvasao(ctxCombate),
     falhasAutomaticas: (p.estado.condicoes ?? []).flatMap((id) => (CONDICAO_POR_ID[id]?.falhaAutomatica ?? []).map((atributo) => ({ atributo, origem: CONDICAO_POR_ID[id]!.nome }))),
@@ -922,11 +963,16 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     margemCritico: Math.min(20, ...regras.map((r) => r.margemCritico?.(nivel) ?? 20)),
     estilosDeLuta: estilos,
     resistenciasDano: Array.from(
-      new Set([...racial.resistenciasDano, ...talentos.resistenciasDano, ...regras.flatMap((r) => r.resistenciasDanoExtras?.(ctx) ?? [])]),
+      new Set([
+        ...racial.resistenciasDano,
+        ...poderesDaEspecie.flatMap((x) => x.resistenciasDano ?? []),
+        ...talentos.resistenciasDano,
+        ...regras.flatMap((r) => r.resistenciasDanoExtras?.(ctx) ?? []),
+      ]),
     ).filter((x) => !imunidadesDano.includes(x)),
     imunidadesDano,
     visaoNoEscuro: regras.reduce<number | null>((v, r) => {
-      const extra = r.visaoNoEscuroExtra?.(nivel)
+      const extra = r.visaoNoEscuroExtra?.(ctx)
       if (!extra) return v
       return v ? Math.max(v, v + (extra.soma ?? 0), extra.soma ? 0 : extra.metros) : extra.metros
     }, racial.visaoNoEscuro),

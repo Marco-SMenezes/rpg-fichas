@@ -32,6 +32,7 @@ import type {
   HabilidadeDeClasse,
   Magia,
   MagiaDeEspecie,
+  PoderDaEspecie,
   MagiaDoTalento,
   OpcaoDeEscolha,
   Raca,
@@ -316,6 +317,21 @@ const recursosDeEspecieValidos = (lista: unknown): RecursoDeEspecie[] =>
       (r.maximo === 'proficiencia' || (typeof r.maximo === 'number' && r.maximo > 0)) &&
       (r.recarga === 'curto' || r.recarga === 'longo'),
   )
+/** Poderes da espécie que se ligam e desligam: só os bem formados (id, nome, resumo e listas certas). */
+const poderesDeEspecieValidos = (lista: unknown): PoderDaEspecie[] =>
+  (Array.isArray(lista) ? lista : []).filter(
+    (x): x is PoderDaEspecie =>
+      !!x &&
+      texto(x.id) &&
+      x.id !== 'furia' &&
+      texto(x.nome) &&
+      typeof x.resumo === 'string' &&
+      (x.apartirDe === undefined || typeof x.apartirDe === 'number') &&
+      (x.deslocamento === undefined || typeof x.deslocamento === 'number') &&
+      (x.resistenciasDano === undefined || (Array.isArray(x.resistenciasDano) && x.resistenciasDano.every((r: unknown) => typeof r === 'string'))) &&
+      (x.movimentos === undefined || (Array.isArray(x.movimentos) && x.movimentos.every((m: { tipo?: string } | null) => !!m && ['escalada', 'natacao', 'voo'].includes(m.tipo ?? '')))) &&
+      (x.danoExtra === undefined || (!!x.danoExtra && texto(x.danoExtra.nome) && typeof x.danoExtra.expressao === 'string' && typeof x.danoExtra.detalhe === 'string')),
+  )
 /** Só entram magias de espécie bem formadas e atributos de conjuração válidos. */
 const magiasDeEspecieValidas = (lista: unknown): MagiaDeEspecie[] =>
   (Array.isArray(lista) ? lista : []).filter(
@@ -419,12 +435,14 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       ...e,
       fonte: livro,
       recursos: recursosDeEspecieValidos(e.recursos),
+      poderes: poderesDeEspecieValidos(e.poderes),
       magias: magiasDeEspecieValidas(e.magias),
       conjuracao: atributosDeConjuracaoValidos(e.conjuracao),
       subracas: e.subracas.map((s) => ({
         ...s,
         fonte: livro,
         recursos: recursosDeEspecieValidos(s.recursos),
+        poderes: poderesDeEspecieValidos(s.poderes),
         magias: magiasDeEspecieValidas(s.magias),
         conjuracao: atributosDeConjuracaoValidos(s.conjuracao),
       })),
@@ -443,7 +461,7 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
       relatorio.ignorados.push(`${sub.id}: id de sub-raça já existe`)
       continue
     }
-    especie.subracas.push({ ...sub, fonte: livro, recursos: recursosDeEspecieValidos(sub.recursos), magias: magiasDeEspecieValidas(sub.magias), conjuracao: atributosDeConjuracaoValidos(sub.conjuracao) })
+    especie.subracas.push({ ...sub, fonte: livro, recursos: recursosDeEspecieValidos(sub.recursos), poderes: poderesDeEspecieValidos(sub.poderes), magias: magiasDeEspecieValidas(sub.magias), conjuracao: atributosDeConjuracaoValidos(sub.conjuracao) })
     relatorio.subespecies++
   }
 

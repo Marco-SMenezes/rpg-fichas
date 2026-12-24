@@ -7,8 +7,8 @@ import { comExtrasDeD20, type ExtraDeD20 } from '../../../../regras/dnd5e/motor/
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
 import { curar, gastarEspaco, motivoParaNaoAtacar, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
-import { dadosDaDestruicao, type AcaoRolavel, type DanoExtra } from '../../../../regras/dnd5e/motor/habilidadesDeCombate'
-import type { Personagem } from '../../../../regras/dnd5e/tipos'
+import { dadosDaDestruicao, dicasDoAtaque, efeitoServeAoAtaque, type AcaoRolavel, type DanoExtra } from '../../../../regras/dnd5e/motor/habilidadesDeCombate'
+import type { DicaDeAtaque, Personagem } from '../../../../regras/dnd5e/tipos'
 import { AtaquesDaFera } from './FormaSelvagem'
 import { Invocacoes } from './Invocacoes'
 import type { PropsBloco } from '../contexto'
@@ -89,6 +89,7 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
         desvantagens={f.desvantagens}
         extras={f.dadosExtras}
         danosExtras={f.danosExtras}
+        dicas={f.dicasDeAtaque}
         vantagemDe={f.vantagemNosAtaques}
         p={p}
         espacos={f.conjuracao?.espacos ?? []}
@@ -123,7 +124,8 @@ function DialogoAtaque({
   assassino,
   desvantagens,
   extras,
-  danosExtras,
+  danosExtras: todosOsDanosExtras,
+  dicas,
   vantagemDe,
   p,
   espacos,
@@ -136,6 +138,7 @@ function DialogoAtaque({
   desvantagens: DesvantagemAtiva[]
   extras: ExtraDeD20[]
   danosExtras: DanoExtra[]
+  dicas: DicaDeAtaque[]
   vantagemDe: string[]
   p: Personagem
   espacos: number[]
@@ -154,6 +157,9 @@ function DialogoAtaque({
   const [extrasMarcados, setExtrasMarcados] = useState<string[]>([])
   const [espacoDaDestruicao, setEspacoDaDestruicao] = useState(1)
   const [contraEspecial, setContraEspecial] = useState(false)
+  // Só os efeitos que cabem na arma deste ataque (Pesada, à distância…).
+  const danosExtras = ataque ? todosOsDanosExtras.filter((d) => efeitoServeAoAtaque(ataque, d)) : []
+  const dicasDoLivro = ataque ? dicasDoAtaque(ataque, dicas) : []
 
   // Cada ataque é uma situação nova: as opções voltam ao padrão sempre que a janela abre.
   if (ataque && aberto !== ataque.uid) {
@@ -165,7 +171,7 @@ function DialogoAtaque({
     setCritico(false)
     setDuasMaos(false)
     setCondMarcadas([])
-    setExtrasMarcados(danosExtras.filter((d) => d.marcado).map((d) => d.id))
+    setExtrasMarcados(todosOsDanosExtras.filter((d) => d.marcado).map((d) => d.id))
     setEspacoDaDestruicao(1)
     setContraEspecial(false)
   }
@@ -268,7 +274,8 @@ function DialogoAtaque({
                     />
                     <span className="opcao__texto">
                       <span className="opcao__titulo numeros">
-                        {d.nome} (+
+                        {d.nome} (
+                        {d.ataque ? `${sinal(d.ataque)} no ataque, ` : ''}+
                         {d.porEspaco
                           ? `${dadosDaDestruicao(niveis.includes(espacoDaDestruicao) ? espacoDaDestruicao : (niveis[0] ?? 1), d.porEspaco)}d8`
                           : d.expressao}
@@ -305,6 +312,11 @@ function DialogoAtaque({
                 </div>
               )
             })}
+            {dicasDoLivro.map((d) => (
+              <p key={d.nome} className="suave dica-de-ataque">
+                <strong>{d.nome}.</strong> {d.detalhe}
+              </p>
+            ))}
             {!surpreso && (
               <label className="opcao">
                 <input type="checkbox" checked={critico} onChange={(e) => setCritico(e.target.checked)} />
@@ -321,9 +333,11 @@ function DialogoAtaque({
               type="button"
               className="botao botao--primario"
               onClick={() => {
-                const extra = comExtrasDeD20(expressaoTeste(ataque.bonusAtaque), extras, 'ataque')
+                const trocas = danosExtras.filter((d) => d.ataque && extrasMarcados.includes(d.id))
+                const redutor = trocas.reduce((n, d) => n + d.ataque!, 0)
+                const extra = comExtrasDeD20(expressaoTeste(ataque.bonusAtaque + redutor), extras, 'ataque')
                 rolar(extra.expressao, {
-                  rotulo: `Ataque: ${ataque.nome}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}${desvAplicadas.length ? ` (${[...new Set(desvAplicadas.map((d) => d.origem))].join(', ')})` : ''}`,
+                  rotulo: `Ataque: ${ataque.nome}${trocas.length ? ` (${sinal(redutor)} ${trocas.map((d) => d.nome).join(', ')})` : ''}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}${desvAplicadas.length ? ` (${[...new Set(desvAplicadas.map((d) => d.origem))].join(', ')})` : ''}`,
                   modo: modoFinal,
                 })
                 aoFechar()

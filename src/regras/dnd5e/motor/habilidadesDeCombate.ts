@@ -3,6 +3,8 @@
  * Marca do Caçador), curas e reduções com dado (Retomar o Fôlego, Defletir Projéteis) e Evasão. Puro, para testar.
  */
 import { dadoDeInspiracao } from '../dados/bardo'
+import type { ArmasDoEfeito, DicaDeAtaque } from '../tipos'
+import type { Ataque } from './ficha'
 
 export interface DanoExtra {
   id: string
@@ -16,7 +18,30 @@ export interface DanoExtra {
   contra?: { rotulo: string; expressao: string }
   /** Já vem marcado (efeito que vale em todo ataque). */
   marcado?: boolean
+  /** Soma na jogada de ataque quando é usado (−5 de trocar precisão por dano). */
+  ataque?: number
+  /** Só aparece nos ataques com este tipo de arma. */
+  armas?: ArmasDoEfeito
+  proficiente?: boolean
 }
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+/** O efeito vale neste ataque? `armas` olha a arma (Pesada, à distância, corpo a corpo); `tipos`, o tipo de dano. */
+export function efeitoServeAoAtaque(
+  a: Pick<Ataque, 'propriedades' | 'tipoDano' | 'aDistancia' | 'proficiente'>,
+  filtro: { armas?: ArmasDoEfeito; tipos?: string[]; proficiente?: boolean },
+): boolean {
+  if (filtro.proficiente && !a.proficiente) return false
+  if (filtro.armas === 'pesada' && !a.propriedades.includes('pesada')) return false
+  if (filtro.armas === 'distancia' && !a.aDistancia) return false
+  if (filtro.armas === 'corpo' && a.aDistancia) return false
+  if (filtro.tipos?.length && !filtro.tipos.map(semAcento).includes(semAcento(a.tipoDano))) return false
+  return true
+}
+
+/** Os lembretes de livro que cabem neste ataque. */
+export const dicasDoAtaque = (a: Ataque, dicas: DicaDeAtaque[]): DicaDeAtaque[] => dicas.filter((d) => efeitoServeAoAtaque(a, d))
 
 export interface AcaoRolavel {
   id: string
