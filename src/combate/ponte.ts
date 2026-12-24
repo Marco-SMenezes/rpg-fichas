@@ -12,6 +12,7 @@ import { nuvem } from '../nuvem/nuvem'
 import { aplicarEntregaDeTesouro } from '../regras/dnd5e/motor/tesouro'
 import { aplicarRecadoDeNivel } from '../regras/dnd5e/motor/xp'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import { caNaForma, vidaEmJogo } from '../regras/dnd5e/motor/formaSelvagem'
 import { marcarMorte } from '../regras/dnd5e/motor/progressao'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import type { FichaLivre, Modelo } from '../universal/modelo'
@@ -47,13 +48,11 @@ export function vidaParaEnviar(p: Personagem): {
 } {
   const ficha = calcularFicha(p)
   return {
-    pv: p.estado.pvAtual,
-    pv_max: ficha.pvMaximo,
-    pv_temp: p.estado.pvTemporario,
+    ...vidaEmJogo(p, ficha.pvMaximo),
     morte_sucessos: p.estado.morte.sucessos,
     morte_falhas: p.estado.morte.falhas,
     condicoes: condicoesDaFicha(p),
-    ca: ficha.ca.valor,
+    ca: p.estado.forma ? caNaForma(p) : ficha.ca.valor,
   }
 }
 

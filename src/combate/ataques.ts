@@ -45,6 +45,12 @@ export function ataquesDoMonstro(m: Monstro): AtaqueDeCombate[] {
 
 /** Os ataques calculados da ficha (armas e ataque desarmado). */
 export function ataquesDaFicha(p: Personagem): AtaqueDeCombate[] {
+  const f = p.estado.forma
+  if (f) {
+    // Na Forma Selvagem os ataques são os da fera; a exaustão de 2024 desconta do acerto.
+    const penalidade = f.edicao === '2024' ? 2 * (p.estado.exaustao ?? 0) : 0
+    return f.ataques.map((a) => ({ nome: a.nome, bonus: a.bonus - penalidade, dano: a.dano, tipo: a.tipo }))
+  }
   return calcularFicha(p).ataques.map((a) => ({ nome: a.nome, bonus: a.bonusAtaque, dano: a.dano, tipo: a.tipoDano }))
 }
 

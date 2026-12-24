@@ -7,6 +7,7 @@ import { alternarConcentracao, definirDuracao, esquecer, fimDoTurno, gravarNotas
 import {
   ajustarVidaLivre,
   ajustarVidaSimples,
+  aplicarDeltas,
   comCondicao,
   condicoesDaFicha,
   ehAliadoCriatura,
@@ -46,7 +47,8 @@ import {
 import { CONDICOES } from '../../../regras/dnd5e/dados/condicoes'
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
-import { ajustarPV, marcarMorte, motivoDeCondicoes, motivoParaNaoAtacar, salvamentoContraMorte, situacaoDaMorte, trazerDeVolta } from '../../../regras/dnd5e/motor/progressao'
+import { caNaForma, vidaEmJogo } from '../../../regras/dnd5e/motor/formaSelvagem'
+import { marcarMorte, motivoDeCondicoes, motivoParaNaoAtacar, salvamentoContraMorte, situacaoDaMorte, trazerDeVolta } from '../../../regras/dnd5e/motor/progressao'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
 import { rolar as rolarExpressao, sinal } from '../../../rolagem/rolagem'
 import { livres, useFichasLivres, useModelos } from '../../../universal/armazenamento'
@@ -360,7 +362,7 @@ async function danoComoMestre(
 ) {
   const minha = alvo.usuario !== null && alvo.usuario === usuarioAtual()
   const ficha = minha ? fichas.find((x) => x.id === alvo.personagem_id) : undefined
-  if (ficha) return void personagens.salvar(ajustarPV(ficha, -n))
+  if (ficha) return void personagens.salvar(aplicarDeltas(ficha, [-n]))
   const livre = minha ? fichasLivres.find((x) => x.id === alvo.personagem_id) : undefined
   const modelo = livre && modelos.find((m) => m.id === livre.modeloId)
   if (livre && modelo) return void livres.salvarFicha(ajustarVidaLivre(modelo, livre, -n))
@@ -389,7 +391,7 @@ function vidaAtualDoAlvo(
   const minha = alvo.usuario !== null && alvo.usuario === usuarioAtual()
   const ficha = minha ? fichas.find((x) => x.id === alvo.personagem_id) : undefined
   const calculada = ficha ? fichaOuNulo(ficha) : null
-  if (ficha && calculada) return { pv: ficha.estado.pvAtual, pv_max: calculada.pvMaximo, pv_temp: ficha.estado.pvTemporario }
+  if (ficha && calculada) return vidaEmJogo(ficha, calculada.pvMaximo)
   const livre = minha ? fichasLivres.find((x) => x.id === alvo.personagem_id) : undefined
   const modelo = livre && modelos.find((m) => m.id === livre.modeloId)
   if (livre && modelo) {
@@ -504,11 +506,9 @@ async function linhaDaFicha(f: FichaDaMesa, usuario: string): Promise<NovaLinhaJ
       resumo: resumoDoPersonagem(p),
       foto: p.retrato ? await miniatura(p.retrato).catch(() => null) : null,
       desempate: ficha.iniciativa,
-      pv: p.estado.pvAtual,
-      pv_max: ficha.pvMaximo,
-      pv_temp: p.estado.pvTemporario,
+      ...vidaEmJogo(p, ficha.pvMaximo),
       condicoes: condicoesDaFicha(p),
-      ca: ficha.ca.valor,
+      ca: p.estado.forma ? caNaForma(p) : ficha.ca.valor,
     }
   }
   const v = vidaDaFichaLivre(f.modelo, f.ficha)
@@ -844,7 +844,7 @@ function Linha({
   // Vida mostrada: a ficha local (se for minha), o segredo (monstro, mestre) ou a linha pública (jogador).
   const vidaReal: Vida | null = useMemo(() => {
     const calculada = fichaMinha ? fichaOuNulo(fichaMinha) : null
-    if (fichaMinha && calculada) return { pv: fichaMinha.estado.pvAtual, pv_max: calculada.pvMaximo, pv_temp: fichaMinha.estado.pvTemporario }
+    if (fichaMinha && calculada) return vidaEmJogo(fichaMinha, calculada.pvMaximo)
     if (livreMinha && modeloMeu) {
       const v = vidaDaFichaLivre(modeloMeu, livreMinha)
       return v ? { pv: v.pv, pv_max: v.max, pv_temp: 0 } : null
@@ -918,7 +918,7 @@ function Linha({
       registrarAntes(p, vida)
       if (delta < 0) avisarDano(p, -delta, ajustarVidaSimples(vida, delta).pv)
     }
-    if (fichaMinha) personagens.salvar(ajustarPV(fichaMinha, delta))
+    if (fichaMinha) personagens.salvar(aplicarDeltas(fichaMinha, [delta]))
     else if (livreMinha && modeloMeu) livres.salvarFicha(ajustarVidaLivre(modeloMeu, livreMinha, delta))
     else if (c.souMestre && p.tipo === 'monstro' && segredo) {
       mexerRemoto(delta, (alvo) => alterarSegredo(p.id, { pv: alvo.pv, pv_temp: alvo.pv_temp }))

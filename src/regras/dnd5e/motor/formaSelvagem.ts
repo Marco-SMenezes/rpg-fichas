@@ -84,6 +84,13 @@ export function caNaForma(p: Personagem): number {
   return Math.max(base, e.caMinima) + e.ca.reduce((n, b) => n + b.bonus, 0)
 }
 
+/** A vida que está em jogo: na forma de 2014 é a da fera (o dano vai nela); fora dela, a do personagem. */
+export function vidaEmJogo(p: Personagem, pvMaximo: number): { pv: number; pv_max: number; pv_temp: number } {
+  const f = p.estado.forma
+  if (f && f.edicao !== '2024') return { pv: f.pv, pv_max: f.pvMaximo, pv_temp: 0 }
+  return { pv: p.estado.pvAtual, pv_max: pvMaximo, pv_temp: p.estado.pvTemporario }
+}
+
 export const sairDaForma = (p: Personagem): Personagem => comForma(p, null)
 
 /** Dano na fera (2014): o que passa de zero volta como dano para o druida, e a forma acaba (LdJ p. 73). No 2024 o dano é o normal. */

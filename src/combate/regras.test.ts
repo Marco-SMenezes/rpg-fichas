@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarPersonagem, type EscolhasDeCriacao } from '../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import { ataquesDaFicha } from './ataques'
 import { atualDoRecurso, modeloDeExemplo, valoresIniciais, type FichaLivre } from '../universal/modelo'
 import {
   ehAliadoCriatura,
@@ -165,5 +166,29 @@ describe('ehAliadoCriatura (aliado criado em Meus personagens: jogador sem ficha
   it('monstro nunca é, com ou sem ficha', () => {
     expect(ehAliadoCriatura({ tipo: 'monstro', personagem_id: null, usuario: null })).toBe(false)
     expect(ehAliadoCriatura({ tipo: 'monstro', personagem_id: 'ficha-do-mestre', usuario: 'u1' })).toBe(false)
+  })
+})
+
+describe('Forma Selvagem no combate', () => {
+  const fera = {
+    monstroId: 'x', nome: 'Fera', nd: '1', ca: 12, pv: 10, pvMaximo: 10, deslocamento: '9 m',
+    atributos: { for: 10, des: 14, con: 12 }, tracos: [], ataques: [{ nome: 'Mordida', bonus: 4, dano: '1d6+2', tipo: 'perfurante' }],
+  }
+  const naForma = () => {
+    const g = criarPersonagem(escolhas)
+    return { ...g, estado: { ...g.estado, forma: fera as never } }
+  }
+  it('o dano do mestre vai na fera e o excesso volta ao druida', () => {
+    const p = naForma()
+    const max = p.estado.pvAtual
+    expect(aplicarDeltas(p, [-4]).estado.forma?.pv).toBe(6)
+    expect(aplicarDeltas(p, [-4]).estado.pvAtual).toBe(max)
+    expect(aplicarDeltas(p, [-4, 2]).estado.forma?.pv).toBe(8)
+    const caiu = aplicarDeltas(p, [-13])
+    expect(caiu.estado.forma ?? null).toBeNull()
+    expect(caiu.estado.pvAtual).toBe(max - 3)
+  })
+  it('o combate usa os ataques da fera', () => {
+    expect(ataquesDaFicha(naForma())).toEqual([{ nome: 'Mordida', bonus: 4, dano: '1d6+2', tipo: 'perfurante' }])
   })
 })
