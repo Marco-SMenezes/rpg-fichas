@@ -84,12 +84,16 @@ export interface EfeitoDeMagia {
   cura?: string
   /** Soma o modificador do atributo de conjuração ao dano ou à cura. */
   somaMod?: boolean
+  /** O modificador entra só na cura, não no dano da mesma magia. */
+  somaModNaCura?: boolean
   /** Dado extra a cada `acada` níveis de espaço acima do da magia (ex.: "1d6"). */
   porNivel?: string
   /** De quantos em quantos níveis acima entra o dado extra (padrão 1). */
   acada?: number
   /** Quantos níveis acima o primeiro dado extra entra, quando não é o mesmo que `acada` (Lâmina Sombria: 3º, 5º, 7º = primeiroEm 1, acada 2). */
   primeiroEm?: number
+  /** Teto de quantas vezes o `porNivel` entra, quando o aumento para num círculo (Arma Elemental: no máximo 3d4). */
+  maxExtras?: number
   /** Dardos ou raios que saem juntos (cada um rola o `dano`). */
   projeteis?: number
   /** Projéteis a mais por nível de espaço acima do da magia. */

@@ -96,7 +96,7 @@ test('Vitalidade Falsa e Sono chamam o resultado pelo nome certo', async ({ page
   await page.getByRole('button', { name: 'Conjurar', exact: true }).last().click()
   const falsa = page.getByRole('dialog', { name: 'Vitalidade Falsa' })
   await falsa.getByRole('button', { name: 'Conjurar', exact: true }).click()
-  await expect(falsa.getByRole('button', { name: 'Rolar pv temporários' })).toBeEnabled()
+  await expect(falsa.getByRole('button', { name: 'Rolar PV temporários' })).toBeEnabled()
   await expect(falsa).toContainText('PV temporários 1d4+4')
   await previa(page, 'vitalidade-falsa')
   await page.keyboard.press('Escape')

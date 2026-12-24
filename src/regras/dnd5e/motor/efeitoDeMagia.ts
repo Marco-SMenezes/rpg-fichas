@@ -19,8 +19,9 @@ export function efeitoValido(e: unknown): e is EfeitoDeMagia {
     if (x[campo] !== undefined && !(typeof x[campo] === 'string' && DADOS.test(x[campo] as string))) return false
   if (x.dano === undefined && x.cura === undefined) return false
   if (x.teste !== undefined && !ATRIBUTOS_VALIDOS.includes(x.teste as string)) return false
-  for (const campo of ['acada', 'primeiroEm', 'projeteis', 'projeteisPorNivel'])
+  for (const campo of ['acada', 'primeiroEm', 'maxExtras', 'projeteis', 'projeteisPorNivel'])
     if (x[campo] !== undefined && !(Number.isInteger(x[campo]) && (x[campo] as number) >= 0 && (x[campo] as number) <= 20)) return false
+  if (x.somaModNaCura !== undefined && typeof x.somaModNaCura !== 'boolean') return false
   if (x.truque !== undefined && x.truque !== 'dados' && x.truque !== 'raios') return false
   for (const campo of ['rotuloDano', 'rotuloCura'])
     if (x[campo] !== undefined && !(typeof x[campo] === 'string' && (x[campo] as string).length <= 40)) return false
@@ -106,28 +107,29 @@ export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: Con
   const e = efeitoDaMagia(m)
   if (!e) return null
   const acima = m.nivel === 0 ? 0 : Math.max(0, ctx.espaco - m.nivel)
-  const extras = e.primeiroEm
+  const semTeto = e.primeiroEm
     ? acima >= e.primeiroEm
       ? 1 + Math.floor((acima - e.primeiroEm) / (e.acada ?? 1))
       : 0
     : Math.floor(acima / (e.acada ?? 1))
+  const extras = Math.min(semTeto, e.maxExtras ?? semTeto)
   const somaMod = e.somaMod ? ctx.mod : 0
 
   let projeteis = e.projeteis ?? 1
   if (e.truque === 'raios') projeteis = multiplicadorDeTruque(ctx.nivelDoPersonagem)
   else projeteis += (e.projeteisPorNivel ?? 0) * acima
 
-  const partes = (base: string, vezes: number) => {
+  const partes = (base: string, vezes: number, mod = somaMod) => {
     const lista = [vezes > 1 ? repetir(base, vezes) : base]
     if (e.porNivel && extras > 0) lista.push(repetir(e.porNivel, extras))
-    if (somaMod) lista.push(String(somaMod))
+    if (mod) lista.push(String(mod))
     return somarExpressoes(...lista)
   }
   const porProjetil = e.projeteis !== undefined || e.truque === 'raios'
   const dano = e.dano
     ? partes(e.truque === 'dados' ? repetirDados(e.dano, multiplicadorDeTruque(ctx.nivelDoPersonagem)) : e.dano, porProjetil ? projeteis : 1)
     : null
-  const cura = e.cura ? partes(e.cura, 1) : null
+  const cura = e.cura ? partes(e.cura, 1, e.somaModNaCura ? ctx.mod : somaMod) : null
 
   return {
     ataque: e.ataque ? ctx.ataque : null,
