@@ -459,6 +459,14 @@
   }
 }
 
+/* No computador o quadro do atributo cresce até caber a palavra inteira (Inteligência, Sabedoria, Carisma). */
+@media (min-width: 480px) {
+  .destaques--palavra {
+    grid-template-columns: max-content repeat(2, minmax(104px, max-content));
+    justify-content: start;
+  }
+}
+
 /* Revisão da criação: números agrupados com título, sem quadradinhos soltos. */
 .criacao .formulario.revisao {
   grid-template-columns: minmax(0, 1fr);
