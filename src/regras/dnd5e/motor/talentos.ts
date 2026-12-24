@@ -1,7 +1,7 @@
 /** Talentos do personagem e a soma dos efeitos deles (sem depender da ficha calculada). */
 import { obterAntecedente, obterRaca } from '../dados'
 import { TALENTO_POR_ID } from '../dados/talentos'
-import type { ContextoClasse, EfeitosDeTalento, Personagem, Talento, TalentoEscolhido, ValoresAtributos } from '../tipos'
+import type { ContextoClasse, EfeitosDeTalento, Personagem, Talento, TalentoEscolhido, TipoMovimento, ValoresAtributos } from '../tipos'
 
 export interface TalentoDoPersonagem {
   talento: Talento
@@ -51,6 +51,7 @@ export function efeitosDosTalentos(
     armaduras: [] as EfeitosDeTalento['armaduras'] & {},
     armas: [] as string[],
     desMaxArmaduraMedia: 0,
+    movimentos: [] as { tipo: TipoMovimento; metros?: number }[],
     recursos: [] as EfeitosDeTalento['recursos'] & {},
     resistenciasDano: [] as string[],
     especializacoes: [] as EfeitosDeTalento['especializacoes'] & {},
@@ -65,6 +66,7 @@ export function efeitosDosTalentos(
     soma.pvFixo += e.pvFixo ?? 0
     soma.deslocamento += e.deslocamento ?? 0
     soma.passivas += e.passivas ?? 0
+    soma.movimentos.push(...(e.movimentos ?? []))
     soma.resistencias.push(...(e.resistencias ?? []))
     soma.pericias.push(...(e.pericias ?? []))
     soma.idiomas.push(...(e.idiomas ?? []))

@@ -18,6 +18,7 @@ import type {
   PericiaId,
   Recurso,
   RegrasDeClasse,
+  TipoMovimento,
 } from './tipos'
 
 export interface MecanicaDeLivro {
@@ -53,6 +54,10 @@ export interface MecanicaDeLivro {
   ca?: { bonus: number | string; nome: string; com?: 'sempre' | 'armadura' | 'pesada' | 'semArmadura' }
   defesaSemArmadura?: { base?: number; atributo?: Atributo; permiteEscudo: boolean }
   deslocamento?: { metros: number; semArmadura?: 'nenhuma' | 'pesada' | 'qualquer' }
+  /** Dano extra no ataque, que a ficha oferece na hora de rolar ("Golpe Divino": 1d8 uma vez por turno). `marcado`: já vem ligado. */
+  danoExtra?: { nome: string; expressao: string; detalhe: string; marcado?: boolean }
+  /** Escalada, natação ou voo: `metros` (sem ele, igual ao deslocamento). */
+  movimento?: { tipo: TipoMovimento; metros?: number }
   /** PV máximos a mais por nível de classe. */
   pvPorNivel?: number
   /** PV máximos a mais, de uma vez só (Dádiva da Fortitude: 40). */
@@ -174,6 +179,14 @@ export function regrasDasMecanicas(lista: MecanicaDeLivro[], escolhasDaFonte: Es
   if (tem('deslocamento'))
     regras.deslocamentosExtras = (c) =>
       ativas(c).flatMap((m) => (m.deslocamento ? [{ metros: m.deslocamento.metros, semArmadura: m.deslocamento.semArmadura ?? 'qualquer' }] : []))
+  if (tem('danoExtra'))
+    regras.danosExtrasDeLivro = (c) =>
+      ativas(c).flatMap((m) =>
+        m.danoExtra
+          ? [{ id: `livro-${m.danoExtra.nome.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, nome: m.danoExtra.nome, expressao: preencher(m.danoExtra.expressao, variaveisDe(c)), detalhe: m.danoExtra.detalhe, marcado: m.danoExtra.marcado }]
+          : [],
+      )
+  if (tem('movimento')) regras.movimentosExtras = (c) => ativas(c).flatMap((m) => (m.movimento ? [m.movimento] : []))
   if (tem('pvPorNivel') || tem('pvFixo'))
     regras.pvExtra = (c) => ativas(c).reduce((n, m) => n + (m.pvPorNivel ?? 0), 0) * c.nivel + ativas(c).reduce((n, m) => n + (m.pvFixo ?? 0), 0)
   if (tem('bonusResistencias'))
@@ -209,6 +222,8 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
   if (pvFixo) e.pvFixo = pvFixo
   const desl = ativas.reduce((n, m) => n + (m.deslocamento?.metros ?? 0), 0)
   if (desl) e.deslocamento = desl
+  const movimentos = ativas.flatMap((m) => (m.movimento ? [m.movimento] : []))
+  if (movimentos.length) e.movimentos = movimentos
   const passivas = ativas.reduce((n, m) => n + (m.passivas ?? 0), 0)
   if (passivas) e.passivas = passivas
   const desMax = ativas.reduce((n, m) => Math.max(n, m.desMaxArmaduraMedia ?? 0), 0)
@@ -239,7 +254,7 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
 }
 
 const CHAVES = new Set([
-  'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'meiaProficiencia', 'ca', 'defesaSemArmadura', 'deslocamento',
+  'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'meiaProficiencia', 'ca', 'defesaSemArmadura', 'deslocamento', 'movimento', 'danoExtra',
   'pvPorNivel', 'pvFixo', 'bonusResistencias', 'visaoNoEscuro', 'resistencias', 'resistenciasDano', 'imunidades', 'pericias', 'especializacoes',
   'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas', 'desMaxArmaduraMedia',
 ])
@@ -278,6 +293,8 @@ export function problemaNaMecanica(m: MecanicaDeLivro): string | null {
   }
   if (m.ca && typeof m.ca.nome !== 'string') return 'bônus de CA sem nome'
   if (m.deslocamento && typeof m.deslocamento.metros !== 'number') return 'deslocamento inválido'
+  if (m.danoExtra && (typeof m.danoExtra.nome !== 'string' || typeof m.danoExtra.expressao !== 'string' || typeof m.danoExtra.detalhe !== 'string')) return 'dano extra inválido'
+  if (m.movimento && !['escalada', 'natacao', 'voo'].includes(m.movimento.tipo)) return 'movimento inválido'
   if (m.visaoNoEscuro && typeof m.visaoNoEscuro.metros !== 'number') return 'visão no escuro inválida'
   return null
 }

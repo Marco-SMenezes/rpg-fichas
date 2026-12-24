@@ -6379,3 +6379,65 @@ span.termo {
   border-radius: var(--raio);
   background: var(--superficie);
 }
+
+/* Reações da ficha: uma frase por habilidade, na aba Combate. */
+.lembretes {
+  display: grid;
+  gap: var(--e-8);
+  margin-top: var(--e-16);
+}
+.lembretes ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--e-4);
+  font-size: var(--t-14);
+}
+
+/* Criaturas chamadas por magia, na aba Combate. */
+.invocacoes {
+  display: grid;
+  gap: var(--e-12);
+  margin-top: var(--e-16);
+}
+.invocacoes__lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--e-12);
+}
+.invocacao {
+  display: grid;
+  gap: var(--e-8);
+  padding: var(--e-12);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+.invocacao__vida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-8);
+}
+
+/* Deslocamento: o "m" pequeno ao lado do número; escalada, natação e voo podem quebrar de linha no celular. */
+.valor__unidade {
+  font-size: var(--t-14);
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.valor__detalhe--quebra {
+  white-space: normal;
+  overflow: visible;
+}
+
+/* Celular estreito: os títulos dos quadros pequenos (Deslocamento) cabem inteiros, sem reticências. */
+@media (max-width: 480px) {
+  .ficha--dnd .bloco-ficha--compacto .bloco-ficha__titulo {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+}

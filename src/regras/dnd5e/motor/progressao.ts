@@ -229,6 +229,7 @@ export function descansoLongo(p: Personagem): Personagem {
   return comEstado(p, {
     furia: false,
     forma: null,
+    invocacoes: [],
     efeitos: [],
     pvAtual: ficha.pvMaximo,
     pvTemporario: 0,

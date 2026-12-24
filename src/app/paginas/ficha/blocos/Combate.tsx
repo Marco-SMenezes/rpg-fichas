@@ -10,6 +10,7 @@ import { curar, gastarEspaco, motivoParaNaoAtacar, usarRecurso } from '../../../
 import { dadosDaDestruicao, type AcaoRolavel, type DanoExtra } from '../../../../regras/dnd5e/motor/habilidadesDeCombate'
 import type { Personagem } from '../../../../regras/dnd5e/tipos'
 import { AtaquesDaFera } from './FormaSelvagem'
+import { Invocacoes } from './Invocacoes'
 import type { PropsBloco } from '../contexto'
 
 export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
@@ -68,6 +69,19 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
         </p>
       )}
       <AcoesRolaveis p={p} f={f} atualizar={atualizar} desativado={!!semAtaque} />
+      {f.lembretes.length > 0 && (
+        <section className="lembretes" aria-label="Reações">
+          <span className="rotulo">Reações</span>
+          <ul>
+            {f.lembretes.map((l) => (
+              <li key={l.nome}>
+                <strong>{l.nome}.</strong> {l.texto}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <Invocacoes p={p} f={f} atualizar={atualizar} />
       <DialogoAtaque
         ataque={ataque}
         furtivo={f.ataqueFurtivo}
