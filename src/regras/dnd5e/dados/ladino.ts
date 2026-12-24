@@ -79,6 +79,8 @@ export const LADINO: Classe = {
     { nivel: 18, id: 'ladino-elusivo', nome: 'Elusivo', pagina: 91, resumo: 'Enquanto não estiver incapacitado, nenhum ataque contra você tem vantagem.' },
     { nivel: 20, id: 'ladino-golpe-de-sorte', nome: 'Golpe de Sorte', pagina: 92, resumo: 'Transforma um ataque errado em acerto, ou um teste falho em 20 natural. Recarrega em descanso curto ou longo.' },
   ],
+  recursos: ({ nivel }) =>
+    nivel >= 20 ? [{ id: 'golpe-de-sorte', nome: 'Golpe de Sorte', maximo: 1, recarga: 'curto', detalhe: 'ataque errado vira acerto, ou teste falho vira 20', pagina: 92 }] : [],
   niveisIncremento: [4, 8, 10, 12, 16, 19],
   nivelSubclasse: 3,
   nomeSubclasse: 'Arquétipo de Ladino',

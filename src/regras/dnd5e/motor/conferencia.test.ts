@@ -6,6 +6,7 @@ import {
   definirExaustao,
   descansoCurto,
   descansoLongo,
+  usarRecurso,
   aplicarDano,
   criarEmNivel,
   primeiraOpcaoLivre,
@@ -633,5 +634,15 @@ describe('criação: todas as combinações de raça, sub-raça, classe e antece
     }
     expect(total).toBeGreaterThan(100)
     expect(erros).toEqual([])
+  })
+})
+
+describe('ladino: Golpe de Sorte tem um uso contado (LdJ p. 92)', () => {
+  it('aparece no 20º nível e volta no descanso curto', () => {
+    expect(fichaEm('ladino', 19).f.recursos.map((r) => r.id)).not.toContain('golpe-de-sorte')
+    const { p, f } = fichaEm('ladino', 20)
+    expect(f.recursos.find((r) => r.id === 'golpe-de-sorte')).toMatchObject({ maximo: 1, recarga: 'curto' })
+    const gasto = usarRecurso(p, 'golpe-de-sorte', 1)
+    expect(calcularFicha(descansoCurto(gasto, [])).recursos.find((r) => r.id === 'golpe-de-sorte')!.gastos).toBe(0)
   })
 })
