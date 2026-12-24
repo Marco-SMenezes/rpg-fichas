@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { efeitoDaMagia, planoDaMagia } from '../../../../regras/dnd5e/motor/efeitoDeMagia'
+import { chamaCriatura } from '../../../../regras/dnd5e/motor/invocacaoDeMagia'
 import { gastarEspaco, iniciarConcentracao } from '../../../../regras/dnd5e/motor/progressao'
 import { comExtrasDeD20 } from '../../../../regras/dnd5e/motor/efeitosAtivos'
 import { desvantagensPara, modoDeD20 } from '../../../../regras/dnd5e/motor/vantagens'
@@ -9,9 +10,10 @@ import { expressaoTeste, sinal, type Modo } from '../../../../rolagem/rolagem'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
 import type { PropsBloco } from '../contexto'
+import { ChamarCriatura } from './ChamarCriatura'
 
-/** A magia tem números para rolar (ataque, resistência, dano ou cura). */
-export const temEfeito = (m: Magia) => efeitoDaMagia(m) !== null
+/** A magia tem números para rolar (ataque, resistência, dano ou cura) ou chama uma criatura. */
+export const temEfeito = (m: Magia) => efeitoDaMagia(m) !== null || chamaCriatura(m)
 
 /** Conjura uma magia com efeito: escolhe o espaço, gasta, e rola ataque, dano ou cura já com o aumento por nível. */
 export function LancarMagia({
@@ -43,7 +45,7 @@ export function LancarMagia({
   if (!magia && aberta) setAberta(null)
 
   const plano =
-    magia && c
+    magia && c && efeitoDaMagia(magia)
       ? planoDaMagia(magia, {
           espaco: magia.nivel === 0 ? 0 : espaco,
           nivelDoPersonagem: p.nivel,
@@ -66,7 +68,7 @@ export function LancarMagia({
 
   return (
     <Dialogo aberto={!!magia} titulo={magia?.nome ?? ''} aoFechar={aoFechar}>
-      {magia && plano && c && (
+      {magia && c && (
         <>
           <p className="numeros">
             CD <strong>{c.cd}</strong> · Ataque <strong>{sinal(c.ataque)}</strong> · {NOME_ATRIBUTO[c.atributo]}
@@ -91,98 +93,111 @@ export function LancarMagia({
             </div>
           )}
 
-          {plano.teste && (
-            <p className="numeros">
-              Alvos fazem resistência de <strong>{NOME_ATRIBUTO[plano.teste.atributo]}</strong> contra CD <strong>{plano.teste.cd}</strong>
-              {plano.teste.metade ? ' (metade do dano se passar)' : ''}.
-            </p>
+          {chamaCriatura(magia) && (
+            <ChamarCriatura magia={magia} espaco={Math.max(espaco, magia.nivel)} conjurada={conjurada} p={p} f={f} atualizar={atualizar} />
           )}
 
-          {plano.ataque !== null && (
-            <div className="campo">
-              <span className="rotulo">Jogada de ataque de magia</span>
-              <div className="segmentos" role="group" aria-label="Vantagem">
-                {(['desvantagem', 'normal', 'vantagem'] as const).map((m) => (
-                  <button key={m} type="button" aria-pressed={modo === m} onClick={() => setModo(m)}>
-                    {m === 'normal' ? 'Normal' : m === 'vantagem' ? 'Vantagem' : 'Desvantagem'}
+          {plano && (
+            <>
+              {plano.teste && (
+                <p className="numeros">
+                  Alvos fazem resistência de <strong>{NOME_ATRIBUTO[plano.teste.atributo]}</strong> contra CD <strong>{plano.teste.cd}</strong>
+                  {plano.teste.metade ? ' (metade do dano se passar)' : ''}.
+                </p>
+              )}
+
+              {plano.ataque !== null && (
+                <div className="campo">
+                  <span className="rotulo">Jogada de ataque de magia</span>
+                  <div className="segmentos" role="group" aria-label="Vantagem">
+                    {(['desvantagem', 'normal', 'vantagem'] as const).map((m) => (
+                      <button key={m} type="button" aria-pressed={modo === m} onClick={() => setModo(m)}>
+                        {m === 'normal' ? 'Normal' : m === 'vantagem' ? 'Vantagem' : 'Desvantagem'}
+                      </button>
+                    ))}
+                  </div>
+                  {desv.sempre.length > 0 && <span className="suave">Desvantagem: {[...new Set(desv.sempre.map((d) => d.origem))].join(', ')}</span>}
+                </div>
+              )}
+
+              {plano.dano && (
+                <p className="numeros">
+                  Dano <strong>{plano.dano}</strong> {plano.tipoDano}
+                  {plano.projeteis > 1 ? ` (${plano.projeteis} ${magia.nome === 'Mísseis Mágicos' ? 'dardos' : 'projéteis'})` : ''}
+                </p>
+              )}
+              {plano.segundo && (
+                <p className="numeros">
+                  {plano.segundo.rotulo}: <strong>{plano.segundo.dano}</strong> {plano.segundo.tipoDano}
+                </p>
+              )}
+              {plano.limitePv !== null && (
+                <p className="numeros">
+                  Alvo com <strong>{plano.limitePv} PV</strong> ou menos morre; com mais, sofre o dano.
+                </p>
+              )}
+              {plano.cura && (
+                <p className="numeros">
+                  Cura <strong>{plano.cura}</strong>
+                </p>
+              )}
+
+              {plano.ataque !== null && (
+                <label className="opcao">
+                  <input type="checkbox" checked={critico} onChange={(e) => setCritico(e.target.checked)} />
+                  <span className="opcao__texto">
+                    <span className="opcao__titulo">Acerto crítico</span>
+                    <span className="opcao__detalhe">Dobra os dados de dano. Marca sozinho se o d20 der 20.</span>
+                  </span>
+                </label>
+              )}
+
+              <div className="acoes acoes--duas">
+                {plano.ataque !== null && (
+                  <button
+                    type="button"
+                    className="botao botao--primario"
+                    disabled={!conjurada}
+                    onClick={() => {
+                      const extra = comExtrasDeD20(expressaoTeste(plano.ataque!), f.dadosExtras, 'ataque')
+                      const r = rolar(extra.expressao, {
+                        rotulo: `Ataque: ${magia.nome}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}`,
+                        modo: modoFinal,
+                      })
+                      if (r?.d20 === 20) setCritico(true)
+                    }}
+                  >
+                    Rolar ataque
                   </button>
-                ))}
+                )}
+                {plano.dano && (
+                  <button
+                    type="button"
+                    className="botao"
+                    disabled={!conjurada}
+                    onClick={() => rolar(plano.dano!, { rotulo: `Dano: ${magia.nome}`, critico: plano.ataque !== null && critico })}
+                  >
+                    Rolar dano{plano.ataque !== null && critico ? ' (crítico)' : ''}
+                  </button>
+                )}
+                {plano.segundo && (
+                  <button
+                    type="button"
+                    className="botao"
+                    disabled={!conjurada}
+                    onClick={() => rolar(plano.segundo!.dano, { rotulo: `${plano.segundo!.rotulo}: ${magia.nome}` })}
+                  >
+                    Rolar {plano.segundo.rotulo.toLowerCase()}
+                  </button>
+                )}
+                {plano.cura && (
+                  <button type="button" className="botao" disabled={!conjurada} onClick={() => rolar(plano.cura!, { rotulo: `Cura: ${magia.nome}` })}>
+                    Rolar cura
+                  </button>
+                )}
               </div>
-              {desv.sempre.length > 0 && <span className="suave">Desvantagem: {[...new Set(desv.sempre.map((d) => d.origem))].join(', ')}</span>}
-            </div>
+            </>
           )}
-
-          {plano.dano && (
-            <p className="numeros">
-              Dano <strong>{plano.dano}</strong> {plano.tipoDano}
-              {plano.projeteis > 1 ? ` (${plano.projeteis} ${magia.nome === 'Mísseis Mágicos' ? 'dardos' : 'projéteis'})` : ''}
-            </p>
-          )}
-          {plano.segundo && (
-            <p className="numeros">
-              {plano.segundo.rotulo}: <strong>{plano.segundo.dano}</strong> {plano.segundo.tipoDano}
-            </p>
-          )}
-          {plano.limitePv !== null && (
-            <p className="numeros">
-              Alvo com <strong>{plano.limitePv} PV</strong> ou menos morre; com mais, sofre o dano.
-            </p>
-          )}
-          {plano.cura && (
-            <p className="numeros">
-              Cura <strong>{plano.cura}</strong>
-            </p>
-          )}
-
-          {plano.ataque !== null && (
-            <label className="opcao">
-              <input type="checkbox" checked={critico} onChange={(e) => setCritico(e.target.checked)} />
-              <span className="opcao__texto">
-                <span className="opcao__titulo">Acerto crítico</span>
-                <span className="opcao__detalhe">Dobra os dados de dano. Marca sozinho se o d20 der 20.</span>
-              </span>
-            </label>
-          )}
-
-          <div className="acoes acoes--duas">
-            {plano.ataque !== null && (
-              <button
-                type="button"
-                className="botao botao--primario"
-                disabled={!conjurada}
-                onClick={() => {
-                  const extra = comExtrasDeD20(expressaoTeste(plano.ataque!), f.dadosExtras, 'ataque')
-                  const r = rolar(extra.expressao, {
-                    rotulo: `Ataque: ${magia.nome}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}`,
-                    modo: modoFinal,
-                  })
-                  if (r?.d20 === 20) setCritico(true)
-                }}
-              >
-                Rolar ataque
-              </button>
-            )}
-            {plano.dano && (
-              <button
-                type="button"
-                className="botao"
-                disabled={!conjurada}
-                onClick={() => rolar(plano.dano!, { rotulo: `Dano: ${magia.nome}`, critico: plano.ataque !== null && critico })}
-              >
-                Rolar dano{plano.ataque !== null && critico ? ' (crítico)' : ''}
-              </button>
-            )}
-            {plano.segundo && (
-              <button type="button" className="botao" disabled={!conjurada} onClick={() => rolar(plano.segundo!.dano, { rotulo: `${plano.segundo!.rotulo}: ${magia.nome}` })}>
-                Rolar {plano.segundo.rotulo.toLowerCase()}
-              </button>
-            )}
-            {plano.cura && (
-              <button type="button" className="botao" disabled={!conjurada} onClick={() => rolar(plano.cura!, { rotulo: `Cura: ${magia.nome}` })}>
-                Rolar cura
-              </button>
-            )}
-          </div>
         </>
       )}
     </Dialogo>

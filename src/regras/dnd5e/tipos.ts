@@ -100,6 +100,45 @@ export interface EfeitoDeMagia {
   limitePv?: number
 }
 
+/** Ficha de espírito chamado por magia. `{n}` vira o círculo do espaço, `{n/2}` a metade dele e `{cd}` a CD da magia nos textos. */
+export interface ModeloDeEspirito {
+  nome: string
+  /** Círculo mais baixo da magia (a base dos aumentos por círculo). */
+  circuloBase: number
+  /** O que o conjurador escolhe (ambiente, material, humor…). */
+  rotulo: string
+  opcoes: string[]
+  ca: { base: number; extra?: Record<string, number> }
+  /** Vida: `base` (ou uma por opção) mais `porCirculo` para cada círculo acima de `acima`. */
+  pv: { base: number | Record<string, number>; porCirculo: number; acima: number }
+  deslocamento: string | Record<string, string>
+  sentidos: string
+  atributos: { for: number; des: number; con: number }
+  ataques: { nome: string; so?: string[]; dado: string; fixo: number; tipo: string | Record<string, string>; distancia?: boolean }[]
+  tracos: { nome: string; texto: string; so?: string[] }[]
+}
+
+/** Criaturas do bestiário escolhidas por ND e quantidade ao conjurar. */
+export interface RegraDoBestiario {
+  /** Tipos do bestiário aceitos (campo `tipo` do monstro). */
+  tipos: string[]
+  /** Só criaturas cujo subtipo contém este texto (demônios). */
+  subtipo?: string
+  circuloBase: number
+  /** Quantas criaturas de cada ND no círculo base. */
+  porQuantidade?: { nd: string; qtd: number }[]
+  /** Círculos em que a quantidade dobra, triplica… */
+  multiplica?: number[]
+  /** Uma criatura só: o ND máximo no círculo base, no seguinte… (o último vale dali em diante). */
+  ndPorCirculo?: number[]
+}
+
+/** O que a magia chama ao ser conjurada: um espírito com ficha própria ou criaturas do bestiário. */
+export interface InvocacaoDeMagia {
+  espirito?: ModeloDeEspirito
+  bestiario?: RegraDoBestiario
+}
+
 export interface Magia {
   /** Livro de onde vem. Ausente = SRD 5.1. */
   fonte?: LivroId
@@ -120,6 +159,8 @@ export interface Magia {
   resumo: string
   /** Números da magia que a ficha rola (ausente: só o texto). */
   efeito?: EfeitoDeMagia
+  /** Criatura que a magia chama (ausente: só o texto; as do SRD vêm da tabela do código). */
+  invocacao?: InvocacaoDeMagia
 }
 
 export type CategoriaArmadura = 'leve' | 'media' | 'pesada' | 'escudo'

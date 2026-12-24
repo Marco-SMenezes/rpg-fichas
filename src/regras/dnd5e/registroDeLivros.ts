@@ -5,6 +5,7 @@
  * Só entra dado simples (texto e números); regras que exigem cálculo próprio ficam como texto até terem código.
  */
 import { efeitoValido } from './motor/efeitoDeMagia'
+import { invocacaoValida } from './motor/invocacaoDeMagia'
 import { ANTECEDENTES, CLASSES, RACAS } from './dados'
 import { ARMAS } from './dados/equipamento'
 import { MAESTRIAS, propriedadeDeMaestria } from './maestrias'
@@ -367,6 +368,10 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     if (nova.efeito !== undefined && !efeitoValido(nova.efeito)) {
       relatorio.ignorados.push(`${m.id}: efeito da magia inválido`)
       delete nova.efeito
+    }
+    if (nova.invocacao !== undefined && !invocacaoValida(nova.invocacao)) {
+      relatorio.ignorados.push(`${m.id}: invocação da magia inválida`)
+      delete nova.invocacao
     }
     MAGIAS.push(nova)
     // A ficha procura magias pelo id: sem isto, magia de livro escolhida sumiria da lista do personagem.
