@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import type { Ataque } from '../../../../regras/dnd5e/motor/ficha'
-import { desvantagensPara, modoDeD20, type DesvantagemAtiva } from '../../../../regras/dnd5e/motor/vantagens'
+import { type DesvantagemAtiva } from '../../../../regras/dnd5e/motor/vantagens'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
-import { expressaoTeste, sinal, type Modo } from '../../../../rolagem/rolagem'
-import { comExtrasDeD20, type ExtraDeD20 } from '../../../../regras/dnd5e/motor/efeitosAtivos'
+import { sinal } from '../../../../rolagem/rolagem'
+import type { ExtraDeD20 } from '../../../../regras/dnd5e/motor/efeitosAtivos'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
-import { curar, gastarEspaco, motivoParaNaoAtacar, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
-import { dadosDaDestruicao, dicasDoAtaque, efeitoServeAoAtaque, type AcaoRolavel, type DanoExtra } from '../../../../regras/dnd5e/motor/habilidadesDeCombate'
+import { curar, motivoParaNaoAtacar, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
+import type { AcaoRolavel, DanoExtra } from '../../../../regras/dnd5e/motor/habilidadesDeCombate'
 import type { DicaDeAtaque, Personagem } from '../../../../regras/dnd5e/tipos'
 import { AtaquesDaFera } from './FormaSelvagem'
+import { useOpcoesDoAtaque } from './opcoesDoAtaque'
 import { Invocacoes } from './Invocacoes'
 import type { PropsBloco } from '../contexto'
 
@@ -26,7 +27,7 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
             {semAtaque}
           </p>
         )}
-        <AtaquesDaFera forma={p.estado.forma} desativado={!!semAtaque} />
+        <AtaquesDaFera forma={p.estado.forma} f={f} desativado={!!semAtaque} />
       </>
     )
   }
@@ -116,22 +117,7 @@ function Sopro({ sopro, desativado }: { sopro: NonNullable<PropsBloco['f']['sopr
   )
 }
 
-const chaveDe = (d: DesvantagemAtiva) => `${d.origem}|${d.contra}`
-
-function DialogoAtaque({
-  ataque,
-  furtivo,
-  assassino,
-  desvantagens,
-  extras,
-  danosExtras: todosOsDanosExtras,
-  dicas,
-  vantagemDe,
-  p,
-  espacos,
-  atualizar,
-  aoFechar,
-}: {
+function DialogoAtaque(props: {
   ataque: Ataque | null
   furtivo: string | null
   assassino: boolean
@@ -145,43 +131,9 @@ function DialogoAtaque({
   atualizar: (novo: Personagem) => void
   aoFechar: () => void
 }) {
-  const { rolar, modo: modoGlobal } = useRolador()
-  const [modo, setModo] = useState<Modo>('normal')
-  const [comFurtivo, setComFurtivo] = useState(false)
-  const [naoAgiu, setNaoAgiu] = useState(false)
-  const [surpreso, setSurpreso] = useState(false)
-  const [critico, setCritico] = useState(false)
-  const [duasMaos, setDuasMaos] = useState(false)
-  const [aberto, setAberto] = useState<string | null>(null)
-  const [condMarcadas, setCondMarcadas] = useState<string[]>([])
-  const [extrasMarcados, setExtrasMarcados] = useState<string[]>([])
-  const [espacoDaDestruicao, setEspacoDaDestruicao] = useState(1)
-  const [contraEspecial, setContraEspecial] = useState(false)
-  // Só os efeitos que cabem na arma deste ataque (Pesada, à distância…).
-  const danosExtras = ataque ? todosOsDanosExtras.filter((d) => efeitoServeAoAtaque(ataque, d)) : []
-  const dicasDoLivro = ataque ? dicasDoAtaque(ataque, dicas) : []
-
-  // Cada ataque é uma situação nova: as opções voltam ao padrão sempre que a janela abre.
-  if (ataque && aberto !== ataque.uid) {
-    setAberto(ataque.uid)
-    setModo(modoGlobal)
-    setComFurtivo(false)
-    setNaoAgiu(false)
-    setSurpreso(false)
-    setCritico(false)
-    setDuasMaos(false)
-    setCondMarcadas([])
-    setExtrasMarcados(todosOsDanosExtras.filter((d) => d.marcado).map((d) => d.id))
-    setEspacoDaDestruicao(1)
-    setContraEspecial(false)
-  }
-  if (!ataque && aberto) setAberto(null)
-
-  const doAtaque = desvantagensPara(desvantagens, { em: 'ataque', atributo: ataque?.atributo })
-  const desvAplicadas = [...doAtaque.sempre, ...doAtaque.condicionais.filter((d) => condMarcadas.includes(chaveDe(d)))]
-  const modoFinal: Modo = modoDeD20(modo, naoAgiu || vantagemDe.length > 0, desvAplicadas.length > 0)
-  const ehCritico = critico || surpreso
-  const podeFurtivo = !!furtivo && !!ataque?.furtivo
+  const { ataque, aoFechar } = props
+  const { rolar } = useRolador()
+  const o = useOpcoesDoAtaque(props)
 
   return (
     <Dialogo aberto={!!ataque} titulo={ataque?.nome ?? ''} aoFechar={aoFechar}>
@@ -189,157 +141,18 @@ function DialogoAtaque({
         <>
           <p className="numeros">
             Ataque <strong>{sinal(ataque.bonusAtaque)}</strong> · Dano{' '}
-            <strong>{duasMaos && ataque.danoVersatil ? ataque.danoVersatil : ataque.dano}</strong> {ataque.tipoDano}
+            <strong>{o.duasMaos && ataque.danoVersatil ? ataque.danoVersatil : ataque.dano}</strong> {ataque.tipoDano}
           </p>
 
-          <div className="campo">
-            <span className="rotulo">Jogada de ataque</span>
-            <div className="segmentos" role="group" aria-label="Vantagem">
-              {(['desvantagem', 'normal', 'vantagem'] as const).map((m) => (
-                <button key={m} type="button" aria-pressed={modo === m} onClick={() => setModo(m)}>
-                  {m === 'normal' ? 'Normal' : m === 'vantagem' ? 'Vantagem' : 'Desvantagem'}
-                </button>
-              ))}
-            </div>
-            {vantagemDe.length > 0 && <span className="suave">Vantagem: {vantagemDe.join(', ')}</span>}
-            {doAtaque.sempre.length > 0 && (
-              <span className="suave">Desvantagem: {[...new Set(doAtaque.sempre.map((d) => d.origem))].join(', ')}</span>
-            )}
-          </div>
-
-          <div className="lista-opcoes">
-            {doAtaque.condicionais.map((d) => (
-              <label key={chaveDe(d)} className="opcao">
-                <input
-                  type="checkbox"
-                  checked={condMarcadas.includes(chaveDe(d))}
-                  onChange={(e) => setCondMarcadas((m) => (e.target.checked ? [...m, chaveDe(d)] : m.filter((x) => x !== chaveDe(d))))}
-                />
-                <span className="opcao__texto">
-                  <span className="opcao__titulo">Desvantagem: {d.contra}</span>
-                  <span className="opcao__detalhe">{d.origem}</span>
-                </span>
-              </label>
-            ))}
-            {assassino && (
-              <>
-                <label className="opcao">
-                  <input type="checkbox" checked={naoAgiu} onChange={(e) => setNaoAgiu(e.target.checked)} />
-                  <span className="opcao__texto">
-                    <span className="opcao__titulo">Alvo ainda não agiu</span>
-                    <span className="opcao__detalhe">Assassinar: vantagem no ataque.</span>
-                  </span>
-                </label>
-                <label className="opcao">
-                  <input type="checkbox" checked={surpreso} onChange={(e) => setSurpreso(e.target.checked)} />
-                  <span className="opcao__texto">
-                    <span className="opcao__titulo">Alvo surpreso</span>
-                    <span className="opcao__detalhe">Assassinar: se acertar, é crítico.</span>
-                  </span>
-                </label>
-              </>
-            )}
-            {podeFurtivo && (
-              <label className="opcao">
-                <input type="checkbox" checked={comFurtivo} onChange={(e) => setComFurtivo(e.target.checked)} />
-                <span className="opcao__texto">
-                  <span className="opcao__titulo numeros">Ataque Furtivo (+{furtivo})</span>
-                  <span className="opcao__detalhe">Uma vez por turno, com vantagem ou com aliado a 1,5 m do alvo.</span>
-                </span>
-              </label>
-            )}
-            {ataque.danoVersatil && (
-              <label className="opcao">
-                <input type="checkbox" checked={duasMaos} onChange={(e) => setDuasMaos(e.target.checked)} />
-                <span className="opcao__texto">
-                  <span className="opcao__titulo">Usar com duas mãos ({ataque.danoVersatil})</span>
-                </span>
-              </label>
-            )}
-            {danosExtras.map((d) => {
-              const marcado = extrasMarcados.includes(d.id)
-              const livres = (n: number) => (espacos[n - 1] ?? 0) - (p.estado.espacosGastos[n - 1] ?? 0)
-              const niveis = d.porEspaco
-                ? espacos.map((_, i) => i + 1).filter((n) => n >= d.porEspaco!.minimo && n <= d.porEspaco!.maximo && livres(n) > 0)
-                : []
-              const semEspaco = !!d.porEspaco && niveis.length === 0
-              return (
-                <div key={d.id}>
-                  <label className="opcao">
-                    <input
-                      type="checkbox"
-                      checked={marcado}
-                      disabled={semEspaco}
-                      onChange={(e) => setExtrasMarcados((m) => (e.target.checked ? [...m, d.id] : m.filter((x) => x !== d.id)))}
-                    />
-                    <span className="opcao__texto">
-                      <span className="opcao__titulo numeros">
-                        {d.nome} (
-                        {d.ataque ? `${sinal(d.ataque)} no ataque, ` : ''}+
-                        {d.porEspaco
-                          ? `${dadosDaDestruicao(niveis.includes(espacoDaDestruicao) ? espacoDaDestruicao : (niveis[0] ?? 1), d.porEspaco)}d8`
-                          : d.expressao}
-                        )
-                      </span>
-                      <span className="opcao__detalhe">{semEspaco ? 'Sem espaço de magia livre.' : d.detalhe}</span>
-                    </span>
-                  </label>
-                  {marcado && d.porEspaco && niveis.length > 0 && (
-                    <label className="campo">
-                      <span className="rotulo">Espaço de magia gasto</span>
-                      <select
-                        value={niveis.includes(espacoDaDestruicao) ? espacoDaDestruicao : niveis[0]}
-                        onChange={(e) => setEspacoDaDestruicao(Number(e.target.value))}
-                      >
-                        {niveis.map((n) => (
-                          <option key={n} value={n}>
-                            {n}º nível
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {marcado && d.contra && (
-                    <label className="opcao">
-                      <input type="checkbox" checked={contraEspecial} onChange={(e) => setContraEspecial(e.target.checked)} />
-                      <span className="opcao__texto">
-                        <span className="opcao__titulo">
-                          {d.contra.rotulo} (+{d.contra.expressao})
-                        </span>
-                      </span>
-                    </label>
-                  )}
-                </div>
-              )
-            })}
-            {dicasDoLivro.map((d) => (
-              <p key={d.nome} className="suave dica-de-ataque">
-                <strong>{d.nome}.</strong> {d.detalhe}
-              </p>
-            ))}
-            {!surpreso && (
-              <label className="opcao">
-                <input type="checkbox" checked={critico} onChange={(e) => setCritico(e.target.checked)} />
-                <span className="opcao__texto">
-                  <span className="opcao__titulo">Acerto crítico</span>
-                  <span className="opcao__detalhe">Dobra os dados de dano (LdJ p. 198).</span>
-                </span>
-              </label>
-            )}
-          </div>
+          {o.lista('tudo')}
 
           <div className="acoes acoes--duas">
             <button
               type="button"
               className="botao botao--primario"
               onClick={() => {
-                const trocas = danosExtras.filter((d) => d.ataque && extrasMarcados.includes(d.id))
-                const redutor = trocas.reduce((n, d) => n + d.ataque!, 0)
-                const extra = comExtrasDeD20(expressaoTeste(ataque.bonusAtaque + redutor), extras, 'ataque')
-                rolar(extra.expressao, {
-                  rotulo: `Ataque: ${ataque.nome}${trocas.length ? ` (${sinal(redutor)} ${trocas.map((d) => d.nome).join(', ')})` : ''}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}${desvAplicadas.length ? ` (${[...new Set(desvAplicadas.map((d) => d.origem))].join(', ')})` : ''}`,
-                  modo: modoFinal,
-                })
+                const j = o.jogada()!
+                rolar(j.expressao, { rotulo: `Ataque: ${ataque.nome}${j.sufixo}`, modo: j.modo })
                 aoFechar()
               }}
             >
@@ -349,24 +162,13 @@ function DialogoAtaque({
               type="button"
               className="botao"
               onClick={() => {
-                const base = duasMaos && ataque.danoVersatil ? ataque.danoVersatil : ataque.dano
-                const usados = danosExtras.filter((d) => extrasMarcados.includes(d.id))
-                const partes = usados.map((d) => {
-                  if (!d.porEspaco) return d.expressao
-                  const nivelGasto = d.porEspaco && espacos.length ? espacoDaDestruicao : 1
-                  return `${dadosDaDestruicao(nivelGasto, d.porEspaco)}d8${contraEspecial && d.contra ? `+${d.contra.expressao}` : ''}`
-                })
-                const dano = [comFurtivo && podeFurtivo ? `${base}+${furtivo}` : base, ...partes].join('+')
-                rolar(dano, {
-                  rotulo: `Dano: ${ataque.nome}${comFurtivo && podeFurtivo ? ' + furtivo' : ''}${usados.length ? ` + ${usados.map((d) => d.nome).join(', ')}` : ''}`,
-                  critico: ehCritico,
-                })
-                const gasta = usados.find((d) => d.porEspaco)
-                if (gasta) atualizar(gastarEspaco(p, espacoDaDestruicao, 1))
+                const d = o.dano()!
+                rolar(d.expressao, { rotulo: `Dano: ${ataque.nome}${d.sufixo}`, critico: d.critico })
+                d.gastar()
                 aoFechar()
               }}
             >
-              Rolar dano{ehCritico ? ' (crítico)' : ''}
+              Rolar dano{o.ehCritico ? ' (crítico)' : ''}
             </button>
           </div>
         </>

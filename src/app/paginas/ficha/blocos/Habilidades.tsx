@@ -1,13 +1,13 @@
 import { LIVROS, fonteDe, siglaDaPagina } from '../../../../regras/dnd5e/livros'
 import { obterClasse } from '../../../../regras/dnd5e/dados'
 import { useState } from 'react'
-import { useLivrosAtivos } from '../../../livros'
+import { useLivrosDaFicha } from '../../../livros'
 import type { PropsBloco } from '../contexto'
 import { useRegrasDaCampanha } from '../useRegrasDaCampanha'
 
 export function BlocoHabilidades({ p, f, atualizar }: PropsBloco) {
   const [editando, setEditando] = useState<string | null>(null)
-  const ativos = useLivrosAtivos(useRegrasDaCampanha(p.id, false).opcoes)
+  const ativos = useLivrosDaFicha(p, useRegrasDaCampanha(p.id, false).opcoes)
   // Regra opcional de livro (Tasha) só aparece com o livro ligado; o mestre decide se vale na mesa.
   // Uma regra em uso continua à vista mesmo se o livro for desligado, para dar para tirar.
   const emUso = new Set(p.opcionaisEmUso ?? [])

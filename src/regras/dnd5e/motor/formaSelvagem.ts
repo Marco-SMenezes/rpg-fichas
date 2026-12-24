@@ -8,6 +8,8 @@ import type { Monstro } from '../dados/monstros/tipos'
 import { ndFormaSelvagem } from '../dados/druida'
 import type { FormaSelvagemAtiva, Personagem } from '../tipos'
 import { calcularFicha } from './ficha'
+import { resolverEfeitos } from './efeitosAtivos'
+import { modificador } from './calculos'
 import { aplicarDano, usarRecurso } from './progressao'
 
 export const RECURSO_FORMA_SELVAGEM = 'forma-selvagem'
@@ -71,6 +73,22 @@ export function assumirForma(p: Personagem, forma: FormaSelvagemAtiva): Personag
     estado: { ...novo.estado, pvTemporario: jaEmForma ? novo.estado.pvTemporario : Math.max(novo.estado.pvTemporario, pvTemporariosDaForma(p)) },
   }
   return comForma(novo, { ...forma, edicao: '2024', ca, pv: 0, pvMaximo: 0 })
+}
+
+/** CA da fera com os efeitos ligados na ficha (Pele-Casca, Escudo da Fé, Armadura Arcana…). */
+export function caNaForma(p: Personagem): number {
+  const f = p.estado.forma
+  if (!f) return 0
+  const e = resolverEfeitos(p.estado.efeitos)
+  const base = e.caBase13 ? Math.max(f.ca, 13 + modificador(f.atributos.des)) : f.ca
+  return Math.max(base, e.caMinima) + e.ca.reduce((n, b) => n + b.bonus, 0)
+}
+
+/** A vida que está em jogo: na forma de 2014 é a da fera (o dano vai nela); fora dela, a do personagem. */
+export function vidaEmJogo(p: Personagem, pvMaximo: number): { pv: number; pv_max: number; pv_temp: number } {
+  const f = p.estado.forma
+  if (f && f.edicao !== '2024') return { pv: f.pv, pv_max: f.pvMaximo, pv_temp: 0 }
+  return { pv: p.estado.pvAtual, pv_max: pvMaximo, pv_temp: p.estado.pvTemporario }
 }
 
 export const sairDaForma = (p: Personagem): Personagem => comForma(p, null)

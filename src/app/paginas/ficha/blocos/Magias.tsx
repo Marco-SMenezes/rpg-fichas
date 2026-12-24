@@ -39,7 +39,7 @@ import { Dialogo } from '../../../componentes/Dialogo'
 import { Icone } from '../../../componentes/Icone'
 import type { PropsBloco } from '../contexto'
 import { useRegrasDaCampanha } from '../useRegrasDaCampanha'
-import { useLivrosAtivos } from '../../../livros'
+import { useLivrosDaFicha } from '../../../livros'
 import { CopiarMagia } from './CopiarMagia'
 import { LancarMagia, temEfeito } from './LancarMagia'
 
@@ -478,7 +478,7 @@ export function SeletorDeMagias({
   const [aberta, setAberta] = useState<string | null>(null)
   const [outrasClasses, setOutrasClasses] = useState(false)
   const segredos = segredosMagicos(p)
-  const ativos = useLivrosAtivos(useRegrasDaCampanha(p.id, false).opcoes)
+  const ativos = useLivrosDaFicha(p, useRegrasDaCampanha(p.id, false).opcoes)
   const disponiveis = useMemo(() => filtrarPorLivros(magiasDisponiveis(p, outrasClasses), ativos), [p, outrasClasses, ativos])
   const niveis = Array.from(new Set(disponiveis.map((m) => m.nivel))).sort((a, b) => a - b)
   const tem = new Set(p.magias.map((x) => x.id))

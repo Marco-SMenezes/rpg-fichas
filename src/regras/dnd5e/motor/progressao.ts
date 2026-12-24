@@ -328,7 +328,10 @@ export function requisitosDoNivel(
   const subclasse = classe.subclasses.find((s) => s.id === subclasseId)
   const todas = [...(classe.escolhas ?? []), ...(subclasse?.escolhas ?? [])]
   return {
-    escolhas: todas.filter((e) => e.nivel === novoNivel && !fora.has(e.id)),
+    // Na classe de 2024 a subclasse vem no 3º nível: as escolhas de 1º nível de uma subclasse de 2014 são pedidas junto com ela.
+    escolhas: todas.filter(
+      (e) => (e.nivel === novoNivel || (novoNivel === classe.nivelSubclasse && e.nivel < novoNivel && subclasse?.escolhas?.includes(e))) && !fora.has(e.id),
+    ),
     trocas: [...(classe.trocas ?? []), ...(subclasse?.trocas ?? [])]
       .filter((t) => t.niveis.includes(novoNivel))
       .map((t) => ({

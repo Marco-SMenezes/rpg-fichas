@@ -2,7 +2,9 @@ import type { Modo } from '../../../rolagem/rolagem'
 import type { Atributo, VantagemDeTraco } from '../tipos'
 
 /** Uma vantagem de d20 que a ficha tem, com o nome da habilidade que a dá. */
-export interface VantagemAtiva extends VantagemDeTraco {
+export interface VantagemAtiva extends Omit<VantagemDeTraco, 'em'> {
+  /** `ataque` só vem de condição (Invisível); traços não dão. */
+  em: VantagemDeTraco['em'] | 'ataque'
   origem: string
 }
 

@@ -1,6 +1,7 @@
 /** Regras puras do combate: ordem de iniciativa, turno, nomes dos monstros e vida. */
 import { resumoPersonagem } from '../app/util'
 import { CONDICAO_POR_ID, CONDICOES } from '../regras/dnd5e/dados/condicoes'
+import { curaNaForma, danoNaForma } from '../regras/dnd5e/motor/formaSelvagem'
 import { ajustarPV, alternarCondicao } from '../regras/dnd5e/motor/progressao'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import { rolar } from '../rolagem/rolagem'
@@ -118,7 +119,12 @@ export const resumoDoPersonagem = (p: Personagem) => resumoPersonagem(p)
 
 /** Ajustes do mestre, em ordem, com as regras de vida da ficha. */
 export function aplicarDeltas(p: Personagem, deltas: number[]): Personagem {
-  return deltas.reduce((acc, d) => ajustarPV(acc, d), p)
+  return deltas.reduce((acc, d) => {
+    // Na Forma Selvagem de 2014 o dano e a cura do mestre vão na fera; o que passar do zero volta ao druida.
+    const f = acc.estado.forma
+    if (!f || f.edicao === '2024') return ajustarPV(acc, d)
+    return d < 0 ? danoNaForma(acc, -d) : curaNaForma(acc, d)
+  }, p)
 }
 
 function campoDeVida(modelo: Modelo) {

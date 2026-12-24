@@ -11,7 +11,7 @@ import { escolhasPendentes } from '../../../regras/dnd5e/motor/progressao'
 import { Topo } from '../../componentes/Topo'
 import { personagens, usePersonagens } from '../../estado'
 import { caminho, irPara } from '../../rotas'
-import { useLivrosAtivos } from '../../livros'
+import { useLivrosAtivos, useLivrosDaFicha } from '../../livros'
 import { fichaDisponivel, resumoPersonagem } from '../../util'
 import { blocosDisponiveis, SECOES, type Bloco } from './blocos'
 import { ABA_PERSONALIZADA, alternarOculto, definirTodosOcultos, type Layout } from '../../../layout/layout'
@@ -331,6 +331,7 @@ function lerModoDeJogo(): boolean {
 
 /** Escolhas que ficaram vazias (fichas antigas): dá para completar aqui mesmo. */
 function EscolhasPendentes({ p, atualizar }: { p: Personagem; atualizar: (p: Personagem) => void }) {
+  const livros = useLivrosDaFicha(p)
   const pendentes = escolhasPendentes(p)
   if (pendentes.length === 0) return null
   return (
@@ -346,6 +347,7 @@ function EscolhasPendentes({ p, atualizar }: { p: Personagem; atualizar: (p: Per
           escolhas={p.escolhasDeClasse}
           magias={p.magias.map((m) => m.id)}
           idiomasConhecidos={calcularFicha(p).proficiencias.idiomas}
+          livros={livros}
           aoMudar={(v) => atualizar({ ...p, escolhasDeClasse: { ...p.escolhasDeClasse, [e.id]: v } })}
         />
       ))}
