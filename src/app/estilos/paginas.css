@@ -611,6 +611,14 @@
   min-height: var(--toque);
   border-bottom: 1px solid var(--linha);
 }
+.linha__controle input {
+  inline-size: 20px;
+  block-size: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--acento);
+}
 .pericias__ajuste {
   margin-top: var(--e-12);
   display: grid;
