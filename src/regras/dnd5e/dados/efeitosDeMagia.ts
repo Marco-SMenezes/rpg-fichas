@@ -6,6 +6,7 @@ import type { EfeitoDeMagia } from '../tipos'
 
 export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   // Truques
+  orientacao: { dano: '1d4', rotuloDano: 'Bônus' },
   'chama-sagrada': { teste: 'des', dano: '1d8', tipoDano: 'radiante', truque: 'dados' },
   'criar-chamas': { ataque: true, dano: '1d8', tipoDano: 'fogo', truque: 'dados' },
   'espirro-acido': { teste: 'des', dano: '1d6', tipoDano: 'ácido', truque: 'dados' },
@@ -17,6 +18,8 @@ export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   'toque-chocante': { ataque: true, dano: '1d8', tipoDano: 'elétrico', truque: 'dados' },
   'zombaria-viciosa': { teste: 'sab', dano: '1d4', tipoDano: 'psíquico', truque: 'dados' },
   // 1º nível
+  bencao: { dano: '1d4', rotuloDano: 'Bônus' },
+  'marca-do-cacador': { dano: '1d6', tipoDano: 'da arma', rotuloDano: 'Extra por acerto' },
   'misseis-magicos': { dano: '1d4+1', tipoDano: 'energia', projeteis: 3, projeteisPorNivel: 1 },
   'maos-flamejantes': { teste: 'des', dano: '3d6', tipoDano: 'fogo', metade: true, porNivel: '1d6' },
   'onda-trovejante': { teste: 'con', dano: '2d8', tipoDano: 'trovejante', metade: true, porNivel: '1d8' },

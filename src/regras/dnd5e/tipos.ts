@@ -88,6 +88,8 @@ export interface EfeitoDeMagia {
   porNivel?: string
   /** De quantos em quantos níveis acima entra o dado extra (padrão 1). */
   acada?: number
+  /** Quantos níveis acima o primeiro dado extra entra, quando não é o mesmo que `acada` (Lâmina Sombria: 3º, 5º, 7º = primeiroEm 1, acada 2). */
+  primeiroEm?: number
   /** Dardos ou raios que saem juntos (cada um rola o `dano`). */
   projeteis?: number
   /** Projéteis a mais por nível de espaço acima do da magia. */
@@ -95,7 +97,7 @@ export interface EfeitoDeMagia {
   /** Truque que cresce nos níveis 5, 11 e 17 do personagem: mais dados no dano, ou mais raios. */
   truque?: 'dados' | 'raios'
   /** Segundo dano da mesma magia (Faca de Gelo: o ataque e a explosão). `rotulo` diz quando vale. */
-  segundo?: { dano: string; tipoDano: string; rotulo: string; porNivel?: string; acada?: number }
+  segundo?: { dano: string; tipoDano: string; rotulo: string; porNivel?: string; acada?: number; truque?: boolean }
   /** Nome do que a rolagem de dano ou de cura dá, quando não é dano nem cura (Sono: "PV afetados"; Vitalidade Falsa: "PV temporários"). */
   rotuloDano?: string
   rotuloCura?: string

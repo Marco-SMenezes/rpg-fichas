@@ -19,7 +19,7 @@ export function efeitoValido(e: unknown): e is EfeitoDeMagia {
     if (x[campo] !== undefined && !(typeof x[campo] === 'string' && DADOS.test(x[campo] as string))) return false
   if (x.dano === undefined && x.cura === undefined) return false
   if (x.teste !== undefined && !ATRIBUTOS_VALIDOS.includes(x.teste as string)) return false
-  for (const campo of ['acada', 'projeteis', 'projeteisPorNivel'])
+  for (const campo of ['acada', 'primeiroEm', 'projeteis', 'projeteisPorNivel'])
     if (x[campo] !== undefined && !(Number.isInteger(x[campo]) && (x[campo] as number) >= 0 && (x[campo] as number) <= 20)) return false
   if (x.truque !== undefined && x.truque !== 'dados' && x.truque !== 'raios') return false
   for (const campo of ['rotuloDano', 'rotuloCura'])
@@ -37,6 +37,7 @@ export function efeitoValido(e: unknown): e is EfeitoDeMagia {
     )
       return false
     if (g.porNivel !== undefined && !(typeof g.porNivel === 'string' && DADOS.test(g.porNivel))) return false
+    if (g.truque !== undefined && typeof g.truque !== 'boolean') return false
     if (g.acada !== undefined && !(Number.isInteger(g.acada) && (g.acada as number) >= 1 && (g.acada as number) <= 9)) return false
   }
   return true
@@ -105,7 +106,11 @@ export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: Con
   const e = efeitoDaMagia(m)
   if (!e) return null
   const acima = m.nivel === 0 ? 0 : Math.max(0, ctx.espaco - m.nivel)
-  const extras = Math.floor(acima / (e.acada ?? 1))
+  const extras = e.primeiroEm
+    ? acima >= e.primeiroEm
+      ? 1 + Math.floor((acima - e.primeiroEm) / (e.acada ?? 1))
+      : 0
+    : Math.floor(acima / (e.acada ?? 1))
   const somaMod = e.somaMod ? ctx.mod : 0
 
   let projeteis = e.projeteis ?? 1
@@ -136,9 +141,11 @@ export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: Con
     segundo: e.segundo
       ? {
           dano:
-            e.segundo.porNivel && acima > 0
-              ? somarExpressoes(e.segundo.dano, repetir(e.segundo.porNivel, Math.floor(acima / (e.segundo.acada ?? 1))))
-              : e.segundo.dano,
+            e.segundo.truque && m.nivel === 0
+              ? repetirDados(e.segundo.dano, multiplicadorDeTruque(ctx.nivelDoPersonagem))
+              : e.segundo.porNivel && acima > 0
+                ? somarExpressoes(e.segundo.dano, repetir(e.segundo.porNivel, Math.floor(acima / (e.segundo.acada ?? 1))))
+                : e.segundo.dano,
           tipoDano: e.segundo.tipoDano,
           rotulo: e.segundo.rotulo,
         }
