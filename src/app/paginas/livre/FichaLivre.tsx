@@ -95,12 +95,16 @@ function Ficha({
             {somenteLeitura ? (
               <h1 className="ficha-livre__nome">{ficha.nome}</h1>
             ) : (
-              <input
-                className="ficha-livre__nome"
-                value={ficha.nome}
-                onChange={(e) => livres.salvarFicha({ ...ficha, nome: e.target.value })}
-                aria-label="Nome do personagem"
-              />
+              // Campo que cresce em linhas: o nome comprido aparece inteiro também no celular (a cópia em ::after dá a altura).
+              <div className="ficha-livre__campo-nome" data-nome={ficha.nome}>
+                <textarea
+                  className="ficha-livre__nome"
+                  rows={1}
+                  value={ficha.nome}
+                  onChange={(e) => livres.salvarFicha({ ...ficha, nome: e.target.value.replace(/\n/g, '') })}
+                  aria-label="Nome do personagem"
+                />
+              </div>
             )}
           </div>
           {!somenteLeitura && (

@@ -126,6 +126,10 @@
   justify-items: start;
   padding: var(--e-32) 0;
 }
+/* Página inteira vazia ("não encontrada"): mantém a margem lateral da página. */
+.pagina.vazio {
+  padding-inline: var(--margem);
+}
 
 /* ---------- Criação ---------- */
 /* A criação usa a largura toda: listas de opções ganham colunas na tela larga. */
@@ -155,7 +159,7 @@
   }
 }
 /* Passo Atributos: o passo inteiro (número, título e formulário) numa coluna centralizada, com letra e linhas maiores. */
-.criacao--atributos > :is(.faixa-livros, .rotulo, .criacao__titulo, .criacao__corpo) {
+.criacao--atributos > :is(.faixa-livros, .criacao__passo, .criacao__titulo, .criacao__corpo) {
   max-inline-size: 58rem;
   margin-inline: auto;
 }
@@ -265,6 +269,23 @@
 .faixa-livros__titulo svg {
   color: var(--acento);
 }
+.criacao__passo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+}
+.criacao__recomecar {
+  display: none;
+}
+@media (max-width: 599px) {
+  .criacao__recomecar {
+    display: inline-flex;
+  }
+  .topo .criacao__recomecar-topo {
+    display: none;
+  }
+}
 .criacao__titulo {
   font-size: var(--t-36);
   margin: var(--e-4) 0 var(--e-24);
@@ -343,7 +364,7 @@
 }
 .definicoes {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(55%) minmax(0, 1fr);
   gap: var(--e-4) var(--e-16);
   margin: 0;
 }
@@ -353,6 +374,7 @@
 }
 .definicoes dd {
   margin: 0;
+  overflow-wrap: break-word;
 }
 @media (max-width: 479px) {
   .definicoes {
@@ -450,13 +472,11 @@
   font-size: var(--t-22);
   font-weight: 700;
 }
-/* Valor em palavra (ex.: "Inteligência" nas magias): no celular o quadro é estreito para o tamanho dos números. */
-@media (max-width: 479px) {
-  .destaques dd.destaques__palavra {
-    font-size: var(--t-16);
-    line-height: 1.75;
-    overflow-wrap: anywhere;
-  }
+/* Valor em palavra (ex.: "Inteligência" nas magias): o quadro é estreito para o tamanho dos números. */
+.destaques dd.destaques__palavra {
+  font-size: var(--t-16);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
 }
 
 /* No computador o quadro do atributo cresce até caber a palavra inteira (Inteligência, Sabedoria, Carisma). */
@@ -490,10 +510,8 @@
 .destaques--seis {
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
 }
+/* Combate e Atributos ficam um embaixo do outro: lado a lado, os sete quadros cortavam os nomes. */
 @media (min-width: 1100px) {
-  .revisao__numeros {
-    grid-template-columns: 7fr 6fr;
-  }
   .destaques--sete {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
@@ -1903,6 +1921,8 @@ button.valor:hover .valor__pv strong {
   margin: 0;
   padding: 0;
   display: grid;
+  /* Na coluna estreita do tablet, a linha encolhe em vez de vazar do quadro. */
+  grid-template-columns: minmax(0, 1fr);
 }
 .recurso {
   display: flex;
@@ -1925,6 +1945,7 @@ button.valor:hover .valor__pv strong {
 }
 .recurso__contador {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--e-8);
 }
@@ -3244,6 +3265,29 @@ html.na-aba-dados .resultado {
   width: 100%;
   color: var(--tinta);
 }
+.ficha-livre__campo-nome {
+  display: grid;
+}
+.ficha-livre__campo-nome::after {
+  content: attr(data-nome) ' ';
+  visibility: hidden;
+  white-space: pre-wrap;
+  font-family: var(--fonte-titulo);
+  font-size: var(--t-36);
+  font-weight: 700;
+}
+.ficha-livre__campo-nome > .ficha-livre__nome,
+.ficha-livre__campo-nome::after {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.ficha-livre__campo-nome > textarea.ficha-livre__nome {
+  min-height: 0;
+  resize: none;
+  overflow: hidden;
+}
 .livre-numero {
   display: flex;
   align-items: center;
@@ -3254,7 +3298,10 @@ html.na-aba-dados .resultado {
   block-size: 40px;
   color: var(--tinta);
 }
+/* Sem as setinhas do navegador (já há − e +) e com pouca folga, para o número aparecer no celular. */
 .livre-numero__valor {
+  appearance: textfield;
+  padding-inline: var(--e-4);
   flex: 1;
   min-width: 0;
   text-align: center;
@@ -3690,6 +3737,14 @@ html.na-aba-dados .resultado {
 }
 .combate__acrescentar {
   grid-column: 1 / -1;
+}
+/* "Iniciativa das criaturas" não cabe em meia tela do celular: pode quebrar em duas linhas. */
+@media (max-width: 479px) {
+  .combate__barra .botao {
+    padding-inline: var(--e-8);
+    white-space: normal;
+    line-height: 1.2;
+  }
 }
 .combate__acrescentar .menu-acoes > .botao {
   width: 100%;
@@ -4669,6 +4724,10 @@ button.combate__pv-valor:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--e-8);
 }
+/* No modo de jogo sobra um botão só: ele ocupa a linha, sem espremer o nome. */
+.ficha__modos > :only-child {
+  grid-column: 1 / -1;
+}
 .ficha__modos .menu-acoes > .botao {
   width: 100%;
   justify-content: center;
@@ -4935,6 +4994,21 @@ button.combate__pv-valor:hover {
   display: grid;
   grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr));
   gap: var(--e-8);
+}
+/* Tablet: ao lado da lista o cartão é estreito; a vida ocupa a linha e os três números cabem embaixo. */
+@media (min-width: 721px) and (max-width: 899px) {
+  .resumo__vitais {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .resumo__vitais .resumo__placa--larga {
+    grid-column: 1 / -1;
+  }
+  .resumo__rotulo-longo {
+    display: none;
+  }
+  .resumo__rotulo-curto {
+    display: inline;
+  }
 }
 .resumo__placa {
   display: grid;

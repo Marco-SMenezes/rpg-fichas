@@ -309,6 +309,12 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
 
   const Componente = atual.componente
 
+  function recomecar() {
+    setR(original ? rascunhoDaFicha(original) : rascunhoInicial())
+    setErro('')
+  }
+  const textoRecomecar = original ? 'Desfazer alterações' : 'Recomeçar'
+
   return (
     <>
       <Topo
@@ -316,15 +322,8 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
         voltarPara={original ? caminho.ficha(original.id) : caminho.lista()}
         acoes={
           <>
-            <button
-              type="button"
-              className="botao botao--fantasma"
-              onClick={() => {
-                setR(original ? rascunhoDaFicha(original) : rascunhoInicial())
-                setErro('')
-              }}
-            >
-              {original ? 'Desfazer alterações' : 'Recomeçar'}
+            <button type="button" className="botao botao--fantasma criacao__recomecar-topo" onClick={recomecar}>
+              {textoRecomecar}
             </button>
             {editando && passo < PASSOS.length - 1 && (
               <button type="button" className="botao botao--primario criacao__salvar-topo" onClick={salvarDeAgora}>
@@ -350,9 +349,15 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
           ))}
         </ol>
         {atual.id !== 'nome' && <FaixaLivros />}
-        <p className="rotulo numeros">
-          Passo {passo + 1} de {PASSOS.length}
-        </p>
+        <div className="criacao__passo">
+          <p className="rotulo numeros">
+            Passo {passo + 1} de {PASSOS.length}
+          </p>
+          {/* No celular o botão sai do topo, para o título caber inteiro. */}
+          <button type="button" className="botao botao--fantasma criacao__recomecar" onClick={recomecar}>
+            {textoRecomecar}
+          </button>
+        </div>
         <h1 ref={titulo} tabIndex={-1} className="criacao__titulo">
           {atual.titulo}
         </h1>
