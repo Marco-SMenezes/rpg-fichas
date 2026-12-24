@@ -108,4 +108,17 @@ describe('converter uma ficha de 2014 para 2024', () => {
     expect(c.personagem.subracaId).toBe('anao-da-colina')
     expect(obterRaca('anao').id).toBe('anao')
   })
+
+  it('subclasse só rebatizada passa direto; a que não tem par pede a escolha', () => {
+    const habilidades = [{ nivel: 3, id: 'mb', nome: 'H', pagina: 1, resumo: 'x' }]
+    const sub = { id: 'mestre-batalha-24', classe: 'guerreiro-24', nome: 'Mestre da Batalha', pagina: 1, resumo: 'x', habilidades, ferramentas: [] }
+    registrarLivro('phb24', { classes: [classe], subclasses: [sub] })
+    const base = { ...ficha2014(), nivel: 3 }
+    const rebatizada = converterPara2024({ ...base, subclasseId: 'mestre-de-batalha' })!
+    expect(rebatizada.personagem.subclasseId).toBe('mestre-batalha-24')
+    expect(rebatizada.avisos.join(' ')).not.toContain('subclasse')
+    const semPar = converterPara2024({ ...base, subclasseId: 'campeao' })!
+    expect(semPar.personagem.subclasseId).toBeNull()
+    expect(semPar.avisos.join(' ')).toContain('Escolha de novo a subclasse')
+  })
 })

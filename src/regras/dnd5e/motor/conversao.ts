@@ -6,6 +6,27 @@ import type { Personagem } from '../tipos'
 /** Classe de 2014 que mudou de nome em 2024. */
 const CLASSE_RENOMEADA: Record<string, string> = { patrulheiro: 'guardiao' }
 
+/**
+ * Subclasses de 2014 que o Livro do Jogador 2024 só rebatizou (ids de 2014 → ids de 2024). As que não têm par certo
+ * (domínios e escolas que saíram do livro, Rastreador Subterrâneo) ficam de fora e a ficha pede a escolha.
+ */
+const SUBCLASSE_RENOMEADA: Record<string, string> = {
+  furioso: 'berserker-24',
+  totemico: 'coracao-selvagem-24',
+  corruptor: 'infero-24',
+  enganacao: 'trapaca-clerigo-24',
+  'cavaleiro-arcano': 'cavaleiro-mistico-24',
+  'mestre-de-batalha': 'mestre-batalha-24',
+  abjuracao: 'abjurador-24',
+  adivinhacao: 'adivinhador-24',
+  evocacao: 'evocador-24',
+  ilusao: 'ilusionista-24',
+  'mao-aberta': 'mao-espalmada-24',
+  sombra: 'sombras-24',
+  'quatro-elementos': 'elementos-24',
+  besta: 'senhor-das-feras-24',
+}
+
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 export interface ConversaoPara2024 {
@@ -33,8 +54,9 @@ export function converterPara2024(p: Personagem): ConversaoPara2024 | null {
   if (!classe || p.edicao === '2024') return null
   const avisos: string[] = []
 
+  const idNovo = (p.subclasseId && SUBCLASSE_RENOMEADA[p.subclasseId]) || `${p.subclasseId}-24`
   const subclasse =
-    classe.subclasses.find((s) => s.id === `${p.subclasseId}-24`) ??
+    classe.subclasses.find((s) => s.id === idNovo) ??
     classe.subclasses.find(
       (s) => semAcento(s.nome) === semAcento(CLASSES.find((c) => c.id === p.classeId)?.subclasses.find((x) => x.id === p.subclasseId)?.nome ?? '\0'),
     )
