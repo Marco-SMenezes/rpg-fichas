@@ -56,7 +56,17 @@ describe('plano da magia', () => {
 })
 
 describe('segundo dano e limite de PV', () => {
-  const faca = { id: 'faca-24', nivel: 1, efeito: { ataque: true, dano: '1d10', tipoDano: 'perfurante', porNivel: '1d6', segundo: { dano: '2d6', tipoDano: 'gélido', rotulo: 'Explosão', porNivel: '1d6' } } }
+  const faca = {
+    id: 'faca-24',
+    nivel: 1,
+    efeito: {
+      ataque: true,
+      dano: '1d10',
+      tipoDano: 'perfurante',
+      porNivel: '1d6',
+      segundo: { dano: '2d6', tipoDano: 'gélido', rotulo: 'Explosão', porNivel: '1d6' },
+    },
+  }
   it('Faca de Gelo: a explosão cresce por espaço acima do 1º', () => {
     expect(planoDaMagia(faca, { ...ctx, espaco: 1 })?.segundo).toEqual({ dano: '2d6', tipoDano: 'gélido', rotulo: 'Explosão' })
     expect(planoDaMagia(faca, { ...ctx, espaco: 3 })?.segundo?.dano).toBe('4d6')
@@ -119,5 +129,27 @@ describe('magias de livros como estão na nuvem', () => {
     const m = doLivro('raio-mistico-24', 0, { dano: '1d10', ataque: true, truque: 'raios', tipoDano: 'energia', projeteis: 1 })
     expect(efeitoValido(m.efeito)).toBe(true)
     expect(planoDaMagia(m, ctx(0))?.projeteis).toBe(2)
+  })
+})
+
+describe('magias de PV temporários e de PV afetados (SRD)', () => {
+  const c = (espaco: number) => ({ espaco, nivelDoPersonagem: 5, mod: 3, cd: 14, ataque: 6 })
+  it('Vitalidade Falsa dá 1d4+4 PV temporários, +5 por círculo', () => {
+    const p = planoDaMagia({ id: 'vitalidade-falsa', nivel: 1 }, c(3))!
+    expect(p.cura).toBe('1d4+14')
+    expect(p.rotuloCura).toBe('PV temporários')
+    expect(p.rotuloDano).toBe('Dano')
+  })
+  it('Sono rola 5d8 de PV afetados, +2d8 por círculo', () => {
+    const p = planoDaMagia({ id: 'sono', nivel: 1 }, c(2))!
+    expect(p).toMatchObject({ dano: '7d8', rotuloDano: 'Total' })
+  })
+  it('Doença Plena é resistência de Constituição com metade; Regeneração cura 4d8+15', () => {
+    expect(planoDaMagia({ id: 'doenca-plena', nivel: 6 }, c(6))).toMatchObject({ dano: '14d6', teste: { atributo: 'con', metade: true } })
+    expect(planoDaMagia({ id: 'regeneracao', nivel: 7 }, c(7))?.cura).toBe('4d8+15')
+  })
+  it('o rótulo vindo de um livro precisa ser texto curto', () => {
+    expect(efeitoValido({ dano: '1d6', rotuloDano: 'x'.repeat(50) })).toBe(false)
+    expect(efeitoValido({ dano: '1d6', rotuloDano: 'Total' })).toBe(true)
   })
 })

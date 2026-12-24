@@ -122,7 +122,7 @@ export function LancarMagia({
 
               {plano.dano && (
                 <p className="numeros">
-                  Dano <strong>{plano.dano}</strong> {plano.tipoDano}
+                  {plano.rotuloDano} <strong>{plano.dano}</strong> {plano.tipoDano}
                   {plano.projeteis > 1 ? ` (${plano.projeteis} ${magia.nome === 'Mísseis Mágicos' ? 'dardos' : 'projéteis'})` : ''}
                 </p>
               )}
@@ -138,7 +138,7 @@ export function LancarMagia({
               )}
               {plano.cura && (
                 <p className="numeros">
-                  Cura <strong>{plano.cura}</strong>
+                  {plano.rotuloCura} <strong>{plano.cura}</strong>
                 </p>
               )}
 
@@ -175,9 +175,10 @@ export function LancarMagia({
                     type="button"
                     className="botao"
                     disabled={!conjurada}
-                    onClick={() => rolar(plano.dano!, { rotulo: `Dano: ${magia.nome}`, critico: plano.ataque !== null && critico })}
+                    onClick={() => rolar(plano.dano!, { rotulo: `${plano.rotuloDano}: ${magia.nome}`, critico: plano.ataque !== null && critico })}
                   >
-                    Rolar dano{plano.ataque !== null && critico ? ' (crítico)' : ''}
+                    Rolar {plano.rotuloDano.toLowerCase()}
+                    {plano.ataque !== null && critico ? ' (crítico)' : ''}
                   </button>
                 )}
                 {plano.segundo && (
@@ -191,8 +192,13 @@ export function LancarMagia({
                   </button>
                 )}
                 {plano.cura && (
-                  <button type="button" className="botao" disabled={!conjurada} onClick={() => rolar(plano.cura!, { rotulo: `Cura: ${magia.nome}` })}>
-                    Rolar cura
+                  <button
+                    type="button"
+                    className="botao"
+                    disabled={!conjurada}
+                    onClick={() => rolar(plano.cura!, { rotulo: `${plano.rotuloCura}: ${magia.nome}` })}
+                  >
+                    Rolar {plano.rotuloCura.toLowerCase()}
                   </button>
                 )}
               </div>

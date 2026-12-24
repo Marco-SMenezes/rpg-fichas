@@ -22,10 +22,20 @@ export function efeitoValido(e: unknown): e is EfeitoDeMagia {
   for (const campo of ['acada', 'projeteis', 'projeteisPorNivel'])
     if (x[campo] !== undefined && !(Number.isInteger(x[campo]) && (x[campo] as number) >= 0 && (x[campo] as number) <= 20)) return false
   if (x.truque !== undefined && x.truque !== 'dados' && x.truque !== 'raios') return false
+  for (const campo of ['rotuloDano', 'rotuloCura'])
+    if (x[campo] !== undefined && !(typeof x[campo] === 'string' && (x[campo] as string).length <= 40)) return false
   if (x.limitePv !== undefined && !(Number.isInteger(x.limitePv) && (x.limitePv as number) > 0 && (x.limitePv as number) < 10000)) return false
   if (x.segundo !== undefined) {
     const g = x.segundo as Record<string, unknown> | null
-    if (!g || typeof g !== 'object' || typeof g.dano !== 'string' || !DADOS.test(g.dano) || typeof g.tipoDano !== 'string' || typeof g.rotulo !== 'string') return false
+    if (
+      !g ||
+      typeof g !== 'object' ||
+      typeof g.dano !== 'string' ||
+      !DADOS.test(g.dano) ||
+      typeof g.tipoDano !== 'string' ||
+      typeof g.rotulo !== 'string'
+    )
+      return false
     if (g.porNivel !== undefined && !(typeof g.porNivel === 'string' && DADOS.test(g.porNivel))) return false
     if (g.acada !== undefined && !(Number.isInteger(g.acada) && (g.acada as number) >= 1 && (g.acada as number) <= 9)) return false
   }
@@ -50,6 +60,9 @@ export interface PlanoDeMagia {
   dano: string | null
   tipoDano: string
   cura: string | null
+  /** Como chamar o que a rolagem dá: "Dano" e "Cura", salvo quando a magia diz outra coisa. */
+  rotuloDano: string
+  rotuloCura: string
   /** Quantos projéteis saem (1 se não for de projéteis). */
   projeteis: number
   /** Segundo dano da magia, já com o aumento pelo espaço. */
@@ -117,10 +130,15 @@ export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: Con
     dano,
     tipoDano: e.tipoDano ?? '',
     cura,
+    rotuloDano: e.rotuloDano ?? 'Dano',
+    rotuloCura: e.rotuloCura ?? 'Cura',
     projeteis,
     segundo: e.segundo
       ? {
-          dano: e.segundo.porNivel && acima > 0 ? somarExpressoes(e.segundo.dano, repetir(e.segundo.porNivel, Math.floor(acima / (e.segundo.acada ?? 1)))) : e.segundo.dano,
+          dano:
+            e.segundo.porNivel && acima > 0
+              ? somarExpressoes(e.segundo.dano, repetir(e.segundo.porNivel, Math.floor(acima / (e.segundo.acada ?? 1))))
+              : e.segundo.dano,
           tipoDano: e.segundo.tipoDano,
           rotulo: e.segundo.rotulo,
         }

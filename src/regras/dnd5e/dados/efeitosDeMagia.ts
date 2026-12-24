@@ -25,6 +25,9 @@ export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   'repreensao-infernal': { teste: 'des', dano: '2d10', tipoDano: 'fogo', metade: true, porNivel: '1d10' },
   'curar-ferimentos': { cura: '1d8', somaMod: true, porNivel: '1d8' },
   'palavra-curativa': { cura: '1d4', somaMod: true, porNivel: '1d4' },
+  'vitalidade-falsa': { cura: '1d4+4', porNivel: '5', rotuloCura: 'PV temporários' },
+  sono: { dano: '5d8', porNivel: '2d8', tipoDano: 'de PV afetados', rotuloDano: 'Total' },
+  'leque-cromatico': { dano: '6d10', porNivel: '2d10', tipoDano: 'de PV afetados', rotuloDano: 'Total' },
   // 2º nível
   'raio-ardente': { ataque: true, dano: '2d6', tipoDano: 'fogo', projeteis: 3, projeteisPorNivel: 1 },
   'flecha-acida-de-melf': { ataque: true, dano: '4d4', tipoDano: 'ácido', porNivel: '1d4' },
@@ -56,7 +59,9 @@ export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   'circulo-da-morte': { teste: 'con', dano: '8d6', tipoDano: 'necrótico', metade: true, porNivel: '2d6' },
   'esfera-congelante-de-otiluke': { teste: 'con', dano: '10d6', tipoDano: 'frio', metade: true, porNivel: '1d6' },
   'raio-solar': { teste: 'con', dano: '6d8', tipoDano: 'radiante', metade: true },
+  'doenca-plena': { teste: 'con', dano: '14d6', tipoDano: 'necrótico', metade: true },
   // 7º ao 9º nível
+  regeneracao: { cura: '4d8+15' },
   'bola-de-fogo-controlavel': { teste: 'des', dano: '12d6', tipoDano: 'fogo', metade: true, porNivel: '1d6' },
   'dedo-da-morte': { teste: 'con', dano: '7d8+30', tipoDano: 'necrótico', metade: true },
   'tempestade-de-fogo': { teste: 'des', dano: '7d10', tipoDano: 'fogo', metade: true },
