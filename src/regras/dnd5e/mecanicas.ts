@@ -33,7 +33,7 @@ export interface MecanicaDeLivro {
   /** Só vale com estas escolhas (id da escolha → id da opção; várias opções separadas por `|`). */
   se?: Record<string, string>
   /** Poder que se liga e desliga na ficha: tudo o que esta mecânica muda só vale com ele ligado. */
-  ativavel?: { id: string; nome: string; resumo: string }
+  ativavel?: { id: string; nome: string; resumo: string; grupo?: string }
   /** Só vale com a Fúria ativa (`furia-sem-armadura`: e sem nenhuma armadura vestida). */
   quando?: 'furia' | 'furia-sem-armadura'
   /** Recurso que se gasta e volta no descanso; `maximo` é número ou conta (null = ilimitado). */
@@ -107,7 +107,13 @@ const vale = (m: MecanicaDeLivro, nivel: number, escolhas: Record<string, string
 /** O mesmo que `vale`, sem olhar se o poder está ligado: serve para listar os poderes que a ficha tem. */
 const valeSemLigar = (m: MecanicaDeLivro, nivel: number, escolhas: Record<string, string>) => vale({ ...m, ativavel: undefined, quando: undefined }, nivel, escolhas)
 
-const poderDe = (m: MecanicaDeLivro): PoderAtivavel[] => (m.ativavel ? [{ id: m.ativavel.id, nome: m.ativavel.nome, resumo: m.ativavel.resumo }] : [])
+const poderDe = (m: MecanicaDeLivro): PoderAtivavel[] => (m.ativavel ? [{ id: m.ativavel.id, nome: m.ativavel.nome, resumo: m.ativavel.resumo, ...(m.ativavel.grupo ? { grupo: m.ativavel.grupo } : {}) }] : [])
+
+/** De cada grupo de poderes que se excluem, só vale o último que foi ligado. */
+export function umPorGrupo(ativos: string[], poderes: PoderAtivavel[]): string[] {
+  const grupoDe = new Map(poderes.map((x) => [x.id, x.grupo]))
+  return ativos.filter((id, i) => !grupoDe.get(id) || !ativos.slice(i + 1).some((outro) => grupoDe.get(outro) === grupoDe.get(id)))
+}
 
 /** Os poderes que a lista de mecânicas dá neste nível e com estas escolhas (sem repetir o mesmo id). */
 function poderesDe(lista: MecanicaDeLivro[], nivel: number, escolhas: Record<string, string>): PoderAtivavel[] {
@@ -343,7 +349,7 @@ export function problemaNaMecanica(m: MecanicaDeLivro): string | null {
   if (m.deslocamento && typeof m.deslocamento.metros !== 'number') return 'deslocamento inválido'
   if (m.danoExtra && (typeof m.danoExtra.nome !== 'string' || typeof m.danoExtra.expressao !== 'string' || typeof m.danoExtra.detalhe !== 'string')) return 'dano extra inválido'
   if (m.quando !== undefined && m.quando !== 'furia' && m.quando !== 'furia-sem-armadura') return 'condição de uso inválida'
-  if (m.ativavel && (typeof m.ativavel.id !== 'string' || !m.ativavel.id || m.ativavel.id === 'furia' || typeof m.ativavel.nome !== 'string' || typeof m.ativavel.resumo !== 'string'))
+  if (m.ativavel && (typeof m.ativavel.id !== 'string' || !m.ativavel.id || m.ativavel.id === 'furia' || typeof m.ativavel.nome !== 'string' || typeof m.ativavel.resumo !== 'string' || (m.ativavel.grupo !== undefined && typeof m.ativavel.grupo !== 'string')))
     return 'poder inválido'
   // Estes três só olham o nível: não sabem se um poder está ligado.
   if ((m.ativavel || m.quando) && (m.ataquesPorAcao !== undefined || m.margemCritico !== undefined || m.meiaProficiencia !== undefined)) return 'poder com ataques por ação, crítico ou meia proficiência'

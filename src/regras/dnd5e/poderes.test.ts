@@ -216,3 +216,71 @@ describe('Linhagem Dracônica (SRD)', () => {
     expect(ligado.resistenciasDano.length).toBe(1)
   })
 })
+
+describe('Fúria', () => {
+  const tres = ['contundente', 'cortante', 'perfurante']
+
+  it('ligada, dá resistência a contundente, cortante e perfurante; desligada ou de armadura pesada, não', () => {
+    const p = em('barbaro', 1, null)
+    for (const r of tres) expect(calcularFicha(p).resistenciasDano).not.toContain(r)
+    const furia = { ...p, estado: { ...p.estado, furia: true } }
+    expect(calcularFicha(furia).resistenciasDano).toEqual(expect.arrayContaining(tres))
+    const pesada = { ...furia, inventario: [...furia.inventario, { uid: 'm', itemId: 'cotaDeMalha', nome: 'Cota', quantidade: 1, peso: 1, equipado: true, notas: '' }] }
+    for (const r of tres) expect(calcularFicha(pesada).resistenciasDano).not.toContain(r)
+  })
+
+  it('não repete o tipo que uma opção da Fúria também dá', () => {
+    registrarLivro('xge', {
+      subclasses: [{ ...subclasse, classe: 'barbaro', id: 'xge-furia-de-teste', escolhas: [], mecanicas: [{ nivel: 3, quando: 'furia', resistenciasDano: ['cortante', 'ígneo'] }] }],
+    })
+    const p = em('barbaro', 3, 'xge-furia-de-teste')
+    const lista = calcularFicha({ ...p, estado: { ...p.estado, furia: true } }).resistenciasDano
+    expect(lista.filter((x) => x === 'cortante')).toHaveLength(1)
+    expect(lista).toContain('ígneo')
+  })
+})
+
+describe('poderes do mesmo grupo', () => {
+  const especie: Raca = {
+    ...RACAS[0]!,
+    id: 'especie-de-formas',
+    nome: 'Espécie de Formas',
+    subracas: [],
+    poderes: [
+      { id: 'forma-a', nome: 'A', resumo: 'x', grupo: 'formas', movimentos: [{ tipo: 'voo' }] },
+      { id: 'forma-b', nome: 'B', resumo: 'x', grupo: 'formas', resistenciasDano: ['radiante'] },
+      { id: 'solto', nome: 'C', resumo: 'x' },
+    ],
+  }
+  const ficha = () => ({ ...em('guerreiro', 3, null), racaId: 'especie-de-formas' })
+
+  it('ligar um desliga o outro do grupo, e não mexe em quem está fora dele', () => {
+    registrarLivro('phb24', { especies: [especie] })
+    let p = alternarPoder(alternarPoder(ficha(), 'solto'), 'forma-a')
+    p = alternarPoder(p, 'forma-b')
+    expect(p.estado.poderes).toEqual(['solto', 'forma-b'])
+    const f = calcularFicha(p)
+    expect(f.movimentos).toEqual([])
+    expect(f.resistenciasDano).toContain('radiante')
+    expect(alternarPoder(p, 'forma-b').estado.poderes).toEqual(['solto'])
+  })
+
+  it('o grupo também vale para poder de subclasse', () => {
+    registrarLivro('xge', {
+      subclasses: [{ ...subclasse, escolhas: [], mecanicas: [
+        { nivel: 3, ativavel: { id: 'um', nome: 'Um', resumo: 'x', grupo: 'g' } },
+        { nivel: 3, ativavel: { id: 'dois', nome: 'Dois', resumo: 'x', grupo: 'g' } },
+      ] }],
+    })
+    const p = alternarPoder(alternarPoder(em('guerreiro', 3, 'xge-caminho-de-poderes'), 'um'), 'dois')
+    expect(p.estado.poderes).toEqual(['dois'])
+  })
+
+  it('ficha que já tinha dois ligados fica só com o último', () => {
+    registrarLivro('phb24', { especies: [especie] })
+    const p = ficha()
+    const f = calcularFicha({ ...p, estado: { ...p.estado, poderes: ['forma-a', 'forma-b'] } })
+    expect(f.poderes.filter((x) => x.ativo).map((x) => x.id)).toEqual(['forma-b'])
+    expect(f.movimentos).toEqual([])
+  })
+})

@@ -158,7 +158,11 @@ export function alternarEfeito(p: Personagem, id: string): Personagem {
 /** Liga ou desliga um poder (voo temporário, forma maior…). Eles acabam ao descansar. */
 export function alternarPoder(p: Personagem, id: string): Personagem {
   const lista = p.estado.poderes ?? []
-  return comEstado(p, { poderes: lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id] })
+  if (lista.includes(id)) return comEstado(p, { poderes: lista.filter((x) => x !== id) })
+  const poderes = calcularFicha(p).poderes
+  const grupo = poderes.find((x) => x.id === id)?.grupo
+  const doGrupo = new Set(grupo ? poderes.filter((x) => x.grupo === grupo).map((x) => x.id) : [])
+  return comEstado(p, { poderes: [...lista.filter((x) => !doGrupo.has(x)), id] })
 }
 
 /** Muda uma escolha que pode ser trocada depois da criação (terreno do druida, tipo de dano). */

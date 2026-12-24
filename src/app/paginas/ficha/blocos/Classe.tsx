@@ -3,6 +3,7 @@ import { RESERVAS_DE_FEITICARIA, alternarFuria, ehReserva, usarRecurso } from '.
 import { Confirmar } from '../../../componentes/Confirmar'
 import { Contador } from '../../../componentes/Contador'
 import type { PropsBloco } from '../contexto'
+import { EntrarEmFuria } from './EntrarEmFuria'
 import { FonteDeMagia, GastarDaReserva } from './Reservas'
 
 /** Recursos de classe (com quanto sobra) e valores de classe. */
@@ -12,6 +13,9 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
   /** Reserva de pontos aberta para gastar uma quantidade, ou null. */
   const [reserva, setReserva] = useState<string | null>(null)
   const [fonte, setFonte] = useState(false)
+  const [entrando, setEntrando] = useState(false)
+  /** Escolhas que se fazem a cada Fúria (ex.: o animal que a guia). */
+  const escolhasDaFuria = f.trocas.filter((t) => t.quando === 'furia')
   const linhas = [
     ...(f.ataquesPorAcao > 1 ? [{ nome: 'Ataques por ação', valor: String(f.ataquesPorAcao) }] : []),
     ...(f.margemCritico < 20 ? [{ nome: 'Crítico', valor: `${f.margemCritico}–20` }] : []),
@@ -27,6 +31,7 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
         aoConfirmar={() => atualizar(usarRecurso(p, devolver!, -1))}
         aoFechar={() => setDevolver(null)}
       />
+      <EntrarEmFuria p={p} atualizar={atualizar} trocas={escolhasDaFuria} aberto={entrando} aoFechar={() => setEntrando(false)} />
       <GastarDaReserva p={p} atualizar={atualizar} id={reserva} aoFechar={() => setReserva(null)} />
       <FonteDeMagia p={p} f={f} atualizar={atualizar} aberto={fonte} aoFechar={() => setFonte(false)} />
       {f.recursos.length > 0 && (
@@ -46,7 +51,15 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
                     <button type="button" aria-pressed={!p.estado.furia} onClick={() => atualizar(alternarFuria(p, false))}>
                       Fora
                     </button>
-                    <button type="button" aria-pressed={!!p.estado.furia} onClick={() => atualizar(alternarFuria(p, true))}>
+                    <button
+                      type="button"
+                      aria-pressed={!!p.estado.furia}
+                      onClick={() => {
+                        if (p.estado.furia) return
+                        if (escolhasDaFuria.length) setEntrando(true)
+                        else atualizar(alternarFuria(p, true))
+                      }}
+                    >
                       Em fúria
                     </button>
                   </div>

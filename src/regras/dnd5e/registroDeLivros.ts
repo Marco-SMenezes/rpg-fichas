@@ -326,6 +326,7 @@ const poderesDeEspecieValidos = (lista: unknown): PoderDaEspecie[] =>
       x.id !== 'furia' &&
       texto(x.nome) &&
       typeof x.resumo === 'string' &&
+      (x.grupo === undefined || typeof x.grupo === 'string') &&
       (x.apartirDe === undefined || typeof x.apartirDe === 'number') &&
       (x.deslocamento === undefined || typeof x.deslocamento === 'number') &&
       (x.resistenciasDano === undefined || (Array.isArray(x.resistenciasDano) && x.resistenciasDano.every((r: unknown) => typeof r === 'string'))) &&
