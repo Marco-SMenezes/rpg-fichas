@@ -1,6 +1,6 @@
 import { CONDICOES, CONDICAO_POR_ID, EXAUSTAO } from '../../../../regras/dnd5e/dados/condicoes'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
-import { alternarCondicao, alternarEfeito, definirExaustao, encerrarConcentracao, valorDoEfeito } from '../../../../regras/dnd5e/motor/progressao'
+import { alternarCondicao, alternarEfeito, alternarPoder, definirExaustao, encerrarConcentracao, trocarEscolha, valorDoEfeito } from '../../../../regras/dnd5e/motor/progressao'
 import { EFEITOS_ATIVOS } from '../../../../regras/dnd5e/dados/efeitosAtivos'
 import { Contador } from '../../../componentes/Contador'
 import type { PropsBloco } from '../contexto'
@@ -91,6 +91,49 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
           </ul>
         )}
       </div>
+
+      {f.poderes.length > 0 && (
+        <div className="condicoes__linha">
+          <span className="rotulo">Poderes</span>
+          <div className="condicoes__lista" role="group" aria-label="Poderes">
+            {f.poderes.map((x) => (
+              <button key={x.id} type="button" className="condicao" title={x.resumo} aria-pressed={x.ativo} onClick={() => atualizar(alternarPoder(p, x.id))}>
+                {x.nome}
+              </button>
+            ))}
+          </div>
+          {f.poderes.some((x) => x.ativo) && (
+            <ul className="condicoes__ativas">
+              {f.poderes
+                .filter((x) => x.ativo)
+                .map((x) => (
+                  <li key={x.id}>
+                    <strong>{x.nome}.</strong> {x.resumo}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {f.trocas.length > 0 && (
+        <div className="condicoes__linha">
+          <span className="rotulo">Escolhas que mudam no descanso</span>
+          {f.trocas.map((t) => (
+            <label key={t.id} className="campo campo--linha">
+              <span className="rotulo">{t.rotulo}</span>
+              <select value={t.valor} onChange={(e) => atualizar(trocarEscolha(p, t.id, e.target.value))}>
+                {!t.valor && <option value="">Escolha…</option>}
+                {t.opcoes.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
 
       {ativas.length > 0 && (
         <ul className="condicoes__ativas">
