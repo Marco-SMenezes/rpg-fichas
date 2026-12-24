@@ -1,0 +1,320 @@
+/** Aba Mapas (só o mestre): os mapas salvos da campanha e o editor em grade. */
+import { useEffect, useRef, useState } from 'react'
+import {
+  apagarArea,
+  bordaEntre,
+  mapaVazio,
+  marcarBorda,
+  MAX_LADO,
+  MIN_LADO,
+  OBJETOS,
+  pintarArea,
+  porObjeto,
+  redimensionar,
+  revelarNoTamanhoNovo,
+  vizinhasDaBorda,
+  type Casa,
+  type Lado,
+  type Mapa,
+  type TipoDeObjeto,
+} from '../../../mapas/mapa'
+import type { MinhaCampanha } from '../../../nuvem/campanhas'
+import { carregarCombate, novoCombate } from '../../../nuvem/combate'
+import { apagarMapa, carregarMesa, criarMapa, listarMapas, porNaMesa, salvarMapa, tirarDaMesa, type MapaSalvo } from '../../../nuvem/mapas'
+import { Dialogo } from '../../componentes/Dialogo'
+import { Icone } from '../../componentes/Icone'
+import { caminho } from '../../rotas'
+import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
+import { useCarga } from './usarCarga'
+import '../../estilos/mapas.css'
+
+export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
+  const { dados: mapas, erro, recarregar } = useCarga(() => listarMapas(c.id), [c.id, abrir])
+  const [falha, setFalha] = useState('')
+  const aberto = mapas?.find((m) => m.id === abrir)
+
+  if (aberto) return <Editor key={aberto.id} c={c} salvo={aberto} />
+
+  const novo = async () => {
+    try {
+      const m = await criarMapa(c.id, `Mapa ${(mapas?.length ?? 0) + 1}`, mapaVazio(20, 20))
+      await recarregar()
+      location.hash = caminho.campanha(c.id, 'mapas', m.id)
+    } catch (e) {
+      setFalha(e instanceof Error ? e.message : 'Não foi possível criar o mapa.')
+    }
+  }
+
+  return (
+    <section className="bloco mapas" aria-labelledby="t-mapas">
+      <h2 id="t-mapas">Mapas</h2>
+      {(erro || falha) && (
+        <p className="aviso" role="alert">
+          {erro || falha}
+        </p>
+      )}
+      <div>
+        <button type="button" className="botao botao--primario" disabled={!mapas} onClick={() => void novo()}>
+          <Icone nome="mais" />
+          Novo mapa
+        </button>
+      </div>
+      {!mapas ? (
+        !erro && <p className="suave">Carregando os mapas…</p>
+      ) : mapas.length === 0 ? (
+        <p className="suave">Nenhum mapa salvo.</p>
+      ) : (
+        <ul className="mapas__lista">
+          {mapas.map((m) => (
+            <li key={m.id}>
+              <a className="mapas__item" href={caminho.campanha(c.id, 'mapas', m.id)}>
+                <strong>{m.nome}</strong>
+                <span className="suave numeros">
+                  {m.dados.largura} × {m.dados.altura}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
+const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
+  { id: 'mover', nome: 'Mover' },
+  { id: 'sala', nome: 'Sala' },
+  { id: 'agua', nome: 'Água' },
+  { id: 'parede', nome: 'Parede' },
+  { id: 'porta', nome: 'Porta' },
+  { id: 'objeto', nome: 'Objeto' },
+  { id: 'apagar', nome: 'Apagar' },
+]
+const AREA: Ferramenta[] = ['sala', 'agua', 'apagar']
+
+/** A borda da casa mais perto do ponto tocado. */
+function bordaDoPonto(p: Ponto): string {
+  const dx = p.fx - p.x
+  const dy = p.fy - p.y
+  const perto: [number, Lado][] = [
+    [dx, 'oeste'],
+    [1 - dx, 'leste'],
+    [dy, 'norte'],
+    [1 - dy, 'sul'],
+  ]
+  return bordaEntre(p, perto.sort((a, b) => a[0] - b[0])[0]![1])
+}
+
+function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
+  const [mapa, setMapa] = useState(salvo.dados)
+  const [nome, setNome] = useState(salvo.nome)
+  const [ferramenta, setFerramenta] = useState<Ferramenta>('sala')
+  const [objeto, setObjeto] = useState<TipoDeObjeto>('pilar')
+  const [arraste, setArraste] = useState<{ a: Casa; b: Casa } | null>(null)
+  const [passado, setPassado] = useState<Mapa[]>([])
+  const [zoom, setZoom] = useState(30)
+  const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
+  const [erro, setErro] = useState('')
+  const [apagando, setApagando] = useState(false)
+
+  const mudar = (novo: Mapa) => {
+    if (novo === mapa) return
+    setPassado((p) => [...p, mapa].slice(-50))
+    setMapa(novo)
+  }
+
+  // Salva sozinho um instante depois da última mudança, e na hora ao sair da tela.
+  const atual = useRef({ nome: salvo.nome, mapa: salvo.dados })
+  const gravado = useRef(atual.current)
+  atual.current = { nome, mapa }
+  const fila = useRef(Promise.resolve())
+  const gravar = useRef(() => {
+    fila.current = fila.current.then(async () => {
+      const v = atual.current
+      if (v.nome === gravado.current.nome && v.mapa === gravado.current.mapa) return
+      setEstado('Salvando…')
+      try {
+        await salvarMapa(salvo.id, v.nome, v.mapa)
+        gravado.current = v
+        // Se este mapa está na mesa, a mesa recebe a mudança.
+        const combate = (await carregarCombate(c.id)).combate
+        const naMesa = combate ? (await carregarMesa(combate.id)).naMesa : null
+        if (combate && naMesa?.mapa_id === salvo.id) {
+          const r = naMesa.vista.revelado
+          await porNaMesa(combate.id, salvo.id, v.mapa, r && revelarNoTamanhoNovo(r, naMesa.vista.largura, v.mapa))
+        }
+        setEstado('Salvo')
+        setErro('')
+      } catch (e) {
+        setEstado('Não salvou')
+        setErro(e instanceof Error ? e.message : 'Não foi possível salvar o mapa.')
+      }
+    })
+    return fila.current
+  }).current
+  useEffect(() => {
+    const t = setTimeout(() => void gravar(), 700)
+    return () => clearTimeout(t)
+  }, [nome, mapa, gravar])
+  useEffect(() => () => void gravar(), [gravar])
+
+  const tocar = (p: Ponto) => {
+    if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
+    else if (ferramenta === 'objeto') mudar(porObjeto(mapa, p, objeto))
+    else if (ferramenta === 'parede' || ferramenta === 'porta') {
+      const chave = bordaDoPonto(p)
+      if (mapa.bordas[chave] === ferramenta || vizinhasDaBorda(chave).some((v) => mapa.chao[v.y * mapa.largura + v.x] !== ' '))
+        mudar(marcarBorda(mapa, chave, ferramenta))
+    }
+  }
+  const soltar = () => {
+    if (!arraste) return
+    const { a, b } = arraste
+    setArraste(null)
+    mudar(ferramenta === 'apagar' ? apagarArea(mapa, a, b) : pintarArea(mapa, a, b, ferramenta === 'agua' ? 'a' : 'p'))
+  }
+
+  async function usarNoCombate() {
+    try {
+      await gravar()
+      let combate = (await carregarCombate(c.id)).combate
+      if (!combate) {
+        await novoCombate(c.id)
+        combate = (await carregarCombate(c.id)).combate
+      }
+      if (!combate) return
+      const naMesa = (await carregarMesa(combate.id)).naMesa
+      // Outro mapa estava na mesa: as posições dele não valem neste.
+      if (naMesa && naMesa.mapa_id !== salvo.id) await tirarDaMesa(combate.id)
+      const r = naMesa?.mapa_id === salvo.id && naMesa.vista.revelado
+      await porNaMesa(combate.id, salvo.id, mapa, r ? revelarNoTamanhoNovo(r, naMesa!.vista.largura, mapa) : null)
+      location.hash = caminho.campanha(c.id, 'combate')
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível levar o mapa ao combate.')
+    }
+  }
+
+  const medida = (rotulo: string, valor: number, aplicar: (n: number) => Mapa) => (
+    <label>
+      {rotulo}
+      <select value={valor} onChange={(e) => mudar(aplicar(Number(e.target.value)))}>
+        {[...new Set([MIN_LADO, 10, 15, 20, 25, 30, 35, MAX_LADO, valor])]
+          .sort((a, b) => a - b)
+          .map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+      </select>
+    </label>
+  )
+
+  return (
+    <section className="bloco mapas" aria-label={`Editor do mapa ${nome}`}>
+      <div className="mapas__cabeca">
+        <a className="botao botao--fantasma" href={caminho.campanha(c.id, 'mapas')}>
+          <Icone nome="voltar" />
+          Mapas
+        </a>
+        <span className="suave" role="status">
+          {estado}
+        </span>
+      </div>
+      <label className="mapas__nome">
+        Nome
+        <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
+      </label>
+      {erro && (
+        <p className="aviso" role="alert">
+          {erro}
+        </p>
+      )}
+      <div className="mapa__ferramentas" role="group" aria-label="Ferramentas">
+        {FERRAMENTAS.map((f) => (
+          <button key={f.id} type="button" className="botao" aria-pressed={ferramenta === f.id} onClick={() => setFerramenta(f.id)}>
+            {f.nome}
+          </button>
+        ))}
+      </div>
+      {ferramenta === 'objeto' && (
+        <div className="mapa__ferramentas" role="group" aria-label="Objeto">
+          {OBJETOS.map((o) => (
+            <button key={o.tipo} type="button" className="botao" aria-pressed={objeto === o.tipo} onClick={() => setObjeto(o.tipo)}>
+              {o.nome}
+            </button>
+          ))}
+        </div>
+      )}
+      <DesenhoDoMapa
+        mapa={mapa}
+        zoom={zoom}
+        rotulo={`Mapa ${nome}`}
+        desenhando={ferramenta !== 'mover'}
+        previa={arraste}
+        aoApontar={tocar}
+        aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
+        aoSoltar={soltar}
+      />
+      <div className="mapa__barra">
+        <button
+          type="button"
+          className="botao"
+          disabled={!passado.length}
+          onClick={() => {
+            setMapa(passado[passado.length - 1]!)
+            setPassado((p) => p.slice(0, -1))
+          }}
+        >
+          Desfazer
+        </button>
+        <button type="button" className="botao" aria-label="Diminuir o zoom" disabled={zoom <= 15} onClick={() => setZoom((z) => z - 5)}>
+          <Icone nome="menos" />
+        </button>
+        <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 60} onClick={() => setZoom((z) => z + 5)}>
+          <Icone nome="mais" />
+        </button>
+        <button type="button" className="botao botao--primario mapa__usar" onClick={() => void usarNoCombate()}>
+          Usar no combate
+        </button>
+      </div>
+      <div className="mapa__barra">
+        {medida('Largura', mapa.largura, (n) => redimensionar(mapa, n, mapa.altura))}
+        {medida('Altura', mapa.altura, (n) => redimensionar(mapa, mapa.largura, n))}
+        <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
+          <Icone nome="lixo" />
+          Apagar mapa
+        </button>
+      </div>
+      <Dialogo
+        aberto={apagando}
+        titulo={`Apagar ${nome}?`}
+        aoFechar={() => setApagando(false)}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={() => setApagando(false)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="botao botao--primario"
+              onClick={() =>
+                void apagarMapa(salvo.id).then(
+                  () => {
+                    gravado.current = atual.current
+                    location.hash = caminho.campanha(c.id, 'mapas')
+                  },
+                  (e) => setErro(e.message),
+                )
+              }
+            >
+              Apagar
+            </button>
+          </>
+        }
+      >
+        <p>O desenho não volta.</p>
+      </Dialogo>
+    </section>
+  )
+}

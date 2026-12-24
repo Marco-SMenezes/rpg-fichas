@@ -1,0 +1,227 @@
+/**
+ * Mapa de batalha em grade: regras puras. Uma casa vale 1,5 m.
+ * `chao` tem uma letra por casa, linha a linha: ' ' rocha, 'p' piso, 'a' água e '?' escondida (só na vista da mesa).
+ */
+export const MIN_LADO = 5
+export const MAX_LADO = 40
+export const METROS_POR_CASA = 1.5
+
+export type Chao = ' ' | 'p' | 'a' | '?'
+export type TipoDeBorda = 'parede' | 'porta'
+export const OBJETOS = [
+  { tipo: 'pilar', nome: 'Pilar' },
+  { tipo: 'bau', nome: 'Baú' },
+  { tipo: 'escada', nome: 'Escada' },
+  { tipo: 'mesa', nome: 'Mesa' },
+  { tipo: 'armadilha', nome: 'Armadilha' },
+] as const
+export type TipoDeObjeto = (typeof OBJETOS)[number]['tipo']
+
+export interface Casa {
+  x: number
+  y: number
+}
+export interface Objeto extends Casa {
+  tipo: TipoDeObjeto
+}
+export interface Mapa {
+  largura: number
+  altura: number
+  chao: string
+  /** "x,y,h" é a borda de cima da casa (x, y); "x,y,v" é a da esquerda. */
+  bordas: Record<string, TipoDeBorda>
+  objetos: Objeto[]
+}
+/** O que a mesa recebe: o mapa filtrado e, quando há área escondida, o que já foi revelado. */
+export interface VistaDaMesa extends Mapa {
+  revelado: string | null
+}
+
+const lado = (n: unknown) => Math.min(MAX_LADO, Math.max(MIN_LADO, Math.trunc(Number(n)) || MIN_LADO))
+
+export function mapaVazio(largura = 20, altura = 20): Mapa {
+  const l = lado(largura)
+  const a = lado(altura)
+  return { largura: l, altura: a, chao: ' '.repeat(l * a), bordas: {}, objetos: [] }
+}
+
+export const dentro = (m: Mapa, c: Casa) => c.x >= 0 && c.y >= 0 && c.x < m.largura && c.y < m.altura
+export const chaoEm = (m: Mapa, c: Casa): Chao => (dentro(m, c) ? (m.chao[c.y * m.largura + c.x] as Chao) : ' ')
+export const andavel = (m: Mapa, c: Casa) => chaoEm(m, c) === 'p' || chaoEm(m, c) === 'a'
+
+export function normalizarMapa(x: unknown): Mapa {
+  const d = (x ?? {}) as Partial<Mapa>
+  const base = mapaVazio(d.largura, d.altura)
+  const n = base.largura * base.altura
+  const chao = String(d.chao ?? '')
+    .replace(/[^ pa?]/g, ' ')
+    .padEnd(n)
+    .slice(0, n)
+  const bordas = Object.fromEntries(Object.entries(d.bordas ?? {}).filter(([k, v]) => /^\d+,\d+,[hv]$/.test(k) && (v === 'parede' || v === 'porta')))
+  const objetos = (Array.isArray(d.objetos) ? d.objetos : []).filter((o) => !!o && OBJETOS.some((t) => t.tipo === o.tipo) && dentro(base, o))
+  return { ...base, chao, bordas, objetos }
+}
+
+export function casasDaArea(m: Mapa, a: Casa, b: Casa): Casa[] {
+  const casas: Casa[] = []
+  for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++)
+    for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) if (dentro(m, { x, y })) casas.push({ x, y })
+  return casas
+}
+
+function trocar(texto: string, m: Mapa, casas: Casa[], letra: string): string {
+  const t = texto.split('')
+  for (const c of casas) t[c.y * m.largura + c.x] = letra
+  return t.join('')
+}
+
+export function pintarArea(m: Mapa, a: Casa, b: Casa, chao: 'p' | 'a'): Mapa {
+  return { ...m, chao: trocar(m.chao, m, casasDaArea(m, a, b), chao) }
+}
+
+/** As quatro bordas de uma casa. */
+const bordasDa = ({ x, y }: Casa) => [`${x},${y},h`, `${x},${y + 1},h`, `${x},${y},v`, `${x + 1},${y},v`]
+
+export function apagarArea(m: Mapa, a: Casa, b: Casa): Mapa {
+  const casas = casasDaArea(m, a, b)
+  const chao = trocar(m.chao, m, casas, ' ')
+  const novo = { ...m, chao }
+  const tocadas = new Set(casas.flatMap(bordasDa))
+  return {
+    ...novo,
+    // Some a porta que ficou sem piso de um dos lados.
+    bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => !tocadas.has(k) || vizinhasDaBorda(k).every((c) => andavel(novo, c)))),
+    objetos: m.objetos.filter((o) => andavel(novo, o)),
+  }
+}
+
+export type Lado = 'norte' | 'sul' | 'oeste' | 'leste'
+export function bordaEntre({ x, y }: Casa, lado: Lado): string {
+  return lado === 'norte' ? `${x},${y},h` : lado === 'sul' ? `${x},${y + 1},h` : lado === 'oeste' ? `${x},${y},v` : `${x + 1},${y},v`
+}
+
+/** As duas casas separadas por uma borda. */
+export function vizinhasDaBorda(chave: string): [Casa, Casa] {
+  const [x, y, d] = chave.split(',')
+  const c = { x: Number(x), y: Number(y) }
+  return [c, d === 'h' ? { x: c.x, y: c.y - 1 } : { x: c.x - 1, y: c.y }]
+}
+
+export function marcarBorda(m: Mapa, chave: string, tipo: TipoDeBorda): Mapa {
+  const bordas = { ...m.bordas }
+  if (bordas[chave] === tipo) delete bordas[chave]
+  else if (vizinhasDaBorda(chave).some((c) => andavel(m, c))) bordas[chave] = tipo
+  return { ...m, bordas }
+}
+
+/** Põe o objeto na casa; o mesmo objeto de novo tira. */
+export function porObjeto(m: Mapa, c: Casa, tipo: TipoDeObjeto): Mapa {
+  if (!andavel(m, c)) return m
+  const antes = m.objetos.find((o) => o.x === c.x && o.y === c.y)
+  const outros = m.objetos.filter((o) => o !== antes)
+  return { ...m, objetos: antes?.tipo === tipo ? outros : [...outros, { x: c.x, y: c.y, tipo }] }
+}
+
+/** Muda o tamanho mantendo o desenho no canto de cima à esquerda. */
+export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
+  const novo = mapaVazio(largura, altura)
+  const chao = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 })
+    .map((c) => chaoEm(m, c))
+    .join('')
+  const r = { ...novo, chao }
+  return {
+    ...r,
+    bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
+    objetos: m.objetos.filter((o) => andavel(r, o)),
+  }
+}
+
+/** Segmentos de parede: o contorno do piso com a rocha, mais as paredes desenhadas. Porta substitui a parede. */
+export function paredes(m: Mapa): string[] {
+  const r = new Set<string>()
+  for (let y = 0; y < m.altura; y++)
+    for (let x = 0; x < m.largura; x++) {
+      if (!andavel(m, { x, y })) continue
+      for (const k of bordasDa({ x, y })) if (vizinhasDaBorda(k).some((c) => chaoEm(m, c) === ' ')) r.add(k)
+    }
+  for (const [k, v] of Object.entries(m.bordas)) if (v === 'parede') r.add(k)
+  for (const [k, v] of Object.entries(m.bordas)) if (v === 'porta') r.delete(k)
+  return [...r]
+}
+
+/** Casas aonde dá para chegar com esse deslocamento (diagonal conta 1,5 m, como na regra básica de 2014). */
+export function alcance(m: Mapa, origem: Casa, metros: number): Casa[] {
+  const passos = Math.floor(metros / METROS_POR_CASA)
+  const fechada = (a: Casa, b: Casa) => {
+    if (a.x !== b.x && a.y !== b.y) return false
+    const k = a.x === b.x ? `${a.x},${Math.max(a.y, b.y)},h` : `${Math.max(a.x, b.x)},${a.y},v`
+    return m.bordas[k] === 'parede'
+  }
+  const passa = (a: Casa, b: Casa) => {
+    if (!andavel(m, b)) return false
+    if (a.x === b.x || a.y === b.y) return !fechada(a, b)
+    // Diagonal: precisa de um dos dois caminhos retos livre (não corta quina de parede).
+    return [
+      { x: a.x, y: b.y },
+      { x: b.x, y: a.y },
+    ].every((q) => andavel(m, q) && !fechada(a, q) && !fechada(q, b))
+  }
+  const vistas = new Set([`${origem.x},${origem.y}`])
+  const r: Casa[] = []
+  let frente = [origem]
+  for (let p = 0; p < passos; p++) {
+    const proxima: Casa[] = []
+    for (const a of frente)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const b = { x: a.x + dx, y: a.y + dy }
+          const k = `${b.x},${b.y}`
+          if (vistas.has(k) || !passa(a, b)) continue
+          vistas.add(k)
+          proxima.push(b)
+          r.push(b)
+        }
+    frente = proxima
+  }
+  return r
+}
+
+export function metrosDoTexto(texto: string | undefined): number | null {
+  const n = /(\d+(?:[.,]\d+)?)\s*m\b/.exec(texto ?? '')
+  return n ? Number(n[1]!.replace(',', '.')) : null
+}
+
+export function revelarArea(revelado: string, m: Mapa, a: Casa, b: Casa, mostrar: boolean): string {
+  return trocar(revelado.padEnd(m.largura * m.altura, '0'), m, casasDaArea(m, a, b), mostrar ? '1' : '0')
+}
+
+/** O que já foi revelado, depois de o mapa mudar de largura ou altura. */
+export function revelarNoTamanhoNovo(revelado: string, larguraAntes: number, m: Mapa): string {
+  return Array.from({ length: m.largura * m.altura }, (_, i) => {
+    const x = i % m.largura
+    return x < larguraAntes && revelado[Math.floor(i / m.largura) * larguraAntes + x] === '1' ? '1' : '0'
+  }).join('')
+}
+
+/** O mapa como os jogadores recebem. `revelado` nulo: nada escondido. */
+export function vistaDaMesa(m: Mapa, revelado: string | null): VistaDaMesa {
+  if (revelado === null) return { ...m, revelado }
+  const visto = (c: Casa) => dentro(m, c) && revelado[c.y * m.largura + c.x] === '1'
+  const encostaNoVisto = (c: Casa) =>
+    [
+      { x: c.x - 1, y: c.y },
+      { x: c.x + 1, y: c.y },
+      { x: c.x, y: c.y - 1 },
+      { x: c.x, y: c.y + 1 },
+    ].some((v) => visto(v) && andavel(m, v))
+  const chao = casasDaArea(m, { x: 0, y: 0 }, { x: m.largura - 1, y: m.altura - 1 })
+    .map((c) => (visto(c) ? chaoEm(m, c) : chaoEm(m, c) === ' ' && encostaNoVisto(c) ? ' ' : '?'))
+    .join('')
+  return {
+    ...m,
+    chao,
+    bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some(visto))),
+    objetos: m.objetos.filter(visto),
+    revelado,
+  }
+}

@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test'
+import { guardarFichas, guerreiro } from './fichas'
+import { EU, ligarNuvem, OUTRO, participante, vigiarErros } from './nuvem-simulada'
+
+/** Toca no meio de uma casa do mapa (contando de 0). */
+async function casa(page: Page, nome: string, x: number, y: number) {
+  const svg = page.getByRole('group', { name: nome })
+  const caixa = (await svg.boundingBox())!
+  const lado = caixa.width / 20
+  await svg.click({ position: { x: (x + 0.5) * lado, y: (y + 0.5) * lado } })
+}
+
+async function arrastar(page: Page, nome: string, de: [number, number], ate: [number, number]) {
+  const svg = page.getByRole('group', { name: nome })
+  await svg.scrollIntoViewIfNeeded()
+  const caixa = (await svg.boundingBox())!
+  const lado = caixa.width / 20
+  await page.mouse.move(caixa.x + (de[0] + 0.5) * lado, caixa.y + (de[1] + 0.5) * lado)
+  await page.mouse.down()
+  await page.mouse.move(caixa.x + (ate[0] + 0.5) * lado, caixa.y + (ate[1] + 0.5) * lado, { steps: 3 })
+  await page.mouse.up()
+}
+
+test('o mestre desenha um mapa, leva ao combate, posiciona fichas e revela áreas', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, {
+    campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }],
+    combates: [{}],
+    participantes: [{ id: 'p1', nome: 'Lia', usuario: OUTRO }],
+  })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  await page.getByLabel('Nome').fill('Cripta')
+  await arrastar(page, 'Mapa Cripta', [1, 1], [5, 4])
+  await expect.poll(() => (nuvem.tabela('mapas')[0] as { dados: { chao: string } }).dados.chao.split('p').length - 1).toBe(20)
+  await page.getByRole('button', { name: 'Usar no combate' }).click()
+
+  await expect(page).toHaveURL(/#\/c\/c1\/combate/)
+  const mapa = page.getByRole('region', { name: 'Mapa do combate' })
+  await mapa.getByRole('button', { name: 'Lia', exact: true }).click()
+  await casa(page, 'Mapa Cripta', 2, 2)
+  await expect(mapa.getByRole('button', { name: 'Lia, coluna 3, linha 3' })).toBeVisible()
+  expect(nuvem.tabela('posicoes_no_mapa')).toMatchObject([{ participante_id: 'p1', x: 2, y: 2 }])
+
+  await mapa.getByLabel('Esconder áreas').check()
+  const vista = () => (nuvem.tabela('mapas_na_mesa')[0] as { dados: { chao: string } }).dados.chao
+  await expect.poll(vista).toBe('?'.repeat(400))
+  await mapa.getByRole('button', { name: 'Revelar' }).click()
+  await arrastar(page, 'Mapa Cripta', [1, 1], [2, 2])
+  await expect.poll(() => vista().split('p').length - 1).toBe(4)
+  expect(erros).toEqual([])
+})
+
+test('o jogador vê só o revelado e move a própria ficha', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const ficha = guerreiro(1)
+  const nuvem = await ligarNuvem(page, {
+    campanhas: [{ id: 'c1', nome: 'Mesa', mestre: OUTRO }],
+    membros: [{ campanha_id: 'c1', usuario: EU, personagem_id: ficha.id }],
+    combates: [{}],
+    participantes: [
+      { id: 'p1', nome: 'Bruna', personagem_id: ficha.id },
+      participante({ id: 'p2', nome: 'Goblin', tipo: 'monstro', usuario: null, pv: null }),
+    ],
+  })
+  const chao = 'pppp' + '?'.repeat(396)
+  nuvem
+    .tabela('mapas_na_mesa')
+    .push({ combate_id: 'cb1', mapa_id: 'm1', dados: { largura: 20, altura: 20, chao, bordas: {}, objetos: [], revelado: '1111' + '0'.repeat(396) } })
+  nuvem.tabela('posicoes_no_mapa').push({ participante_id: 'p1', combate_id: 'cb1', x: 0, y: 0 })
+  await guardarFichas(page, [ficha])
+  await page.goto('#/c/c1/combate')
+  const mapa = page.getByRole('region', { name: 'Mapa do combate' })
+  await expect(mapa.locator('.mapa__nevoa')).toHaveCount(396)
+  await expect(mapa.getByRole('combobox')).toHaveCount(0)
+  await mapa.getByRole('button', { name: 'Bruna, coluna 1, linha 1' }).click()
+  await expect(mapa.locator('.mapa__alcance')).toHaveCount(3)
+  await casa(page, 'Mapa', 2, 0)
+  await expect(mapa.getByRole('button', { name: 'Bruna, coluna 3, linha 1' })).toBeVisible()
+  await expect.poll(() => nuvem.tabela('posicoes_no_mapa')[0].x).toBe(2)
+  // Pelo teclado também anda; para o escuro, não.
+  await mapa.getByRole('button', { name: 'Bruna, coluna 3, linha 1' }).press('ArrowDown')
+  await expect(mapa.getByRole('button', { name: 'Bruna, coluna 3, linha 1' })).toBeVisible()
+  expect(erros).toEqual([])
+})
