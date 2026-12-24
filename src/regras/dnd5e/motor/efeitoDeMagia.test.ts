@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MAGIAS } from '../dados/magias'
 import { EFEITOS_DE_MAGIA } from '../dados/efeitosDeMagia'
 import { interpretar } from '../../../rolagem/rolagem'
+import type { Magia } from '../tipos'
 import { efeitoDaMagia, efeitoValido, multiplicadorDeTruque, planoDaMagia, repetir, somarExpressoes } from './efeitoDeMagia'
 
 const ctx = { espaco: 3, nivelDoPersonagem: 5, mod: 3, cd: 15, ataque: 7 }
@@ -178,5 +179,25 @@ describe('passos de círculo e dano extra de truque', () => {
   })
   it('Bênção rola 1d4 de bônus', () => {
     expect(planoDaMagia({ id: 'bencao', nivel: 1 }, c(1))).toMatchObject({ dano: '1d4', rotuloDano: 'Bônus' })
+  })
+})
+
+describe('teto do aumento e modificador só na cura', () => {
+  const inventada = (efeito: Magia['efeito']) => ({ id: 'inventada', nivel: 3, efeito })
+
+  it('maxExtras limita os dados extras pelo espaço', () => {
+    const m = inventada({ dano: '1d4', porNivel: '1d4', primeiroEm: 2, acada: 2, maxExtras: 2 })
+    expect([3, 4, 5, 6, 7, 9].map((espaco) => planoDaMagia(m, { ...ctx, espaco })?.dano)).toEqual(['1d4', '1d4', '2d4', '2d4', '3d4', '3d4'])
+  })
+
+  it('somaModNaCura soma o modificador à cura e não ao dano', () => {
+    const p = planoDaMagia(inventada({ dano: '6d12', cura: '4d12', somaModNaCura: true }), ctx)!
+    expect(p.dano).toBe('6d12')
+    expect(p.cura).toBe('4d12+3')
+  })
+
+  it('os campos novos tortos derrubam o efeito', () => {
+    expect(efeitoValido({ dano: '1d4', maxExtras: -1 })).toBe(false)
+    expect(efeitoValido({ cura: '1d4', somaModNaCura: 'sim' })).toBe(false)
   })
 })
