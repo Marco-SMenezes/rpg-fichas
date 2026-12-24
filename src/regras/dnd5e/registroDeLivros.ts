@@ -354,6 +354,9 @@ const subclasseValida = (s: SubclasseDeLivro) =>
 /** Complementos de 2014: as subclasses deles valem em qualquer versão da classe (E5 ou E5.5). */
 const COMPLEMENTOS_DE_SUBCLASSE: LivroId[] = ['xge', 'tce', 'vgm', 'ggr']
 
+/** Classe de 2024 que tinha outro nome em 2014. */
+const NOME_EM_2014: Record<string, string> = { guardiao: 'patrulheiro' }
+
 /**
  * Põe na classe de 2024 (`ladino-24`) as subclasses de complementos ligadas à de 2014 (`ladino`). É a mesma subclasse
  * nas duas classes; sair o livro tira das duas (`descarregarLivro`). Roda a cada livro carregado, em qualquer ordem.
@@ -361,7 +364,8 @@ const COMPLEMENTOS_DE_SUBCLASSE: LivroId[] = ['xge', 'tce', 'vgm', 'ggr']
 export function espelharSubclassesDeComplementos(): void {
   for (const nova of CLASSES) {
     if (!nova.id.endsWith('-24')) continue
-    const antiga = CLASSES.find((c) => c.id === nova.id.slice(0, -3))
+    const base = nova.id.slice(0, -3)
+    const antiga = CLASSES.find((c) => c.id === (NOME_EM_2014[base] ?? base))
     if (!antiga) continue
     for (const s of antiga.subclasses) {
       if (s.fonte && COMPLEMENTOS_DE_SUBCLASSE.includes(s.fonte) && !nova.subclasses.some((x) => x.id === s.id)) nova.subclasses.push(s)
