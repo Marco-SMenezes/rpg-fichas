@@ -1,3 +1,4 @@
+import { ANTECEDENTES, RACAS } from '../../../regras/dnd5e/dados'
 import { VALORES_PADRAO } from '../../../regras/dnd5e/dados/atributos'
 import { HISTORIA_VAZIA, PERSONALIDADE_VAZIA } from '../../../regras/dnd5e/dados/historia'
 import type { EscolhasDeCriacao } from '../../../regras/dnd5e/motor/criacao'
@@ -51,7 +52,19 @@ export interface Rascunho extends Omit<
 
 const VAZIA: Atribuicao = { for: null, des: null, con: null, int: null, sab: null, car: null }
 
+/**
+ * Origem de partida da criação. Sem livros da nuvem só existe o SRD (Alto elfo, Acólito); com o Livro do Jogador
+ * carregado, continua o Elfo da floresta, Criminoso de sempre.
+ */
+function origemPadrao() {
+  const elfo = RACAS.find((x) => x.id === 'elfo')
+  const subracaId = elfo?.subracas.find((x) => x.id === 'elfo-floresta')?.id ?? elfo?.subracas[0]?.id ?? null
+  const antecedenteId = ANTECEDENTES.find((x) => x.id === 'criminoso')?.id ?? ANTECEDENTES[0]!.id
+  return { subracaId, antecedenteId }
+}
+
 export function rascunhoInicial(): Rascunho {
+  const origem = origemPadrao()
   return {
     passo: 0,
     alcancado: 0,
@@ -59,9 +72,9 @@ export function rascunhoInicial(): Rascunho {
     conceito: '',
     jogador: '',
     racaId: 'elfo',
-    subracaId: 'elfo-floresta',
+    subracaId: origem.subracaId,
     classeId: 'ladino',
-    antecedenteId: 'criminoso',
+    antecedenteId: origem.antecedenteId,
     metodoAtributos: 'compra',
     compra: { for: 8, des: 8, con: 8, int: 8, sab: 8, car: 8 },
     rolagens: [],
@@ -115,9 +128,18 @@ export function lerRascunho(): Rascunho {
       const salvo = lido as Partial<Rascunho>
       const sane = <T>(valor: unknown, padrao: T): T =>
         typeof valor === typeof padrao && valor !== null && Array.isArray(valor) === Array.isArray(padrao) ? (valor as T) : padrao
+      // Raça, subraça ou antecedente que não existe mais (ou que só vem de um livro que não está carregado) quebraria a criação
+      const raca = RACAS.find((x) => x.id === salvo.racaId)
+      const racaValida = raca ? {} : { racaId: inicial.racaId, subracaId: inicial.subracaId }
+      const subracaValida =
+        raca && salvo.subracaId != null && !raca.subracas.some((x) => x.id === salvo.subracaId) ? { subracaId: raca.subracas[0]?.id ?? null } : {}
+      const antecedenteValido = ANTECEDENTES.some((x) => x.id === salvo.antecedenteId) ? {} : { antecedenteId: inicial.antecedenteId }
       return {
         ...inicial,
         ...salvo,
+        ...racaValida,
+        ...subracaValida,
+        ...antecedenteValido,
         historia: { ...inicial.historia, ...salvo.historia },
         personalidade: { ...inicial.personalidade, ...salvo.personalidade },
         escolhasRaciais: { ...inicial.escolhasRaciais, ...salvo.escolhasRaciais },
