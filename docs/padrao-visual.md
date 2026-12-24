@@ -138,3 +138,5 @@ Regras:
 ## Para quem for criar ou mexer em tela
 
 A skill `site-sem-cara-de-ia` manda ler este documento primeiro: ele substitui a escolha de uma marca de referência. Perguntas de direção só valem para o que este padrão não cobre.
+
+- Poderes ligáveis (aba Geral): botão `.condicao--poder` ligado usa o destaque do site (`--acento`), não o vermelho das condições, porque é benefício e não problema.

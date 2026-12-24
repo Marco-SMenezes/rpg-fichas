@@ -3023,6 +3023,11 @@ html.na-aba-dados .resultado {
   border-color: var(--sangue);
   color: var(--sangue);
 }
+.condicao--poder[aria-pressed='true'] {
+  background: var(--acento-fundo);
+  border-color: var(--acento);
+  color: var(--acento-forte);
+}
 .condicoes__ativas {
   margin: 0;
   padding-left: 1.1em;

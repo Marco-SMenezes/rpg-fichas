@@ -8,14 +8,18 @@ import { ATRIBUTOS, PERICIAS } from './dados/atributos'
 import { IDIOMAS } from './dados/racas'
 import { preencher, problemaNaFormula, valorDe, variaveisDe, type VariaveisDeFormula } from './formulas'
 import type {
+  ArmasDoEfeito,
   Atributo,
   CategoriaArma,
   CategoriaArmadura,
   ContextoClasse,
   ContextoEscolhas,
+  DanoExtraDeLivro,
+  DicaDeAtaque,
   EfeitosDeTalento,
   EscolhaDeClasse,
   PericiaId,
+  PoderAtivavel,
   Recurso,
   RegrasDeClasse,
   TipoMovimento,
@@ -28,6 +32,10 @@ export interface MecanicaDeLivro {
   ate?: number
   /** Só vale com estas escolhas (id da escolha → id da opção; várias opções separadas por `|`). */
   se?: Record<string, string>
+  /** Poder que se liga e desliga na ficha: tudo o que esta mecânica muda só vale com ele ligado. */
+  ativavel?: { id: string; nome: string; resumo: string }
+  /** Só vale com a Fúria ativa (`furia-sem-armadura`: e sem nenhuma armadura vestida). */
+  quando?: 'furia' | 'furia-sem-armadura'
   /** Recurso que se gasta e volta no descanso; `maximo` é número ou conta (null = ilimitado). */
   recurso?: {
     id: string
@@ -55,7 +63,9 @@ export interface MecanicaDeLivro {
   defesaSemArmadura?: { base?: number; atributo?: Atributo; permiteEscudo: boolean }
   deslocamento?: { metros: number; semArmadura?: 'nenhuma' | 'pesada' | 'qualquer' }
   /** Dano extra no ataque, que a ficha oferece na hora de rolar ("Golpe Divino": 1d8 uma vez por turno). `marcado`: já vem ligado. */
-  danoExtra?: { nome: string; expressao: string; detalhe: string; marcado?: boolean }
+  danoExtra?: { nome: string; expressao: string; detalhe: string; marcado?: boolean; ataque?: number; armas?: ArmasDoEfeito; proficiente?: boolean }
+  /** Lembrete na janela de ataque (uma vez por turno, efeito de acerto crítico), só para ataques com estes tipos de dano ou armas. */
+  aoAtacar?: { nome: string; detalhe: string; tipos?: string[]; armas?: ArmasDoEfeito }
   /** Escalada, natação ou voo: `metros` (sem ele, igual ao deslocamento). */
   movimento?: { tipo: TipoMovimento; metros?: number }
   /** PV máximos a mais por nível de classe. */
@@ -87,10 +97,44 @@ const IDS_PERICIA = new Set<string>(PERICIAS.map((p) => p.id))
 const IDS_ATRIBUTO = new Set<string>(ATRIBUTOS.map((a) => a.id))
 const TODOS_IDIOMAS = new Set<string>([...IDIOMAS.padrao, ...IDIOMAS.exoticos])
 
-const vale = (m: MecanicaDeLivro, nivel: number, escolhas: Record<string, string>) =>
+const vale = (m: MecanicaDeLivro, nivel: number, escolhas: Record<string, string>, ativos?: string[]) =>
   nivel >= (m.nivel ?? 1) &&
   (m.ate === undefined || nivel <= m.ate) &&
-  Object.entries(m.se ?? {}).every(([id, opcoes]) => opcoes.split('|').includes(escolhas[id] ?? ''))
+  Object.entries(m.se ?? {}).every(([id, opcoes]) => opcoes.split('|').includes(escolhas[id] ?? '')) &&
+  (!m.quando || !!ativos?.includes(m.quando)) &&
+  (!m.ativavel || !!ativos?.includes(m.ativavel.id))
+
+/** O mesmo que `vale`, sem olhar se o poder está ligado: serve para listar os poderes que a ficha tem. */
+const valeSemLigar = (m: MecanicaDeLivro, nivel: number, escolhas: Record<string, string>) => vale({ ...m, ativavel: undefined, quando: undefined }, nivel, escolhas)
+
+const poderDe = (m: MecanicaDeLivro): PoderAtivavel[] => (m.ativavel ? [{ id: m.ativavel.id, nome: m.ativavel.nome, resumo: m.ativavel.resumo }] : [])
+
+/** Os poderes que a lista de mecânicas dá neste nível e com estas escolhas (sem repetir o mesmo id). */
+function poderesDe(lista: MecanicaDeLivro[], nivel: number, escolhas: Record<string, string>): PoderAtivavel[] {
+  const vistos = new Set<string>()
+  return lista
+    .filter((m) => valeSemLigar(m, nivel, escolhas))
+    .flatMap(poderDe)
+    .filter((x) => !vistos.has(x.id) && !!vistos.add(x.id))
+}
+
+const danoExtraDe = (m: MecanicaDeLivro, c: ContextoClasse): DanoExtraDeLivro[] =>
+  m.danoExtra
+    ? [
+        {
+          id: `livro-${m.danoExtra.nome.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+          nome: m.danoExtra.nome,
+          expressao: preencher(m.danoExtra.expressao, variaveisDe(c)),
+          detalhe: m.danoExtra.detalhe,
+          marcado: m.danoExtra.marcado,
+          ...(m.danoExtra.ataque ? { ataque: m.danoExtra.ataque } : {}),
+          ...(m.danoExtra.armas ? { armas: m.danoExtra.armas } : {}),
+          ...(m.danoExtra.proficiente ? { proficiente: true } : {}),
+        },
+      ]
+    : []
+
+const dicaDe = (m: MecanicaDeLivro): DicaDeAtaque[] => (m.aoAtacar ? [m.aoAtacar] : [])
 
 /** Troca `escolha:ID` pelo valor escolhido (some se vazio). */
 function resolver(lista: string[] | undefined, escolhas: Record<string, string>): string[] {
@@ -137,7 +181,7 @@ function nomesEscolhidos(serie: string | undefined, fonte: EscolhaDeClasse[], es
 /** Monta os ganchos de regras (os mesmos das classes do Livro do Jogador) a partir das mecânicas. */
 export function regrasDasMecanicas(lista: MecanicaDeLivro[], escolhasDaFonte: EscolhaDeClasse[] = []): RegrasDeClasse {
   if (!lista.length) return {}
-  const ativas = (c: ContextoEscolhas) => lista.filter((m) => vale(m, c.nivel, c.escolhas))
+  const ativas = (c: ContextoEscolhas) => lista.filter((m) => vale(m, c.nivel, c.escolhas, c.ativos))
   const tem = (chave: keyof MecanicaDeLivro) => lista.some((m) => m[chave] !== undefined)
   const regras: RegrasDeClasse = {}
 
@@ -179,20 +223,16 @@ export function regrasDasMecanicas(lista: MecanicaDeLivro[], escolhasDaFonte: Es
   if (tem('deslocamento'))
     regras.deslocamentosExtras = (c) =>
       ativas(c).flatMap((m) => (m.deslocamento ? [{ metros: m.deslocamento.metros, semArmadura: m.deslocamento.semArmadura ?? 'qualquer' }] : []))
-  if (tem('danoExtra'))
-    regras.danosExtrasDeLivro = (c) =>
-      ativas(c).flatMap((m) =>
-        m.danoExtra
-          ? [{ id: `livro-${m.danoExtra.nome.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, nome: m.danoExtra.nome, expressao: preencher(m.danoExtra.expressao, variaveisDe(c)), detalhe: m.danoExtra.detalhe, marcado: m.danoExtra.marcado }]
-          : [],
-      )
+  if (tem('danoExtra')) regras.danosExtrasDeLivro = (c) => ativas(c).flatMap((m) => danoExtraDe(m, c))
+  if (tem('aoAtacar')) regras.dicasDeAtaqueDeLivro = (c) => ativas(c).flatMap(dicaDe)
+  if (tem('ativavel')) regras.poderesDeLivro = (c) => poderesDe(lista, c.nivel, c.escolhas)
   if (tem('movimento')) regras.movimentosExtras = (c) => ativas(c).flatMap((m) => (m.movimento ? [m.movimento] : []))
   if (tem('pvPorNivel') || tem('pvFixo'))
     regras.pvExtra = (c) => ativas(c).reduce((n, m) => n + (m.pvPorNivel ?? 0), 0) * c.nivel + ativas(c).reduce((n, m) => n + (m.pvFixo ?? 0), 0)
   if (tem('bonusResistencias'))
     regras.bonusResistencias = (c) => ativas(c).reduce((n, m) => n + (m.bonusResistencias !== undefined ? valorDe(m.bonusResistencias, variaveisDe(c)) : 0), 0)
   if (tem('visaoNoEscuro'))
-    regras.visaoNoEscuroExtra = (nivel) => lista.filter((m) => m.visaoNoEscuro && vale({ ...m, se: undefined }, nivel, {})).at(-1)?.visaoNoEscuro ?? null
+    regras.visaoNoEscuroExtra = (c) => ativas(c).filter((m) => m.visaoNoEscuro).at(-1)?.visaoNoEscuro ?? null
   if (tem('resistencias')) regras.resistenciasDinamicas = (c) => atributos(ativas(c).flatMap((m) => resolver(m.resistencias, c.escolhas)))
   if (tem('resistenciasDano')) regras.resistenciasDanoExtras = (c) => ativas(c).flatMap((m) => resolver(m.resistenciasDano, c.escolhas))
   if (tem('imunidades')) regras.imunidadesDano = (c) => ativas(c).flatMap((m) => resolver(m.imunidades, c.escolhas))
@@ -211,7 +251,8 @@ export function regrasDasMecanicas(lista: MecanicaDeLivro[], escolhasDaFonte: Es
 export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<string, string>, ctx?: ContextoClasse): EfeitosDeTalento {
   const c = ctx ?? ctxSemMod({ nivel: 1, escolhas })
   const vars = variaveisDe(c)
-  const ativas = lista.filter((m) => vale(m, ctx ? ctx.nivel : 20, escolhas))
+  const nivelDoTalento = ctx ? ctx.nivel : 20
+  const ativas = lista.filter((m) => vale(m, nivelDoTalento, escolhas, ctx?.ativos))
   const juntar = (f: (m: MecanicaDeLivro) => string[] | undefined) => ativas.flatMap((m) => resolver(f(m), escolhas))
   const e: EfeitosDeTalento = {}
   const iniciativa = ativas.reduce((n, m) => n + (m.iniciativa !== undefined ? valorDe(m.iniciativa, vars) : 0), 0)
@@ -242,6 +283,12 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
   if (dano.length) e.resistenciasDano = dano
   const arm = ativas.flatMap((m) => m.armaduras ?? [])
   if (arm.length) e.armaduras = arm
+  const danosExtras = ativas.flatMap((m) => danoExtraDe(m, c))
+  if (danosExtras.length) e.danosExtras = danosExtras
+  const dicas = ativas.flatMap(dicaDe)
+  if (dicas.length) e.dicasDeAtaque = dicas
+  const poderes = poderesDe(lista, nivelDoTalento, escolhas)
+  if (poderes.length) e.poderes = poderes
   const armas = juntar((m) => m.armas)
   if (armas.length) e.armas = armas
   const defesa = ativas.find((m) => m.defesaSemArmadura)?.defesaSemArmadura
@@ -256,8 +303,9 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
 const CHAVES = new Set([
   'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'meiaProficiencia', 'ca', 'defesaSemArmadura', 'deslocamento', 'movimento', 'danoExtra',
   'pvPorNivel', 'pvFixo', 'bonusResistencias', 'visaoNoEscuro', 'resistencias', 'resistenciasDano', 'imunidades', 'pericias', 'especializacoes',
-  'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas', 'desMaxArmaduraMedia',
+  'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas', 'desMaxArmaduraMedia', 'ativavel', 'quando', 'aoAtacar',
 ])
+const ARMAS_DO_EFEITO = ['pesada', 'distancia', 'corpo']
 const listaDeTexto = (x: unknown) => x === undefined || (Array.isArray(x) && x.every((y) => typeof y === 'string'))
 
 /** Motivo para recusar a mecânica (dados malformados), ou null. */
@@ -294,6 +342,17 @@ export function problemaNaMecanica(m: MecanicaDeLivro): string | null {
   if (m.ca && typeof m.ca.nome !== 'string') return 'bônus de CA sem nome'
   if (m.deslocamento && typeof m.deslocamento.metros !== 'number') return 'deslocamento inválido'
   if (m.danoExtra && (typeof m.danoExtra.nome !== 'string' || typeof m.danoExtra.expressao !== 'string' || typeof m.danoExtra.detalhe !== 'string')) return 'dano extra inválido'
+  if (m.quando !== undefined && m.quando !== 'furia' && m.quando !== 'furia-sem-armadura') return 'condição de uso inválida'
+  if (m.ativavel && (typeof m.ativavel.id !== 'string' || !m.ativavel.id || m.ativavel.id === 'furia' || typeof m.ativavel.nome !== 'string' || typeof m.ativavel.resumo !== 'string'))
+    return 'poder inválido'
+  // Estes três só olham o nível: não sabem se um poder está ligado.
+  if ((m.ativavel || m.quando) && (m.ataquesPorAcao !== undefined || m.margemCritico !== undefined || m.meiaProficiencia !== undefined)) return 'poder com ataques por ação, crítico ou meia proficiência'
+  if (m.danoExtra && ((m.danoExtra.ataque !== undefined && typeof m.danoExtra.ataque !== 'number') || (m.danoExtra.armas !== undefined && !ARMAS_DO_EFEITO.includes(m.danoExtra.armas))))
+    return 'dano extra inválido'
+  if (m.aoAtacar) {
+    const a = m.aoAtacar
+    if (typeof a.nome !== 'string' || typeof a.detalhe !== 'string' || !listaDeTexto(a.tipos) || (a.armas !== undefined && !ARMAS_DO_EFEITO.includes(a.armas))) return 'lembrete de ataque inválido'
+  }
   if (m.movimento && !['escalada', 'natacao', 'voo'].includes(m.movimento.tipo)) return 'movimento inválido'
   if (m.visaoNoEscuro && typeof m.visaoNoEscuro.metros !== 'number') return 'visão no escuro inválida'
   return null
