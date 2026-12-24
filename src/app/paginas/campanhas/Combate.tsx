@@ -1136,7 +1136,7 @@ function Linha({
             acao={acao}
           />
         ) : (
-          <DialogoAtaque aberto={atacando} aoFechar={() => setAtacando(false)} atacante={p} ataques={ataques} alvos={alvos} margemCritico={margemCritico} />
+          <DialogoAtaque aberto={atacando} aoFechar={() => setAtacando(false)} atacante={p} ataques={ataques} alvos={alvos} margemCritico={margemCritico} ficha={fichaMinha} />
         ))}
       {segredo?.monstro && (
         <Dialogo aberto={abrindo} titulo={p.nome} aoFechar={() => setAbrindo(false)}>

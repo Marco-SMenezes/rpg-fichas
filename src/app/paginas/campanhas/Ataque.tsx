@@ -1,3 +1,21 @@
+/** O ataque da ficha que corresponde ao escolhido (na Forma Selvagem, o da fera, sem atributo nem arma). */
+function ataqueNaFicha(ficha: Personagem, f: ReturnType<typeof calcularFicha>, qual: number, a: AtaqueDeCombate): Ataque | undefined {
+  if (!ficha.estado.forma) return f.ataques[qual]
+  return {
+    uid: `fera-${qual}`,
+    nome: a.nome,
+    bonusAtaque: a.bonus,
+    dano: a.dano,
+    danoVersatil: null,
+    tipoDano: a.tipo,
+    proficiente: true,
+    atributo: 'for',
+    alcance: '',
+    propriedades: [],
+    furtivo: false,
+  }
+}
+
 /**
  * Ataque do jogador contra um monstro: escolhe o ataque e o alvo, rola contra a CA e manda o dano.
  * O banco confere a CA secreta do monstro e recebe o dano do acerto (uma vez). O mestre ataca por outro
@@ -5,11 +23,15 @@
  */
 import { useState } from 'react'
 import { type AtaqueDeCombate, type Resultado } from '../../../combate/ataques'
+import { calcularFicha, type Ataque } from '../../../regras/dnd5e/motor/ficha'
+import type { Personagem } from '../../../regras/dnd5e/tipos'
+import { useOpcoesDoAtaque } from '../ficha/blocos/opcoesDoAtaque'
 import { atacarMonstro, causarDano, type Participante } from '../../../nuvem/combate'
 import { sinal, type Modo } from '../../../rolagem/rolagem'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { useRolador } from '../../componentes/Rolador'
+import { personagens } from '../../estado'
 
 export interface Alvo {
   p: Participante
@@ -23,6 +45,8 @@ interface Props {
   alvos: Alvo[]
   /** Menor resultado do d20 que é crítico quando o ataque acerta (19 para o campeão; padrão 20). */
   margemCritico?: number
+  /** A ficha de quem ataca, quando é o jogador: o ataque soma o mesmo que a janela da ficha. */
+  ficha?: Personagem | null
 }
 
 interface Rolado {
@@ -40,7 +64,7 @@ const TEXTO: Record<Resultado, string> = {
   'falha-critica': 'Errou (1 natural).',
 }
 
-export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, margemCritico = 20 }: Props) {
+export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, margemCritico = 20, ficha }: Props) {
   const { rolar, modo: modoGlobal } = useRolador()
   const [qual, setQual] = useState(0)
   const [alvoId, setAlvoId] = useState('')
@@ -65,6 +89,24 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
   }
 
   const ataque = ataques[qual] ?? ataques[0]
+  const f = ficha ? calcularFicha(ficha) : null
+  const fera = !!ficha?.estado.forma
+  const daFicha = aberto && ficha && f && ataque ? (ataqueNaFicha(ficha, f, ataques[qual] ? qual : 0, ataque) ?? null) : null
+  const opcoes = useOpcoesDoAtaque({
+    ataque: daFicha,
+    furtivo: fera ? null : (f?.ataqueFurtivo ?? null),
+    assassino: ficha?.subclasseId === 'assassino' && ficha.nivel >= 3,
+    // A armadura do druida não atrapalha a fera: ficam só as desvantagens que valem para qualquer atributo.
+    desvantagens: (f?.desvantagens ?? []).filter((d) => !fera || !d.atributos),
+    extras: f?.dadosExtras ?? [],
+    danosExtras: fera ? [] : (f?.danosExtras ?? []),
+    dicas: fera ? [] : (f?.dicasDeAtaque ?? []),
+    vantagemDe: f?.vantagemNosAtaques ?? [],
+    p: ficha ?? null,
+    espacos: f?.conjuracao?.espacos ?? [],
+    atualizar: (novo) => void personagens.salvar(novo),
+    criticoNaMao: false,
+  })
   const alvo = alvos.find((a) => a.p.id === alvoId) ?? alvos[0]
   if (!ataque || !alvo)
     return (
@@ -79,12 +121,19 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
 
   async function rolarAtaque() {
     setErro('')
-    const r = rolar(`1d20${sinal(ataque!.bonus)}`, { rotulo, modo })
+    const j = opcoes.jogada()
+    const r = j ? rolar(j.expressao, { rotulo: `${rotulo}${j.sufixo}`, modo: j.modo }) : rolar(`1d20${sinal(ataque!.bonus)}`, { rotulo, modo })
     if (!r) return
     setEstado('ocupado')
     try {
       const resp = await atacarMonstro(atacante.id, alvo!.p.id, arma, r.total, r.d20 ?? 0)
-      const resultado: Resultado = resp.acertou ? ((r.d20 ?? 0) >= margemCritico ? 'critico' : 'acerto') : r.d20 === 1 ? 'falha-critica' : 'erro'
+      const resultado: Resultado = resp.acertou
+        ? opcoes.surpreso || (r.d20 ?? 0) >= margemCritico
+          ? 'critico'
+          : 'acerto'
+        : r.d20 === 1
+          ? 'falha-critica'
+          : 'erro'
       setRolado({ total: r.total, d20: r.d20, resultado, pendente: resp.ataque })
       setEstado(resp.acertou ? 'livre' : 'feito')
     } catch (e) {
@@ -94,8 +143,11 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
   }
 
   function rolarDano() {
-    const r = rolar(ataque!.dano, { rotulo: `${rotulo} (dano)`, critico: rolado?.resultado === 'critico' })
-    if (r) setDano(r.total)
+    const d = opcoes.dano()
+    const r = rolar(d?.expressao ?? ataque!.dano, { rotulo: `${rotulo} (dano)${d?.sufixo ?? ''}`, critico: rolado?.resultado === 'critico' })
+    if (!r) return
+    setDano(r.total)
+    d?.gastar()
   }
 
   async function aplicar() {
@@ -138,13 +190,17 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
 
         {!rolado ? (
           <>
-            <div className="segmentos" role="group" aria-label="Vantagem">
-              {(['desvantagem', 'normal', 'vantagem'] as const).map((m) => (
-                <button key={m} type="button" aria-pressed={modo === m} onClick={() => setModo(m)}>
-                  {m === 'normal' ? 'Normal' : m === 'vantagem' ? 'Vantagem' : 'Desvantagem'}
-                </button>
-              ))}
-            </div>
+            {daFicha ? (
+              opcoes.lista('antes')
+            ) : (
+              <div className="segmentos" role="group" aria-label="Vantagem">
+                {(['desvantagem', 'normal', 'vantagem'] as const).map((m) => (
+                  <button key={m} type="button" aria-pressed={modo === m} onClick={() => setModo(m)}>
+                    {m === 'normal' ? 'Normal' : m === 'vantagem' ? 'Vantagem' : 'Desvantagem'}
+                  </button>
+                ))}
+              </div>
+            )}
             <button type="button" className="botao botao--primario" disabled={estado === 'ocupado'} onClick={() => void rolarAtaque()}>
               <Icone nome="d20" />
               Rolar ataque ({sinal(ataque.bonus)})
@@ -160,11 +216,14 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
             {acertou && estado !== 'feito' && (
               <>
                 {ataque.dano && dano === null ? (
-                  <button type="button" className="botao botao--primario" onClick={rolarDano}>
-                    <Icone nome="d20" />
-                    Rolar dano ({ataque.dano}
-                    {rolado.resultado === 'critico' ? ', crítico' : ''})
-                  </button>
+                  <>
+                    {daFicha && opcoes.lista('depois')}
+                    <button type="button" className="botao botao--primario" onClick={rolarDano}>
+                      <Icone nome="d20" />
+                      Rolar dano ({opcoes.dano()?.expressao ?? ataque.dano}
+                      {rolado.resultado === 'critico' ? ', crítico' : ''})
+                    </button>
+                  </>
                 ) : (
                   <>
                     <label className="campo">
