@@ -26,7 +26,7 @@ import { Dialogo } from '../../componentes/Dialogo'
 import type { FichaCalculada } from '../../../regras/dnd5e/motor/ficha'
 import { SeletorDeMagias } from './blocos/Magias'
 import { filtrarPorLivros } from '../../../regras/dnd5e/livros'
-import { useLivrosAtivos } from '../../livros'
+import { useLivrosDaFicha } from '../../livros'
 import { useRegrasDaCampanha } from './useRegrasDaCampanha'
 import { podeSubirDeNivel } from '../../../regras/dnd5e/motor/xp'
 
@@ -190,7 +190,7 @@ export function DialogoNivel({
 }: Base & { travadoPeloXp?: boolean; trocaDeTruque?: boolean }) {
   const req = requisitosDoProximoNivel(p)
   const classe = obterClasse(p.classeId)
-  const ativos = useLivrosAtivos(useRegrasDaCampanha(p.id, false).opcoes)
+  const ativos = useLivrosDaFicha(p, useRegrasDaCampanha(p.id, false).opcoes)
   const subclassesVisiveis = filtrarPorLivros(classe.subclasses, ativos)
   const [pv, setPv] = useState<number | null>(null)
   const [subclasse, setSubclasse] = useState(subclassesVisiveis[0]?.id ?? '')

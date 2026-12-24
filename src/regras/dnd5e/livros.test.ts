@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CLASSES, RACAS } from './dados'
 import { MAGIAS } from './dados/magias'
 import { TALENTOS } from './dados/talentos'
-import { LIVRO_BASE, LIVROS, chaveDoLivro, filtrarPorLivros, fonteDe, livrosAtivos, siglaDaPagina } from './livros'
+import { LIVRO_BASE, LIVROS, chaveDoLivro, comLivroDaEdicao, filtrarPorLivros, fonteDe, livrosAtivos, siglaDaPagina } from './livros'
 
 describe('livros', () => {
   it('tem ids únicos e o livro-base é o Livro do Jogador 2014', () => {
@@ -52,5 +52,13 @@ describe('livros', () => {
     expect(filtrarPorLivros(RACAS, ativos)).toHaveLength(RACAS.length)
     expect(filtrarPorLivros(MAGIAS, ativos)).toHaveLength(MAGIAS.length)
     expect(filtrarPorLivros(TALENTOS, ativos)).toHaveLength(TALENTOS.length)
+  })
+})
+
+describe('livros de uma ficha', () => {
+  it('ficha de 2024 usa o Livro do Jogador 2024 mesmo sem ele ligado no aparelho', () => {
+    expect(comLivroDaEdicao(['srd', 'phb14'], '2024')).toEqual(['srd', 'phb14', 'phb24'])
+    expect(comLivroDaEdicao(['srd', 'phb24'], '2024')).toEqual(['srd', 'phb24'])
+    expect(comLivroDaEdicao(['srd', 'phb14'], '2014')).toEqual(['srd', 'phb14'])
   })
 })

@@ -6,7 +6,7 @@ import { copiarParaGrimorio, custoDaCopia, motivoParaCopiar } from '../../../../
 import { temLiberacao } from '../../../../regras/liberacoes'
 import type { Personagem } from '../../../../regras/dnd5e/tipos'
 import { Dialogo } from '../../../componentes/Dialogo'
-import { useLivrosAtivos } from '../../../livros'
+import { useLivrosDaFicha } from '../../../livros'
 import { useRegrasDaCampanha } from '../useRegrasDaCampanha'
 
 const semAcento = (t: string) =>
@@ -20,7 +20,7 @@ export function CopiarMagia({ p, atualizar }: { p: Personagem; atualizar: (novo:
   const [aberto, setAberto] = useState(false)
   const [busca, setBusca] = useState('')
   const [escolhida, setEscolhida] = useState<string | null>(null)
-  const ativos = useLivrosAtivos(useRegrasDaCampanha(p.id, false).opcoes)
+  const ativos = useLivrosDaFicha(p, useRegrasDaCampanha(p.id, false).opcoes)
   const liberadas = p.liberacoes?.[LIBERAR_COPIA] ?? 0
   const tem = new Set(p.magias.map((x) => x.id))
   const termo = semAcento(busca.trim())

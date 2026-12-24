@@ -48,6 +48,13 @@ export function livrosAtivos(opcoes: Record<string, boolean> | undefined): Livro
 }
 
 /**
+ * Os livros de uma ficha já criada: os ligados mais o Livro do Jogador 2024 quando ela é de 2024. Sem ele (aparelho novo,
+ * onde ninguém ligou o livro) a ficha ficava sem subclasse para escolher e sem magias, e não dava para subir de nível.
+ */
+export const comLivroDaEdicao = (ativos: LivroId[], edicao: '2014' | '2024'): LivroId[] =>
+  edicao === '2024' && !ativos.includes('phb24') ? [...ativos, 'phb24'] : ativos
+
+/**
  * Esconde o que é de livro desligado. `jaTem` mantém visível o que o personagem já escolheu:
  * desligar um livro nunca tira nada de quem já usa.
  */
