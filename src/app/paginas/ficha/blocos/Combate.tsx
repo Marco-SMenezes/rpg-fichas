@@ -26,7 +26,7 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
             {semAtaque}
           </p>
         )}
-        <AtaquesDaFera forma={p.estado.forma} desativado={!!semAtaque} />
+        <AtaquesDaFera forma={p.estado.forma} f={f} desativado={!!semAtaque} />
       </>
     )
   }
