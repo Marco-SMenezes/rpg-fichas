@@ -15,6 +15,9 @@ import { ChamarCriatura } from './ChamarCriatura'
 /** A magia tem números para rolar (ataque, resistência, dano ou cura) ou chama uma criatura. */
 export const temEfeito = (m: Magia) => efeitoDaMagia(m) !== null || chamaCriatura(m)
 
+/** Minúscula só na primeira letra: "PV afetados" e "CD 15" continuam como estão. */
+const noMeioDaFrase = (rotulo: string) => (/^\p{Lu}{2}/u.test(rotulo) ? rotulo : rotulo.charAt(0).toLowerCase() + rotulo.slice(1))
+
 /** Conjura uma magia com efeito: escolhe o espaço, gasta, e rola ataque, dano ou cura já com o aumento por nível. */
 export function LancarMagia({
   magia,
@@ -177,7 +180,7 @@ export function LancarMagia({
                     disabled={!conjurada}
                     onClick={() => rolar(plano.dano!, { rotulo: `${plano.rotuloDano}: ${magia.nome}`, critico: plano.ataque !== null && critico })}
                   >
-                    Rolar {plano.rotuloDano.toLowerCase()}
+                    Rolar {noMeioDaFrase(plano.rotuloDano)}
                     {plano.ataque !== null && critico ? ' (crítico)' : ''}
                   </button>
                 )}
@@ -188,7 +191,7 @@ export function LancarMagia({
                     disabled={!conjurada}
                     onClick={() => rolar(plano.segundo!.dano, { rotulo: `${plano.segundo!.rotulo}: ${magia.nome}` })}
                   >
-                    Rolar {plano.segundo.rotulo.toLowerCase()}
+                    Rolar {noMeioDaFrase(plano.segundo.rotulo)}
                   </button>
                 )}
                 {plano.cura && (
@@ -198,7 +201,7 @@ export function LancarMagia({
                     disabled={!conjurada}
                     onClick={() => rolar(plano.cura!, { rotulo: `${plano.rotuloCura}: ${magia.nome}` })}
                   >
-                    Rolar {plano.rotuloCura.toLowerCase()}
+                    Rolar {noMeioDaFrase(plano.rotuloCura)}
                   </button>
                 )}
               </div>
