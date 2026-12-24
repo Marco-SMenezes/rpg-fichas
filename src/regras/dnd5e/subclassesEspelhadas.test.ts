@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { obterClasse } from './dados'
+import { requisitosDoNivel } from './motor/progressao'
 import { descarregarLivro, registrarLivro, type ClasseDeLivro, type SubclasseDeLivro } from './registroDeLivros'
 
 const classe24: ClasseDeLivro = {
@@ -55,5 +56,19 @@ describe('subclasses de complementos valem nas duas versões da classe', () => {
     descarregarLivro('xge')
     expect(obterClasse('barbaro-24').subclasses.some((s) => s.id === 'xge-espelho')).toBe(false)
     expect(obterClasse('barbaro').subclasses.some((s) => s.id === 'xge-espelho')).toBe(false)
+  })
+})
+
+describe('escolha da subclasse de complemento que vem antes do nível em que a classe a escolhe', () => {
+  const comEscolha: SubclasseDeLivro = {
+    ...sub('xge-escolha'),
+    escolhas: [{ nivel: 1, id: 'tipoDeTeste', rotulo: 'Tipo', pagina: 1, opcoes: [{ id: 'a', nome: 'A', resumo: 'x' }] }],
+  }
+
+  it('é pedida na subida que escolhe a subclasse (2024: nível 3)', () => {
+    registrarLivro('phb24', { classes: [classe24] })
+    registrarLivro('xge', { subclasses: [comEscolha] })
+    expect(requisitosDoNivel('barbaro-24', 3, 'xge-escolha').escolhas.map((e) => e.id)).toEqual(['tipoDeTeste'])
+    expect(requisitosDoNivel('barbaro-24', 4, 'xge-escolha').escolhas).toEqual([])
   })
 })
