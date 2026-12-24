@@ -1032,7 +1032,7 @@ export function PassoEquipamento({ r, mudar }: PropsPasso) {
 export function PassoHistoria({ r, mudar }: PropsPasso) {
   return (
     <div className="formulario">
-      <p className="suave">Tudo aqui é opcional e pode ser preenchido ou mudado depois, na aba Notas da ficha.</p>
+      <p className="suave">Tudo aqui é opcional e pode ser preenchido ou mudado depois, na aba História da ficha.</p>
       <CamposHistoria
         historia={r.historia}
         personalidade={r.personalidade}

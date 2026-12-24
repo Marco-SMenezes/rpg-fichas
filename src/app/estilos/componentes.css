@@ -718,6 +718,19 @@
   }
 }
 
+/* Tablet e janela estreita: as seis abas com nome não cabem ao lado dos botões do topo; o nome fica só na aba aberta. */
+@media (min-width: 600px) and (max-width: 959px) {
+  .abas {
+    margin-left: var(--e-8);
+  }
+  .abas__aba {
+    padding: 0 var(--e-8);
+  }
+  .abas__aba:not([aria-current='page']) .abas__nome {
+    display: none;
+  }
+}
+
 /* Segmentos que ocupam a linha toda, em partes iguais (ex.: tipo de resultado dos dados). */
 .segmentos--cheio {
   display: grid;

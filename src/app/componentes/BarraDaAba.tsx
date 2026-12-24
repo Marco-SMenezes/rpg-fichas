@@ -33,6 +33,14 @@ export function BarraDaAba({ ativa }: { ativa: string | null }) {
       b.style.left = `${pos.esquerda}px`
       b.style.width = `${pos.largura}px`
     }
+    // Aba aberta pelo endereço (ex.: Tesouro no celular) pode estar fora da vista: traz para dentro, sem rolar a página.
+    const aba = nav.querySelector<HTMLElement>('[aria-current="page"]')
+    if (aba) {
+      const n = nav.getBoundingClientRect()
+      const a = aba.getBoundingClientRect()
+      if (a.left < n.left) nav.scrollLeft -= n.left - a.left
+      else if (a.right > n.right) nav.scrollLeft += a.right - n.right
+    }
     const agora = medir()
     pôr(agora)
     const antes = anterior.current
