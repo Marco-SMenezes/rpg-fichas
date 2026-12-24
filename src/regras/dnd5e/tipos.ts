@@ -432,6 +432,8 @@ export interface PoderAtivavel {
   id: string
   nome: string
   resumo: string
+  /** Poderes com o mesmo grupo se excluem: ligar um desliga os outros. */
+  grupo?: string
 }
 
 /** Recurso que se gasta e volta no descanso (fúria, chi, surto de ação…). */

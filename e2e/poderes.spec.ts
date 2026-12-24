@@ -107,3 +107,47 @@ test('talento: o −5 por +10 só aparece com arma pesada, entra na rolagem, e o
   await janela.getByRole('button', { name: 'Rolar ataque' }).click()
   await expect(page.getByText(/Ataque: Alabarda \(−5 Golpe pesado\)/).first()).toBeVisible()
 })
+
+test('ao entrar em fúria, a ficha pergunta a opção e mostra as resistências', async ({ page }) => {
+  const livro = structuredClone(phb14)
+  const sub = livro.subclasses.find((s: { id: string }) => s.id === 'totemico')
+  const escolha = {
+    id: 'bichoInventado',
+    nivel: 3,
+    pagina: 1,
+    rotulo: 'Bicho inventado',
+    troca: 'furia',
+    opcoes: [
+      { id: 'um', nome: 'Bicho um', resumo: 'Nada de especial.' },
+      { id: 'dois', nome: 'Bicho dois', resumo: 'Resistência a dano de veneno.', mecanicas: [{ nivel: 3, quando: 'furia', resistenciasDano: ['venenoso'] }] },
+    ],
+  }
+  sub.escolhas = [escolha]
+  const f = guerreiro(3, 'campeao')
+  f.classeId = 'barbaro'
+  f.subclasseId = 'totemico'
+  f.escolhasDeClasse = {}
+  f.inventario = f.inventario.map((i) => ({ ...i, equipado: false }))
+  await abrir(page, livro, f)
+  await aba(page, 'Combate').click()
+
+  const furia = page.getByRole('group', { name: 'Fúria' })
+  await furia.getByRole('button', { name: 'Em fúria' }).click()
+  const janela = page.getByRole('dialog', { name: 'Entrar em fúria' })
+  const entrar = janela.getByRole('button', { name: 'Entrar em fúria' })
+  await expect(entrar).toBeDisabled()
+  await janela.getByRole('button', { name: 'Bicho dois' }).click()
+  if (process.env.PREVIA) await page.screenshot({ path: `${process.env.PREVIA}/entrar-em-furia-${test.info().project.name}.png` })
+  await entrar.click()
+  await expect(janela).toBeHidden()
+  await expect(furia.getByRole('button', { name: 'Em fúria' })).toHaveAttribute('aria-pressed', 'true')
+
+  await aba(page, 'Perícias').click()
+  const resistencias = page.getByText('contundente, cortante, perfurante, venenoso')
+  await expect(resistencias).toBeVisible()
+  if (process.env.PREVIA) await resistencias.locator('xpath=ancestor::section[1]').screenshot({ path: `${process.env.PREVIA}/resistencias-${test.info().project.name}.png` })
+  await aba(page, 'Combate').click()
+  await furia.getByRole('button', { name: 'Fora' }).click()
+  await aba(page, 'Perícias').click()
+  await expect(resistencias).toHaveCount(0)
+})

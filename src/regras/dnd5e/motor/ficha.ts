@@ -3,6 +3,7 @@
  * Nada aqui depende da interface.
  */
 import { vantagensDaFicha, type DesvantagemAtiva, type VantagemAtiva } from './vantagens'
+import { umPorGrupo } from '../mecanicas'
 import { ATRIBUTOS, NOME_PERICIA, PERICIAS } from '../dados/atributos'
 import { armaDaEdicao, buscarItem } from '../dados/equipamento'
 import {
@@ -542,6 +543,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ],
   }
   const regras = regrasDeCalculo(p)
+  ctx.ativos = umPorGrupo(ctx.ativos ?? [], [...racial.poderes, ...regras.flatMap((r) => r.poderesDeLivro?.(ctx) ?? [])])
   const talentos = efeitosDosTalentos(p, ctx)
   // Exaustão de 2024 (glossário, "Exaustão"): cada nível reduz em 2 todo Teste de d20 (perícia, salvaguarda, ataque, iniciativa).
   const exaustao = p.estado.exaustao ?? 0
@@ -756,7 +758,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   )
   const poderesDaFicha = [...racial.poderes, ...regras.flatMap((r) => r.poderesDeLivro?.(ctx) ?? []), ...talentos.poderes]
     .filter((x, i, todos) => todos.findIndex((y) => y.id === x.id) === i)
-    .map((x) => ({ id: x.id, nome: x.nome, resumo: x.resumo, ativo: !!ctx.ativos?.includes(x.id) }))
+    .map((x) => ({ id: x.id, nome: x.nome, resumo: x.resumo, ...(x.grupo ? { grupo: x.grupo } : {}), ativo: !!ctx.ativos?.includes(x.id) }))
 
   // Ataques: armas no inventário
   const armasExtras = [...racial.armas, ...talentos.armas]
@@ -965,6 +967,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     resistenciasDano: Array.from(
       new Set([
         ...racial.resistenciasDano,
+        // Em fúria (LdJ p. 48).
+        ...(furia?.ativa ? ['contundente', 'cortante', 'perfurante'] : []),
         ...poderesDaEspecie.flatMap((x) => x.resistenciasDano ?? []),
         ...talentos.resistenciasDano,
         ...regras.flatMap((r) => r.resistenciasDanoExtras?.(ctx) ?? []),
