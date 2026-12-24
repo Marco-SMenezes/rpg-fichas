@@ -282,30 +282,30 @@ export function AtaquesDaFera({ forma, f, desativado }: { forma: FormaSelvagemAt
           {forma.ataques.map((a) => {
             const bonus = a.bonus - penalidade
             return (
-            <li key={a.nome}>
-              <button
-                type="button"
-                className="ataque"
-                disabled={desativado}
-                onClick={() => rolarTeste(fonte, { em: 'ataque' }, expressaoTeste(bonus), `${a.nome} (${forma.nome})`)}
-              >
-                <span className="ataque__nome">{a.nome}</span>
-                <span className="ataque__bonus numeros">{sinal(bonus)}</span>
-                <span className="ataque__dano numeros">
-                  {a.dano} {a.tipo}
-                </span>
-              </button>
-              {a.dano && (
+              <li key={a.nome}>
                 <button
                   type="button"
-                  className="botao botao--fantasma"
+                  className="ataque"
                   disabled={desativado}
-                  onClick={() => rolar(a.dano, { rotulo: `Dano: ${a.nome}` })}
+                  onClick={() => rolarTeste(fonte, { em: 'ataque' }, expressaoTeste(bonus), `${a.nome} (${forma.nome})`)}
                 >
-                  Rolar dano
+                  <span className="ataque__nome">{a.nome}</span>
+                  <span className="ataque__bonus numeros">{sinal(bonus)}</span>
+                  <span className="ataque__dano numeros">
+                    {a.dano} {a.tipo}
+                  </span>
                 </button>
-              )}
-            </li>
+                {a.dano && (
+                  <button
+                    type="button"
+                    className="botao botao--fantasma"
+                    disabled={desativado}
+                    onClick={() => rolar(a.dano, { rotulo: `Dano: ${a.nome}` })}
+                  >
+                    Rolar dano
+                  </button>
+                )}
+              </li>
             )
           })}
         </ul>

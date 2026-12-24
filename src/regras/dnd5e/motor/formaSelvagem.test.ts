@@ -201,8 +201,16 @@ describe('Forma Selvagem de 2024', () => {
 
 describe('CA na forma com efeitos ligados', () => {
   const fera: FormaSelvagemAtiva = {
-    monstroId: 'x', nome: 'Fera', nd: '1', ca: 12, pv: 10, pvMaximo: 10, deslocamento: '9 m',
-    atributos: { for: 10, des: 14, con: 12 }, tracos: [], ataques: [],
+    monstroId: 'x',
+    nome: 'Fera',
+    nd: '1',
+    ca: 12,
+    pv: 10,
+    pvMaximo: 10,
+    deslocamento: '9 m',
+    atributos: { for: 10, des: 14, con: 12 },
+    tracos: [],
+    ataques: [],
   } as unknown as FormaSelvagemAtiva
   const com = (...ids: string[]) => {
     const p = druida(4)

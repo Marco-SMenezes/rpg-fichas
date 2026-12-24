@@ -171,8 +171,16 @@ describe('ehAliadoCriatura (aliado criado em Meus personagens: jogador sem ficha
 
 describe('Forma Selvagem no combate', () => {
   const fera = {
-    monstroId: 'x', nome: 'Fera', nd: '1', ca: 12, pv: 10, pvMaximo: 10, deslocamento: '9 m',
-    atributos: { for: 10, des: 14, con: 12 }, tracos: [], ataques: [{ nome: 'Mordida', bonus: 4, dano: '1d6+2', tipo: 'perfurante' }],
+    monstroId: 'x',
+    nome: 'Fera',
+    nd: '1',
+    ca: 12,
+    pv: 10,
+    pvMaximo: 10,
+    deslocamento: '9 m',
+    atributos: { for: 10, des: 14, con: 12 },
+    tracos: [],
+    ataques: [{ nome: 'Mordida', bonus: 4, dano: '1d6+2', tipo: 'perfurante' }],
   }
   const naForma = () => {
     const g = criarPersonagem(escolhas)
