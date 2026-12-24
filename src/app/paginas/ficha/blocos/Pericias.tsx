@@ -26,7 +26,7 @@ export function BlocoAtributos({ f }: PropsBloco) {
   return (
     <ul className="atributos">
       {ATRIBUTOS.map(({ id, abrev, nome }) => {
-        const a = f.atributos[id]
+        const a = f.atributosDeTeste[id]
         return (
           <li key={id}>
             <button

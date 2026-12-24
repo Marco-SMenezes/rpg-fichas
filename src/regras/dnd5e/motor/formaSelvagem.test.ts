@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { descarregarLivro, registrarLivro, type ClasseDeLivro } from '../registroDeLivros'
 import type { FormaSelvagemAtiva, Personagem } from '../tipos'
 import { criarPersonagem } from './criacao'
+import { calcularFicha } from './ficha'
 import {
   alternarFormaConhecida,
   caNaForma,
@@ -51,6 +52,30 @@ const lobo: FormaSelvagemAtiva = {
 }
 
 describe('Forma Selvagem', () => {
+  it('salvaguardas e perícias usam For, Des e Con da fera, com as proficiências do druida e da fera', () => {
+    const base = { ...druida(4), periciasEscolhidas: ['furtividade' as const] }
+    const fera: FormaSelvagemAtiva = { ...lobo, pericias: [{ nome: 'Percepção', bonus: 7 }], salvaguardas: { con: 6 } }
+    const fora = calcularFicha(base)
+    const f = calcularFicha({ ...base, estado: { ...base.estado, forma: fera } })
+    const pericia = (x: typeof f, id: string) => x.pericias.find((s) => s.id === id)!
+    // Des 15 (+2) e proficiência +2: Furtividade do druida com o corpo da fera.
+    expect(pericia(f, 'furtividade').bonus).toBe(4)
+    expect(pericia(f, 'acrobacia').bonus).toBe(2)
+    // Atletismo vem do antecedente: For 12 (+1) com proficiência.
+    expect(pericia(f, 'atletismo').bonus).toBe(3)
+    // A fera é proficiente em Percepção e o número dela é maior: vale o do bloco (e a passiva acompanha).
+    expect(pericia(f, 'percepcao')).toMatchObject({ grau: 1, bonus: 7 })
+    expect(f.percepcaoPassiva).toBe(17)
+    expect(f.resistencias.for.bonus).toBe(1)
+    expect(f.resistencias.con).toMatchObject({ proficiente: true, bonus: 6 })
+    // Sabedoria continua a do druida, e os PV máximos não mudam.
+    expect(f.resistencias.sab.bonus).toBe(fora.resistencias.sab.bonus)
+    expect(f.pvMaximo).toBe(fora.pvMaximo)
+    expect(f.iniciativa).toBe(2)
+    expect(f.atributosDeTeste.for.valor).toBe(12)
+    expect(f.atributos).toEqual(fora.atributos)
+  })
+
   it('o ND máximo cresce com o nível e é maior no Círculo da Lua', () => {
     expect(ndMaximoDaForma(druida(2))).toBe(0.25)
     expect(ndMaximoDaForma(druida(4))).toBe(0.5)

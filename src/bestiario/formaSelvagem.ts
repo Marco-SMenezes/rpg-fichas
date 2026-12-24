@@ -14,6 +14,8 @@ export function formaDoMonstro(m: Monstro): FormaSelvagemAtiva {
     deslocamento: m.deslocamento,
     sentidos: m.sentidos,
     atributos: { for: m.atributos.for, des: m.atributos.des, con: m.atributos.con },
+    salvaguardas: { ...m.salvaguardas },
+    pericias: m.pericias.map((x) => ({ ...x })),
     ataques: ataquesDoMonstro(m),
     tracos: m.tracos.map((t) => ({ nome: t.nome, texto: t.texto })),
   }

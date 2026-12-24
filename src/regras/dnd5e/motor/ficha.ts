@@ -107,6 +107,8 @@ export interface FichaCalculada {
   nivel: number
   proficiencia: number
   atributos: Record<Atributo, ValorAtributo>
+  /** Os atributos que valem nos testes: na Forma Selvagem, Força, Destreza e Constituição são os da fera. */
+  atributosDeTeste: Record<Atributo, ValorAtributo>
   resistencias: Record<Atributo, { bonus: number; proficiente: boolean }>
   pericias: LinhaPericia[]
   percepcaoPassiva: number
@@ -558,6 +560,18 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     if (c?.aviso) avisos.push(c.aviso)
   }
 
+  // Forma Selvagem (LdJ p. 67; 2024, "Estatísticas de Jogo"): os testes usam For/Des/Con da fera, o druida mantém as
+  // proficiências e ganha as dela, e o número do bloco vale quando é maior. PV, CA e ataques são tratados à parte.
+  const fera = p.estado.forma ?? null
+  const atributosDeTeste = fera
+    ? (Object.fromEntries(
+        ATRIBUTOS.map(({ id }) => {
+          const valor = id === 'for' || id === 'des' || id === 'con' ? fera.atributos[id] : null
+          return [id, valor === null ? atributos[id] : { valor, modificador: modificador(valor) }]
+        }),
+      ) as Record<Atributo, ValorAtributo>)
+    : atributos
+
   // Testes de resistência
   const resistenciasProf = new Set<Atributo>([
     ...classe.resistencias,
@@ -578,10 +592,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
   const bonusResist = regras.reduce((n, r) => n + (r.bonusResistencias?.(ctx) ?? 0), 0) + efeitos.resistencias
   for (const { id } of ATRIBUTOS) {
-    const proficiente = resistenciasProf.has(id)
+    const daFera = fera?.salvaguardas?.[id]
+    const proficiente = resistenciasProf.has(id) || daFera !== undefined
     resistencias[id] = {
       proficiente,
-      bonus: bonusTeste(atributos[id].modificador, prof, proficiente ? 1 : 0) + bonusResist - penalidadeD20,
+      bonus:
+        Math.max(bonusTeste(atributosDeTeste[id].modificador, prof, proficiente ? 1 : 0), daFera ?? -Infinity) + bonusResist - penalidadeD20,
     }
   }
 
@@ -597,13 +613,15 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const especializacoes = especializacoesDe(p)
   const pericias: LinhaPericia[] = PERICIAS.map((pericia) => {
     const especialista = especializacoes.has(pericia.id) && proficientes.has(pericia.id)
-    const grau: GrauProficiencia = especialista ? 2 : proficientes.has(pericia.id) ? 1 : 0
+    const daFera = fera?.pericias?.find((x) => x.nome === NOME_PERICIA[pericia.id])?.bonus
+    const grau: GrauProficiencia = especialista ? 2 : proficientes.has(pericia.id) || daFera !== undefined ? 1 : 0
+    const proprio = bonusTeste(atributosDeTeste[pericia.atributo].modificador, prof, grau) + (grau === 0 ? meiaProfDe(pericia.atributo) : 0)
     return {
       id: pericia.id,
       nome: NOME_PERICIA[pericia.id],
       atributo: pericia.atributo,
       grau,
-      bonus: bonusTeste(atributos[pericia.atributo].modificador, prof, grau) + (grau === 0 ? meiaProfDe(pericia.atributo) : 0) - penalidadeD20,
+      bonus: Math.max(proprio, daFera ?? -Infinity) - penalidadeD20,
     }
   })
   const percepcao = pericias.find((x) => x.id === 'percepcao')!
@@ -902,6 +920,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     nivel,
     proficiencia: prof,
     atributos,
+    atributosDeTeste,
     resistencias,
     pericias,
     // A passiva não rola dado: a penalidade de exaustão de 2024 não conta.
@@ -920,7 +939,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     evasao: temEvasao(ctxCombate),
     falhasAutomaticas: (p.estado.condicoes ?? []).flatMap((id) => (CONDICAO_POR_ID[id]?.falhaAutomatica ?? []).map((atributo) => ({ atributo, origem: CONDICAO_POR_ID[id]!.nome }))),
     vantagemNosAtaques: (p.estado.condicoes ?? []).filter((id) => CONDICAO_POR_ID[id]?.vantagemNosAtaques).map((id) => CONDICAO_POR_ID[id]!.nome),
-    iniciativa: atributos.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
+    iniciativa: atributosDeTeste.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,
     deslocamento,
     movimentos: movimentosDaFicha,
     exaustao,

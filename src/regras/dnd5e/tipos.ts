@@ -821,6 +821,9 @@ export interface FormaSelvagemAtiva {
   sentidos: string
   /** Força, Destreza e Constituição da fera; Inteligência, Sabedoria e Carisma ficam os do druida. */
   atributos: Record<'for' | 'des' | 'con', number>
+  /** Salvaguardas e perícias do bloco da fera (nome da perícia em português): valem quando são maiores que as do druida. */
+  salvaguardas?: Partial<Record<Atributo, number>>
+  pericias?: { nome: string; bonus: number }[]
   ataques: { nome: string; bonus: number; dano: string; tipo: string }[]
   tracos: { nome: string; texto: string }[]
 }
