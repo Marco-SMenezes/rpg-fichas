@@ -72,3 +72,11 @@ describe('escolha da subclasse de complemento que vem antes do nível em que a c
     expect(requisitosDoNivel('barbaro-24', 4, 'xge-escolha').escolhas).toEqual([])
   })
 })
+
+describe('classe que mudou de nome em 2024', () => {
+  it('as subclasses de complemento do Patrulheiro valem no Guardião', () => {
+    registrarLivro('phb24', { classes: [{ ...classe24, id: 'guardiao-24' }] })
+    registrarLivro('xge', { subclasses: [{ ...sub('xge-espelho'), classe: 'patrulheiro' }] })
+    expect(obterClasse('guardiao-24').subclasses.some((s) => s.id === 'xge-espelho')).toBe(true)
+  })
+})
