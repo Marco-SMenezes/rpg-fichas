@@ -157,3 +157,16 @@ describe('dano por dados', () => {
     expect(itemDoCatalogo('mochila')?.arma).toBeUndefined()
   })
 })
+
+describe('arma com dano alterado pelo mestre', () => {
+  it('não se junta à arma comum da mochila (o dano alterado se perderia)', () => {
+    const comum = itemDoCatalogo('espadaLonga')!
+    const alterada: ItemDoButim = { ...comum, uid: 'z', arma: { ...comum.arma!, dano: '1d8+1d4' } }
+    const p = receberEntrega(base, { moedas: SEM_MOEDAS, itens: [comum] })
+    const depois = receberEntrega(p, { moedas: SEM_MOEDAS, itens: [alterada] })
+    expect(depois.inventario.map((i) => i.arma?.dano ?? null)).toEqual(['1d8', '1d8+1d4'])
+    // Iguais continuam somando, também com o item que veio sem a arma escrita (o do equipamento inicial).
+    const semArma = { ...p, inventario: p.inventario.map(({ arma: _, ...i }) => i) }
+    expect(receberEntrega(semArma, { moedas: SEM_MOEDAS, itens: [comum] }).inventario.map((i) => i.quantidade)).toEqual([2])
+  })
+})

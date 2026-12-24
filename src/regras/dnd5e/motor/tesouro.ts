@@ -113,13 +113,23 @@ function empilha(i: ItemInventario): boolean {
   return !i.magico && !i.cargas && !i.notas && !i.recipiente
 }
 
+/** Dano e propriedades que a linha usa: os escritos nela ou, sem isso, os do catálogo. */
+function armaDe(i: ItemInventario): string {
+  const doCatalogo = i.itemId ? CATALOGO[i.itemId] : undefined
+  const a = i.arma ?? (doCatalogo?.tipo === 'arma' ? doCatalogo : undefined)
+  return a ? JSON.stringify([a.categoria, a.alcance, a.dano, a.tipoDano, a.propriedades, a.versatil ?? null, a.distancia ?? null]) : ''
+}
+
+/** Arma com o dano alterado pelo mestre não se mistura com a comum. */
+const mesmaArma = (a: ItemInventario, b: ItemInventario) => armaDe(a) === armaDe(b)
+
 /** Soma as moedas e põe os itens no inventário. Não mexe no que a ficha já tinha. */
 export function receberEntrega(p: Personagem, entrega: Entrega): Personagem {
   const inventario = p.inventario.map((i) => ({ ...i }))
   for (const item of entrega.itens) {
     const novo = paraInventario(item)
     const igual = empilha(novo)
-      ? inventario.find((x) => empilha(x) && !x.equipado && !x.dentroDe && x.nome === novo.nome && x.itemId === novo.itemId && x.peso === novo.peso)
+      ? inventario.find((x) => empilha(x) && !x.equipado && !x.dentroDe && x.nome === novo.nome && x.itemId === novo.itemId && x.peso === novo.peso && mesmaArma(x, novo))
       : undefined
     if (igual) igual.quantidade += novo.quantidade
     else inventario.push(novo)
