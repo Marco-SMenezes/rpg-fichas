@@ -4,6 +4,7 @@ import type { FormaSelvagemAtiva, Personagem } from '../tipos'
 import { criarPersonagem } from './criacao'
 import {
   alternarFormaConhecida,
+  caNaForma,
   assumirForma,
   curaNaForma,
   danoNaForma,
@@ -195,5 +196,23 @@ describe('Forma Selvagem de 2024', () => {
     let q = druida2024(4)
     for (const id of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) q = alternarFormaConhecida(q, id)
     expect(q.estado.formasConhecidas).toHaveLength(6)
+  })
+})
+
+describe('CA na forma com efeitos ligados', () => {
+  const fera: FormaSelvagemAtiva = {
+    monstroId: 'x', nome: 'Fera', nd: '1', ca: 12, pv: 10, pvMaximo: 10, deslocamento: '9 m',
+    atributos: { for: 10, des: 14, con: 12 }, tracos: [], ataques: [],
+  } as unknown as FormaSelvagemAtiva
+  const com = (...ids: string[]) => {
+    const p = druida(4)
+    return { ...p, estado: { ...p.estado, forma: fera, efeitos: ids.map((id) => ({ id })) } }
+  }
+  it('soma Escudo da Fé, respeita a CA mínima da Pele-Casca e aceita Armadura Arcana', () => {
+    expect(caNaForma(com())).toBe(12)
+    expect(caNaForma(com('escudo-da-fe'))).toBe(14)
+    expect(caNaForma(com('pele-casca'))).toBe(17)
+    expect(caNaForma(com('pele-casca', 'escudo-da-fe'))).toBe(19)
+    expect(caNaForma(com('armadura-arcana'))).toBe(15)
   })
 })

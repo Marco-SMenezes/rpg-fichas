@@ -148,7 +148,7 @@ export function RoladorProvider({
   const rolarTeste = useCallback<Contexto['rolarTeste']>(
     (fonte, alvo, base, nome) => {
       // Efeitos ligados (Bênção, inspiração…) somam dados nesta rolagem e aparecem no nome dela.
-      const extra = comExtrasDeD20(base, fonte.dadosExtras ?? [], alvo.em === 'resistencia' || alvo.em === 'morte' ? 'resistencia' : 'teste', alvo.pericia)
+      const extra = comExtrasDeD20(base, fonte.dadosExtras ?? [], alvo.em === 'ataque' ? 'ataque' : alvo.em === 'resistencia' || alvo.em === 'morte' ? 'resistencia' : 'teste', alvo.pericia)
       const expressao = extra.expressao
       const rotulo = extra.origens.length ? `${nome} (+ ${extra.origens.join(', ')})` : nome
       const v = vantagensPara(fonte.vantagens, alvo)

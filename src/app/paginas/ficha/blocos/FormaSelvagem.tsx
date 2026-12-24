@@ -5,6 +5,7 @@ import { ndComoNumero } from '../../../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro } from '../../../../regras/dnd5e/dados/monstros/tipos'
 import { modificador } from '../../../../regras/dnd5e/motor/calculos'
 import {
+  caNaForma,
   RECURSO_FORMA_SELVAGEM,
   RECURSO_FORMA_SELVAGEM_2024,
   alternarFormaConhecida,
@@ -17,7 +18,7 @@ import {
   sairDaForma,
   usosDaFormaSelvagem,
 } from '../../../../regras/dnd5e/motor/formaSelvagem'
-import { sinal } from '../../../../rolagem/rolagem'
+import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
 import type { FormaSelvagemAtiva } from '../../../../regras/dnd5e/tipos'
@@ -137,7 +138,7 @@ function FormaAtiva({
         </>
       )}
       <p className="numeros">
-        CA {forma.ca} · {forma.deslocamento}
+        CA {caNaForma(p)} · {forma.deslocamento}
         {forma.sentidos && ` · ${forma.sentidos}`}
       </p>
       <ul className="atributos">
@@ -263,8 +264,12 @@ function EscolherFera({
 }
 
 /** Os ataques da fera, que tomam o lugar dos da ficha no bloco Ataques enquanto a Forma Selvagem durar. */
-export function AtaquesDaFera({ forma, desativado }: { forma: FormaSelvagemAtiva; desativado: boolean }) {
-  const { rolar } = useRolador()
+export function AtaquesDaFera({ forma, f, desativado }: { forma: FormaSelvagemAtiva; f: PropsBloco['f']; desativado: boolean }) {
+  const { rolar, rolarTeste } = useRolador()
+  // Exaustão de 2024 desconta de todo Teste de d20; a de 2014 entra como desvantagem, pela ficha.
+  const penalidade = forma.edicao === '2024' ? 2 * f.exaustao : 0
+  // O que vale no ataque da fera: os efeitos ligados (Bênção…) e as condições; a armadura do druida não.
+  const fonte = { ...f, vantagens: f.vantagemNosAtaques.map((origem) => ({ em: 'ataque' as const, origem })) }
   return (
     <>
       <p className="nota" role="status">
@@ -274,16 +279,18 @@ export function AtaquesDaFera({ forma, desativado }: { forma: FormaSelvagemAtiva
         <p className="suave">Esta fera não tem ataque com acerto.</p>
       ) : (
         <ul className="ataques">
-          {forma.ataques.map((a) => (
+          {forma.ataques.map((a) => {
+            const bonus = a.bonus - penalidade
+            return (
             <li key={a.nome}>
               <button
                 type="button"
                 className="ataque"
                 disabled={desativado}
-                onClick={() => rolar(`1d20${a.bonus < 0 ? a.bonus : `+${a.bonus}`}`, { rotulo: `${a.nome} (${forma.nome})` })}
+                onClick={() => rolarTeste(fonte, { em: 'ataque' }, expressaoTeste(bonus), `${a.nome} (${forma.nome})`)}
               >
                 <span className="ataque__nome">{a.nome}</span>
-                <span className="ataque__bonus numeros">{sinal(a.bonus)}</span>
+                <span className="ataque__bonus numeros">{sinal(bonus)}</span>
                 <span className="ataque__dano numeros">
                   {a.dano} {a.tipo}
                 </span>
@@ -299,7 +306,8 @@ export function AtaquesDaFera({ forma, desativado }: { forma: FormaSelvagemAtiva
                 </button>
               )}
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </>
