@@ -97,7 +97,7 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
           <span className="rotulo">Poderes</span>
           <div className="condicoes__lista" role="group" aria-label="Poderes">
             {f.poderes.map((x) => (
-              <button key={x.id} type="button" className="condicao" title={x.resumo} aria-pressed={x.ativo} onClick={() => atualizar(alternarPoder(p, x.id))}>
+              <button key={x.id} type="button" className="condicao condicao--poder" title={x.resumo} aria-pressed={x.ativo} onClick={() => atualizar(alternarPoder(p, x.id))}>
                 {x.nome}
               </button>
             ))}

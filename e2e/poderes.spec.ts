@@ -73,10 +73,7 @@ test('poderes ligam e desligam o voo, e a escolha do terreno troca na ficha', as
   await terreno.selectOption('brasa')
   const salvo = await page.evaluate(() => JSON.parse(localStorage.getItem('tomo:personagens:v1')!)[0])
   expect(salvo.escolhasDeClasse.terrenoInventado).toBe('brasa')
-  if (process.env.PREVIA) {
-    await page.locator('.condicoes__linha', { hasText: 'Poderes' }).screenshot({ path: `${process.env.PREVIA}/poderes-${test.info().project.name}.png` })
-    await page.locator('.condicoes__linha', { hasText: 'Escolhas que mudam' }).screenshot({ path: `${process.env.PREVIA}/trocas-${test.info().project.name}.png` })
-  }
+  if (process.env.PREVIA) await page.screenshot({ path: `${process.env.PREVIA}/geral-${test.info().project.name}.png`, fullPage: true })
 })
 
 test('descansar desliga os poderes', async ({ page }) => {
@@ -106,7 +103,7 @@ test('talento: o −5 por +10 só aparece com arma pesada, entra na rolagem, e o
   await expect(janela.getByText('Talhar.')).toBeVisible()
   await expect(janela.getByText('Perfurar.')).toHaveCount(0)
   await golpe.check()
-  if (process.env.PREVIA) await janela.screenshot({ path: `${process.env.PREVIA}/ataque-${test.info().project.name}.png` })
+  if (process.env.PREVIA) await page.screenshot({ path: `${process.env.PREVIA}/ataque-${test.info().project.name}.png` })
   await janela.getByRole('button', { name: 'Rolar ataque' }).click()
   await expect(page.getByText(/Ataque: Alabarda \(−5 Golpe pesado\)/).first()).toBeVisible()
 })

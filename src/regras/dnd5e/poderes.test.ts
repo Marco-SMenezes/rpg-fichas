@@ -204,3 +204,15 @@ describe('poderes da espécie', () => {
     expect(f.poderes.map((x) => x.id)).toEqual(['ok'])
   })
 })
+
+describe('Linhagem Dracônica (SRD)', () => {
+  it('Asas de Dragão e a resistência da afinidade só valem ligadas', () => {
+    const p = em('feiticeiro', 14, 'draconica', { ancestralDraconico: 'vermelho' })
+    const f = calcularFicha(p)
+    expect(f.poderes.map((x) => x.id)).toEqual(['afinidade-elemental', 'asas-de-dragao'])
+    expect(f.movimentos).toEqual([])
+    const ligado = calcularFicha(alternarPoder(alternarPoder(p, 'asas-de-dragao'), 'afinidade-elemental'))
+    expect(ligado.movimentos).toContainEqual({ tipo: 'voo', metros: ligado.deslocamento })
+    expect(ligado.resistenciasDano.length).toBe(1)
+  })
+})
