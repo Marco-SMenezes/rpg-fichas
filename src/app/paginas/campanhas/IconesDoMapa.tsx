@@ -1,40 +1,7 @@
-/** Os ícones das ferramentas do mapa: símbolos cheios e claros sobre quadro de pedra escura, todos do mesmo tamanho. */
+/** Os ícones do menu do mapa: desenhos coloridos sobre quadro claro, todos do mesmo tamanho. */
 import type { TipoDeObjeto } from '../../../mapas/mapa'
 
-export type DesenhoDoIcone = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'apagar' | 'fundo'
-
-const cheio = (d: string) => <path d={d} fill="currentColor" fillRule="evenodd" />
-const traco = (d: string, largura = 2.4) => (
-  <path d={d} fill="none" stroke="currentColor" strokeWidth={largura} strokeLinecap="round" strokeLinejoin="round" />
-)
-
-const DESENHOS: Record<DesenhoDoIcone, React.ReactNode> = {
-  mover: cheio('M15 3l4 5h-2.8v5.8H22V11l5 4-5 4v-2.8h-5.8V22H19l-4 5-4-5h2.8v-5.8H8V19l-5-4 5-4v2.8h5.8V8H11z'),
-  sala: cheio('M4 4h22v22H4zM8 8v14h14V8zM10 10h4.5v10H10zM15.5 10H20v4.5h-4.5zM15.5 15.5H20V20h-4.5z'),
-  agua: traco('M4 8q3.7-4 7.3 0t7.4 0t7.3 0M4 15q3.7-4 7.3 0t7.4 0t7.3 0M4 22q3.7-4 7.3 0t7.4 0t7.3 0'),
-  parede: cheio('M4 6h10v5H4zM15.5 6H26v5H15.5zM4 12.5h4.5v5H4zM10 12.5h10v5H10zM21.5 12.5H26v5h-4.5zM4 19h10v5H4zM15.5 19H26v5H15.5z'),
-  porta: (
-    <>
-      {cheio('M6 26V13a9 9 0 0 1 18 0v13h-2.4V13a6.6 6.6 0 0 0-13.2 0v13z')}
-      {cheio('M10 26V13.5q.4-4 4.4-4.8V26zM15.6 8.7q4 .8 4.4 4.8V26h-4.4zM17 18a1 1 0 1 0 2 0a1 1 0 1 0-2 0z')}
-    </>
-  ),
-  apagar: traco('M8 8l14 14M22 8L8 22', 4),
-  fundo: (
-    <>
-      {cheio('M4 5h22v20H4zM6 7v16h18V7z')}
-      {cheio('M7 22l6-9 4 5 2-2.5 4 6.5zM17.5 11a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0-4.4 0z')}
-    </>
-  ),
-}
-
-export function IconeDoMapa({ tipo }: { tipo: DesenhoDoIcone }) {
-  return (
-    <svg className="mapa__amostra mapa__amostra--icone" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
-      {DESENHOS[tipo]}
-    </svg>
-  )
-}
+export type DesenhoDoIcone = TipoDeObjeto | 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'apagar' | 'fundo'
 
 const MADEIRA = '#9a6233'
 const FERRO = '#4a4a52'
@@ -42,7 +9,45 @@ const PEDRA = '#8d877c'
 const OURO = '#d9a93f'
 
 /** Os objetos vistos de frente ou de lado, que se reconhecem melhor que de cima (no mapa continuam de cima). */
-const OBJETOS_DE_FRENTE: Record<TipoDeObjeto, React.ReactNode> = {
+const DESENHOS: Record<DesenhoDoIcone, React.ReactNode> = {
+  mover: <path d="M15 1.500l5 6h-3V13h5.500v-3l6 5-6 5v-3H17v5.500h3l-5 6-5-6h3V17H7.500v3l-6-5 6-5v3H13V7.500h-3z" fill={OURO} />,
+  // Uma sala vista de cima: piso de lajes cercado pelo muro.
+  sala: (
+    <>
+      <path d="M2 2h26v26H2z" fill="#6b6357" />
+      <path d="M7 7h16v16H7z" fill="#cfc6b2" />
+      <path d="M15 7v16M7 15h8M15 12h8M2 15h5M23 17h5M11 2v5M20 23v5" fill="none" strokeWidth={0.9} />
+    </>
+  ),
+  agua: (
+    <>
+      <path d="M2 2h26v26H2z" fill="#3d86a8" />
+      <path d="M4 9q3-4 6 0t6 0t6 0t4-1M4 16q3-4 6 0t6 0t6 0t4-1M4 23q3-4 6 0t6 0t6 0t4-1" fill="none" stroke="#e3f6fb" strokeWidth={2} />
+    </>
+  ),
+  parede: (
+    <g fill={PEDRA}>
+      <path d="M2 4h13v7H2zM15 4h13v7H15zM2 11h7v7H2zM9 11h13v7H9zM22 11h6v7h-6zM2 18h13v7H2zM15 18h13v7H15z" />
+    </g>
+  ),
+  porta: (
+    <>
+      <path d="M3 29V12q0-11 12-11t12 11v17z" fill={PEDRA} />
+      <path d="M7 29V13q0-8 8-8t8 8v16z" fill={MADEIRA} />
+      <path d="M12 6v23M18 6v23" fill="none" strokeWidth={0.8} />
+      <path d="M7 13h10v2.500H7zM7 23h10v2.500H7z" fill={FERRO} />
+      <circle cx={20} cy={19} r={1.8} fill={OURO} />
+    </>
+  ),
+  apagar: <path d="M3 8l5-5 7 7 7-7 5 5-7 7 7 7-5 5-7-7-7 7-5-5 7-7z" fill="#c8483a" />,
+  fundo: (
+    <>
+      <path d="M2 4h26v22H2z" fill="#9fd0ea" />
+      <circle cx={22} cy={10} r={3.5} fill="#ffd56a" />
+      <path d="M2 21l8-11 9 11z" fill={PEDRA} />
+      <path d="M2 26v-6q7-5 14 0t12-1v7z" fill="#5a9a40" />
+    </>
+  ),
   pilar: (
     <g fill={PEDRA}>
       <path d="M6 3h18v4H6zM6 23h18v4H6z" />
@@ -101,11 +106,11 @@ const OBJETOS_DE_FRENTE: Record<TipoDeObjeto, React.ReactNode> = {
   ),
 }
 
-export function IconeDoObjeto({ tipo }: { tipo: TipoDeObjeto }) {
+export function IconeDoMapa({ tipo }: { tipo: DesenhoDoIcone }) {
   return (
-    <svg className="mapa__amostra mapa__amostra--objeto" viewBox="-1 -1 32 32" aria-hidden="true" focusable="false">
+    <svg className="mapa__amostra" viewBox="-1 -1 32 32" aria-hidden="true" focusable="false">
       <g stroke="#2a2119" strokeWidth={1.3} strokeLinejoin="round">
-        {OBJETOS_DE_FRENTE[tipo]}
+        {DESENHOS[tipo]}
       </g>
     </svg>
   )
