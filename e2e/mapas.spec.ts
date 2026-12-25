@@ -127,7 +127,7 @@ test('o mestre põe uma porta de ferro, abre e tira', async ({ page }) => {
   await expect.poll(() => dados().portas).toEqual({ '6,1,h': { tipo: 'ferro' } })
   await tocarNaBorda()
   await expect.poll(() => dados().portas).toEqual({ '6,1,h': { tipo: 'ferro', aberta: true } })
-  await escolher('Tirar porta')
+  await escolher('Tirar')
   await tocarNaBorda()
   await expect.poll(() => dados().bordas).toEqual({})
   expect(erros).toEqual([])
@@ -163,5 +163,57 @@ test('o jogador vê só o revelado e move a própria ficha', async ({ page }) =>
   // Pelo teclado também anda; para o escuro, não.
   await mapa.getByRole('button', { name: 'Bruna, coluna 3, linha 1' }).press('ArrowDown')
   await expect(mapa.getByRole('button', { name: 'Bruna, coluna 3, linha 1' })).toBeVisible()
+  expect(erros).toEqual([])
+})
+
+test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  const nome = 'Mapa Mapa 1'
+  const escolher = async (ferramenta: string, opcao: string) => {
+    await page.getByRole('button', { name: ferramenta, exact: true }).first().click()
+    await page.getByRole('group', { name: ferramenta === 'Sala' ? 'Chão' : ferramenta, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
+  }
+  const tocar = async (x: number, y: number) => {
+    const svg = page.getByRole('group', { name: nome, exact: true })
+    await svg.scrollIntoViewIfNeeded()
+    const lado = (await svg.boundingBox())!.width / 20
+    await svg.click({ position: { x: x * lado, y: y * lado } })
+  }
+  await escolher('Sala', 'Tábuas corridas')
+  await arrastar(page, nome, [4, 2], [12, 11])
+  await escolher('Sala', 'Ladrilho')
+  await arrastar(page, nome, [9, 8], [12, 11])
+  await escolher('Parede', 'Pedra com pilares')
+  for (const [x, y] of [
+    [4.5, 2.5],
+    [12.5, 2.5],
+  ])
+    await tocar(x!, y!)
+  // Parede por dentro, separando a cozinha.
+  for (const y of [8.5, 10.5, 11.5]) await tocar(9.08, y)
+  for (const x of [9.5, 10.5, 11.5, 12.5]) await tocar(x, 8.08)
+  await escolher('Porta', 'Janela')
+  for (const [x, y] of [
+    [6.5, 2.08],
+    [10.5, 2.08],
+    [4.08, 5.5],
+    [4.08, 9.5],
+    [12.92, 5.5],
+    [10.5, 11.92],
+  ])
+    await tocar(x!, y!)
+  await escolher('Porta', 'Madeira')
+  await tocar(7.5, 11.92)
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { cantos?: string[]; bordas: Record<string, string>; muro?: string } }).dados
+  await expect.poll(() => dados().cantos).toEqual(['4,2', '12,2'])
+  await expect.poll(() => Object.values(dados().bordas).filter((v) => v === 'janela').length).toBe(6)
+  expect(dados().muro).toBe('cantaria')
+  await expect(page.locator('.mapa__janela')).toHaveCount(6)
+  await expect(page.locator('.mapa__canto')).toHaveCount(2)
+  await page.screenshot({ path: 'test-results/casa.png' })
+  await page.locator('.mapa__quadro').screenshot({ path: `/tmp/fotos/casa-${test.info().project.name}.png` })
   expect(erros).toEqual([])
 })

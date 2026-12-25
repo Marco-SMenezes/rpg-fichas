@@ -2,7 +2,7 @@ import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'reac
 import { chaoEm, paredes, portaEm, type Casa, type Mapa, type Objeto } from '../../../mapas/mapa'
 import { desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 import { Camadas } from './Camadas'
-import { PortaDoMapa } from './PortaDoMapa'
+import { JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
 import { Degrades, DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
@@ -49,9 +49,22 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       <Camadas camadas={p.chao} />
       <path d={p.margens} fill="none" stroke="#1f1a14" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
       <path className="mapa__grade" d={p.grade} />
+      {p.fora && <path d={p.fora} fill={fundo.base} stroke={fundo.base} strokeWidth={1.5} />}
       <path d={p.sombraDoMuro} fill="none" stroke="#000" strokeWidth={6} opacity={0.22} />
-      <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={11} strokeLinecap="square" />
+      <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={p.grossuraDoMuro} strokeLinecap="square" />
       <Camadas camadas={p.blocos} />
+      {p.diagonais.map((d) => (
+        <g key={d.chave} className="mapa__canto" transform={d.transform}>
+          <path d="M-21 0H21" stroke="#15110e" strokeWidth={p.grossuraDoMuro} strokeLinecap="square" />
+          <Camadas camadas={d.camadas} />
+        </g>
+      ))}
+      {Object.entries(mapa.bordas)
+        .filter(([, v]) => v === 'janela')
+        .map(([k]) => (
+          <JanelaDoMapa key={k} chave={k} />
+        ))}
+      <Camadas camadas={p.pilares} />
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')
         .map(([k]) => (

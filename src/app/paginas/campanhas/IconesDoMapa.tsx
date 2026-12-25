@@ -12,7 +12,8 @@ export type DesenhoDoIcone =
   | 'porta'
   | 'apagar'
   | 'fundo'
-  | `muro-${'tijolo' | 'madeira' | 'caverna' | 'sebe'}`
+  | `muro-${'cantaria' | 'tijolo' | 'madeira' | 'caverna' | 'sebe'}`
+  | 'janela'
   | `porta-${'ferro' | 'dupla' | 'grade' | 'secreta'}`
 
 /** O que não é coisa do mapa (mover, apagar, fundo) é um símbolo claro sobre quadro de pedra escura. */
@@ -67,6 +68,22 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
       {/* Argola de ferro. */}
       <circle cx={19.5} cy={18} r={1.2} fill={FERRO} />
       <circle cx={19.5} cy={21} r={2.6} fill="none" stroke="#d6d8dc" strokeWidth={1.4} />
+    </>
+  ),
+  // Muro de pedra entre dois pilares.
+  'muro-cantaria': (
+    <>
+      <path d="M9 10h12v5H9zM9 15h6v5H9zM15 15h6v5h-6z" fill={PEDRA} />
+      <path d="M2 5h7v20H2zM21 5h7v20h-7z" fill="#b5b0a6" />
+      <path d="M2 9h7M21 9h7M2 21h7M21 21h7" fill="none" />
+    </>
+  ),
+  janela: (
+    <>
+      <path d="M3 29V4h24v25z" fill={PEDRA} />
+      <path d="M7 8h16v15H7z" fill="#a9d0e3" />
+      <path d="M15 8v15M7 15.500h16" fill="none" stroke={MADEIRA} strokeWidth={2} />
+      <path d="M5 23h20v3H5z" fill={MADEIRA} />
     </>
   ),
   'muro-tijolo': (

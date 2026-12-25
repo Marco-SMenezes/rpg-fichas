@@ -7,7 +7,7 @@ export const MAX_LADO = 40
 export const METROS_POR_CASA = 1.5
 
 export type Chao = ' ' | 'p' | 'a' | '?'
-export type TipoDeBorda = 'parede' | 'porta'
+export type TipoDeBorda = 'parede' | 'porta' | 'janela'
 /** Tamanho em casas de 1,5 m: a cama tem 3 m de comprimento, a mesa com cadeiras ocupa 3 × 3 m. */
 export const OBJETOS = [
   { tipo: 'pilar', nome: 'Pilar', l: 1, a: 1 },
@@ -40,6 +40,8 @@ export const PISOS = [
   { letra: 'r', nome: 'Mármore' },
   { letra: 'e', nome: 'Areia' },
   { letra: 'g', nome: 'Grama' },
+  { letra: 'w', nome: 'Tábuas corridas' },
+  { letra: 'd', nome: 'Ladrilho' },
 ] as const
 export const LIQUIDOS = [
   { letra: 'a', nome: 'Água' },
@@ -52,6 +54,7 @@ export const LIQUIDOS = [
 export type Material = (typeof PISOS)[number]['letra'] | (typeof LIQUIDOS)[number]['letra']
 export const PAREDES = [
   { tipo: 'pedra', nome: 'Pedra' },
+  { tipo: 'cantaria', nome: 'Pedra com pilares' },
   { tipo: 'tijolo', nome: 'Tijolo' },
   { tipo: 'madeira', nome: 'Madeira' },
   { tipo: 'caverna', nome: 'Caverna' },
@@ -95,6 +98,8 @@ export interface Mapa {
   muro?: TipoDeParede
   /** Só as portas que não são de madeira fechada; a chave é a mesma de `bordas`. */
   portas?: Record<string, Porta>
+  /** Casas ("x,y") com o canto cortado na diagonal; a orientação sai dos vizinhos vazios. */
+  cantos?: string[]
 }
 /** O que a mesa recebe: o mapa filtrado e, quando há área escondida, o que já foi revelado. */
 export interface VistaDaMesa extends Mapa {
@@ -134,6 +139,32 @@ function comMateriais(m: Mapa, materiais: string): Mapa {
   const { materiais: _, ...resto } = m
   return materiais.trim() ? { ...resto, materiais } : resto
 }
+/** Os lados vazios que formam o canto: "no" é o de cima à esquerda. */
+export type Canto = 'no' | 'ne' | 'so' | 'se'
+export function cantoPossivel(m: Mapa, c: Casa): Canto | null {
+  if (!andavel(m, c)) return null
+  const vazio = (dx: number, dy: number) => chaoEm(m, { x: c.x + dx, y: c.y + dy }) === ' '
+  const [n, s, o, l] = [vazio(0, -1), vazio(0, 1), vazio(-1, 0), vazio(1, 0)]
+  return n && o ? 'no' : n && l ? 'ne' : s && o ? 'so' : s && l ? 'se' : null
+}
+export const cantoEm = (m: Mapa, c: Casa): Canto | null => (m.cantos?.includes(`${c.x},${c.y}`) ? cantoPossivel(m, c) : null)
+
+/** `cantos` só guarda casa que continua sendo canto. */
+function comCantos(m: Mapa, cantos: string[] = m.cantos ?? []): Mapa {
+  const { cantos: _, ...resto } = m
+  const ficam = cantos.filter((k) => {
+    const [x, y] = k.split(',').map(Number)
+    return cantoPossivel(m, { x: x!, y: y! }) !== null
+  })
+  return ficam.length ? { ...resto, cantos: ficam } : resto
+}
+
+export function alternarCanto(m: Mapa, c: Casa): Mapa {
+  const k = `${c.x},${c.y}`
+  const cantos = m.cantos ?? []
+  return comCantos(m, cantos.includes(k) ? cantos.filter((v) => v !== k) : [...cantos, k])
+}
+
 const materiaisDe = (m: Mapa) => (m.materiais ?? '').padEnd(m.largura * m.altura)
 
 export const portaEm = (m: Mapa, chave: string) => ({
@@ -160,21 +191,22 @@ export function normalizarMapa(x: unknown): Mapa {
     .replace(/[^ pa?]/g, ' ')
     .padEnd(n)
     .slice(0, n)
-  const bordas = Object.fromEntries(Object.entries(d.bordas ?? {}).filter(([k, v]) => /^\d+,\d+,[hv]$/.test(k) && (v === 'parede' || v === 'porta')))
+  const bordas = Object.fromEntries(
+    Object.entries(d.bordas ?? {}).filter(([k, v]) => /^\d+,\d+,[hv]$/.test(k) && (v === 'parede' || v === 'porta' || v === 'janela')),
+  )
   const objetos = (Array.isArray(d.objetos) ? d.objetos : []).filter((o) => !!o && OBJETOS.some((t) => t.tipo === o.tipo) && dentro(base, o))
   const fundo = FUNDOS.find((f) => f.tipo === d.fundo)?.tipo
   const muro = PAREDES.find((p) => p.tipo === d.muro)?.tipo
   const materiais = String(d.materiais ?? '')
-    .replace(/[^ mtregcvlsb]/g, ' ')
+    .replace(/[^ mtregwdcvlsb]/g, ' ')
     .padEnd(n)
     .slice(0, n)
-  return comPortas(
-    comMateriais(
-      { ...base, chao, bordas, objetos, ...(fundo && fundo !== 'rocha' && { fundo }), ...(muro && muro !== 'pedra' && { muro }) },
-      materiais,
-    ),
-    d.portas ?? {},
+  const lido = comMateriais(
+    { ...base, chao, bordas, objetos, ...(fundo && fundo !== 'rocha' && { fundo }), ...(muro && muro !== 'pedra' && { muro }) },
+    materiais,
   )
+  const cantos = (Array.isArray(d.cantos) ? d.cantos : []).filter((k) => typeof k === 'string' && /^\d+,\d+$/.test(k))
+  return comCantos(comPortas(lido, d.portas ?? {}), cantos)
 }
 
 export function casasDaArea(m: Mapa, a: Casa, b: Casa): Casa[] {
@@ -194,7 +226,11 @@ export function pintarArea(m: Mapa, a: Casa, b: Casa, material: Material): Mapa 
   const casas = casasDaArea(m, a, b)
   const liquido = ehLiquido(material)
   const comum = material === 'p' || material === 'a'
-  return comMateriais({ ...m, chao: trocar(m.chao, m, casas, liquido ? 'a' : 'p') }, trocar(materiaisDe(m), m, casas, comum ? ' ' : material))
+  const pintado = comMateriais(
+    { ...m, chao: trocar(m.chao, m, casas, liquido ? 'a' : 'p') },
+    trocar(materiaisDe(m), m, casas, comum ? ' ' : material),
+  )
+  return comCantos(pintado)
 }
 
 /** As quatro bordas de uma casa. */
@@ -205,12 +241,15 @@ export function apagarArea(m: Mapa, a: Casa, b: Casa): Mapa {
   const chao = trocar(m.chao, m, casas, ' ')
   const novo = comMateriais({ ...m, chao }, trocar(materiaisDe(m), m, casas, ' '))
   const tocadas = new Set(casas.flatMap(bordasDa))
-  return comPortas({
-    ...novo,
-    // Some a porta que ficou sem piso de um dos lados.
-    bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => !tocadas.has(k) || vizinhasDaBorda(k).every((c) => andavel(novo, c)))),
-    objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(novo, k))),
-  })
+  // Some a porta que ficou sem piso de um dos lados; a janela fica enquanto houver piso de um deles.
+  const fica = ([k, v]: [string, TipoDeBorda]) => !tocadas.has(k) || vizinhasDaBorda(k)[v === 'janela' ? 'some' : 'every']((c) => andavel(novo, c))
+  return comCantos(
+    comPortas({
+      ...novo,
+      bordas: Object.fromEntries(Object.entries(m.bordas).filter(fica)),
+      objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(novo, k))),
+    }),
+  )
 }
 
 export type Lado = 'norte' | 'sul' | 'oeste' | 'leste'
@@ -280,13 +319,20 @@ export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
     .map((c) => (dentro(m, c) ? materiaisDe(m)[c.y * m.largura + c.x] : ' '))
     .join('')
   const r = comMateriais({ ...novo, chao, ...(m.fundo && { fundo: m.fundo }), ...(m.muro && { muro: m.muro }) }, materiais)
-  return comPortas(
-    {
-    ...r,
-    bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
-    objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(r, k))),
-    },
-    m.portas,
+  const dentroDoNovo = (m.cantos ?? []).filter((k) => {
+    const [x, y] = k.split(',').map(Number)
+    return dentro(r, { x: x!, y: y! })
+  })
+  return comCantos(
+    comPortas(
+      {
+        ...r,
+        bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
+        objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(r, k))),
+      },
+      m.portas,
+    ),
+    dentroDoNovo,
   )
 }
 
@@ -298,8 +344,18 @@ export function paredes(m: Mapa): string[] {
       if (!andavel(m, { x, y })) continue
       for (const k of bordasDa({ x, y })) if (vizinhasDaBorda(k).some((c) => chaoEm(m, c) === ' ')) r.add(k)
     }
-  for (const [k, v] of Object.entries(m.bordas)) if (v === 'parede') r.add(k)
+  for (const [k, v] of Object.entries(m.bordas)) if (v !== 'porta') r.add(k)
   for (const [k, v] of Object.entries(m.bordas)) if (v === 'porta') r.delete(k)
+  // No canto cortado, uma diagonal ("d" é \ e "e" é /) toma o lugar dos dois lados vazios.
+  for (const k of m.cantos ?? []) {
+    const [x, y] = k.split(',').map(Number)
+    const c = { x: x!, y: y! }
+    const canto = cantoPossivel(m, c)
+    if (!canto) continue
+    r.delete(bordaEntre(c, canto[0] === 'n' ? 'norte' : 'sul'))
+    r.delete(bordaEntre(c, canto[1] === 'o' ? 'oeste' : 'leste'))
+    r.add(`${k},${canto === 'no' || canto === 'se' ? 'e' : 'd'}`)
+  }
   return [...r]
 }
 
@@ -309,7 +365,7 @@ export function alcance(m: Mapa, origem: Casa, metros: number): Casa[] {
   const fechada = (a: Casa, b: Casa) => {
     if (a.x !== b.x && a.y !== b.y) return false
     const k = a.x === b.x ? `${a.x},${Math.max(a.y, b.y)},h` : `${Math.max(a.x, b.x)},${a.y},v`
-    return m.bordas[k] === 'parede'
+    return m.bordas[k] === 'parede' || m.bordas[k] === 'janela'
   }
   const passa = (a: Casa, b: Casa) => {
     if (!andavel(m, b)) return false
@@ -392,5 +448,9 @@ export function vistaDaMesa(m: Mapa, revelado: string | null): VistaDaMesa {
     // Só vai o objeto que já aparece inteiro.
     objetos: m.objetos.filter((o) => casasDoObjeto(o).every(visto)),
   })
-  return { ...vista, revelado }
+  const cantos = (m.cantos ?? []).filter((k) => {
+    const [x, y] = k.split(',').map(Number)
+    return visto({ x: x!, y: y! })
+  })
+  return { ...comCantos(vista, cantos), revelado }
 }

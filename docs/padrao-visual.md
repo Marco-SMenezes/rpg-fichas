@@ -146,3 +146,4 @@ A skill `site-sem-cara-de-ia` manda ler este documento primeiro: ele substitui a
 O desenho do mapa (pedra, água, porta, objetos, fundos, névoa e fichas) tem cores próprias (`src/mapas/pedra.ts`, `ObjetoDoMapa.tsx` e
 `src/app/estilos/mapas.css`) e não muda com
 o tema. Alcance, seleção e ficha da vez usam `--acento`.
+Pisos, paredes e peças novos entram como opção a mais; o que um mapa já usa não muda de aparência.
