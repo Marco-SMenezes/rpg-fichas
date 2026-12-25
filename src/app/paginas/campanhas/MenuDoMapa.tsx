@@ -2,8 +2,8 @@
 import { useState } from 'react'
 import { FUNDOS, OBJETOS, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
 import { Icone } from '../../componentes/Icone'
-import { IconeDoMapa } from './IconesDoMapa'
-import { AmostraDoFundo, AmostraDoObjeto } from './ObjetoDoMapa'
+import { IconeDoMapa, IconeDoObjeto } from './IconesDoMapa'
+import { AmostraDoFundo } from './ObjetoDoMapa'
 
 export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
 const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
@@ -36,7 +36,7 @@ export function MenuDoMapa({
   const [lista, setLista] = useState<'objeto' | 'fundo' | null>(null)
   const atual = FERRAMENTAS.find((f) => f.id === ferramenta)!
   // O botão de objeto mostra o desenho do que está escolhido.
-  const marca = (f: Ferramenta) => (f === 'objeto' ? <AmostraDoObjeto tipo={objeto} /> : <IconeDoMapa tipo={f} />)
+  const marca = (f: Ferramenta) => (f === 'objeto' ? <IconeDoObjeto tipo={objeto} /> : <IconeDoMapa tipo={f} />)
 
   const botao = (f: (typeof FERRAMENTAS)[number], aoTocar: () => void) => (
     <button key={f.id} type="button" className="mapa__item" aria-label={f.nome} title={f.nome} aria-pressed={ferramenta === f.id} onClick={aoTocar}>
@@ -84,7 +84,7 @@ export function MenuDoMapa({
         )}
       </div>
       {aberto && lista === 'objeto' && (
-        <div className="mapa__coluna" role="group" aria-label="Objeto">
+        <div className="mapa__coluna mapa__coluna--objetos" role="group" aria-label="Objeto">
           {OBJETOS.map((o) => (
             <button
               key={o.tipo}
@@ -98,7 +98,7 @@ export function MenuDoMapa({
                 setLista(null)
               }}
             >
-              <AmostraDoObjeto tipo={o.tipo} />
+              <IconeDoObjeto tipo={o.tipo} />
             </button>
           ))}
         </div>

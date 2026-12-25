@@ -1,5 +1,5 @@
 /** Os objetos do mapa, vistos de cima. Cada casa tem 30 × 30; os grandes ocupam mais de uma. */
-import { useId, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { tamanhoDoObjeto, type Objeto, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
 import { DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 
@@ -144,20 +144,6 @@ function Quadro({ x = 0, y = 0, lado = U, children }: { x?: number; y?: number; 
       <rect x={x} y={y} width={lado} height={lado} fill="#938a7a" />
       {children}
     </svg>
-  )
-}
-
-/** O desenho de um objeto sozinho, centrado no quadro (para o menu). */
-export function AmostraDoObjeto({ tipo }: { tipo: TipoDeObjeto }) {
-  const id = useId()
-  const { l, a } = tamanhoDoObjeto(tipo)
-  // A tocha é pequena dentro da casa: o quadro chega mais perto para ela ficar do porte das outras.
-  const lado = tipo === 'tocha' ? 24 : Math.max(l, a) * U
-  return (
-    <Quadro x={(l * U - lado) / 2} y={tipo === 'tocha' ? 2 : (a * U - lado) / 2} lado={lado}>
-      <Degrades id={id} />
-      <Forma tipo={tipo} id={id} />
-    </Quadro>
   )
 }
 

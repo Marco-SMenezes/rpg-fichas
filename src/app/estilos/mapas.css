@@ -166,6 +166,17 @@
   background: var(--pedra);
   color: #d9d2c3;
 }
+.mapa__amostra--objeto {
+  background: #e4d9c0;
+}
+.mapa__coluna--objetos .mapa__item {
+  width: 52px;
+  height: 50px;
+}
+.mapa__coluna--objetos .mapa__amostra {
+  width: 44px;
+  height: 44px;
+}
 .mapa__alcance {
   fill: var(--acento);
   opacity: 0.35;
