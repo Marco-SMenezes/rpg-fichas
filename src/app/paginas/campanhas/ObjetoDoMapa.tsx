@@ -31,6 +31,13 @@ export function Degrades({ id }: { id: string }) {
   )
 }
 
+/** Folhas do vaso: ângulo, comprimento e verde. A ordem é a de desenhar. */
+const FOLHAGEM: [number, number, string][] = [
+  ...[8, 52, 101, 139, 187, 231, 278, 322].map((g, i): [number, number, string] => [g, 13 + (i % 3), '#2e4a22']),
+  ...[31, 79, 122, 168, 212, 257, 301, 347].map((g, i): [number, number, string] => [g, 10 + (i % 2) * 1.5, '#47702c']),
+  ...[15, 88, 150, 236, 310].map((g, i): [number, number, string] => [g, 6.5 + (i % 2), '#6c9440']),
+]
+
 function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
   const madeira = `url(#${id}-madeira)`
   switch (tipo) {
@@ -194,21 +201,30 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
           ))}
         </>
       )
-    // O balcão atravessa a casa de lado a lado, para os pedaços se emendarem.
+    // Balcão: tampo claro e largo, e do lado de fora a frente escura com almofadas. Atravessa a casa para emendar.
     case 'balcao':
       return (
         <>
-          <rect x={0} y={5} width={30} height={20} fill={madeira} />
-          <path d="M0 5h30M0 25h30" stroke="#25170a" strokeWidth={1.8} />
-          <path d="M0 9h30" stroke="#d19a5c" strokeWidth={2} />
+          <rect x={0} y={2} width={30} height={26} fill="#4a2c14" />
+          {[2, 17].map((x) => (
+            <rect key={x} x={x} y={3.5} width={11} height={4} rx={1} fill="#7a4d27" />
+          ))}
+          <rect x={0} y={9} width={30} height={17} fill="#b98250" />
+          <path d="M0 15h30M0 20.500h30" stroke="#8a5a30" strokeWidth={0.7} />
+          <path d="M0 10.500h30" stroke="#e3b57c" strokeWidth={1.6} />
+          <path d="M0 2h30M0 9h30M0 26h30M0 28h30" stroke="#25170a" strokeWidth={1.3} />
         </>
       )
     case 'balcao-canto':
       return (
         <>
-          <path d="M0 5h25v25H5V25H0z" fill={madeira} />
-          <path d="M0 5h25v25M5 30V25H0" fill="none" stroke="#25170a" strokeWidth={1.8} />
-          <path d="M0 9h21v21" fill="none" stroke="#d19a5c" strokeWidth={2} />
+          <path d="M0 2H28V30H2V28H0Z" fill="#4a2c14" />
+          <rect x={2} y={3.5} width={12} height={4} rx={1} fill="#7a4d27" />
+          <rect x={22.5} y={14} width={4} height={13} rx={1} fill="#7a4d27" />
+          <path d="M0 9H21V30H4V26H0Z" fill="#b98250" />
+          <path d="M0 15h15v15M0 20.500h9.500v9.500" fill="none" stroke="#8a5a30" strokeWidth={0.7} />
+          <path d="M0 10.500h19.500V30" fill="none" stroke="#e3b57c" strokeWidth={1.6} />
+          <path d="M0 2H28V30M0 9H21V30M0 26H4V30M0 28H2V30" fill="none" stroke="#25170a" strokeWidth={1.3} />
         </>
       )
     case 'lareira':
@@ -252,24 +268,18 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
           <circle cx={30} cy={45} r={7} fill="#3d1d3a" stroke="#e3c586" strokeWidth={1.5} />
         </>
       )
+    // Vaso de barro com terra, e a folhagem em três camadas, das folhas escuras de baixo às claras de cima.
     case 'vaso':
       return (
         <>
-          <circle cx={15} cy={15} r={10} fill="#9a4f31" stroke="#25170a" strokeWidth={1.4} />
-          {[0, 51, 103, 154, 206, 257, 309].map((g) => (
-            <ellipse
-              key={g}
-              cx={15}
-              cy={7}
-              rx={3.6}
-              ry={7}
-              fill={g % 2 ? '#47702c' : '#6f9a3e'}
-              stroke="#17230f"
-              strokeWidth={0.7}
-              transform={`rotate(${g} 15 15)`}
-            />
+          <circle cx={15} cy={15} r={11.5} fill="#9a4f31" stroke="#25170a" strokeWidth={1.3} />
+          <circle cx={15} cy={15} r={9} fill="#3a2414" stroke="#c0704a" strokeWidth={1.2} />
+          {FOLHAGEM.map(([giro, comprimento, cor]) => (
+            <g key={`${giro}${cor}`} transform={`rotate(${giro} 15 15)`}>
+              <path d={`M15 15q-3.4 ${-comprimento * 0.55} 0 ${-comprimento}q3.4 ${comprimento * 0.45} 0 ${comprimento}z`} fill={cor} />
+              <path d={`M15 14v${3 - comprimento}`} stroke="#1f3316" strokeWidth={0.4} />
+            </g>
           ))}
-          <circle cx={15} cy={15} r={2.5} fill="#2d4a1f" />
         </>
       )
   }
