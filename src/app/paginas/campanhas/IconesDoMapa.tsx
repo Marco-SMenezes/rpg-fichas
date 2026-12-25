@@ -209,9 +209,9 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
   ),
   poltrona: (
     <>
-      <path d="M7 14V6q8-5 16 0v8z" fill="#6f8140" />
-      <path d="M2 13h6v7h14v-7h6v13H2z" fill="#5a6a33" />
-      <path d="M8 16h14v4H8z" fill="#8a9c52" />
+      <path d="M7 14V6q8-5 16 0v8z" fill="#9d3f35" />
+      <path d="M2 13h6v7h14v-7h6v13H2z" fill="#7a2f28" />
+      <path d="M8 16h14v4H8z" fill="#b9483c" />
       <path d="M4 26h4v3H4zM22 26h4v3h-4z" fill={MADEIRA} />
     </>
   ),

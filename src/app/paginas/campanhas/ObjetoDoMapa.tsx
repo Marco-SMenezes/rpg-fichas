@@ -128,12 +128,19 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
           <circle cx={13} cy={13} r={2.2} fill="#b9483c" />
         </>
       )
+    // Encosto alto atrás, um braço de cada lado, a almofada no meio e os pés da frente.
     case 'poltrona':
       return (
         <>
-          <rect x={3} y={3} width={24} height={24} rx={6} fill="#4d5b2c" stroke="#1d2410" strokeWidth={1.5} />
-          <rect x={8} y={10} width={14} height={15} rx={4} fill="#6f8140" stroke="#2f3a18" />
-          <path d="M6 8q9-5 18 0" fill="none" stroke="#2f3a18" strokeWidth={2} />
+          {[4, 22].map((x) => (
+            <rect key={x} x={x} y={25} width={4} height={4} rx={1} fill="#3f2712" stroke="#1b1006" />
+          ))}
+          <rect x={3} y={1} width={24} height={10} rx={4} fill="#8e3b32" stroke="#3a0f0d" strokeWidth={1.4} />
+          {[1, 22].map((x) => (
+            <rect key={x} x={x} y={7} width={7} height={20} rx={3.5} fill="#7a2f28" stroke="#3a0f0d" strokeWidth={1.4} />
+          ))}
+          <rect x={8} y={11} width={14} height={15} rx={2.5} fill="#b9483c" stroke="#3a0f0d" strokeWidth={1.2} />
+          <path d="M6 4.500h18" stroke="#c9645a" strokeWidth={1.6} strokeLinecap="round" />
         </>
       )
     case 'banco':
