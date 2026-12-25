@@ -1,6 +1,6 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { chaoEm, paredes, type Casa, type Mapa, type Objeto } from '../../../mapas/mapa'
-import { CORES_DA_LAJE, CORES_DA_ROCHA, CORES_DO_MURO, desenharPedra, U } from '../../../mapas/pedra'
+import { CORES_DA_LAJE, CORES_DO_MURO, desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 import { Degrades, DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
@@ -50,12 +50,14 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
   const p = desenharPedra(mapa)
   const muros = new Set(paredes(mapa))
   const objetos = mapa.objetos.map((o) => encostar(o, muros))
+  const fundo = DESENHO_DO_FUNDO[mapa.fundo ?? 'rocha']
   return (
     <g>
-      <rect className="mapa__rocha" width={mapa.largura * U} height={mapa.altura * U} />
+      <rect className="mapa__rocha" width={mapa.largura * U} height={mapa.altura * U} fill={fundo.base} />
       {p.rocha.map((d, i) => (
-        <path key={i} d={d} fill={CORES_DA_ROCHA[i]} />
+        <path key={i} d={d} fill={fundo.manchas[i]} />
       ))}
+      {fundo.traco && <path d={p.detalhes} fill="none" stroke={fundo.traco.cor} strokeWidth={1.2} opacity={0.7} />}
       <path d={p.rejunte} fill="#4a4339" />
       {p.lajes.map((d, i) => (
         <path key={i} d={d} fill={CORES_DA_LAJE[i]} />

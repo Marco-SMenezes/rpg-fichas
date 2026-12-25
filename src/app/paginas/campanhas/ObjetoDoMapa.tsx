@@ -1,7 +1,7 @@
 /** Os objetos do mapa, vistos de cima. Cada casa tem 30 × 30; os grandes ocupam mais de uma. */
 import { useId, type ReactNode } from 'react'
-import { tamanhoDoObjeto, type Objeto, type TipoDeObjeto } from '../../../mapas/mapa'
-import { CORES_DA_LAJE, CORES_DO_MURO, U } from '../../../mapas/pedra'
+import { tamanhoDoObjeto, type Objeto, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
+import { CORES_DA_LAJE, CORES_DO_MURO, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 
 /** Degradês usados pelos objetos; `id` separa os de um desenho dos de outro na mesma página. */
 export function Degrades({ id }: { id: string }) {
@@ -241,6 +241,22 @@ export function AmostraDaFerramenta({ tipo }: { tipo: DesenhoDeFerramenta }) {
     <Quadro>
       <Degrades id={id} />
       <Ferramenta tipo={tipo} id={id} />
+    </Quadro>
+  )
+}
+
+/** Um pedaço do fundo (para o menu). */
+export function AmostraDoFundo({ tipo }: { tipo: TipoDeFundo }) {
+  const { base, manchas, traco } = DESENHO_DO_FUNDO[tipo]
+  return (
+    <Quadro>
+      <rect width={U} height={U} fill={base} />
+      {[
+        [7, 7, 5, 3],
+        [22, 12, 4, 3],
+        [12, 23, 6, 4],
+      ].map(([x, y, rx, ry], i) => manchas[i] && <ellipse key={i} cx={x} cy={y} rx={rx} ry={ry} fill={manchas[i]} />)}
+      {traco && <path d={`M5 16${traco.d}M16 8${traco.d}M13 27${traco.d}`} fill="none" stroke={traco.cor} strokeWidth={1.6} />}
     </Quadro>
   )
 }

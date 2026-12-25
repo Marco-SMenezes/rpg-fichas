@@ -231,7 +231,14 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
           aoSoltar={soltar}
         />
-        <MenuDoMapa ferramenta={ferramenta} objeto={objeto} aoEscolher={setFerramenta} aoEscolherObjeto={setObjeto} />
+        <MenuDoMapa
+          ferramenta={ferramenta}
+          objeto={objeto}
+          fundo={mapa.fundo ?? 'rocha'}
+          aoEscolher={setFerramenta}
+          aoEscolherObjeto={setObjeto}
+          aoEscolherFundo={(fundo) => mudar({ ...mapa, fundo: fundo === 'rocha' ? undefined : fundo })}
+        />
       </div>
       <div className="mapa__barra">
         <button

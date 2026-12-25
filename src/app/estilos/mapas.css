@@ -94,9 +94,6 @@
   touch-action: none;
   cursor: crosshair;
 }
-.mapa__rocha {
-  fill: #1a1715;
-}
 .mapa__agua {
   fill: #35697c;
 }
@@ -112,7 +109,7 @@
   min-width: 0;
 }
 .mapa__area .mapa__quadro {
-  min-height: 400px;
+  min-height: 460px;
 }
 .mapa__menu {
   position: absolute;
@@ -143,6 +140,12 @@
   background: none;
   color: var(--tinta);
   cursor: pointer;
+}
+.mapa__item--fundo {
+  margin-top: var(--e-4);
+  border-top-color: var(--linha-forte);
+  border-radius: 0;
+  height: calc(var(--toque) + var(--e-4));
 }
 .mapa__item[aria-pressed='true'] {
   border-color: var(--acento);

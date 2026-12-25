@@ -21,6 +21,17 @@ export const OBJETOS = [
 ] as const
 export type TipoDeObjeto = (typeof OBJETOS)[number]['tipo']
 
+/** O que aparece em volta das salas. */
+export const FUNDOS = [
+  { tipo: 'rocha', nome: 'Rocha' },
+  { tipo: 'grama', nome: 'Grama' },
+  { tipo: 'terra', nome: 'Terra' },
+  { tipo: 'agua', nome: 'Água' },
+  { tipo: 'neve', nome: 'Neve' },
+  { tipo: 'preto', nome: 'Preto liso' },
+] as const
+export type TipoDeFundo = (typeof FUNDOS)[number]['tipo']
+
 export interface Casa {
   x: number
   y: number
@@ -35,6 +46,8 @@ export interface Mapa {
   /** "x,y,h" é a borda de cima da casa (x, y); "x,y,v" é a da esquerda. */
   bordas: Record<string, TipoDeBorda>
   objetos: Objeto[]
+  /** Sem valor, é rocha. */
+  fundo?: TipoDeFundo
 }
 /** O que a mesa recebe: o mapa filtrado e, quando há área escondida, o que já foi revelado. */
 export interface VistaDaMesa extends Mapa {
@@ -71,7 +84,8 @@ export function normalizarMapa(x: unknown): Mapa {
     .slice(0, n)
   const bordas = Object.fromEntries(Object.entries(d.bordas ?? {}).filter(([k, v]) => /^\d+,\d+,[hv]$/.test(k) && (v === 'parede' || v === 'porta')))
   const objetos = (Array.isArray(d.objetos) ? d.objetos : []).filter((o) => !!o && OBJETOS.some((t) => t.tipo === o.tipo) && dentro(base, o))
-  return { ...base, chao, bordas, objetos }
+  const fundo = FUNDOS.find((f) => f.tipo === d.fundo)?.tipo
+  return { ...base, chao, bordas, objetos, ...(fundo && fundo !== 'rocha' && { fundo }) }
 }
 
 export function casasDaArea(m: Mapa, a: Casa, b: Casa): Casa[] {
@@ -146,7 +160,7 @@ export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
   const chao = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 })
     .map((c) => chaoEm(m, c))
     .join('')
-  const r = { ...novo, chao }
+  const r = { ...novo, chao, ...(m.fundo && { fundo: m.fundo }) }
   return {
     ...r,
     bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
