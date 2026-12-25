@@ -51,6 +51,21 @@ test('o mestre desenha um mapa, leva ao combate, posiciona fichas e revela área
   expect(erros).toEqual([])
 })
 
+test('os objetos aparecem numa faixa com desenhos', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  await arrastar(page, 'Mapa Mapa 1', [1, 1], [5, 4])
+  await page.getByRole('button', { name: 'Objeto', exact: true }).click()
+  const faixa = page.getByRole('group', { name: 'Objeto', exact: true })
+  await faixa.getByRole('button', { name: 'Baú' }).click()
+  await expect(faixa.getByRole('button', { name: 'Baú' })).toHaveAttribute('aria-pressed', 'true')
+  await casa(page, 'Mapa Mapa 1', 2, 2)
+  await expect.poll(() => (nuvem.tabela('mapas')[0] as { dados: { objetos: unknown[] } }).dados.objetos).toMatchObject([{ x: 2, y: 2, tipo: 'bau' }])
+  expect(erros).toEqual([])
+})
+
 test('o jogador vê só o revelado e move a própria ficha', async ({ page }) => {
   const erros = vigiarErros(page)
   const ficha = guerreiro(1)

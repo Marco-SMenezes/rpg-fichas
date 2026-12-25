@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { chaoEm, OBJETOS, paredes, type Casa, type Mapa, type Objeto } from '../../../mapas/mapa'
+import { chaoEm, OBJETOS, paredes, type Casa, type Mapa, type Objeto, type TipoDeObjeto } from '../../../mapas/mapa'
 
 /** Lado de uma casa no desenho (unidades do SVG). */
 const U = 30
@@ -44,6 +44,16 @@ function DesenhoDoObjeto({ o }: { o: Objeto }) {
       {o.tipo === 'mesa' && <rect x={4} y={9} width={22} height={12} rx={2} />}
       {o.tipo === 'armadilha' && <path d="M15 5 26 25H4ZM15 12v6M15 21v1" />}
     </g>
+  )
+}
+
+/** O desenho de um objeto sozinho, sobre uma casa de piso (para a faixa de objetos). */
+export function AmostraDoObjeto({ tipo }: { tipo: TipoDeObjeto }) {
+  return (
+    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+      <rect className="mapa__piso" width={30} height={30} />
+      <DesenhoDoObjeto o={{ x: 0, y: 0, tipo }} />
+    </svg>
   )
 }
 

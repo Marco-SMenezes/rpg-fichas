@@ -128,6 +128,44 @@
   stroke-width: 2;
   stroke-linecap: round;
 }
+.mapa__faixa {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--e-4);
+  padding: var(--e-4);
+  border-radius: var(--raio-g);
+  background: var(--superficie-2);
+}
+@media (min-width: 600px) {
+  .mapa__faixa {
+    grid-template-columns: repeat(5, 88px);
+    justify-self: start;
+  }
+}
+.mapa__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--e-4);
+  min-width: 0;
+  padding: var(--e-8) 0;
+  border: 2px solid transparent;
+  border-radius: var(--raio);
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.mapa__item[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+}
+.mapa__amostra {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--raio);
+}
 .mapa__alcance {
   fill: var(--acento);
   opacity: 0.35;

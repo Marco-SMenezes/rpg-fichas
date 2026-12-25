@@ -24,7 +24,7 @@ import { apagarMapa, carregarMesa, criarMapa, listarMapas, porNaMesa, salvarMapa
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
-import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
+import { AmostraDoObjeto, DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
 import { useCarga } from './usarCarga'
 import '../../estilos/mapas.css'
 
@@ -237,15 +237,6 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           </button>
         ))}
       </div>
-      {ferramenta === 'objeto' && (
-        <div className="mapa__ferramentas" role="group" aria-label="Objeto">
-          {OBJETOS.map((o) => (
-            <button key={o.tipo} type="button" className="botao" aria-pressed={objeto === o.tipo} onClick={() => setObjeto(o.tipo)}>
-              {o.nome}
-            </button>
-          ))}
-        </div>
-      )}
       <DesenhoDoMapa
         mapa={mapa}
         zoom={zoom}
@@ -256,6 +247,16 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
         aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
         aoSoltar={soltar}
       />
+      {ferramenta === 'objeto' && (
+        <div className="mapa__faixa" role="group" aria-label="Objeto">
+          {OBJETOS.map((o) => (
+            <button key={o.tipo} type="button" className="mapa__item" aria-pressed={objeto === o.tipo} onClick={() => setObjeto(o.tipo)}>
+              <AmostraDoObjeto tipo={o.tipo} />
+              {o.nome}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mapa__barra">
         <button
           type="button"
