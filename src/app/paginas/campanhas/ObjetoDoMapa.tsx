@@ -616,8 +616,14 @@ export function DesenhoDoObjeto({ o, id }: { o: ObjetoPosto; id: string }) {
   let ey = (a * U - f.cima - f.baixo) / (a * U)
   // Peça redonda encolhe por igual, para não virar oval.
   if (REDONDOS.includes(o.tipo)) ex = ey = Math.min(ex, ey)
-  const x = o.x * U + (o.dx ?? 0) + f.esquerda + (l * U * (1 - ex) - f.esquerda - f.direita) / 2
-  const y = o.y * U + (o.dy ?? 0) + f.cima + (a * U * (1 - ey) - f.cima - f.baixo) / 2
+  let x = o.x * U + (o.dx ?? 0) + f.esquerda + (l * U * (1 - ex) - f.esquerda - f.direita) / 2
+  let y = o.y * U + (o.dy ?? 0) + f.cima + (a * U * (1 - ey) - f.cima - f.baixo) / 2
+  // A poltrona não encolhe: é maior que a casa e, junto do muro, sai para o lado de dentro.
+  if (o.tipo === 'poltrona') {
+    ex = ey = 1.25
+    x = o.x * U + (U * (1 - ex)) / 2 + (f.esquerda ? f.esquerda + 2 : 0) - (f.direita ? f.direita + 2 : 0)
+    y = o.y * U + (U * (1 - ey)) / 2 + (f.cima ? f.cima + 2 : 0) - (f.baixo ? f.baixo + 2 : 0)
+  }
   const escala = `scale(${ex},${ey})`
   return (
     <g transform={`translate(${x},${y}) ${escala}`} className="mapa__objeto">
