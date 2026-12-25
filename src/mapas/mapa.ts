@@ -8,12 +8,16 @@ export const METROS_POR_CASA = 1.5
 
 export type Chao = ' ' | 'p' | 'a' | '?'
 export type TipoDeBorda = 'parede' | 'porta'
+/** Tamanho em casas de 1,5 m: a cama tem 3 m de comprimento, a mesa com cadeiras ocupa 3 × 3 m. */
 export const OBJETOS = [
-  { tipo: 'pilar', nome: 'Pilar' },
-  { tipo: 'bau', nome: 'Baú' },
-  { tipo: 'escada', nome: 'Escada' },
-  { tipo: 'mesa', nome: 'Mesa' },
-  { tipo: 'armadilha', nome: 'Armadilha' },
+  { tipo: 'pilar', nome: 'Pilar', l: 1, a: 1 },
+  { tipo: 'bau', nome: 'Baú', l: 1, a: 1 },
+  { tipo: 'escada', nome: 'Escada', l: 1, a: 2 },
+  { tipo: 'mesa', nome: 'Mesa', l: 2, a: 2 },
+  { tipo: 'armadilha', nome: 'Armadilha', l: 2, a: 2 },
+  { tipo: 'cama', nome: 'Cama', l: 1, a: 2 },
+  { tipo: 'barril', nome: 'Barril', l: 1, a: 1 },
+  { tipo: 'tocha', nome: 'Tocha', l: 1, a: 1 },
 ] as const
 export type TipoDeObjeto = (typeof OBJETOS)[number]['tipo']
 
@@ -35,6 +39,14 @@ export interface Mapa {
 /** O que a mesa recebe: o mapa filtrado e, quando há área escondida, o que já foi revelado. */
 export interface VistaDaMesa extends Mapa {
   revelado: string | null
+}
+
+export const tamanhoDoObjeto = (tipo: TipoDeObjeto) => OBJETOS.find((o) => o.tipo === tipo)!
+
+/** As casas que o objeto ocupa, a partir da de cima à esquerda. */
+export function casasDoObjeto(o: Objeto): Casa[] {
+  const { l, a } = tamanhoDoObjeto(o.tipo)
+  return Array.from({ length: l * a }, (_, i) => ({ x: o.x + (i % l), y: o.y + Math.floor(i / l) }))
 }
 
 const lado = (n: unknown) => Math.min(MAX_LADO, Math.max(MIN_LADO, Math.trunc(Number(n)) || MIN_LADO))
@@ -91,7 +103,7 @@ export function apagarArea(m: Mapa, a: Casa, b: Casa): Mapa {
     ...novo,
     // Some a porta que ficou sem piso de um dos lados.
     bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => !tocadas.has(k) || vizinhasDaBorda(k).every((c) => andavel(novo, c)))),
-    objetos: m.objetos.filter((o) => andavel(novo, o)),
+    objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(novo, k))),
   }
 }
 
@@ -114,12 +126,18 @@ export function marcarBorda(m: Mapa, chave: string, tipo: TipoDeBorda): Mapa {
   return { ...m, bordas }
 }
 
-/** Põe o objeto na casa; o mesmo objeto de novo tira. */
+/**
+ * Põe o objeto a partir da casa tocada; ele precisa caber inteiro no piso e toma o lugar do que estiver embaixo.
+ * Tocar num objeto igual tira.
+ */
 export function porObjeto(m: Mapa, c: Casa, tipo: TipoDeObjeto): Mapa {
-  if (!andavel(m, c)) return m
-  const antes = m.objetos.find((o) => o.x === c.x && o.y === c.y)
-  const outros = m.objetos.filter((o) => o !== antes)
-  return { ...m, objetos: antes?.tipo === tipo ? outros : [...outros, { x: c.x, y: c.y, tipo }] }
+  const ocupa = (o: Objeto, casa: Casa) => casasDoObjeto(o).some((k) => k.x === casa.x && k.y === casa.y)
+  const tocado = m.objetos.find((o) => ocupa(o, c))
+  if (tocado?.tipo === tipo) return { ...m, objetos: m.objetos.filter((o) => o !== tocado) }
+  const novo: Objeto = { x: c.x, y: c.y, tipo }
+  const casas = casasDoObjeto(novo)
+  if (!casas.every((k) => andavel(m, k))) return m
+  return { ...m, objetos: [...m.objetos.filter((o) => !casas.some((k) => ocupa(o, k))), novo] }
 }
 
 /** Muda o tamanho mantendo o desenho no canto de cima à esquerda. */
@@ -132,7 +150,7 @@ export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
   return {
     ...r,
     bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
-    objetos: m.objetos.filter((o) => andavel(r, o)),
+    objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(r, k))),
   }
 }
 
@@ -221,7 +239,8 @@ export function vistaDaMesa(m: Mapa, revelado: string | null): VistaDaMesa {
     ...m,
     chao,
     bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some(visto))),
-    objetos: m.objetos.filter(visto),
+    // Só vai o objeto que já aparece inteiro.
+    objetos: m.objetos.filter((o) => casasDoObjeto(o).every(visto)),
     revelado,
   }
 }

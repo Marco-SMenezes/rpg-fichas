@@ -1,8 +1,7 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { chaoEm, OBJETOS, paredes, type Casa, type Mapa, type Objeto, type TipoDeObjeto } from '../../../mapas/mapa'
-
-/** Lado de uma casa no desenho (unidades do SVG). */
-const U = 30
+import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { chaoEm, paredes, type Casa, type Mapa, type Objeto } from '../../../mapas/mapa'
+import { CORES_DA_LAJE, CORES_DA_ROCHA, CORES_DO_MURO, desenharPedra, U } from '../../../mapas/pedra'
+import { Degrades, DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
   id: string
@@ -22,40 +21,75 @@ export interface Ponto extends Casa {
 
 const iniciais = (nome: string) => (nome.trim()[0] ?? '?').toUpperCase() + (/\s(\d+)$/.exec(nome)?.[1] ?? '')
 
-function segmento(chave: string) {
+/** A porta encaixada na borda: batente de pedra escura, tábuas e ferragens. */
+function Porta({ chave, id }: { chave: string; id: string }) {
   const [x, y, d] = chave.split(',')
-  const [a, b] = [Number(x) * U, Number(y) * U]
-  return { x1: a, y1: b, x2: d === 'h' ? a + U : a, y2: d === 'h' ? b : b + U }
-}
-
-function DesenhoDoObjeto({ o }: { o: Objeto }) {
-  const nome = OBJETOS.find((t) => t.tipo === o.tipo)!.nome
   return (
-    <g transform={`translate(${o.x * U},${o.y * U})`} className="mapa__objeto">
-      <title>{nome}</title>
-      {o.tipo === 'pilar' && <circle cx={15} cy={15} r={9} />}
-      {o.tipo === 'bau' && (
-        <>
-          <rect x={5} y={8} width={20} height={15} rx={3} />
-          <path d="M5 14h20" />
-        </>
-      )}
-      {o.tipo === 'escada' && <path d="M5 7h20M7 13h16M9 19h12M11 25h8" />}
-      {o.tipo === 'mesa' && <rect x={4} y={9} width={22} height={12} rx={2} />}
-      {o.tipo === 'armadilha' && <path d="M15 5 26 25H4ZM15 12v6M15 21v1" />}
+    <g className="mapa__porta" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'h' ? ' rotate(-90)' : ''}`}>
+      <rect x={-7} y={-4} width={14} height={38} rx={2} fill="#2b241d" />
+      <rect x={-4.5} y={0} width={9} height={30} fill={`url(#${id}-madeira)`} stroke="#2a1a0c" />
+      <path d="M-1.5 0v30M1.5 0v30" stroke="#3b2410" strokeWidth={0.7} />
+      <path d="M-4.5 6h9M-4.5 24h9" stroke="#2f2f33" strokeWidth={2.4} />
+      <circle cx={2} cy={15} r={1.6} fill="#d9b45a" />
     </g>
   )
 }
 
-/** O desenho de um objeto sozinho, sobre uma casa de piso (para a faixa de objetos). */
-export function AmostraDoObjeto({ tipo }: { tipo: TipoDeObjeto }) {
-  return (
-    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
-      <rect className="mapa__piso" width={30} height={30} />
-      <DesenhoDoObjeto o={{ x: 0, y: 0, tipo }} />
-    </svg>
-  )
+/** A tocha encosta no muro ao lado dela, se houver. */
+function encostar(o: Objeto, muros: Set<string>): ObjetoPosto {
+  if (o.tipo !== 'tocha') return o
+  if (muros.has(`${o.x},${o.y},h`)) return { ...o, dy: -10 }
+  if (muros.has(`${o.x},${o.y},v`)) return { ...o, dx: -12 }
+  if (muros.has(`${o.x + 1},${o.y},v`)) return { ...o, dx: 12 }
+  if (muros.has(`${o.x},${o.y + 1},h`)) return { ...o, dy: 10 }
+  return o
 }
+
+/** Pedra, muros, portas e objetos. Só é redesenhado quando o mapa muda. */
+const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) {
+  const p = desenharPedra(mapa)
+  const muros = new Set(paredes(mapa))
+  const objetos = mapa.objetos.map((o) => encostar(o, muros))
+  return (
+    <g>
+      <rect className="mapa__rocha" width={mapa.largura * U} height={mapa.altura * U} />
+      {p.rocha.map((d, i) => (
+        <path key={i} d={d} fill={CORES_DA_ROCHA[i]} />
+      ))}
+      <path d={p.rejunte} fill="#4a4339" />
+      {p.lajes.map((d, i) => (
+        <path key={i} d={d} fill={CORES_DA_LAJE[i]} />
+      ))}
+      <path d={p.luzes} stroke="#fff" opacity={0.18} />
+      <path d={p.sombras} stroke="#000" opacity={0.28} />
+      <path d={p.cascalho} fill="#000" opacity={0.25} />
+      <path d={p.rachaduras} fill="none" stroke="#3c352c" />
+      <path className="mapa__agua" d={p.agua} />
+      <path d={p.margens} fill="none" stroke="#2e3b38" strokeWidth={3} strokeLinecap="round" />
+      <path d={p.ondas} fill="none" stroke="#bfe6ee" opacity={0.45} />
+      <path className="mapa__grade" d={p.grade} />
+      <path d={p.sombraDoMuro} fill="none" stroke="#000" strokeWidth={6} opacity={0.22} />
+      <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={11} strokeLinecap="square" />
+      {p.blocos.map((d, i) => (
+        <path key={i} d={d} fill={CORES_DO_MURO[i]} />
+      ))}
+      <path d={p.brilhoDoMuro} stroke="#fff" opacity={0.22} />
+      {Object.entries(mapa.bordas)
+        .filter(([, v]) => v === 'porta')
+        .map(([k]) => (
+          <Porta key={k} chave={k} id={id} />
+        ))}
+      {objetos.map((o) => (
+        <DesenhoDoObjeto key={`${o.x},${o.y}`} o={o} id={id} />
+      ))}
+      {objetos
+        .filter((o) => o.tipo === 'tocha')
+        .map((o) => (
+          <circle key={`l${o.x},${o.y}`} cx={o.x * U + 15 + (o.dx ?? 0)} cy={o.y * U + 12 + (o.dy ?? 0)} r={46} fill={`url(#${id}-luz)`} />
+        ))}
+    </g>
+  )
+})
 
 export function DesenhoDoMapa({
   mapa,
@@ -90,6 +124,7 @@ export function DesenhoDoMapa({
   aoTeclarNaFicha?: (id: string, dx: number, dy: number) => void
 }) {
   const svg = useRef<SVGSVGElement>(null)
+  const id = useId()
   const apertado = useRef(false)
   const largura = mapa.largura * U
   const altura = mapa.altura * U
@@ -138,33 +173,13 @@ export function DesenhoDoMapa({
         // Sem desenhar, o toque é um clique comum: arrastar o dedo rola o mapa.
         onClick={(e) => !desenhando && aoApontar?.(ponto(e))}
       >
-        <rect className="mapa__rocha" width={largura} height={altura} />
-        {casas.map((c) => {
-          const chao = chaoEm(mapa, c)
-          if (chao === ' ') return null
-          const classe = chao === '?' ? 'mapa__nevoa' : chao === 'a' ? 'mapa__agua' : `mapa__piso${(c.x + c.y) % 2 ? ' mapa__piso--2' : ''}`
-          return <rect key={`${c.x},${c.y}`} className={classe} x={c.x * U} y={c.y * U} width={U} height={U} />
-        })}
+        <Degrades id={id} />
+        <Cenario mapa={mapa} id={id} />
+        {casas.map((c) =>
+          chaoEm(mapa, c) === '?' ? <rect key={`n${c.x},${c.y}`} className="mapa__nevoa" x={c.x * U} y={c.y * U} width={U} height={U} /> : null,
+        )}
         {destaque.map((c) => (
           <rect key={`d${c.x},${c.y}`} className="mapa__alcance" x={c.x * U} y={c.y * U} width={U} height={U} />
-        ))}
-        <path
-          className="mapa__grade"
-          d={[
-            ...Array.from({ length: mapa.largura + 1 }, (_, i) => `M${i * U} 0V${altura}`),
-            ...Array.from({ length: mapa.altura + 1 }, (_, i) => `M0 ${i * U}H${largura}`),
-          ].join('')}
-        />
-        {paredes(mapa).map((k) => (
-          <line key={k} className="mapa__parede" {...segmento(k)} />
-        ))}
-        {Object.entries(mapa.bordas)
-          .filter(([, v]) => v === 'porta')
-          .map(([k]) => (
-            <line key={k} className="mapa__porta" {...segmento(k)} />
-          ))}
-        {mapa.objetos.map((o) => (
-          <DesenhoDoObjeto key={`${o.x},${o.y}`} o={o} />
         ))}
         {escondidas &&
           casas.map((c) =>

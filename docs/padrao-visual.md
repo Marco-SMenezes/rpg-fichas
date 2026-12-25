@@ -143,5 +143,6 @@ A skill `site-sem-cara-de-ia` manda ler este documento primeiro: ele substitui a
 
 ## Mapas de batalha
 
-O desenho do mapa (pedra, água, porta, névoa e fichas) tem cores próprias em `src/app/estilos/mapas.css` e não muda com
+O desenho do mapa (pedra, água, porta, objetos, névoa e fichas) tem cores próprias (`src/mapas/pedra.ts`, `ObjetoDoMapa.tsx` e
+`src/app/estilos/mapas.css`) e não muda com
 o tema. Alcance, seleção e ficha da vez usam `--acento`.

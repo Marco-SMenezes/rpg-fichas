@@ -83,7 +83,7 @@
   overflow: auto;
   border: 1px solid var(--linha-forte);
   border-radius: var(--raio-g);
-  background: #17161a;
+  background: #1a1715;
 }
 .mapa__desenho {
   display: block;
@@ -95,76 +95,65 @@
   cursor: crosshair;
 }
 .mapa__rocha {
-  fill: #17161a;
-}
-.mapa__piso {
-  fill: #938a7a;
-}
-.mapa__piso--2 {
-  fill: #8a8172;
+  fill: #1a1715;
 }
 .mapa__agua {
-  fill: #3d6c80;
+  fill: #35697c;
 }
 .mapa__nevoa {
   fill: #0b0b0d;
 }
 .mapa__grade {
   fill: none;
-  stroke: rgb(255 255 255 / 0.08);
+  stroke: rgb(0 0 0 / 0.16);
 }
-.mapa__parede {
-  stroke: #2b2621;
-  stroke-width: 5;
-  stroke-linecap: round;
+.mapa__area {
+  position: relative;
+  min-width: 0;
 }
-.mapa__porta {
-  stroke: #b06f34;
-  stroke-width: 8;
+.mapa__area .mapa__quadro {
+  min-height: 400px;
 }
-.mapa__objeto {
-  fill: #6d5a44;
-  stroke: #2b2621;
-  stroke-width: 2;
-  stroke-linecap: round;
+.mapa__menu {
+  position: absolute;
+  top: var(--e-8);
+  left: var(--e-8);
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
 }
-.mapa__faixa {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--e-4);
-  padding: var(--e-4);
-  border-radius: var(--raio-g);
-  background: var(--superficie-2);
-}
-@media (min-width: 600px) {
-  .mapa__faixa {
-    grid-template-columns: repeat(5, 88px);
-    justify-self: start;
-  }
-}
-.mapa__item {
+.mapa__coluna {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--e-4);
-  min-width: 0;
-  padding: var(--e-8) 0;
+  gap: 2px;
+  padding: var(--e-4);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+.mapa__item {
+  width: var(--toque);
+  height: var(--toque);
+  display: grid;
+  place-items: center;
+  padding: 0;
   border: 2px solid transparent;
   border-radius: var(--raio);
   background: none;
   color: var(--tinta);
-  font: inherit;
-  font-size: 0.8125rem;
   cursor: pointer;
 }
 .mapa__item[aria-pressed='true'] {
   border-color: var(--acento);
   background: var(--acento-fundo);
+  color: var(--acento-forte);
 }
 .mapa__amostra {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--raio);
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35);
 }
 .mapa__alcance {
   fill: var(--acento);
