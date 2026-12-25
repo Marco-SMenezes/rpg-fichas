@@ -2,7 +2,7 @@
  * Desenho de pedra do mapa: transforma as casas em caminhos de SVG, um por cor, para o mapa grande continuar leve.
  * O "acaso" das lajes e pedras sai da posição da casa, então não muda quando o mapa é redesenhado.
  */
-import { andavel, chaoEm, materialEm, paredes, type Casa, type Mapa, type Material, type TipoDeFundo, type TipoDeParede } from './mapa'
+import { andavel, cantoEm, chaoEm, materialEm, paredes, type Casa, type Mapa, type Material, type TipoDeFundo, type TipoDeParede } from './mapa'
 
 /** Lado de uma casa no desenho (unidades do SVG). */
 export const U = 30
@@ -40,6 +40,11 @@ export interface Pedra {
   sombraDoMuro: string
   muro: string
   blocos: Camada[]
+  /** Metade de fora das casas de canto, pintada com o fundo. */
+  fora: string
+  diagonais: { chave: string; transform: string; camadas: Camada[] }[]
+  grossuraDoMuro: number
+  pilares: Camada[]
 }
 
 function sorteio(x: number, y: number, semente = 0) {
@@ -163,6 +168,42 @@ const MATERIAIS: Record<Material, (pintar: Pintar, r: Acaso, X: number, Y: numbe
     manchas(pintar, r, X, Y, 3, ['#587a39', '#44602c', '#638540'], 3, 6)
     for (let i = 0; i < 3; i++) pintar(`M${n(X + 4 + r() * 20)} ${n(Y + 9 + r() * 18)}l-2-5m2 5v-6m0 6l3-4`, { z: 2, traco: '#8db35e' })
   },
+  // Tábuas largas que atravessam as casas: as emendas e o tom saem da posição na fileira, não da casa.
+  w(pintar, r, X, Y) {
+    pintar(quadrado(X, Y), { z: 0, cor: '#2e1c0f' })
+    const COMPRIMENTO = 100
+    for (let i = 0; i < 3; i++) {
+      const fileira = (Y / U) * 3 + i
+      const desvio = sorteio(0, fileira, 7)() * COMPRIMENTO
+      const y = Y + i * 10
+      for (let x = X; x < X + U;) {
+        const tabua = Math.floor((x + desvio) / COMPRIMENTO)
+        const fim = (tabua + 1) * COMPRIMENTO - desvio
+        const ate = Math.min(fim, X + U)
+        const cor = um(sorteio(tabua, fileira, 3), ['#7a4c28', '#86562e', '#8f5f33', '#6f4424', '#946539'])
+        pintar(`M${n(x)} ${n(y + 0.7)}h${n(ate - x)}v8.6h${n(x - ate)}z`, { z: 1, cor })
+        if (fim < X + U) {
+          pintar(`M${n(fim)} ${n(y)}v10`, { z: 3, traco: '#2e1c0f', grossura: 1.2 })
+          pintar(elipse(fim - 3, y + 5, 0.8, 0.8), { z: 3, cor: '#22140a' })
+        }
+        x = ate
+      }
+      pintar(`M${n(X + r() * 8)} ${n(y + 2.5 + r() * 5)}q${n(5 + r() * 5)} ${n(r() * 2 - 1)} ${n(12 + r() * 9)} 0`, {
+        z: 2,
+        traco: '#4a2c14',
+        grossura: 0.6,
+        opacidade: 0.7,
+      })
+    }
+  },
+  // Uma placa de pedra cinza por casa, com rejunte e manchas.
+  d(pintar, r, X, Y) {
+    pintar(quadrado(X, Y), { z: 0, cor: '#3f3d39' })
+    pintar(retangulo(X + 1, Y + 1, U - 2, U - 2, 1.5), { z: 1, cor: um(r, ['#8c8a84', '#93918b', '#85837d']) })
+    for (let i = 0; i < 4; i++)
+      pintar(elipse(X + 6 + r() * 18, Y + 6 + r() * 18, 2 + r() * 3, 1.5 + r() * 2), { z: 2, cor: um(r, ['#76746e', '#a3a19a']), opacidade: 0.45 })
+    pintar(`M${X + 3} ${Y + U - 4}V${Y + 3}H${X + U - 4}`, { z: 3, traco: '#ffffff', opacidade: 0.2 })
+  },
   a(pintar, r, X, Y) {
     pintar(quadrado(X, Y), { z: 0, cor: '#35697c' })
     ondas(pintar, r, X, Y, '#bfe6ee')
@@ -200,6 +241,18 @@ const MUROS: Record<TipoDeParede, (pintar: Pintar, r: Acaso, x: number, y: numbe
   pedra(pintar, r, x, y, deitado) {
     pintar(retangulo(x, y, deitado ? 13.6 : 8, deitado ? 8 : 13.6, 2.5), { z: 1, cor: um(r, CORES_DO_MURO) })
     pintar(`M${n(x + 1.5)} ${n(y + 1.5)}h${deitado ? 10 : 5}`, { z: 2, traco: '#ffffff', opacidade: 0.22 })
+  },
+  // Pedras maiores e desencontradas, em duas fiadas.
+  cantaria(pintar, r, x, y, deitado) {
+    const corte = 5 + r() * 4
+    const pedra = (a: number, b: number, c: number, e: number) => {
+      const [px, py, w, h] = deitado ? [x + a, y - 2 + b, c, e] : [x - 2 + b, y + a, e, c]
+      pintar(retangulo(px, py, w, h, 2), { z: 1, cor: um(r, ['#8f887c', '#837c70', '#9a9387', '#777064']) })
+      pintar(retangulo(px, py, w, h, 2), { z: 2, traco: '#1d1712', grossura: 0.8 })
+    }
+    pedra(0, 0, 13.8, corte)
+    pedra(0, corte + 0.4, corte + 1, 12 - corte - 0.4)
+    pedra(corte + 1.4, corte + 0.4, 12.4 - corte, 12 - corte - 0.4)
   },
   tijolo(pintar, r, x, y, deitado) {
     const tijolo = (dx: number, dy: number, w: number, h: number) =>
@@ -241,10 +294,46 @@ export function amostraDoChao(material: Material): Camada[] {
   return camadas()
 }
 
+/** Onde o muro vira, cruza ou acaba. As portas contam como muro, para não ganhar pilar ao lado do batente. */
+function quinas(chaves: string[]): [number, number][] {
+  const pontas = new Map<string, string[]>()
+  for (const chave of chaves) {
+    const [sx, sy, d] = chave.split(',')
+    const [x, y] = [Number(sx), Number(sy)]
+    const [ax, ay, bx, by] = d === 'h' ? [x, y, x + 1, y] : d === 'v' ? [x, y, x, y + 1] : d === 'd' ? [x, y, x + 1, y + 1] : [x, y + 1, x + 1, y]
+    for (const [px, py, qx, qy] of [
+      [ax, ay, bx, by],
+      [bx, by, ax, ay],
+    ] as const) {
+      const k = `${px},${py}`
+      pontas.set(k, [...(pontas.get(k) ?? []), `${qx - px},${qy - py}`])
+    }
+  }
+  const oposta = (v: string) =>
+    v
+      .split(',')
+      .map((n) => -Number(n) || 0)
+      .join()
+  return [...pontas].filter(([, v]) => !(v.length === 2 && oposta(v[0]!) === v[1])).map(([k]) => k.split(',').map(Number) as [number, number])
+}
+
 export function desenharPedra(m: Mapa): Pedra {
   const chao = pincel()
   const muro = pincel()
-  const p: Pedra = { rocha: ['', '', ''], detalhes: '', chao: [], margens: '', grade: '', sombraDoMuro: '', muro: '', blocos: [] }
+  const p: Pedra = {
+    rocha: ['', '', ''],
+    detalhes: '',
+    chao: [],
+    margens: '',
+    grade: '',
+    sombraDoMuro: '',
+    muro: '',
+    blocos: [],
+    fora: '',
+    diagonais: [],
+    grossuraDoMuro: 11,
+    pilares: [],
+  }
   const fundo = DESENHO_DO_FUNDO[m.fundo ?? 'rocha']
 
   for (let y = 0; y < m.altura; y++)
@@ -273,10 +362,25 @@ export function desenharPedra(m: Mapa): Pedra {
     }
 
   const tipo = m.muro ?? 'pedra'
-  for (const chave of paredes(m)) {
+  if (tipo === 'cantaria') p.grossuraDoMuro = 15
+  const segmentos = paredes(m)
+  for (const chave of segmentos) {
     const [sx, sy, d] = chave.split(',')
     const [cx, cy] = [Number(sx), Number(sy)]
     const [X, Y] = [cx * U, cy * U]
+    if (d === 'd' || d === 'e') {
+      const canto = cantoEm(m, { x: cx, y: cy })!
+      const quina = `${canto[1] === 'o' ? X : X + U} ${canto[0] === 'n' ? Y : Y + U}`
+      const [de, ate] = d === 'd' ? [`${X} ${Y}`, `${X + U} ${Y + U}`] : [`${X} ${Y + U}`, `${X + U} ${Y}`]
+      p.fora += `M${de}L${quina}L${ate}z`
+      // O muro é desenhado deitado e girado em volta do meio da casa.
+      const r = sorteio(cx, cy, 3)
+      const { pintar, camadas } = pincel()
+      const comeco = -(U * Math.SQRT2) / 2
+      for (let i = 0; i < 3; i++) MUROS[tipo](pintar, r, comeco + i * 14.2, -4, true)
+      p.diagonais.push({ chave, transform: `translate(${X + U / 2} ${Y + U / 2}) rotate(${d === 'd' ? 45 : -45})`, camadas: camadas() })
+      continue
+    }
     const deitado = d === 'h'
     p.muro += deitado ? `M${X} ${Y}h${U}` : `M${X} ${Y}v${U}`
     // A sombra cai para o lado do piso.
@@ -293,5 +397,17 @@ export function desenharPedra(m: Mapa): Pedra {
   }
   p.chao = chao.camadas()
   p.blocos = muro.camadas()
+  if (tipo === 'cantaria') {
+    const pilar = pincel()
+    const portas = Object.keys(m.bordas).filter((k) => m.bordas[k] === 'porta')
+    const nasPortas = new Set(quinas([...segmentos, ...portas]).map(String))
+    for (const [x, y] of quinas(segmentos)) {
+      if (!nasPortas.has(String([x, y]))) continue
+      pilar.pintar(retangulo(x * U - 9, y * U - 9, 18, 18, 2.5), { z: 0, cor: '#6f6a62' })
+      pilar.pintar(retangulo(x * U - 9, y * U - 9, 18, 18, 2.5), { z: 1, traco: '#15110e', grossura: 1.5 })
+      pilar.pintar(retangulo(x * U - 5.5, y * U - 5.5, 11, 11, 1.5), { z: 2, cor: '#a39e94' })
+    }
+    p.pilares = pilar.camadas()
+  }
   return p
 }

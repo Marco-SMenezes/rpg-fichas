@@ -75,3 +75,16 @@ export function PortaDoMapa({ chave, tipo, aberta, id }: { chave: string; tipo: 
     </g>
   )
 }
+
+/** Janela na parede: caixilho de madeira e vidro, com o montante no meio. */
+export function JanelaDoMapa({ chave }: { chave: string }) {
+  const [x, y, d] = chave.split(',')
+  return (
+    <g className="mapa__janela" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}>
+      <rect x={2} y={-6} width={26} height={12} rx={1.5} fill="#6a421f" stroke={TINTA} />
+      <rect x={5} y={-3.5} width={20} height={7} fill="#a9d0e3" stroke="#31536a" />
+      <path d="M15 -3.500v7M5 0h20" stroke="#31536a" />
+      <path d="M7 -2l4 0M17 -2l4 0" stroke="#fff" opacity={0.8} />
+    </g>
+  )
+}

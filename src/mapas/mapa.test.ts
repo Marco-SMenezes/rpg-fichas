@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   alcance,
+  alternarCanto,
+  cantoEm,
   apagarArea,
   bordaEntre,
   mapaVazio,
@@ -141,5 +143,38 @@ describe('mapa', () => {
     expect(m.chao).toHaveLength(200)
     expect(m.objetos).toEqual([])
     expect(m.bordas).toEqual({})
+  })
+})
+
+describe('janelas e cantos', () => {
+  const sala = () => pintarArea(mapaVazio(8, 8), { x: 1, y: 1 }, { x: 4, y: 4 }, 'p')
+
+  it('a janela fica na parede de fora, sobrevive ao apagar o lado de fora e bloqueia o passo', () => {
+    const m = marcarBorda(sala(), '1,1,h', 'janela')
+    expect(m.bordas['1,1,h']).toBe('janela')
+    expect(paredes(m)).toContain('1,1,h')
+    expect(apagarArea(m, { x: 1, y: 0 }, { x: 1, y: 0 }).bordas['1,1,h']).toBe('janela')
+    expect(normalizarMapa(m).bordas['1,1,h']).toBe('janela')
+    const dentroDaSala = marcarBorda(sala(), '2,1,v', 'janela')
+    expect(alcance(dentroDaSala, { x: 1, y: 1 }, 1.5).some((c) => c.x === 2 && c.y === 1)).toBe(false)
+  })
+
+  it('o canto só entra onde há dois lados vazios e troca as duas paredes por uma diagonal', () => {
+    const m = alternarCanto(sala(), { x: 1, y: 1 })
+    expect(cantoEm(m, { x: 1, y: 1 })).toBe('no')
+    expect(paredes(m)).toContain('1,1,e')
+    expect(paredes(m)).not.toContain('1,1,h')
+    expect(paredes(m)).not.toContain('1,1,v')
+    expect(cantoEm(alternarCanto(sala(), { x: 4, y: 1 }), { x: 4, y: 1 })).toBe('ne')
+    expect(alternarCanto(sala(), { x: 2, y: 2 }).cantos).toBeUndefined()
+    expect(alternarCanto(m, { x: 1, y: 1 }).cantos).toBeUndefined()
+    expect(normalizarMapa(m).cantos).toEqual(['1,1'])
+  })
+
+  it('o canto some quando deixa de ser canto, e a mesa não recebe o escondido', () => {
+    const m = alternarCanto(sala(), { x: 1, y: 1 })
+    expect(pintarArea(m, { x: 0, y: 1 }, { x: 0, y: 1 }, 'p').cantos).toBeUndefined()
+    expect(apagarArea(m, { x: 1, y: 1 }, { x: 1, y: 1 }).cantos).toBeUndefined()
+    expect(vistaDaMesa(m, '0'.repeat(64)).cantos).toBeUndefined()
   })
 })

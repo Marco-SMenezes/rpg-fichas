@@ -1,7 +1,9 @@
 /** Aba Mapas (só o mestre): os mapas salvos da campanha e o editor em grade. */
 import { useEffect, useRef, useState } from 'react'
 import {
+  alternarCanto,
   apagarArea,
+  cantoPossivel,
   bordaPerto,
   mapaVazio,
   marcarBorda,
@@ -16,7 +18,6 @@ import {
   type Mapa,
   type TipoDeObjeto,
   type Material,
-  type TipoDePorta,
   usarPorta,
 } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
@@ -26,7 +27,7 @@ import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
-import { MenuDoMapa, type Ferramenta } from './MenuDoMapa'
+import { MenuDoMapa, type Abertura, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
 import '../../estilos/mapas.css'
 
@@ -92,7 +93,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [objeto, setObjeto] = useState<TipoDeObjeto>('pilar')
   const [piso, setPiso] = useState<Material>('p')
   const [liquido, setLiquido] = useState<Material>('a')
-  const [porta, setPorta] = useState<TipoDePorta | 'tirar'>('madeira')
+  const [porta, setPorta] = useState<Abertura>('madeira')
   const [arraste, setArraste] = useState<{ a: Casa; b: Casa } | null>(null)
   const [passado, setPassado] = useState<Mapa[]>([])
   const [zoom, setZoom] = useState(30)
@@ -145,11 +146,15 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
     if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
     else if (ferramenta === 'objeto') mudar(porObjeto(mapa, p, objeto))
     else if (ferramenta === 'parede' || ferramenta === 'porta') {
-      const { chave } = bordaPerto(p)
-      if (ferramenta === 'porta' && porta !== 'tirar') mudar(usarPorta(mapa, chave, porta))
-      else if (ferramenta === 'porta') {
-        if (mapa.bordas[chave] === 'porta') mudar(marcarBorda(mapa, chave, 'porta'))
-      } else if (mapa.bordas[chave] === ferramenta || vizinhasDaBorda(chave).some((v) => mapa.chao[v.y * mapa.largura + v.x] !== ' '))
+      const { chave, distancia } = bordaPerto(p)
+      const la = mapa.bordas[chave]
+      // Parede tocada no meio de uma casa de canto corta o canto na diagonal.
+      if (ferramenta === 'parede' && distancia > 0.3 && cantoPossivel(mapa, p)) mudar(alternarCanto(mapa, p))
+      else if (ferramenta === 'porta' && porta === 'tirar') {
+        if (la === 'porta' || la === 'janela') mudar(marcarBorda(mapa, chave, la))
+      } else if (ferramenta === 'porta' && porta === 'janela') mudar(marcarBorda(mapa, chave, 'janela'))
+      else if (ferramenta === 'porta' && porta !== 'tirar' && porta !== 'janela') mudar(usarPorta(mapa, chave, porta))
+      else if (mapa.bordas[chave] === ferramenta || vizinhasDaBorda(chave).some((v) => mapa.chao[v.y * mapa.largura + v.x] !== ' '))
         mudar(marcarBorda(mapa, chave, ferramenta))
     }
   }
