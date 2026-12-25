@@ -631,7 +631,10 @@ export function DesenhoDoObjeto({ o, id }: { o: ObjetoPosto; id: string }) {
       {COM_BLOCO.includes(o.tipo) && <rect x={3} y={5} width={l * U - 3} height={a * U - 4} rx={U / 3} fill="#0b0b0b" opacity={0.25} />}
       <g filter={COM_BLOCO.includes(o.tipo) || SEM_SOMBRA.includes(o.tipo) ? undefined : `url(#${id}-sombra)`}>
         <g transform={volta}>
-          <Forma tipo={o.tipo} id={id} s={o.x * 31 + o.y * 57} />
+          {/* A lareira avança mais na sala, com o fundo parado no muro. */}
+          <g transform={o.tipo === 'lareira' ? 'scale(1,1.4)' : undefined}>
+            <Forma tipo={o.tipo} id={id} s={o.x * 31 + o.y * 57} />
+          </g>
         </g>
       </g>
     </g>
