@@ -78,6 +78,22 @@ describe('mapa', () => {
     expect(novo.indexOf('1')).toBe(11)
     expect(novo).toHaveLength(50)
   })
+  it('objeto grande ocupa várias casas, precisa caber e sai com um toque em qualquer delas', () => {
+    const m = porObjeto(sala(), { x: 1, y: 1 }, 'mesa')
+    expect(m.objetos).toHaveLength(1)
+    expect(porObjeto(m, { x: 2, y: 2 }, 'mesa').objetos).toEqual([])
+    expect(porObjeto(sala(), { x: 3, y: 3 }, 'cama').objetos).toEqual([])
+    // Outro objeto em cima de uma casa ocupada toma o lugar.
+    expect(porObjeto(m, { x: 2, y: 2 }, 'bau').objetos).toEqual([{ x: 2, y: 2, tipo: 'bau' }])
+    expect(apagarArea(m, { x: 2, y: 2 }, { x: 2, y: 2 }).objetos).toEqual([])
+  })
+  it('a mesa só vai para os jogadores quando está inteira revelada', () => {
+    const m = porObjeto(sala(), { x: 1, y: 1 }, 'mesa')
+    const meia = revelarArea('0'.repeat(48), m, { x: 1, y: 1 }, { x: 1, y: 2 }, true)
+    expect(vistaDaMesa(m, meia).objetos).toEqual([])
+    const toda = revelarArea(meia, m, { x: 2, y: 1 }, { x: 2, y: 2 }, true)
+    expect(vistaDaMesa(m, toda).objetos).toHaveLength(1)
+  })
   it('normaliza dados tortos', () => {
     const m = normalizarMapa({ largura: 999, altura: 2, chao: 'px', objetos: [{ x: 50, y: 0, tipo: 'bau' }, null], bordas: { x: 'porta' } })
     expect(m.largura).toBe(40)

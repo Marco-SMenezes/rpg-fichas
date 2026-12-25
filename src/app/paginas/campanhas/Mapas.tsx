@@ -7,7 +7,6 @@ import {
   marcarBorda,
   MAX_LADO,
   MIN_LADO,
-  OBJETOS,
   pintarArea,
   porObjeto,
   redimensionar,
@@ -24,7 +23,8 @@ import { apagarMapa, carregarMesa, criarMapa, listarMapas, porNaMesa, salvarMapa
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
-import { AmostraDoObjeto, DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
+import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
+import { MenuDoMapa, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
 import '../../estilos/mapas.css'
 
@@ -81,16 +81,6 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
   )
 }
 
-type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
-const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
-  { id: 'mover', nome: 'Mover' },
-  { id: 'sala', nome: 'Sala' },
-  { id: 'agua', nome: 'Água' },
-  { id: 'parede', nome: 'Parede' },
-  { id: 'porta', nome: 'Porta' },
-  { id: 'objeto', nome: 'Objeto' },
-  { id: 'apagar', nome: 'Apagar' },
-]
 const AREA: Ferramenta[] = ['sala', 'agua', 'apagar']
 
 /** A borda da casa mais perto do ponto tocado. */
@@ -230,33 +220,19 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           {erro}
         </p>
       )}
-      <div className="mapa__ferramentas" role="group" aria-label="Ferramentas">
-        {FERRAMENTAS.map((f) => (
-          <button key={f.id} type="button" className="botao" aria-pressed={ferramenta === f.id} onClick={() => setFerramenta(f.id)}>
-            {f.nome}
-          </button>
-        ))}
+      <div className="mapa__area">
+        <DesenhoDoMapa
+          mapa={mapa}
+          zoom={zoom}
+          rotulo={`Mapa ${nome}`}
+          desenhando={ferramenta !== 'mover'}
+          previa={arraste}
+          aoApontar={tocar}
+          aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
+          aoSoltar={soltar}
+        />
+        <MenuDoMapa ferramenta={ferramenta} objeto={objeto} aoEscolher={setFerramenta} aoEscolherObjeto={setObjeto} />
       </div>
-      <DesenhoDoMapa
-        mapa={mapa}
-        zoom={zoom}
-        rotulo={`Mapa ${nome}`}
-        desenhando={ferramenta !== 'mover'}
-        previa={arraste}
-        aoApontar={tocar}
-        aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
-        aoSoltar={soltar}
-      />
-      {ferramenta === 'objeto' && (
-        <div className="mapa__faixa" role="group" aria-label="Objeto">
-          {OBJETOS.map((o) => (
-            <button key={o.tipo} type="button" className="mapa__item" aria-pressed={objeto === o.tipo} onClick={() => setObjeto(o.tipo)}>
-              <AmostraDoObjeto tipo={o.tipo} />
-              {o.nome}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="mapa__barra">
         <button
           type="button"
