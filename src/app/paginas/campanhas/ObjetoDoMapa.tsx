@@ -226,11 +226,12 @@ function Ferramenta({ tipo, id }: { tipo: DesenhoDeFerramenta; id: string }) {
         </>
       )
     case 'apagar':
+      // Um X: o desenho de borracha se confundia com a cama.
       return (
-        <g transform="rotate(-40 15 15)" stroke="#3a1512" strokeWidth={1.4}>
-          <rect x={4} y={9} width={22} height={12} rx={3} fill="#c4554a" />
-          <path d="M17 9h6a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-6z" fill="#e8dfc4" />
-        </g>
+        <>
+          <path d="M8 8l14 14M22 8L8 22" stroke="#3a1512" strokeWidth={8} strokeLinecap="round" />
+          <path d="M8 8l14 14M22 8L8 22" stroke="#e0493a" strokeWidth={5} strokeLinecap="round" />
+        </>
       )
   }
 }
@@ -257,6 +258,18 @@ export function AmostraDoFundo({ tipo }: { tipo: TipoDeFundo }) {
         [12, 23, 6, 4],
       ].map(([x, y, rx, ry], i) => manchas[i] && <ellipse key={i} cx={x} cy={y} rx={rx} ry={ry} fill={manchas[i]} />)}
       {traco && <path d={`M5 16${traco.d}M16 8${traco.d}M13 27${traco.d}`} fill="none" stroke={traco.cor} strokeWidth={1.6} />}
+    </Quadro>
+  )
+}
+
+/** O botão que abre os fundos: uma paisagem, para não sumir no menu quando o fundo é escuro. */
+export function IconeDeFundo() {
+  return (
+    <Quadro>
+      <rect width={U} height={U} fill="#8cc6e8" />
+      <circle cx={22} cy={8} r={4} fill="#ffd56a" stroke="#c98a1e" />
+      <path d="M0 22L9 11l8 11z" fill="#7d8a96" />
+      <path d="M0 30v-9q8-6 15 0t15-2v11z" fill="#4f8a3a" />
     </Quadro>
   )
 }

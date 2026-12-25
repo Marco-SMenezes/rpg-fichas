@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { FUNDOS, OBJETOS, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
 import { Icone } from '../../componentes/Icone'
-import { AmostraDaFerramenta, AmostraDoFundo, AmostraDoObjeto } from './ObjetoDoMapa'
+import { AmostraDaFerramenta, AmostraDoFundo, AmostraDoObjeto, IconeDeFundo } from './ObjetoDoMapa'
 
 export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
 const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
@@ -75,7 +75,7 @@ export function MenuDoMapa({
               aria-expanded={lista === 'fundo'}
               onClick={() => setLista(lista === 'fundo' ? null : 'fundo')}
             >
-              <AmostraDoFundo tipo={fundo} />
+              <IconeDeFundo />
             </button>
           </>
         ) : (
