@@ -1,18 +1,18 @@
 /** Menu vertical do editor: ferramentas em ícones sobre o canto do mapa; os objetos abrem ao lado. */
 import { useState } from 'react'
 import { OBJETOS, type TipoDeObjeto } from '../../../mapas/mapa'
-import { Icone, type NomeIcone } from '../../componentes/Icone'
-import { AmostraDoObjeto } from './ObjetoDoMapa'
+import { Icone } from '../../componentes/Icone'
+import { AmostraDaFerramenta, AmostraDoObjeto } from './ObjetoDoMapa'
 
 export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
-const FERRAMENTAS: { id: Ferramenta; nome: string; icone: NomeIcone }[] = [
-  { id: 'mover', nome: 'Mover', icone: 'mapa_mover' },
-  { id: 'sala', nome: 'Sala', icone: 'mapa_sala' },
-  { id: 'agua', nome: 'Água', icone: 'mapa_agua' },
-  { id: 'parede', nome: 'Parede', icone: 'mapa_parede' },
-  { id: 'porta', nome: 'Porta', icone: 'mapa_porta' },
-  { id: 'objeto', nome: 'Objeto', icone: 'mapa_objeto' },
-  { id: 'apagar', nome: 'Apagar', icone: 'mapa_apagar' },
+const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
+  { id: 'mover', nome: 'Mover' },
+  { id: 'sala', nome: 'Sala' },
+  { id: 'agua', nome: 'Água' },
+  { id: 'parede', nome: 'Parede' },
+  { id: 'porta', nome: 'Porta' },
+  { id: 'objeto', nome: 'Objeto' },
+  { id: 'apagar', nome: 'Apagar' },
 ]
 
 export function MenuDoMapa({
@@ -30,12 +30,11 @@ export function MenuDoMapa({
   const [objetos, setObjetos] = useState(false)
   const atual = FERRAMENTAS.find((f) => f.id === ferramenta)!
   // O botão de objeto mostra o desenho do que está escolhido.
-  const marca = (f: (typeof FERRAMENTAS)[number]) =>
-    f.id === 'objeto' && ferramenta === 'objeto' ? <AmostraDoObjeto tipo={objeto} /> : <Icone nome={f.icone} tamanho={24} />
+  const marca = (f: Ferramenta) => (f === 'objeto' ? <AmostraDoObjeto tipo={objeto} /> : <AmostraDaFerramenta tipo={f} />)
 
   const botao = (f: (typeof FERRAMENTAS)[number], aoTocar: () => void) => (
     <button key={f.id} type="button" className="mapa__item" aria-label={f.nome} title={f.nome} aria-pressed={ferramenta === f.id} onClick={aoTocar}>
-      {marca(f)}
+      {marca(f.id)}
     </button>
   )
 

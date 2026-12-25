@@ -1,7 +1,7 @@
 /** Os objetos do mapa, vistos de cima. Cada casa tem 30 × 30; os grandes ocupam mais de uma. */
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { tamanhoDoObjeto, type Objeto, type TipoDeObjeto } from '../../../mapas/mapa'
-import { U } from '../../../mapas/pedra'
+import { CORES_DA_LAJE, CORES_DO_MURO, U } from '../../../mapas/pedra'
 
 /** Degradês usados pelos objetos; `id` separa os de um desenho dos de outro na mesma página. */
 export function Degrades({ id }: { id: string }) {
@@ -137,15 +137,110 @@ export function DesenhoDoObjeto({ o, id }: { o: ObjetoPosto; id: string }) {
   )
 }
 
-/** O desenho de um objeto sozinho, sobre o piso (para o menu). */
+/** O quadro de um ícone do menu: todos quadrados, do mesmo tamanho e com o mesmo piso. */
+function Quadro({ x = 0, y = 0, lado = U, children }: { x?: number; y?: number; lado?: number; children: ReactNode }) {
+  return (
+    <svg className="mapa__amostra" viewBox={`${x} ${y} ${lado} ${lado}`} aria-hidden="true" focusable="false">
+      <rect x={x} y={y} width={lado} height={lado} fill="#938a7a" />
+      {children}
+    </svg>
+  )
+}
+
+/** O desenho de um objeto sozinho, centrado no quadro (para o menu). */
 export function AmostraDoObjeto({ tipo }: { tipo: TipoDeObjeto }) {
   const id = useId()
   const { l, a } = tamanhoDoObjeto(tipo)
+  // A tocha é pequena dentro da casa: o quadro chega mais perto para ela ficar do porte das outras.
+  const lado = tipo === 'tocha' ? 24 : Math.max(l, a) * U
   return (
-    <svg className="mapa__amostra" viewBox={`0 0 ${l * U} ${a * U}`} aria-hidden="true" focusable="false">
+    <Quadro x={(l * U - lado) / 2} y={tipo === 'tocha' ? 2 : (a * U - lado) / 2} lado={lado}>
       <Degrades id={id} />
-      <rect width={l * U} height={a * U} fill="#938a7a" />
       <Forma tipo={tipo} id={id} />
-    </svg>
+    </Quadro>
+  )
+}
+
+export type DesenhoDeFerramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'apagar'
+
+const bloco = (x: number, y: number, w: number, h: number, cor = CORES_DO_MURO[0]) => (
+  <rect key={`${x},${y}`} x={x} y={y} width={w} height={h} rx={2} fill={cor} stroke="#15110e" strokeWidth={1.2} />
+)
+
+function Ferramenta({ tipo, id }: { tipo: DesenhoDeFerramenta; id: string }) {
+  switch (tipo) {
+    case 'mover':
+      return (
+        <path
+          d="M15 2l5 6h-3v5h5v-3l6 5-6 5v-3h-5v5h3l-5 6-5-6h3v-5H8v3l-6-5 6-5v3h5V8h-3z"
+          fill="#f1c65c"
+          stroke="#3a2a08"
+          strokeWidth={1.4}
+          strokeLinejoin="round"
+        />
+      )
+    case 'sala':
+      return (
+        <>
+          <rect x={4} y={4} width={22} height={22} fill="#4a4339" />
+          {[
+            [6, 6, 8.5, 18],
+            [15.5, 6, 8.5, 8.5],
+            [15.5, 15.5, 8.5, 8.5],
+          ].map(([x, y, w, h]) => bloco(x!, y!, w!, h!, CORES_DA_LAJE[3]))}
+          <rect x={4} y={4} width={22} height={22} fill="none" stroke="#15110e" strokeWidth={7} />
+          <rect x={4} y={4} width={22} height={22} fill="none" stroke="#b3a997" strokeWidth={4} strokeDasharray="6.3 1" />
+        </>
+      )
+    case 'agua':
+      return (
+        <>
+          <rect width={U} height={U} fill="#35697c" />
+          <path d="M3 8q3.5-4 7 0t7 0t7 0M6 16q3.5-4 7 0t7 0t7 0M3 24q3.5-4 7 0t7 0t7 0" fill="none" stroke="#bfe6ee" strokeWidth={1.8} />
+        </>
+      )
+    case 'parede':
+      return (
+        <>
+          <rect width={U} height={U} fill="#24201d" />
+          {[
+            [2, 4, 12, 7],
+            [15.5, 4, 12.5, 7],
+            [2, 12, 6, 7],
+            [9.5, 12, 12, 7],
+            [23, 12, 5, 7],
+            [2, 20, 12, 7],
+            [15.5, 20, 12.5, 7],
+          ].map(([x, y, w, h], i) => bloco(x!, y!, w!, h!, CORES_DO_MURO[i % 3]))}
+        </>
+      )
+    case 'porta':
+      // De frente, para não se confundir com o baú.
+      return (
+        <>
+          <path d="M5 28V11a10 9 0 0 1 20 0v17z" fill="#4a4339" stroke="#15110e" strokeWidth={1.4} />
+          <path d="M8 28V12a7 6.5 0 0 1 14 0v16z" fill={`url(#${id}-madeira)`} stroke="#25170a" strokeWidth={1.2} />
+          <path d="M12.7 7v21M17.3 7v21" stroke="#3b2410" strokeWidth={0.8} />
+          <path d="M8 13h8M8 23h8" stroke="#2f2f33" strokeWidth={2} />
+          <circle cx={19} cy={18} r={1.6} fill="#e0b84f" />
+        </>
+      )
+    case 'apagar':
+      return (
+        <g transform="rotate(-40 15 15)" stroke="#3a1512" strokeWidth={1.4}>
+          <rect x={4} y={9} width={22} height={12} rx={3} fill="#c4554a" />
+          <path d="M17 9h6a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-6z" fill="#e8dfc4" />
+        </g>
+      )
+  }
+}
+
+export function AmostraDaFerramenta({ tipo }: { tipo: DesenhoDeFerramenta }) {
+  const id = useId()
+  return (
+    <Quadro>
+      <Degrades id={id} />
+      <Ferramenta tipo={tipo} id={id} />
+    </Quadro>
   )
 }
