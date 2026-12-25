@@ -37,7 +37,7 @@ export type Abertura = TipoDePorta | 'janela' | 'tirar'
 
 interface Props {
   ferramenta: Ferramenta
-  objeto: TipoDeObjeto
+  objeto: TipoDeObjeto | 'tirar'
   piso: Material
   liquido: Material
   muro: TipoDeParede
@@ -45,7 +45,7 @@ interface Props {
   aoEscolherPorta: (p: Abertura) => void
   fundo: TipoDeFundo
   aoEscolher: (f: Ferramenta) => void
-  aoEscolherObjeto: (o: TipoDeObjeto) => void
+  aoEscolherObjeto: (o: TipoDeObjeto | 'tirar') => void
   aoEscolherPiso: (m: Material) => void
   aoEscolherLiquido: (m: Material) => void
   aoEscolherMuro: (p: TipoDeParede) => void
@@ -71,7 +71,7 @@ export function MenuDoMapa(p: Props) {
 
   // O botão mostra o que está escolhido; no comum, fica o desenho da ferramenta.
   const marca = (f: Ferramenta) => {
-    if (f === 'objeto') return <IconeDoMapa tipo={p.objeto} />
+    if (f === 'objeto') return <IconeDoMapa tipo={p.objeto === 'tirar' ? 'apagar' : p.objeto} />
     if (f === 'sala' && p.piso !== 'p') return <IconeDoMaterial camadas={amostraDoChao(p.piso)} />
     if (f === 'agua' && p.liquido !== 'a') return <IconeDoMaterial camadas={amostraDoChao(p.liquido)} />
     if (f === 'parede' && p.muro !== 'pedra') return <IconeDoMapa tipo={`muro-${p.muro}`} />
@@ -116,11 +116,11 @@ export function MenuDoMapa(p: Props) {
           escolher: () => p.aoEscolherPorta(t.tipo),
         }))
       case 'objeto':
-        return OBJETOS.map((o) => ({
+        return [...OBJETOS, { tipo: 'tirar' as const, nome: 'Tirar objeto' }].map((o) => ({
           chave: o.tipo,
           nome: o.nome,
           marcada: p.objeto === o.tipo,
-          desenho: <IconeDoMapa tipo={o.tipo} />,
+          desenho: <IconeDoMapa tipo={o.tipo === 'tirar' ? 'apagar' : o.tipo} />,
           escolher: () => p.aoEscolherObjeto(o.tipo),
         }))
       case 'fundo':
@@ -174,7 +174,7 @@ export function MenuDoMapa(p: Props) {
         )}
       </div>
       {aberto && lista && (
-        <div className="mapa__coluna" role="group" aria-label={LISTAS[lista]}>
+        <div className={`mapa__coluna${lista === 'objeto' ? ' mapa__coluna--grade' : ''}`} role="group" aria-label={LISTAS[lista]}>
           {opcoes(lista).map((o) => (
             <button
               key={o.chave}

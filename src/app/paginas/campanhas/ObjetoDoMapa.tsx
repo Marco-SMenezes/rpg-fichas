@@ -15,6 +15,9 @@ export function Degrades({ id }: { id: string }) {
         <stop offset="0" stopColor="#cfc6b4" />
         <stop offset="1" stopColor="#5d564a" />
       </radialGradient>
+      <filter id={`${id}-sombra`} x="-30%" y="-30%" width="170%" height="170%">
+        <feDropShadow dx="2" dy="3" stdDeviation="1.2" floodOpacity="0.4" />
+      </filter>
       <radialGradient id={`${id}-luz`}>
         <stop offset="0" stopColor="#ffb347" stopOpacity="0.55" />
         <stop offset="1" stopColor="#ffb347" stopOpacity="0" />
@@ -109,8 +112,145 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
           <path d="M15 9q2.5 3 0 5.5q-2.5-2.5 0-5.5z" fill="#fff3c4" />
         </>
       )
+    case 'cadeira':
+      return (
+        <>
+          <rect x={6} y={8} width={18} height={18} rx={4} fill={madeira} stroke="#25170a" strokeWidth={1.4} />
+          <rect x={4} y={3} width={22} height={6} rx={3} fill="#5e3a1c" stroke="#25170a" strokeWidth={1.4} />
+        </>
+      )
+    case 'banqueta':
+      return (
+        <>
+          <circle cx={15} cy={15} r={9.5} fill="#5e3a1c" stroke="#25170a" strokeWidth={1.4} />
+          <circle cx={15} cy={15} r={6.5} fill="#8e2b25" />
+          <circle cx={13} cy={13} r={2.2} fill="#b9483c" />
+        </>
+      )
+    case 'poltrona':
+      return (
+        <>
+          <rect x={3} y={3} width={24} height={24} rx={6} fill="#4d5b2c" stroke="#1d2410" strokeWidth={1.5} />
+          <rect x={8} y={10} width={14} height={15} rx={4} fill="#6f8140" stroke="#2f3a18" />
+          <path d="M6 8q9-5 18 0" fill="none" stroke="#2f3a18" strokeWidth={2} />
+        </>
+      )
+    case 'banco':
+      return (
+        <>
+          <rect x={2} y={8} width={56} height={14} rx={3} fill={madeira} stroke="#25170a" strokeWidth={1.6} />
+          <path d="M3 15h54" stroke="#3b2410" strokeWidth={0.8} />
+          <path d="M9 9v12M51 9v12" stroke="#3d3d42" strokeWidth={2} />
+        </>
+      )
+    case 'mesa-redonda':
+      return (
+        <>
+          {[0, 90, 180, 270].map((g) => (
+            <g key={g} transform={`rotate(${g} 30 30)`}>
+              <rect x={23} y={4} width={14} height={13} rx={4} fill="#7a4d27" stroke="#25170a" strokeWidth={1.2} />
+              <rect x={21} y={2} width={18} height={5} rx={2.5} fill="#5e3a1c" stroke="#25170a" />
+            </g>
+          ))}
+          <circle cx={30} cy={30} r={19} fill={madeira} stroke="#25170a" strokeWidth={1.8} />
+          <path d="M20 14.500v31M30 11v38M40 14.500v31" stroke="#3b2410" strokeWidth={0.8} />
+        </>
+      )
+    case 'mesa-comprida':
+      return (
+        <>
+          {[2, 47].map((y) => (
+            <rect key={y} x={8} y={y} width={74} height={11} rx={3} fill="#7a4d27" stroke="#25170a" strokeWidth={1.3} />
+          ))}
+          <rect x={4} y={16} width={82} height={28} rx={3} fill={madeira} stroke="#25170a" strokeWidth={1.8} />
+          <path d="M5 25h80M5 35h80" stroke="#3b2410" strokeWidth={0.8} />
+          {[
+            [18, 23],
+            [46, 36],
+            [70, 24],
+          ].map(([x, y]) => (
+            <g key={x}>
+              <circle cx={x} cy={y} r={5} fill="#d9d5c8" stroke="#5b574e" />
+              <circle cx={x! + 9} cy={y} r={2.5} fill="#b9863f" stroke="#25170a" />
+            </g>
+          ))}
+        </>
+      )
+    // O balcão atravessa a casa de lado a lado, para os pedaços se emendarem.
+    case 'balcao':
+      return (
+        <>
+          <rect x={0} y={5} width={30} height={20} fill={madeira} />
+          <path d="M0 5h30M0 25h30" stroke="#25170a" strokeWidth={1.8} />
+          <path d="M0 9h30" stroke="#d19a5c" strokeWidth={2} />
+        </>
+      )
+    case 'balcao-canto':
+      return (
+        <>
+          <path d="M0 5h25v25H5V25H0z" fill={madeira} />
+          <path d="M0 5h25v25M5 30V25H0" fill="none" stroke="#25170a" strokeWidth={1.8} />
+          <path d="M0 9h21v21" fill="none" stroke="#d19a5c" strokeWidth={2} />
+        </>
+      )
+    case 'lareira':
+      return (
+        <>
+          <rect x={1} y={1} width={58} height={27} rx={3} fill="#6f6a62" stroke="#1d1712" strokeWidth={1.6} />
+          <path d="M11 1v8M23 1v8M37 1v8M49 1v8M1 9h58M1 18h9M50 18h9" stroke="#3a352e" />
+          <rect x={10} y={9} width={40} height={19} rx={2} fill="#17100c" />
+          <path d="M17 26l22-7M22 20l22 6" stroke="#5a3517" strokeWidth={4} strokeLinecap="round" />
+          <path d="M30 10q9 8 3 15h-7q-6-7 4-15z" fill="#ff8a1f" />
+          <path d="M30 16q5 4 1.500 9h-3q-3.500-5 1.500-9z" fill="#ffe27a" />
+          <ellipse cx={30} cy={26} rx={30} ry={20} fill={`url(#${id}-luz)`} />
+        </>
+      )
+    case 'estante':
+      return (
+        <>
+          <rect x={1} y={2} width={58} height={17} rx={2} fill="#5b381b" stroke="#25170a" strokeWidth={1.6} />
+          {['#8e3b32', '#3f6b45', '#3d5578', '#b08a3c', '#6d3f70', '#8e3b32', '#3f6b45', '#b08a3c', '#3d5578', '#8e3b32'].map((cor, i) => (
+            <rect key={i} x={4 + i * 5.3} y={5 + (i % 3)} width={4.4} height={11 - (i % 3)} fill={cor} stroke="#25170a" strokeWidth={0.6} />
+          ))}
+        </>
+      )
+    case 'tapete':
+      return (
+        <>
+          <path d={Array.from({ length: 11 }, (_, i) => `M${7 + i * 4.6} 1v6M${7 + i * 4.6} 83v6`).join('')} stroke="#d8c9a4" strokeWidth={1.2} />
+          <rect x={3} y={6} width={54} height={78} rx={2} fill="#7a2521" stroke="#3a0f0d" strokeWidth={1.5} />
+          <rect x={7} y={10} width={46} height={70} fill="none" stroke="#c59a52" strokeWidth={2} />
+          <rect x={12} y={15} width={36} height={60} fill="none" stroke="#3d1d3a" strokeWidth={3} />
+          <path d="M30 22l15 23-15 23-15-23z" fill="#c59a52" stroke="#3a0f0d" />
+          <circle cx={30} cy={45} r={7} fill="#3d1d3a" stroke="#e3c586" strokeWidth={1.5} />
+        </>
+      )
+    case 'vaso':
+      return (
+        <>
+          <circle cx={15} cy={15} r={10} fill="#9a4f31" stroke="#25170a" strokeWidth={1.4} />
+          {[0, 51, 103, 154, 206, 257, 309].map((g) => (
+            <ellipse
+              key={g}
+              cx={15}
+              cy={7}
+              rx={3.6}
+              ry={7}
+              fill={g % 2 ? '#47702c' : '#6f9a3e'}
+              stroke="#17230f"
+              strokeWidth={0.7}
+              transform={`rotate(${g} 15 15)`}
+            />
+          ))}
+          <circle cx={15} cy={15} r={2.5} fill="#2d4a1f" />
+        </>
+      )
   }
 }
+
+/** Peças baixas e largas têm sombra retangular; as recortadas, a sombra do próprio desenho; tocha, armadilha, tapete e balcão, nenhuma. */
+const COM_BLOCO: TipoDeObjeto[] = ['pilar', 'bau', 'mesa', 'escada', 'cama', 'barril']
+const SEM_SOMBRA: TipoDeObjeto[] = ['tocha', 'armadilha', 'tapete', 'balcao', 'balcao-canto']
 
 export interface ObjetoPosto extends Objeto {
   /** Deslocamento dentro da casa (a tocha encosta no muro). */
@@ -119,14 +259,20 @@ export interface ObjetoPosto extends Objeto {
 }
 
 export function DesenhoDoObjeto({ o, id }: { o: ObjetoPosto; id: string }) {
-  const { nome, l, a } = tamanhoDoObjeto(o.tipo)
+  const t = tamanhoDoObjeto(o.tipo)
+  const giro = o.giro ?? 0
+  const [l, a] = giro % 2 ? [t.a, t.l] : [t.l, t.a]
+  // Gira em volta do canto e traz de volta para as casas ocupadas.
+  const volta = [undefined, `translate(${l * U},0) rotate(90)`, `translate(${l * U},${a * U}) rotate(180)`, `translate(0,${a * U}) rotate(270)`][giro]
   return (
     <g transform={`translate(${o.x * U + (o.dx ?? 0)},${o.y * U + (o.dy ?? 0)})`} className="mapa__objeto">
-      <title>{nome}</title>
-      {o.tipo !== 'tocha' && o.tipo !== 'armadilha' && (
-        <rect x={3} y={5} width={l * U - 3} height={a * U - 4} rx={U / 3} fill="#000" opacity={0.25} />
-      )}
-      <Forma tipo={o.tipo} id={id} />
+      <title>{t.nome}</title>
+      {COM_BLOCO.includes(o.tipo) && <rect x={3} y={5} width={l * U - 3} height={a * U - 4} rx={U / 3} fill="#000" opacity={0.25} />}
+      <g filter={COM_BLOCO.includes(o.tipo) || SEM_SOMBRA.includes(o.tipo) ? undefined : `url(#${id}-sombra)`}>
+        <g transform={volta}>
+          <Forma tipo={o.tipo} id={id} />
+        </g>
+      </g>
     </g>
   )
 }

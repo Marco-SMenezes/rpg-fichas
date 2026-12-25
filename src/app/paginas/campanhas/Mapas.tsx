@@ -11,6 +11,7 @@ import {
   MIN_LADO,
   pintarArea,
   porObjeto,
+  tirarObjeto,
   redimensionar,
   revelarNoTamanhoNovo,
   vizinhasDaBorda,
@@ -90,7 +91,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [mapa, setMapa] = useState(salvo.dados)
   const [nome, setNome] = useState(salvo.nome)
   const [ferramenta, setFerramenta] = useState<Ferramenta>('sala')
-  const [objeto, setObjeto] = useState<TipoDeObjeto>('pilar')
+  const [objeto, setObjeto] = useState<TipoDeObjeto | 'tirar'>('pilar')
   const [piso, setPiso] = useState<Material>('p')
   const [liquido, setLiquido] = useState<Material>('a')
   const [porta, setPorta] = useState<Abertura>('madeira')
@@ -144,7 +145,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
 
   const tocar = (p: Ponto) => {
     if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
-    else if (ferramenta === 'objeto') mudar(porObjeto(mapa, p, objeto))
+    else if (ferramenta === 'objeto') mudar(objeto === 'tirar' ? tirarObjeto(mapa, p) : porObjeto(mapa, p, objeto))
     else if (ferramenta === 'parede' || ferramenta === 'porta') {
       const { chave, distancia } = bordaPerto(p)
       const la = mapa.bordas[chave]

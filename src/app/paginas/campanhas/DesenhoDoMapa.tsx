@@ -37,7 +37,8 @@ function encostar(o: Objeto, muros: Set<string>): ObjetoPosto {
 const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) {
   const p = desenharPedra(mapa)
   const muros = new Set(paredes(mapa))
-  const objetos = mapa.objetos.map((o) => encostar(o, muros))
+  // O tapete é desenhado antes, por baixo do resto.
+  const objetos = mapa.objetos.map((o) => encostar(o, muros)).sort((a, b) => Number(b.tipo === 'tapete') - Number(a.tipo === 'tapete'))
   const fundo = DESENHO_DO_FUNDO[mapa.fundo ?? 'rocha']
   return (
     <g>
@@ -71,7 +72,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} id={id} />
         ))}
       {objetos.map((o) => (
-        <DesenhoDoObjeto key={`${o.x},${o.y}`} o={o} id={id} />
+        <DesenhoDoObjeto key={`${o.tipo}${o.x},${o.y}`} o={o} id={id} />
       ))}
       {objetos
         .filter((o) => o.tipo === 'tocha')

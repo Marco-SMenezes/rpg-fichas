@@ -13,3 +13,8 @@ Caminhos considerados: desenhos nossos em SVG (escolhido pelo Marco em 25/12/202
 - Janela é uma borda (`bordas[k] = 'janela'`): bloqueia o passo como parede e pode ficar voltada para fora. Entra na lista da ferramenta Porta.
 - Canto na diagonal (`cantos: ["x,y"]`): só em casa de piso com dois lados vizinhos vazios; a orientação sai dos vizinhos. Com a ferramenta Parede, tocar no meio da casa liga e desliga. O canto some se deixar de ser canto. Não muda o alcance, porque a metade cortada dá para o vazio.
 - Sem migração: o banco só confere o `chao`.
+
+## Etapa 2, regras
+- `objetos[].giro` (1 a 3 quartos de volta). Tocar de novo no mesmo móvel gira; "Tirar objeto", na lista, remove.
+- O tapete fica numa camada de baixo: os outros móveis podem ficar em cima.
+- Com muitos móveis, a lista de objetos tem três colunas.
