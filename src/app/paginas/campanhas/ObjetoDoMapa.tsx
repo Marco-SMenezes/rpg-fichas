@@ -18,6 +18,11 @@ export function Degrades({ id }: { id: string }) {
       <filter id={`${id}-sombra`} x="-30%" y="-30%" width="170%" height="170%">
         <feDropShadow dx="2" dy="3" stdDeviation="1.2" floodOpacity="0.4" />
       </filter>
+      <radialGradient id={`${id}-brasa`}>
+        <stop offset="0" stopColor="#ffb03a" />
+        <stop offset="0.55" stopColor="#b83a12" stopOpacity="0.85" />
+        <stop offset="1" stopColor="#5a1606" stopOpacity="0" />
+      </radialGradient>
       <radialGradient id={`${id}-luz`}>
         <stop offset="0" stopColor="#ffb347" stopOpacity="0.55" />
         <stop offset="1" stopColor="#ffb347" stopOpacity="0" />
@@ -109,8 +114,10 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
       return (
         <>
           <rect x={13} y={14} width={4} height={10} rx={1} fill="#4a2f17" stroke="#1b1006" />
-          <path d="M15 4q6 7 0 12q-6-5 0-12z" fill="#ffcf5a" stroke="#d9641e" strokeWidth={1.2} />
-          <path d="M15 9q2.5 3 0 5.5q-2.5-2.5 0-5.5z" fill="#fff3c4" />
+          <circle cx={15} cy={13} r={6} fill={`url(#${id}-brasa)`} />
+          <path d="M11 15c-1-4 2-4 2-9 2 2 1 4 2 5 1-2 1-3 1-4 3 3 2 5 3 7 1-1 1-1 1-2 1 4-1 8-5 8-2 0-4-2-4-5z" fill="#c8481a" opacity={0.9} />
+          <path d="M13 15c0-2 1-3 1-6 2 2 1 3 2 4 1-1 1-1 1-2 1 3 1 6-2 6-1 0-2-1-2-2z" fill="#f09a2c" />
+          <path d="M14.500 15c0-1 .5-2 .8-3 1 1 1 3 0 3.500z" fill="#ffd98a" />
         </>
       )
     case 'cadeira':
@@ -210,9 +217,18 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
           <rect x={1} y={1} width={58} height={27} rx={3} fill="#6f6a62" stroke="#1d1712" strokeWidth={1.6} />
           <path d="M11 1v8M23 1v8M37 1v8M49 1v8M1 9h58M1 18h9M50 18h9" stroke="#3a352e" />
           <rect x={10} y={9} width={40} height={19} rx={2} fill="#17100c" />
-          <path d="M17 26l22-7M22 20l22 6" stroke="#5a3517" strokeWidth={4} strokeLinecap="round" />
-          <path d="M30 10q9 8 3 15h-7q-6-7 4-15z" fill="#ff8a1f" />
-          <path d="M30 16q5 4 1.500 9h-3q-3.500-5 1.500-9z" fill="#ffe27a" />
+          {/* Brasa no fundo, duas achas queimadas em cruz e chamas finas, sem contorno. */}
+          <ellipse cx={30} cy={22} rx={17} ry={7} fill={`url(#${id}-brasa)`} />
+          <path d="M16 25.500L40 18M21 17.500L45 25" stroke="#2a1a10" strokeWidth={4.5} strokeLinecap="round" />
+          <path d="M19 24.500l6-1.800M31 21l5-1.500M25 19l5 1.700M36 22.500l5 1.500" stroke="#e2621b" strokeWidth={0.8} strokeLinecap="round" />
+          <path
+            d="M23 23c-2-4 1-5 1-9 2 3 1 4 3 5 0-4 3-5 2-9 3 3 2 6 4 8 1-2 1-3 1-4 3 4 1 5 2 8 1-1 2-2 2-3 2 5-2 8-7 8s-7-1-8-4z"
+            fill="#c8481a"
+            opacity={0.85}
+          />
+          <path d="M26 24c-1-3 1-3 1-6 2 2 1 3 2 3 0-3 2-4 2-7 2 3 1 5 2 7 1-1 1-2 1-3 2 4 0 7-3 7s-4 0-5-1z" fill="#f09a2c" opacity={0.9} />
+          <path d="M29 24c-1-2 1-3 1-5 2 2 2 4 1 5z" fill="#ffd98a" />
+          <path d="M22 13h0M37 11h0M34 15h0" stroke="#ffb45a" strokeWidth={1.2} strokeLinecap="round" />
           <ellipse cx={30} cy={26} rx={30} ry={20} fill={`url(#${id}-luz)`} />
         </>
       )

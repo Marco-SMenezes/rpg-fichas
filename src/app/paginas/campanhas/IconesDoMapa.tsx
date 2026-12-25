@@ -249,8 +249,9 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
     <>
       <path d="M2 4h26v5h-2v20H4V9H2z" fill={PEDRA} />
       <path d="M8 29V17q7-7 14 0v12z" fill="#1d1a17" />
-      <path d="M15 17q6 6 2.500 11h-5Q9 23 15 17z" fill="#f08a2e" />
-      <path d="M15 22q3 3 1 6h-2q-2-3 1-6z" fill="#ffd56a" stroke="none" />
+      <path d="M10 27l10-3M10 24l10 3" fill="none" stroke="#5a3517" strokeWidth={2} />
+      <path d="M11 24c-1-3 1-3 1-6 2 1 1 3 2 3 0-2 1-3 1-5 2 2 1 4 2 5 0-1 1-1 1-2 2 3 0 7-3 7s-4-1-4-2z" fill="#c8481a" stroke="none" />
+      <path d="M13 24c0-2 1-2 1-4 1 1 1 2 1 2 1-1 1-2 1-3 1 2 2 5-1 6z" fill="#f09a2c" stroke="none" />
     </>
   ),
   estante: (
