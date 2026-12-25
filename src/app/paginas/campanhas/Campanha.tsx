@@ -150,7 +150,7 @@ function ConteudoCampanha({
         </a>
         {c.souMestre && (
           <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'mapas')} aria-current={abaReal === 'mapas' ? 'page' : undefined}>
-            <Icone nome="grade" />
+            <Icone nome="bussola" />
             Mapas
           </a>
         )}

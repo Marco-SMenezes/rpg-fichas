@@ -3705,15 +3705,20 @@ html.na-aba-dados .resultado {
   align-items: center;
   gap: var(--e-8);
 }
-/* No celular o ícone sobe para cima do nome, como nas abas do topo, e as quatro abas cabem na tela. */
+/* No celular o ícone sobe para cima do nome, como nas abas do topo. Quando as abas não cabem (mestre), a barra desliza e
+   a próxima aparece cortada na borda. */
 @media (max-width: 599px) {
+  .campanha__abas {
+    gap: var(--e-4);
+  }
   .campanha__abas a.abas-ficha__aba {
-    flex: 1;
+    flex: 1 0 21%;
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    padding: var(--e-4) var(--e-8) 6px;
-    font-size: 0.8125rem;
+    min-height: 60px;
+    padding: var(--e-4) 0 6px;
+    font-size: var(--t-14);
   }
 }
 .combate {
