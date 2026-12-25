@@ -72,6 +72,19 @@ test('o menu de ícones escolhe o objeto e se esconde', async ({ page }) => {
   expect(erros).toEqual([])
 })
 
+test('o mestre troca o fundo do mapa', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  await page.getByRole('button', { name: 'Fundo', exact: true }).click()
+  const fundos = page.getByRole('group', { name: 'Fundo', exact: true })
+  await fundos.getByRole('button', { name: 'Grama' }).click()
+  await expect(fundos).toHaveCount(0)
+  await expect.poll(() => (nuvem.tabela('mapas')[0] as { dados: { fundo?: string } }).dados.fundo).toBe('grama')
+  expect(erros).toEqual([])
+})
+
 test('o jogador vê só o revelado e move a própria ficha', async ({ page }) => {
   const erros = vigiarErros(page)
   const ficha = guerreiro(1)

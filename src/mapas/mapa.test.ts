@@ -10,6 +10,7 @@ import {
   paredes,
   pintarArea,
   porObjeto,
+  redimensionar,
   revelarArea,
   revelarNoTamanhoNovo,
   vistaDaMesa,
@@ -93,6 +94,13 @@ describe('mapa', () => {
     expect(vistaDaMesa(m, meia).objetos).toEqual([])
     const toda = revelarArea(meia, m, { x: 2, y: 1 }, { x: 2, y: 2 }, true)
     expect(vistaDaMesa(m, toda).objetos).toHaveLength(1)
+  })
+  it('o fundo continua ao redimensionar, vai para a mesa e valor desconhecido vira rocha', () => {
+    const m = { ...sala(), fundo: 'grama' as const }
+    expect(normalizarMapa(m).fundo).toBe('grama')
+    expect(redimensionar(m, 10, 10).fundo).toBe('grama')
+    expect(vistaDaMesa(m, '0'.repeat(48)).fundo).toBe('grama')
+    expect(normalizarMapa({ ...m, fundo: 'lava' }).fundo).toBeUndefined()
   })
   it('normaliza dados tortos', () => {
     const m = normalizarMapa({ largura: 999, altura: 2, chao: 'px', objetos: [{ x: 50, y: 0, tipo: 'bau' }, null], bordas: { x: 'porta' } })

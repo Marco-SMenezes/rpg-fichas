@@ -2,17 +2,27 @@
  * Desenho de pedra do mapa: transforma as casas em caminhos de SVG, um por cor, para o mapa grande continuar leve.
  * O "acaso" das lajes e pedras sai da posição da casa, então não muda quando o mapa é redesenhado.
  */
-import { chaoEm, paredes, type Casa, type Mapa } from './mapa'
+import { chaoEm, paredes, type Casa, type Mapa, type TipoDeFundo } from './mapa'
 
 /** Lado de uma casa no desenho (unidades do SVG). */
 export const U = 30
 
 export const CORES_DA_LAJE = ['#8d8476', '#968d7e', '#857c6e', '#9a9182', '#8a8071']
-export const CORES_DA_ROCHA = ['#24201d', '#2b2622', '#151210']
+
+/** Cor de cada fundo, das três manchas e dos detalhes (um traço repetido: capim, onda, cascalho). */
+export const DESENHO_DO_FUNDO: Record<TipoDeFundo, { base: string; manchas: string[]; traco: { cor: string; d: string } | null }> = {
+  rocha: { base: '#1a1715', manchas: ['#24201d', '#2b2622', '#151210'], traco: null },
+  grama: { base: '#3f5a2a', manchas: ['#496a30', '#375024', '#56773a'], traco: { cor: '#7ea653', d: 'l-2-6m2 6v-7m0 7l3-5' } },
+  terra: { base: '#5a4130', manchas: ['#684c38', '#4c3628', '#3d2b1f'], traco: { cor: '#8d7059', d: 'h3' } },
+  agua: { base: '#1f4a63', manchas: ['#235470', '#1b4259', '#1f4a63'], traco: { cor: '#8fc4d8', d: 'q4 -4 8 0t8 0' } },
+  neve: { base: '#dfe6ea', manchas: ['#eef3f5', '#cfd9df', '#f8fbfc'], traco: { cor: '#aebcc6', d: 'h2' } },
+  preto: { base: '#0c0b0b', manchas: [], traco: null },
+}
 export const CORES_DO_MURO = ['#6b6357', '#776e61', '#62594e']
 
 export interface Pedra {
   rocha: string[]
+  detalhes: string
   rejunte: string
   lajes: string[]
   luzes: string
@@ -47,7 +57,8 @@ const elipse = (x: number, y: number, rx: number, ry: number) =>
 
 export function desenharPedra(m: Mapa): Pedra {
   const p: Pedra = {
-    rocha: CORES_DA_ROCHA.map(() => ''),
+    rocha: ['', '', ''],
+    detalhes: '',
     rejunte: '',
     lajes: CORES_DA_LAJE.map(() => ''),
     luzes: '',
@@ -63,6 +74,7 @@ export function desenharPedra(m: Mapa): Pedra {
     blocos: CORES_DO_MURO.map(() => ''),
     brilhoDoMuro: '',
   }
+  const fundo = DESENHO_DO_FUNDO[m.fundo ?? 'rocha']
   const escolher = (r: () => number, total: number) => Math.floor(r() * total)
 
   for (let y = 0; y < m.altura; y++)
@@ -71,7 +83,8 @@ export function desenharPedra(m: Mapa): Pedra {
       const [X, Y] = [x * U, y * U]
       const r = sorteio(x, y)
       if (chao === ' ') {
-        for (let i = 0; i < 3; i++) p.rocha[escolher(r, 3)] += elipse(X + r() * U, Y + r() * U, 2 + r() * 6, 1.5 + r() * 4)
+        if (fundo.manchas.length) for (let i = 0; i < 3; i++) p.rocha[escolher(r, 3)] += elipse(X + r() * U, Y + r() * U, 2 + r() * 6, 1.5 + r() * 4)
+        if (fundo.traco) p.detalhes += `M${n(X + r() * 16 + 3)} ${n(Y + r() * 20 + 7)}${fundo.traco.d}`
         continue
       }
       if (chao === '?') continue

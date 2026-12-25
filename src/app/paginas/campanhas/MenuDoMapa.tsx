@@ -1,8 +1,8 @@
 /** Menu vertical do editor: ferramentas em ícones sobre o canto do mapa; os objetos abrem ao lado. */
 import { useState } from 'react'
-import { OBJETOS, type TipoDeObjeto } from '../../../mapas/mapa'
+import { FUNDOS, OBJETOS, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
 import { Icone } from '../../componentes/Icone'
-import { AmostraDaFerramenta, AmostraDoObjeto } from './ObjetoDoMapa'
+import { AmostraDaFerramenta, AmostraDoFundo, AmostraDoObjeto } from './ObjetoDoMapa'
 
 export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
 const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
@@ -18,16 +18,21 @@ const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
 export function MenuDoMapa({
   ferramenta,
   objeto,
+  fundo,
   aoEscolher,
   aoEscolherObjeto,
+  aoEscolherFundo,
 }: {
   ferramenta: Ferramenta
   objeto: TipoDeObjeto
   aoEscolher: (f: Ferramenta) => void
   aoEscolherObjeto: (o: TipoDeObjeto) => void
+  fundo: TipoDeFundo
+  aoEscolherFundo: (f: TipoDeFundo) => void
 }) {
   const [aberto, setAberto] = useState(true)
-  const [objetos, setObjetos] = useState(false)
+  // A segunda coluna: os objetos ou os fundos.
+  const [lista, setLista] = useState<'objeto' | 'fundo' | null>(null)
   const atual = FERRAMENTAS.find((f) => f.id === ferramenta)!
   // O botão de objeto mostra o desenho do que está escolhido.
   const marca = (f: Ferramenta) => (f === 'objeto' ? <AmostraDoObjeto tipo={objeto} /> : <AmostraDaFerramenta tipo={f} />)
@@ -49,21 +54,35 @@ export function MenuDoMapa({
           aria-expanded={aberto}
           onClick={() => {
             setAberto(!aberto)
-            setObjetos(false)
+            setLista(null)
           }}
         >
           <Icone nome={aberto ? 'voltar' : 'avancar'} tamanho={24} />
         </button>
-        {aberto
-          ? FERRAMENTAS.map((f) =>
+        {aberto ? (
+          <>
+            {FERRAMENTAS.map((f) =>
               botao(f, () => {
                 aoEscolher(f.id)
-                setObjetos(f.id === 'objeto' && !objetos)
+                setLista(f.id === 'objeto' && lista !== 'objeto' ? 'objeto' : null)
               }),
-            )
-          : botao(atual, () => setAberto(true))}
+            )}
+            <button
+              type="button"
+              className="mapa__item mapa__item--fundo"
+              aria-label="Fundo"
+              title="Fundo"
+              aria-expanded={lista === 'fundo'}
+              onClick={() => setLista(lista === 'fundo' ? null : 'fundo')}
+            >
+              <AmostraDoFundo tipo={fundo} />
+            </button>
+          </>
+        ) : (
+          botao(atual, () => setAberto(true))
+        )}
       </div>
-      {aberto && objetos && (
+      {aberto && lista === 'objeto' && (
         <div className="mapa__coluna" role="group" aria-label="Objeto">
           {OBJETOS.map((o) => (
             <button
@@ -75,10 +94,30 @@ export function MenuDoMapa({
               aria-pressed={objeto === o.tipo}
               onClick={() => {
                 aoEscolherObjeto(o.tipo)
-                setObjetos(false)
+                setLista(null)
               }}
             >
               <AmostraDoObjeto tipo={o.tipo} />
+            </button>
+          ))}
+        </div>
+      )}
+      {aberto && lista === 'fundo' && (
+        <div className="mapa__coluna" role="group" aria-label="Fundo">
+          {FUNDOS.map((f) => (
+            <button
+              key={f.tipo}
+              type="button"
+              className="mapa__item"
+              aria-label={f.nome}
+              title={f.nome}
+              aria-pressed={fundo === f.tipo}
+              onClick={() => {
+                aoEscolherFundo(f.tipo)
+                setLista(null)
+              }}
+            >
+              <AmostraDoFundo tipo={f.tipo} />
             </button>
           ))}
         </div>
