@@ -1,5 +1,7 @@
 /** Os ícones do menu do mapa: as coisas do mapa em desenhos coloridos sobre quadro claro, todos do mesmo tamanho. */
 import type { TipoDeObjeto } from '../../../mapas/mapa'
+import type { Camada } from '../../../mapas/pedra'
+import { Camadas } from './Camadas'
 
 export type DesenhoDoIcone = TipoDeObjeto | 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'apagar' | 'fundo'
 
@@ -111,6 +113,15 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
       <path d="M15 7q4 4 1.500 7.500h-3Q11 11 15 7z" fill="#ffd56a" stroke="none" />
     </>
   ),
+}
+
+/** Um material escolhido, no mesmo quadro dos ícones. */
+export function IconeDoMaterial({ camadas }: { camadas: Camada[] }) {
+  return (
+    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
+      <Camadas camadas={camadas} />
+    </svg>
+  )
 }
 
 export function IconeDoMapa({ tipo }: { tipo: DesenhoDoIcone }) {

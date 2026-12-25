@@ -94,9 +94,6 @@
   touch-action: none;
   cursor: crosshair;
 }
-.mapa__agua {
-  fill: #35697c;
-}
 .mapa__nevoa {
   fill: #0b0b0d;
 }

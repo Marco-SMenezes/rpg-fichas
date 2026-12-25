@@ -85,6 +85,27 @@ test('o mestre troca o fundo do mapa', async ({ page }) => {
   expect(erros).toEqual([])
 })
 
+test('o mestre escolhe o chão, o líquido e a parede', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  const escolher = async (ferramenta: string, grupo: string, opcao: string) => {
+    await page.getByRole('button', { name: ferramenta, exact: true }).first().click()
+    await page.getByRole('group', { name: grupo, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
+  }
+  await escolher('Sala', 'Chão', 'Madeira')
+  await arrastar(page, 'Mapa Mapa 1', [5, 1], [8, 4])
+  await escolher('Líquido', 'Líquido', 'Lava')
+  await arrastar(page, 'Mapa Mapa 1', [9, 1], [10, 2])
+  await escolher('Parede', 'Parede', 'Tijolo')
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { materiais?: string; muro?: string } }).dados
+  await expect.poll(() => dados().muro).toBe('tijolo')
+  expect(dados().materiais?.split('m').length).toBe(17)
+  expect(dados().materiais?.split('l').length).toBe(5)
+  expect(erros).toEqual([])
+})
+
 test('o jogador vê só o revelado e move a própria ficha', async ({ page }) => {
   const erros = vigiarErros(page)
   const ficha = guerreiro(1)

@@ -1,6 +1,7 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { chaoEm, paredes, type Casa, type Mapa, type Objeto } from '../../../mapas/mapa'
-import { CORES_DA_LAJE, CORES_DO_MURO, desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
+import { desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
+import { Camadas } from './Camadas'
 import { Degrades, DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
@@ -58,24 +59,12 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
         <path key={i} d={d} fill={fundo.manchas[i]} />
       ))}
       {fundo.traco && <path d={p.detalhes} fill="none" stroke={fundo.traco.cor} strokeWidth={1.2} opacity={0.7} />}
-      <path d={p.rejunte} fill="#4a4339" />
-      {p.lajes.map((d, i) => (
-        <path key={i} d={d} fill={CORES_DA_LAJE[i]} />
-      ))}
-      <path d={p.luzes} stroke="#fff" opacity={0.18} />
-      <path d={p.sombras} stroke="#000" opacity={0.28} />
-      <path d={p.cascalho} fill="#000" opacity={0.25} />
-      <path d={p.rachaduras} fill="none" stroke="#3c352c" />
-      <path className="mapa__agua" d={p.agua} />
-      <path d={p.margens} fill="none" stroke="#2e3b38" strokeWidth={3} strokeLinecap="round" />
-      <path d={p.ondas} fill="none" stroke="#bfe6ee" opacity={0.45} />
+      <Camadas camadas={p.chao} />
+      <path d={p.margens} fill="none" stroke="#1f1a14" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
       <path className="mapa__grade" d={p.grade} />
       <path d={p.sombraDoMuro} fill="none" stroke="#000" strokeWidth={6} opacity={0.22} />
       <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={11} strokeLinecap="square" />
-      {p.blocos.map((d, i) => (
-        <path key={i} d={d} fill={CORES_DO_MURO[i]} />
-      ))}
-      <path d={p.brilhoDoMuro} stroke="#fff" opacity={0.22} />
+      <Camadas camadas={p.blocos} />
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')
         .map(([k]) => (

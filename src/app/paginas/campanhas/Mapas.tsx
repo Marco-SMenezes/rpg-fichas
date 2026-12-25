@@ -16,6 +16,7 @@ import {
   type Lado,
   type Mapa,
   type TipoDeObjeto,
+  type Material,
 } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { carregarCombate, novoCombate } from '../../../nuvem/combate'
@@ -101,6 +102,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [nome, setNome] = useState(salvo.nome)
   const [ferramenta, setFerramenta] = useState<Ferramenta>('sala')
   const [objeto, setObjeto] = useState<TipoDeObjeto>('pilar')
+  const [piso, setPiso] = useState<Material>('p')
+  const [liquido, setLiquido] = useState<Material>('a')
   const [arraste, setArraste] = useState<{ a: Casa; b: Casa } | null>(null)
   const [passado, setPassado] = useState<Mapa[]>([])
   const [zoom, setZoom] = useState(30)
@@ -162,7 +165,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
     if (!arraste) return
     const { a, b } = arraste
     setArraste(null)
-    mudar(ferramenta === 'apagar' ? apagarArea(mapa, a, b) : pintarArea(mapa, a, b, ferramenta === 'agua' ? 'a' : 'p'))
+    mudar(ferramenta === 'apagar' ? apagarArea(mapa, a, b) : pintarArea(mapa, a, b, ferramenta === 'agua' ? liquido : piso))
   }
 
   async function usarNoCombate() {
@@ -234,6 +237,12 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
         <MenuDoMapa
           ferramenta={ferramenta}
           objeto={objeto}
+          piso={piso}
+          liquido={liquido}
+          muro={mapa.muro ?? 'pedra'}
+          aoEscolherPiso={setPiso}
+          aoEscolherLiquido={setLiquido}
+          aoEscolherMuro={(muro) => mudar({ ...mapa, muro: muro === 'pedra' ? undefined : muro })}
           fundo={mapa.fundo ?? 'rocha'}
           aoEscolher={setFerramenta}
           aoEscolherObjeto={setObjeto}
