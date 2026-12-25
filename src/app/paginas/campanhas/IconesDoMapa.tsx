@@ -60,15 +60,14 @@ const OBJETOS_DE_FRENTE: Record<TipoDeObjeto, React.ReactNode> = {
     </>
   ),
   escada: <path d="M2 27v-6h6.5v-6H15V9h6.5V3H28v24z" fill={PEDRA} />,
+  // Mesa de tampo vazio com uma cadeira de cada lado, viradas para ela.
   mesa: (
-    <>
-      <path d="M5 16h3.5v11H5zM21.5 16H25v11h-3.5z" fill={MADEIRA} />
-      <path d="M2 12.5h26V17H2z" fill={MADEIRA} />
-      <path d="M6 6h5v6.5H6z" fill={PEDRA} />
-      <path d="M11 7.5q3 0 3 2t-3 2" fill="none" />
-      <path d="M19 7h3v5.500h-3z" fill="#efe6cc" />
-      <path d="M20.500 2q2 2.500 0 4q-2-1.500 0-4z" fill="#f0a63a" />
-    </>
+    <g fill={MADEIRA}>
+      <path d="M0.5 6h3v21h-3zM3.5 18h4.5v3H3.5zM5.5 21H8v6H5.5z" />
+      <path d="M26.5 6h3v21h-3zM22 18h4.5v3H22zM22 21h2.5v6H22z" />
+      <path d="M13.5 15h3v10h-3zM11 24.5h8V27h-8z" />
+      <path d="M9 11.500h12v3.500H9z" />
+    </g>
   ),
   armadilha: (
     <>
