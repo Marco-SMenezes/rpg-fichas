@@ -1,7 +1,24 @@
-/** Os ícones do menu do mapa: desenhos coloridos sobre quadro claro, todos do mesmo tamanho. */
+/** Os ícones do menu do mapa: as coisas do mapa em desenhos coloridos sobre quadro claro, todos do mesmo tamanho. */
 import type { TipoDeObjeto } from '../../../mapas/mapa'
 
 export type DesenhoDoIcone = TipoDeObjeto | 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'apagar' | 'fundo'
+
+/** O que não é coisa do mapa (mover, apagar, fundo) é um símbolo claro sobre quadro de pedra escura. */
+type Simbolo = 'mover' | 'apagar' | 'fundo'
+const SIMBOLOS: Record<Simbolo, React.ReactNode> = {
+  mover: (
+    <path d="M15 3l4 5h-2.800v5.800H22V11l5 4-5 4v-2.800h-5.800V22H19l-4 5-4-5h2.800v-5.800H8V19l-5-4 5-4v2.800h5.800V8H11z" fill="currentColor" />
+  ),
+  apagar: <path d="M8 8l14 14M22 8L8 22" stroke="currentColor" strokeWidth={4} strokeLinecap="round" />,
+  fundo: (
+    <path
+      d="M4 5h22v20H4zM6 7v16h18V7zM7 22l6-9 4 5 2-2.500 4 6.500zM17.500 11a2.200 2.200 0 1 0 4.400 0a2.200 2.200 0 1 0-4.400 0z"
+      fill="currentColor"
+      fillRule="evenodd"
+    />
+  ),
+}
+const ehSimbolo = (t: DesenhoDoIcone): t is Simbolo => t in SIMBOLOS
 
 const MADEIRA = '#9a6233'
 const FERRO = '#4a4a52'
@@ -9,8 +26,7 @@ const PEDRA = '#8d877c'
 const OURO = '#d9a93f'
 
 /** Os objetos vistos de frente ou de lado, que se reconhecem melhor que de cima (no mapa continuam de cima). */
-const DESENHOS: Record<DesenhoDoIcone, React.ReactNode> = {
-  mover: <path d="M15 1.500l5 6h-3V13h5.500v-3l6 5-6 5v-3H17v5.500h3l-5 6-5-6h3V17H7.500v3l-6-5 6-5v3H13V7.500h-3z" fill={OURO} />,
+const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
   // Uma sala vista de cima: piso de lajes cercado pelo muro.
   sala: (
     <>
@@ -37,15 +53,6 @@ const DESENHOS: Record<DesenhoDoIcone, React.ReactNode> = {
       <path d="M12 6v23M18 6v23" fill="none" strokeWidth={0.8} />
       <path d="M7 13h10v2.500H7zM7 23h10v2.500H7z" fill={FERRO} />
       <circle cx={20} cy={19} r={1.8} fill={OURO} />
-    </>
-  ),
-  apagar: <path d="M3 8l5-5 7 7 7-7 5 5-7 7 7 7-5 5-7-7-7 7-5-5 7-7z" fill="#c8483a" />,
-  fundo: (
-    <>
-      <path d="M2 4h26v22H2z" fill="#9fd0ea" />
-      <circle cx={22} cy={10} r={3.5} fill="#ffd56a" />
-      <path d="M2 21l8-11 9 11z" fill={PEDRA} />
-      <path d="M2 26v-6q7-5 14 0t12-1v7z" fill="#5a9a40" />
     </>
   ),
   pilar: (
@@ -108,10 +115,14 @@ const DESENHOS: Record<DesenhoDoIcone, React.ReactNode> = {
 
 export function IconeDoMapa({ tipo }: { tipo: DesenhoDoIcone }) {
   return (
-    <svg className="mapa__amostra" viewBox="-1 -1 32 32" aria-hidden="true" focusable="false">
-      <g stroke="#2a2119" strokeWidth={1.3} strokeLinejoin="round">
-        {DESENHOS[tipo]}
-      </g>
+    <svg className={`mapa__amostra${ehSimbolo(tipo) ? ' mapa__amostra--simbolo' : ''}`} viewBox="-1 -1 32 32" aria-hidden="true" focusable="false">
+      {ehSimbolo(tipo) ? (
+        SIMBOLOS[tipo]
+      ) : (
+        <g stroke="#2a2119" strokeWidth={1.3} strokeLinejoin="round">
+          {DESENHOS[tipo]}
+        </g>
+      )}
     </svg>
   )
 }
