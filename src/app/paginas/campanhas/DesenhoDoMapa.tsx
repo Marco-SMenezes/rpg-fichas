@@ -1,5 +1,5 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { chaoEm, paredes, portaEm, type Casa, type Mapa, type Objeto } from '../../../mapas/mapa'
+import { bordaEntre, casasDoObjeto, chaoEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
 import { desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 import { Camadas } from './Camadas'
 import { JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
@@ -33,12 +33,22 @@ function encostar(o: Objeto, muros: Set<string>): ObjetoPosto {
   return o
 }
 
+/** Os lados em que a peça faz divisa com um muro, para ela parar na face dele. */
+function folgar(o: Objeto, muros: Set<string>, grossura: number): ObjetoPosto {
+  if (o.tipo === 'tocha') return encostar(o, muros)
+  const casas = casasDoObjeto(o)
+  const lado = (nome: Lado) => (casas.some((c) => muros.has(bordaEntre(c, nome))) ? grossura / 2 : 0)
+  return { ...o, folga: { cima: lado('norte'), baixo: lado('sul'), esquerda: lado('oeste'), direita: lado('leste') } }
+}
+
 /** Pedra, muros, portas e objetos. Só é redesenhado quando o mapa muda. */
 const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) {
   const p = desenharPedra(mapa)
   const muros = new Set(paredes(mapa))
   // O tapete é desenhado antes, por baixo do resto.
-  const objetos = mapa.objetos.map((o) => encostar(o, muros)).sort((a, b) => Number(b.tipo === 'tapete') - Number(a.tipo === 'tapete'))
+  const objetos = mapa.objetos
+    .map((o) => folgar(o, muros, p.grossuraDoMuro))
+    .sort((a, b) => Number(b.tipo === 'tapete') - Number(a.tipo === 'tapete'))
   const fundo = DESENHO_DO_FUNDO[mapa.fundo ?? 'rocha']
   return (
     <g>

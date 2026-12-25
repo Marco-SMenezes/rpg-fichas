@@ -31,11 +31,20 @@ export function Degrades({ id }: { id: string }) {
   )
 }
 
-/** Folhas do vaso: ângulo, comprimento e verde. A ordem é a de desenhar. */
-const FOLHAGEM: [number, number, string][] = [
-  ...[8, 52, 101, 139, 187, 231, 278, 322].map((g, i): [number, number, string] => [g, 13 + (i % 3), '#2e4a22']),
-  ...[31, 79, 122, 168, 212, 257, 301, 347].map((g, i): [number, number, string] => [g, 10 + (i % 2) * 1.5, '#47702c']),
-  ...[15, 88, 150, 236, 310].map((g, i): [number, number, string] => [g, 6.5 + (i % 2), '#6c9440']),
+/** A moita do vaso: centro, raio e verde de cada tufo, dos de baixo para os de cima. */
+const MOITA: [number, number, number, string][] = [
+  [11, 11, 4.6, '#3c5f27'],
+  [19.5, 11.5, 4.4, '#3c5f27'],
+  [20, 19, 4.6, '#3c5f27'],
+  [11, 19.5, 4.4, '#3c5f27'],
+  [15.5, 9.5, 3.8, '#4f7a30'],
+  [9.5, 15.5, 3.8, '#4f7a30'],
+  [21, 15, 3.6, '#4f7a30'],
+  [15, 20.5, 3.8, '#4f7a30'],
+  [13, 13.5, 3.8, '#6b9a41'],
+  [17.5, 16.5, 3.6, '#6b9a41'],
+  [16.5, 12.5, 2.6, '#86b554'],
+  [13, 17, 2.4, '#86b554'],
 ]
 
 function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
@@ -201,30 +210,30 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
           ))}
         </>
       )
-    // Balcão: tampo claro e largo, e do lado de fora a frente escura com almofadas. Atravessa a casa para emendar.
+    // Balcão: tampo de mogno bem escuro com friso de latão, para se destacar do assoalho, e a frente almofadada.
     case 'balcao':
       return (
         <>
-          <rect x={0} y={2} width={30} height={26} fill="#4a2c14" />
+          <rect x={0} y={2} width={30} height={26} fill="#24100a" />
           {[2, 17].map((x) => (
-            <rect key={x} x={x} y={3.5} width={11} height={4} rx={1} fill="#7a4d27" />
+            <rect key={x} x={x} y={3.5} width={11} height={4} rx={1} fill="#4a2014" />
           ))}
-          <rect x={0} y={9} width={30} height={17} fill="#b98250" />
-          <path d="M0 15h30M0 20.500h30" stroke="#8a5a30" strokeWidth={0.7} />
-          <path d="M0 10.500h30" stroke="#e3b57c" strokeWidth={1.6} />
-          <path d="M0 2h30M0 9h30M0 26h30M0 28h30" stroke="#25170a" strokeWidth={1.3} />
+          <rect x={0} y={9} width={30} height={17} fill="#6b2a1c" />
+          <path d="M0 16h30M0 21h30" stroke="#541f14" strokeWidth={0.8} />
+          <path d="M0 11h30" stroke="#e8bd55" strokeWidth={2} />
+          <path d="M0 2h30M0 9h30M0 26h30M0 28h30" stroke="#120804" strokeWidth={1.5} />
         </>
       )
     case 'balcao-canto':
       return (
         <>
-          <path d="M0 2H28V30H2V28H0Z" fill="#4a2c14" />
-          <rect x={2} y={3.5} width={12} height={4} rx={1} fill="#7a4d27" />
-          <rect x={22.5} y={14} width={4} height={13} rx={1} fill="#7a4d27" />
-          <path d="M0 9H21V30H4V26H0Z" fill="#b98250" />
-          <path d="M0 15h15v15M0 20.500h9.500v9.500" fill="none" stroke="#8a5a30" strokeWidth={0.7} />
-          <path d="M0 10.500h19.500V30" fill="none" stroke="#e3b57c" strokeWidth={1.6} />
-          <path d="M0 2H28V30M0 9H21V30M0 26H4V30M0 28H2V30" fill="none" stroke="#25170a" strokeWidth={1.3} />
+          <path d="M0 2H28V30H2V28H0Z" fill="#24100a" />
+          <rect x={2} y={3.5} width={12} height={4} rx={1} fill="#4a2014" />
+          <rect x={22.5} y={14} width={4} height={13} rx={1} fill="#4a2014" />
+          <path d="M0 9H21V30H4V26H0Z" fill="#6b2a1c" />
+          <path d="M0 16h14v14M0 21h9v9" fill="none" stroke="#541f14" strokeWidth={0.8} />
+          <path d="M0 11h19v19" fill="none" stroke="#e8bd55" strokeWidth={2} />
+          <path d="M0 2H28V30M0 9H21V30M0 26H4V30M0 28H2V30" fill="none" stroke="#120804" strokeWidth={1.5} />
         </>
       )
     case 'lareira':
@@ -268,17 +277,14 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
           <circle cx={30} cy={45} r={7} fill="#3d1d3a" stroke="#e3c586" strokeWidth={1.5} />
         </>
       )
-    // Vaso de barro com terra, e a folhagem em três camadas, das folhas escuras de baixo às claras de cima.
+    // Vaso de barro visto de cima, com a borda à mostra, e uma moita de folhas redondas dentro.
     case 'vaso':
       return (
         <>
-          <circle cx={15} cy={15} r={11.5} fill="#9a4f31" stroke="#25170a" strokeWidth={1.3} />
-          <circle cx={15} cy={15} r={9} fill="#3a2414" stroke="#c0704a" strokeWidth={1.2} />
-          {FOLHAGEM.map(([giro, comprimento, cor]) => (
-            <g key={`${giro}${cor}`} transform={`rotate(${giro} 15 15)`}>
-              <path d={`M15 15q-3.4 ${-comprimento * 0.55} 0 ${-comprimento}q3.4 ${comprimento * 0.45} 0 ${comprimento}z`} fill={cor} />
-              <path d={`M15 14v${3 - comprimento}`} stroke="#1f3316" strokeWidth={0.4} />
-            </g>
+          <circle cx={15} cy={15} r={12.5} fill="#b4643f" stroke="#25170a" strokeWidth={1.4} />
+          <circle cx={15} cy={15} r={9.5} fill="#3a2414" stroke="#7d3f26" strokeWidth={1} />
+          {MOITA.map(([x, y, r, cor]) => (
+            <circle key={`${x},${y}`} cx={x} cy={y} r={r} fill={cor} stroke="#22381a" strokeWidth={0.7} />
           ))}
         </>
       )
@@ -289,10 +295,14 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
 const COM_BLOCO: TipoDeObjeto[] = ['pilar', 'bau', 'mesa', 'escada', 'cama', 'barril']
 const SEM_SOMBRA: TipoDeObjeto[] = ['tocha', 'armadilha', 'tapete', 'balcao', 'balcao-canto']
 
+const REDONDOS: TipoDeObjeto[] = ['barril', 'pilar', 'vaso', 'banqueta', 'mesa-redonda']
+
 export interface ObjetoPosto extends Objeto {
   /** Deslocamento dentro da casa (a tocha encosta no muro). */
   dx?: number
   dy?: number
+  /** Quanto o muro toma de cada lado; a peça encolhe para não entrar nele. */
+  folga?: { cima: number; baixo: number; esquerda: number; direita: number }
 }
 
 export function DesenhoDoObjeto({ o, id }: { o: ObjetoPosto; id: string }) {
@@ -301,8 +311,16 @@ export function DesenhoDoObjeto({ o, id }: { o: ObjetoPosto; id: string }) {
   const [l, a] = giro % 2 ? [t.a, t.l] : [t.l, t.a]
   // Gira em volta do canto e traz de volta para as casas ocupadas.
   const volta = [undefined, `translate(${l * U},0) rotate(90)`, `translate(${l * U},${a * U}) rotate(180)`, `translate(0,${a * U}) rotate(270)`][giro]
+  const f = o.folga ?? { cima: 0, baixo: 0, esquerda: 0, direita: 0 }
+  let ex = (l * U - f.esquerda - f.direita) / (l * U)
+  let ey = (a * U - f.cima - f.baixo) / (a * U)
+  // Peça redonda encolhe por igual, para não virar oval.
+  if (REDONDOS.includes(o.tipo)) ex = ey = Math.min(ex, ey)
+  const x = o.x * U + (o.dx ?? 0) + f.esquerda + (l * U * (1 - ex) - f.esquerda - f.direita) / 2
+  const y = o.y * U + (o.dy ?? 0) + f.cima + (a * U * (1 - ey) - f.cima - f.baixo) / 2
+  const escala = `scale(${ex},${ey})`
   return (
-    <g transform={`translate(${o.x * U + (o.dx ?? 0)},${o.y * U + (o.dy ?? 0)})`} className="mapa__objeto">
+    <g transform={`translate(${x},${y}) ${escala}`} className="mapa__objeto">
       <title>{t.nome}</title>
       {COM_BLOCO.includes(o.tipo) && <rect x={3} y={5} width={l * U - 3} height={a * U - 4} rx={U / 3} fill="#000" opacity={0.25} />}
       <g filter={COM_BLOCO.includes(o.tipo) || SEM_SOMBRA.includes(o.tipo) ? undefined : `url(#${id}-sombra)`}>
