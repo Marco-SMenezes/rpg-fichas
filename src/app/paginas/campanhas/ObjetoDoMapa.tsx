@@ -150,17 +150,6 @@ function Prato({ x, y, s }: { x: number; y: number; s: number }) {
   )
 }
 
-function Vela({ x, y }: { x: number; y: number }) {
-  return (
-    <g transform={`translate(${x},${y})`}>
-      <circle r={3.4} fill="#8b7445" stroke={LINHA} strokeWidth={0.5} />
-      <path d="M-1.900.2a1.900 1.900 0 1 1 3.8 0q0 2.400-1 1.600t-1.4.2q-1.400.4-1.4-1.8z" fill="#e6dcc0" />
-      <path d="M0 .8c-1.200-1-.4-2.4.3-3.400.3 1.3 1.3 2.400-.3 3.400z" fill="#f09a2c" />
-      <circle r={5.5} fill="#ffb347" opacity={0.14} />
-    </g>
-  )
-}
-
 /** Pontos de costura. */
 const Costura = ({ d }: { d: string }) => <path d={d} fill="none" stroke="#d7bfa0" strokeWidth={0.4} strokeDasharray="1 1.100" opacity={0.7} />
 
@@ -226,14 +215,6 @@ function Forma({ tipo, id, s }: { tipo: TipoDeObjeto; id: string; s: number }) {
           ))}
           <rect x={4} y={12} width={52} height={36} rx={3} fill={madeira} stroke={LINHA} strokeWidth={1.08} />
           <Veios x={5} y={13} w={50} h={34} s={s} tabuas={4} />
-          <Caneca x={14 + acaso(s) * 6} y={20} s={s + 1} />
-          <Caneca x={44} y={36 + acaso(s + 2) * 5} s={s + 3} />
-          <Vela x={30} y={30} />
-          <g transform={`translate(40,21) rotate(${-20 + acaso(s + 4) * 40})`}>
-            <rect x={-3} y={-4} width={6} height={8} rx={0.6} fill="#d9d2c2" stroke="#6b6354" strokeWidth={0.4} />
-            <path d="M0-1.500l1.400 1.500L0 1.500-1.400 0z" fill="#8a3f38" />
-            <rect x={2} y={-3} width={6} height={8} rx={0.6} fill="#d9d2c2" stroke="#6b6354" strokeWidth={0.4} transform="rotate(18 2 -3)" />
-          </g>
         </>
       )
     case 'escada':
@@ -397,10 +378,6 @@ function Forma({ tipo, id, s }: { tipo: TipoDeObjeto; id: string; s: number }) {
           />
           <ellipse cx={40} cy={38} rx={1} ry={2} fill="#35230f" />
           <circle cx={30} cy={30} r={17} fill="none" stroke="#d9b98c" strokeWidth={0.45} strokeDasharray="14 9 6 11" opacity={0.4} />
-          <Prato x={23} y={23} s={s + 1} />
-          <Caneca x={38} y={24} s={s + 2} />
-          <Caneca x={24} y={39} s={s + 3} />
-          <Vela x={33} y={33} />
         </>
       )
     case 'mesa-comprida':
@@ -420,19 +397,6 @@ function Forma({ tipo, id, s }: { tipo: TipoDeObjeto; id: string; s: number }) {
           <Caneca x={56} y={36} s={s + 4} />
           <Prato x={70} y={23} s={s + 6} />
           <Caneca x={79} y={26} s={s + 7} />
-          <Vela x={36} y={29} />
-          <g transform="translate(58,26) rotate(-14)">
-            <ellipse rx={6} ry={3.2} fill="#a9763f" stroke="#5f3f1f" strokeWidth={0.6} />
-            <path d="M-3-1.500l1.500 2.500M0-2l1.500 3M3-1.500l1 2.500" stroke="#d9b073" strokeWidth={0.6} />
-          </g>
-          {[
-            [30, 37],
-            [32.5, 35.5],
-            [63, 31],
-            [21, 32],
-          ].map(([x, y]) => (
-            <circle key={`${x},${y}`} cx={x} cy={y} r={0.55} fill="#c99d62" />
-          ))}
         </>
       )
     // Balcão: tampo de mogno bem escuro com friso de latão, para se destacar do assoalho, e a frente almofadada.
