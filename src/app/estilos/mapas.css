@@ -160,6 +160,12 @@
   outline: 1px solid rgb(150 140 125 / 0.8);
   outline-offset: -1px;
 }
+.mapa__amostra--icone {
+  --pedra: #2f2c31;
+  padding: 2px;
+  background: var(--pedra);
+  color: #d9d2c3;
+}
 .mapa__alcance {
   fill: var(--acento);
   opacity: 0.35;
