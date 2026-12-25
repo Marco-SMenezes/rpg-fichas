@@ -217,3 +217,10 @@
   border-radius: 50%;
   flex: none;
 }
+
+/* Muitos móveis: em vez de uma coluna comprida, três. */
+.mapa__coluna--grade {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  align-content: start;
+}

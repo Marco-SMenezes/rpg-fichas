@@ -18,6 +18,18 @@ export const OBJETOS = [
   { tipo: 'cama', nome: 'Cama', l: 1, a: 2 },
   { tipo: 'barril', nome: 'Barril', l: 1, a: 1 },
   { tipo: 'tocha', nome: 'Tocha', l: 1, a: 1 },
+  { tipo: 'cadeira', nome: 'Cadeira', l: 1, a: 1 },
+  { tipo: 'banqueta', nome: 'Banqueta', l: 1, a: 1 },
+  { tipo: 'poltrona', nome: 'Poltrona', l: 1, a: 1 },
+  { tipo: 'banco', nome: 'Banco', l: 2, a: 1 },
+  { tipo: 'mesa-redonda', nome: 'Mesa redonda', l: 2, a: 2 },
+  { tipo: 'mesa-comprida', nome: 'Mesa comprida', l: 3, a: 2 },
+  { tipo: 'balcao', nome: 'Balcão', l: 1, a: 1 },
+  { tipo: 'balcao-canto', nome: 'Canto do balcão', l: 1, a: 1 },
+  { tipo: 'lareira', nome: 'Lareira', l: 2, a: 1 },
+  { tipo: 'estante', nome: 'Estante', l: 2, a: 1 },
+  { tipo: 'tapete', nome: 'Tapete', l: 2, a: 3 },
+  { tipo: 'vaso', nome: 'Vaso de planta', l: 1, a: 1 },
 ] as const
 export type TipoDeObjeto = (typeof OBJETOS)[number]['tipo']
 
@@ -82,6 +94,8 @@ export interface Casa {
 }
 export interface Objeto extends Casa {
   tipo: TipoDeObjeto
+  /** Quartos de volta no sentido do relógio; sem valor, a posição de origem. */
+  giro?: 1 | 2 | 3
 }
 export interface Mapa {
   largura: number
@@ -110,7 +124,8 @@ export const tamanhoDoObjeto = (tipo: TipoDeObjeto) => OBJETOS.find((o) => o.tip
 
 /** As casas que o objeto ocupa, a partir da de cima à esquerda. */
 export function casasDoObjeto(o: Objeto): Casa[] {
-  const { l, a } = tamanhoDoObjeto(o.tipo)
+  const t = tamanhoDoObjeto(o.tipo)
+  const [l, a] = (o.giro ?? 0) % 2 ? [t.a, t.l] : [t.l, t.a]
   return Array.from({ length: l * a }, (_, i) => ({ x: o.x + (i % l), y: o.y + Math.floor(i / l) }))
 }
 
@@ -194,7 +209,9 @@ export function normalizarMapa(x: unknown): Mapa {
   const bordas = Object.fromEntries(
     Object.entries(d.bordas ?? {}).filter(([k, v]) => /^\d+,\d+,[hv]$/.test(k) && (v === 'parede' || v === 'porta' || v === 'janela')),
   )
-  const objetos = (Array.isArray(d.objetos) ? d.objetos : []).filter((o) => !!o && OBJETOS.some((t) => t.tipo === o.tipo) && dentro(base, o))
+  const objetos = (Array.isArray(d.objetos) ? d.objetos : [])
+    .filter((o) => !!o && OBJETOS.some((t) => t.tipo === o.tipo) && dentro(base, o))
+    .map(({ giro, ...o }) => (giro === 1 || giro === 2 || giro === 3 ? { ...o, giro } : o))
   const fundo = FUNDOS.find((f) => f.tipo === d.fundo)?.tipo
   const muro = PAREDES.find((p) => p.tipo === d.muro)?.tipo
   const materiais = String(d.materiais ?? '')
@@ -295,18 +312,38 @@ export function bordaPerto(p: Casa & { fx: number; fy: number }): { chave: strin
   return { chave: bordaEntre(p, lado), distancia }
 }
 
+/** O tapete é chão: os outros móveis ficam em cima dele. */
+const camada = (tipo: TipoDeObjeto) => (tipo === 'tapete' ? 0 : 1)
+const ocupa = (o: Objeto, casa: Casa) => casasDoObjeto(o).some((k) => k.x === casa.x && k.y === casa.y)
+
 /**
- * Põe o objeto a partir da casa tocada; ele precisa caber inteiro no piso e toma o lugar do que estiver embaixo.
- * Tocar num objeto igual tira.
+ * Põe o objeto a partir da casa tocada; ele precisa caber inteiro no piso e toma o lugar do que estiver na mesma camada.
+ * Tocar num objeto igual gira um quarto de volta, pulando a posição que não cabe.
  */
 export function porObjeto(m: Mapa, c: Casa, tipo: TipoDeObjeto): Mapa {
-  const ocupa = (o: Objeto, casa: Casa) => casasDoObjeto(o).some((k) => k.x === casa.x && k.y === casa.y)
-  const tocado = m.objetos.find((o) => ocupa(o, c))
-  if (tocado?.tipo === tipo) return { ...m, objetos: m.objetos.filter((o) => o !== tocado) }
+  const vizinhos = m.objetos.filter((o) => camada(o.tipo) === camada(tipo))
+  const tocado = vizinhos.find((o) => ocupa(o, c))
+  if (tocado?.tipo === tipo) {
+    const outros = vizinhos.filter((o) => o !== tocado)
+    for (let i = 1; i < 4; i++) {
+      const giro = ((tocado.giro ?? 0) + i) % 4
+      const { giro: _, ...base } = tocado
+      const girado: Objeto = giro ? { ...base, giro: giro as 1 | 2 | 3 } : base
+      if (casasDoObjeto(girado).every((k) => andavel(m, k) && !outros.some((o) => ocupa(o, k))))
+        return { ...m, objetos: m.objetos.map((o) => (o === tocado ? girado : o)) }
+    }
+    return m
+  }
   const novo: Objeto = { x: c.x, y: c.y, tipo }
   const casas = casasDoObjeto(novo)
   if (!casas.every((k) => andavel(m, k))) return m
-  return { ...m, objetos: [...m.objetos.filter((o) => !casas.some((k) => ocupa(o, k))), novo] }
+  return { ...m, objetos: [...m.objetos.filter((o) => !vizinhos.includes(o) || !casas.some((k) => ocupa(o, k))), novo] }
+}
+
+/** Tira o que está na casa: primeiro o que fica por cima. */
+export function tirarObjeto(m: Mapa, c: Casa): Mapa {
+  const [alvo] = m.objetos.filter((o) => ocupa(o, c)).sort((a, b) => camada(b.tipo) - camada(a.tipo))
+  return alvo ? { ...m, objetos: m.objetos.filter((o) => o !== alvo) } : m
 }
 
 /** Muda o tamanho mantendo o desenho no canto de cima à esquerda. */

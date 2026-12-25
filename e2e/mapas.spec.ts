@@ -174,7 +174,10 @@ test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal'
   const nome = 'Mapa Mapa 1'
   const escolher = async (ferramenta: string, opcao: string) => {
     await page.getByRole('button', { name: ferramenta, exact: true }).first().click()
-    await page.getByRole('group', { name: ferramenta === 'Sala' ? 'Chão' : ferramenta, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
+    await page
+      .getByRole('group', { name: ferramenta === 'Sala' ? 'Chão' : ferramenta, exact: true })
+      .getByRole('button', { name: opcao, exact: true })
+      .click()
   }
   const tocar = async (x: number, y: number) => {
     const svg = page.getByRole('group', { name: nome, exact: true })
@@ -215,5 +218,85 @@ test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal'
   await expect(page.locator('.mapa__canto')).toHaveCount(2)
   await page.screenshot({ path: 'test-results/casa.png' })
   await page.locator('.mapa__quadro').screenshot({ path: `/tmp/fotos/casa-${test.info().project.name}.png` })
+  expect(erros).toEqual([])
+})
+
+test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  const nome = 'Mapa Mapa 1'
+  const escolher = async (ferramenta: string, opcao: string) => {
+    const lista = ferramenta === 'Sala' ? 'Chão' : ferramenta
+    await page.getByRole('button', { name: ferramenta, exact: true }).first().click()
+    await page.getByRole('group', { name: lista, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
+  }
+  const tocar = async (x: number, y: number) => {
+    const svg = page.getByRole('group', { name: nome, exact: true })
+    await svg.scrollIntoViewIfNeeded()
+    const lado = (await svg.boundingBox())!.width / 20
+    await svg.click({ position: { x: (x + 0.5) * lado, y: (y + 0.5) * lado } })
+  }
+  await escolher('Sala', 'Tábuas corridas')
+  await arrastar(page, nome, [4, 2], [12, 11])
+  await escolher('Parede', 'Pedra com pilares')
+  const moveis: [string, [number, number][]][] = [
+    ['Tapete', [[4, 8]]],
+    ['Mesa', [[5, 9]]],
+    ['Mesa redonda', [[5, 3]]],
+    ['Mesa comprida', [[8, 9]]],
+    ['Lareira', [[8, 2]]],
+    [
+      'Balcão',
+      [
+        [10, 6],
+        [11, 6],
+        [12, 6],
+      ],
+    ],
+    ['Canto do balcão', [[9, 6]]],
+    [
+      'Banqueta',
+      [
+        [9, 5],
+        [10, 5],
+        [11, 5],
+      ],
+    ],
+    ['Estante', [[10, 2]]],
+    [
+      'Vaso de planta',
+      [
+        [4, 2],
+        [12, 11],
+      ],
+    ],
+    ['Poltrona', [[4, 6]]],
+    ['Cadeira', [[7, 6]]],
+    ['Banco', [[8, 11]]],
+    [
+      'Barril',
+      [
+        [12, 2],
+        [12, 3],
+      ],
+    ],
+  ]
+  for (const [movel, casas] of moveis) {
+    await escolher('Objeto', movel)
+    for (const [x, y] of casas) await tocar(x, y)
+  }
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { objetos: { tipo: string; giro?: number }[] } }).dados.objetos
+  await expect.poll(() => dados().length).toBe(20)
+  await escolher('Objeto', 'Canto do balcão')
+  for (let i = 0; i < 3; i++) await tocar(9, 6)
+  await expect.poll(() => dados().find((o) => o.tipo === 'balcao-canto')?.giro).toBe(3)
+  await page.screenshot({ path: 'test-results/moveis.png' })
+  await page.getByRole('button', { name: 'Objeto', exact: true }).first().click()
+  await page.screenshot({ path: `/tmp/fotos/lista-${test.info().project.name}.png` })
+  await page.getByRole('group', { name: 'Objeto', exact: true }).getByRole('button', { name: 'Tirar objeto' }).click()
+  await tocar(12, 3)
+  await expect.poll(() => dados().length).toBe(19)
   expect(erros).toEqual([])
 })

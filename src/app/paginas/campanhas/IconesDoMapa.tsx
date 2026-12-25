@@ -193,6 +193,88 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
       <path d="M4.800 7h20.400v3H4.800zM4.800 20h20.400v3H4.800z" fill={FERRO} />
     </>
   ),
+  cadeira: (
+    <>
+      <path d="M7 2h4v27H7z" fill={MADEIRA} />
+      <path d="M11 5h11v4H11zM11 11h11v3H11z" fill={MADEIRA} />
+      <path d="M11 16h13v4H11zM20 20h4v9h-4z" fill={MADEIRA} />
+    </>
+  ),
+  banqueta: (
+    <>
+      <path d="M8 13h3l-2 16H6zM19 13h3l2 16h-3zM13.5 13h3v14h-3z" fill={MADEIRA} />
+      <path d="M8 21h14v2.500H8z" fill={MADEIRA} />
+      <path d="M5 8q10-5 20 0v5H5z" fill="#9d3f35" />
+    </>
+  ),
+  poltrona: (
+    <>
+      <path d="M7 14V6q8-5 16 0v8z" fill="#9d3f35" />
+      <path d="M2 13h6v7h14v-7h6v13H2z" fill="#7a2f28" />
+      <path d="M8 16h14v4H8z" fill="#b9483c" />
+      <path d="M4 26h4v3H4zM22 26h4v3h-4z" fill={MADEIRA} />
+    </>
+  ),
+  banco: <path d="M2 13h26v5h-3v10h-4V18H9v10H5V18H2z" fill={MADEIRA} />,
+  'mesa-redonda': (
+    <>
+      <path d="M13 13h4v13h-4zM8 25h14v3H8z" fill={MADEIRA} />
+      <ellipse cx={15} cy={11} rx={13} ry={5.5} fill="#b57a42" />
+    </>
+  ),
+  'mesa-comprida': (
+    <>
+      <path d="M4 12h3v13H4zM23 12h3v13h-3z" fill={MADEIRA} />
+      <path d="M1 9h28v4H1z" fill="#b57a42" />
+      <path d="M2 21h26v3H2zM6 24h3v4H6zM21 24h3v4h-3z" fill={MADEIRA} />
+      <path d="M8 5h4v4H8zM18 5h4v4h-4z" fill={OURO} />
+    </>
+  ),
+  balcao: (
+    <>
+      <path d="M2 14h26v14H2z" fill={MADEIRA} />
+      <path d="M1 10h28v4H1z" fill="#b57a42" />
+      <path d="M6 17h7v8H6zM17 17h7v8h-7z" fill="#7a4d27" />
+      <path d="M7 3h5v7H7z" fill={OURO} />
+      <path d="M19 2h3v3q2 1 2 3v2h-7V8q0-2 2-3z" fill="#3f6b45" />
+    </>
+  ),
+  'balcao-canto': (
+    <>
+      <path d="M3 3h24v24h-9V12H3z" fill="#b57a42" />
+      <path d="M3 12h15v6H3zM18 27h9v2h-9z" fill="#7a4d27" />
+    </>
+  ),
+  lareira: (
+    <>
+      <path d="M2 4h26v5h-2v20H4V9H2z" fill={PEDRA} />
+      <path d="M8 29V17q7-7 14 0v12z" fill="#1d1a17" />
+      <path d="M10 27l10-3M10 24l10 3" fill="none" stroke="#5a3517" strokeWidth={2} />
+      <path d="M11 24c-1-3 1-3 1-6 2 1 1 3 2 3 0-2 1-3 1-5 2 2 1 4 2 5 0-1 1-1 1-2 2 3 0 7-3 7s-4-1-4-2z" fill="#c8481a" stroke="none" />
+      <path d="M13 24c0-2 1-2 1-4 1 1 1 2 1 2 1-1 1-2 1-3 1 2 2 5-1 6z" fill="#f09a2c" stroke="none" />
+    </>
+  ),
+  estante: (
+    <>
+      <path d="M3 2h24v27H3z" fill={MADEIRA} />
+      <path d="M6 5h18v9H6zM6 17h18v9H6z" fill="#3a2410" />
+      <path d="M7 7h3v7H7zM15 6h3v8h-3zM9 19h3v7H9zM19 18h3v8h-3z" fill="#9d3f35" />
+      <path d="M11 6h3v8h-3zM20 8h3v6h-3zM13 20h3v6h-3z" fill="#4f7a9a" />
+    </>
+  ),
+  tapete: (
+    <>
+      <path d="M8 2v3M12 2v3M18 2v3M22 2v3M8 25v3M12 25v3M18 25v3M22 25v3" fill="none" />
+      <path d="M5 5h20v20H5z" fill="#9d3f35" />
+      <path d="M15 8l7 7-7 7-7-7z" fill={OURO} />
+    </>
+  ),
+  vaso: (
+    <>
+      <path d="M15 17q-12-1-12-11 9 0 12 11zM15 17q12-1 12-11-9 0-12 11zM15 17q-6-9 0-15 6 6 0 15z" fill="#4f8a3a" />
+      <path d="M7 17h16l-3 12H10z" fill="#b4643f" />
+    </>
+  ),
   tocha: (
     <>
       <path d="M12.500 17h5L16 28h-2z" fill={MADEIRA} />

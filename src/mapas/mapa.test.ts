@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   alcance,
   alternarCanto,
+  casasDoObjeto,
+  tirarObjeto,
   cantoEm,
   apagarArea,
   bordaEntre,
@@ -13,7 +15,9 @@ import {
   pintarArea,
   materialEm,
   chaoEm,
-  usarPorta, portaEm, porObjeto,
+  usarPorta,
+  portaEm,
+  porObjeto,
   redimensionar,
   revelarArea,
   revelarNoTamanhoNovo,
@@ -86,7 +90,7 @@ describe('mapa', () => {
   it('objeto grande ocupa várias casas, precisa caber e sai com um toque em qualquer delas', () => {
     const m = porObjeto(sala(), { x: 1, y: 1 }, 'mesa')
     expect(m.objetos).toHaveLength(1)
-    expect(porObjeto(m, { x: 2, y: 2 }, 'mesa').objetos).toEqual([])
+    expect(tirarObjeto(m, { x: 2, y: 2 }).objetos).toEqual([])
     expect(porObjeto(sala(), { x: 3, y: 3 }, 'cama').objetos).toEqual([])
     // Outro objeto em cima de uma casa ocupada toma o lugar.
     expect(porObjeto(m, { x: 2, y: 2 }, 'bau').objetos).toEqual([{ x: 2, y: 2, tipo: 'bau' }])
@@ -176,5 +180,47 @@ describe('janelas e cantos', () => {
     expect(pintarArea(m, { x: 0, y: 1 }, { x: 0, y: 1 }, 'p').cantos).toBeUndefined()
     expect(apagarArea(m, { x: 1, y: 1 }, { x: 1, y: 1 }).cantos).toBeUndefined()
     expect(vistaDaMesa(m, '0'.repeat(64)).cantos).toBeUndefined()
+  })
+})
+
+describe('móveis', () => {
+  const sala = () => pintarArea(mapaVazio(10, 10), { x: 1, y: 1 }, { x: 6, y: 6 }, 'p')
+
+  it('tocar de novo no mesmo móvel gira, e o giro troca largura por altura', () => {
+    const m = porObjeto(sala(), { x: 2, y: 2 }, 'cama')
+    const g = porObjeto(m, { x: 2, y: 3 }, 'cama')
+    expect(g.objetos).toEqual([{ x: 2, y: 2, tipo: 'cama', giro: 1 }])
+    expect(casasDoObjeto(g.objetos[0]!)).toEqual([
+      { x: 2, y: 2 },
+      { x: 3, y: 2 },
+    ])
+    let volta = g
+    for (let i = 0; i < 3; i++) volta = porObjeto(volta, { x: 2, y: 2 }, 'cama')
+    expect(volta.objetos).toEqual([{ x: 2, y: 2, tipo: 'cama' }])
+  })
+
+  it('o giro pula a posição que não cabe', () => {
+    const m = porObjeto(sala(), { x: 6, y: 2 }, 'cama')
+    expect(porObjeto(m, { x: 6, y: 2 }, 'cama').objetos[0]!.giro).toBe(2)
+  })
+
+  it('o tapete fica por baixo dos outros móveis e tirar pega primeiro o de cima', () => {
+    let m = porObjeto(sala(), { x: 2, y: 2 }, 'tapete')
+    m = porObjeto(m, { x: 2, y: 2 }, 'mesa')
+    expect(m.objetos.map((o) => o.tipo).sort()).toEqual(['mesa', 'tapete'])
+    m = tirarObjeto(m, { x: 2, y: 2 })
+    expect(m.objetos.map((o) => o.tipo)).toEqual(['tapete'])
+    expect(tirarObjeto(m, { x: 2, y: 2 }).objetos).toEqual([])
+  })
+
+  it('guarda o giro ao ler e descarta giro inválido', () => {
+    const m = {
+      ...sala(),
+      objetos: [
+        { x: 2, y: 2, tipo: 'cama', giro: 3 },
+        { x: 4, y: 4, tipo: 'cama', giro: 9 },
+      ],
+    }
+    expect(normalizarMapa(m).objetos.map((o) => o.giro)).toEqual([3, undefined])
   })
 })
