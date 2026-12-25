@@ -1,5 +1,5 @@
 /** Os objetos do mapa, vistos de cima. Cada casa tem 30 × 30; os grandes ocupam mais de uma. */
-import { useId, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { tamanhoDoObjeto, type Objeto, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
 import { DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 
@@ -57,12 +57,6 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
           ))}
           <rect x={4} y={12} width={52} height={36} rx={3} fill={madeira} stroke="#25170a" strokeWidth={1.8} />
           <path d="M5 21h50M5 30h50M5 39h50" stroke="#3b2410" strokeWidth={0.8} />
-          <circle cx={17} cy={24} r={6} fill="#cfc8b8" stroke="#555" />
-          <circle cx={17} cy={24} r={2.6} fill="#8a5a3a" />
-          <circle cx={42} cy={37} r={6} fill="#cfc8b8" stroke="#555" />
-          <circle cx={31} cy={21} r={3.2} fill="#a8a29a" stroke="#333" />
-          <rect x={25} y={33} width={3} height={7} fill="#e8dfc4" />
-          <circle cx={26.5} cy={31} r={2} fill="#ffd56a" />
         </>
       )
     case 'escada':
@@ -144,20 +138,6 @@ function Quadro({ x = 0, y = 0, lado = U, children }: { x?: number; y?: number; 
       <rect x={x} y={y} width={lado} height={lado} fill="#938a7a" />
       {children}
     </svg>
-  )
-}
-
-/** O desenho de um objeto sozinho, centrado no quadro (para o menu). */
-export function AmostraDoObjeto({ tipo }: { tipo: TipoDeObjeto }) {
-  const id = useId()
-  const { l, a } = tamanhoDoObjeto(tipo)
-  // A tocha é pequena dentro da casa: o quadro chega mais perto para ela ficar do porte das outras.
-  const lado = tipo === 'tocha' ? 24 : Math.max(l, a) * U
-  return (
-    <Quadro x={(l * U - lado) / 2} y={tipo === 'tocha' ? 2 : (a * U - lado) / 2} lado={lado}>
-      <Degrades id={id} />
-      <Forma tipo={tipo} id={id} />
-    </Quadro>
   )
 }
 

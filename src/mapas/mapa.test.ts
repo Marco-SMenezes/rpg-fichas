@@ -9,7 +9,9 @@ import {
   normalizarMapa,
   paredes,
   pintarArea,
-  porObjeto,
+  materialEm,
+  chaoEm,
+  usarPorta, portaEm, porObjeto,
   redimensionar,
   revelarArea,
   revelarNoTamanhoNovo,
@@ -101,6 +103,36 @@ describe('mapa', () => {
     expect(redimensionar(m, 10, 10).fundo).toBe('grama')
     expect(vistaDaMesa(m, '0'.repeat(48)).fundo).toBe('grama')
     expect(normalizarMapa({ ...m, fundo: 'lava' }).fundo).toBeUndefined()
+  })
+  it('guarda o material de cada casa e a parede do mapa, sem mostrar o que está escondido', () => {
+    const lava = pintarArea(sala(), { x: 1, y: 1 }, { x: 1, y: 1 }, 'l')
+    expect(chaoEm(lava, { x: 1, y: 1 })).toBe('a')
+    expect(materialEm(lava, { x: 1, y: 1 })).toBe('l')
+    const m = { ...pintarArea(lava, { x: 2, y: 1 }, { x: 2, y: 1 }, 'm'), muro: 'tijolo' as const }
+    expect(materialEm(normalizarMapa(m), { x: 2, y: 1 })).toBe('m')
+    expect(materialEm(redimensionar(m, 10, 10), { x: 1, y: 1 })).toBe('l')
+    expect(redimensionar(m, 10, 10).muro).toBe('tijolo')
+    expect(vistaDaMesa(m, '0'.repeat(48)).materiais).toBeUndefined()
+    // Pintar de novo com o comum, ou apagar, tira o material.
+    expect(pintarArea(lava, { x: 1, y: 1 }, { x: 1, y: 1 }, 'p').materiais).toBeUndefined()
+    expect(apagarArea(lava, { x: 1, y: 1 }, { x: 1, y: 1 }).materiais).toBeUndefined()
+    expect(normalizarMapa({ ...m, muro: 'ouro' }).muro).toBeUndefined()
+  })
+  it('a porta abre e fecha no toque, troca de tipo, e a secreta fechada vira parede para a mesa', () => {
+    const k = '1,1,h'
+    let m = usarPorta(sala(), k, 'ferro')
+    expect(portaEm(m, k)).toEqual({ tipo: 'ferro', aberta: false })
+    m = usarPorta(m, k, 'ferro')
+    expect(portaEm(m, k).aberta).toBe(true)
+    m = usarPorta(m, k, 'secreta')
+    expect(portaEm(m, k)).toEqual({ tipo: 'secreta', aberta: true })
+    expect(vistaDaMesa(m, null).bordas[k]).toBe('porta')
+    m = usarPorta(m, k, 'secreta')
+    expect(vistaDaMesa(m, null).bordas[k]).toBe('parede')
+    expect(vistaDaMesa(m, null).portas).toBeUndefined()
+    expect(normalizarMapa(m).portas).toEqual({ [k]: { tipo: 'secreta' } })
+    expect(marcarBorda(m, k, 'porta').portas).toBeUndefined()
+    expect(apagarArea(m, { x: 0, y: 0 }, { x: 7, y: 5 }).portas).toBeUndefined()
   })
   it('normaliza dados tortos', () => {
     const m = normalizarMapa({ largura: 999, altura: 2, chao: 'px', objetos: [{ x: 50, y: 0, tipo: 'bau' }, null], bordas: { x: 'porta' } })

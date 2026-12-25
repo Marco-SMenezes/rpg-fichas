@@ -1,48 +1,133 @@
-/** Menu vertical do editor: ferramentas em ícones sobre o canto do mapa; os objetos abrem ao lado. */
-import { useState } from 'react'
-import { FUNDOS, OBJETOS, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
+/** Menu vertical do editor: ferramentas em ícones sobre o canto do mapa; as opções de cada uma abrem ao lado. */
+import { useState, type ReactNode } from 'react'
+import {
+  FUNDOS,
+  LIQUIDOS,
+  OBJETOS,
+  PAREDES,
+  PISOS,
+  type Material,
+  type TipoDeFundo,
+  type TipoDeObjeto,
+  type TipoDeParede,
+  PORTAS,
+  type TipoDePorta,
+} from '../../../mapas/mapa'
+import { amostraDoChao } from '../../../mapas/pedra'
 import { Icone } from '../../componentes/Icone'
-import { IconeDoMapa } from './IconesDoMapa'
-import { AmostraDoFundo, AmostraDoObjeto } from './ObjetoDoMapa'
+import { IconeDoMapa, IconeDoMaterial } from './IconesDoMapa'
+import { AmostraDoFundo } from './ObjetoDoMapa'
 
 export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
 const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
   { id: 'mover', nome: 'Mover' },
   { id: 'sala', nome: 'Sala' },
-  { id: 'agua', nome: 'Água' },
+  { id: 'agua', nome: 'Líquido' },
   { id: 'parede', nome: 'Parede' },
   { id: 'porta', nome: 'Porta' },
   { id: 'objeto', nome: 'Objeto' },
   { id: 'apagar', nome: 'Apagar' },
 ]
+/** As ferramentas que abrem uma segunda coluna, e o nome dela. */
+const LISTAS = { sala: 'Chão', agua: 'Líquido', parede: 'Parede', porta: 'Porta', objeto: 'Objeto', fundo: 'Fundo' } as const
+type Lista = keyof typeof LISTAS
 
-export function MenuDoMapa({
-  ferramenta,
-  objeto,
-  fundo,
-  aoEscolher,
-  aoEscolherObjeto,
-  aoEscolherFundo,
-}: {
+interface Props {
   ferramenta: Ferramenta
   objeto: TipoDeObjeto
+  piso: Material
+  liquido: Material
+  muro: TipoDeParede
+  porta: TipoDePorta | 'tirar'
+  aoEscolherPorta: (p: TipoDePorta | 'tirar') => void
+  fundo: TipoDeFundo
   aoEscolher: (f: Ferramenta) => void
   aoEscolherObjeto: (o: TipoDeObjeto) => void
-  fundo: TipoDeFundo
+  aoEscolherPiso: (m: Material) => void
+  aoEscolherLiquido: (m: Material) => void
+  aoEscolherMuro: (p: TipoDeParede) => void
   aoEscolherFundo: (f: TipoDeFundo) => void
-}) {
+}
+
+interface Opcao {
+  chave: string
+  nome: string
+  marcada: boolean
+  desenho: ReactNode
+  escolher: () => void
+}
+
+const iconeDaPorta = (t: TipoDePorta | 'tirar') => <IconeDoMapa tipo={t === 'tirar' ? 'apagar' : t === 'madeira' ? 'porta' : `porta-${t}`} />
+
+export function MenuDoMapa(p: Props) {
   const [aberto, setAberto] = useState(true)
-  // A segunda coluna: os objetos ou os fundos.
-  const [lista, setLista] = useState<'objeto' | 'fundo' | null>(null)
-  const atual = FERRAMENTAS.find((f) => f.id === ferramenta)!
-  // O botão de objeto mostra o desenho do que está escolhido.
-  const marca = (f: Ferramenta) => (f === 'objeto' ? <AmostraDoObjeto tipo={objeto} /> : <IconeDoMapa tipo={f} />)
+  const [lista, setLista] = useState<Lista | null>(null)
+  const atual = FERRAMENTAS.find((f) => f.id === p.ferramenta)!
+
+  // O botão mostra o que está escolhido; no comum, fica o desenho da ferramenta.
+  const marca = (f: Ferramenta) => {
+    if (f === 'objeto') return <IconeDoMapa tipo={p.objeto} />
+    if (f === 'sala' && p.piso !== 'p') return <IconeDoMaterial camadas={amostraDoChao(p.piso)} />
+    if (f === 'agua' && p.liquido !== 'a') return <IconeDoMaterial camadas={amostraDoChao(p.liquido)} />
+    if (f === 'parede' && p.muro !== 'pedra') return <IconeDoMapa tipo={`muro-${p.muro}`} />
+    if (f === 'porta') return iconeDaPorta(p.porta)
+    return <IconeDoMapa tipo={f} />
+  }
 
   const botao = (f: (typeof FERRAMENTAS)[number], aoTocar: () => void) => (
-    <button key={f.id} type="button" className="mapa__item" aria-label={f.nome} title={f.nome} aria-pressed={ferramenta === f.id} onClick={aoTocar}>
+    <button key={f.id} type="button" className="mapa__item" aria-label={f.nome} title={f.nome} aria-pressed={p.ferramenta === f.id} onClick={aoTocar}>
       {marca(f.id)}
     </button>
   )
+
+  const material = (itens: readonly { letra: Material; nome: string }[], marcada: Material, escolher: (m: Material) => void): Opcao[] =>
+    itens.map((m) => ({
+      chave: m.letra,
+      nome: m.nome,
+      marcada: marcada === m.letra,
+      desenho: <IconeDoMaterial camadas={amostraDoChao(m.letra)} />,
+      escolher: () => escolher(m.letra),
+    }))
+  const opcoes = (qual: Lista): Opcao[] => {
+    switch (qual) {
+      case 'sala':
+        return material(PISOS, p.piso, p.aoEscolherPiso)
+      case 'agua':
+        return material(LIQUIDOS, p.liquido, p.aoEscolherLiquido)
+      case 'parede':
+        return PAREDES.map((t) => ({
+          chave: t.tipo,
+          nome: t.nome,
+          marcada: p.muro === t.tipo,
+          desenho: <IconeDoMapa tipo={t.tipo === 'pedra' ? 'parede' : `muro-${t.tipo}`} />,
+          escolher: () => p.aoEscolherMuro(t.tipo),
+        }))
+      case 'porta':
+        return [...PORTAS, { tipo: 'tirar' as const, nome: 'Tirar porta' }].map((t) => ({
+          chave: t.tipo,
+          nome: t.nome,
+          marcada: p.porta === t.tipo,
+          desenho: iconeDaPorta(t.tipo),
+          escolher: () => p.aoEscolherPorta(t.tipo),
+        }))
+      case 'objeto':
+        return OBJETOS.map((o) => ({
+          chave: o.tipo,
+          nome: o.nome,
+          marcada: p.objeto === o.tipo,
+          desenho: <IconeDoMapa tipo={o.tipo} />,
+          escolher: () => p.aoEscolherObjeto(o.tipo),
+        }))
+      case 'fundo':
+        return FUNDOS.map((f) => ({
+          chave: f.tipo,
+          nome: f.nome,
+          marcada: p.fundo === f.tipo,
+          desenho: <AmostraDoFundo tipo={f.tipo} />,
+          escolher: () => p.aoEscolherFundo(f.tipo),
+        }))
+    }
+  }
 
   return (
     <div className="mapa__menu">
@@ -64,8 +149,8 @@ export function MenuDoMapa({
           <>
             {FERRAMENTAS.map((f) =>
               botao(f, () => {
-                aoEscolher(f.id)
-                setLista(f.id === 'objeto' && lista !== 'objeto' ? 'objeto' : null)
+                p.aoEscolher(f.id)
+                setLista(f.id in LISTAS && lista !== f.id ? (f.id as Lista) : null)
               }),
             )}
             <button
@@ -83,42 +168,22 @@ export function MenuDoMapa({
           botao(atual, () => setAberto(true))
         )}
       </div>
-      {aberto && lista === 'objeto' && (
-        <div className="mapa__coluna" role="group" aria-label="Objeto">
-          {OBJETOS.map((o) => (
+      {aberto && lista && (
+        <div className="mapa__coluna" role="group" aria-label={LISTAS[lista]}>
+          {opcoes(lista).map((o) => (
             <button
-              key={o.tipo}
+              key={o.chave}
               type="button"
               className="mapa__item"
               aria-label={o.nome}
               title={o.nome}
-              aria-pressed={objeto === o.tipo}
+              aria-pressed={o.marcada}
               onClick={() => {
-                aoEscolherObjeto(o.tipo)
+                o.escolher()
                 setLista(null)
               }}
             >
-              <AmostraDoObjeto tipo={o.tipo} />
-            </button>
-          ))}
-        </div>
-      )}
-      {aberto && lista === 'fundo' && (
-        <div className="mapa__coluna" role="group" aria-label="Fundo">
-          {FUNDOS.map((f) => (
-            <button
-              key={f.tipo}
-              type="button"
-              className="mapa__item"
-              aria-label={f.nome}
-              title={f.nome}
-              aria-pressed={fundo === f.tipo}
-              onClick={() => {
-                aoEscolherFundo(f.tipo)
-                setLista(null)
-              }}
-            >
-              <AmostraDoFundo tipo={f.tipo} />
+              {o.desenho}
             </button>
           ))}
         </div>

@@ -94,9 +94,6 @@
   touch-action: none;
   cursor: crosshair;
 }
-.mapa__agua {
-  fill: #35697c;
-}
 .mapa__nevoa {
   fill: #0b0b0d;
 }
@@ -109,7 +106,7 @@
   min-width: 0;
 }
 .mapa__area .mapa__quadro {
-  min-height: 460px;
+  min-height: 500px;
 }
 .mapa__menu {
   position: absolute;
@@ -130,8 +127,8 @@
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
 }
 .mapa__item {
-  width: var(--toque);
-  height: var(--toque);
+  width: 52px;
+  height: 50px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -145,7 +142,7 @@
   margin-top: var(--e-4);
   border-top-color: var(--linha-forte);
   border-radius: 0;
-  height: calc(var(--toque) + var(--e-4));
+  height: 54px;
 }
 .mapa__item[aria-pressed='true'] {
   border-color: var(--acento);
@@ -153,17 +150,16 @@
   color: var(--acento-forte);
 }
 .mapa__amostra {
-  width: 34px;
-  height: 34px;
+  width: 42px;
+  height: 42px;
+  background: #e4d9c0;
   border-radius: 6px;
   /* Contorno claro: rocha e preto somem no menu do tema escuro. */
   outline: 1px solid rgb(150 140 125 / 0.8);
   outline-offset: -1px;
 }
-.mapa__amostra--icone {
-  --pedra: #2f2c31;
-  padding: 2px;
-  background: var(--pedra);
+.mapa__amostra--simbolo {
+  background: #2f2c31;
   color: #d9d2c3;
 }
 .mapa__alcance {

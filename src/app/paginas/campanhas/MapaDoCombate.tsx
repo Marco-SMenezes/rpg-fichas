@@ -1,6 +1,6 @@
 /** O mapa no combate: fichas ao vivo para a mesa toda; o mestre também revela e esconde áreas. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { alcance, andavel, metrosDoTexto, revelarArea, type Casa, type Mapa } from '../../../mapas/mapa'
+import { alcance, andavel, bordaPerto, metrosDoTexto, revelarArea, usarPorta, portaEm, type Casa, type Mapa } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import type { Participante, Segredo } from '../../../nuvem/combate'
 import {
@@ -9,6 +9,7 @@ import {
   moverFicha,
   ouvirMapa,
   porNaMesa,
+  salvarMapa,
   tirarDaMesa,
   type MapaNaMesa,
   type MapaSalvo,
@@ -148,7 +149,18 @@ export function MapaDoCombate({
     else if (selecionada) {
       mover(selecionada, { x: p.x, y: p.y })
       setSelecionada(null)
-    }
+    } else if (salvo) abrirPorta(p)
+  }
+  // Sem ficha escolhida, o mestre toca numa porta para abrir ou fechar.
+  const abrirPorta = (p: Ponto) => {
+    const { chave, distancia } = bordaPerto(p)
+    if (!salvo || salvo.dados.bordas[chave] !== 'porta' || distancia > 0.35) return
+    const dados = usarPorta(salvo.dados, chave, portaEm(salvo.dados, chave).tipo)
+    setMapas((l) => l.map((m) => (m.id === salvo.id ? { ...m, dados } : m)))
+    fazer(async () => {
+      await salvarMapa(salvo.id, salvo.nome, dados)
+      await porNaMesa(combateId, salvo.id, dados, revelado)
+    })
   }
   const soltar = () => {
     if (!arraste || !salvo || revelado === null) return
