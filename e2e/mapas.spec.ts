@@ -106,6 +106,33 @@ test('o mestre escolhe o chão, o líquido e a parede', async ({ page }) => {
   expect(erros).toEqual([])
 })
 
+test('o mestre põe uma porta de ferro, abre e tira', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  await arrastar(page, 'Mapa Mapa 1', [5, 1], [8, 4])
+  const escolher = async (opcao: string) => {
+    await page.getByRole('button', { name: 'Porta', exact: true }).first().click()
+    await page.getByRole('group', { name: 'Porta', exact: true }).getByRole('button', { name: opcao, exact: true }).click()
+  }
+  const tocarNaBorda = async () => {
+    const svg = page.getByRole('group', { name: 'Mapa Mapa 1' })
+    const lado = (await svg.boundingBox())!.width / 20
+    await svg.click({ position: { x: 6.5 * lado, y: 1.08 * lado } })
+  }
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { bordas: object; portas?: object } }).dados
+  await escolher('Ferro')
+  await tocarNaBorda()
+  await expect.poll(() => dados().portas).toEqual({ '6,1,h': { tipo: 'ferro' } })
+  await tocarNaBorda()
+  await expect.poll(() => dados().portas).toEqual({ '6,1,h': { tipo: 'ferro', aberta: true } })
+  await escolher('Tirar porta')
+  await tocarNaBorda()
+  await expect.poll(() => dados().bordas).toEqual({})
+  expect(erros).toEqual([])
+})
+
 test('o jogador vê só o revelado e move a própria ficha', async ({ page }) => {
   const erros = vigiarErros(page)
   const ficha = guerreiro(1)

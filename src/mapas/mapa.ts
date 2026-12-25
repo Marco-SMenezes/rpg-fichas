@@ -58,6 +58,19 @@ export const PAREDES = [
   { tipo: 'sebe', nome: 'Sebe' },
 ] as const
 export type TipoDeParede = (typeof PAREDES)[number]['tipo']
+export const PORTAS = [
+  { tipo: 'madeira', nome: 'Madeira' },
+  { tipo: 'ferro', nome: 'Ferro' },
+  { tipo: 'dupla', nome: 'Dupla' },
+  { tipo: 'grade', nome: 'Grade' },
+  { tipo: 'secreta', nome: 'Secreta' },
+] as const
+export type TipoDePorta = (typeof PORTAS)[number]['tipo']
+/** Sem valor, a porta é de madeira e está fechada. */
+export interface Porta {
+  tipo?: TipoDePorta
+  aberta?: boolean
+}
 const ehLiquido = (m: Material) => LIQUIDOS.some((l) => l.letra === m)
 
 export interface Casa {
@@ -80,6 +93,8 @@ export interface Mapa {
   materiais?: string
   /** Sem valor, a parede é de pedra. */
   muro?: TipoDeParede
+  /** Só as portas que não são de madeira fechada; a chave é a mesma de `bordas`. */
+  portas?: Record<string, Porta>
 }
 /** O que a mesa recebe: o mapa filtrado e, quando há área escondida, o que já foi revelado. */
 export interface VistaDaMesa extends Mapa {
@@ -121,6 +136,22 @@ function comMateriais(m: Mapa, materiais: string): Mapa {
 }
 const materiaisDe = (m: Mapa) => (m.materiais ?? '').padEnd(m.largura * m.altura)
 
+export const portaEm = (m: Mapa, chave: string) => ({
+  tipo: m.portas?.[chave]?.tipo ?? 'madeira',
+  aberta: !!m.portas?.[chave]?.aberta,
+})
+
+/** Mantém em `portas` só o que ainda é porta e foge do comum. */
+function comPortas(m: Mapa, portas: Record<string, Porta> = m.portas ?? {}): Mapa {
+  const { portas: _, ...resto } = m
+  const ficam = Object.entries(portas).flatMap(([k, v]) => {
+    const tipo = PORTAS.find((p) => p.tipo === v?.tipo)?.tipo
+    const porta: Porta = { ...(tipo && tipo !== 'madeira' && { tipo }), ...(v?.aberta === true && { aberta: true }) }
+    return m.bordas[k] === 'porta' && Object.keys(porta).length ? [[k, porta] as const] : []
+  })
+  return ficam.length ? { ...resto, portas: Object.fromEntries(ficam) } : resto
+}
+
 export function normalizarMapa(x: unknown): Mapa {
   const d = (x ?? {}) as Partial<Mapa>
   const base = mapaVazio(d.largura, d.altura)
@@ -137,9 +168,12 @@ export function normalizarMapa(x: unknown): Mapa {
     .replace(/[^ mtregcvlsb]/g, ' ')
     .padEnd(n)
     .slice(0, n)
-  return comMateriais(
-    { ...base, chao, bordas, objetos, ...(fundo && fundo !== 'rocha' && { fundo }), ...(muro && muro !== 'pedra' && { muro }) },
-    materiais,
+  return comPortas(
+    comMateriais(
+      { ...base, chao, bordas, objetos, ...(fundo && fundo !== 'rocha' && { fundo }), ...(muro && muro !== 'pedra' && { muro }) },
+      materiais,
+    ),
+    d.portas ?? {},
   )
 }
 
@@ -171,12 +205,12 @@ export function apagarArea(m: Mapa, a: Casa, b: Casa): Mapa {
   const chao = trocar(m.chao, m, casas, ' ')
   const novo = comMateriais({ ...m, chao }, trocar(materiaisDe(m), m, casas, ' '))
   const tocadas = new Set(casas.flatMap(bordasDa))
-  return {
+  return comPortas({
     ...novo,
     // Some a porta que ficou sem piso de um dos lados.
     bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => !tocadas.has(k) || vizinhasDaBorda(k).every((c) => andavel(novo, c)))),
     objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(novo, k))),
-  }
+  })
 }
 
 export type Lado = 'norte' | 'sul' | 'oeste' | 'leste'
@@ -195,7 +229,31 @@ export function marcarBorda(m: Mapa, chave: string, tipo: TipoDeBorda): Mapa {
   const bordas = { ...m.bordas }
   if (bordas[chave] === tipo) delete bordas[chave]
   else if (vizinhasDaBorda(chave).some((c) => andavel(m, c))) bordas[chave] = tipo
-  return { ...m, bordas }
+  return comPortas({ ...m, bordas })
+}
+
+/** Toque com a ferramenta de porta: põe a porta; tocar de novo abre e fecha; com outro tipo escolhido, troca. */
+export function usarPorta(m: Mapa, chave: string, tipo: TipoDePorta): Mapa {
+  const nova = m.bordas[chave] !== 'porta'
+  const com = nova ? marcarBorda(m, chave, 'porta') : m
+  if (com.bordas[chave] !== 'porta') return m
+  const atual = portaEm(m, chave)
+  const aberta = nova ? false : atual.tipo === tipo ? !atual.aberta : atual.aberta
+  return comPortas(com, { ...com.portas, [chave]: { tipo, aberta } })
+}
+
+/** A borda mais perto de um ponto dentro da casa (fx e fy em casas), e a que distância. */
+export function bordaPerto(p: Casa & { fx: number; fy: number }): { chave: string; distancia: number } {
+  const dx = p.fx - p.x
+  const dy = p.fy - p.y
+  const lados: [number, Lado][] = [
+    [dx, 'oeste'],
+    [1 - dx, 'leste'],
+    [dy, 'norte'],
+    [1 - dy, 'sul'],
+  ]
+  const [distancia, lado] = lados.sort((a, b) => a[0] - b[0])[0]!
+  return { chave: bordaEntre(p, lado), distancia }
 }
 
 /**
@@ -222,11 +280,14 @@ export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
     .map((c) => (dentro(m, c) ? materiaisDe(m)[c.y * m.largura + c.x] : ' '))
     .join('')
   const r = comMateriais({ ...novo, chao, ...(m.fundo && { fundo: m.fundo }), ...(m.muro && { muro: m.muro }) }, materiais)
-  return {
+  return comPortas(
+    {
     ...r,
     bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
     objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(r, k))),
-  }
+    },
+    m.portas,
+  )
 }
 
 /** Segmentos de parede: o contorno do piso com a rocha, mais as paredes desenhadas. Porta substitui a parede. */
@@ -296,9 +357,19 @@ export function revelarNoTamanhoNovo(revelado: string, larguraAntes: number, m: 
   }).join('')
 }
 
+/** Porta secreta fechada chega aos jogadores como parede. */
+function esconderSecretas(m: Mapa): Mapa {
+  const bordas = { ...m.bordas }
+  for (const k of Object.keys(bordas)) {
+    const porta = portaEm(m, k)
+    if (bordas[k] === 'porta' && porta.tipo === 'secreta' && !porta.aberta) bordas[k] = 'parede'
+  }
+  return comPortas({ ...m, bordas })
+}
+
 /** O mapa como os jogadores recebem. `revelado` nulo: nada escondido. */
 export function vistaDaMesa(m: Mapa, revelado: string | null): VistaDaMesa {
-  if (revelado === null) return { ...m, revelado }
+  if (revelado === null) return { ...esconderSecretas(m), revelado }
   const visto = (c: Casa) => dentro(m, c) && revelado[c.y * m.largura + c.x] === '1'
   const encostaNoVisto = (c: Casa) =>
     [
@@ -314,12 +385,12 @@ export function vistaDaMesa(m: Mapa, revelado: string | null): VistaDaMesa {
   const materiais = casasDaArea(m, { x: 0, y: 0 }, { x: m.largura - 1, y: m.altura - 1 })
     .map((c) => (visto(c) ? materiaisDe(m)[c.y * m.largura + c.x] : ' '))
     .join('')
-  return {
+  const vista = esconderSecretas({
     ...comMateriais(m, materiais),
     chao,
     bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some(visto))),
     // Só vai o objeto que já aparece inteiro.
     objetos: m.objetos.filter((o) => casasDoObjeto(o).every(visto)),
-    revelado,
-  }
+  })
+  return { ...vista, revelado }
 }

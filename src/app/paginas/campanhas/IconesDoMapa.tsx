@@ -3,7 +3,17 @@ import type { TipoDeObjeto } from '../../../mapas/mapa'
 import type { Camada } from '../../../mapas/pedra'
 import { Camadas } from './Camadas'
 
-export type DesenhoDoIcone = TipoDeObjeto | 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'apagar' | 'fundo'
+export type DesenhoDoIcone =
+  | TipoDeObjeto
+  | 'mover'
+  | 'sala'
+  | 'agua'
+  | 'parede'
+  | 'porta'
+  | 'apagar'
+  | 'fundo'
+  | `muro-${'tijolo' | 'madeira' | 'caverna' | 'sebe'}`
+  | `porta-${'ferro' | 'dupla' | 'grade' | 'secreta'}`
 
 /** O que não é coisa do mapa (mover, apagar, fundo) é um símbolo claro sobre quadro de pedra escura. */
 type Simbolo = 'mover' | 'apagar' | 'fundo'
@@ -54,7 +64,68 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
       <path d="M7 29V13q0-8 8-8t8 8v16z" fill={MADEIRA} />
       <path d="M12 6v23M18 6v23" fill="none" strokeWidth={0.8} />
       <path d="M7 13h10v2.500H7zM7 23h10v2.500H7z" fill={FERRO} />
-      <circle cx={20} cy={19} r={1.8} fill={OURO} />
+      {/* Argola de ferro. */}
+      <circle cx={19.5} cy={18} r={1.2} fill={FERRO} />
+      <circle cx={19.5} cy={21} r={2.6} fill="none" stroke="#d6d8dc" strokeWidth={1.4} />
+    </>
+  ),
+  'muro-tijolo': (
+    <g fill="#a9452f">
+      <path d="M2 4h13v7H2zM15 4h13v7H15zM2 11h7v7H2zM9 11h13v7H9zM22 11h6v7h-6zM2 18h13v7H2zM15 18h13v7H15z" />
+    </g>
+  ),
+  // Paliçada de troncos apontados.
+  'muro-madeira': (
+    <>
+      <g fill={MADEIRA}>
+        <path d="M2 9l3.200-6 3.300 6v19H2zM8.500 9l3.300-6 3.200 6v19H8.500zM15 9l3.200-6 3.300 6v19H15zM21.500 9l3.300-6 3.200 6v19h-6.500z" />
+      </g>
+      <path d="M2 13h26v3H2zM2 21h26v3H2z" fill={FERRO} />
+    </>
+  ),
+  'muro-caverna': (
+    <g fill="#7a6a58">
+      <path d="M2 27l1-10 6-5 6 4 1 11z" />
+      <path d="M14 27l-1-13 6-9 7 6 2 16z" />
+      <path d="M3 14l2-8 6-3 5 6-3 7-5-2z" />
+    </g>
+  ),
+  'muro-sebe': (
+    <>
+      <path d="M3 27v-9q-2-6 4-7 0-7 8-7t8 7q6 1 4 7v9z" fill="#4f8a3a" />
+      <path d="M8 16l3 2M15 9l2 3M20 17l3-2M13 21l3 2M7 23l2 1M21 23l2-2" fill="none" stroke="#2c5a24" strokeWidth={2} />
+    </>
+  ),
+  'porta-ferro': (
+    <>
+      <path d="M3 29V12q0-11 12-11t12 11v17z" fill={PEDRA} />
+      <path d="M7 29V13q0-8 8-8t8 8v16z" fill="#8b8f99" />
+      <path d="M9.500 13h0M15 9h0M20.500 13h0M9.500 26h0M15 26h0M20.500 26h0" fill="none" strokeWidth={2.4} strokeLinecap="round" />
+      <path d="M7 16h16v3H7z" fill={FERRO} />
+      <circle cx={19} cy={22} r={2.2} fill="none" />
+    </>
+  ),
+  'porta-dupla': (
+    <>
+      <path d="M2 29V12q0-11 13-11t13 11v17z" fill={PEDRA} />
+      <path d="M5 29V13q0-8 10-8t10 8v16z" fill={MADEIRA} />
+      <path d="M15 5v24" fill="none" strokeWidth={1.8} />
+      <path d="M5 13h6v2.500H5zM19 13h6v2.500h-6zM5 23h6v2.500H5zM19 23h6v2.500h-6z" fill={FERRO} />
+      <circle cx={12} cy={19} r={1.9} fill="none" stroke="#d6d8dc" />
+      <circle cx={18} cy={19} r={1.9} fill="none" stroke="#d6d8dc" />
+    </>
+  ),
+  'porta-grade': (
+    <>
+      <path d="M3 29V12q0-11 12-11t12 11v17z" fill={PEDRA} />
+      <path d="M7 29V13q0-8 8-8t8 8v16z" fill="#1d1a17" />
+      <path d="M10.500 8v21M15 5v24M19.500 8v21M7 14h16M7 21h16" fill="none" stroke="#b9bdc6" strokeWidth={1.6} />
+    </>
+  ),
+  'porta-secreta': (
+    <>
+      <path d="M2 4h13v7H2zM15 4h13v7H15zM2 11h7v7H2zM9 11h13v7H9zM22 11h6v7h-6zM2 18h13v7H2zM15 18h13v7H15z" fill={PEDRA} />
+      <path d="M9 25V11q6-5 12 0v14" fill="none" stroke="#fff3c4" strokeWidth={1.8} strokeDasharray="3 2" />
     </>
   ),
   pilar: (

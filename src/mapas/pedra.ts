@@ -241,15 +241,6 @@ export function amostraDoChao(material: Material): Camada[] {
   return camadas()
 }
 
-/** Um trecho de parede no meio de um quadrado, para o menu. */
-export function amostraDoMuro(tipo: TipoDeParede): Camada[] {
-  const { pintar, camadas } = pincel()
-  pintar('M0 15h30', { z: 0, traco: '#15110e', grossura: 14 })
-  const r = sorteio(3, 1)
-  for (let i = 0; i < 2; i++) MUROS[tipo](pintar, r, i * 15 + 0.7, 11, true)
-  return camadas()
-}
-
 export function desenharPedra(m: Mapa): Pedra {
   const chao = pincel()
   const muro = pincel()

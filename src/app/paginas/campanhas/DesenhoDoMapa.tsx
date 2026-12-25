@@ -1,7 +1,8 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { chaoEm, paredes, type Casa, type Mapa, type Objeto } from '../../../mapas/mapa'
+import { chaoEm, paredes, portaEm, type Casa, type Mapa, type Objeto } from '../../../mapas/mapa'
 import { desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 import { Camadas } from './Camadas'
+import { PortaDoMapa } from './PortaDoMapa'
 import { Degrades, DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
@@ -21,20 +22,6 @@ export interface Ponto extends Casa {
 }
 
 const iniciais = (nome: string) => (nome.trim()[0] ?? '?').toUpperCase() + (/\s(\d+)$/.exec(nome)?.[1] ?? '')
-
-/** A porta encaixada na borda: batente de pedra escura, tábuas e ferragens. */
-function Porta({ chave, id }: { chave: string; id: string }) {
-  const [x, y, d] = chave.split(',')
-  return (
-    <g className="mapa__porta" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'h' ? ' rotate(-90)' : ''}`}>
-      <rect x={-7} y={-4} width={14} height={38} rx={2} fill="#2b241d" />
-      <rect x={-4.5} y={0} width={9} height={30} fill={`url(#${id}-madeira)`} stroke="#2a1a0c" />
-      <path d="M-1.5 0v30M1.5 0v30" stroke="#3b2410" strokeWidth={0.7} />
-      <path d="M-4.5 6h9M-4.5 24h9" stroke="#2f2f33" strokeWidth={2.4} />
-      <circle cx={2} cy={15} r={1.6} fill="#d9b45a" />
-    </g>
-  )
-}
 
 /** A tocha encosta no muro ao lado dela, se houver. */
 function encostar(o: Objeto, muros: Set<string>): ObjetoPosto {
@@ -68,7 +55,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')
         .map(([k]) => (
-          <Porta key={k} chave={k} id={id} />
+          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} id={id} />
         ))}
       {objetos.map((o) => (
         <DesenhoDoObjeto key={`${o.x},${o.y}`} o={o} id={id} />

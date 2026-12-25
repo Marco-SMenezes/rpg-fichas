@@ -1,7 +1,19 @@
 /** Menu vertical do editor: ferramentas em ícones sobre o canto do mapa; as opções de cada uma abrem ao lado. */
 import { useState, type ReactNode } from 'react'
-import { FUNDOS, LIQUIDOS, OBJETOS, PAREDES, PISOS, type Material, type TipoDeFundo, type TipoDeObjeto, type TipoDeParede } from '../../../mapas/mapa'
-import { amostraDoChao, amostraDoMuro } from '../../../mapas/pedra'
+import {
+  FUNDOS,
+  LIQUIDOS,
+  OBJETOS,
+  PAREDES,
+  PISOS,
+  type Material,
+  type TipoDeFundo,
+  type TipoDeObjeto,
+  type TipoDeParede,
+  PORTAS,
+  type TipoDePorta,
+} from '../../../mapas/mapa'
+import { amostraDoChao } from '../../../mapas/pedra'
 import { Icone } from '../../componentes/Icone'
 import { IconeDoMapa, IconeDoMaterial } from './IconesDoMapa'
 import { AmostraDoFundo } from './ObjetoDoMapa'
@@ -17,7 +29,7 @@ const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
   { id: 'apagar', nome: 'Apagar' },
 ]
 /** As ferramentas que abrem uma segunda coluna, e o nome dela. */
-const LISTAS = { sala: 'Chão', agua: 'Líquido', parede: 'Parede', objeto: 'Objeto', fundo: 'Fundo' } as const
+const LISTAS = { sala: 'Chão', agua: 'Líquido', parede: 'Parede', porta: 'Porta', objeto: 'Objeto', fundo: 'Fundo' } as const
 type Lista = keyof typeof LISTAS
 
 interface Props {
@@ -26,6 +38,8 @@ interface Props {
   piso: Material
   liquido: Material
   muro: TipoDeParede
+  porta: TipoDePorta | 'tirar'
+  aoEscolherPorta: (p: TipoDePorta | 'tirar') => void
   fundo: TipoDeFundo
   aoEscolher: (f: Ferramenta) => void
   aoEscolherObjeto: (o: TipoDeObjeto) => void
@@ -43,6 +57,8 @@ interface Opcao {
   escolher: () => void
 }
 
+const iconeDaPorta = (t: TipoDePorta | 'tirar') => <IconeDoMapa tipo={t === 'tirar' ? 'apagar' : t === 'madeira' ? 'porta' : `porta-${t}`} />
+
 export function MenuDoMapa(p: Props) {
   const [aberto, setAberto] = useState(true)
   const [lista, setLista] = useState<Lista | null>(null)
@@ -53,7 +69,8 @@ export function MenuDoMapa(p: Props) {
     if (f === 'objeto') return <IconeDoMapa tipo={p.objeto} />
     if (f === 'sala' && p.piso !== 'p') return <IconeDoMaterial camadas={amostraDoChao(p.piso)} />
     if (f === 'agua' && p.liquido !== 'a') return <IconeDoMaterial camadas={amostraDoChao(p.liquido)} />
-    if (f === 'parede' && p.muro !== 'pedra') return <IconeDoMaterial camadas={amostraDoMuro(p.muro)} />
+    if (f === 'parede' && p.muro !== 'pedra') return <IconeDoMapa tipo={`muro-${p.muro}`} />
+    if (f === 'porta') return iconeDaPorta(p.porta)
     return <IconeDoMapa tipo={f} />
   }
 
@@ -82,8 +99,16 @@ export function MenuDoMapa(p: Props) {
           chave: t.tipo,
           nome: t.nome,
           marcada: p.muro === t.tipo,
-          desenho: <IconeDoMaterial camadas={amostraDoMuro(t.tipo)} />,
+          desenho: <IconeDoMapa tipo={t.tipo === 'pedra' ? 'parede' : `muro-${t.tipo}`} />,
           escolher: () => p.aoEscolherMuro(t.tipo),
+        }))
+      case 'porta':
+        return [...PORTAS, { tipo: 'tirar' as const, nome: 'Tirar porta' }].map((t) => ({
+          chave: t.tipo,
+          nome: t.nome,
+          marcada: p.porta === t.tipo,
+          desenho: iconeDaPorta(t.tipo),
+          escolher: () => p.aoEscolherPorta(t.tipo),
         }))
       case 'objeto':
         return OBJETOS.map((o) => ({

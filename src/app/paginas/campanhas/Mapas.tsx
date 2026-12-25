@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   apagarArea,
-  bordaEntre,
+  bordaPerto,
   mapaVazio,
   marcarBorda,
   MAX_LADO,
@@ -13,10 +13,11 @@ import {
   revelarNoTamanhoNovo,
   vizinhasDaBorda,
   type Casa,
-  type Lado,
   type Mapa,
   type TipoDeObjeto,
   type Material,
+  type TipoDePorta,
+  usarPorta,
 } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { carregarCombate, novoCombate } from '../../../nuvem/combate'
@@ -84,19 +85,6 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
 
 const AREA: Ferramenta[] = ['sala', 'agua', 'apagar']
 
-/** A borda da casa mais perto do ponto tocado. */
-function bordaDoPonto(p: Ponto): string {
-  const dx = p.fx - p.x
-  const dy = p.fy - p.y
-  const perto: [number, Lado][] = [
-    [dx, 'oeste'],
-    [1 - dx, 'leste'],
-    [dy, 'norte'],
-    [1 - dy, 'sul'],
-  ]
-  return bordaEntre(p, perto.sort((a, b) => a[0] - b[0])[0]![1])
-}
-
 function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [mapa, setMapa] = useState(salvo.dados)
   const [nome, setNome] = useState(salvo.nome)
@@ -104,6 +92,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [objeto, setObjeto] = useState<TipoDeObjeto>('pilar')
   const [piso, setPiso] = useState<Material>('p')
   const [liquido, setLiquido] = useState<Material>('a')
+  const [porta, setPorta] = useState<TipoDePorta | 'tirar'>('madeira')
   const [arraste, setArraste] = useState<{ a: Casa; b: Casa } | null>(null)
   const [passado, setPassado] = useState<Mapa[]>([])
   const [zoom, setZoom] = useState(30)
@@ -156,8 +145,11 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
     if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
     else if (ferramenta === 'objeto') mudar(porObjeto(mapa, p, objeto))
     else if (ferramenta === 'parede' || ferramenta === 'porta') {
-      const chave = bordaDoPonto(p)
-      if (mapa.bordas[chave] === ferramenta || vizinhasDaBorda(chave).some((v) => mapa.chao[v.y * mapa.largura + v.x] !== ' '))
+      const { chave } = bordaPerto(p)
+      if (ferramenta === 'porta' && porta !== 'tirar') mudar(usarPorta(mapa, chave, porta))
+      else if (ferramenta === 'porta') {
+        if (mapa.bordas[chave] === 'porta') mudar(marcarBorda(mapa, chave, 'porta'))
+      } else if (mapa.bordas[chave] === ferramenta || vizinhasDaBorda(chave).some((v) => mapa.chao[v.y * mapa.largura + v.x] !== ' '))
         mudar(marcarBorda(mapa, chave, ferramenta))
     }
   }
@@ -240,6 +232,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           piso={piso}
           liquido={liquido}
           muro={mapa.muro ?? 'pedra'}
+          porta={porta}
+          aoEscolherPorta={setPorta}
           aoEscolherPiso={setPiso}
           aoEscolherLiquido={setLiquido}
           aoEscolherMuro={(muro) => mudar({ ...mapa, muro: muro === 'pedra' ? undefined : muro })}
