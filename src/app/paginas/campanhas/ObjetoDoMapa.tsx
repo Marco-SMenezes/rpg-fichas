@@ -32,9 +32,10 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
     case 'pilar':
       return (
         <>
-          <circle cx={15} cy={15} r={13.5} fill="#6a6256" stroke="#221d18" strokeWidth={1.5} />
-          <circle cx={15} cy={15} r={10} fill={`url(#${id}-pilar)`} stroke="#3a342b" />
-          <path d="M11 8l4 7-1 5 4 3" fill="none" stroke="#3a342b" strokeWidth={0.9} />
+          <rect x={1} y={1} width={28} height={28} rx={2} fill="#6a6256" stroke="#221d18" strokeWidth={1.6} />
+          <path d="M1 1l6 6M29 1l-6 6M1 29l6-6M29 29l-6-6" stroke="#221d18" strokeWidth={1} />
+          <circle cx={15} cy={15} r={11.5} fill="#b9b09e" stroke="#221d18" strokeWidth={1.5} />
+          <circle cx={15} cy={15} r={7.5} fill={`url(#${id}-pilar)`} stroke="#3a342b" strokeWidth={1.2} />
         </>
       )
     case 'bau':
@@ -138,9 +139,12 @@ function Forma({ tipo, id }: { tipo: TipoDeObjeto; id: string }) {
     case 'banco':
       return (
         <>
-          <rect x={2} y={8} width={56} height={14} rx={3} fill={madeira} stroke="#25170a" strokeWidth={1.6} />
-          <path d="M3 15h54" stroke="#3b2410" strokeWidth={0.8} />
-          <path d="M9 9v12M51 9v12" stroke="#3d3d42" strokeWidth={2} />
+          {[5, 49].map((x) => [6, 22].map((y) => <rect key={`${x},${y}`} x={x} y={y} width={6} height={6} rx={1} fill="#3f2712" stroke="#1b1006" />))}
+          <rect x={2} y={2} width={56} height={5} rx={2} fill="#6b4220" stroke="#25170a" strokeWidth={1.4} />
+          {[10, 18].map((y) => (
+            <rect key={y} x={2} y={y} width={56} height={6.5} rx={1.5} fill={madeira} stroke="#25170a" strokeWidth={1.4} />
+          ))}
+          <path d="M8 2v5M52 2v5" stroke="#25170a" strokeWidth={2.4} />
         </>
       )
     case 'mesa-redonda':
