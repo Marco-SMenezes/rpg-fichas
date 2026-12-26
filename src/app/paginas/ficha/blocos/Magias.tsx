@@ -85,32 +85,35 @@ export function Etiquetas({ m }: { m: Magia }) {
 
 /** Conjuração: CD, ataque, espaços e a lista de magias do personagem. */
 export function BlocoConjuracao(props: PropsBloco) {
-  return (
-    <>
-      {props.f.conjuracao && <ConjuracaoDaClasse {...props} />}
-      <MagiasDeTalento {...props} />
-    </>
-  )
+  return <>{props.f.conjuracao ? <ConjuracaoDaClasse {...props} /> : <MagiasDeTalento {...props} />}</>
 }
 
-/** Magias de talentos: truques à vontade, magia diária (sem espaço) e rituais. */
-function MagiasDeTalento({ p, f, atualizar }: PropsBloco) {
-  const [aberta, setAberta] = useState<string | null>(null)
-  const lista = magiasDeTalentos(p)
-  if (lista.length === 0) return null
-  const grupos = Array.from(new Set(lista.map((x) => x.talento)))
-  const racial = mecanicasRaciais(p)
-  const opcoesDeConjuracao = Array.from(new Set([racial.raca, ...(racial.subraca ? [racial.subraca] : [])].flatMap((x) => x.conjuracao ?? [])))
-  const escolherConjuracao = (a: string) =>
-    atualizar({
-      ...p,
-      escolhasRaciais: {
-        ...(p.escolhasRaciais ?? { aumentos: [], pericias: [], ferramenta: '', ancestral: '' }),
-        conjuracao: (a || undefined) as Atributo | undefined,
-      },
-    })
+/** Atributo, CD e ataque das magias que um talento (ou a espécie) dá. */
+function numerosDoTalento(x: MagiaDeTalento, f: PropsBloco['f']) {
+  if (!x.atributo) return null
+  const ataque = f.proficiencia + f.atributos[x.atributo].modificador
+  return { atributo: x.atributo, cd: 8 + ataque, ataque }
+}
 
-  const conjurar = (x: MagiaDeTalento) => {
+/** Uma magia de talento ou da espécie. `comOrigem` é a linha solta na lista da classe, que precisa dizer de onde vem. */
+function LinhaDeTalento({
+  x,
+  comOrigem,
+  aberta,
+  setAberta,
+  p,
+  f,
+  atualizar,
+}: PropsBloco & { x: MagiaDeTalento; comOrigem?: boolean; aberta: string | null; setAberta: (chave: string | null) => void }) {
+  const [rolando, setRolando] = useState(false)
+  const chave = `talento-${x.talento}-${x.magia.id}`
+  const recurso = x.recursoId ? f.recursos.find((r) => r.id === x.recursoId) : undefined
+  const esgotado = !!recurso && recurso.maximo !== null && recurso.gastos >= recurso.maximo
+  const n = numerosDoTalento(x, f)
+  const rola = x.uso === 'truque' && !!n && temEfeito(x.magia)
+  const outroAtributo = comOrigem && n && n.atributo !== f.conjuracao?.atributo
+
+  const conjurar = () => {
     let novo = p
     if (x.uso === 'diaria' && x.recursoId) novo = usarRecurso(novo, x.recursoId, 1)
     if (x.magia.concentracao) novo = iniciarConcentracao(novo, x.magia.id)
@@ -118,58 +121,107 @@ function MagiasDeTalento({ p, f, atualizar }: PropsBloco) {
   }
 
   return (
+    <>
+      <div className="magia__linha">
+        <button type="button" className="magia__nome" aria-expanded={aberta === chave} onClick={() => setAberta(aberta === chave ? null : chave)}>
+          {x.magia.nome} {!comOrigem && <span className="suave">{x.magia.nivel === 0 ? 'truque' : `${x.magia.nivel}º`}</span>}{' '}
+          <Etiquetas m={x.magia} />
+          {comOrigem && <span className="etiqueta">{x.talento}</span>}
+          {(!comOrigem || x.uso !== 'truque') && (
+            <span className="etiqueta">{x.uso === 'truque' ? 'à vontade' : x.uso === 'diaria' ? '1/descanso longo' : 'só ritual'}</span>
+          )}
+          {outroAtributo && (
+            <span className="etiqueta">
+              CD {n.cd} · ataque {sinal(n.ataque)}
+            </span>
+          )}
+        </button>
+        {rola ? (
+          <button
+            type="button"
+            className="botao botao--fantasma magia__conjurar"
+            onClick={() => setRolando(true)}
+            disabled={!!motivoParaNaoConjurar(p)}
+          >
+            Rolar
+          </button>
+        ) : (
+          (x.uso !== 'truque' || x.magia.concentracao) && (
+            <button type="button" className="botao botao--fantasma magia__conjurar" onClick={conjurar} disabled={esgotado}>
+              {x.uso === 'ritual' ? 'Como ritual' : esgotado ? 'Usada' : 'Conjurar'}
+            </button>
+          )
+        )}
+      </div>
+      {aberta === chave && <DetalheMagia m={x.magia} />}
+      {rola && (
+        // O truque rola com o atributo do talento, que pode não ser o da classe (ou não haver classe conjuradora).
+        <LancarMagia
+          magia={rolando ? x.magia : null}
+          p={p}
+          f={{ ...f, conjuracao: { ...n, espacos: [] } as unknown as PropsBloco['f']['conjuracao'] }}
+          atualizar={atualizar}
+          aoFechar={() => setRolando(false)}
+        />
+      )}
+    </>
+  )
+}
+
+/** Atributo de conjuração da espécie, quando ela deixa escolher. */
+function ConjuracaoDaEspecie({ p, atualizar }: PropsBloco) {
+  const racial = mecanicasRaciais(p)
+  const opcoes = Array.from(new Set([racial.raca, ...(racial.subraca ? [racial.subraca] : [])].flatMap((x) => x.conjuracao ?? [])))
+  if (opcoes.length < 2) return null
+  const escolher = (a: string) =>
+    atualizar({
+      ...p,
+      escolhasRaciais: {
+        ...(p.escolhasRaciais ?? { aumentos: [], pericias: [], ferramenta: '', ancestral: '' }),
+        conjuracao: (a || undefined) as Atributo | undefined,
+      },
+    })
+  return (
+    <label className="campo">
+      <span className="rotulo">Atributo de conjuração da espécie</span>
+      <select value={racial.conjuracao ?? ''} onChange={(e) => escolher(e.target.value)}>
+        <option value="">Escolha um atributo</option>
+        {opcoes.map((a) => (
+          <option key={a} value={a}>
+            {NOME_ATRIBUTO[a]}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+/** Quem não conjura pela classe vê as magias de talentos e da espécie num quadro próprio. */
+function MagiasDeTalento(props: PropsBloco) {
+  const [aberta, setAberta] = useState<string | null>(null)
+  const lista = magiasDeTalentos(props.p)
+  if (lista.length === 0) return null
+  const grupos = Array.from(new Set(lista.map((x) => x.talento)))
+
+  return (
     <section className="magias-talento" aria-labelledby="t-magias-talento">
       <h3 id="t-magias-talento">Magias de talentos e da espécie</h3>
-      {opcoesDeConjuracao.length > 1 && (
-        <label className="campo">
-          <span className="rotulo">Atributo de conjuração da espécie</span>
-          <select value={racial.conjuracao ?? ''} onChange={(e) => escolherConjuracao(e.target.value)}>
-            <option value="">Escolha um atributo</option>
-            {opcoesDeConjuracao.map((a) => (
-              <option key={a} value={a}>
-                {NOME_ATRIBUTO[a]}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <ConjuracaoDaEspecie {...props} />
       {grupos.map((nome) => {
         const doTalento = lista.filter((x) => x.talento === nome)
-        const at = doTalento[0]?.atributo
-        const mod = at ? f.atributos[at].modificador : 0
+        const n = numerosDoTalento(doTalento[0]!, props.f)
         return (
           <div key={nome} className="magias-talento__grupo">
             <p className="rotulo numeros">
               {nome}
-              {at && ` · ${NOME_ATRIBUTO[at]} · CD ${8 + f.proficiencia + mod} · ataque ${sinal(f.proficiencia + mod)}`}
+              {n && ` · ${NOME_ATRIBUTO[n.atributo]} · CD ${n.cd} · ataque ${sinal(n.ataque)}`}
             </p>
             <ul className="magias">
-              {doTalento.map((x) => {
-                const chave = `talento-${x.magia.id}`
-                const recurso = x.recursoId ? f.recursos.find((r) => r.id === x.recursoId) : undefined
-                const esgotado = !!recurso && recurso.maximo !== null && recurso.gastos >= recurso.maximo
-                return (
-                  <li key={chave} className="magia">
-                    <div className="magia__linha">
-                      <button
-                        type="button"
-                        className="magia__nome"
-                        aria-expanded={aberta === chave}
-                        onClick={() => setAberta(aberta === chave ? null : chave)}
-                      >
-                        {x.magia.nome} <span className="suave">{x.magia.nivel === 0 ? 'truque' : `${x.magia.nivel}º`}</span> <Etiquetas m={x.magia} />
-                        <span className="etiqueta">{x.uso === 'truque' ? 'à vontade' : x.uso === 'diaria' ? '1/descanso longo' : 'só ritual'}</span>
-                      </button>
-                      {(x.uso !== 'truque' || x.magia.concentracao) && (
-                        <button type="button" className="botao botao--fantasma magia__conjurar" onClick={() => conjurar(x)} disabled={esgotado}>
-                          {x.uso === 'ritual' ? 'Como ritual' : esgotado ? 'Usada' : 'Conjurar'}
-                        </button>
-                      )}
-                    </div>
-                    {aberta === chave && <DetalheMagia m={x.magia} />}
-                  </li>
-                )
-              })}
+              {doTalento.map((x) => (
+                <li key={x.magia.id} className="magia">
+                  <LinhaDeTalento {...props} x={x} aberta={aberta} setAberta={setAberta} />
+                </li>
+              ))}
             </ul>
           </div>
         )
@@ -181,7 +233,8 @@ function MagiasDeTalento({ p, f, atualizar }: PropsBloco) {
   )
 }
 
-function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
+function ConjuracaoDaClasse(props: PropsBloco) {
+  const { p, f, atualizar } = props
   /** As magias de quando a janela de escolha abriu (null = fechada): o que for marcado depois ainda se desfaz. */
   const [base, setBase] = useState<Personagem['magias'] | null>(null)
   const [aberta, setAberta] = useState<string | null>(null)
@@ -192,6 +245,13 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
   const c = f.conjuracao!
   const semAcao = motivoParaNaoConjurar(p)
   const minhas = magiasDoPersonagem(p)
+  // As de talentos e da espécie entram na mesma lista, no círculo delas, sem contar nos limites da classe.
+  const dosTalentos = magiasDeTalentos(p)
+  const truquesExtras = dosTalentos.filter((x) => x.magia.nivel === 0).length
+  const linhas = [
+    ...minhas.map((m) => ({ m, talento: undefined as MagiaDeTalento | undefined })),
+    ...dosTalentos.map((x) => ({ m: { ...x.magia, preparada: true }, talento: x })),
+  ].sort((a, b) => a.m.nivel - b.m.nivel)
   const limites = limitesDeMagia(p)
   const conta = contagemDeMagias(p)
   const preparaDaLista = limites.preparadas !== null
@@ -290,6 +350,7 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
         {limites.truques !== null && (
           <span className={conta.truques > limites.truques ? 'excedido' : ''}>
             Truques {conta.truques}/{limites.truques}
+            {truquesExtras > 0 && ` (+${truquesExtras} à parte)`}
           </span>
         )}
         {limites.conhecidas !== null && (
@@ -357,17 +418,27 @@ function ConjuracaoDaClasse({ p, f, atualizar }: PropsBloco) {
         </details>
       )}
 
-      {minhas.length === 0 ? (
+      <ConjuracaoDaEspecie {...props} />
+      {linhas.length === 0 ? (
         <p className="suave">Nenhuma magia escolhida.</p>
       ) : (
         <ul className="magias">
-          {minhas.map((m, i) => {
+          {linhas.map(({ m, talento }, i) => {
+            const grupo = (i === 0 || linhas[i - 1]!.m.nivel !== m.nivel) && <h3 className="rotulo magia__grupo">{NOME_NIVEL(m.nivel)}</h3>
+            if (talento) {
+              return (
+                <li key={`talento-${talento.talento}-${m.id}`} className="magia">
+                  {grupo}
+                  <LinhaDeTalento {...props} x={talento} comOrigem aberta={aberta} setAberta={setAberta} />
+                </li>
+              )
+            }
             const arcana = recursoDaArcana(m)
             const usada = !!arcana && arcana.gastos >= (arcana.maximo ?? Infinity)
             const prepara = preparaDaLista && m.nivel > 0 && !ehDaArcana(p, m)
             return (
               <li key={m.id} className="magia">
-                {(i === 0 || minhas[i - 1]!.nivel !== m.nivel) && <h3 className="rotulo magia__grupo">{NOME_NIVEL(m.nivel)}</h3>}
+                {grupo}
                 <div className="magia__linha">
                   {prepara && (
                     <input
