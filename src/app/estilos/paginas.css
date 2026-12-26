@@ -2634,9 +2634,16 @@ button.valor:hover .valor__pv strong {
 .mesa__membro:first-child {
   border-top: 0;
 }
+.mesa__retrato {
+  inline-size: 44px;
+  block-size: 44px;
+  flex: none;
+  border-radius: var(--raio);
+  object-fit: cover;
+}
 .mesa__inicial {
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: 44px;
+  block-size: 44px;
   flex: none;
   display: grid;
   place-items: center;
@@ -2674,7 +2681,7 @@ button.valor:hover .valor__pv strong {
   display: grid;
   gap: var(--e-8);
   padding-block-end: var(--e-8);
-  padding-inline-start: 44px;
+  padding-inline-start: 56px;
 }
 .mesa__nivel-dados {
   margin: 0;

@@ -690,6 +690,19 @@ select pg_temp.esperar((select xp is null and not subida_liberada from mesa_da_c
 reset role;
 update personagens set dados = dados - 'xp' - 'subidaLiberada' where id = 'pj-b';
 
+-- A mesa mostra o retrato da ficha (0039): só foto guardada como data URL.
+select pg_temp.esperar((select retrato is null from mesa_da_campanha(current_setting('tomo.campanha')::uuid)), 'ficha sem retrato: mesa devolve nulo');
+reset role;
+update personagens set dados = dados || '{"retrato":"data:image/jpeg;base64,AAAA"}' where id = 'pj-b';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select retrato = 'data:image/jpeg;base64,AAAA' from mesa_da_campanha(current_setting('tomo.campanha')::uuid)), 'mesa devolve o retrato da ficha');
+reset role;
+update personagens set dados = dados || '{"retrato":"https://exemplo.com/rastreio.png"}' where id = 'pj-b';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select retrato is null from mesa_da_campanha(current_setting('tomo.campanha')::uuid)), 'retrato que é endereço de fora não vai para a mesa');
+reset role;
+update personagens set dados = dados - 'retrato' where id = 'pj-b';
+
 -- Opções da campanha e liberações do mestre (0026)
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 select pg_temp.esperar((select opcoes = '{}'::jsonb from campanhas where id = current_setting('tomo.campanha')::uuid), 'campanha começa sem opções');

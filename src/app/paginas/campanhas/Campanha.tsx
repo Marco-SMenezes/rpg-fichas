@@ -17,7 +17,7 @@ import {
 } from '../../../nuvem/campanhas'
 import { recadosPendentesDaCampanha } from '../../../nuvem/nivel'
 import { fichaServe, juntarRolagens, nomeDoSistema, type RolagemDaMesa } from '../../../nuvem/mesa'
-import { LADO_DA_IMAGEM } from '../../../imagem/retrato'
+import { LADO_DA_IMAGEM, retratoValido } from '../../../imagem/retrato'
 import { sincronizar } from '../../../nuvem/nuvem'
 import { CLASSES, RACAS } from '../../../regras/dnd5e/dados'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -596,9 +596,13 @@ function Mesa({
       <ul className="mesa">
         {membros.map((m) => (
           <li key={m.usuario} className="mesa__membro">
-            <span className="mesa__inicial" aria-hidden="true">
-              {(m.apelido || m.personagem_nome || '?').trim()[0]?.toUpperCase()}
-            </span>
+            {retratoValido(m.retrato) ? (
+              <img className="mesa__retrato" src={m.retrato} alt={`Foto de ${m.personagem_nome || m.apelido}`} />
+            ) : (
+              <span className="mesa__inicial" aria-hidden="true">
+                {(m.apelido || m.personagem_nome || '?').trim()[0]?.toUpperCase()}
+              </span>
+            )}
             <span className="mesa__texto">
               <strong>{m.apelido || 'Jogador'}</strong>
               <span className="suave">
@@ -726,12 +730,7 @@ function Notas({ c }: { c: MinhaCampanha }) {
     <section className="bloco">
       <h2>Anotações</h2>
       {c.souMestre ? (
-        <CampoNotas
-          titulo="Da mesa"
-          ajuda="Todos da campanha leem. Salva ao sair do campo."
-          inicial={c.notas}
-          salvar={(t) => salvarNotas(c.id, t)}
-        />
+        <CampoNotas titulo="Da mesa" ajuda="Todos da campanha leem. Salva ao sair do campo." inicial={c.notas} salvar={(t) => salvarNotas(c.id, t)} />
       ) : c.notas ? (
         <p className="campanha__notas">{c.notas}</p>
       ) : (
