@@ -57,7 +57,7 @@ function AprendidaNo({ p, id }: { p: Personagem; id: string }) {
   const n = p.magias.find((x) => x.id === id)?.aprendidaNo
   if (!n) return null
   return (
-    <span className="etiqueta numeros" title="Nível do personagem quando a magia entrou na ficha">
+    <span className="numeros" title="Nível do personagem quando a magia entrou na ficha">
       aprendida no nível {n}
     </span>
   )
@@ -68,16 +68,8 @@ export function Etiquetas({ m }: { m: Magia }) {
     <>
       <SeloEdicao item={m} />
       <span className="magia__etiquetas">
-        {m.concentracao && (
-          <span className="etiqueta" title="Concentração">
-            C
-          </span>
-        )}
-        {m.ritual && (
-          <span className="etiqueta" title="Ritual">
-            R
-          </span>
-        )}
+        {m.concentracao && <span title="Concentração">C</span>}
+        {m.ritual && <span title="Ritual">R</span>}
       </span>
     </>
   )
@@ -126,15 +118,17 @@ function LinhaDeTalento({
         <button type="button" className="magia__nome" aria-expanded={aberta === chave} onClick={() => setAberta(aberta === chave ? null : chave)}>
           {x.magia.nome} {!comOrigem && <span className="suave">{x.magia.nivel === 0 ? 'truque' : `${x.magia.nivel}º`}</span>}{' '}
           <Etiquetas m={x.magia} />
-          {comOrigem && <span className="etiqueta">{x.talento}</span>}
-          {(!comOrigem || x.uso !== 'truque') && (
-            <span className="etiqueta">{x.uso === 'truque' ? 'à vontade' : x.uso === 'diaria' ? '1/descanso longo' : 'só ritual'}</span>
-          )}
-          {outroAtributo && (
-            <span className="etiqueta">
-              CD {n.cd} · ataque {sinal(n.ataque)}
-            </span>
-          )}
+          <span className="magia__extra">
+            {comOrigem && <span>{x.talento}</span>}
+            {(!comOrigem || x.uso !== 'truque') && (
+              <span>{x.uso === 'truque' ? 'à vontade' : x.uso === 'diaria' ? '1/descanso longo' : 'só ritual'}</span>
+            )}
+            {outroAtributo && (
+              <span>
+                CD {n.cd} · ataque {sinal(n.ataque)}
+              </span>
+            )}
+          </span>
         </button>
         {rola ? (
           <button
@@ -456,7 +450,10 @@ function ConjuracaoDaClasse(props: PropsBloco) {
                     aria-expanded={aberta === m.id}
                     onClick={() => setAberta(aberta === m.id ? null : m.id)}
                   >
-                    {m.nome} <Etiquetas m={m} /> <AprendidaNo p={p} id={m.id} />
+                    {m.nome} <Etiquetas m={m} />
+                    <span className="magia__extra">
+                      <AprendidaNo p={p} id={m.id} />
+                    </span>
                   </button>
                   {m.nivel > 0 && (
                     <button
@@ -640,11 +637,13 @@ export function SeletorDeMagias({
                   onClick={() => setAberta(aberta === m.id ? null : m.id)}
                 >
                   {m.nome} <span className="suave">{m.nivel === 0 ? 'truque' : `${m.nivel}º`}</span> <Etiquetas m={m} />
-                  {!daListaDoPersonagem(p, m) && <span className="etiqueta etiqueta--acento">Segredo</span>}
-                  {exigida && <span className="etiqueta">Exigida por {exigida}</span>}
-                  {marcada && motivo && !exigida && <span className="etiqueta">Fixa</span>}
-                  {/* Na criação todas entram no mesmo nível: só ajuda na ficha e ao subir de nível, onde se decide o que trocar. */}
-                  {marcada && contexto.tipo !== 'criacao' && <AprendidaNo p={p} id={m.id} />}
+                  <span className="magia__extra">
+                    {!daListaDoPersonagem(p, m) && <span className="magia__segredo">Segredo</span>}
+                    {exigida && <span>Exigida por {exigida}</span>}
+                    {marcada && motivo && !exigida && <span>Fixa</span>}
+                    {/* Na criação todas entram no mesmo nível: só ajuda na ficha e ao subir de nível, onde se decide o que trocar. */}
+                    {marcada && contexto.tipo !== 'criacao' && <AprendidaNo p={p} id={m.id} />}
+                  </span>
                 </button>
               </div>
               {aberta === m.id && <DetalheMagia m={m} />}
