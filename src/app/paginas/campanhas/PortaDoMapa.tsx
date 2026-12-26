@@ -6,15 +6,15 @@ const TINTA = '#1b120a'
 
 /** Puxador de ferro: uma barrinha de cada lado da folha. */
 function Puxador({ x }: { x: number }) {
-  return <path d={`M${x} -5.800h-3.500M${x} 5.800h-3.500`} fill="none" stroke="#2a2a2e" strokeWidth={2} strokeLinecap="round" />
+  return <path d={`M${x} -6.800h-3.500M${x} 6.800h-3.500`} fill="none" stroke="#2a2a2e" strokeWidth={2} strokeLinecap="round" />
 }
 
 /** Cinta de ferro abraçando a folha, com dois cravos. */
 function Cinta({ x }: { x: number }) {
   return (
     <>
-      <rect x={x} y={-5} width={3.4} height={10} rx={0.5} fill="#3d3d42" stroke="#1b1b1e" strokeWidth={0.6} />
-      {[-2.3, 2.3].map((y) => (
+      <rect x={x} y={-6} width={3.4} height={12} rx={0.5} fill="#3d3d42" stroke="#1b1b1e" strokeWidth={0.6} />
+      {[-3, 3].map((y) => (
         <g key={y}>
           <circle cx={x + 1.7} cy={y} r={0.9} fill="#232327" />
           <circle cx={x + 1.4} cy={y - 0.3} r={0.35} fill="#b9bbc0" />
@@ -47,9 +47,9 @@ function Folha({ tipo, w }: { tipo: TipoDePorta; w: number }) {
       const ferro = tipo === 'ferro'
       return (
         <>
-          <rect y={-4.2} width={w} height={8.4} rx={0.8} fill={ferro ? '#66686e' : '#7a5233'} stroke={TINTA} strokeWidth={1.3} />
-          {!ferro && <path d={`M.800 -1.500h${w - 1.6}M.800 1.500h${w - 1.6}`} stroke="#3d2716" strokeWidth={0.6} />}
-          <path d={`M1.500 -3h${w * 0.55}`} stroke={ferro ? '#a9abb0' : '#b58a5e'} strokeWidth={0.6} />
+          <rect y={-5.2} width={w} height={10.4} rx={0.8} fill={ferro ? '#66686e' : '#7a5233'} stroke={TINTA} strokeWidth={1.3} />
+          {!ferro && <path d={`M.800 -1.800h${w - 1.6}M.800 1.800h${w - 1.6}`} stroke="#3d2716" strokeWidth={0.6} />}
+          <path d={`M1.500 -3.800h${w * 0.55}`} stroke={ferro ? '#a9abb0' : '#b58a5e'} strokeWidth={0.6} />
           {ferro && (
             <path
               d={`M${w * 0.3} 2q2 1 4-.3M${w * 0.62} -1.500q1.500-.8 2.500.4`}
@@ -80,16 +80,16 @@ export function PortaDoMapa({ chave, tipo, aberta, dentro = 1 }: { chave: string
       {comPuxador && <Puxador x={w - 0.8} />}
     </>
   )
-  // Aberta, a porta fica entreaberta para o lado de dentro, presa na dobradiça junto do batente.
+  // Aberta, a porta gira por inteiro para o lado de dentro, presa na dobradiça junto do batente.
   return (
     <g
       className={`mapa__porta mapa__porta--${aberta ? 'aberta' : 'fechada'}`}
       transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}
     >
       <g transform={aberta ? `scale(1,${dentro})` : undefined}>
-        {aberta && !dupla && <path d="M30 1A27 27 0 0 1 22 20" fill="none" stroke="#f4ecdd" strokeDasharray="3 2.500" opacity={0.7} />}
-        <g transform={aberta ? 'translate(3,1) rotate(45)' : 'translate(1.5,0)'}>{folha}</g>
-        {dupla && <g transform={aberta ? 'translate(27,1) rotate(135) scale(1,-1)' : 'translate(28.5,0) scale(-1,1)'}>{folha}</g>}
+        {aberta && !dupla && <path d="M28.500 1A27 27 0 0 1 12 27" fill="none" stroke="#f4ecdd" strokeDasharray="3 2.500" opacity={0.7} />}
+        <g transform={aberta ? 'translate(6.7,1) rotate(90)' : 'translate(1.5,0)'}>{folha}</g>
+        {dupla && <g transform={aberta ? 'translate(23.3,1) rotate(90) scale(1,-1)' : 'translate(28.5,0) scale(-1,1)'}>{folha}</g>}
       </g>
       {/* Batentes finos, da espessura do muro. */}
       {[-1.5, 28.5].map((bx) => (
