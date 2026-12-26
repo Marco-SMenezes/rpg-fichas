@@ -81,6 +81,12 @@ export const PORTAS = [
   { tipo: 'secreta', nome: 'Secreta' },
 ] as const
 export type TipoDePorta = (typeof PORTAS)[number]['tipo']
+export const JANELAS = [
+  { tipo: 'arco', nome: 'Janela em arco' },
+  { tipo: 'folhas', nome: 'Janela com folhas' },
+  { tipo: 'grade', nome: 'Janela com grade' },
+] as const
+export type TipoDeJanela = (typeof JANELAS)[number]['tipo']
 /** Sem valor, a porta é de madeira e está fechada. */
 export interface Porta {
   tipo?: TipoDePorta
@@ -112,6 +118,8 @@ export interface Mapa {
   muro?: TipoDeParede
   /** Só as portas que não são de madeira fechada; a chave é a mesma de `bordas`. */
   portas?: Record<string, Porta>
+  /** Só as janelas que não são em arco; a chave é a mesma de `bordas`. */
+  janelas?: Record<string, TipoDeJanela>
   /** Casas ("x,y") com o canto cortado na diagonal; a orientação sai dos vizinhos vazios. */
   cantos?: string[]
 }
@@ -187,6 +195,15 @@ export const portaEm = (m: Mapa, chave: string) => ({
   aberta: !!m.portas?.[chave]?.aberta,
 })
 
+export const janelaEm = (m: Mapa, chave: string): TipoDeJanela => m.janelas?.[chave] ?? 'arco'
+
+/** Mantém em `janelas` só o que ainda é janela e foge do comum. */
+function comJanelas(m: Mapa, janelas: Record<string, TipoDeJanela> = m.janelas ?? {}): Mapa {
+  const { janelas: _, ...resto } = m
+  const ficam = Object.entries(janelas).filter(([k, v]) => m.bordas[k] === 'janela' && v !== 'arco' && JANELAS.some((j) => j.tipo === v))
+  return ficam.length ? { ...resto, janelas: Object.fromEntries(ficam) } : resto
+}
+
 /** Mantém em `portas` só o que ainda é porta e foge do comum. */
 function comPortas(m: Mapa, portas: Record<string, Porta> = m.portas ?? {}): Mapa {
   const { portas: _, ...resto } = m
@@ -195,7 +212,7 @@ function comPortas(m: Mapa, portas: Record<string, Porta> = m.portas ?? {}): Map
     const porta: Porta = { ...(tipo && tipo !== 'madeira' && { tipo }), ...(v?.aberta === true && { aberta: true }) }
     return m.bordas[k] === 'porta' && Object.keys(porta).length ? [[k, porta] as const] : []
   })
-  return ficam.length ? { ...resto, portas: Object.fromEntries(ficam) } : resto
+  return comJanelas(ficam.length ? { ...resto, portas: Object.fromEntries(ficam) } : resto)
 }
 
 export function normalizarMapa(x: unknown): Mapa {
@@ -223,7 +240,7 @@ export function normalizarMapa(x: unknown): Mapa {
     materiais,
   )
   const cantos = (Array.isArray(d.cantos) ? d.cantos : []).filter((k) => typeof k === 'string' && /^\d+,\d+$/.test(k))
-  return comCantos(comPortas(lido, d.portas ?? {}), cantos)
+  return comCantos(comJanelas(comPortas(lido, d.portas ?? {}), d.janelas ?? {}), cantos)
 }
 
 export function casasDaArea(m: Mapa, a: Casa, b: Casa): Casa[] {
@@ -286,6 +303,15 @@ export function marcarBorda(m: Mapa, chave: string, tipo: TipoDeBorda): Mapa {
   if (bordas[chave] === tipo) delete bordas[chave]
   else if (vizinhasDaBorda(chave).some((c) => andavel(m, c))) bordas[chave] = tipo
   return comPortas({ ...m, bordas })
+}
+
+/** Toque com uma janela escolhida: põe; tocar de novo com a mesma tira; com outra, troca. */
+export function usarJanela(m: Mapa, chave: string, tipo: TipoDeJanela): Mapa {
+  const jaTem = m.bordas[chave] === 'janela'
+  if (jaTem && janelaEm(m, chave) === tipo) return marcarBorda(m, chave, 'janela')
+  const com = jaTem ? m : marcarBorda(m, chave, 'janela')
+  if (com.bordas[chave] !== 'janela') return m
+  return comJanelas(com, { ...com.janelas, [chave]: tipo })
 }
 
 /** Toque com a ferramenta de porta: põe a porta; tocar de novo abre e fecha; com outro tipo escolhido, troca. */
@@ -366,6 +392,7 @@ export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
         ...r,
         bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
         objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(r, k))),
+        ...(m.janelas && { janelas: m.janelas }),
       },
       m.portas,
     ),

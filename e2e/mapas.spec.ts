@@ -198,7 +198,7 @@ test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal'
   // Parede por dentro, separando a cozinha.
   for (const y of [8.5, 10.5, 11.5]) await tocar(9.08, y)
   for (const x of [9.5, 10.5, 11.5, 12.5]) await tocar(x, 8.08)
-  await escolher('Porta', 'Janela')
+  await escolher('Porta', 'Janela em arco')
   for (const [x, y] of [
     [6.5, 2.08],
     [10.5, 2.08],

@@ -14,6 +14,8 @@ export type DesenhoDoIcone =
   | 'fundo'
   | `muro-${'cantaria' | 'tijolo' | 'madeira' | 'caverna' | 'sebe'}`
   | 'janela'
+  | 'janela-folhas'
+  | 'janela-grade'
   | `porta-${'ferro' | 'dupla' | 'grade' | 'secreta'}`
 
 /** O que não é coisa do mapa (mover, apagar, fundo) é um símbolo claro sobre quadro de pedra escura. */
@@ -80,10 +82,24 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
   ),
   janela: (
     <>
-      <path d="M3 29V4h24v25z" fill={PEDRA} />
-      <path d="M7 8h16v15H7z" fill="#a8c4d2" />
-      <path d="M15 8v15M7 15.500h16" fill="none" stroke={MADEIRA} strokeWidth={1.7} />
-      <path d="M5 23h20v3H5z" fill={MADEIRA} />
+      <path d="M3 29V14C3 7 8 3 15 3s12 4 12 11v15z" fill={PEDRA} />
+      <path d="M7 25V14c0-5 3-7 8-7s8 2 8 7v11z" fill="#8aa0a6" />
+      <path d="M15 7v18M7 16h16" fill="none" stroke={MADEIRA} strokeWidth={1.7} />
+      <path d="M4 25h22v3H4z" fill={PEDRA} />
+    </>
+  ),
+  'janela-folhas': (
+    <>
+      <path d="M2 5l7 3v16l-7 3zM28 5l-7 3v16l7 3z" fill={MADEIRA} />
+      <path d="M9 8h12v16H9z" fill="#8aa0a6" />
+      <path d="M15 8v16" fill="none" stroke={MADEIRA} strokeWidth={1.7} />
+    </>
+  ),
+  'janela-grade': (
+    <>
+      <path d="M3 4h24v24H3z" fill={PEDRA} />
+      <path d="M8 9h14v14H8z" fill="#1b1611" />
+      <path d="M11.500 9v14M15 9v14M18.500 9v14M8 16h14" fill="none" stroke="#a9abb0" strokeWidth={1.3} />
     </>
   ),
   'muro-tijolo': (

@@ -11,6 +11,8 @@ import {
   type TipoDeObjeto,
   type TipoDeParede,
   PORTAS,
+  JANELAS,
+  type TipoDeJanela,
   type TipoDePorta,
 } from '../../../mapas/mapa'
 import { amostraDoChao } from '../../../mapas/pedra'
@@ -33,7 +35,7 @@ const LISTAS = { sala: 'Chão', agua: 'Líquido', parede: 'Parede', porta: 'Port
 type Lista = keyof typeof LISTAS
 
 /** O que a ferramenta Porta põe na parede, ou tira dela. */
-export type Abertura = TipoDePorta | 'janela' | 'tirar'
+export type Abertura = TipoDePorta | `janela-${TipoDeJanela}` | 'tirar'
 
 interface Props {
   ferramenta: Ferramenta
@@ -61,7 +63,19 @@ interface Opcao {
 }
 
 const iconeDaPorta = (t: Abertura) => (
-  <IconeDoMapa tipo={t === 'tirar' ? 'apagar' : t === 'janela' ? 'janela' : t === 'madeira' ? 'porta' : `porta-${t}`} />
+  <IconeDoMapa
+    tipo={
+      t === 'tirar'
+        ? 'apagar'
+        : t === 'janela-arco'
+          ? 'janela'
+          : t === 'janela-folhas' || t === 'janela-grade'
+            ? t
+            : t === 'madeira'
+              ? 'porta'
+              : `porta-${t}`
+    }
+  />
 )
 
 export function MenuDoMapa(p: Props) {
@@ -108,7 +122,11 @@ export function MenuDoMapa(p: Props) {
           escolher: () => p.aoEscolherMuro(t.tipo),
         }))
       case 'porta':
-        return [...PORTAS, { tipo: 'janela' as const, nome: 'Janela' }, { tipo: 'tirar' as const, nome: 'Tirar' }].map((t) => ({
+        return [
+          ...PORTAS,
+          ...JANELAS.map((j) => ({ tipo: `janela-${j.tipo}` as const, nome: j.nome })),
+          { tipo: 'tirar' as const, nome: 'Tirar' },
+        ].map((t) => ({
           chave: t.tipo,
           nome: t.nome,
           marcada: p.porta === t.tipo,
