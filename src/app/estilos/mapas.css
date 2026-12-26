@@ -190,8 +190,10 @@
   stroke-dasharray: 7 5;
 }
 .mapa__ficha {
-  cursor: pointer;
   outline: none;
+}
+.mapa__ficha[role='button'] {
+  cursor: pointer;
 }
 .mapa__ficha circle {
   stroke: #f4ecdd;

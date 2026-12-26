@@ -1347,22 +1347,15 @@ select pg_temp.esperar((select count(*) from mapas_na_mesa) = 1, 'jogador lê a 
 select pg_temp.esperar((select count(*) from posicoes_no_mapa) = 1, 'jogador não lê ficha em casa escondida');
 update mapas_na_mesa set dados = '{}';
 delete from mapas_na_mesa;
-update posicoes_no_mapa set x = 1 where participante_id = current_setting('tomo.lia')::uuid;
-select pg_temp.esperar((select x from posicoes_no_mapa where participante_id = current_setting('tomo.lia')::uuid) = 1, 'jogador move a própria ficha para casa revelada');
-insert into posicoes_no_mapa (participante_id, combate_id, x, y) values (current_setting('tomo.lia')::uuid, current_setting('tomo.cb')::uuid, 0, 0)
-  on conflict (participante_id) do update set x = excluded.x, y = excluded.y;
-select pg_temp.esperar((select x from posicoes_no_mapa where participante_id = current_setting('tomo.lia')::uuid) = 0, 'jogador grava a própria casa de novo (upsert)');
+-- O jogador só olha (0040): não anda, não entra e não tira ficha do mapa.
+update posicoes_no_mapa set x = 1;
+delete from posicoes_no_mapa;
+select pg_temp.esperar((select x from posicoes_no_mapa where participante_id = current_setting('tomo.lia')::uuid) = 0, 'jogador não move nem tira a própria ficha');
 do $$ begin
-  update posicoes_no_mapa set x = 3 where participante_id = current_setting('tomo.lia')::uuid;
-  raise exception 'FALHOU: andou para casa escondida';
-exception when insufficient_privilege then raise notice 'ok: não anda para casa escondida';
-end $$;
-update posicoes_no_mapa set x = 1, y = 0 where participante_id = current_setting('tomo.goblin')::uuid;
-do $$ begin
-  insert into posicoes_no_mapa (participante_id, combate_id, x, y) values (current_setting('tomo.goblin')::uuid, current_setting('tomo.cb')::uuid, 0, 0)
-    on conflict (participante_id) do update set x = 0, y = 0;
-  raise exception 'FALHOU: moveu o monstro';
-exception when insufficient_privilege then raise notice 'ok: jogador não move ficha dos outros';
+  insert into posicoes_no_mapa (participante_id, combate_id, x, y) values (current_setting('tomo.lia')::uuid, current_setting('tomo.cb')::uuid, 1, 0)
+    on conflict (participante_id) do update set x = 1;
+  raise exception 'FALHOU: jogador gravou posição';
+exception when insufficient_privilege then raise notice 'ok: jogador não grava posição';
 end $$;
 do $$ begin
   insert into mapas (campanha_id, nome) values (current_setting('tomo.mapas')::uuid, 'Do jogador');
