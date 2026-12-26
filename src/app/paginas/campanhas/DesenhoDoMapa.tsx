@@ -62,7 +62,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       <path className="mapa__grade" d={p.grade} />
       {p.fora && <path d={p.fora} fill={fundo.base} stroke={fundo.base} strokeWidth={1.5} />}
       <path d={p.sombraDoMuro} fill="none" stroke="#000" strokeWidth={6} opacity={0.22} />
-      <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={p.grossuraDoMuro} strokeLinecap="square" />
+      <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={p.grossuraDoMuro} />
       <Camadas camadas={p.blocos} />
       {p.diagonais.map((d) => (
         <g key={d.chave} className="mapa__canto" transform={d.transform}>
@@ -79,7 +79,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')
         .map(([k]) => (
-          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} id={id} />
+          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} />
         ))}
       {objetos.map((o) => (
         <DesenhoDoObjeto key={`${o.tipo}${o.x},${o.y}`} o={o} id={id} />
