@@ -118,7 +118,8 @@ export function JanelaDoMapa({
   grossura?: number
 }) {
   const [x, y, d] = chave.split(',')
-  const meia = grossura / 2 + 0.5
+  // A janela é mais funda que o muro, para aparecer bem no mapa.
+  const meia = grossura / 2 + 3
   return (
     <g className="mapa__janela" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}>
       <g transform={`scale(1,${dentro})`}>
@@ -126,16 +127,16 @@ export function JanelaDoMapa({
         {tipo === 'grade' ? (
           <>
             {/* Pedra em toda a volta do vão escuro, com as barras de ferro atravessando. */}
-            {[-meia - 0.5, meia - 2.5].map((py) =>
+            {[-meia, meia - 3.6].map((py) =>
               [3, 11, 19].map((px) => (
-                <rect key={`${px},${py}`} x={px} y={py} width={8} height={3} rx={0.6} fill="#8a847a" stroke={TINTA} strokeWidth={0.7} />
+                <rect key={`${px},${py}`} x={px} y={py} width={8} height={3.6} rx={0.6} fill="#8a847a" stroke={TINTA} strokeWidth={0.7} />
               )),
             )}
-            <rect x={4} y={-meia + 2.6} width={22} height={meia * 2 - 5.2} fill="#14100c" />
+            <rect x={4} y={-meia + 3.6} width={22} height={meia * 2 - 7.2} fill="#14100c" />
             <path d="M4 0h22" stroke="#4b4a4e" strokeWidth={1.1} />
             {[7.5, 11.25, 15, 18.75, 22.5].map((bx) => (
               <g key={bx}>
-                <circle cx={bx} cy={0} r={1.5} fill="#77797f" stroke="#1b1b1e" strokeWidth={0.6} />
+                <circle cx={bx} cy={0} r={1.8} fill="#77797f" stroke="#1b1b1e" strokeWidth={0.6} />
                 <circle cx={bx - 0.4} cy={-0.4} r={0.5} fill="#d6d8dc" />
               </g>
             ))}
@@ -143,41 +144,36 @@ export function JanelaDoMapa({
         ) : (
           <>
             {/* O caixilho de madeira com o vidro de chumbo, e o peitoril do lado de dentro. */}
-            <rect x={3} y={-3.4} width={24} height={6.8} fill="#6e4a2e" stroke={TINTA} strokeWidth={0.8} />
-            <rect x={5} y={-1.8} width={20} height={3.6} fill="#8aa0a6" stroke="#2f3d42" strokeWidth={0.5} />
+            <rect x={3} y={-meia} width={24} height={meia * 2} fill="#6e4a2e" stroke={TINTA} strokeWidth={1} />
+            <rect x={5} y={-meia + 2.6} width={20} height={meia * 2 - 5.2} fill="#8aa0a6" stroke="#2f3d42" strokeWidth={0.7} />
             <path
-              d={Array.from({ length: 6 }, (_, i) => `M${5 + i * 3.2} -1.800l3.600 3.600M${8.6 + i * 3.2} -1.800l-3.600 3.600`).join('')}
+              d={Array.from(
+                { length: 5 },
+                (_, i) => `M${5 + i * 4} ${-meia + 2.6}L${9 + i * 4} ${meia - 2.6}M${9 + i * 4} ${-meia + 2.6}L${5 + i * 4} ${meia - 2.6}`,
+              ).join('')}
               stroke="#2f3d42"
-              strokeWidth={0.45}
+              strokeWidth={0.6}
             />
-            <path d="M15 -3.400v6.800" stroke="#6e4a2e" strokeWidth={1.6} />
-            <rect x={4} y={meia - 2.6} width={22} height={3.6} rx={0.8} fill="#8a847a" stroke={TINTA} strokeWidth={0.7} />
+            <path d={`M15 ${-meia}v${meia * 2}`} stroke="#6e4a2e" strokeWidth={2} />
+            <rect x={4} y={meia - 0.8} width={22} height={3} rx={0.8} fill="#8a847a" stroke={TINTA} strokeWidth={0.7} />
           </>
         )}
         {[0, 27].map((ox) => (
           <rect key={ox} x={ox} y={-meia - 0.5} width={3} height={meia * 2 + 1} rx={0.8} fill="#8a847a" stroke={TINTA} strokeWidth={0.8} />
         ))}
-        {tipo === 'folhas' && (
-          <>
-            {/* O caixilho chega até a face de fora, e é dele que as duas folhas saem. */}
-            {[3, 23].map((px) => (
-              <rect key={px} x={px} y={-meia - 1} width={4} height={meia - 1.5} fill="#6e4a2e" stroke={TINTA} strokeWidth={0.8} />
-            ))}
-            {[
-              [5, -125, 1],
-              [25, -55, -1],
-            ].map(([px, giro, lado]) => (
-              <g key={px} transform={`translate(${px},${-meia - 0.5}) rotate(${giro}) scale(1,${lado})`}>
-                <rect x={0} y={-3.8} width={17} height={7.6} rx={0.6} fill="#8a603c" stroke={TINTA} strokeWidth={1.2} />
-                <path d="M.800 -1.300h15.400M.800 1.300h15.400" stroke="#3d2716" strokeWidth={0.5} />
-                {/* A dobradiça comprida, que sai do caixilho por cima das tábuas. */}
-                <path d="M0 -1.300h11l2.500 1.300-2.500 1.300H0z" fill="#3d3d42" stroke="#1b1b1e" strokeWidth={0.6} />
-                <path d="M4 0h0M8.500 0h0" stroke="#c4c6ca" strokeWidth={1.1} strokeLinecap="round" />
-                <circle r={1.8} fill="#2a2a2e" stroke="#9a9ca2" strokeWidth={0.6} />
-              </g>
-            ))}
-          </>
-        )}
+        {tipo === 'folhas' &&
+          // As folhas saem da face de fora da janela, presas pela dobradiça.
+          [
+            [5, -122, 1],
+            [25, -58, -1],
+          ].map(([px, giro, lado]) => (
+            <g key={px} transform={`translate(${px},${-meia}) rotate(${giro}) scale(1,${lado})`}>
+              <rect x={0} y={-2.4} width={13} height={4.8} rx={0.7} fill="#7a5233" stroke={TINTA} strokeWidth={0.9} />
+              <path d="M.500 0h12" stroke="#3d2716" strokeWidth={0.5} />
+              <path d="M4 -2.400v4.800M10 -2.400v4.800" stroke="#3d3d42" strokeWidth={1.3} />
+              <circle r={1.3} fill="#2a2a2e" stroke="#9a9ca2" strokeWidth={0.4} />
+            </g>
+          ))}
       </g>
     </g>
   )
