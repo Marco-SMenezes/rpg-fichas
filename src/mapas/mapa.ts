@@ -30,8 +30,18 @@ export const OBJETOS = [
   { tipo: 'estante', nome: 'Estante', l: 2, a: 1 },
   { tipo: 'tapete', nome: 'Tapete', l: 2, a: 3 },
   { tipo: 'vaso', nome: 'Vaso de planta', l: 1, a: 1 },
+  { tipo: 'arvore', nome: 'Árvore', l: 3, a: 3 },
+  { tipo: 'arbusto', nome: 'Arbusto', l: 1, a: 1 },
 ] as const
 export type TipoDeObjeto = (typeof OBJETOS)[number]['tipo']
+
+/** Estilo da arte do mapa inteiro. Sem valor no mapa, é o pintado. */
+export const ESTILOS = [
+  { tipo: 'pintado', nome: 'Pintado' },
+  { tipo: 'semi', nome: 'Semirrealista' },
+  { tipo: 'realista', nome: 'Realista' },
+] as const
+export type TipoDeEstilo = (typeof ESTILOS)[number]['tipo']
 
 /** O que aparece em volta das salas. */
 export const FUNDOS = [
@@ -104,6 +114,8 @@ export interface Mapa {
   /** "x,y,h" é a borda de cima da casa (x, y); "x,y,v" é a da esquerda. */
   bordas: Record<string, TipoDeBorda>
   objetos: Objeto[]
+  /** Sem valor, é o pintado. */
+  estilo?: TipoDeEstilo
   /** Sem valor, é rocha. */
   fundo?: TipoDeFundo
   /** Material de cada casa que não é o comum (pedra ou água); ' ' é o comum. */
@@ -214,12 +226,21 @@ export function normalizarMapa(x: unknown): Mapa {
     .map(({ giro, ...o }) => (giro === 1 || giro === 2 || giro === 3 ? { ...o, giro } : o))
   const fundo = FUNDOS.find((f) => f.tipo === d.fundo)?.tipo
   const muro = PAREDES.find((p) => p.tipo === d.muro)?.tipo
+  const estilo = ESTILOS.find((e) => e.tipo === d.estilo)?.tipo
   const materiais = String(d.materiais ?? '')
     .replace(/[^ mtregwdcvlsb]/g, ' ')
     .padEnd(n)
     .slice(0, n)
   const lido = comMateriais(
-    { ...base, chao, bordas, objetos, ...(fundo && fundo !== 'rocha' && { fundo }), ...(muro && muro !== 'pedra' && { muro }) },
+    {
+      ...base,
+      chao,
+      bordas,
+      objetos,
+      ...(estilo && estilo !== 'pintado' && { estilo }),
+      ...(fundo && fundo !== 'rocha' && { fundo }),
+      ...(muro && muro !== 'pedra' && { muro }),
+    },
     materiais,
   )
   const cantos = (Array.isArray(d.cantos) ? d.cantos : []).filter((k) => typeof k === 'string' && /^\d+,\d+$/.test(k))
@@ -312,6 +333,9 @@ export function bordaPerto(p: Casa & { fx: number; fy: number }): { chave: strin
   return { chave: bordaEntre(p, lado), distancia }
 }
 
+/** Árvore e arbusto ficam também fora das salas; o resto precisa de piso. */
+const cabe = (m: Mapa, tipo: TipoDeObjeto, casa: Casa) => (tipo === 'arvore' || tipo === 'arbusto' ? dentro(m, casa) : andavel(m, casa))
+
 /** O tapete é chão: os outros móveis ficam em cima dele. */
 const camada = (tipo: TipoDeObjeto) => (tipo === 'tapete' ? 0 : 1)
 const ocupa = (o: Objeto, casa: Casa) => casasDoObjeto(o).some((k) => k.x === casa.x && k.y === casa.y)
@@ -329,14 +353,14 @@ export function porObjeto(m: Mapa, c: Casa, tipo: TipoDeObjeto): Mapa {
       const giro = ((tocado.giro ?? 0) + i) % 4
       const { giro: _, ...base } = tocado
       const girado: Objeto = giro ? { ...base, giro: giro as 1 | 2 | 3 } : base
-      if (casasDoObjeto(girado).every((k) => andavel(m, k) && !outros.some((o) => ocupa(o, k))))
+      if (casasDoObjeto(girado).every((k) => cabe(m, tipo, k) && !outros.some((o) => ocupa(o, k))))
         return { ...m, objetos: m.objetos.map((o) => (o === tocado ? girado : o)) }
     }
     return m
   }
   const novo: Objeto = { x: c.x, y: c.y, tipo }
   const casas = casasDoObjeto(novo)
-  if (!casas.every((k) => andavel(m, k))) return m
+  if (!casas.every((k) => cabe(m, tipo, k))) return m
   return { ...m, objetos: [...m.objetos.filter((o) => !vizinhos.includes(o) || !casas.some((k) => ocupa(o, k))), novo] }
 }
 
@@ -355,7 +379,10 @@ export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
   const materiais = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 })
     .map((c) => (dentro(m, c) ? materiaisDe(m)[c.y * m.largura + c.x] : ' '))
     .join('')
-  const r = comMateriais({ ...novo, chao, ...(m.fundo && { fundo: m.fundo }), ...(m.muro && { muro: m.muro }) }, materiais)
+  const r = comMateriais(
+    { ...novo, chao, ...(m.estilo && { estilo: m.estilo }), ...(m.fundo && { fundo: m.fundo }), ...(m.muro && { muro: m.muro }) },
+    materiais,
+  )
   const dentroDoNovo = (m.cantos ?? []).filter((k) => {
     const [x, y] = k.split(',').map(Number)
     return dentro(r, { x: x!, y: y! })
@@ -365,7 +392,7 @@ export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
       {
         ...r,
         bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
-        objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(r, k))),
+        objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => cabe(r, o.tipo, k))),
       },
       m.portas,
     ),

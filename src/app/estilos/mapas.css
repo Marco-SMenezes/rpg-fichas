@@ -106,9 +106,11 @@
   min-width: 0;
 }
 .mapa__area .mapa__quadro {
-  min-height: 500px;
+  /* Cabe o menu inteiro, com os botões de fundo e de estilo no fim. */
+  min-height: 570px;
 }
 .mapa__menu {
+  /* A altura vem da coluna de ferramentas, e a lista de estilos encosta embaixo, junto do botão dela. */
   position: absolute;
   top: var(--e-8);
   left: var(--e-8);
@@ -137,6 +139,17 @@
   background: none;
   color: var(--tinta);
   cursor: pointer;
+}
+.mapa__coluna--nomes {
+  align-self: flex-end;
+}
+.mapa__coluna--nomes .mapa__item {
+  width: auto;
+  height: auto;
+  min-width: 92px;
+  gap: 2px;
+  padding: var(--e-4);
+  font-size: 0.75rem;
 }
 .mapa__item--fundo {
   margin-top: var(--e-4);
