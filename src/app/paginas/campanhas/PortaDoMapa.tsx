@@ -119,7 +119,7 @@ export function JanelaDoMapa({
 }) {
   const [x, y, d] = chave.split(',')
   // A janela fica um pouco mais fina que o muro.
-  const meia = grossura / 2 - 0.8
+  const meia = grossura / 2 - 2.4
   return (
     <g className="mapa__janela" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}>
       <g transform={`scale(1,${dentro})`}>
@@ -161,8 +161,8 @@ export function JanelaDoMapa({
               strokeWidth={1.6}
               opacity={0.55}
             />
-            {[-meia, meia - 1.8].map((py) => (
-              <rect key={py} x={-4.5} y={py} width={39} height={1.8} fill="#7a5233" stroke={TINTA} strokeWidth={0.6} />
+            {[-meia, meia - 1.5].map((py) => (
+              <rect key={py} x={-4.5} y={py} width={39} height={1.5} fill="#7a5233" stroke={TINTA} strokeWidth={0.6} />
             ))}
             <rect x={14} y={-meia} width={2} height={meia * 2} fill="#7a5233" stroke={TINTA} strokeWidth={0.6} />
           </>
