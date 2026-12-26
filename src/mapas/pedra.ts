@@ -382,10 +382,7 @@ export function desenharPedra(m: Mapa): Pedra {
       continue
     }
     const deitado = d === 'h'
-    // O muro passa meia grossura de cada ponta para fechar as quinas, menos para dentro de um vão de porta.
-    const sobra = (dx: number, dy: number) => (m.bordas[`${cx + dx},${cy + dy},${d}`] === 'porta' ? 0 : p.grossuraDoMuro / 2)
-    const [de, ate] = deitado ? [sobra(-1, 0), sobra(1, 0)] : [sobra(0, -1), sobra(0, 1)]
-    p.muro += deitado ? `M${X - de} ${Y}h${U + de + ate}` : `M${X} ${Y - de}v${U + de + ate}`
+    p.muro += deitado ? `M${X} ${Y}h${U}` : `M${X} ${Y}v${U}`
     // A sombra cai para o lado do piso.
     const antes: Casa = deitado ? { x: cx, y: cy - 1 } : { x: cx - 1, y: cy }
     for (const [casa, sinal] of [

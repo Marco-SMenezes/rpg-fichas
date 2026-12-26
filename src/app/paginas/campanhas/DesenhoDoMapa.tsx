@@ -2,7 +2,7 @@ import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'reac
 import { bordaEntre, casasDoObjeto, chaoEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
 import { desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 import { Camadas } from './Camadas'
-import { JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
+import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
 import { Degrades, DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
@@ -79,9 +79,31 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       <path d={p.margens} fill="none" stroke="#1f1a14" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
       <path className="mapa__grade" d={p.grade} />
       {p.fora && <path d={p.fora} fill={fundo.base} stroke={fundo.base} strokeWidth={1.5} />}
-      <path d={p.sombraDoMuro} fill="none" stroke="#000" strokeWidth={6} opacity={0.22} />
-      <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={p.grossuraDoMuro} />
-      <Camadas camadas={p.blocos} />
+      {/* Os vãos das portas são recortados do muro, com folga para os lados. */}
+      <mask id={`${id}-vaos`} maskUnits="userSpaceOnUse" x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U}>
+        <rect x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U} fill="#fff" />
+        {Object.entries(mapa.bordas)
+          .filter(([, v]) => v === 'porta')
+          .map(([k]) => {
+            const [x, y, d] = k.split(',')
+            return (
+              <rect
+                key={k}
+                transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}
+                x={-FOLGA_DA_PORTA}
+                y={-10}
+                width={U + FOLGA_DA_PORTA * 2}
+                height={20}
+                fill="#000"
+              />
+            )
+          })}
+      </mask>
+      <g mask={`url(#${id}-vaos)`}>
+        <path d={p.sombraDoMuro} fill="none" stroke="#000" strokeWidth={6} opacity={0.22} />
+        <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={p.grossuraDoMuro} strokeLinecap="square" />
+        <Camadas camadas={p.blocos} />
+      </g>
       {p.diagonais.map((d) => (
         <g key={d.chave} className="mapa__canto" transform={d.transform}>
           <path d="M-21 0H21" stroke="#15110e" strokeWidth={p.grossuraDoMuro} strokeLinecap="square" />
