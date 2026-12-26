@@ -98,10 +98,10 @@ function Folha({ tipo, w, id }: { tipo: TipoDePorta; w: number; id: string }) {
             strokeWidth={0.35}
           />
           <path d={`M1 -4h${w * 0.55}`} stroke="#d9b98c" strokeWidth={0.45} opacity={0.6} />
-          {(w > 12 ? [1.5, w - 7] : [1.5]).map((x) => (
+          {(w > 12 ? [1.5, w - 10] : [1.5]).map((x) => (
             <rect key={x} x={x} y={-5.2} width={2.6} height={10.4} rx={0.5} fill={FERRO} stroke={TINTA} strokeWidth={0.4} />
           ))}
-          <Cravos xs={w > 12 ? [2.8, w - 5.7] : [2.8]} ys={[-3.2, 0, 3.2]} />
+          <Cravos xs={w > 12 ? [2.8, w - 8.7] : [2.8]} ys={[-3.2, 0, 3.2]} />
         </>
       )
   }
@@ -127,7 +127,7 @@ export function PortaDoMapa({ chave, tipo, aberta, id }: { chave: string; tipo: 
   const folha = (
     <>
       <Folha tipo={tipo} w={w} id={id} />
-      {comPuxador && <Puxador x={w - 0.5} />}
+      {comPuxador && <Puxador x={w - 2} />}
     </>
   )
   return (
