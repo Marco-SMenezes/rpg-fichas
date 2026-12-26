@@ -118,15 +118,15 @@ export function JanelaDoMapa({
   grossura?: number
 }) {
   const [x, y, d] = chave.split(',')
-  // A janela ocupa o muro de face a face, sem passar dele.
-  const meia = grossura / 2
+  // A janela fica um pouco mais fina que o muro.
+  const meia = grossura / 2 - 0.8
   return (
     <g className="mapa__janela" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}>
       <g transform={`scale(1,${dentro})`}>
         {/* Como a porta, a janela passa da casa para os dois lados: vai de -6 a 36. */}
-        <rect x={-4.5} y={-meia} width={39} height={meia * 2} fill="#5f5a52" stroke={TINTA} />
         {tipo === 'grade' ? (
           <>
+            <rect x={-4.5} y={-meia} width={39} height={meia * 2} fill="#5f5a52" stroke={TINTA} />
             {/* Pedra em toda a volta do vão escuro, com as barras de ferro atravessando. */}
             {[-meia, meia - 3].map((py) =>
               [-4.5, 5.25, 15, 24.75].map((px) => (
@@ -144,19 +144,27 @@ export function JanelaDoMapa({
           </>
         ) : (
           <>
-            {/* O caixilho de madeira com o vidro de chumbo, e o peitoril do lado de dentro. */}
-            <rect x={-4.5} y={-meia} width={39} height={meia * 2} fill="#6e4a2e" stroke={TINTA} strokeWidth={1} />
-            <rect x={-2.5} y={-meia + 2.4} width={35} height={meia * 2 - 4.8} fill="#8aa0a6" stroke="#2f3d42" strokeWidth={0.7} />
+            {/* Vidro transparente, só com o chumbo e o reflexo, entre as duas travessas de madeira do caixilho. */}
+            <rect x={-4.5} y={-meia} width={39} height={meia * 2} fill="#dcecef" opacity={0.16} />
             <path
               d={Array.from(
                 { length: 9 },
-                (_, i) => `M${-2.5 + i * 3.89} ${-meia + 2.4}l3.890 ${meia * 2 - 4.8}m0 ${4.8 - meia * 2}l-3.890 ${meia * 2 - 4.8}`,
+                (_, i) => `M${-4.5 + i * 4.33} ${-meia + 1.8}l4.330 ${meia * 2 - 3.6}m0 ${3.6 - meia * 2}l-4.330 ${meia * 2 - 3.6}`,
               ).join('')}
-              stroke="#2f3d42"
-              strokeWidth={0.6}
+              stroke="#c3d2d6"
+              strokeWidth={0.35}
+              opacity={0.7}
             />
-            <path d={`M15 ${-meia}v${meia * 2}`} stroke="#6e4a2e" strokeWidth={2} />
-            <rect x={-3.5} y={meia - 2.4} width={37} height={2.4} rx={0.8} fill="#8a847a" stroke={TINTA} strokeWidth={0.7} />
+            <path
+              d={`M-1 ${meia - 2.2}l5 ${4.4 - meia * 2}M20 ${meia - 2.2}l5 ${4.4 - meia * 2}`}
+              stroke="#f2fafb"
+              strokeWidth={1.6}
+              opacity={0.55}
+            />
+            {[-meia, meia - 1.8].map((py) => (
+              <rect key={py} x={-4.5} y={py} width={39} height={1.8} fill="#7a5233" stroke={TINTA} strokeWidth={0.6} />
+            ))}
+            <rect x={14} y={-meia} width={2} height={meia * 2} fill="#7a5233" stroke={TINTA} strokeWidth={0.6} />
           </>
         )}
         {[-FOLGA_DA_PORTA - 1.5, U + FOLGA_DA_PORTA - 1.5].map((ox) => (
