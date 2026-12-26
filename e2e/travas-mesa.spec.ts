@@ -14,8 +14,14 @@ async function abrir(page: Page, opcoes: { dados?: Record<string, unknown>; memb
   return nuvem
 }
 
-const editarMagias = (page: Page) => page.getByRole('button', { name: 'Liberar editar magias de Bia', exact: true })
-const copia = (page: Page) => page.getByRole('button', { name: 'Liberar cópia de Bia', exact: true })
+const menu = (page: Page) => page.getByRole('button', { name: 'Mais ações de Bia', exact: true })
+const editarMagias = (page: Page) => page.getByRole('menuitem', { name: /^Liberar editar magias/ })
+const copia = (page: Page) => page.getByRole('menuitem', { name: /^Liberar copiar magia/ })
+/** Abre o menu da linha e escolhe a ação. */
+const escolher = async (page: Page, acao: ReturnType<typeof copia>) => {
+  await menu(page).click()
+  await acao.click()
+}
 const aguardando = (page: Page) => page.getByText('aguardando o aparelho de Bia')
 
 test.describe('Mesa: opção de regra e liberações', () => {
@@ -33,9 +39,9 @@ test.describe('Mesa: opção de regra e liberações', () => {
     await expect(caixa).not.toBeChecked()
   })
 
-  test('campanha personalizada não tem a caixa nem os botões', async ({ page }) => {
+  test('campanha personalizada não tem a caixa nem as liberações', async ({ page }) => {
     await abrir(page, { dados: { sistema: 'personalizada' }, membros: [{ ...bia, sistema: 'livre', classe: null }] })
-    await expect(page.getByRole('button', { name: /^Liberar/ })).toHaveCount(0)
+    await expect(menu(page)).toHaveCount(0)
     await page.getByRole('button', { name: 'Editar campanha', exact: true }).click()
     await expect(page.getByText('Nome da campanha')).toBeVisible()
     await expect(page.getByRole('checkbox', { name: CAIXA })).toHaveCount(0)
@@ -44,11 +50,11 @@ test.describe('Mesa: opção de regra e liberações', () => {
   test('sem XP automático o mestre libera, e dois toques dão duas cópias', async ({ page }) => {
     const nuvem = await abrir(page)
     await expect(aguardando(page)).toHaveCount(0)
-    await editarMagias(page).click()
+    await escolher(page, editarMagias(page))
     await expect(aguardando(page)).toBeVisible()
-    await copia(page).click()
+    await escolher(page, copia(page))
     await expect.poll(() => nuvem.tabela('ajustes_de_nivel').length).toBe(2)
-    await copia(page).click()
+    await escolher(page, copia(page))
     await expect.poll(() => nuvem.tabela('ajustes_de_nivel').length).toBe(3)
     expect(nuvem.tabela('ajustes_de_nivel').map((x) => x.liberacao)).toEqual(['editar-magias', 'copiar-magia', 'copiar-magia'])
     expect(nuvem.tabela('ajustes_de_nivel')[0]).toMatchObject({ campanha_id: 'c1', usuario: OUTRO, personagem_id: 'f1', xp: null, liberar: null })
@@ -56,19 +62,20 @@ test.describe('Mesa: opção de regra e liberações', () => {
 
   test('liberar cópia só aparece para mago', async ({ page }) => {
     await abrir(page, { membros: [{ ...bia, classe: 'guerreiro' }] })
+    await menu(page).click()
     await expect(editarMagias(page)).toBeVisible()
     await expect(copia(page)).toHaveCount(0)
   })
 
   test('com XP automático o aviso de aguardando aparece uma vez só', async ({ page }) => {
     await abrir(page, { dados: { xp_automatico: true } })
-    await editarMagias(page).click()
+    await escolher(page, editarMagias(page))
     await expect(aguardando(page)).toHaveCount(1)
   })
 
   test('jogador não vê os botões de liberar', async ({ page }) => {
     await abrir(page, { dados: { mestre: OUTRO } })
-    await expect(page.getByRole('button', { name: /^Liberar/ })).toHaveCount(0)
+    await expect(menu(page)).toHaveCount(0)
   })
 })
 

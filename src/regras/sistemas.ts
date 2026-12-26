@@ -16,6 +16,8 @@ export interface LiberacaoDoMestre {
   /** Chave enviada no recado e contada em `liberacoes` na ficha. */
   chave: string
   rotulo: string
+  /** Linha de explicação sob o nome, no menu do mestre. */
+  detalhe: string
   valePara: (ficha: { classe: string | null }) => boolean
 }
 

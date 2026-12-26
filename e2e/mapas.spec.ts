@@ -141,7 +141,12 @@ test('o jogador vê só o revelado e move a própria ficha', async ({ page }) =>
     membros: [{ campanha_id: 'c1', usuario: EU, personagem_id: ficha.id }],
     combates: [{}],
     participantes: [
-      { id: 'p1', nome: 'Bruna', personagem_id: ficha.id },
+      {
+        id: 'p1',
+        nome: 'Bruna',
+        personagem_id: ficha.id,
+        foto: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+      },
       participante({ id: 'p2', nome: 'Goblin', tipo: 'monstro', usuario: null, pv: null }),
     ],
   })
@@ -155,6 +160,9 @@ test('o jogador vê só o revelado e move a própria ficha', async ({ page }) =>
   const mapa = page.getByRole('region', { name: 'Mapa do combate' })
   await expect(mapa.locator('.mapa__nevoa')).toHaveCount(396)
   await expect(mapa.getByRole('combobox')).toHaveCount(0)
+  // Quem tem foto aparece com ela na ficha do mapa; quem não tem continua com as letras.
+  await expect(mapa.getByRole('button', { name: 'Bruna, coluna 1, linha 1' }).locator('image')).toHaveCount(1)
+  await expect(mapa.locator('.mapa__ficha image')).toHaveCount(1)
   await mapa.getByRole('button', { name: 'Bruna, coluna 1, linha 1' }).click()
   await expect(mapa.locator('.mapa__alcance')).toHaveCount(3)
   await casa(page, 'Mapa', 2, 0)

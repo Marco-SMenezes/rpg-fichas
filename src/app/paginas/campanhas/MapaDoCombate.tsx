@@ -173,6 +173,7 @@ export function MapaDoCombate({
   const desenho: Ficha[] = noMapa.map((p) => ({
     id: p.id,
     nome: p.nome,
+    foto: p.foto,
     casa: posicoes[p.id]!,
     lado: p.tipo === 'monstro' ? 'inimigo' : 'jogador',
     selecionada: selecionada === p.id,
@@ -268,5 +269,6 @@ export function MapaDoCombate({
 }
 
 function Marca({ p }: { p: Participante }) {
+  if (p.foto) return <img className="mapa__marcador mapa__marcador--foto" src={p.foto} alt="" />
   return <span className={`mapa__marcador mapa__marcador--${p.tipo === 'monstro' ? 'inimigo' : 'jogador'}`} aria-hidden="true" />
 }

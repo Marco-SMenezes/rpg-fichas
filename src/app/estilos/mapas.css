@@ -198,6 +198,14 @@
   fill: #fff;
   font: 700 13px var(--fonte-titulo);
 }
+/* Com foto: ela em disco, e um aro na cor do lado por cima. */
+.mapa__foto {
+  clip-path: circle(50%);
+}
+.mapa__ficha--jogador circle.mapa__aro,
+.mapa__ficha--inimigo circle.mapa__aro {
+  fill: none;
+}
 .mapa__ficha--vez circle {
   stroke: var(--acento);
   stroke-width: 4;
@@ -216,6 +224,11 @@
   height: 12px;
   border-radius: 50%;
   flex: none;
+}
+.mapa__marcador--foto {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
 }
 
 /* Muitos móveis: em vez de uma coluna comprida, três. */

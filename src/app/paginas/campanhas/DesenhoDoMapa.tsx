@@ -9,6 +9,8 @@ export interface Ficha {
   id: string
   casa: Casa
   nome: string
+  /** Foto pequena de quem está na ficha (data URL); sem ela, as iniciais. */
+  foto: string | null
   lado: 'jogador' | 'inimigo'
   selecionada: boolean
   naVez: boolean
@@ -258,9 +260,17 @@ export function DesenhoDoMapa({
           >
             <title>{f.nome}</title>
             <circle cx={15} cy={15} r={12.5} />
-            <text x={15} y={19.5} textAnchor="middle">
-              {iniciais(f.nome)}
-            </text>
+            {f.foto ? (
+              <>
+                <image href={f.foto} x={2.5} y={2.5} width={25} height={25} preserveAspectRatio="xMidYMid slice" className="mapa__foto" />
+                {/* O aro volta por cima da foto: a cor diz o lado, e a borda diz a vez e a seleção. */}
+                <circle className="mapa__aro" cx={15} cy={15} r={12.5} />
+              </>
+            ) : (
+              <text x={15} y={19.5} textAnchor="middle">
+                {iniciais(f.nome)}
+              </text>
+            )}
           </g>
         ))}
       </svg>

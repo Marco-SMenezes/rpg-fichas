@@ -32,8 +32,7 @@ import { caminho, irPara, type AbaDaCampanha } from '../../rotas'
 import { Anotacoes } from './Anotacoes'
 import { Combate } from './Combate'
 import { Mapas } from './Mapas'
-import { AcoesDeNivel } from './AcoesDeNivel'
-import { AcoesDeLiberacao } from './AcoesDeLiberacao'
+import { AcoesDoMembro } from './AcoesDoMembro'
 import { OpcoesDeRegra } from './OpcoesDeRegra'
 import { regrasDeCampanha } from '../../../regras/sistemas'
 import { Escudo } from './Escudo'
@@ -619,40 +618,36 @@ function Mesa({
               </span>
             </span>
             {c.souMestre && (
-              <span className="mesa__acoes">
-                {m.personagem_id && (
-                  <a
-                    className="botao botao--fantasma botao--icone"
-                    href={caminho.fichaMesa(c.id, m.personagem_id)}
-                    aria-label={`Ver a ficha de ${m.apelido || m.personagem_nome}`}
-                    title="Ver ficha"
-                  >
-                    <Icone nome="olho" />
-                  </a>
-                )}
-                <button
-                  type="button"
-                  className="botao botao--fantasma botao--icone"
-                  onClick={() => setRemovendo(m)}
-                  aria-label={`Remover ${m.apelido || m.personagem_nome || 'jogador'}`}
-                  title="Remover da mesa"
-                >
-                  <Icone nome="fechar" />
-                </button>
-              </span>
-            )}
-            {comXp && m.personagem_id && m.sistema === 'dnd5e' && (
-              <AcoesDeNivel membro={m} campanhaId={c.id} pendentes={pendentes.dados ?? []} aoMudar={pendentes.recarregar} />
-            )}
-            {m.personagem_id && m.sistema === c.sistema && (
-              <AcoesDeLiberacao
+              <AcoesDoMembro
                 membro={m}
                 campanhaId={c.id}
-                liberacoes={liberacoes.filter((x) => x.valePara({ classe: m.classe }))}
+                comXp={comXp && !!m.personagem_id && m.sistema === 'dnd5e'}
+                liberacoes={m.personagem_id && m.sistema === c.sistema ? liberacoes.filter((x) => x.valePara({ classe: m.classe })) : []}
                 pendentes={pendentes.dados ?? []}
-                // Com XP automático o aviso de "aguardando" já aparece junto do XP.
-                avisarEspera={!comXp}
                 aoMudar={pendentes.recarregar}
+                antes={
+                  m.personagem_id && (
+                    <a
+                      className="botao botao--fantasma botao--icone"
+                      href={caminho.fichaMesa(c.id, m.personagem_id)}
+                      aria-label={`Ver a ficha de ${m.apelido || m.personagem_nome}`}
+                      title="Ver ficha"
+                    >
+                      <Icone nome="olho" />
+                    </a>
+                  )
+                }
+                depois={
+                  <button
+                    type="button"
+                    className="botao botao--fantasma botao--icone"
+                    onClick={() => setRemovendo(m)}
+                    aria-label={`Remover ${m.apelido || m.personagem_nome || 'jogador'}`}
+                    title="Remover da mesa"
+                  >
+                    <Icone nome="fechar" />
+                  </button>
+                }
               />
             )}
           </li>
