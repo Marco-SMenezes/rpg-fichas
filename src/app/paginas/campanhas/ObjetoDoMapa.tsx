@@ -487,39 +487,71 @@ function Forma({ tipo, id, s }: { tipo: TipoDeObjeto; id: string; s: number }) {
           ))}
         </>
       )
+    // Estante vista um pouco de frente, como a lareira: o tampo em cima e duas prateleiras de livros.
     case 'estante': {
-      const CORES = ['#7e4a44', '#49654d', '#4a596f', '#998151', '#674a69', '#8a6b47']
-      // Livros de larguras e alturas diferentes, um tombado de vez em quando, um vão com pote ou pergaminhos.
-      const livros: ReactNode[] = []
-      let x = 3.5
-      for (let i = 0; x < 43; i++) {
-        const w = 1.9 + acaso(s + i) * 2.4
-        const h = 9 + acaso(s + i + 40) * 4.5
-        const tombado = acaso(s + i + 80) > 0.86
-        livros.push(
-          <g key={i} transform={tombado ? `rotate(-14 ${x + w} 17)` : undefined}>
-            <rect x={x} y={17 - h} width={w} height={h} fill={CORES[Math.floor(acaso(s + i + 7) * CORES.length)]} stroke={LINHA} strokeWidth={0.45} />
-            <path d={`M${x + 0.4} ${19 - h}h${w - 0.8}M${x + 0.4} 15h${w - 0.8}`} stroke="#cdb88d" strokeWidth={0.45} />
-          </g>,
-        )
-        x += w + (tombado ? 1.8 : 0.3)
+      const CORES = ['#6d3634', '#3f5a44', '#44546b', '#8a7048', '#5a4258']
+      // Coleções: alguns volumes iguais lado a lado, depois um vão ou uma pilha deitada.
+      const prateleira = (base: number, semente: number) => {
+        const livros: ReactNode[] = []
+        let x = 5
+        for (let grupo = 0; x < 52; grupo++) {
+          const r = (k: number) => acaso(semente + grupo * 13 + k)
+          const cor = CORES[Math.floor(r(1) * CORES.length)]
+          if (r(2) > 0.78 && x < 45) {
+            livros.push(
+              <g key={grupo}>
+                {[0, 1, 2].map((n) => (
+                  <rect
+                    key={n}
+                    x={x + 0.5 + n * 0.6}
+                    y={base - 2.8 * (n + 1)}
+                    width={8 - n * 1.2}
+                    height={2.6}
+                    rx={0.4}
+                    fill={CORES[(grupo + n) % CORES.length]}
+                    stroke={LINHA}
+                    strokeWidth={0.4}
+                  />
+                ))}
+              </g>,
+            )
+            x += 10
+            continue
+          }
+          const quantos = 2 + Math.floor(r(3) * 4)
+          const h = 8.5 + r(4) * 3
+          const w = 2.4 + r(5) * 0.9
+          for (let n = 0; n < quantos && x + w <= 55; n++, x += w) {
+            livros.push(
+              <g key={`${grupo}-${n}`}>
+                <rect x={x} y={base - h} width={w} height={h} rx={0.5} fill={cor} stroke={LINHA} strokeWidth={0.4} />
+                <path
+                  d={`M${x + 0.5} ${base - h + 2}h${w - 1}M${x + 0.5} ${base - h + 3.2}h${w - 1}M${x + 0.5} ${base - 2}h${w - 1}`}
+                  stroke="#c2a870"
+                  strokeWidth={0.35}
+                />
+              </g>,
+            )
+          }
+          x += r(6) > 0.6 ? 2.2 : 0.4
+        }
+        return livros
       }
       return (
         <>
-          <rect x={1} y={2} width={58} height={17} rx={2} fill="#553e2a" stroke={LINHA} strokeWidth={0.96} />
-          <rect x={3} y={3.5} width={54} height={14} fill="#2f2117" />
-          {livros}
-          <g transform="translate(50,13)">
-            <circle r={3.6} fill="#8d7a64" stroke={LINHA} strokeWidth={0.6} />
-            <ellipse cy={-1} rx={2} ry={1.3} fill="#2f2117" />
-          </g>
-          {[4.5, 7.5].map((y) => (
-            <g key={y}>
-              <rect x={45} y={y} width={11} height={2.4} rx={1.2} fill="#d3c6a4" stroke="#6b6354" strokeWidth={0.4} />
-              <path d={`M50 ${y}v2.400`} stroke="#8a3f38" strokeWidth={0.7} />
-            </g>
+          <rect x={1} y={1} width={58} height={40} rx={1.5} fill="#5c4330" stroke={LINHA} strokeWidth={0.96} />
+          {/* Tampo */}
+          <rect x={1.5} y={1.5} width={57} height={5.5} rx={1} fill={madeira} />
+          <Veios x={2} y={2} w={56} h={4.5} s={s} tabuas={1} pregos={false} />
+          <path d="M1 7.500h58" stroke="#a98660" strokeWidth={0.8} />
+          {[9, 24.5].map((y) => (
+            <rect key={y} x={4} y={y} width={52} height={13.5} fill="#241811" />
           ))}
-          <path d="M2 18h56" stroke="#8a6b4c" strokeWidth={0.6} />
+          {prateleira(22.5, s + 3)}
+          {prateleira(38, s + 71)}
+          {/* Bordas das prateleiras e as laterais. */}
+          <path d="M3 23.500h54M3 39h54" stroke="#8a6b4c" strokeWidth={1.7} />
+          <path d="M2.500 8v32M57.500 8v32" stroke="#7a5c40" strokeWidth={2.2} />
         </>
       )
     }
