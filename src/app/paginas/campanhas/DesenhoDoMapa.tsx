@@ -1,9 +1,9 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { janelaEm, bordaEntre, casasDoObjeto, chaoEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
-import { desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
-import { Camadas } from './Camadas'
-import { FOLGA_DA_PORTA, RECUO_DA_JANELA, JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
-import { Degrades, DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
+import { bordaEntre, casasDoObjeto, chaoEm, janelaEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
+import { arte, CASAS_DO_LADRILHO } from '../../../mapas/arte'
+import { desenharMapa, U } from '../../../mapas/desenho'
+import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa, RECUO_DA_JANELA } from './PortaDoMapa'
+import { DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
   id: string
@@ -61,26 +61,44 @@ function ladoDeDentro(mapa: Mapa, chave: string): 1 | -1 {
   return chaoEm(mapa, embaixo) === ' ' && chaoEm(mapa, emCima) !== ' ' ? -1 : 1
 }
 
-/** Pedra, muros, portas e objetos. Só é redesenhado quando o mapa muda. */
+/** Do que fica por baixo para o que fica por cima: o tapete sob os móveis e a copa da árvore sobre tudo. */
+const altura = (tipo: Objeto['tipo']) => (tipo === 'tapete' ? 0 : tipo === 'arvore' ? 2 : 1)
+/** Fontes de luz: o centro da claridade dentro do objeto e o raio dela. */
+const LUZES: Partial<Record<Objeto['tipo'], number>> = { tocha: 46, lareira: 58 }
+
+/** Piso, muros, portas e objetos. Só é redesenhado quando o mapa muda. */
 const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) {
-  const p = desenharPedra(mapa)
+  const p = desenharMapa(mapa)
+  const estilo = mapa.estilo ?? 'pintado'
+  const muro = mapa.muro ?? 'pedra'
   const muros = new Set(paredes(mapa))
-  // O tapete é desenhado antes, por baixo do resto.
   const objetos = mapa.objetos
-    .map((o) => folgar(o, muros, p.grossuraDoMuro))
-    .sort((a, b) => Number(b.tipo === 'tapete') - Number(a.tipo === 'tapete'))
-  const fundo = DESENHO_DO_FUNDO[mapa.fundo ?? 'rocha']
+    .map((o) => (o.tipo === 'arvore' || o.tipo === 'arbusto' ? o : folgar(o, muros, p.grossuraDoMuro)))
+    .sort((a, b) => altura(a.tipo) - altura(b.tipo))
+  const fundo = mapa.fundo ?? 'rocha'
+  const nomes = [...p.chao.map((c) => `chao-${c.material}`), ...(fundo === 'preto' ? [] : [`fundo-${fundo}`])]
+  const tinta = fundo === 'preto' ? '#0c0b0b' : `url(#${id}-fundo-${fundo})`
+  const lado = CASAS_DO_LADRILHO * U
   return (
     <g>
-      <rect className="mapa__rocha" width={mapa.largura * U} height={mapa.altura * U} fill={fundo.base} />
-      {p.rocha.map((d, i) => (
-        <path key={i} d={d} fill={fundo.manchas[i]} />
+      <defs>
+        {nomes.map((nome) => (
+          <pattern key={nome} id={`${id}-${nome}`} patternUnits="userSpaceOnUse" width={lado} height={lado}>
+            <image href={arte(estilo, nome)} width={lado} height={lado} />
+          </pattern>
+        ))}
+        <radialGradient id={`${id}-luz`}>
+          <stop offset="0" stopColor="#ffb347" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#ffb347" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect className="mapa__rocha" width={mapa.largura * U} height={mapa.altura * U} fill={tinta} />
+      {p.chao.map((c) => (
+        <path key={c.material} d={c.d} fill={`url(#${id}-chao-${c.material})`} />
       ))}
-      {fundo.traco && <path d={p.detalhes} fill="none" stroke={fundo.traco.cor} strokeWidth={1.2} opacity={0.7} />}
-      <Camadas camadas={p.chao} />
       <path d={p.margens} fill="none" stroke="#1f1a14" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
       <path className="mapa__grade" d={p.grade} />
-      {p.fora && <path d={p.fora} fill={fundo.base} stroke={fundo.base} strokeWidth={1.5} />}
+      {p.fora && <path d={p.fora} fill={tinta} />}
       {/* Os vãos de portas e janelas são recortados do muro, com folga para os lados. */}
       <mask id={`${id}-vaos`} maskUnits="userSpaceOnUse" x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U}>
         <rect x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U} fill="#fff" />
@@ -104,35 +122,39 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           })}
       </mask>
       <g mask={`url(#${id}-vaos)`}>
-        <path d={p.sombraDoMuro} fill="none" stroke="#000" strokeWidth={6} opacity={0.22} />
-        <path d={p.muro} fill="none" stroke="#15110e" strokeWidth={p.grossuraDoMuro} strokeLinecap="square" />
-        <Camadas camadas={p.blocos} />
+        {p.muros.map((t) => (
+          <g key={t.chave} className={t.diagonal ? 'mapa__canto' : undefined} transform={t.transform}>
+            {/* A imagem do muro cobre uma casa e meia, com o trecho no meio. */}
+            <image href={arte(estilo, `muro-${muro}-${t.variante}`)} x={-0.75 * U} y={-0.75 * U} width={1.5 * U} height={1.5 * U} />
+          </g>
+        ))}
       </g>
-      {p.diagonais.map((d) => (
-        <g key={d.chave} className="mapa__canto" transform={d.transform}>
-          <path d="M-21 0H21" stroke="#15110e" strokeWidth={p.grossuraDoMuro} strokeLinecap="square" />
-          <Camadas camadas={d.camadas} />
-        </g>
-      ))}
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'janela')
         .map(([k]) => (
-          <JanelaDoMapa key={k} chave={k} tipo={janelaEm(mapa, k)} dentro={ladoDeDentro(mapa, k)} grossura={p.grossuraDoMuro} />
+          <JanelaDoMapa key={k} chave={k} estilo={estilo} tipo={janelaEm(mapa, k)} dentro={ladoDeDentro(mapa, k)} grossura={p.grossuraDoMuro} />
         ))}
-      <Camadas camadas={p.pilares} />
+      {p.postes.map((q) => (
+        <image key={`${q.x},${q.y}`} href={arte(estilo, `poste-${muro}`)} x={q.x - 0.75 * U} y={q.y - 0.75 * U} width={1.5 * U} height={1.5 * U} />
+      ))}
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')
         .map(([k]) => (
-          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} dentro={ladoDeDentro(mapa, k)} />
+          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} estilo={estilo} dentro={ladoDeDentro(mapa, k)} />
         ))}
       {objetos.map((o) => (
-        <DesenhoDoObjeto key={`${o.tipo}${o.x},${o.y}`} o={o} id={id} />
+        <DesenhoDoObjeto key={`${o.tipo}${o.x},${o.y}`} o={o} estilo={estilo} />
       ))}
-      {objetos
-        .filter((o) => o.tipo === 'tocha')
-        .map((o) => (
-          <circle key={`l${o.x},${o.y}`} cx={o.x * U + 15 + (o.dx ?? 0)} cy={o.y * U + 12 + (o.dy ?? 0)} r={46} fill={`url(#${id}-luz)`} />
-        ))}
+      {objetos.map((o) => {
+        const raio = LUZES[o.tipo]
+        if (!raio) return null
+        const casas = casasDoObjeto(o)
+        const fim = casas[casas.length - 1]!
+        const posto: ObjetoPosto = o
+        const cx = ((o.x + fim.x + 1) * U) / 2 + (posto.dx ?? 0)
+        const cy = ((o.y + fim.y + 1) * U) / 2 + (posto.dy ?? 0)
+        return <circle key={`l${o.x},${o.y}`} cx={cx} cy={cy} r={raio} fill={`url(#${id}-luz)`} />
+      })}
     </g>
   )
 })
@@ -219,7 +241,6 @@ export function DesenhoDoMapa({
         // Sem desenhar, o toque é um clique comum: arrastar o dedo rola o mapa.
         onClick={(e) => !desenhando && aoApontar?.(ponto(e))}
       >
-        <Degrades id={id} />
         <Cenario mapa={mapa} id={id} />
         {casas.map((c) =>
           chaoEm(mapa, c) === '?' ? <rect key={`n${c.x},${c.y}`} className="mapa__nevoa" x={c.x * U} y={c.y * U} width={U} height={U} /> : null,

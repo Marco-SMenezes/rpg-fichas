@@ -1,7 +1,5 @@
 /** Os ícones do menu do mapa: as coisas do mapa em desenhos coloridos sobre quadro claro, todos do mesmo tamanho. */
 import type { TipoDeObjeto } from '../../../mapas/mapa'
-import type { Camada } from '../../../mapas/pedra'
-import { Camadas } from './Camadas'
 
 export type DesenhoDoIcone =
   | TipoDeObjeto
@@ -285,6 +283,19 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
       <path d="M15 8l7 7-7 7-7-7z" fill={OURO} />
     </>
   ),
+  arvore: (
+    <>
+      <path d="M13 18h4v10h-4z" fill={MADEIRA} />
+      <path d="M15 2c5 0 7 3 7 5 3 1 5 3 5 6 0 4-4 6-7 5-1 2-3 3-5 3s-4-1-5-3c-3 1-7-1-7-5 0-3 2-5 5-6 0-2 2-5 7-5z" fill="#5f8a46" />
+      <path d="M9 12q2-3 5-2M17 8q3 0 4 3M13 17q3 1 5-1" fill="none" />
+    </>
+  ),
+  arbusto: (
+    <>
+      <path d="M8 26c-4 0-6-3-5-6 1-2 3-3 4-3 0-4 3-6 6-5 1-2 5-2 6 1 3-1 6 1 5 5 3 0 4 3 3 5-1 2-3 3-5 3z" fill="#5f8a46" />
+      <path d="M8 20q2-2 4-1M16 16q2 0 3 2M15 23q2 1 4-1" fill="none" />
+    </>
+  ),
   vaso: (
     <>
       <path d="M15 17q-12-1-12-11 9 0 12 11zM15 17q12-1 12-11-9 0-12 11zM15 17q-6-9 0-15 6 6 0 15z" fill="#577c4a" />
@@ -299,15 +310,6 @@ const DESENHOS: Record<Exclude<DesenhoDoIcone, Simbolo>, React.ReactNode> = {
       <path d="M15 7q4 4 1.500 7.500h-3Q11 11 15 7z" fill="#e0c37a" stroke="none" />
     </>
   ),
-}
-
-/** Um material escolhido, no mesmo quadro dos ícones. */
-export function IconeDoMaterial({ camadas }: { camadas: Camada[] }) {
-  return (
-    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
-      <Camadas camadas={camadas} />
-    </svg>
-  )
 }
 
 export function IconeDoMapa({ tipo }: { tipo: DesenhoDoIcone }) {

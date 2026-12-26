@@ -248,6 +248,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           aoEscolherLiquido={setLiquido}
           aoEscolherMuro={(muro) => mudar({ ...mapa, muro: muro === 'pedra' ? undefined : muro })}
           fundo={mapa.fundo ?? 'rocha'}
+          estilo={mapa.estilo ?? 'pintado'}
+          aoEscolherEstilo={(estilo) => mudar({ ...mapa, estilo: estilo === 'pintado' ? undefined : estilo })}
           aoEscolher={setFerramenta}
           aoEscolherObjeto={setObjeto}
           aoEscolherFundo={(fundo) => mudar({ ...mapa, fundo: fundo === 'rocha' ? undefined : fundo })}

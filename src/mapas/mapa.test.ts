@@ -226,6 +226,25 @@ describe('móveis', () => {
   })
 })
 
+describe('estilo e plantas', () => {
+  it('o estilo continua ao redimensionar, vai para a mesa e valor desconhecido vira pintado', () => {
+    const m = { ...sala(), estilo: 'realista' as const }
+    expect(normalizarMapa(m).estilo).toBe('realista')
+    expect(redimensionar(m, 10, 10).estilo).toBe('realista')
+    expect(vistaDaMesa(m, null).estilo).toBe('realista')
+    expect(normalizarMapa({ ...m, estilo: 'aquarela' }).estilo).toBeUndefined()
+    expect(normalizarMapa({ ...m, estilo: 'pintado' }).estilo).toBeUndefined()
+  })
+
+  it('árvore e arbusto ficam fora da sala; móvel não', () => {
+    const vazio = mapaVazio(10, 10)
+    expect(porObjeto(vazio, { x: 1, y: 1 }, 'arvore').objetos).toHaveLength(1)
+    expect(porObjeto(vazio, { x: 1, y: 1 }, 'mesa').objetos).toEqual([])
+    expect(porObjeto(vazio, { x: 8, y: 8 }, 'arvore').objetos).toEqual([])
+    expect(redimensionar(porObjeto(vazio, { x: 1, y: 1 }, 'arbusto'), 8, 8).objetos).toHaveLength(1)
+  })
+})
+
 describe('janelas', () => {
   it('põe, troca de modelo e tira, guardando só o que não é em arco', () => {
     const sala = pintarArea(mapaVazio(12, 12), { x: 2, y: 2 }, { x: 5, y: 5 }, 'p')

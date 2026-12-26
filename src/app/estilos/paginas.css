@@ -2045,11 +2045,14 @@ button.valor:hover .valor__pv strong {
 }
 .segmentos--rolagem {
   overflow-x: auto;
+  /* Sem isto, dentro de uma janela com rolagem a barra é achatada até sumir. */
+  min-block-size: 42px;
   max-width: 100%;
   scrollbar-width: none;
 }
+/* Enchem a linha quando sobra espaço; com muitas opções não encolhem, a barra rola. */
 .segmentos--rolagem button {
-  flex: none;
+  flex: 1 0 auto;
 }
 .definicoes.definicoes--curtas {
   grid-template-columns: max-content 1fr;
