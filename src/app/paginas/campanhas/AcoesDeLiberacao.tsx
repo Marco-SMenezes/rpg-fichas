@@ -48,7 +48,7 @@ export function AcoesDeLiberacao({
           <button
             key={x.chave}
             type="button"
-            className="botao botao--fantasma"
+            className="botao"
             disabled={ocupado}
             aria-label={`${x.rotulo} de ${nome}`}
             onClick={() => void liberar(x.chave)}

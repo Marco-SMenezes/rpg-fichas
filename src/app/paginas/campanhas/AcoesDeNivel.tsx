@@ -95,7 +95,7 @@ export function AcoesDeNivel({
         </button>
         <button
           type="button"
-          className="botao botao--fantasma"
+          className="botao"
           disabled={ocupado || jaLiberada}
           aria-label={`Liberar subida de ${nome}`}
           title={jaLiberada ? 'A subida já está liberada.' : undefined}
