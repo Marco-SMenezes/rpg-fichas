@@ -1,5 +1,5 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { bordaEntre, casasDoObjeto, chaoEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
+import { janelaEm, bordaEntre, casasDoObjeto, chaoEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
 import { desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 import { Camadas } from './Camadas'
 import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
@@ -113,7 +113,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'janela')
         .map(([k]) => (
-          <JanelaDoMapa key={k} chave={k} dentro={ladoDeDentro(mapa, k)} grossura={p.grossuraDoMuro} />
+          <JanelaDoMapa key={k} chave={k} tipo={janelaEm(mapa, k)} dentro={ladoDeDentro(mapa, k)} grossura={p.grossuraDoMuro} />
         ))}
       <Camadas camadas={p.pilares} />
       {Object.entries(mapa.bordas)

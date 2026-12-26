@@ -1,5 +1,5 @@
 /** A porta vista de cima, encaixada na borda da casa: fechada no vão, aberta girada na dobradiça. */
-import type { TipoDePorta } from '../../../mapas/mapa'
+import type { TipoDeJanela, TipoDePorta } from '../../../mapas/mapa'
 import { U } from '../../../mapas/pedra'
 
 const TINTA = '#1b120a'
@@ -105,30 +105,68 @@ export function PortaDoMapa({ chave, tipo, aberta, dentro = 1 }: { chave: string
   )
 }
 
-/** Janela no muro: ombreiras de pedra, o vão fundo com o vidro de chumbo e as duas folhas de madeira abertas para fora. */
-export function JanelaDoMapa({ chave, dentro = 1, grossura = 11 }: { chave: string; dentro?: 1 | -1; grossura?: number }) {
+/** Janela no muro, de três modelos: em arco (vidro de chumbo), com folhas de madeira e com grade em moldura de pedra. */
+export function JanelaDoMapa({
+  chave,
+  tipo = 'arco',
+  dentro = 1,
+  grossura = 11,
+}: {
+  chave: string
+  tipo?: TipoDeJanela
+  dentro?: 1 | -1
+  grossura?: number
+}) {
   const [x, y, d] = chave.split(',')
   const meia = grossura / 2 + 0.5
   return (
     <g className="mapa__janela" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}>
       <g transform={`scale(1,${dentro})`}>
-        {/* A parede de pedra continua, mais baixa, com o caixilho e o vidro de chumbo no meio. */}
         <rect x={3} y={-meia} width={24} height={meia * 2} fill="#5f5a52" stroke={TINTA} />
-        <rect x={3} y={-3.4} width={24} height={6.8} fill="#6e4a2e" stroke={TINTA} strokeWidth={0.8} />
-        <rect x={5} y={-1.8} width={20} height={3.6} fill="#8aa0a6" stroke="#2f3d42" strokeWidth={0.5} />
-        <path d="M10 -1.800v3.600M15 -1.800v3.600M20 -1.800v3.600" stroke="#2f3d42" strokeWidth={0.8} />
-        <path d="M6 .900l2.500-2M16 .900l2.500-2" stroke="#e8f0f0" strokeWidth={0.6} opacity={0.8} />
-        {/* As folhas de madeira, abertas e encostadas no muro por fora. */}
-        {[
-          [2.5, -meia - 2.6, 180, -1],
-          [27.5, -meia - 2.6, 0, 1],
-        ].map(([px, py, giro, lado]) => (
-          <g key={px} transform={`translate(${px},${py}) rotate(${giro}) scale(1,${lado})`}>
-            <rect x={0} y={-0.5} width={12} height={4.8} rx={0.7} fill="#7a5233" stroke={TINTA} strokeWidth={0.9} />
-            <path d="M.500 1.900h11" stroke="#3d2716" strokeWidth={0.5} />
-            <path d="M2.500 -.500v4.800M9 -.500v4.800" stroke="#3d3d42" strokeWidth={1.2} />
-          </g>
-        ))}
+        {tipo === 'grade' ? (
+          <>
+            {/* Pedra em toda a volta do vão escuro, com as barras de ferro atravessando. */}
+            {[-meia - 0.5, meia - 2.5].map((py) =>
+              [3, 11, 19].map((px) => (
+                <rect key={`${px},${py}`} x={px} y={py} width={8} height={3} rx={0.6} fill="#8a847a" stroke={TINTA} strokeWidth={0.7} />
+              )),
+            )}
+            <rect x={4} y={-meia + 2.6} width={22} height={meia * 2 - 5.2} fill="#14100c" />
+            <path d="M4 0h22" stroke="#4b4a4e" strokeWidth={1.1} />
+            {[7.5, 11.25, 15, 18.75, 22.5].map((bx) => (
+              <g key={bx}>
+                <circle cx={bx} cy={0} r={1.5} fill="#77797f" stroke="#1b1b1e" strokeWidth={0.6} />
+                <circle cx={bx - 0.4} cy={-0.4} r={0.5} fill="#d6d8dc" />
+              </g>
+            ))}
+          </>
+        ) : (
+          <>
+            {/* O caixilho de madeira com o vidro de chumbo, e o peitoril do lado de dentro. */}
+            <rect x={3} y={-3.4} width={24} height={6.8} fill="#6e4a2e" stroke={TINTA} strokeWidth={0.8} />
+            <rect x={5} y={-1.8} width={20} height={3.6} fill="#8aa0a6" stroke="#2f3d42" strokeWidth={0.5} />
+            <path
+              d={Array.from({ length: 6 }, (_, i) => `M${5 + i * 3.2} -1.800l3.600 3.600M${8.6 + i * 3.2} -1.800l-3.600 3.600`).join('')}
+              stroke="#2f3d42"
+              strokeWidth={0.45}
+            />
+            <path d="M15 -3.400v6.800" stroke="#6e4a2e" strokeWidth={1.6} />
+            <rect x={4} y={meia - 2.6} width={22} height={3.6} rx={0.8} fill="#8a847a" stroke={TINTA} strokeWidth={0.7} />
+          </>
+        )}
+        {tipo === 'folhas' &&
+          // As folhas saem do caixilho, presas pela dobradiça, abertas para fora.
+          [
+            [5, -122, 1],
+            [25, -58, -1],
+          ].map(([px, giro, lado]) => (
+            <g key={px} transform={`translate(${px},-2.500) rotate(${giro}) scale(1,${lado})`}>
+              <rect x={0} y={-2.4} width={13} height={4.8} rx={0.7} fill="#7a5233" stroke={TINTA} strokeWidth={0.9} />
+              <path d="M.500 0h12" stroke="#3d2716" strokeWidth={0.5} />
+              <path d="M4 -2.400v4.800M10 -2.400v4.800" stroke="#3d3d42" strokeWidth={1.3} />
+              <circle r={1.3} fill="#2a2a2e" stroke="#9a9ca2" strokeWidth={0.4} />
+            </g>
+          ))}
         {[0, 27].map((ox) => (
           <rect key={ox} x={ox} y={-meia - 0.5} width={3} height={meia * 2 + 1} rx={0.8} fill="#8a847a" stroke={TINTA} strokeWidth={0.8} />
         ))}
