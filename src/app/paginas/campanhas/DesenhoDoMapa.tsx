@@ -41,6 +41,24 @@ function folgar(o: Objeto, muros: Set<string>, grossura: number): ObjetoPosto {
   return { ...o, folga: { cima: lado('norte'), baixo: lado('sul'), esquerda: lado('oeste'), direita: lado('leste') } }
 }
 
+/** O lado de um muro onde fica o piso, para a porta abrir para dentro e a janela para fora. */
+function ladoDeDentro(mapa: Mapa, chave: string): 1 | -1 {
+  const [x, y, d] = chave.split(',')
+  const [cx, cy] = [Number(x), Number(y)]
+  // Na borda em pé, que é desenhada girada, o "embaixo" é a casa da esquerda.
+  const [embaixo, emCima] =
+    d === 'h'
+      ? [
+          { x: cx, y: cy },
+          { x: cx, y: cy - 1 },
+        ]
+      : [
+          { x: cx - 1, y: cy },
+          { x: cx, y: cy },
+        ]
+  return chaoEm(mapa, embaixo) === ' ' && chaoEm(mapa, emCima) !== ' ' ? -1 : 1
+}
+
 /** Pedra, muros, portas e objetos. Só é redesenhado quando o mapa muda. */
 const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) {
   const p = desenharPedra(mapa)
@@ -73,13 +91,13 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'janela')
         .map(([k]) => (
-          <JanelaDoMapa key={k} chave={k} />
+          <JanelaDoMapa key={k} chave={k} dentro={ladoDeDentro(mapa, k)} grossura={p.grossuraDoMuro} />
         ))}
       <Camadas camadas={p.pilares} />
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')
         .map(([k]) => (
-          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} />
+          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} dentro={ladoDeDentro(mapa, k)} />
         ))}
       {objetos.map((o) => (
         <DesenhoDoObjeto key={`${o.tipo}${o.x},${o.y}`} o={o} id={id} />
