@@ -490,13 +490,32 @@ def folha_de_porta(c, tipo):
 
 
 def janela(c):
-    for x in (-.45, 0, .45):
-        c.caixa(x, 0, .1, .1, .36, .42, 'viga')
-    for y in (-.15, .15):
-        c.caixa(0, y, .1, 1, .08, .4, 'viga')
-    c.caixa(0, 0, 0, 1, .22, .34, 'vidro', chanfro=0)
-    for i in range(6):
-        c.caixa(-.36 + i * .145, 0, .34, .016, .22, .014, 'ferro', chanfro=0)
+    """O caixilho, com 1,5 casa de vão a vão; o vidro é desenhado pelo editor, por baixo."""
+    for y in (-.085, .085):
+        c.caixa(0, y, 0, 1.3, .05, .16, 'movel', chanfro=.008)
+    c.caixa(.0, 0, 0, .07, .22, .18, 'movel', chanfro=.008)
+    for x in (-.7, .7):
+        c.caixa(x, 0, 0, .1, .22, .24, 'pedra3', chanfro=.02)
+
+
+def janela_grade(c):
+    """Vão escuro em moldura de pedra, atravessado pelas barras de ferro."""
+    c.caixa(0, 0, 0, 1.3, .12, .05, 'fuligem', chanfro=0)
+    for y in (-.085, .085):
+        for i in range(4):
+            c.caixa(-.4875 + .325 * i, y, 0, .305, .05, .2, 'pedra' if i % 2 else 'pedra3', chanfro=.01)
+    c.caixa(0, 0, .1, 1.3, .022, .022, 'ferro', chanfro=.004)
+    for i in range(8):
+        c.cilindro(-.47 + .134 * i, 0, 0, .03, .18, 'ferro', 12, .008)
+    for x in (-.7, .7):
+        c.caixa(x, 0, 0, .1, .22, .24, 'pedra3', chanfro=.02)
+
+
+def folha_de_janela(c):
+    """Deitada, de ponta a ponta da imagem; o editor é que a abre."""
+    c.caixa(0, 0, 0, .6, .14, .14, 'movel', chanfro=.012)
+    for x in (-.14, .17):
+        c.caixa(x, 0, .14, .045, .16, .02, 'ferro', chanfro=.004)
 
 
 # ---------------------------------------------------------------- objetos
@@ -779,7 +798,9 @@ def pecas():
         yield nome, fazer, 1.5, 1.5, True
     for tipo in ('madeira', 'ferro', 'grade', 'secreta'):
         yield f'porta-{tipo}', lambda c, t=tipo: folha_de_porta(c, t), 1, 1 / 3, False
-    yield 'janela', janela, 1, .5, False
+    yield 'janela', janela, 1.5, .22, False
+    yield 'janela-grade', janela_grade, 1.5, .22, False
+    yield 'folha-de-janela', folha_de_janela, .6, .16, False
     for nome, (fazer, largura, altura, sombra) in OBJETOS.items():
         yield nome, fazer, largura + 2 * MARGEM, altura + 2 * MARGEM, sombra
 

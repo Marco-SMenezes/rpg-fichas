@@ -16,6 +16,7 @@ import {
   materialEm,
   chaoEm,
   usarPorta,
+  usarJanela,
   portaEm,
   porObjeto,
   redimensionar,
@@ -241,5 +242,21 @@ describe('estilo e plantas', () => {
     expect(porObjeto(vazio, { x: 1, y: 1 }, 'mesa').objetos).toEqual([])
     expect(porObjeto(vazio, { x: 8, y: 8 }, 'arvore').objetos).toEqual([])
     expect(redimensionar(porObjeto(vazio, { x: 1, y: 1 }, 'arbusto'), 8, 8).objetos).toHaveLength(1)
+  })
+})
+
+describe('janelas', () => {
+  it('põe, troca de modelo e tira, guardando só o que não é em arco', () => {
+    const sala = pintarArea(mapaVazio(12, 12), { x: 2, y: 2 }, { x: 5, y: 5 }, 'p')
+    const chave = '3,2,h'
+    const arco = usarJanela(sala, chave, 'arco')
+    expect(arco.bordas[chave]).toBe('janela')
+    expect(arco.janelas).toBeUndefined()
+    const grade = usarJanela(arco, chave, 'grade')
+    expect(grade.janelas).toEqual({ [chave]: 'grade' })
+    expect(normalizarMapa(JSON.parse(JSON.stringify(grade))).janelas).toEqual({ [chave]: 'grade' })
+    const sem = usarJanela(grade, chave, 'grade')
+    expect(sem.bordas[chave]).toBeUndefined()
+    expect(sem.janelas).toBeUndefined()
   })
 })

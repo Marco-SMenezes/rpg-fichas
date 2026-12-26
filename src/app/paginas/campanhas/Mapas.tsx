@@ -20,6 +20,9 @@ import {
   type TipoDeObjeto,
   type Material,
   usarPorta,
+  usarJanela,
+  JANELAS,
+  type TipoDePorta,
 } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { carregarCombate, novoCombate } from '../../../nuvem/combate'
@@ -153,9 +156,10 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
       if (ferramenta === 'parede' && distancia > 0.3 && cantoPossivel(mapa, p)) mudar(alternarCanto(mapa, p))
       else if (ferramenta === 'porta' && porta === 'tirar') {
         if (la === 'porta' || la === 'janela') mudar(marcarBorda(mapa, chave, la))
-      } else if (ferramenta === 'porta' && porta === 'janela') mudar(marcarBorda(mapa, chave, 'janela'))
-      else if (ferramenta === 'porta' && porta !== 'tirar' && porta !== 'janela') mudar(usarPorta(mapa, chave, porta))
-      else if (mapa.bordas[chave] === ferramenta || vizinhasDaBorda(chave).some((v) => mapa.chao[v.y * mapa.largura + v.x] !== ' '))
+      } else if (ferramenta === 'porta' && porta !== 'tirar') {
+        const janela = JANELAS.find((j) => `janela-${j.tipo}` === porta)
+        mudar(janela ? usarJanela(mapa, chave, janela.tipo) : usarPorta(mapa, chave, porta as TipoDePorta))
+      } else if (mapa.bordas[chave] === ferramenta || vizinhasDaBorda(chave).some((v) => mapa.chao[v.y * mapa.largura + v.x] !== ' '))
         mudar(marcarBorda(mapa, chave, ferramenta))
     }
   }
