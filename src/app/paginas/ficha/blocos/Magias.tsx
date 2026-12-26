@@ -527,6 +527,46 @@ function DialogoMagias({
   )
 }
 
+/** Na criação de quem tem grimório: das magias já escolhidas, quais ficam preparadas. */
+export function SeletorDePreparadas({ p, aoMudar }: { p: Personagem; aoMudar: (novo: Personagem) => void }) {
+  const [aberta, setAberta] = useState<string | null>(null)
+  const max = limitesDeMagia(p).preparadas
+  const linhas = magiasDoPersonagem(p)
+    .filter((m) => m.nivel > 0 && !ehDaArcana(p, m))
+    .map((m) => ({ m, motivo: motivoParaPreparar(p, m.id) }))
+  const motivo = linhas.find((x) => x.motivo)?.motivo
+
+  return (
+    <>
+      <p className="suave numeros magias__contagem">
+        Preparadas {contagemDeMagias(p).preparadas}/{max}
+      </p>
+      {motivo && <p className="campo__ajuda">{motivo}</p>}
+      <ul className="magias">
+        {linhas.map(({ m, motivo }) => (
+          <li key={m.id} className="magia">
+            <div className="magia__linha">
+              <input
+                type="checkbox"
+                checked={m.preparada}
+                disabled={motivo !== null}
+                title={motivo ?? undefined}
+                onChange={() => aoMudar(alternarPreparada(p, m.id))}
+                aria-label={`Preparar ${m.nome}`}
+                className="magia__preparada"
+              />
+              <button type="button" className="magia__nome" aria-expanded={aberta === m.id} onClick={() => setAberta(aberta === m.id ? null : m.id)}>
+                {m.nome} <span className="suave">{`${m.nivel}º`}</span> <Etiquetas m={m} />
+              </button>
+            </div>
+            {aberta === m.id && <DetalheMagia m={m} />}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
 /** A escolha de magias (contadores, busca, níveis e lista), sem moldura: serve no diálogo da ficha, na criação e ao subir de nível. */
 export function SeletorDeMagias({
   p,
@@ -576,7 +616,10 @@ export function SeletorDeMagias({
         {[
           limites.truques !== null ? `Truques ${conta.truques}/${limites.truques}` : null,
           limites.conhecidas !== null ? `Conhecidas ${conta.conhecidas}/${limites.conhecidas}` : null,
-          limites.preparadas !== null ? `Preparadas ${conta.preparadas}/${limites.preparadas}` : null,
+          // Na criação, quem tem grimório prepara num passo à parte.
+          limites.preparadas !== null && !(temGrimorio(p) && contexto.tipo === 'criacao')
+            ? `Preparadas ${conta.preparadas}/${limites.preparadas}`
+            : null,
           grimorio !== null ? `Grimório ${conta.grimorio}/${grimorio}` : null,
           arcanas > 0 ? `Arcana ${conta.arcana}/${arcanas}` : null,
           segredos > 0 ? `Segredos mágicos ${conta.segredos}/${segredos}` : null,

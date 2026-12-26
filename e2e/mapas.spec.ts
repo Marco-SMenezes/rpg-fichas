@@ -133,7 +133,7 @@ test('o mestre põe uma porta de ferro, abre e tira', async ({ page }) => {
   expect(erros).toEqual([])
 })
 
-test('o jogador vê só o revelado e move a própria ficha', async ({ page }) => {
+test('o jogador vê só o revelado e não mexe em nada', async ({ page }) => {
   const erros = vigiarErros(page)
   const ficha = guerreiro(1)
   const nuvem = await ligarNuvem(page, {
@@ -141,7 +141,12 @@ test('o jogador vê só o revelado e move a própria ficha', async ({ page }) =>
     membros: [{ campanha_id: 'c1', usuario: EU, personagem_id: ficha.id }],
     combates: [{}],
     participantes: [
-      { id: 'p1', nome: 'Bruna', personagem_id: ficha.id },
+      {
+        id: 'p1',
+        nome: 'Bruna',
+        personagem_id: ficha.id,
+        foto: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+      },
       participante({ id: 'p2', nome: 'Goblin', tipo: 'monstro', usuario: null, pv: null }),
     ],
   })
@@ -155,14 +160,17 @@ test('o jogador vê só o revelado e move a própria ficha', async ({ page }) =>
   const mapa = page.getByRole('region', { name: 'Mapa do combate' })
   await expect(mapa.locator('.mapa__nevoa')).toHaveCount(396)
   await expect(mapa.getByRole('combobox')).toHaveCount(0)
-  await mapa.getByRole('button', { name: 'Bruna, coluna 1, linha 1' }).click()
-  await expect(mapa.locator('.mapa__alcance')).toHaveCount(3)
+  // Quem tem foto aparece com ela na ficha do mapa; quem não tem continua com as letras.
+  await expect(mapa.getByRole('img', { name: 'Bruna, coluna 1, linha 1' }).locator('image')).toHaveCount(1)
+  await expect(mapa.locator('.mapa__ficha image')).toHaveCount(1)
+  // O jogador só olha: a ficha não é botão, tocar no mapa não move nada; o zoom é só da tela dele.
+  await expect(mapa.getByRole('button', { name: /Bruna/ })).toHaveCount(0)
+  await mapa.getByRole('img', { name: 'Bruna, coluna 1, linha 1' }).click()
+  await expect(mapa.locator('.mapa__alcance')).toHaveCount(0)
   await casa(page, 'Mapa', 2, 0)
-  await expect(mapa.getByRole('button', { name: 'Bruna, coluna 3, linha 1' })).toBeVisible()
-  await expect.poll(() => nuvem.tabela('posicoes_no_mapa')[0].x).toBe(2)
-  // Pelo teclado também anda; para o escuro, não.
-  await mapa.getByRole('button', { name: 'Bruna, coluna 3, linha 1' }).press('ArrowDown')
-  await expect(mapa.getByRole('button', { name: 'Bruna, coluna 3, linha 1' })).toBeVisible()
+  await expect(mapa.getByRole('img', { name: 'Bruna, coluna 1, linha 1' })).toBeVisible()
+  expect(nuvem.tabela('posicoes_no_mapa')[0]).toMatchObject({ x: 0, y: 0 })
+  await mapa.getByRole('button', { name: 'Aumentar o zoom' }).click()
   expect(erros).toEqual([])
 })
 

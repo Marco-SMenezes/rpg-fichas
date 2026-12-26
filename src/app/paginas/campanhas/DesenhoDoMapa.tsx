@@ -10,6 +10,8 @@ export interface Ficha {
   id: string
   casa: Casa
   nome: string
+  /** Foto pequena de quem está na ficha (data URL); sem ela, as iniciais. */
+  foto: string | null
   lado: 'jogador' | 'inimigo'
   selecionada: boolean
   naVez: boolean
@@ -268,22 +270,31 @@ export function DesenhoDoMapa({
             key={f.id}
             className={`mapa__ficha mapa__ficha--${f.lado}${f.selecionada ? ' mapa__ficha--selecionada' : ''}${f.naVez ? ' mapa__ficha--vez' : ''}${f.morta ? ' mapa__ficha--morta' : ''}`}
             transform={`translate(${f.casa.x * U},${f.casa.y * U})`}
-            role="button"
-            tabIndex={0}
+            // Sem quem escolha a ficha (jogador), ela é só desenho: não recebe foco nem toque.
+            role={aoEscolherFicha ? 'button' : 'img'}
+            tabIndex={aoEscolherFicha ? 0 : undefined}
             aria-label={`${f.nome}, coluna ${f.casa.x + 1}, linha ${f.casa.y + 1}`}
-            aria-pressed={f.selecionada}
+            aria-pressed={aoEscolherFicha ? f.selecionada : undefined}
             onClick={(e) => {
               e.stopPropagation()
               aoEscolherFicha?.(f.id)
             }}
             onPointerDown={(e) => e.stopPropagation()}
-            onKeyDown={teclas(f.id)}
+            onKeyDown={aoEscolherFicha ? teclas(f.id) : undefined}
           >
             <title>{f.nome}</title>
             <circle cx={15} cy={15} r={12.5} />
-            <text x={15} y={19.5} textAnchor="middle">
-              {iniciais(f.nome)}
-            </text>
+            {f.foto ? (
+              <>
+                <image href={f.foto} x={2.5} y={2.5} width={25} height={25} preserveAspectRatio="xMidYMid slice" className="mapa__foto" />
+                {/* O aro volta por cima da foto: a cor diz o lado, e a borda diz a vez e a seleção. */}
+                <circle className="mapa__aro" cx={15} cy={15} r={12.5} />
+              </>
+            ) : (
+              <text x={15} y={19.5} textAnchor="middle">
+                {iniciais(f.nome)}
+              </text>
+            )}
           </g>
         ))}
       </svg>
