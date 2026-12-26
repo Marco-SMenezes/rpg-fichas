@@ -79,11 +79,11 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       <path d={p.margens} fill="none" stroke="#1f1a14" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
       <path className="mapa__grade" d={p.grade} />
       {p.fora && <path d={p.fora} fill={fundo.base} stroke={fundo.base} strokeWidth={1.5} />}
-      {/* Os vãos das portas são recortados do muro, com folga para os lados. */}
+      {/* Os vãos de portas e janelas são recortados do muro, com folga para os lados. */}
       <mask id={`${id}-vaos`} maskUnits="userSpaceOnUse" x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U}>
         <rect x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U} fill="#fff" />
         {Object.entries(mapa.bordas)
-          .filter(([, v]) => v === 'porta')
+          .filter(([, v]) => v === 'porta' || v === 'janela')
           .map(([k]) => {
             const [x, y, d] = k.split(',')
             return (
