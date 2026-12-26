@@ -30,6 +30,7 @@ import { apagarMapa, carregarMesa, criarMapa, listarMapas, porNaMesa, salvarMapa
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
+import { BotaoDeDefinicao } from './BotaoDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
 import { MenuDoMapa, type Abertura, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
@@ -273,6 +274,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
         <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 60} onClick={() => setZoom((z) => z + 5)}>
           <Icone nome="mais" />
         </button>
+        <BotaoDeDefinicao />
         <button type="button" className="botao botao--primario mapa__usar" onClick={() => void usarNoCombate()}>
           Usar no combate
         </button>

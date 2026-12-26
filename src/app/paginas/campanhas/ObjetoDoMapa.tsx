@@ -1,5 +1,6 @@
 /** Os objetos do mapa, vistos de cima. Cada casa tem 30 × 30; os grandes ocupam mais de uma. */
 import { arte, CASAS_DO_LADRILHO } from '../../../mapas/arte'
+import { useArte } from '../../../mapas/definicao'
 import { U } from '../../../mapas/desenho'
 import { tamanhoDoObjeto, type Material, type Objeto, type TipoDeEstilo, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
 
@@ -18,6 +19,7 @@ export interface ObjetoPosto extends Objeto {
 }
 
 export function DesenhoDoObjeto({ o, estilo }: { o: ObjetoPosto; estilo: TipoDeEstilo }) {
+  const arte = useArte()
   const t = tamanhoDoObjeto(o.tipo)
   const giro = o.giro ?? 0
   const [l, a] = giro % 2 ? [t.a, t.l] : [t.l, t.a]

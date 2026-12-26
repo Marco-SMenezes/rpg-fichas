@@ -10,4 +10,6 @@ venv/bin/python gerar.py /tmp/assets /tmp/bruto            # os três estilos
 venv/bin/python acabar.py /tmp/bruto ../../public/mapas    # traço, textura de pintura e WebP
 ```
 
+A "Alta definição" do site usa as mesmas peças com o dobro de pixels, em `public/mapas/<estilo>/alta/`: repita o `gerar.py` e o `acabar.py` com `ALTA=1`, para outra pasta de saída bruta, e copie de cada estilo os WebP para essa subpasta.
+
 1 unidade do Blender é 1 casa do mapa (96 px). O alto da imagem é o norte, a posição sem giro.

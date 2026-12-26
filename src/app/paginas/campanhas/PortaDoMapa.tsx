@@ -1,8 +1,7 @@
 /** A porta vista de cima, encaixada na borda da casa: fechada no vão, aberta girada na dobradiça. */
-import { arte } from '../../../mapas/arte'
+import { useArte } from '../../../mapas/definicao'
 import { U } from '../../../mapas/desenho'
 import type { TipoDeEstilo, TipoDeJanela, TipoDePorta } from '../../../mapas/mapa'
-
 
 /** Puxador de ferro: uma barrinha de cada lado da folha. */
 function Puxador({ x }: { x: number }) {
@@ -29,6 +28,7 @@ export function PortaDoMapa({
   estilo: TipoDeEstilo
   dentro?: 1 | -1
 }) {
+  const arte = useArte()
   const [x, y, d] = chave.split(',')
   const dupla = tipo === 'dupla'
   const comPuxador = tipo !== 'secreta' && tipo !== 'grade'
@@ -73,6 +73,7 @@ export function JanelaDoMapa({
   dentro?: 1 | -1
   grossura?: number
 }) {
+  const arte = useArte()
   const [x, y, d] = chave.split(',')
   // A janela fica um pouco mais fina que o muro.
   const meia = grossura / 2 - RECUO_DA_JANELA

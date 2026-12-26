@@ -300,3 +300,23 @@ test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
   await expect.poll(() => dados().length).toBe(19)
   expect(erros).toEqual([])
 })
+
+test('a definição alta troca as imagens e fica guardada no aparelho', async ({ page }) => {
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  nuvem.tabela('mapas').push({
+    id: 'm1',
+    campanha_id: 'c1',
+    nome: 'Sala',
+    dados: { largura: 4, altura: 4, chao: 'p'.repeat(16), bordas: {}, objetos: [{ tipo: 'pilar', x: 1, y: 1 }] },
+    criado_em: '2026-12-01',
+  })
+  await page.goto('#/c/c1/mapas/m1')
+  const pilar = page.locator('.mapa__desenho image[href*="pilar"]')
+  await expect(pilar).toHaveAttribute('href', /mapas\/pintado\/pilar\.webp$/)
+  const botao = page.getByRole('button', { name: 'Alta definição' })
+  await botao.click()
+  await expect(botao).toHaveAttribute('aria-pressed', 'true')
+  await expect(pilar).toHaveAttribute('href', /mapas\/pintado\/alta\/pilar\.webp$/)
+  await page.reload()
+  await expect(pilar).toHaveAttribute('href', /alta\/pilar\.webp$/)
+})

@@ -1,4 +1,5 @@
 """Renderiza pisos, fundos, muros, portas e objetos do mapa. Uso: gerar.py <assets> <saida> [estilo] [nome...]"""
+import os
 import math
 import random
 import sys
@@ -9,7 +10,8 @@ import numpy as np
 from mathutils import Vector
 
 ESTILOS = ('pintado', 'semi', 'realista')
-PX = 96          # pixels por casa
+ALTA = 2 if os.environ.get('ALTA') else 1  # ALTA=1 gera as peças com o dobro de pixels
+PX = 96 * ALTA   # pixels por casa
 PERIODO = 4      # casas que um piso cobre antes de repetir
 MARGEM = 0.25    # sobra em volta dos objetos, para a sombra
 TAU = math.tau

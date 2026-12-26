@@ -1,6 +1,7 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { bordaEntre, casasDoObjeto, chaoEm, janelaEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
-import { arte, CASAS_DO_LADRILHO } from '../../../mapas/arte'
+import { CASAS_DO_LADRILHO } from '../../../mapas/arte'
+import { useArte } from '../../../mapas/definicao'
 import { desenharMapa, U } from '../../../mapas/desenho'
 import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa, RECUO_DA_JANELA } from './PortaDoMapa'
 import { DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
@@ -66,6 +67,7 @@ const LUZES: Partial<Record<Objeto['tipo'], number>> = { tocha: 46, lareira: 58 
 
 /** Piso, muros, portas e objetos. Só é redesenhado quando o mapa muda. */
 const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) {
+  const arte = useArte()
   const p = desenharMapa(mapa)
   const estilo = mapa.estilo ?? 'pintado'
   const muro = mapa.muro ?? 'pedra'

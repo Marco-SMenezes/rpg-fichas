@@ -1,4 +1,5 @@
 """Põe o traço e a textura de pintura, cria os líquidos e a neve e grava WebP. Uso: acabar.py <bruto> <saida>"""
+import os
 import sys
 from pathlib import Path
 
@@ -6,6 +7,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+ALTA = 2 if os.environ.get('ALTA') else 1  # o mesmo do gerar.py: os filtros crescem junto
 PX, LADO = 96, 4 * 96
 TINTA = np.array([.09, .055, .04], np.float32)
 # (limite das normais, espessura, força do traço)
@@ -68,15 +70,15 @@ def acabar(estilo, cor, normais, pedacos, emenda):
     # Tira o véu quase invisível que o chão de sombra deixa em volta da peça.
     alfa = np.where(normais[..., 3] > .5, alfa, np.clip((alfa - .09) / .91, 0, 1))
     if estilo == 'pintado':
-        rgb = kuwahara(rgb, 4)
-        grao = np.tile(ruido((n, n), 2.5, 1), (3, 3)) if emenda else ruido(alfa.shape, 2.5, 1)
+        rgb = kuwahara(rgb, 4 * ALTA)
+        grao = np.tile(ruido((n, n), 2.5 * ALTA, 1), (3, 3)) if emenda else ruido(alfa.shape, 2.5 * ALTA, 1)
         rgb = rgb * (1 + .05 * grao[..., None])
-        rgb = rgb + (rgb - ndimage.gaussian_filter(rgb, (5, 5, 0))) * .35
+        rgb = rgb + (rgb - ndimage.gaussian_filter(rgb, (5 * ALTA, 5 * ALTA, 0))) * .35
     if TRACO[estilo]:
         limite, espessura, forca = TRACO[estilo]
         # O contorno de fora sai da silhueta da peça (a passagem das normais não tem a sombra).
         linhas = bordas(normais[..., :3], limite) | bordas(pedacos[..., 0], .012) | bordas(normais[..., 3], .5)
-        a = np.clip(ndimage.gaussian_filter(linhas.astype(np.float32), espessura) * 1.8, 0, 1) * forca
+        a = np.clip(ndimage.gaussian_filter(linhas.astype(np.float32), espessura * ALTA) * 1.8, 0, 1) * forca
         rgb = np.clip(rgb, 0, 1) * (1 - a[..., None]) + TINTA * a[..., None]
         alfa = np.maximum(alfa, a)
     saida = np.dstack([np.clip(rgb, 0, 1), alfa])
@@ -122,7 +124,11 @@ def main(bruto, saida):
             normais, pedacos = (abrir(arquivo.with_name(f'{nome}_{s}.png')) for s in 'ni')
             gravar(acabar(estilo, cor, normais, pedacos, emenda), saida / estilo / f'{nome}.webp', emenda)
         for nome, cores in LIQUIDOS.items():
-            gravar(liquido(estilo, nome, cores), saida / estilo / f'{nome}.webp', True)
+            # Líquidos e neve são lisos: em alta, é a mesma imagem ampliada.
+            imagem = liquido(estilo, nome, cores)
+            if ALTA > 1:
+                imagem = np.clip(ndimage.zoom(imagem, (ALTA, ALTA, 1), order=3, mode='grid-wrap', grid_mode=True), 0, 1)
+            gravar(imagem, saida / estilo / f'{nome}.webp', True)
 
 
 if __name__ == '__main__':
