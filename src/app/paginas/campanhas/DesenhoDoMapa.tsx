@@ -2,7 +2,7 @@ import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'reac
 import { janelaEm, bordaEntre, casasDoObjeto, chaoEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
 import { desenharPedra, DESENHO_DO_FUNDO, U } from '../../../mapas/pedra'
 import { Camadas } from './Camadas'
-import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
+import { FOLGA_DA_PORTA, RECUO_DA_JANELA, JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
 import { Degrades, DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
@@ -84,16 +84,18 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
         <rect x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U} fill="#fff" />
         {Object.entries(mapa.bordas)
           .filter(([, v]) => v === 'porta' || v === 'janela')
-          .map(([k]) => {
+          .map(([k, v]) => {
             const [x, y, d] = k.split(',')
+            // A porta leva o muro inteiro; a janela, mais fina, só o miolo dele.
+            const meia = v === 'porta' ? 10 : p.grossuraDoMuro / 2 - RECUO_DA_JANELA
             return (
               <rect
                 key={k}
                 transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}
                 x={-FOLGA_DA_PORTA}
-                y={-10}
+                y={-meia}
                 width={U + FOLGA_DA_PORTA * 2}
-                height={20}
+                height={meia * 2}
                 fill="#000"
               />
             )

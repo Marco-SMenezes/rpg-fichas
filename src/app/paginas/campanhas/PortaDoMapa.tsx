@@ -71,6 +71,9 @@ function Folha({ tipo, w }: { tipo: TipoDePorta; w: number }) {
 /** Quanto o vão passa da casa para cada lado, para caber a folha aberta e ainda passar alguém. */
 export const FOLGA_DA_PORTA = 6
 
+/** Quanto a janela fica para dentro de cada face do muro. */
+export const RECUO_DA_JANELA = 2.4
+
 /** `dentro` diz de que lado do muro fica o piso, nas medidas da borda deitada: 1 embaixo, -1 em cima. */
 export function PortaDoMapa({ chave, tipo, aberta, dentro = 1 }: { chave: string; tipo: TipoDePorta; aberta: boolean; dentro?: 1 | -1 }) {
   const [x, y, d] = chave.split(',')
@@ -119,7 +122,7 @@ export function JanelaDoMapa({
 }) {
   const [x, y, d] = chave.split(',')
   // A janela fica um pouco mais fina que o muro.
-  const meia = grossura / 2 - 2.4
+  const meia = grossura / 2 - RECUO_DA_JANELA
   return (
     <g className="mapa__janela" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}>
       <g transform={`scale(1,${dentro})`}>
