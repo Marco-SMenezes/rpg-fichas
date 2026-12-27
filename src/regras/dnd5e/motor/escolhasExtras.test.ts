@@ -4,7 +4,7 @@ import { MAGIA_POR_ID } from '../dados/magias'
 import { descarregarLivro, registrarLivro, type DadosDoLivro } from '../registroDeLivros'
 import { usarLivroDeTeste } from '../testes/livroDeTeste'
 import type { Personagem } from '../tipos'
-import { criarEmNivel, escolhasPendentes } from './progressao'
+import { criarEmNivel, escolhasPendentes, requisitosDoProximoNivel, subirDeNivel } from './progressao'
 import { calcularFicha, estilosDeLuta } from './ficha'
 import { magiasDeTalentos, magiasSempre } from './magias'
 import { talentosDe } from './talentos'
@@ -48,7 +48,7 @@ const ficha = (classeId: string, escolhasDeClasse: Record<string, string>, talen
     ...p,
     nivel: 4,
     escolhasDeClasse,
-    incrementos: talentos.map((id) => ({ nivel: 4, aumentos: {}, talento: { id, escolhas: {} } })),
+    incrementos: talentos.map((id) => ({ nivel: 1, aumentos: {}, talento: { id, escolhas: {} } })),
   }
 }
 const pendente = (p: Personagem, id: string) => escolhasPendentes(p).find((e) => e.id === id)
@@ -120,5 +120,34 @@ describe('talentos do Tasha (p. 79-80)', () => {
     const p = ficha('mago', {}, ['tce-adepto-metamagia'])
     expect(pendente(p, 'metamagia8')!.opcoes.length).toBeGreaterThan(5)
     expect(pendente(p, 'metamagia9')).toBeDefined()
+  })
+})
+
+describe('trocar a opção do talento ao subir de nível (Tasha p. 79-80)', () => {
+  const subir = (p: Personagem, trocas: Record<string, { sai: string; entra: string }>) =>
+    subirDeNivel(p, { pv: 4, trocas, subclasseId: requisitosDoProximoNivel(p)!.escolherSubclasse ? p.subclasseId! : undefined })
+  const troca = (p: Personagem, chave: string) => requisitosDoProximoNivel(p)!.trocas.find((t) => t.chave === chave)
+
+  it('Iniciado em Combate: só num nível de Aumento de Atributo, para um estilo que não tem', () => {
+    const escolhas = { estiloDeLuta: 'defesa', estiloDeLuta9: 'arquearia' }
+    const no4 = { ...ficha('guerreiro', escolhas, ['tce-iniciado-combate']), nivel: 3 }
+    const no5 = { ...no4, nivel: 4 }
+    expect(troca(no5, 'talento-estilo')).toBeUndefined()
+    expect(troca(no4, 'talento-estilo')!.vagas).toEqual(['estiloDeLuta9'])
+  })
+
+  it('Adepto Místico: troca em qualquer nível, e a troca vale', () => {
+    const p = ficha('mago', { invocacao9: 'Influência Enganadora' }, ['tce-adepto-mistico'])
+    const depois = subir(p, { 'talento-invocacao': { sai: 'invocacao9', entra: 'Armadura de Sombras' } })
+    expect(depois.escolhasDeClasse.invocacao9).toBe('Armadura de Sombras')
+    expect(() => subir(p, { 'talento-invocacao': { sai: 'invocacao9', entra: 'Passo Ascendente' } })).toThrow()
+  })
+
+  it('Adepto de Metamagia: troca uma das duas, e a do bruxo não mexe na do talento', () => {
+    const p = { ...ficha('mago', { metamagia8: 'acelerada', metamagia9: 'distante' }, ['tce-adepto-metamagia']), nivel: 7 }
+    expect(troca(p, 'talento-metamagica')!.vagas).toEqual(['metamagia8', 'metamagia9'])
+    const bruxo = ficha('bruxo', { pacto: 'lamina', invocacao1: 'Visão Mística', invocacao9: 'Influência Enganadora' }, ['tce-adepto-mistico'])
+    const daClasse = requisitosDoProximoNivel(bruxo)!.trocas.find((t) => t.chave === 'invocacao')!
+    expect(daClasse.vagas).toEqual(['invocacao1'])
   })
 })

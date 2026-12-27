@@ -8,6 +8,7 @@ import { ARMAS } from '../dados/equipamento'
 import { MAGIAS } from '../dados/magias'
 import { TALENTOS } from '../dados/talentos'
 import type { EscolhaDeClasse, Personagem, RegrasDeClasse } from '../tipos'
+import type { TrocaPermitida } from './progressao'
 import { talentosDe } from './talentos'
 
 type Opcoes = EscolhaDeClasse['opcoes']
@@ -93,13 +94,32 @@ function invocacoesDoAdepto(p: Personagem): Opcoes {
 /** O número no fim do id junta a escolha à série da classe, então a mesma opção não sai duas vezes. */
 function escolhasDosTalentos(p: Personagem): EscolhaDeClasse[] {
   const ids = new Set(talentosDe(p).map((t) => t.talento.id))
-  const nova = (id: string, rotulo: string, pagina: number, opcoes: Opcoes): EscolhaDeClasse => ({ id, nivel: 1, rotulo, pagina, opcoes })
+  // A página é a do Tasha, e a tela escreve "LdJ" antes do número: fica sem.
+  const nova = (id: string, rotulo: string, opcoes: Opcoes): EscolhaDeClasse => ({ id, nivel: 1, rotulo, pagina: null, opcoes })
   return [
-    ...(ids.has('tce-iniciado-combate') ? [nova('estiloDeLuta9', 'Estilo de luta do talento', 80, obterClasse('guerreiro').escolhas![0]!.opcoes)] : []),
-    ...(ids.has('tce-adepto-mistico') ? [nova('invocacao9', 'Invocação do talento', 79, invocacoesDoAdepto(p))] : []),
+    ...(ids.has('tce-iniciado-combate') ? [nova('estiloDeLuta9', 'Estilo de luta do talento', obterClasse('guerreiro').escolhas![0]!.opcoes)] : []),
+    ...(ids.has('tce-adepto-mistico') ? [nova('invocacao9', 'Invocação do talento', invocacoesDoAdepto(p))] : []),
     ...(ids.has('tce-adepto-metamagia')
-      ? [8, 9].map((n, i) => nova(`metamagia${n}`, `Metamágica do talento ${i + 1}`, 80, obterClasse('feiticeiro').escolhas![0]!.opcoes))
+      ? [8, 9].map((n, i) => nova(`metamagia${n}`, `Metamágica do talento ${i + 1}`, obterClasse('feiticeiro').escolhas![0]!.opcoes))
       : []),
+  ]
+}
+
+/**
+ * O que os talentos do Tasha deixam trocar ao subir de nível: a invocação em qualquer nível (p. 79); o estilo de
+ * luta e uma das metamágicas só num nível que dá Aumento no Valor de Atributo (p. 80).
+ */
+export function trocasDosTalentos(p: Personagem, temAumento: boolean): TrocaPermitida[] {
+  const escolhas = escolhasDosTalentos(p)
+  const troca = (chave: string, prefixo: string, nome: string, vale = true): TrocaPermitida[] => {
+    const daSerie = escolhas.filter((e) => e.id.replace(/\d+$/, '') === prefixo)
+    const vagas = daSerie.map((e) => e.id).filter((id) => p.escolhasDeClasse?.[id])
+    return vale && vagas.length ? [{ chave, prefixo, nome, pagina: null, opcoes: daSerie[0]!.opcoes, vagas }] : []
+  }
+  return [
+    ...troca('talento-estilo', 'estiloDeLuta', 'estilo de luta do talento', temAumento),
+    ...troca('talento-invocacao', 'invocacao', 'invocação do talento'),
+    ...troca('talento-metamagica', 'metamagia', 'metamágica do talento', temAumento),
   ]
 }
 

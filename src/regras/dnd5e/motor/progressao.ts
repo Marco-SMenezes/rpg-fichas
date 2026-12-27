@@ -21,6 +21,7 @@ import { edicaoDaFicha } from '../edicoes'
 import { calcularAtributos, calcularFicha, especializacoesDe, NOME_CATEGORIA_ARMADURA, periciasProficientes, regrasComOpcionais, substituidasPorOpcionais } from './ficha'
 import { problemaNasMagiasDoNivel } from './travas'
 import { talentosDe } from './talentos'
+import { trocasDosTalentos } from './escolhasExtras'
 import { TALENTO_POR_ID } from '../dados/talentos'
 import { MAGIA_POR_ID } from '../dados/magias'
 import { CONDICAO_POR_ID, CONDICOES } from '../dados/condicoes'
@@ -318,6 +319,10 @@ export interface TrocaPermitida {
   nome: string
   pagina: EscolhaDeClasse['pagina']
   opcoes: EscolhaDeClasse['opcoes']
+  /** Nome da troca quando não é o prefixo (as dos talentos). */
+  chave?: string
+  /** Só estas vagas da série podem sair; ausente = qualquer uma. */
+  vagas?: string[]
 }
 
 /** Quantas Especializações a classe dá até o nível atual (perícias e ferramentas de ladrão contam juntas). */
@@ -333,7 +338,19 @@ export function alternarEspecializacao(p: Personagem, alvo: Especializavel): Per
 
 export function requisitosDoProximoNivel(p: Personagem): RequisitosDeNivel | null {
   if (p.nivel >= 20) return null
-  return requisitosDoNivel(p.classeId, p.nivel + 1, p.subclasseId, substituidasPorOpcionais(p))
+  return comTrocasDaFicha(p, requisitosDoNivel(p.classeId, p.nivel + 1, p.subclasseId, substituidasPorOpcionais(p)))
+}
+
+/** Junta as trocas dos talentos; a troca da classe não mexe nas vagas que são deles. */
+function comTrocasDaFicha(p: Personagem, req: RequisitosDeNivel): RequisitosDeNivel {
+  const dosTalentos = trocasDosTalentos(p, req.incremento)
+  const doTalento = new Set(dosTalentos.flatMap((t) => t.vagas ?? []))
+  const daClasse = req.trocas.map((t) => ({
+    ...t,
+    chave: t.prefixo,
+    vagas: Object.keys(p.escolhasDeClasse ?? {}).filter((k) => k.replace(/\d+$/, '') === t.prefixo && !doTalento.has(k)),
+  }))
+  return { ...req, trocas: [...daClasse, ...dosTalentos] }
 }
 
 /** O que a classe pede ao chegar em `novoNivel` (2 a 20). `fora`: escolhas substituídas por regras opcionais em uso. */
@@ -460,7 +477,10 @@ export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personag
   }
 
   const magiasDaFicha = escolhas.magias ?? p.magias.map((m) => m.id)
-  const reqComSubclasse = requisitosDoNivel(p.classeId, req.novoNivel, req.escolherSubclasse ? (escolhas.subclasseId ?? null) : p.subclasseId, substituidasPorOpcionais(p))
+  const reqComSubclasse = comTrocasDaFicha(
+    p,
+    requisitosDoNivel(p.classeId, req.novoNivel, req.escolherSubclasse ? (escolhas.subclasseId ?? null) : p.subclasseId, substituidasPorOpcionais(p)),
+  )
   for (const e of reqComSubclasse.escolhas) {
     const valor = escolhas.escolhas?.[e.id]
     const opcao = e.opcoes.find((o) => o.id === valor)
@@ -475,11 +495,12 @@ export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personag
   }
 
   const novasEscolhas = { ...p.escolhasDeClasse, ...escolhas.escolhas }
-  for (const [prefixo, { sai, entra }] of Object.entries(escolhas.trocas ?? {})) {
+  for (const [chave, { sai, entra }] of Object.entries(escolhas.trocas ?? {})) {
     if (!sai || !entra) continue
-    const permitida = reqComSubclasse.trocas.find((t) => t.prefixo === prefixo)
-    if (!permitida) throw new Error(`Neste nível não dá para trocar ${prefixo}.`)
-    if (!p.escolhasDeClasse[sai] || sai.replace(/\d+$/, '') !== prefixo) throw new Error(`Troca de ${permitida.nome}: escolha qual sai.`)
+    const permitida = reqComSubclasse.trocas.find((t) => t.chave === chave)
+    if (!permitida) throw new Error(`Neste nível não dá para trocar ${chave}.`)
+    const { prefixo } = permitida
+    if (!p.escolhasDeClasse[sai] || !permitida.vagas?.includes(sai)) throw new Error(`Troca de ${permitida.nome}: escolha qual sai.`)
     const opcao = permitida.opcoes.find((o) => o.id === entra)
     if (!opcao) throw new Error(`Troca de ${permitida.nome}: opção inválida.`)
     const motivo = motivoDeBloqueio(opcao, req.novoNivel, novasEscolhas, magiasDaFicha)

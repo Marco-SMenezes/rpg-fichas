@@ -335,14 +335,14 @@ export function DialogoNivel({
 
       {req.trocas.map((t) => (
         <CampoTroca
-          key={t.prefixo}
+          key={t.chave}
           troca={t}
           novoNivel={req.novoNivel}
           atuais={p.escolhasDeClasse}
           novas={escolhas}
           magias={idsDasMagias}
-          valor={trocas[t.prefixo] ?? { sai: '', entra: '' }}
-          aoMudar={(v) => setTrocas({ ...trocas, [t.prefixo]: v })}
+          valor={trocas[t.chave!] ?? { sai: '', entra: '' }}
+          aoMudar={(v) => setTrocas({ ...trocas, [t.chave!]: v })}
         />
       ))}
 
@@ -494,7 +494,7 @@ function CampoTroca({
   aoMudar: (v: { sai: string; entra: string }) => void
 }) {
   const daSerie = (k: string) => k.replace(/\d+$/, '') === troca.prefixo
-  const conhecidas = Object.entries(atuais).filter(([k, v]) => daSerie(k) && v)
+  const conhecidas = Object.entries(atuais).filter(([k, v]) => daSerie(k) && v && (troca.vagas?.includes(k) ?? true))
   if (conhecidas.length === 0) return null
   const nomeDe = (id: string) => troca.opcoes.find((o) => o.id === id)?.nome ?? id
   const usadas = new Set(
