@@ -19,6 +19,7 @@ import {
   usosDaFormaSelvagem,
 } from '../../../../regras/dnd5e/motor/formaSelvagem'
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
+import { BonusDeAcerto, DanoDoCartao } from './CartaoDeAtaque'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { Quadradinhos } from '../../../componentes/Quadradinhos'
 import { usePiscarVida } from '../../../componentes/usePiscarVida'
@@ -99,7 +100,7 @@ function FormaAtiva({
 }: Pick<PropsBloco, 'p' | 'atualizar'> & { abrirTroca: () => void; troca: boolean; fecharTroca: () => void }) {
   const forma = p.estado.forma!
   const [quanto, setQuanto] = useState(1)
-  const piscar = usePiscarVida(forma.pv)
+  const pisca = usePiscarVida(forma.pv)
   const valor = Math.max(1, Math.trunc(quanto) || 1)
   const de2024 = forma.edicao === '2024'
   const conhecidas = p.estado.formasConhecidas ?? []
@@ -112,9 +113,9 @@ function FormaAtiva({
         <p className="numeros">PV temporários: {p.estado.pvTemporario} (sua vida segue a mesma, no bloco de pontos de vida).</p>
       ) : (
         <>
-          <div className="pv">
+          <div className="pv" data-pisca={pisca}>
             <div className="pv__linha">
-              <span key={piscar.chave} className={`pv__valor numeros${piscar.classe}`} onAnimationEnd={piscar.parar} role="status" aria-label={`Vida da fera ${forma.pv} de ${forma.pvMaximo}`}>
+              <span className="pv__valor numeros" role="status" aria-label={`Vida da fera ${forma.pv} de ${forma.pvMaximo}`}>
                 {forma.pv}
                 <span className="suave">/{forma.pvMaximo}</span>
               </span>
@@ -290,10 +291,8 @@ export function AtaquesDaFera({ forma, f, desativado }: { forma: FormaSelvagemAt
                   onClick={() => rolarTeste(fonte, { em: 'ataque' }, expressaoTeste(bonus), `${a.nome} (${forma.nome})`)}
                 >
                   <span className="ataque__nome">{a.nome}</span>
-                  <span className="ataque__bonus numeros">{sinal(bonus)}</span>
-                  <span className="ataque__dano numeros">
-                    {a.dano} {a.tipo}
-                  </span>
+                  <BonusDeAcerto bonus={bonus} />
+                  <DanoDoCartao dano={a.dano} tipo={a.tipo} />
                 </button>
                 {a.dano && (
                   <button

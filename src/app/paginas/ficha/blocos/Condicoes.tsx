@@ -43,7 +43,9 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
           {exaustao ? (
             <ul className="condicoes__efeitos">
               {linhasDaExaustao(exaustao, regra).map((linha) => (
-                <li key={linha}>{linha}</li>
+                <li key={linha} className={linha === 'Morte.' ? 'exaustao-morte' : undefined}>
+                  {linha}
+                </li>
               ))}
             </ul>
           ) : (

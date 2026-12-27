@@ -99,6 +99,10 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
 
   return (
     <>
+      <button type="button" className="botao itens__novo so-edicao" onClick={() => setAdicionando(true)}>
+        <Icone nome="mais" />
+        Adicionar item
+      </button>
       <ul className="itens">
         {ordenados.map((i) => {
           const catalogo = i.itemId ? buscarItem(i.itemId) : undefined
@@ -290,10 +294,6 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
           )
         })}
       </ul>
-      <button type="button" className="botao so-edicao" onClick={() => setAdicionando(true)}>
-        <Icone nome="mais" />
-        Adicionar item
-      </button>
       <DialogoAdicionar aberto={adicionando} aoFechar={() => setAdicionando(false)} p={p} atualizar={atualizar} />
     </>
   )
@@ -367,9 +367,14 @@ function DialogoAdicionar({
       titulo="Adicionar item"
       aoFechar={aoFechar}
       rodape={
-        <button type="button" className="botao botao--primario" onClick={adicionar}>
-          Adicionar
-        </button>
+        <>
+          <button type="button" className="botao busca-item__proprio" aria-pressed={proprio} onClick={() => setProprio(!proprio)}>
+            Item próprio
+          </button>
+          <button type="button" className="botao botao--primario" onClick={adicionar}>
+            Adicionar
+          </button>
+        </>
       }
     >
       <div className="busca-item__abas" role="group" aria-label="Tipo de item">
@@ -377,7 +382,7 @@ function DialogoAdicionar({
           <button
             key={id}
             type="button"
-            className="botao botao--fantasma"
+            className="botao"
             aria-pressed={!proprio && grupo === id}
             onClick={() => {
               setProprio(false)
@@ -387,9 +392,6 @@ function DialogoAdicionar({
             {rotulo}
           </button>
         ))}
-        <button type="button" className="botao botao--fantasma" aria-pressed={proprio} onClick={() => setProprio(true)}>
-          Item próprio
-        </button>
       </div>
       {proprio ? (
         <>

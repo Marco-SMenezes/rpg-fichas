@@ -98,7 +98,7 @@ export function ResumoPersonagem({
             <small> / {ficha.pvMaximo}</small>
             {p.estado.pvTemporario > 0 && <small> +{p.estado.pvTemporario}</small>}
           </span>
-          <Quadradinhos atual={p.estado.pvAtual} maximo={ficha.pvMaximo} />
+          <Quadradinhos atual={p.estado.pvAtual} maximo={ficha.pvMaximo} temporario={p.estado.pvTemporario} />
         </Placa>
         <Placa rotulo="CA">
           <span className="resumo__valor numeros">{ficha.ca.valor}</span>

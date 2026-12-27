@@ -1,19 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 /**
- * A vida mudou: pisca verde ao ganhar e azul ao perder. Use `chave` como `key` do número para a animação
- * recomeçar a cada mudança, e `parar` no fim dela para não repetir quando o elemento for remontado.
+ * A vida mudou: o bloco inteiro pisca vermelho ao perder e verde ao ganhar. O valor vai em `data-pisca` e
+ * alterna entre -0 e -1, para a animação recomeçar quando os toques vêm em seguida.
  */
-export function usePiscarVida(total: number) {
+export function usePiscarVida(total: number): string | undefined {
   const [visto, setVisto] = useState(total)
   const [piscar, setPiscar] = useState<{ tipo: 'ganho' | 'perda' | null; n: number }>({ tipo: null, n: 0 })
   if (total !== visto) {
     setVisto(total)
     setPiscar({ tipo: total > visto ? 'ganho' : 'perda', n: piscar.n + 1 })
   }
-  return {
-    chave: piscar.n,
-    classe: piscar.tipo ? ` pv__valor--${piscar.tipo}` : '',
-    parar: () => setPiscar((p) => ({ ...p, tipo: null })),
-  }
+  useEffect(() => {
+    if (!piscar.tipo) return
+    const fim = setTimeout(() => setPiscar((p) => ({ ...p, tipo: null })), 900)
+    return () => clearTimeout(fim)
+  }, [piscar])
+  return piscar.tipo ? `${piscar.tipo}-${piscar.n % 2}` : undefined
 }

@@ -28,7 +28,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
     }
   }
   const total = p.estado.pvAtual + p.estado.pvTemporario
-  const piscar = usePiscarVida(total)
+  const pisca = usePiscarVida(total)
 
   const confirmar = () => {
     const n = Number(texto)
@@ -40,7 +40,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
   }
 
   const vida = (
-    <div className="pv">
+    <div className="pv" data-pisca={pisca}>
       <div className="pv__linha">
         <button
           type="button"
@@ -72,10 +72,8 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           />
         ) : (
           <button
-            key={piscar.chave}
             type="button"
-            className={`pv__valor numeros${piscar.classe}`}
-            onAnimationEnd={piscar.parar}
+            className="pv__valor numeros"
             onClick={() => {
               setTexto(String(total))
               setEditando(true)
@@ -91,7 +89,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           <Icone nome="mais" tamanho={24} />
         </button>
       </div>
-      <Quadradinhos atual={p.estado.pvAtual} maximo={f.pvMaximo} />
+      <Quadradinhos atual={p.estado.pvAtual} maximo={f.pvMaximo} temporario={p.estado.pvTemporario} />
       {p.estado.concentracao && danoConc > 0 && (
         <TesteDeConcentracao
           magia={MAGIA_POR_ID[p.estado.concentracao]?.nome ?? p.estado.concentracao}
