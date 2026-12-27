@@ -22,22 +22,29 @@ import { Icone } from '../../componentes/Icone'
 import { IconeDaJanela, IconeDaPorta, IconeDoMuro, IconeDoObjeto, Simbolo } from './IconesDoMapa'
 import { Amostra } from './ObjetoDoMapa'
 
-export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
+export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'janela' | 'objeto' | 'apagar'
 const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
   { id: 'mover', nome: 'Mover' },
   { id: 'sala', nome: 'Sala' },
   { id: 'agua', nome: 'Líquido' },
   { id: 'parede', nome: 'Parede' },
   { id: 'porta', nome: 'Porta' },
+  { id: 'janela', nome: 'Janela' },
   { id: 'objeto', nome: 'Objeto' },
   { id: 'apagar', nome: 'Apagar' },
 ]
 /** As ferramentas que abrem uma segunda coluna, e o nome dela. */
-const LISTAS = { sala: 'Chão', agua: 'Líquido', parede: 'Parede', porta: 'Porta', objeto: 'Objeto', fundo: 'Fundo', estilo: 'Estilo' } as const
+const LISTAS = {
+  sala: 'Chão',
+  agua: 'Líquido',
+  parede: 'Parede',
+  porta: 'Porta',
+  janela: 'Janela',
+  objeto: 'Objeto',
+  fundo: 'Fundo',
+  estilo: 'Estilo',
+} as const
 type Lista = keyof typeof LISTAS
-
-/** O que a ferramenta Porta põe na parede, ou tira dela. */
-export type Abertura = TipoDePorta | `janela-${TipoDeJanela}` | 'tirar'
 
 interface Props {
   ferramenta: Ferramenta
@@ -45,8 +52,10 @@ interface Props {
   piso: Material
   liquido: Material
   muro: TipoDeParede
-  porta: Abertura
-  aoEscolherPorta: (p: Abertura) => void
+  porta: TipoDePorta
+  aoEscolherPorta: (p: TipoDePorta) => void
+  janela: TipoDeJanela
+  aoEscolherJanela: (j: TipoDeJanela) => void
   fundo: TipoDeFundo
   estilo: TipoDeEstilo
   aoEscolherEstilo: (e: TipoDeEstilo) => void
@@ -65,15 +74,6 @@ interface Opcao {
   desenho: ReactNode
   escolher: () => void
 }
-
-const iconeDaPorta = (estilo: TipoDeEstilo, t: Abertura) =>
-  t === 'tirar' ? (
-    <Simbolo tipo="apagar" />
-  ) : t === 'janela-arco' || t === 'janela-folhas' || t === 'janela-grade' ? (
-    <IconeDaJanela estilo={estilo} tipo={t.slice(7) as TipoDeJanela} />
-  ) : (
-    <IconeDaPorta tipo={t} />
-  )
 
 export function MenuDoMapa(p: Props) {
   const [aberto, setAberto] = useState(true)
@@ -94,7 +94,9 @@ export function MenuDoMapa(p: Props) {
       case 'parede':
         return <IconeDoMuro estilo={p.estilo} muro={p.muro} />
       case 'porta':
-        return iconeDaPorta(p.estilo, p.porta)
+        return <IconeDaPorta tipo={p.porta} />
+      case 'janela':
+        return <IconeDaJanela estilo={p.estilo} tipo={p.janela} />
       case 'objeto':
         return iconeDoObjeto(p.objeto)
     }
@@ -129,16 +131,20 @@ export function MenuDoMapa(p: Props) {
           escolher: () => p.aoEscolherMuro(t.tipo),
         }))
       case 'porta':
-        return [
-          ...PORTAS,
-          ...JANELAS.map((j) => ({ tipo: `janela-${j.tipo}` as const, nome: j.nome })),
-          { tipo: 'tirar' as const, nome: 'Tirar' },
-        ].map((t) => ({
+        return PORTAS.map((t) => ({
           chave: t.tipo,
           nome: t.nome,
           marcada: p.porta === t.tipo,
-          desenho: iconeDaPorta(p.estilo, t.tipo),
+          desenho: <IconeDaPorta tipo={t.tipo} />,
           escolher: () => p.aoEscolherPorta(t.tipo),
+        }))
+      case 'janela':
+        return JANELAS.map((j) => ({
+          chave: j.tipo,
+          nome: j.nome,
+          marcada: p.janela === j.tipo,
+          desenho: <IconeDaJanela estilo={p.estilo} tipo={j.tipo} />,
+          escolher: () => p.aoEscolherJanela(j.tipo),
         }))
       case 'objeto':
         return [...OBJETOS, { tipo: 'tirar' as const, nome: 'Tirar objeto' }].map((o) => ({

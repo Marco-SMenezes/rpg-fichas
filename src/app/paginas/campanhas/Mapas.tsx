@@ -10,7 +10,6 @@ import {
   cantoPossivel,
   bordaPerto,
   mapaVazio,
-  marcarBorda,
   MAX_LADO,
   MIN_LADO,
   pintarArea,
@@ -23,8 +22,8 @@ import {
   type Material,
   usarPorta,
   usarJanela,
-  JANELAS,
   type TipoDePorta,
+  type TipoDeJanela,
 } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { carregarCombate, novoCombate } from '../../../nuvem/combate'
@@ -34,7 +33,7 @@ import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
-import { MenuDoMapa, type Abertura, type Ferramenta } from './MenuDoMapa'
+import { MenuDoMapa, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
 import '../../estilos/mapas.css'
 
@@ -100,7 +99,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [objeto, setObjeto] = useState<TipoDeObjeto | 'tirar'>('pilar')
   const [piso, setPiso] = useState<Material>('p')
   const [liquido, setLiquido] = useState<Material>('a')
-  const [porta, setPorta] = useState<Abertura>('madeira')
+  const [porta, setPorta] = useState<TipoDePorta>('madeira')
+  const [janela, setJanela] = useState<TipoDeJanela>('arco')
   // A parede escolhida é a dos próximos muros; os que já existem não mudam.
   const [muro, setMuro] = useState<TipoDeParede>(salvo.dados.muro ?? 'pedra')
   const [arraste, setArraste] = useState<{ a: Ponto; b: Ponto } | null>(null)
@@ -167,17 +167,13 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const tocar = (p: Ponto) => {
     if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
     else if (ferramenta === 'objeto') mudar(objeto === 'tirar' ? tirarObjeto(mapa, p) : porObjeto(mapa, p, objeto))
-    else if (ferramenta === 'parede' || ferramenta === 'porta') {
+    else if (ferramenta === 'parede' || ferramenta === 'porta' || ferramenta === 'janela') {
       const { chave, distancia } = bordaPerto(p)
-      const la = mapa.bordas[chave]
       // Parede tocada no meio de uma casa de canto corta o canto na diagonal.
       if (ferramenta === 'parede' && distancia > 0.3 && cantoPossivel(mapa, p)) mudar(vestir(mapa, alternarCanto(mapa, p), muro))
-      else if (ferramenta === 'porta' && porta === 'tirar') {
-        if (la === 'porta' || la === 'janela') mudar(marcarBorda(mapa, chave, la))
-      } else if (ferramenta === 'porta' && porta !== 'tirar') {
-        const janela = JANELAS.find((j) => `janela-${j.tipo}` === porta)
-        mudar(vestir(mapa, janela ? usarJanela(mapa, chave, janela.tipo) : usarPorta(mapa, chave, porta as TipoDePorta), muro))
-      } else if (ferramenta === 'parede') mudar(usarParede(mapa, chave, muro))
+      else if (ferramenta === 'porta') mudar(vestir(mapa, usarPorta(mapa, chave, porta), muro))
+      else if (ferramenta === 'janela') mudar(vestir(mapa, usarJanela(mapa, chave, janela), muro))
+      else mudar(usarParede(mapa, chave, muro))
     }
   }
   const soltar = () => {
@@ -264,6 +260,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           muro={muro}
           porta={porta}
           aoEscolherPorta={setPorta}
+          janela={janela}
+          aoEscolherJanela={setJanela}
           aoEscolherPiso={setPiso}
           aoEscolherLiquido={setLiquido}
           aoEscolherMuro={setMuro}

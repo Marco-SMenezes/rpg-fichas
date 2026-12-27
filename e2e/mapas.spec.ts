@@ -128,7 +128,10 @@ test('o mestre põe uma porta de ferro, abre e tira', async ({ page }) => {
   await expect.poll(() => dados().portas).toEqual({ '6,1,h': { tipo: 'ferro' } })
   await tocarNaBorda()
   await expect.poll(() => dados().portas).toEqual({ '6,1,h': { tipo: 'ferro', aberta: true } })
-  await escolher('Tirar')
+  // Quem tira porta e janela é a ferramenta Apagar.
+  await page.getByRole('button', { name: 'Porta', exact: true }).first().click()
+  await expect(page.getByRole('group', { name: 'Porta', exact: true }).getByRole('button')).toHaveCount(5)
+  await page.getByRole('button', { name: 'Apagar', exact: true }).click()
   await tocarNaBorda()
   await expect.poll(() => dados().bordas).toEqual({})
   expect(erros).toEqual([])
@@ -208,7 +211,7 @@ test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal'
   // Parede por dentro, separando a cozinha.
   for (const y of [8.5, 10.5, 11.5]) await tocar(9.08, y)
   for (const x of [9.5, 10.5, 11.5, 12.5]) await tocar(x, 8.08)
-  await escolher('Porta', 'Janela em arco')
+  await escolher('Janela', 'Janela em arco')
   for (const [x, y] of [
     [6.5, 2.08],
     [10.5, 2.08],
@@ -225,7 +228,7 @@ test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal'
   await expect.poll(() => dados().cantos).toEqual(['4,2', '12,2'])
   await expect.poll(() => Object.values(dados().bordas).filter((v) => v === 'janela').length).toBe(6)
   expect(Object.values(dados().muros ?? {})).toContain('cantaria')
-  await expect(page.locator('.mapa__janela')).toHaveCount(6)
+  await expect(page.getByRole('group', { name: nome, exact: true }).locator('.mapa__janela')).toHaveCount(6)
   await expect(page.locator('.mapa__canto')).toHaveCount(2)
   await page.screenshot({ path: 'test-results/casa.png' })
   await page.locator('.mapa__quadro').screenshot({ path: `/tmp/fotos/casa-${test.info().project.name}.png` })

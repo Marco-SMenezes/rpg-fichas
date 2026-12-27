@@ -149,7 +149,7 @@
 }
 .mapa__area .mapa__quadro {
   /* Cabe o menu inteiro, com os botões de fundo e de estilo no fim. */
-  min-height: 570px;
+  min-height: 622px;
 }
 .mapa__menu {
   /* A altura vem da coluna de ferramentas, e a lista de estilos encosta embaixo, junto do botão dela. */
