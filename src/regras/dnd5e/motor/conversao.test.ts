@@ -101,6 +101,15 @@ describe('converter uma ficha de 2014 para 2024', () => {
     expect(podeConverterPara2024(c.personagem)).toBe(false)
   })
 
+  it('antecedente que já é de 2024 fica e pede os aumentos; tiefling vira tiferino', () => {
+    registrarLivro('phb24', { classes: [classe], especies: [{ ...especie, id: 'tiferino-24' }], antecedentes: [origem] })
+    const c = converterPara2024({ ...ficha2014(), racaId: 'tiefling', antecedenteId: 'soldado-24' })!
+    expect(c.personagem.racaId).toBe('tiferino-24')
+    expect(c.personagem.antecedenteId).toBe('soldado-24')
+    expect(c.avisos.join(' ')).toContain('aumentos de atributo do antecedente')
+    expect(c.avisos.join(' ')).not.toContain('não tem versão de 2024')
+  })
+
   it('espécie sem par de 2024 continua como está', () => {
     registrarLivro('phb24', { classes: [classe], antecedentes: [origem] })
     const c = converterPara2024({ ...ficha2014(), racaId: 'anao', subracaId: 'anao-da-colina' })!
