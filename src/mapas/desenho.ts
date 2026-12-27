@@ -14,6 +14,21 @@ export interface Trecho {
   variante: 1 | 2
   diagonal: boolean
   muro: TipoDeParede
+  /** Pedaços que um vão tira do muro, ao longo dele (de -15 a 15 é o próprio trecho). */
+  cortes: Corte[]
+}
+
+export interface Corte {
+  de: number
+  ate: number
+  /** Metade da grossura que sai, a partir do meio do muro. */
+  meia: number
+}
+
+/** Onde a porta ou a janela termina: quanto passa da casa e o que a segura ali. */
+export interface Ombreira {
+  folga: number
+  junto: 'batente' | 'poste'
 }
 
 export interface Desenho {
@@ -30,6 +45,72 @@ export interface Desenho {
 /** As imagens dos muros foram geradas mais grossas: o desenho as aperta por este fator na espessura. */
 export const AFINAR = 0.72
 export const grossuraDoMuro = (muro: TipoDeParede) => (muro === 'cantaria' ? 15 : 11) * AFINAR
+
+/** Quanto o vão passa da casa para cada lado, para caber a folha aberta e ainda passar alguém. */
+export const FOLGA_DA_PORTA = 6
+
+/** Quanto a janela fica para dentro de cada face do muro. */
+export const RECUO_DA_JANELA = 1.5
+
+const ehVao = (m: Mapa, chave: string) => m.bordas[chave] === 'porta' || m.bordas[chave] === 'janela'
+
+/** Os trechos vizinhos na mesma linha: o de antes e o de depois. */
+function emLinha(chave: string): [string, string] {
+  const [sx, sy, d] = chave.split(',')
+  const [x, y] = [Number(sx), Number(sy)]
+  return d === 'h' ? [`${x - 1},${y},h`, `${x + 1},${y},h`] : [`${x},${y - 1},v`, `${x},${y + 1},v`]
+}
+
+/** Se chega na quina algum muro, porta ou janela atravessado (ou na diagonal). */
+function atravessado(m: Mapa, muros: Set<string>, x: number, y: number, d: string): boolean {
+  const retos = d === 'h' ? [`${x},${y},v`, `${x},${y - 1},v`] : [`${x},${y},h`, `${x - 1},${y},h`]
+  const diagonais = [`${x},${y},d`, `${x - 1},${y - 1},d`, `${x},${y - 1},e`, `${x - 1},${y},e`]
+  return [...retos, ...diagonais].some((k) => muros.has(k) || ehVao(m, k))
+}
+
+/**
+ * As duas pontas de uma porta ou janela. No meio de uma parede o vão avança sobre os vizinhos; onde há
+ * muro atravessado ele para na quina, com o poste de batente; ao lado de outro vão, para na divisa.
+ */
+export function ombreiras(m: Mapa, chave: string, muros = new Set(paredes(m))): [Ombreira, Ombreira] {
+  const [sx, sy, d] = chave.split(',') as [string, string, string]
+  const [x, y] = [Number(sx), Number(sy)]
+  const quinasDoVao: [number, number][] =
+    d === 'h'
+      ? [
+          [x, y],
+          [x + 1, y],
+        ]
+      : [
+          [x, y],
+          [x, y + 1],
+        ]
+  return emLinha(chave).map((vizinho, i): Ombreira => {
+    const [px, py] = quinasDoVao[i]!
+    if (atravessado(m, muros, px, py, d)) return { folga: 0, junto: 'poste' }
+    return { folga: ehVao(m, vizinho) ? 0 : FOLGA_DA_PORTA, junto: 'batente' }
+  }) as [Ombreira, Ombreira]
+}
+
+/** O que os vãos tiram de um trecho de muro: a porta leva o muro inteiro; a janela, mais fina, só o miolo. */
+function cortesDe(m: Mapa, muros: Set<string>, chave: string): Corte[] {
+  if (!/,[hv]$/.test(chave)) return []
+  const miolo = grossuraDoMuro(muroEm(m, chave)) / 2 - RECUO_DA_JANELA
+  const meio = U / 2
+  if (m.bordas[chave] === 'janela') {
+    const [ini, fim] = ombreiras(m, chave, muros)
+    return [{ de: -meio - ini.folga, ate: meio + fim.folga, meia: miolo }]
+  }
+  return emLinha(chave).flatMap((vizinho, i) => {
+    if (!ehVao(m, vizinho)) return []
+    // A ponta do vizinho que encosta neste trecho é a contrária.
+    const { folga } = ombreiras(m, vizinho, muros)[1 - i]!
+    if (!folga) return []
+    const meia = m.bordas[vizinho] === 'porta' ? 10 * AFINAR : miolo
+    const [de, ate] = i === 0 ? [-23, -meio + folga] : [meio - folga, 23]
+    return [{ de, ate, meia }]
+  })
+}
 
 const quadrado = (x: number, y: number) => `M${x} ${y}h${U}v${U}h${-U}z`
 const variante = (x: number, y: number, d: string): 1 | 2 => ((x * 7 + y * 13 + (d === 'v' ? 5 : 0)) % 5 < 2 ? 2 : 1)
@@ -81,6 +162,7 @@ export function desenharMapa(m: Mapa): Desenho {
   p.chao = [...chao].map(([material, d]) => ({ material, d }))
 
   const segmentos = paredes(m)
+  const muros = new Set(segmentos)
   for (const chave of segmentos) {
     const [sx, sy, d] = chave.split(',') as [string, string, string]
     const [cx, cy] = [Number(sx), Number(sy)]
@@ -96,19 +178,30 @@ export function desenharMapa(m: Mapa): Desenho {
     } else
       // O muro em pé é o deitado espelhado na diagonal: assim a sombra continua caindo para o mesmo lado.
       transform = d === 'h' ? `translate(${X + U / 2} ${Y})` : `matrix(0 1 1 0 ${X} ${Y + U / 2})`
-    p.muros.push({ chave, transform, variante: variante(cx, cy, d), diagonal, muro: muroEm(m, chave) })
+    p.muros.push({ chave, transform, variante: variante(cx, cy, d), diagonal, muro: muroEm(m, chave), cortes: cortesDe(m, muros, chave) })
   }
 
   // Na cantaria, sem pilar ao lado do batente: as portas contam como muro.
   const portas = Object.keys(m.bordas).filter((k) => m.bordas[k] === 'porta')
   const nasPortas = new Set(quinas([...segmentos, ...portas]).map(String))
-  p.postes = quinas(segmentos)
-    .filter((q) => nasPortas.has(String(q)))
-    .map(([x, y]) => {
-      // O poste é do muro que chega nele; havendo mais de um tipo, vale o primeiro diferente do comum.
-      const aqui = [`${x},${y},h`, `${x - 1},${y},h`, `${x},${y},v`, `${x},${y - 1},v`].filter((k) => segmentos.includes(k))
-      const chave = aqui.find((k) => m.muros?.[k]) ?? aqui[0]
-      return { x: x * U, y: y * U, muro: muroEm(m, chave ?? '') }
+  const comPoste = new Set(
+    quinas(segmentos)
+      .map(String)
+      .filter((q) => nasPortas.has(q)),
+  )
+  // Onde o vão para numa parede atravessada, o poste é o batente.
+  for (const chave of [...portas, ...segmentos.filter((k) => m.bordas[k] === 'janela')]) {
+    const [sx, sy, d] = chave.split(',') as [string, string, string]
+    ombreiras(m, chave, muros).forEach((o, i) => {
+      if (o.junto === 'poste') comPoste.add(`${Number(sx) + (d === 'h' ? i : 0)},${Number(sy) + (d === 'v' ? i : 0)}`)
     })
+  }
+  p.postes = [...comPoste].map((q) => {
+    const [x, y] = q.split(',').map(Number) as [number, number]
+    // O poste é do muro que chega nele; havendo mais de um tipo, vale o primeiro diferente do comum.
+    const aqui = [`${x},${y},h`, `${x - 1},${y},h`, `${x},${y},v`, `${x},${y - 1},v`].filter((k) => muros.has(k))
+    const chave = aqui.find((k) => m.muros?.[k]) ?? aqui[0]
+    return { x: x * U, y: y * U, muro: muroEm(m, chave ?? '') }
+  })
   return p
 }
