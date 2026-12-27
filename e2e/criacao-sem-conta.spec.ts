@@ -34,6 +34,10 @@ async function criarDoInicioAoFim(page: Page) {
     if (await caixas.nth(i).isEnabled()) await caixas.nth(i).check()
   }
   await proximo(page)
+  // A raça que já vem marcada é o alto elfo, que tem um truque de mago (LdJ p. 24) mesmo sendo guerreiro ou ladino.
+  await expect(titulo(page)).toHaveText('Magias')
+  await page.screenshot({ path: 'test-results/alto-elfo-magias.png', fullPage: true })
+  await proximo(page)
   for (const passo of ['Equipamento', 'História']) {
     await expect(titulo(page)).toHaveText(passo)
     await proximo(page)

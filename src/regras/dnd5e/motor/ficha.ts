@@ -348,6 +348,15 @@ export function regrasComOpcionais(p: Personagem): RegrasDeClasse[] {
   return [...regrasAtivas(p), ...opcionaisEmUso(p).flatMap((h) => (h.regras ? [h.regras] : []))]
 }
 
+/** Magias dadas a quem não conjura (rituais do totêmico, truque do monge das sombras): aparecem junto das de talentos. */
+export function sempreSemConjuracao(p: Personagem): string[] {
+  return regrasComOpcionais(p)
+    .flatMap((r) => Object.entries(r.magiasSempre ?? {}))
+    .filter(([n]) => Number(n) <= p.nivel)
+    .flatMap(([, ids]) => ids)
+    .filter((id) => !!MAGIA_POR_ID[id])
+}
+
 /** As regras ativas e as das opções escolhidas que mudam contas (estilos de luta de livro…). */
 export function regrasDeCalculo(p: Personagem): RegrasDeClasse[] {
   const base = regrasComOpcionais(p)
@@ -857,7 +866,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     .map((x) => ({ id: x.id, nome: x.nome, resumo: x.resumo, ...(x.grupo ? { grupo: x.grupo } : {}), ativo: !!ctx.ativos?.includes(x.id) }))
 
   // Ataques: armas no inventário
-  const armasExtras = [...racial.armas, ...talentos.armas]
+  const armasExtras = [...racial.armas, ...talentos.armas, ...regras.flatMap((r) => r.armasDinamicas?.(ctx) ?? [])]
   const ataques: Ataque[] = []
   const artesDaClasse = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
   // Artes marciais só sem armadura e sem escudo.
@@ -1044,15 +1053,16 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ...[...classe.armas.especificas, ...armasExtras].map((id) => buscarItem(id)?.nome ?? id),
   ]
 
-  // Conjuração (classe ou subclasse)
-  const fonteMagia = classe.conjuracao ?? (nivel >= classe.nivelSubclasse ? subclasse?.conjuracao : undefined)
+  // Conjuração (classe ou subclasse). O alto elfo de classe que não conjura tem o truque de mago, com Inteligência.
+  const daClasse = classe.conjuracao ?? (nivel >= classe.nivelSubclasse ? subclasse?.conjuracao : undefined)
+  const fonteMagia = daClasse ?? (p.subracaId === 'elfo-alto' ? { tipo: null, atributo: 'int' as const } : undefined)
   const fonteDeMagias = classe.magias ?? (nivel >= classe.nivelSubclasse ? subclasse?.magias : undefined)
   const conjuracao = fonteMagia
     ? {
         atributo: fonteMagia.atributo,
         cd: cdMagia(prof, atributos[fonteMagia.atributo].modificador),
         ataque: ataqueMagia(prof, atributos[fonteMagia.atributo].modificador) - penalidadeD20,
-        espacos: espacosDeMagia(fonteMagia.tipo, nivel, edicaoDaFicha(p)),
+        espacos: fonteMagia.tipo ? espacosDeMagia(fonteMagia.tipo, nivel, edicaoDaFicha(p)) : [],
         preparadas: fonteDeMagias?.preparadas?.(ctx) ?? null,
         conhecidas: (() => {
           const base = fonteDeMagias?.conhecidas?.[nivel - 1]
@@ -1111,7 +1121,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ambidestro,
     magiasDeTalento:
       talentosDe(p).reduce((n, t) => n + (t.talento.magias?.(t.escolhas).length ?? 0), 0) +
-      racial.magias.filter((m) => nivel >= (m.apartirDe ?? 1) && MAGIA_POR_ID[m.id]).length,
+      racial.magias.filter((m) => nivel >= (m.apartirDe ?? 1) && MAGIA_POR_ID[m.id]).length +
+      (fonteMagia ? 0 : sempreSemConjuracao(p).length),
     pvMaximo: (regraDaExaustao === '2014' && exaustao >= 4 ? (x: number) => Math.floor(x / 2) : (x: number) => x)(
       pvMaximo(classe.dadoDeVida, atributos.con.modificador, p.pvPorNivel.slice(0, nivel - 1), em2024 ? 1 : 0) +
       (racial.pvPorNivel + talentos.pvPorNivel + regras.reduce((n, r) => n + (r.pvPorNivel ?? 0), 0)) * nivel +

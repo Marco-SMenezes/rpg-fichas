@@ -1,3 +1,4 @@
+import { calcularFicha } from './ficha'
 import { describe, expect, it } from 'vitest'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
 import { alternarMagia, alternarPreparada, contagemDeMagias, limitesDeMagia, magiasDisponiveis, magiasValidas } from './magias'
@@ -334,8 +335,12 @@ describe('truques que não vêm da tabela da classe', () => {
     expect(excessos({ ...alto('mago'), magias: [...alto('mago').magias, { id: 'amizade', preparada: true }] })).toEqual([])
   })
 
-  it('quem não usa a lista de mago não ganha o truque de mago na lista da classe', () => {
-    expect(limitesDeMagia(alto('clerigo')).truques).toBe(limitesDeMagia(em('clerigo', 1)).truques)
+  it('o alto elfo de outra classe também ganha o truque, e só ele vem da lista de mago (LdJ p. 24)', () => {
+    expect(limitesDeMagia(alto('clerigo')).truques).toBe(limitesDeMagia(em('clerigo', 1)).truques! + 1)
+    expect(motivoParaMarcar(alto('clerigo'), 'raio-de-fogo', { tipo: 'criacao' })).toBeNull()
+    // Sem conjuração de classe, a ficha ganha o bloco de magias para o truque, com Inteligência.
+    expect(limitesDeMagia(alto('guerreiro')).truques).toBe(1)
+    expect(calcularFicha(alto('guerreiro')).conjuracao).toMatchObject({ atributo: 'int', espacos: [] })
   })
 
   it('o Pacto do Tomo dá mais três, a partir do 3º nível (LdJ p. 59)', () => {

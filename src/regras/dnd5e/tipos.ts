@@ -525,6 +525,10 @@ export interface RegrasDeClasse {
   margemCritico?: (nivel: number) => number
   /** Somado às resistências (Aura de Proteção do paladino). */
   bonusResistencias?: (c: ContextoClasse) => number
+  /** Truques a mais que entram na lista da ficha, e de quais listas podem vir. */
+  truquesExtras?: (c: { nivel: number; escolhas: Record<string, string> }) => TruquesExtras[]
+  /** Armas específicas em que ganha proficiência (ids). */
+  armasDinamicas?: (c: { nivel: number; escolhas: Record<string, string> }) => string[]
   /** Carga, empurrar e arrastar em dobro (Aspecto da Fera: urso). */
   compleicaoPoderosa?: (c: ContextoClasse) => boolean
   /** Quantos itens podem ficar sintonizados, quando passa dos três de todo mundo. */
@@ -1016,4 +1020,11 @@ export interface Desarmado {
   atributo?: 'des'
   /** Só sem armadura e sem escudo. */
   semArmadura?: boolean
+}
+
+export interface TruquesExtras {
+  quantos: number
+  /** Listas de classe de onde podem vir; sem `listas` nem `ids`, de qualquer classe. */
+  listas?: string[]
+  ids?: string[]
 }

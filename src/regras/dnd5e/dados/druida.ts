@@ -88,6 +88,8 @@ export const DRUIDA: Classe = {
       pagina: 75,
       resumo: 'Guardiões do conhecimento antigo, ligados a um tipo de terreno.',
       ferramentas: [],
+      // Truque de Druida Adicional (LdJ p. 68).
+      truquesExtras: ({ nivel }) => (nivel >= 2 ? [{ quantos: 1, listas: ['druida'] }] : []),
       escolhas: [
         {
           id: 'terreno',
