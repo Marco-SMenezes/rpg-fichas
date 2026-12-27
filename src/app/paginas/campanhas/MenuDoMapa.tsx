@@ -22,9 +22,10 @@ import { Icone } from '../../componentes/Icone'
 import { IconeDaJanela, IconeDaPorta, IconeDoMuro, IconeDoObjeto, Simbolo } from './IconesDoMapa'
 import { Amostra } from './ObjetoDoMapa'
 
-export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'janela' | 'objeto' | 'apagar'
+export type Ferramenta = 'mover' | 'ajustar' | 'sala' | 'agua' | 'parede' | 'porta' | 'janela' | 'objeto' | 'apagar'
 const FERRAMENTAS: { id: Ferramenta; nome: string }[] = [
   { id: 'mover', nome: 'Mover' },
+  { id: 'ajustar', nome: 'Ajustar' },
   { id: 'sala', nome: 'Sala' },
   { id: 'agua', nome: 'Líquido' },
   { id: 'parede', nome: 'Parede' },
@@ -85,6 +86,7 @@ export function MenuDoMapa(p: Props) {
   const marca = (f: Ferramenta) => {
     switch (f) {
       case 'mover':
+      case 'ajustar':
       case 'apagar':
         return <Simbolo tipo={f} />
       case 'sala':

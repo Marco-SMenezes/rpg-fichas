@@ -154,7 +154,7 @@
 }
 .mapa__area .mapa__quadro {
   /* Cabe o menu inteiro, com os botões de fundo e de estilo no fim. */
-  min-height: 622px;
+  min-height: 674px;
 }
 .mapa__menu {
   /* A altura vem da coluna de ferramentas, e a lista de estilos encosta embaixo, junto do botão dela. */
@@ -298,4 +298,19 @@
   display: grid;
   grid-template-columns: repeat(3, auto);
   align-content: start;
+}
+
+/* Ajustar: o contorno da peça pega e o botão que a gira, sobre o canto do mapa. */
+.mapa__marcada {
+  fill: none;
+  stroke: #ffd36b;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 3;
+  pointer-events: none;
+}
+
+.mapa__girar {
+  position: absolute;
+  right: var(--e-8);
+  bottom: var(--e-8);
 }
