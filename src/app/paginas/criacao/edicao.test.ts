@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarEmNivel } from '../../../regras/dnd5e/motor/progressao'
 import { criarPersonagem } from '../../../regras/dnd5e/motor/criacao'
+import { obterClasse } from '../../../regras/dnd5e/dados'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { aplicarEdicao, rascunhoDaFicha } from './edicao'
 import { niveisDoRascunho } from './niveis'
@@ -77,3 +78,63 @@ describe('editar ficha existente', () => {
     expect(nova.estado.pvAtual).toBe(calcularFicha(nova).pvMaximo)
   })
 })
+
+describe('refazer equipamento na edição', () => {
+  const guerreiro = { ...escolhas, classeId: 'guerreiro', especializacoes: [], periciasEscolhidas: [] as never[] }
+  const refazer = (p: ReturnType<typeof criarPersonagem>, equipamento: Record<string, number>) => {
+    const r = { ...rascunhoDaFicha(p), refazerEquipamento: true, equipamento }
+    return aplicarEdicao(p, criarEmNivel({ ...r, atributosBase: atributosBase(r)! }, []), true)
+  }
+  const ids = (p: { inventario: { itemId: string | null }[] }) => p.inventario.map((i) => i.itemId)
+  const ganho = { uid: 'ganho', itemId: null, nome: 'Anel do rei', quantidade: 1, peso: 0, equipado: false, notas: '' }
+
+  it('a ficha nova registra o que veio da criação', () => {
+    const p = criarPersonagem(guerreiro)
+    expect(p.daCriacao).toEqual({ itens: Object.fromEntries(p.inventario.map((i) => [i.uid, i.quantidade])), moedas: p.moedas })
+  })
+
+  it('troca só o que veio da criação: item e moedas ganhos ficam', () => {
+    const p0 = criarPersonagem(guerreiro)
+    const p = { ...p0, inventario: [...p0.inventario, ganho], moedas: { ...p0.moedas, po: p0.moedas.po + 40 } }
+    const nova = refazer(p, { [obterClasse('guerreiro').equipamentoEscolhas[0]!.id]: 1 })
+    expect(nova.inventario).toContainEqual(ganho)
+    expect(nova.moedas.po).toBe(p.moedas.po)
+    expect(ids(nova)).not.toEqual(ids(p))
+    expect(Object.keys(nova.daCriacao!.itens)).not.toContain('ganho')
+    expect(nova.inventario.filter((i) => i.uid in p0.daCriacao!.itens)).toEqual([])
+  })
+
+  it('o que foi somado numa linha da criação (butim empilhado) fica', () => {
+    const p0 = criarPersonagem(guerreiro)
+    const alvo = p0.inventario[p0.inventario.length - 1]!
+    const p = { ...p0, inventario: p0.inventario.map((i) => (i.uid === alvo.uid ? { ...i, quantidade: i.quantidade + 3 } : i)) }
+    const nova = refazer(p, {})
+    expect(nova.inventario.find((i) => i.uid === alvo.uid)?.quantidade).toBe(3)
+  })
+
+  it('moedas gastas continuam gastas, convertendo sem ficar negativo', () => {
+    const p0 = criarPersonagem(guerreiro)
+    expect(p0.moedas.po).toBeGreaterThanOrEqual(5)
+    const p = { ...p0, moedas: { ...p0.moedas, po: 0, pp: 60 } }
+    const nova = refazer(p, {})
+    // gastou todo o ouro em po e tem 60 pp: continua valendo 6 po
+    expect(nova.moedas.po * 100 + nova.moedas.pp * 10 + nova.moedas.pc).toBe(600)
+  })
+
+  it('armadura ganha e vestida continua: a nova entra sem vestir', () => {
+    const p0 = criarPersonagem(guerreiro)
+    const armadura = { ...ganho, uid: 'placas', itemId: 'placas', nome: 'Placas', equipado: true }
+    const nova = refazer({ ...p0, inventario: [...p0.inventario, armadura] }, {})
+    expect(nova.inventario.filter((i) => i.equipado && i.itemId !== 'escudo').map((i) => i.uid)).toEqual(['placas'])
+  })
+
+  it('ficha antiga, sem registro: troca inventário e moedas inteiros e passa a registrar', () => {
+    const { daCriacao: _, ...antiga } = criarPersonagem(guerreiro)
+    const p = { ...antiga, inventario: [...antiga.inventario, ganho], moedas: { ...antiga.moedas, po: 500 } }
+    const nova = refazer(p, {})
+    expect(nova.inventario).not.toContainEqual(ganho)
+    expect(nova.moedas.po).toBeLessThan(500)
+    expect(nova.daCriacao).toBeDefined()
+  })
+})
+

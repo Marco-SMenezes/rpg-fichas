@@ -41,6 +41,7 @@ import {
 import { aumentosAEscolher, niveisDoRascunho, pendenciaNiveis } from './niveis'
 import { previaDoPersonagem } from './previa'
 import { compraDisponivel, custoDasCompras } from '../../../regras/dnd5e/loja'
+import { Dialogo } from '../../componentes/Dialogo'
 import { aplicarEdicao, rascunhoDaFicha } from './edicao'
 import { atributosBase, gravarRascunho, lerRascunho, rascunhoInicial, type Rascunho } from './rascunho'
 
@@ -153,6 +154,7 @@ function pendencia(r: Rascunho, passo: IdPasso, original?: Personagem): string |
       return r.especializacoes.length < esp ? `Escolha ${esp} especializações.` : null
     }
     case 'equipamento': {
+      if (original && !r.refazerEquipamento) return null
       const compra = compraDisponivel(r)
       return compra && custoDasCompras(r.compras) > compra.ouro * 100 ? 'As compras passam do ouro. Tire algum item.' : null
     }
@@ -256,8 +258,8 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
   const [r, setR] = useState<Rascunho>(() => (original ? rascunhoDaFicha(original) : lerRascunho()))
   const [erro, setErro] = useState('')
   const titulo = useRef<HTMLHeadingElement>(null)
-  // Ao editar, o equipamento fica como está na ficha (mexe-se nele na própria ficha).
-  const PASSOS = passosAtivos(r).filter((p) => !(editando && p.id === 'equipamento'))
+  const PASSOS = passosAtivos(r)
+  const [confirmandoTroca, setConfirmandoTroca] = useState(false)
   const passo = Math.min(r.passo, PASSOS.length - 1)
   const alcancado = Math.max(passo, Math.min(r.alcancado ?? 0, PASSOS.length - 1))
   const atual = PASSOS[passo]!
@@ -303,11 +305,16 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
     gravar()
   }
 
-  const gravar = () => {
+  const gravar = (trocaConfirmada = false) => {
     const p = montarComMagias(r)
     if (!p) return
     if (original) {
-      const salvo = personagens.salvar(aplicarEdicao(original, p))
+      // Ficha sem o registro da criação: refazer apaga também o que veio depois, então confirma antes.
+      if (r.refazerEquipamento && !original.daCriacao && !trocaConfirmada) {
+        setConfirmandoTroca(true)
+        return
+      }
+      const salvo = personagens.salvar(aplicarEdicao(original, p, r.refazerEquipamento))
       irPara(caminho.ficha(salvo.id), true)
       return
     }
@@ -392,7 +399,7 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
             avancar()
           }}
         >
-          <Componente r={r} mudar={mudar} editando={editando} />
+          <Componente r={r} mudar={mudar} editando={editando} temRegistroDaCriacao={!!original?.daCriacao} />
 
           <p className="aviso-campo" role="alert">
             {erro}
@@ -414,6 +421,23 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
             </button>
           </div>
         </form>
+        <Dialogo
+          aberto={confirmandoTroca}
+          titulo="Trocar o equipamento?"
+          aoFechar={() => setConfirmandoTroca(false)}
+          rodape={
+            <>
+              <button type="button" className="botao" onClick={() => setConfirmandoTroca(false)}>
+                Cancelar
+              </button>
+              <button type="button" className="botao botao--primario" onClick={() => gravar(true)}>
+                Trocar e salvar
+              </button>
+            </>
+          }
+        >
+          <p>O inventário e as moedas inteiros serão substituídos, inclusive o que o personagem ganhou jogando.</p>
+        </Dialogo>
       </main>
     </>
   )

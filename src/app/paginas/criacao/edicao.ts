@@ -4,6 +4,7 @@ import { VALORES_PADRAO } from '../../../regras/dnd5e/dados/atributos'
 import { custoCompraPontos } from '../../../regras/dnd5e/motor/criacao'
 import { PONTOS_DISPONIVEIS } from '../../../regras/dnd5e/dados/atributos'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
+import { refazerEquipamento } from '../../../regras/dnd5e/motor/refazerEquipamento'
 import type { Atributo, Personagem, ValoresAtributos } from '../../../regras/dnd5e/tipos'
 import { rascunhoInicial, type Atribuicao, type Rascunho } from './rascunho'
 
@@ -91,8 +92,9 @@ export function rascunhoDaFicha(p: Personagem): Rascunho {
 /**
  * Junta a ficha refeita pelo assistente com a ficha original. Do assistente vêm só as escolhas de construção; tudo o
  * que é da mesa (vida atual, XP, inventário, moedas, anotações, organização da ficha, liberações) continua como estava.
+ * O inventário e as moedas só mudam quando o jogador pede para refazer o equipamento.
  */
-export function aplicarEdicao(original: Personagem, refeita: Personagem): Personagem {
+export function aplicarEdicao(original: Personagem, refeita: Personagem, refazendoEquipamento = false): Personagem {
   const mudouDeClasse = original.classeId !== refeita.classeId || original.subclasseId !== refeita.subclasseId
   const novo: Personagem = {
     ...original,
@@ -118,6 +120,7 @@ export function aplicarEdicao(original: Personagem, refeita: Personagem): Person
     magias: refeita.magias,
     historia: refeita.historia,
     personalidade: refeita.personalidade,
+    ...(refazendoEquipamento ? refazerEquipamento(original, refeita) : {}),
   }
   if (refeita.aumentosDoAntecedente) novo.aumentosDoAntecedente = refeita.aumentosDoAntecedente
   else delete novo.aumentosDoAntecedente
