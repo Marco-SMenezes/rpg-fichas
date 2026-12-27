@@ -32,6 +32,7 @@ import {
 } from './Passos'
 import { aumentosAEscolher, niveisDoRascunho, pendenciaNiveis } from './niveis'
 import { previaDoPersonagem } from './previa'
+import { edicaoDaFicha } from '../../../regras/dnd5e/edicoes'
 import { aplicarEdicao, rascunhoDaFicha } from './edicao'
 import { atributosBase, gravarRascunho, lerRascunho, rascunhoInicial, type Rascunho } from './rascunho'
 
@@ -104,7 +105,7 @@ function pendencia(r: Rascunho, passo: IdPasso, original?: Personagem): string |
     }
     case 'antecedente': {
       const antecedente = obterAntecedente(r.antecedenteId)
-      if (antecedente.atributos) {
+      if (antecedente.atributos && edicaoDaFicha(r) === '2024') {
         const valem = aumentosValidosDoAntecedente(antecedente, r.aumentosDoAntecedente)
         if (Object.keys(valem).length === 0) return 'Escolha os aumentos de atributo do antecedente.'
       }

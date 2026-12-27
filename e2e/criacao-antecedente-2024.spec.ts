@@ -5,6 +5,26 @@ import { ligarNuvem } from './nuvem-simulada'
 const LIVRO = {
   versao: 1,
   dados: {
+    // Classe de 2024: é ela que faz a ficha ser E5.5.
+    classes: [
+      {
+        id: 'classe-teste',
+        nome: 'Classe de Teste',
+        pagina: null,
+        dadoDeVida: 10,
+        resistencias: ['for', 'con'],
+        armaduras: ['leve'],
+        armas: { categorias: ['simples'], especificas: [] },
+        ferramentas: [],
+        pericias: { quantidade: 2, opcoes: ['atletismo', 'percepcao', 'historia'] },
+        equipamentoFixo: [],
+        equipamentoEscolhas: [],
+        habilidades: [{ nivel: 1, id: 'h1', nome: 'Habilidade', pagina: null, resumo: 'Faz algo.' }],
+        niveisIncremento: [4, 8, 12, 16, 19],
+        nivelSubclasse: 3,
+        nomeSubclasse: 'Subclasse',
+      },
+    ],
     antecedentes: [
       {
         id: 'origem-teste',
@@ -48,16 +68,21 @@ const LIVRO = {
 
 const proximo = (page: Page) => page.getByRole('button', { name: 'Próximo' }).click()
 
-async function ateOAntecedente(page: Page) {
-  await page.addInitScript((livro) => localStorage.setItem('tomo:livro:phb24', JSON.stringify(livro)), LIVRO)
+async function ateOAntecedente(page: Page, classe: 'E5' | 'E5.5' = 'E5.5') {
+  await page.addInitScript((livro) => {
+    localStorage.setItem('tomo:livro:phb24', JSON.stringify(livro))
+    localStorage.setItem('tomo:meus-livros', '{"livro-phb24":true}')
+  }, LIVRO)
   await ligarNuvem(page, {})
   await page.goto('#/novo')
   await page.getByLabel('Nome do personagem').fill('Bruna')
   await proximo(page)
-  await page.getByRole('radio', { name: /^Humano \+1/ }).check()
+  await page.getByRole('radio', { name: /^Humano( E5)? \+1/ }).check()
   await proximo(page)
-  await page.getByRole('radio', { name: /^Guerreiro/ }).check()
-  await page.getByRole('radio', { name: /Defesa/ }).check()
+  if (classe === 'E5') {
+    await page.getByRole('radio', { name: /^Guerreiro/ }).check()
+    await page.getByRole('radio', { name: /Defesa/ }).check()
+  } else await page.getByRole('radio', { name: /^Classe de Teste/ }).check()
   await proximo(page)
   await expect(page.locator('h1')).toHaveText('Antecedente')
 }
@@ -82,6 +107,16 @@ test.describe('criação: antecedente de 2024', () => {
     await ateOAntecedente(page)
     await page.getByRole('radio', { name: /^Acólito/ }).check()
     await expect(page.getByText('Aumento de atributo do antecedente')).toHaveCount(0)
+  })
+
+  test('com classe E5 não pede aumentos que a ficha não somaria', async ({ page }) => {
+    await ateOAntecedente(page, 'E5')
+    await page.getByRole('radio', { name: /^Origem de Teste/ }).check()
+    await expect(page.getByRole('heading', { name: 'Característica de Teste' })).toBeVisible()
+    await expect(page.getByText('Aumento de atributo do antecedente')).toHaveCount(0)
+    await proximo(page)
+    await expect(page.getByRole('alert').filter({ hasText: 'idiomas' })).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'aumentos de atributo do antecedente' })).toHaveCount(0)
   })
 
   test('antecedente com talento de Origem pede as escolhas do talento', async ({ page }) => {

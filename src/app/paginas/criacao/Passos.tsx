@@ -19,7 +19,7 @@ import {
   rolarDado,
   todasAsPericias,
 } from '../../../regras/dnd5e/motor/criacao'
-import { edicaoDoItem } from '../../../regras/dnd5e/edicoes'
+import { edicaoDaFicha, edicaoDoItem } from '../../../regras/dnd5e/edicoes'
 import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../../regras/dnd5e/livros'
 import { useLivrosAtivos } from '../../livros'
 import type { Atributo, Especializavel, Habilidade, PericiaId, ValoresAtributos } from '../../../regras/dnd5e/tipos'
@@ -641,7 +641,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
               })
             }
             detalhe={(a) => `${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${siglaDaPagina(a)}`}
-            diferencas={diferencasDoAntecedente}
+            diferencas={(e5, e55) => diferencasDoAntecedente(e5, e55, edicaoDaFicha(r) === '2024')}
           />
       </fieldset>
       <section className="bloco">
@@ -660,7 +660,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
         )}
         <p className="suave">Ferramentas: {[...antecedente.ferramentas, escolha?.rotulo].filter(Boolean).join(', ')}.</p>
       </section>
-      {antecedente.atributos && <AumentosDoAntecedente r={r} mudar={mudar} atributos={antecedente.atributos} />}
+      {antecedente.atributos && edicaoDaFicha(r) === '2024' && <AumentosDoAntecedente r={r} mudar={mudar} atributos={antecedente.atributos} />}
       {antecedente.talento && TALENTO_POR_ID[antecedente.talento] && (
         <fieldset className="grupo">
           <legend className="rotulo">Talento de Origem do antecedente</legend>
