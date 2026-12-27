@@ -3207,6 +3207,21 @@ html.na-aba-dados .resultado {
   font-size: var(--t-36);
   line-height: 1;
 }
+/* A vida mudou na ficha: o número pisca verde (ganhou) ou azul (perdeu). */
+@media (prefers-reduced-motion: no-preference) {
+  .pv__valor--ganho {
+    animation: pv-cura 900ms ease-out;
+  }
+  .pv__valor--perda {
+    animation: pv-perda 900ms ease-out;
+  }
+}
+@keyframes pv-perda {
+  from {
+    background: color-mix(in srgb, var(--azul) 45%, transparent);
+    transform: scale(1.18);
+  }
+}
 .pv__entrada {
   flex: 1;
   min-width: 0;
@@ -5153,12 +5168,12 @@ button.combate__pv-valor:hover {
   background: color-mix(in oklab, var(--r-tinta, var(--tinta)) 12%, transparent);
 }
 .quadradinhos i.cheio {
-  background: var(--acento);
+  background: var(--verde);
 }
 .quadradinhos--baixo i.cheio {
-  background: var(--dnd-perigo);
+  background: var(--amarelo);
 }
-.ficha--dnd .quadradinhos--baixo i.cheio {
+.quadradinhos--critico i.cheio {
   background: var(--sangue);
 }
 /* Ficha personalizada: cartão arredondado com borda contínua, placas arredondadas e barras lisas (o D&D tem a forma de objeto). */

@@ -21,6 +21,7 @@ import {
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { Quadradinhos } from '../../../componentes/Quadradinhos'
+import { usePiscarVida } from '../../../componentes/usePiscarVida'
 import { useRolador } from '../../../componentes/Rolador'
 import type { FormaSelvagemAtiva } from '../../../../regras/dnd5e/tipos'
 import type { PropsBloco } from '../contexto'
@@ -98,6 +99,7 @@ function FormaAtiva({
 }: Pick<PropsBloco, 'p' | 'atualizar'> & { abrirTroca: () => void; troca: boolean; fecharTroca: () => void }) {
   const forma = p.estado.forma!
   const [quanto, setQuanto] = useState(1)
+  const piscar = usePiscarVida(forma.pv)
   const valor = Math.max(1, Math.trunc(quanto) || 1)
   const de2024 = forma.edicao === '2024'
   const conhecidas = p.estado.formasConhecidas ?? []
@@ -112,12 +114,12 @@ function FormaAtiva({
         <>
           <div className="pv">
             <div className="pv__linha">
-              <span className="pv__valor numeros" role="status" aria-label={`Vida da fera ${forma.pv} de ${forma.pvMaximo}`}>
+              <span key={piscar.chave} className={`pv__valor numeros${piscar.classe}`} onAnimationEnd={piscar.parar} role="status" aria-label={`Vida da fera ${forma.pv} de ${forma.pvMaximo}`}>
                 {forma.pv}
                 <span className="suave">/{forma.pvMaximo}</span>
               </span>
             </div>
-            <Quadradinhos atual={forma.pv} maximo={forma.pvMaximo} baixo={forma.pv <= forma.pvMaximo * 0.25} />
+            <Quadradinhos atual={forma.pv} maximo={forma.pvMaximo} />
           </div>
           <div className="acoes acoes--duas">
             <label className="campo">
