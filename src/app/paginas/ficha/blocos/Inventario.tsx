@@ -367,9 +367,14 @@ function DialogoAdicionar({
       titulo="Adicionar item"
       aoFechar={aoFechar}
       rodape={
-        <button type="button" className="botao botao--primario" onClick={adicionar}>
-          Adicionar
-        </button>
+        <>
+          <button type="button" className="botao busca-item__proprio" aria-pressed={proprio} onClick={() => setProprio(!proprio)}>
+            Item próprio
+          </button>
+          <button type="button" className="botao botao--primario" onClick={adicionar}>
+            Adicionar
+          </button>
+        </>
       }
     >
       <div className="busca-item__abas" role="group" aria-label="Tipo de item">
@@ -377,7 +382,7 @@ function DialogoAdicionar({
           <button
             key={id}
             type="button"
-            className="botao botao--fantasma"
+            className="botao"
             aria-pressed={!proprio && grupo === id}
             onClick={() => {
               setProprio(false)
@@ -387,9 +392,6 @@ function DialogoAdicionar({
             {rotulo}
           </button>
         ))}
-        <button type="button" className="botao botao--fantasma" aria-pressed={proprio} onClick={() => setProprio(true)}>
-          Item próprio
-        </button>
       </div>
       {proprio ? (
         <>

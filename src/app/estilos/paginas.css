@@ -1635,13 +1635,27 @@ html.com-trilhas .pagina {
   border-inline-start: 2px solid var(--linha);
   padding-inline-start: var(--e-8);
 }
+/* Filtros numa linha só, que desliza para o lado em telas estreitas. */
 .busca-item__abas {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--e-8);
+  overflow-x: auto;
+  /* folga para o contorno de foco não ser cortado pela rolagem */
+  padding: 4px;
+  margin: -4px;
+}
+.busca-item__abas .botao {
+  flex: none;
+  padding-inline: var(--e-12);
+  border-radius: 999px;
+}
+.busca-item__proprio {
+  margin-inline-end: auto;
 }
 .busca-item__abas [aria-pressed='true'],
+.busca-item__proprio[aria-pressed='true'],
 .busca-item__lista [aria-pressed='true'] {
+  border-color: var(--acento);
   background: var(--acento);
   color: var(--sobre-acento, #fff);
 }
