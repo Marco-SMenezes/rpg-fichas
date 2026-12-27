@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 
-const POR_LINHA = 20
+/** Até esta vida máxima, um quadradinho por ponto; acima dela, cada um vale vários. */
+const UM_POR_PONTO_ATE = 30
+const PONTOS_NA_VIDA_ALTA = 5
 
 /** Verde com a vida alta, amarelo abaixo da metade, vermelho abaixo de um quarto. */
 function nivel(atual: number, maximo: number) {
@@ -8,18 +10,38 @@ function nivel(atual: number, maximo: number) {
   return atual < maximo / 2 ? ' quadradinhos--baixo' : ''
 }
 
-/** Um quadradinho por ponto de vida, e os temporários em seguida. Até 20 cabem numa linha só; acima disso, quebra a cada 20. */
+/** Divide os pontos em quadradinhos de `valor` cada e diz quanto de cada um está cheio, de 0 a 1. */
+function partes(pontos: number, cheios: number, valor: number) {
+  return Array.from({ length: Math.ceil(pontos / valor) }, (_, i) => {
+    const cabe = Math.min(valor, pontos - i * valor)
+    return Math.max(0, Math.min(1, (cheios - i * valor) / cabe))
+  })
+}
+
+/**
+ * A vida em quadradinhos, com os pontos temporários em seguida. Até 30 de vida é um por ponto (20 por linha);
+ * acima disso cada um vale 5 (14 por linha) e o último cheio esvazia aos poucos, de 1 em 1.
+ */
 export function Quadradinhos({ atual, maximo, temporario = 0 }: { atual: number; maximo: number; temporario?: number }) {
   const normais = Math.max(0, Math.floor(maximo))
-  const total = normais + Math.max(0, Math.floor(temporario))
+  const extras = Math.max(0, Math.floor(temporario))
+  const alta = normais > UM_POR_PONTO_ATE
+  const valor = alta ? PONTOS_NA_VIDA_ALTA : 1
+  const vida = partes(normais, atual, valor)
+  const temp = partes(Math.ceil(extras / valor) * valor, extras, valor)
+  const porLinha = alta ? 14 : 20
   return (
     <span
-      className={`quadradinhos${nivel(atual, maximo)}`}
-      style={{ '--colunas': Math.max(1, Math.min(total, POR_LINHA)) } as CSSProperties}
+      className={`quadradinhos${alta ? ' quadradinhos--grupos' : ''}${nivel(atual, maximo)}`}
+      style={{ '--colunas': Math.max(1, Math.min(vida.length + temp.length, porLinha)) } as CSSProperties}
       aria-hidden="true"
     >
-      {Array.from({ length: total }, (_, i) => (
-        <i key={i} className={i >= normais ? 'temporario' : i < atual ? 'cheio' : undefined} />
+      {[...vida, ...temp].map((parte, i) => (
+        <i
+          key={i}
+          className={i >= vida.length ? 'temporario' : parte > 0 ? 'cheio' : undefined}
+          style={parte > 0 && parte < 1 ? ({ '--parte': `${parte * 100}%` } as CSSProperties) : undefined}
+        />
       ))}
     </span>
   )
