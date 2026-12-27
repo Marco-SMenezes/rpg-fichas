@@ -6,6 +6,10 @@ import {
   tirarObjeto,
   cantoEm,
   apagarArea,
+  apagarEm,
+  muroEm,
+  usarParede,
+  vestir,
   bordaEntre,
   mapaVazio,
   marcarBorda,
@@ -258,5 +262,44 @@ describe('janelas', () => {
     const sem = usarJanela(grade, chave, 'grade')
     expect(sem.bordas[chave]).toBeUndefined()
     expect(sem.janelas).toBeUndefined()
+  })
+})
+
+describe('parede por trecho', () => {
+  const casa = (x: number, y: number, dx = 0.5, dy = 0.5) => ({ x, y, fx: x + dx, fy: y + dy })
+
+  it('a parede escolhida vale só para os muros novos', () => {
+    const pedra = sala()
+    const outra = vestir(pedra, pintarArea(pedra, { x: 5, y: 1 }, { x: 6, y: 2 }, 'p'), 'madeira')
+    expect(muroEm(outra, '1,1,h')).toBe('pedra')
+    expect(muroEm(outra, '5,1,h')).toBe('madeira')
+    expect(normalizarMapa(outra).muros).toEqual(outra.muros)
+    expect(redimensionar(outra, 10, 10).muros).toEqual(outra.muros)
+  })
+
+  it('a ferramenta de parede troca o tipo de um trecho que já existe', () => {
+    const m = usarParede(sala(), '1,1,h', 'tijolo')
+    expect(muroEm(m, '1,1,h')).toBe('tijolo')
+    expect(muroEm(m, '2,1,h')).toBe('pedra')
+    expect(paredes(m)).toContain('1,1,h')
+  })
+
+  it('apagar num toque tira primeiro a peça, depois o muro e por último o chão', () => {
+    let m = porObjeto(sala(), { x: 1, y: 1 }, 'pilar')
+    m = apagarEm(m, casa(1, 1, 0.5, 0.05))
+    expect(m.objetos).toEqual([])
+    expect(paredes(m)).toContain('1,1,h')
+    m = apagarEm(m, casa(1, 1, 0.5, 0.05))
+    expect(paredes(m)).not.toContain('1,1,h')
+    expect(chaoEm(m, { x: 1, y: 1 })).toBe('p')
+    expect(paredes(normalizarMapa(m))).not.toContain('1,1,h')
+    expect(paredes(usarParede(m, '1,1,h', 'pedra'))).toContain('1,1,h')
+    expect(chaoEm(apagarEm(m, casa(1, 1)), { x: 1, y: 1 })).toBe(' ')
+  })
+
+  it('apagar uma área não leva a árvore que está longe', () => {
+    const m = porObjeto(sala(), { x: 5, y: 3 }, 'arbusto')
+    expect(apagarArea(m, { x: 1, y: 1 }, { x: 1, y: 1 }).objetos).toHaveLength(1)
+    expect(apagarArea(m, { x: 5, y: 3 }, { x: 5, y: 3 }).objetos).toEqual([])
   })
 })

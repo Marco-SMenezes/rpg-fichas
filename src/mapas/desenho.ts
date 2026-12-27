@@ -2,7 +2,7 @@
  * Geometria do desenho do mapa: onde vai cada piso, muro e poste. As imagens são de `arte.ts`.
  * A variante de cada trecho de muro sai da posição, então não muda quando o mapa é redesenhado.
  */
-import { andavel, cantoEm, materialEm, paredes, type Mapa, type Material } from './mapa'
+import { andavel, cantoEm, materialEm, muroEm, paredes, type Mapa, type Material, type TipoDeParede } from './mapa'
 
 /** Lado de uma casa no desenho (unidades do SVG). */
 export const U = 30
@@ -13,6 +13,7 @@ export interface Trecho {
   transform: string
   variante: 1 | 2
   diagonal: boolean
+  muro: TipoDeParede
 }
 
 export interface Desenho {
@@ -23,9 +24,10 @@ export interface Desenho {
   /** Metade de fora das casas de canto, pintada com o fundo. */
   fora: string
   muros: Trecho[]
-  postes: { x: number; y: number }[]
-  grossuraDoMuro: number
+  postes: { x: number; y: number; muro: TipoDeParede }[]
 }
+
+export const grossuraDoMuro = (muro: TipoDeParede) => (muro === 'cantaria' ? 15 : 11)
 
 const quadrado = (x: number, y: number) => `M${x} ${y}h${U}v${U}h${-U}z`
 const variante = (x: number, y: number, d: string): 1 | 2 => ((x * 7 + y * 13 + (d === 'v' ? 5 : 0)) % 5 < 2 ? 2 : 1)
@@ -55,8 +57,7 @@ function quinas(chaves: string[]): [number, number][] {
 
 export function desenharMapa(m: Mapa): Desenho {
   const chao = new Map<Material, string>()
-  const tipo = m.muro ?? 'pedra'
-  const p: Desenho = { chao: [], margens: '', grade: '', fora: '', muros: [], postes: [], grossuraDoMuro: tipo === 'cantaria' ? 15 : 11 }
+  const p: Desenho = { chao: [], margens: '', grade: '', fora: '', muros: [], postes: [] }
 
   for (let y = 0; y < m.altura; y++)
     for (let x = 0; x < m.largura; x++) {
@@ -93,7 +94,7 @@ export function desenharMapa(m: Mapa): Desenho {
     } else
       // O muro em pé é o deitado espelhado na diagonal: assim a sombra continua caindo para o mesmo lado.
       transform = d === 'h' ? `translate(${X + U / 2} ${Y})` : `matrix(0 1 1 0 ${X} ${Y + U / 2})`
-    p.muros.push({ chave, transform, variante: variante(cx, cy, d), diagonal })
+    p.muros.push({ chave, transform, variante: variante(cx, cy, d), diagonal, muro: muroEm(m, chave) })
   }
 
   // Na cantaria, sem pilar ao lado do batente: as portas contam como muro.
@@ -101,6 +102,11 @@ export function desenharMapa(m: Mapa): Desenho {
   const nasPortas = new Set(quinas([...segmentos, ...portas]).map(String))
   p.postes = quinas(segmentos)
     .filter((q) => nasPortas.has(String(q)))
-    .map(([x, y]) => ({ x: x * U, y: y * U }))
+    .map(([x, y]) => {
+      // O poste é do muro que chega nele; havendo mais de um tipo, vale o primeiro diferente do comum.
+      const aqui = [`${x},${y},h`, `${x - 1},${y},h`, `${x},${y},v`, `${x},${y - 1},v`].filter((k) => segmentos.includes(k))
+      const chave = aqui.find((k) => m.muros?.[k]) ?? aqui[0]
+      return { x: x * U, y: y * U, muro: muroEm(m, chave ?? '') }
+    })
   return p
 }

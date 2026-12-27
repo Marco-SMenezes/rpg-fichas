@@ -94,13 +94,14 @@ test('o mestre escolhe o chão, o líquido e a parede', async ({ page }) => {
     await page.getByRole('button', { name: ferramenta, exact: true }).first().click()
     await page.getByRole('group', { name: grupo, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
   }
+  await escolher('Parede', 'Parede', 'Tijolo')
   await escolher('Sala', 'Chão', 'Madeira')
   await arrastar(page, 'Mapa Mapa 1', [5, 1], [8, 4])
   await escolher('Líquido', 'Líquido', 'Lava')
   await arrastar(page, 'Mapa Mapa 1', [9, 1], [10, 2])
-  await escolher('Parede', 'Parede', 'Tijolo')
-  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { materiais?: string; muro?: string } }).dados
-  await expect.poll(() => dados().muro).toBe('tijolo')
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { materiais?: string; muros?: Record<string, string> } }).dados
+  // A parede escolhida vale para os muros novos.
+  await expect.poll(() => Object.values(dados().muros ?? {})).toContain('tijolo')
   expect(dados().materiais?.split('m').length).toBe(17)
   expect(dados().materiais?.split('l').length).toBe(5)
   expect(erros).toEqual([])
@@ -193,6 +194,7 @@ test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal'
     const lado = (await svg.boundingBox())!.width / 20
     await svg.click({ position: { x: x * lado, y: y * lado } })
   }
+  await escolher('Parede', 'Pedra com pilares')
   await escolher('Sala', 'Tábuas corridas')
   await arrastar(page, nome, [4, 2], [12, 11])
   await escolher('Sala', 'Ladrilho')
@@ -218,10 +220,11 @@ test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal'
     await tocar(x!, y!)
   await escolher('Porta', 'Madeira')
   await tocar(7.5, 11.92)
-  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { cantos?: string[]; bordas: Record<string, string>; muro?: string } }).dados
+  const dados = () =>
+    (nuvem.tabela('mapas')[0] as { dados: { cantos?: string[]; bordas: Record<string, string>; muros?: Record<string, string> } }).dados
   await expect.poll(() => dados().cantos).toEqual(['4,2', '12,2'])
   await expect.poll(() => Object.values(dados().bordas).filter((v) => v === 'janela').length).toBe(6)
-  expect(dados().muro).toBe('cantaria')
+  expect(Object.values(dados().muros ?? {})).toContain('cantaria')
   await expect(page.locator('.mapa__janela')).toHaveCount(6)
   await expect(page.locator('.mapa__canto')).toHaveCount(2)
   await page.screenshot({ path: 'test-results/casa.png' })
@@ -246,9 +249,9 @@ test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
     const lado = (await svg.boundingBox())!.width / 20
     await svg.click({ position: { x: (x + 0.5) * lado, y: (y + 0.5) * lado } })
   }
+  await escolher('Parede', 'Pedra com pilares')
   await escolher('Sala', 'Tábuas corridas')
   await arrastar(page, nome, [4, 2], [12, 11])
-  await escolher('Parede', 'Pedra com pilares')
   const moveis: [string, [number, number][]][] = [
     ['Tapete', [[4, 8]]],
     ['Mesa', [[5, 9]]],

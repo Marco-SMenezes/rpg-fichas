@@ -1,9 +1,21 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { bordaEntre, casasDoObjeto, chaoEm, janelaEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
+import {
+  bordaEntre,
+  casasDoObjeto,
+  chaoEm,
+  janelaEm,
+  muroEm,
+  paredes,
+  portaEm,
+  type Casa,
+  type Lado,
+  type Mapa,
+  type Objeto,
+} from '../../../mapas/mapa'
 import { CASAS_DO_LADRILHO } from '../../../mapas/arte'
 import { useArte } from '../../../mapas/definicao'
-import { desenharMapa, U } from '../../../mapas/desenho'
+import { desenharMapa, grossuraDoMuro, U } from '../../../mapas/desenho'
 import { useZoomDoMapa } from './gestosDoMapa'
 import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa, RECUO_DA_JANELA } from './PortaDoMapa'
 import { DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
@@ -39,10 +51,17 @@ function encostar(o: Objeto, muros: Set<string>): ObjetoPosto {
 }
 
 /** Os lados em que a peça faz divisa com um muro, para ela parar na face dele. */
-function folgar(o: Objeto, muros: Set<string>, grossura: number): ObjetoPosto {
+function folgar(o: Objeto, muros: Set<string>, mapa: Mapa): ObjetoPosto {
   if (o.tipo === 'tocha') return encostar(o, muros)
   const casas = casasDoObjeto(o)
-  const lado = (nome: Lado) => (casas.some((c) => muros.has(bordaEntre(c, nome))) ? grossura / 2 : 0)
+  const lado = (nome: Lado) =>
+    Math.max(
+      0,
+      ...casas
+        .map((c) => bordaEntre(c, nome))
+        .filter((k) => muros.has(k))
+        .map((k) => grossuraDoMuro(muroEm(mapa, k)) / 2),
+    )
   return { ...o, folga: { cima: lado('norte'), baixo: lado('sul'), esquerda: lado('oeste'), direita: lado('leste') } }
 }
 
@@ -74,10 +93,9 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
   const arte = useArte()
   const p = desenharMapa(mapa)
   const estilo = mapa.estilo ?? 'pintado'
-  const muro = mapa.muro ?? 'pedra'
   const muros = new Set(paredes(mapa))
   const objetos = mapa.objetos
-    .map((o) => (o.tipo === 'arvore' || o.tipo === 'arbusto' ? o : folgar(o, muros, p.grossuraDoMuro)))
+    .map((o) => (o.tipo === 'arvore' || o.tipo === 'arbusto' ? o : folgar(o, muros, mapa)))
     .sort((a, b) => altura(a.tipo) - altura(b.tipo))
   const fundo = mapa.fundo ?? 'rocha'
   const nomes = [...p.chao.map((c) => `chao-${c.material}`), ...(fundo === 'preto' ? [] : [`fundo-${fundo}`])]
@@ -111,7 +129,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           .map(([k, v]) => {
             const [x, y, d] = k.split(',')
             // A porta leva o muro inteiro; a janela, mais fina, só o miolo dele.
-            const meia = v === 'porta' ? 10 : p.grossuraDoMuro / 2 - RECUO_DA_JANELA
+            const meia = v === 'porta' ? 10 : grossuraDoMuro(muroEm(mapa, k)) / 2 - RECUO_DA_JANELA
             return (
               <rect
                 key={k}
@@ -129,17 +147,24 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
         {p.muros.map((t) => (
           <g key={t.chave} className={t.diagonal ? 'mapa__canto' : undefined} transform={t.transform}>
             {/* A imagem do muro cobre uma casa e meia, com o trecho no meio. */}
-            <image href={arte(estilo, `muro-${muro}-${t.variante}`)} x={-0.75 * U} y={-0.75 * U} width={1.5 * U} height={1.5 * U} />
+            <image href={arte(estilo, `muro-${t.muro}-${t.variante}`)} x={-0.75 * U} y={-0.75 * U} width={1.5 * U} height={1.5 * U} />
           </g>
         ))}
       </g>
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'janela')
         .map(([k]) => (
-          <JanelaDoMapa key={k} chave={k} estilo={estilo} tipo={janelaEm(mapa, k)} dentro={ladoDeDentro(mapa, k)} grossura={p.grossuraDoMuro} />
+          <JanelaDoMapa
+            key={k}
+            chave={k}
+            estilo={estilo}
+            tipo={janelaEm(mapa, k)}
+            dentro={ladoDeDentro(mapa, k)}
+            grossura={grossuraDoMuro(muroEm(mapa, k))}
+          />
         ))}
       {p.postes.map((q) => (
-        <image key={`${q.x},${q.y}`} href={arte(estilo, `poste-${muro}`)} x={q.x - 0.75 * U} y={q.y - 0.75 * U} width={1.5 * U} height={1.5 * U} />
+        <image key={`${q.x},${q.y}`} href={arte(estilo, `poste-${q.muro}`)} x={q.x - 0.75 * U} y={q.y - 0.75 * U} width={1.5 * U} height={1.5 * U} />
       ))}
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')

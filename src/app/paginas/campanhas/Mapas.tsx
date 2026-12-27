@@ -3,6 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import {
   alternarCanto,
   apagarArea,
+  apagarEm,
+  type TipoDeParede,
+  usarParede,
+  vestir,
   cantoPossivel,
   bordaPerto,
   mapaVazio,
@@ -14,8 +18,6 @@ import {
   tirarObjeto,
   redimensionar,
   revelarNoTamanhoNovo,
-  vizinhasDaBorda,
-  type Casa,
   type Mapa,
   type TipoDeObjeto,
   type Material,
@@ -99,7 +101,9 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [piso, setPiso] = useState<Material>('p')
   const [liquido, setLiquido] = useState<Material>('a')
   const [porta, setPorta] = useState<Abertura>('madeira')
-  const [arraste, setArraste] = useState<{ a: Casa; b: Casa } | null>(null)
+  // A parede escolhida é a dos próximos muros; os que já existem não mudam.
+  const [muro, setMuro] = useState<TipoDeParede>(salvo.dados.muro ?? 'pedra')
+  const [arraste, setArraste] = useState<{ a: Ponto; b: Ponto } | null>(null)
   const [passado, setPassado] = useState<Mapa[]>([])
   const [zoom, setZoom] = useState(30)
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
@@ -154,21 +158,22 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
       const { chave, distancia } = bordaPerto(p)
       const la = mapa.bordas[chave]
       // Parede tocada no meio de uma casa de canto corta o canto na diagonal.
-      if (ferramenta === 'parede' && distancia > 0.3 && cantoPossivel(mapa, p)) mudar(alternarCanto(mapa, p))
+      if (ferramenta === 'parede' && distancia > 0.3 && cantoPossivel(mapa, p)) mudar(vestir(mapa, alternarCanto(mapa, p), muro))
       else if (ferramenta === 'porta' && porta === 'tirar') {
         if (la === 'porta' || la === 'janela') mudar(marcarBorda(mapa, chave, la))
       } else if (ferramenta === 'porta' && porta !== 'tirar') {
         const janela = JANELAS.find((j) => `janela-${j.tipo}` === porta)
-        mudar(janela ? usarJanela(mapa, chave, janela.tipo) : usarPorta(mapa, chave, porta as TipoDePorta))
-      } else if (mapa.bordas[chave] === ferramenta || vizinhasDaBorda(chave).some((v) => mapa.chao[v.y * mapa.largura + v.x] !== ' '))
-        mudar(marcarBorda(mapa, chave, ferramenta))
+        mudar(vestir(mapa, janela ? usarJanela(mapa, chave, janela.tipo) : usarPorta(mapa, chave, porta as TipoDePorta), muro))
+      } else if (ferramenta === 'parede') mudar(usarParede(mapa, chave, muro))
     }
   }
   const soltar = () => {
     if (!arraste) return
     const { a, b } = arraste
     setArraste(null)
-    mudar(ferramenta === 'apagar' ? apagarArea(mapa, a, b) : pintarArea(mapa, a, b, ferramenta === 'agua' ? liquido : piso))
+    if (ferramenta !== 'apagar') mudar(vestir(mapa, pintarArea(mapa, a, b, ferramenta === 'agua' ? liquido : piso), muro))
+    // Um toque tira uma coisa por vez; arrastar leva a área inteira.
+    else mudar(a.x === b.x && a.y === b.y ? apagarEm(mapa, a) : apagarArea(mapa, a, b))
   }
 
   async function usarNoCombate() {
@@ -243,12 +248,12 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           objeto={objeto}
           piso={piso}
           liquido={liquido}
-          muro={mapa.muro ?? 'pedra'}
+          muro={muro}
           porta={porta}
           aoEscolherPorta={setPorta}
           aoEscolherPiso={setPiso}
           aoEscolherLiquido={setLiquido}
-          aoEscolherMuro={(muro) => mudar({ ...mapa, muro: muro === 'pedra' ? undefined : muro })}
+          aoEscolherMuro={setMuro}
           fundo={mapa.fundo ?? 'rocha'}
           estilo={mapa.estilo ?? 'pintado'}
           aoEscolherEstilo={(estilo) => mudar({ ...mapa, estilo: estilo === 'pintado' ? undefined : estilo })}
