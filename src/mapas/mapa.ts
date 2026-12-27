@@ -411,6 +411,35 @@ export function usarPorta(m: Mapa, chave: string, tipo: TipoDePorta): Mapa {
   return comPortas(com, { ...com.portas, [chave]: { tipo, aberta } })
 }
 
+/** O que se põe numa borda: um tipo de porta, um de janela ou o apagar das duas. */
+export type Abertura = TipoDePorta | `janela-${TipoDeJanela}`
+
+/** O toque com a ferramenta de porta ou de janela numa borda. */
+export function usarAbertura(m: Mapa, chave: string, abertura: Abertura): Mapa {
+  const janela = JANELAS.find((j) => `janela-${j.tipo}` === abertura)
+  return janela ? usarJanela(m, chave, janela.tipo) : usarPorta(m, chave, abertura as TipoDePorta)
+}
+
+/** O que o toque em `p` vai pôr, para mostrar antes: a peça, ou o mapa com a porta ou janela nova (null: ali não cabe). */
+export type Previa = { peca: Objeto; cabe: boolean } | { borda: string; mapa: Mapa | null }
+
+export function previaDoToque(
+  m: Mapa,
+  p: Casa & { fx: number; fy: number },
+  escolha: { objeto: TipoDeObjeto } | { abertura: Abertura },
+): Previa | null {
+  if ('objeto' in escolha) {
+    const depois = porObjeto(m, p, escolha.objeto)
+    const peca = depois.objetos.find((o) => !m.objetos.includes(o))
+    return peca ? { peca, cabe: true } : { peca: { x: p.x, y: p.y, tipo: escolha.objeto }, cabe: false }
+  }
+  const borda = bordaPerto(p).chave
+  const depois = usarAbertura(m, borda, escolha.abertura)
+  if (depois === m) return { borda, mapa: null }
+  // Tocar de novo na mesma janela a tira: não há o que mostrar.
+  return depois.bordas[borda] === 'porta' || depois.bordas[borda] === 'janela' ? { borda, mapa: depois } : null
+}
+
 /** A borda mais perto de um ponto dentro da casa (fx e fy em casas), e a que distância. */
 export function bordaPerto(p: Casa & { fx: number; fy: number }): { chave: string; distancia: number } {
   const dx = p.fx - p.x
@@ -705,7 +734,7 @@ export function moverAbertura(m: Mapa, de: string, para: string): Mapa {
   const aoLado = [-1, 1].map((i) => (d === 'h' ? `${Number(x) + i},${y},h` : `${x},${Number(y) + i},v`))
   const linha = new Set([...paredes(m), ...Object.keys(m.bordas).filter((k) => m.bordas[k] === 'porta')])
   if (vizinhasDaBorda(de).every((c) => andavel(m, c)) && aoLado.some((k) => linha.has(k))) bordas[de] = 'parede'
-  const levar = <T,>(de_: Record<string, T> | undefined) => {
+  const levar = <T>(de_: Record<string, T> | undefined) => {
     const r = { ...de_ }
     delete r[para]
     if (r[de] !== undefined) r[para] = r[de]

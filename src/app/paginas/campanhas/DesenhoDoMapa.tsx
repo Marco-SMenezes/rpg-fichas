@@ -1,4 +1,4 @@
-import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { memo, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import {
   bordaEntre,
@@ -12,6 +12,7 @@ import {
   type Lado,
   type Mapa,
   type Objeto,
+  type Previa,
   type Peca,
 } from '../../../mapas/mapa'
 import { CASAS_DO_LADRILHO } from '../../../mapas/arte'
@@ -190,6 +191,55 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
   )
 })
 
+/** A peça, porta ou janela ainda por pôr, transparente, sobre o contorno do lugar que ela vai ocupar. */
+function Fantasma({ mapa, previa, toque }: { mapa: Mapa; previa: Previa; toque: boolean }) {
+  const estilo = mapa.estilo ?? 'pintado'
+  let caixa: { x: number; y: number; width: number; height: number }
+  let desenho = null
+  let cabe: boolean
+  if ('peca' in previa) {
+    const casas = casasDoObjeto(previa.peca)
+    const fim = casas[casas.length - 1]!
+    const { x, y } = previa.peca
+    caixa = { x: x * U, y: y * U, width: (fim.x - x + 1) * U, height: (fim.y - y + 1) * U }
+    cabe = previa.cabe
+    desenho = <DesenhoDoObjeto o={folgar(previa.peca, new Set(paredes(mapa)), mapa)} estilo={estilo} />
+  } else {
+    const chave = previa.borda
+    const [x, y, d] = chave.split(',')
+    const folga = U / 6
+    caixa =
+      d === 'h'
+        ? { x: Number(x) * U, y: Number(y) * U - folga, width: U, height: folga * 2 }
+        : { x: Number(x) * U - folga, y: Number(y) * U, width: folga * 2, height: U }
+    cabe = !!previa.mapa
+    const m = previa.mapa
+    if (m) {
+      const muros = new Set(paredes(m))
+      const comum = { chave, estilo, dentro: ladoDeDentro(m, chave), pontas: ombreiras(m, chave, muros) }
+      desenho =
+        m.bordas[chave] === 'porta' ? (
+          <PortaDoMapa {...comum} {...portaEm(m, chave)} />
+        ) : (
+          <JanelaDoMapa {...comum} tipo={janelaEm(m, chave)} grossura={grossuraDoMuro(muroEm(m, chave))} />
+        )
+    }
+  }
+  return (
+    <g className={`mapa__fantasma${cabe ? '' : ' mapa__fantasma--fora'}`} aria-hidden="true">
+      {/* No celular o dedo tapa o lugar: a linha e a coluna acesas mostram onde ele está. */}
+      {toque && (
+        <>
+          <rect className="mapa__guia" x={0} y={caixa.y} width={mapa.largura * U} height={caixa.height} />
+          <rect className="mapa__guia" x={caixa.x} y={0} width={caixa.width} height={mapa.altura * U} />
+        </>
+      )}
+      <g className="mapa__fantasma-peca">{desenho}</g>
+      <rect className="mapa__fantasma-caixa" {...caixa} />
+    </g>
+  )
+}
+
 /** O contorno em volta da peça pega. */
 function Marca({ peca }: { peca: Peca }) {
   if ('objeto' in peca) {
@@ -218,6 +268,7 @@ export function DesenhoDoMapa({
   desenhando = false,
   destaque = [],
   previa = null,
+  mirar,
   marcada = null,
   fichas = [],
   escondidas,
@@ -236,6 +287,8 @@ export function DesenhoDoMapa({
   desenhando?: boolean
   destaque?: Casa[]
   previa?: { a: Casa; b: Casa } | null
+  /** Com peça, porta ou janela na mão: o que entraria no ponto. Aparece sob o mouse ou o dedo, e só entra ao soltar. */
+  mirar?: (p: Ponto) => Previa | null
   /** A peça pega com a ferramenta Ajustar. */
   marcada?: Peca | null
   fichas?: Ficha[]
@@ -255,6 +308,10 @@ export function DesenhoDoMapa({
   const quadro = useRef<HTMLDivElement>(null)
   // No dedo, a marca só entra ao soltar ou arrastar: pode ser o começo de uma pinça.
   const espera = useRef<{ p: Ponto; x: number; y: number } | null>(null)
+  const [mira, setMira] = useState<{ p: Ponto; toque: boolean } | null>(null)
+  // Onde o mouse acabou de pôr algo: ali a prévia só volta depois que ele sair.
+  const posto = useRef('')
+  const mirado = mira && mirar ? mirar(mira.p) : null
   const soltar = useRef(aoSoltar)
   soltar.current = aoSoltar
   const { fator, eventos } = useZoomDoMapa(quadro, svg, {
@@ -262,6 +319,7 @@ export function DesenhoDoMapa({
     tamanho: `${mapa.largura}x${mapa.altura}`,
     aoPincar: () => {
       espera.current = null
+      setMira(null)
       if (!apertado.current) return
       apertado.current = false
       aoCancelar?.()
@@ -283,6 +341,15 @@ export function DesenhoDoMapa({
     const fx = Math.min(mapa.largura - 0.01, Math.max(0, ((e.clientX - r.left) / r.width) * mapa.largura))
     const fy = Math.min(mapa.altura - 0.01, Math.max(0, ((e.clientY - r.top) / r.height) * mapa.altura))
     return { x: Math.floor(fx), y: Math.floor(fy), fx, fy }
+  }
+  /** O lugar que o ponto ocupa: a borda, para porta e janela, ou a casa. */
+  const lugar = (p: Ponto) => {
+    const r = mirar?.(p)
+    return r && 'borda' in r ? r.borda : `${p.x},${p.y}`
+  }
+  const noDesenho = (e: PointerEvent) => {
+    const r = svg.current!.getBoundingClientRect()
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
   }
   const teclas = (id: string) => (e: KeyboardEvent) => {
     const passo = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
@@ -309,25 +376,51 @@ export function DesenhoDoMapa({
           if (!desenhando || e.button !== 0 || !e.isPrimary) return
           apertado.current = true
           e.currentTarget.setPointerCapture(e.pointerId)
-          if (e.pointerType === 'touch') espera.current = { p: ponto(e), x: e.clientX, y: e.clientY }
+          if (mirar) setMira({ p: ponto(e), toque: e.pointerType === 'touch' })
+          else if (e.pointerType === 'touch') espera.current = { p: ponto(e), x: e.clientX, y: e.clientY }
           else aoApontar?.(ponto(e))
         }}
         onPointerMove={(e) => {
-          if (!apertado.current || !e.isPrimary) return
+          if (!e.isPrimary) return
+          if (mirar) {
+            const toque = e.pointerType === 'touch'
+            if (toque && !apertado.current) return
+            const p = ponto(e)
+            if (!apertado.current && lugar(p) === posto.current) return
+            posto.current = ''
+            // Levar o dedo para fora do mapa desiste.
+            setMira(noDesenho(e) ? { p, toque } : null)
+            return
+          }
+          if (!apertado.current) return
           const x = espera.current
           if (x && Math.hypot(e.clientX - x.x, e.clientY - x.y) < 8) return
           marcar()
           aoArrastar?.(ponto(e))
         }}
-        onPointerUp={() => {
-          if (!apertado.current) return
+        onPointerUp={(e) => {
+          if (!apertado.current || !e.isPrimary) return
           apertado.current = false
+          if (mirar) {
+            setMira(null)
+            if (!noDesenho(e)) return
+            const p = ponto(e)
+            posto.current = e.pointerType === 'touch' ? '' : lugar(p)
+            aoApontar?.(p)
+            return
+          }
           marcar()
           soltar.current?.()
         }}
         onPointerCancel={() => {
           apertado.current = false
           espera.current = null
+          setMira(null)
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'touch' || apertado.current) return
+          posto.current = ''
+          setMira(null)
         }}
         // Sem desenhar, o toque é um clique comum: arrastar o dedo rola o mapa.
         onClick={(e) => !desenhando && aoApontar?.(ponto(e))}
@@ -355,6 +448,7 @@ export function DesenhoDoMapa({
           />
         )}
         {marcada && <Marca peca={marcada} />}
+        {mirado && <Fantasma mapa={mapa} previa={mirado} toque={mira!.toque} />}
         {fichas.map((f) => (
           <g
             key={f.id}

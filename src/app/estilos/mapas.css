@@ -236,6 +236,25 @@
   stroke-width: 2.5;
   stroke-dasharray: 7 5;
 }
+.mapa__fantasma {
+  pointer-events: none;
+}
+.mapa__fantasma-peca {
+  opacity: 0.6;
+}
+.mapa__fantasma-caixa {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.mapa__fantasma--fora .mapa__fantasma-caixa {
+  fill: rgb(214 69 65 / 0.3);
+  stroke: #d64541;
+}
+.mapa__guia {
+  fill: rgb(255 255 255 / 0.14);
+}
 .mapa__ficha {
   outline: none;
 }
