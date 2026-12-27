@@ -18,7 +18,7 @@ interface Ancora {
 export function useZoomDoMapa(
   quadro: RefObject<HTMLDivElement | null>,
   desenho: RefObject<SVGSVGElement | null>,
-  { doisToques, aoPincar }: { doisToques: boolean; aoPincar: () => void },
+  { doisToques, aoPincar, tamanho }: { doisToques: boolean; aoPincar: () => void; tamanho: string },
 ) {
   const [fator, setFator] = useState(1)
   const ancora = useRef<Ancora | null>(null)
@@ -39,6 +39,11 @@ export function useZoomDoMapa(
     quadro.current!.scrollTop += r.top + a.fy * r.height - a.y
   }
   useLayoutEffect(rolar, [fator])
+  // Mapa de outro tamanho volta a aparecer sem a aproximação dos dedos.
+  useEffect(() => {
+    ancora.current = null
+    setFator(1)
+  }, [tamanho])
 
   // Os eventos de toque vão direto no elemento: o React não deixa cancelar a rolagem do navegador.
   useEffect(() => {

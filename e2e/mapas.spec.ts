@@ -394,3 +394,28 @@ test('a pinça aproxima o mapa sem desenhar nada', async ({ page }) => {
   await page.waitForTimeout(900)
   expect(dados().objetos).toEqual([])
 })
+
+test('ao mudar o tamanho, o mapa inteiro aparece no quadro', async ({ page }) => {
+  const erros = vigiarErros(page)
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  const svg = page.getByRole('group', { name: 'Mapa Mapa 1' })
+  const quadro = page.locator('.mapa__quadro')
+  const largura = async () => (await svg.boundingBox())!.width
+  for (const [rotulo, n] of [
+    ['Largura', '30'],
+    ['Altura', '35'],
+  ] as const) {
+    await page.getByLabel(rotulo).selectOption(n)
+    await expect.poll(async () => (await largura()) <= (await quadro.boundingBox())!.width).toBe(true)
+    await expect.poll(async () => (await svg.boundingBox())!.height <= (await quadro.boundingBox())!.height).toBe(true)
+    await expect(quadro).toBeInViewport()
+  }
+  // Crescendo mais, as casas encolhem na tela: a mudança se vê.
+  const antes = (await largura()) / 30
+  await page.getByLabel('Largura').selectOption('40')
+  await page.getByLabel('Altura').selectOption('40')
+  await expect.poll(async () => (await largura()) / 40).toBeLessThan(antes)
+  expect(erros).toEqual([])
+})

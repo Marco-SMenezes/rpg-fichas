@@ -110,6 +110,19 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [erro, setErro] = useState('')
   const [apagando, setApagando] = useState(false)
 
+  // Mudou o tamanho: o mapa inteiro cabe no quadro. Senão a parte à vista fica igual e parece que nada mudou.
+  const area = useRef<HTMLDivElement>(null)
+  const medidas = useRef(`${mapa.largura}x${mapa.altura}`)
+  useEffect(() => {
+    const novas = `${mapa.largura}x${mapa.altura}`
+    if (novas === medidas.current) return
+    medidas.current = novas
+    const quadro = area.current!.querySelector<HTMLElement>('.mapa__quadro')!
+    setZoom(Math.min(30, Math.floor(Math.min(quadro.clientWidth / mapa.largura, quadro.clientHeight / mapa.altura))))
+    quadro.scrollTo(0, 0)
+    quadro.scrollIntoView({ block: 'nearest' })
+  }, [mapa.largura, mapa.altura])
+
   const mudar = (novo: Mapa) => {
     if (novo === mapa) return
     setPassado((p) => [...p, mapa].slice(-50))
@@ -231,7 +244,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           {erro}
         </p>
       )}
-      <div className="mapa__area">
+      <div className="mapa__area" ref={area}>
         <DesenhoDoMapa
           mapa={mapa}
           zoom={zoom}
