@@ -1,0 +1,108 @@
+/**
+ * Escolhas que só existem por causa de outra escolha ou de um talento: rituais e arma do pacto do bruxo,
+ * o talento das Lições dos Grandes Antigos e o que os talentos do Tasha mandam escolher. Elas aparecem na
+ * ficha, em "Faltam escolhas", e ficam em `escolhasDeClasse` junto com as outras.
+ */
+import { CLASSES, obterClasse } from '../dados'
+import { ARMAS } from '../dados/equipamento'
+import { MAGIAS } from '../dados/magias'
+import { TALENTOS } from '../dados/talentos'
+import type { EscolhaDeClasse, Personagem, RegrasDeClasse } from '../tipos'
+import { talentosDe } from './talentos'
+
+type Opcoes = EscolhaDeClasse['opcoes']
+
+/** Ids dos dois rituais do Livro das Sombras. */
+export const RITUAIS_DO_LIVRO = ['ritualDoLivro1', 'ritualDoLivro2']
+
+const tem = (p: Personagem, valor: string) => Object.values(p.escolhasDeClasse ?? {}).includes(valor)
+
+/** Rituais de 1º nível de qualquer classe; a ficha de 2024 só vê os de 2024, quando o livro os traz. */
+function rituais(p: Personagem): Opcoes {
+  const todos = MAGIAS.filter((m) => m.nivel === 1 && m.ritual)
+  const da2024 = todos.filter((m) => m.id.endsWith('-24'))
+  const da2014 = todos.filter((m) => !m.id.endsWith('-24'))
+  return (p.edicao === '2024' && da2024.length ? da2024 : da2014).map((m) => ({ id: m.id, nome: m.nome, resumo: m.resumo }))
+}
+
+function escolhasDoBruxo(p: Personagem): EscolhaDeClasse[] {
+  const lista: EscolhaDeClasse[] = []
+  const de2024 = tem(p, 'pacto-tomo')
+  if (de2024 || tem(p, 'Livro de Segredos Antigos')) {
+    lista.push(
+      ...RITUAIS_DO_LIVRO.map((id, i): EscolhaDeClasse => ({
+        id,
+        nivel: 1,
+        rotulo: `Ritual do Livro das Sombras ${i + 1}`,
+        pagina: null,
+        // O livro de 2024 reaparece a cada descanso, com magias novas, e elas ficam preparadas.
+        ...(de2024 ? { troca: 'curto' as const } : {}),
+        opcoes: rituais(p).map((o) => (de2024 ? { ...o, regras: { magiasSempre: { 1: [o.id] } } } : o)),
+      })),
+    )
+  }
+  if (tem(p, 'pacto-lamina')) {
+    lista.push({
+      id: 'armaDoPacto',
+      nivel: 1,
+      rotulo: 'Arma do pacto',
+      pagina: null,
+      troca: 'curto',
+      opcoes: ARMAS.filter((a) => a.alcance === 'corpo').map((a) => ({
+        id: a.id,
+        nome: a.nome,
+        resumo: 'Ataca com Carisma e com proficiência.',
+        regras: { armasDinamicas: () => [a.id], atributosNaArma: () => [{ atributo: 'car' as const, armas: [a.id] }] },
+      })),
+    })
+  }
+  if (tem(p, 'licoes-grandes-antigos')) {
+    lista.push({
+      id: 'talentoDasLicoes',
+      nivel: 1,
+      rotulo: 'Talento das Lições dos Grandes Antigos',
+      pagina: null,
+      opcoes: TALENTOS.filter((t) => t.categoria === 'origem').map((t) => ({ id: t.id, nome: t.nome, resumo: t.resumo })),
+    })
+  }
+  return lista
+}
+
+/** As escolhas do próprio talento vindo das Lições (perícia, magias…), guardadas como `licoes.ID`. */
+function escolhasDoTalentoDasLicoes(p: Personagem): EscolhaDeClasse[] {
+  const daFicha = talentosDe(p).find((t) => t.origem === 'licoes')
+  return (daFicha?.talento.escolhas ?? []).map((e) => ({
+    id: `licoes.${e.id}`,
+    nivel: 1,
+    rotulo: `${daFicha!.talento.nome}: ${e.rotulo}`,
+    pagina: null,
+    ...(e.idioma ? { idioma: true } : {}),
+    opcoes: e.opcoes(daFicha!.escolhas),
+  }))
+}
+
+/** Invocações que o talento Adepto Místico permite: quem não é bruxo só pega as sem pré-requisito (Tasha p. 79). */
+function invocacoesDoAdepto(p: Personagem): Opcoes {
+  const todas = CLASSES.find((c) => c.id === 'bruxo')?.escolhas?.[0]?.opcoes ?? []
+  const bruxo = obterClasse(p.classeId).id === 'bruxo'
+  return todas
+    .filter((o) => bruxo || (!o.nivelMinimo && !o.exigeEscolha))
+    .map((o) => (o.id === 'Influência Enganadora' ? { ...o, regras: { periciasExtras: () => ['enganacao', 'persuasao'] } } : o))
+}
+
+/** O número no fim do id junta a escolha à série da classe, então a mesma opção não sai duas vezes. */
+function escolhasDosTalentos(p: Personagem): EscolhaDeClasse[] {
+  const ids = new Set(talentosDe(p).map((t) => t.talento.id))
+  const nova = (id: string, rotulo: string, pagina: number, opcoes: Opcoes): EscolhaDeClasse => ({ id, nivel: 1, rotulo, pagina, opcoes })
+  return [
+    ...(ids.has('tce-iniciado-combate') ? [nova('estiloDeLuta9', 'Estilo de luta do talento', 80, obterClasse('guerreiro').escolhas![0]!.opcoes)] : []),
+    ...(ids.has('tce-adepto-mistico') ? [nova('invocacao9', 'Invocação do talento', 79, invocacoesDoAdepto(p))] : []),
+    ...(ids.has('tce-adepto-metamagia')
+      ? [8, 9].map((n, i) => nova(`metamagia${n}`, `Metamágica do talento ${i + 1}`, 80, obterClasse('feiticeiro').escolhas![0]!.opcoes))
+      : []),
+  ]
+}
+
+export function regrasDasEscolhasExtras(p: Personagem): RegrasDeClasse {
+  return { escolhas: [...escolhasDoBruxo(p), ...escolhasDoTalentoDasLicoes(p), ...escolhasDosTalentos(p)] }
+}

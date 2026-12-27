@@ -7,7 +7,7 @@ export interface TalentoDoPersonagem {
   talento: Talento
   escolhas: Record<string, string>
   /** 'raça' (humano variante), 'antecedente' (talento de Origem de 2024) ou o nível do incremento trocado. */
-  origem: 'raça' | 'antecedente' | number
+  origem: 'raça' | 'antecedente' | 'licoes' | number
 }
 
 /** Talentos que valem no nível atual: o do antecedente (2024), o do humano variante e os trocados por incremento. */
@@ -20,6 +20,13 @@ export function talentosDe(p: Personagem): TalentoDoPersonagem[] {
   const racial = p.escolhasRaciais?.talento
   if (racial && obterRaca(p.racaId).talento && TALENTO_POR_ID[racial.id]) {
     lista.push({ talento: TALENTO_POR_ID[racial.id]!, escolhas: racial.escolhas ?? {}, origem: 'raça' })
+  }
+  // Lições dos Grandes Antigos (bruxo de 2024): um talento de origem, com as escolhas dele em `licoes.ID`.
+  const escolhas = p.escolhasDeClasse ?? {}
+  const licoes = TALENTO_POR_ID[escolhas.talentoDasLicoes ?? '']
+  if (licoes && Object.values(escolhas).includes('licoes-grandes-antigos')) {
+    const proprias = Object.entries(escolhas).flatMap(([k, v]) => (k.startsWith('licoes.') ? [[k.slice(7), v]] : []))
+    lista.push({ talento: licoes, escolhas: Object.fromEntries(proprias), origem: 'licoes' })
   }
   for (const i of p.incrementos) {
     if (i.nivel > p.nivel || !i.talento || !TALENTO_POR_ID[i.talento.id]) continue

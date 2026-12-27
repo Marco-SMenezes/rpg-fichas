@@ -25,6 +25,7 @@ import { TALENTO_POR_ID } from '../dados/talentos'
 import { CONDICAO_POR_ID, linhasDaExaustao } from '../dados/condicoes'
 import { edicaoDaFicha, edicaoDoItem, type Edicao } from '../edicoes'
 import { aumentosDoTalento, descricaoDoTalento, efeitosDosTalentos, talentosDe } from './talentos'
+import { regrasDasEscolhasExtras } from './escolhasExtras'
 import { preencher, variaveisDe } from '../formulas'
 import type {
   Incremento,
@@ -345,7 +346,7 @@ export function substituidasPorOpcionais(p: Personagem): Set<string> {
 
 /** As regras ativas mais as das regras opcionais em uso (escolhas, magias sempre preparadas e contas). */
 export function regrasComOpcionais(p: Personagem): RegrasDeClasse[] {
-  return [...regrasAtivas(p), ...opcionaisEmUso(p).flatMap((h) => (h.regras ? [h.regras] : []))]
+  return [...regrasAtivas(p), ...opcionaisEmUso(p).flatMap((h) => (h.regras ? [h.regras] : [])), regrasDasEscolhasExtras(p)]
 }
 
 /** Magias dadas a quem não conjura (rituais do totêmico, truque do monge das sombras): aparecem junto das de talentos. */
@@ -1058,7 +1059,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       pagina: talento.pagina,
       resumo: descricaoDoTalento(talento, escolhas),
       ...(talento.vantagens ? { vantagens: talento.vantagens } : {}),
-      origem: origem === 'raça' ? 'Talento (raça)' : origem === 'antecedente' ? 'Talento (antecedente)' : `Talento ${origem}º`,
+      origem: origem === 'raça' ? 'Talento (raça)' : origem === 'antecedente' ? 'Talento (antecedente)' : origem === 'licoes' ? 'Talento (invocação)' : `Talento ${origem}º`,
     })),
   ]
 
