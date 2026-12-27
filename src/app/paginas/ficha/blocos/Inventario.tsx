@@ -99,6 +99,10 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
 
   return (
     <>
+      <button type="button" className="botao itens__novo so-edicao" onClick={() => setAdicionando(true)}>
+        <Icone nome="mais" />
+        Adicionar item
+      </button>
       <ul className="itens">
         {ordenados.map((i) => {
           const catalogo = i.itemId ? buscarItem(i.itemId) : undefined
@@ -290,10 +294,6 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
           )
         })}
       </ul>
-      <button type="button" className="botao so-edicao" onClick={() => setAdicionando(true)}>
-        <Icone nome="mais" />
-        Adicionar item
-      </button>
       <DialogoAdicionar aberto={adicionando} aoFechar={() => setAdicionando(false)} p={p} atualizar={atualizar} />
     </>
   )

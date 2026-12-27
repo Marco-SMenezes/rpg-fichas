@@ -1606,6 +1606,14 @@ html.com-trilhas .pagina {
   text-align: center;
   padding: 8px 4px;
 }
+/* Fica no topo do bloco: não é preciso descer o inventário inteiro para adicionar. */
+.itens__novo {
+  display: flex;
+  width: fit-content;
+  margin-inline-start: auto;
+  padding: 0 var(--e-12);
+  font-size: var(--t-14);
+}
 .itens {
   list-style: none;
   margin: 0;
