@@ -54,6 +54,10 @@ const livro = {
         bonusPericias: { nome: 'Graça Sobrenatural', pericias: ['atuacao', 'enganacao', 'intimidacao', 'persuasao'], bonus: 'max(1,sab)' },
       },
     ]),
+    sub('t-lamina', 'ladino', [
+      { nivel: 3, ataque: { id: 'lamina-psiquica', nome: 'Lâmina Psíquica', dado: '1d6', tipo: 'psíquico', alcance: '18/36 m' } },
+    ]),
+    sub('t-maldita', 'bruxo', [{ atributoNaArma: { atributo: 'car' } }]),
     sub('t-briga', 'guerreiro', [{ nivel: 3, desarmado: { dado: '1d4' } }]),
   ],
 } as unknown as DadosDoLivro
@@ -162,6 +166,23 @@ describe('contas corrigidas pela conferência', () => {
     const f = ficha('patrulheiro', 't-feerico', 3, { sab: 8, car: 10 })
     const persuasao = f.pericias.find((x) => x.id === 'persuasao')!
     expect(persuasao.partes.find((x) => x.rotulo === 'Graça Sobrenatural')?.valor).toBe(1)
+  })
+})
+
+describe('ataques corrigidos pela conferência', () => {
+  it('Lâmina Psíquica entra na lista de ataques, com Destreza e proficiência', () => {
+    const f = ficha('ladino', 't-lamina', 3, { des: 16 })
+    expect(f.ataques.find((a) => a.nome === 'Lâmina Psíquica')).toMatchObject({
+      dano: `1d6+${f.atributos.des.modificador}`,
+      bonusAtaque: f.atributos.des.modificador + 2,
+    })
+  })
+
+  it('Guerreiro Maldito: a arma usa Carisma quando é melhor', () => {
+    const f = ficha('bruxo', 't-maldita', 3, { car: 18, des: 10, for: 10 })
+    const arma = f.ataques.find((a) => a.uid !== 'desarmado' && a.proficiente)!
+    expect(arma.atributo).toBe('car')
+    expect(arma.bonusAtaque).toBe(f.atributos.car.modificador + f.proficiencia)
   })
 })
 

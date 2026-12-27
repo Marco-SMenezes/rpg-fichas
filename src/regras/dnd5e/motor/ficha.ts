@@ -350,10 +350,13 @@ export function regrasComOpcionais(p: Personagem): RegrasDeClasse[] {
 
 /** Magias dadas a quem não conjura (rituais do totêmico, truque do monge das sombras): aparecem junto das de talentos. */
 export function sempreSemConjuracao(p: Personagem): string[] {
-  return regrasComOpcionais(p)
-    .flatMap((r) => Object.entries(r.magiasSempre ?? {}))
-    .filter(([n]) => Number(n) <= p.nivel)
-    .flatMap(([, ids]) => ids)
+  return regrasDeCalculo(p)
+    .flatMap((r) => [
+      ...Object.entries(r.magiasSempre ?? {})
+        .filter(([n]) => Number(n) <= p.nivel)
+        .flatMap(([, ids]) => ids),
+      ...(r.magiasDinamicas?.({ nivel: p.nivel, escolhas: p.escolhasDeClasse ?? {} }) ?? []),
+    ])
     .filter((id) => !!MAGIA_POR_ID[id])
 }
 
@@ -884,6 +887,9 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       (catalogo.id === 'espadaCurta' ||
         (catalogo.categoria === 'simples' && catalogo.alcance === 'corpo' && !catalogo.propriedades.some((x) => x === 'duasMaos' || x === 'pesada')))
     const categoriasExtras = regras.flatMap((r) => r.armasCategorias ?? [])
+    const trocas = regras
+      .flatMap((r) => r.atributosNaArma?.(ctx) ?? [])
+      .filter((t) => (!t.armas || t.armas.includes(catalogo.id)) && (!t.soMagicas || !!item.magico))
     const ataque = calcularAtaque(
       item,
       armaDeMonge ? { ...catalogo, propriedades: [...catalogo.propriedades, 'acuidade'], dano: catalogo.dano.includes('+') ? catalogo.dano : maiorDado(catalogo.dano, artes!) } : catalogo,
@@ -891,6 +897,15 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       prof,
       proficienteComArma(catalogo, classe, armasExtras) || categoriasExtras.includes(catalogo.categoria),
     )
+    // Guerreiro Maldito (Carisma) e Ferreiro de Batalha (Inteligência): vale o atributo melhor.
+    for (const t of trocas) {
+      const ganho = atributos[t.atributo].modificador - atributos[ataque.atributo].modificador
+      if (ganho <= 0) continue
+      ataque.atributo = t.atributo
+      ataque.bonusAtaque += ganho
+      ataque.dano = somarAoDano(ataque.dano, ganho)
+      if (ataque.danoVersatil) ataque.danoVersatil = somarAoDano(ataque.danoVersatil, ganho)
+    }
     ataque.bonusAtaque -= penalidadeD20
     const magico = bonusMagico(item)
     if (magico) {
@@ -992,6 +1007,23 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       alcance: '1,5 m',
       propriedades: lutador ? ['combate desarmado'] : [],
       furtivo: false,
+    })
+  }
+
+  for (const a of regras.flatMap((r) => r.ataquesExtras?.(ctx) ?? [])) {
+    const mod = atributos.des.modificador
+    ataques.push({
+      uid: a.id,
+      nome: a.nome,
+      bonusAtaque: mod + prof - penalidadeD20,
+      dano: formatarDano(a.dado, mod),
+      danoVersatil: null,
+      tipoDano: a.tipo,
+      proficiente: true,
+      atributo: 'des',
+      alcance: a.alcance,
+      propriedades: [],
+      furtivo: p.classeId.startsWith('ladino'),
     })
   }
 

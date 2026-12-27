@@ -4,7 +4,7 @@ import { obterClasse } from '../dados'
 import { encerrarLiberacao, gastarLiberacao, temLiberacao } from '../../liberacoes'
 import { LIBERAR_COPIA, LIBERAR_MAGIAS } from '../campanha'
 import type { Magia, Personagem } from '../tipos'
-import { calcularFicha, regrasAtivas } from './ficha'
+import { calcularFicha, regrasAtivas, regrasDeCalculo } from './ficha'
 import {
   comMagias,
   contagemDeMagias,
@@ -28,7 +28,10 @@ export const temGrimorio = (p: Personagem) => p.classeId === 'mago' || p.classeI
 
 /** Magias no grimório do mago por direito de nível: 6 no 1º e mais 2 por nível (LdJ p. 114). */
 export function limiteDoGrimorio(p: Personagem): number | null {
-  return temGrimorio(p) ? 6 + 2 * (p.nivel - 1) : null
+  if (!temGrimorio(p)) return null
+  // Versado em uma escola (LdJ 2024): as magias grátis não ocupam as vagas do grimório.
+  const c = { nivel: p.nivel, escolhas: p.escolhasDeClasse ?? {}, proficiencia: 0, mod: { for: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 } }
+  return 6 + 2 * (p.nivel - 1) + regrasDeCalculo(p).reduce((n, r) => n + (r.grimorioExtra?.(c) ?? 0), 0)
 }
 
 /* ---------- Arcana Mística ---------- */

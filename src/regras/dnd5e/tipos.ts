@@ -525,6 +525,16 @@ export interface RegrasDeClasse {
   margemCritico?: (nivel: number) => number
   /** Somado às resistências (Aura de Proteção do paladino). */
   bonusResistencias?: (c: ContextoClasse) => number
+  /** Ataques que a classe dá sem item (lâmina psíquica, raio solar). */
+  ataquesExtras?: (c: ContextoClasse) => AtaqueDeLivro[]
+  /** Usa outro atributo com certas armas, se for melhor. */
+  atributosNaArma?: (c: { nivel: number; escolhas: Record<string, string> }) => AtributoNaArma[]
+  /** Magias dadas por escolha (rituais do Livro de Segredos, invocações). */
+  magiasDinamicas?: (c: { nivel: number; escolhas: Record<string, string> }) => string[]
+  /** Outras listas de classe de onde dá para preparar. */
+  listasDinamicas?: (c: { nivel: number; escolhas: Record<string, string> }) => string[]
+  /** Magias a mais que cabem no grimório. */
+  grimorioExtra?: (c: ContextoClasse) => number
   /** Truques a mais que entram na lista da ficha, e de quais listas podem vir. */
   truquesExtras?: (c: { nivel: number; escolhas: Record<string, string> }) => TruquesExtras[]
   /** Armas específicas em que ganha proficiência (ids). */
@@ -1029,4 +1039,20 @@ export interface TruquesExtras {
   /** Listas de classe de onde podem vir; sem `listas` nem `ids`, de qualquer classe. */
   listas?: string[]
   ids?: string[]
+}
+
+export interface AtaqueDeLivro {
+  id: string
+  nome: string
+  dado: string
+  tipo: string
+  alcance: string
+}
+
+export interface AtributoNaArma {
+  atributo: Atributo
+  /** Ids das armas em que vale; sem a lista, em todas. */
+  armas?: string[]
+  /** Só em arma mágica. */
+  soMagicas?: boolean
 }

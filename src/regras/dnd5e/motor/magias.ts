@@ -1,7 +1,7 @@
 /** Escolha de magias: o que cada personagem pode pegar e quantas. */
 import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
 import type { Atributo, Magia, Personagem, TruquesExtras } from '../tipos'
-import { calcularFicha, mecanicasRaciais, regrasAtivas, regrasComOpcionais, regrasDeCalculo, sempreSemConjuracao, type FichaCalculada } from './ficha'
+import { calcularFicha, mecanicasRaciais, regrasAtivas, regrasDeCalculo, sempreSemConjuracao, type FichaCalculada } from './ficha'
 import { talentosDe } from './talentos'
 import { obterClasse } from '../dados'
 import { circulosDeArcana, ehDaArcana, motivoParaDesmarcar, motivoParaMarcar, motivoParaPreparar, temGrimorio, type ContextoDeMagias } from './travas'
@@ -53,7 +53,8 @@ export function daListaDoPersonagem(p: Personagem, m: Magia): boolean {
   const lista = listaDeMagias(p)
   if (!lista) return false
   const expandida = new Set(regrasAtivas(p).flatMap((r) => Object.values(r.listaExpandida ?? {}).flat()))
-  const outras = regrasAtivas(p).flatMap((r) => r.listasDeClasseExtras ?? [])
+  const c = { nivel: p.nivel, escolhas: p.escolhasDeClasse ?? {} }
+  const outras = [...regrasAtivas(p).flatMap((r) => r.listasDeClasseExtras ?? []), ...regrasDeCalculo(p).flatMap((r) => r.listasDinamicas?.(c) ?? [])]
   return m.classes.includes(lista) || expandida.has(m.id) || outras.some((c) => m.classes.includes(c))
 }
 
@@ -71,13 +72,14 @@ export function magiasDisponiveis(p: Personagem, deOutrasClasses = false): Magia
 
 /** Magias sempre preparadas pelo nível atual (domínio, juramento, terreno…). */
 export function magiasSempre(p: Personagem): Magia[] {
-  const ids = regrasComOpcionais(p).flatMap((r) => {
+  const c = { nivel: p.nivel, escolhas: p.escolhasDeClasse ?? {} }
+  const ids = regrasDeCalculo(p).flatMap((r) => {
     const porNivel = (tabela: Record<number, string[]> | undefined) =>
       Object.entries(tabela ?? {})
         .filter(([n]) => Number(n) <= p.nivel)
         .flatMap(([, x]) => x)
     const porEscolha = r.magiasPorEscolha ? porNivel(r.magiasPorEscolha.porOpcao[p.escolhasDeClasse?.[r.magiasPorEscolha.escolha] ?? '']) : []
-    return [...porNivel(r.magiasSempre), ...porEscolha]
+    return [...porNivel(r.magiasSempre), ...porEscolha, ...(r.magiasDinamicas?.(c) ?? [])]
   })
   return Array.from(new Set(ids))
     .map((id) => MAGIA_POR_ID[id])
