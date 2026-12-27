@@ -525,6 +525,14 @@ export interface RegrasDeClasse {
   margemCritico?: (nivel: number) => number
   /** Somado às resistências (Aura de Proteção do paladino). */
   bonusResistencias?: (c: ContextoClasse) => number
+  /** Carga, empurrar e arrastar em dobro (Aspecto da Fera: urso). */
+  compleicaoPoderosa?: (c: ContextoClasse) => boolean
+  /** Quantos itens podem ficar sintonizados, quando passa dos três de todo mundo. */
+  sintonia?: (c: ContextoClasse) => number
+  /** Bônus somado a perícias além do atributo e da proficiência (Sabedoria nos testes de Carisma). */
+  bonusPericias?: (c: ContextoClasse) => BonusDePericia[]
+  /** Ataque desarmado melhorado. */
+  desarmado?: (c: ContextoClasse) => Desarmado[]
   /** Aumento de atributo próprio da classe (Campeão Primitivo). */
   aumentosDeClasse?: (nivel: number) => { aumentos: Partial<ValoresAtributos>; maximo: number } | null
   /** Proficiência em resistências ganha em certo nível (Mente de Aço). */
@@ -718,6 +726,7 @@ export interface DicaDeAtaque {
 }
 
 export interface EfeitosDeTalento {
+  desarmado?: Desarmado[]
   aumentos?: Partial<ValoresAtributos>
   danosExtras?: DanoExtraDeLivro[]
   dicasDeAtaque?: DicaDeAtaque[]
@@ -989,4 +998,22 @@ export interface Personagem {
   anotacoes: string
   /** Texto completo que o próprio usuário digitou para cada habilidade. */
   anotacoesHabilidades: Record<string, string>
+}
+
+export interface BonusDePericia {
+  pericias: PericiaId[]
+  bonus: number
+  /** De onde vem, para a conta aberta na ficha. */
+  nome: string
+}
+
+/** Dado do ataque desarmado; o maior entre as fontes é o que vale. */
+export interface Desarmado {
+  dado: string
+  /** Dado com as duas mãos livres (sem arma e sem escudo). */
+  dadoLivre?: string
+  /** Permite usar Destreza no lugar de Força. */
+  atributo?: 'des'
+  /** Só sem armadura e sem escudo. */
+  semArmadura?: boolean
 }

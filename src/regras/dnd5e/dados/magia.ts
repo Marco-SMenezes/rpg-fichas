@@ -87,8 +87,10 @@ export function espacosDePacto(nivel: number): number[] {
   return Array.from({ length: nivelDoEspaco }, (_, i) => (i === nivelDoEspaco - 1 ? quantidade : 0))
 }
 
-export function espacosDeMagia(tipo: TipoConjurador, nivelDeClasse: number): number[] {
+export function espacosDeMagia(tipo: TipoConjurador, nivelDeClasse: number, edicao: '2014' | '2024' = '2014'): number[] {
   const nivel = Math.min(Math.max(nivelDeClasse, 1), 20)
+  // Paladino e patrulheiro de 2024 já conjuram no 1º nível (LdJ 2024, tabelas das classes): dois espaços de 1º.
+  if (edicao === '2024' && tipo === 'meio' && nivel === 1) return [2]
   if (tipo === 'pacto') return espacosDePacto(nivel)
   // Artífice: espaços do conjurador completo com metade do nível, arredondada para cima (CTT p. 10).
   if (tipo === 'artifice') return [...(COMPLETO[Math.ceil(nivel / 2) - 1] ?? [])]

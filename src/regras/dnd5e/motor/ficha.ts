@@ -45,6 +45,7 @@ import type {
   PericiaId,
   PoderAtivavel,
   Raca,
+  Desarmado,
   RegrasDeClasse,
   TipoMovimento,
   TracosMecanicos,
@@ -407,7 +408,7 @@ export function aumentoDoAntecedente(p: {
 /** Atributos finais: base + raça/sub-raça + antecedente + incrementos (máximo 20 pelos incrementos). */
 export function calcularAtributos(p: Personagem): Record<Atributo, ValorAtributo> {
   const racial = somarAumentos(mecanicasRaciais(p).aumentos, aumentoDoAntecedente(p))
-  const aumentoDeClasse = obterClasse(p.classeId).aumentosDeClasse?.(p.nivel) ?? null
+  const aumentoDeClasse = regrasDeCalculo(p).reduce<ReturnType<NonNullable<RegrasDeClasse['aumentosDeClasse']>>>((a, r) => a ?? r.aumentosDeClasse?.(p.nivel) ?? null, null)
   // Dádivas Épicas (2024) levam o atributo até 30; os demais incrementos param em 20.
   const ehEpico = (i: Incremento) => !!i.talento && TALENTO_POR_ID[i.talento.id]?.categoria === 'epica'
   const feitos = p.incrementos.filter((i) => i.nivel <= p.nivel)
@@ -670,6 +671,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     if (origens.length) return origens.join(', ')
     return daForma ? 'Forma Selvagem' : ''
   }
+  const bonusDeLivro = regras.flatMap((r) => r.bonusPericias?.(ctx) ?? [])
   const pericias: LinhaPericia[] = PERICIAS.map((pericia) => {
     const especialista = especializacoes.has(pericia.id) && proficientes.has(pericia.id)
     const daFera = fera?.pericias?.find((x) => x.nome === NOME_PERICIA[pericia.id])?.bonus
@@ -682,13 +684,15 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     if (grau === 2) partes.push({ rotulo: 'Especialização', valor: prof })
     if (meia) partes.push({ rotulo: 'Metade da proficiência', valor: meia })
     if (daFera !== undefined && daFera > proprio) partes.push({ rotulo: 'Valor da fera', valor: daFera - proprio })
+    const somados = bonusDeLivro.filter((b) => b.bonus && b.pericias.includes(pericia.id))
+    for (const b of somados) partes.push({ rotulo: b.nome, valor: b.bonus })
     if (penalidadeD20) partes.push({ rotulo: 'Exaustão', valor: -penalidadeD20 })
     return {
       id: pericia.id,
       nome: NOME_PERICIA[pericia.id],
       atributo: pericia.atributo,
       grau,
-      bonus: Math.max(proprio, daFera ?? -Infinity) - penalidadeD20,
+      bonus: Math.max(proprio, daFera ?? -Infinity) + somados.reduce((n, b) => n + b.bonus, 0) - penalidadeD20,
       partes,
     }
   })
@@ -776,7 +780,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
 
   // Deslocamento
-  const dobro = racial.compleicaoPoderosa ? 2 : 1
+  const dobro = racial.compleicaoPoderosa || regras.some((r) => r.compleicaoPoderosa?.(ctx)) ? 2 : 1
   const { carga: cargaBase, arrastar: arrastarBase } = capacidadeDeCarga(atributos.for.valor)
   const capacidade = cargaBase * dobro
   const arrastar = arrastarBase * dobro
@@ -955,18 +959,27 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     })
   } else {
     // Ataque desarmado (LdJ p. 195): 1 + Força. O estilo Combate Desarmado (2024) troca por 1d6, ou 1d8 de mãos livres.
-    const mod = atributos.for.modificador
-    const lutador = estilos2024.includes('combate-desarmado')
+    // Talento, subclasse ou estilo de livro podem trocar o dado (e a Destreza, na Dança): vale o maior.
     const maosLivres = !escudo && !ataques.length
+    const fontes = [
+      ...(estilos2024.includes('combate-desarmado') ? [{ dado: '1d6', dadoLivre: '1d8' } as Desarmado] : []),
+      ...regras.flatMap((r) => r.desarmado?.(ctx) ?? []),
+      ...(talentos.desarmado ?? []),
+    ].filter((d) => !d.semArmadura || (!armadura && !escudo))
+    const faces = (dado: string) => Number(dado.split('d')[1]) || 0
+    const dado = fontes.map((d) => (maosLivres && d.dadoLivre ? d.dadoLivre : d.dado)).sort((a, b) => faces(b) - faces(a))[0]
+    const atributo: Atributo = fontes.some((d) => d.atributo === 'des') && atributos.des.modificador > atributos.for.modificador ? 'des' : 'for'
+    const mod = atributos[atributo].modificador
+    const lutador = estilos2024.includes('combate-desarmado')
     ataques.push({
       uid: 'desarmado',
       nome: 'Ataque desarmado',
       bonusAtaque: mod + prof - penalidadeD20,
-      dano: lutador ? formatarDano(maosLivres ? '1d8' : '1d6', mod) : String(Math.max(0, 1 + mod)),
+      dano: dado ? formatarDano(dado, mod) : String(Math.max(0, 1 + mod)),
       danoVersatil: null,
       tipoDano: 'concussão',
       proficiente: true,
-      atributo: 'for',
+      atributo,
       alcance: '1,5 m',
       propriedades: lutador ? ['combate desarmado'] : [],
       furtivo: false,
@@ -1039,7 +1052,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
         atributo: fonteMagia.atributo,
         cd: cdMagia(prof, atributos[fonteMagia.atributo].modificador),
         ataque: ataqueMagia(prof, atributos[fonteMagia.atributo].modificador) - penalidadeD20,
-        espacos: espacosDeMagia(fonteMagia.tipo, nivel),
+        espacos: espacosDeMagia(fonteMagia.tipo, nivel, edicaoDaFicha(p)),
         preparadas: fonteDeMagias?.preparadas?.(ctx) ?? null,
         conhecidas: (() => {
           const base = fonteDeMagias?.conhecidas?.[nivel - 1]
@@ -1058,7 +1071,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     avisos.push('Falta escolher o aumento de atributo: edite a ficha no passo Antecedente.')
   }
   const sintonizados = p.inventario.filter((i) => i.magico?.sintonia && i.magico.sintonizado).length
-  if (sintonizados > LIMITE_DE_SINTONIA) avisos.push(`Sintonizado com ${sintonizados} itens: o limite é ${LIMITE_DE_SINTONIA}.`)
+  const limiteDeSintonia = Math.max(LIMITE_DE_SINTONIA, ...regras.map((r) => r.sintonia?.(ctx) ?? 0))
+  if (sintonizados > limiteDeSintonia) avisos.push(`Sintonizado com ${sintonizados} itens: o limite é ${limiteDeSintonia}.`)
 
   return {
     nivel,
@@ -1168,7 +1182,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       : null,
     tamanho: raca.tamanho,
     carga: { peso, capacidade, arrastar, faixa, limites },
-    sintonia: { usados: sintonizados, limite: LIMITE_DE_SINTONIA },
+    sintonia: { usados: sintonizados, limite: limiteDeSintonia },
     avisos,
   }
 }

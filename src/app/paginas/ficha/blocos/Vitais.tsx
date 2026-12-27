@@ -6,6 +6,7 @@ import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { Icone } from '../../../componentes/Icone'
 import { Confirmar } from '../../../componentes/Confirmar'
 import { Quadradinhos } from '../../../componentes/Quadradinhos'
+import { usePiscarVida } from '../../../componentes/usePiscarVida'
 import { useRolador } from '../../../componentes/Rolador'
 import { formatarNumero } from '../../../util'
 import type { PropsBloco } from '../contexto'
@@ -27,6 +28,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
     }
   }
   const total = p.estado.pvAtual + p.estado.pvTemporario
+  const piscar = usePiscarVida(total)
 
   const confirmar = () => {
     const n = Number(texto)
@@ -70,8 +72,10 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           />
         ) : (
           <button
+            key={piscar.chave}
             type="button"
-            className="pv__valor numeros"
+            className={`pv__valor numeros${piscar.classe}`}
+            onAnimationEnd={piscar.parar}
             onClick={() => {
               setTexto(String(total))
               setEditando(true)
@@ -87,7 +91,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           <Icone nome="mais" tamanho={24} />
         </button>
       </div>
-      <Quadradinhos atual={p.estado.pvAtual} maximo={f.pvMaximo} baixo={p.estado.pvAtual <= f.pvMaximo * 0.25} />
+      <Quadradinhos atual={p.estado.pvAtual} maximo={f.pvMaximo} />
       {p.estado.concentracao && danoConc > 0 && (
         <TesteDeConcentracao
           magia={MAGIA_POR_ID[p.estado.concentracao]?.nome ?? p.estado.concentracao}

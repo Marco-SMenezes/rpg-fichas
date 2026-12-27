@@ -380,8 +380,23 @@
   .definicoes {
     grid-template-columns: 1fr;
   }
-  .definicoes dd {
+  /* Empilhado, o título vira rótulo colado no texto dele, com um filete separando do grupo seguinte. */
+  .definicoes:not(.definicoes--curtas) dt {
+    font-size: var(--t-12);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--tinta-suave);
+  }
+  .definicoes:not(.definicoes--curtas) dd {
     margin-bottom: var(--e-8);
+    padding-bottom: var(--e-12);
+    border-bottom: 1px solid var(--linha);
+  }
+  .definicoes:not(.definicoes--curtas) > dd:last-child,
+  .definicoes:not(.definicoes--curtas) > div:last-child > dd {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 }
 .etiquetas {
@@ -3221,6 +3236,21 @@ html.na-aba-dados .resultado {
   font-size: var(--t-36);
   line-height: 1;
 }
+/* A vida mudou na ficha: o número pisca verde (ganhou) ou azul (perdeu). */
+@media (prefers-reduced-motion: no-preference) {
+  .pv__valor--ganho {
+    animation: pv-cura 900ms ease-out;
+  }
+  .pv__valor--perda {
+    animation: pv-perda 900ms ease-out;
+  }
+}
+@keyframes pv-perda {
+  from {
+    background: color-mix(in srgb, var(--azul) 45%, transparent);
+    transform: scale(1.18);
+  }
+}
 .pv__entrada {
   flex: 1;
   min-width: 0;
@@ -5167,12 +5197,12 @@ button.combate__pv-valor:hover {
   background: color-mix(in oklab, var(--r-tinta, var(--tinta)) 12%, transparent);
 }
 .quadradinhos i.cheio {
-  background: var(--acento);
+  background: var(--verde);
 }
 .quadradinhos--baixo i.cheio {
-  background: var(--dnd-perigo);
+  background: var(--amarelo);
 }
-.ficha--dnd .quadradinhos--baixo i.cheio {
+.quadradinhos--critico i.cheio {
   background: var(--sangue);
 }
 /* Ficha personalizada: cartão arredondado com borda contínua, placas arredondadas e barras lisas (o D&D tem a forma de objeto). */
@@ -5459,6 +5489,11 @@ button.combate__pv-valor:hover {
   padding: 0 var(--e-12);
 }
 .ficha--dnd .linhas > li:nth-child(odd) > .linha {
+  background: var(--superficie-2);
+}
+/* Perícia: o fundo da linha segue por trás da descrição aberta, num bloco só. */
+.ficha--dnd .linhas > li.pericia:nth-child(odd) {
+  border-radius: 3px;
   background: var(--superficie-2);
 }
 .ficha--dnd .linha:hover {

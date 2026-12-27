@@ -21,11 +21,19 @@ import type {
   PericiaId,
   PoderAtivavel,
   Recurso,
+  Desarmado,
   RegrasDeClasse,
   TipoMovimento,
 } from './tipos'
 
 export interface MecanicaDeLivro {
+  /** Aumentos que a classe dá sozinha, com o teto deles (Campeão Primitivo: For e Con +4, máximo 25). */
+  aumentos?: { valores: Partial<Record<Atributo, number>>; maximo: number }
+  compleicaoPoderosa?: boolean
+  /** Total de itens sintonizados permitidos. */
+  sintonia?: number
+  bonusPericias?: { nome: string; pericias: string[]; bonus: number | string }
+  desarmado?: Desarmado
   /** Nível de classe a partir do qual vale (padrão 1). */
   nivel?: number
   /** Último nível em que vale. */
@@ -140,6 +148,8 @@ const danoExtraDe = (m: MecanicaDeLivro, c: ContextoClasse): DanoExtraDeLivro[] 
       ]
     : []
 
+const desarmadoDe = (d: Desarmado, vars: VariaveisDeFormula): Desarmado => ({ ...d, dado: preencher(d.dado, vars) })
+
 const dicaDe = (m: MecanicaDeLivro): DicaDeAtaque[] => (m.aoAtacar ? [m.aoAtacar] : [])
 
 /** Troca `escolha:ID` pelo valor escolhido (some se vazio). */
@@ -237,6 +247,20 @@ export function regrasDasMecanicas(lista: MecanicaDeLivro[], escolhasDaFonte: Es
     regras.pvExtra = (c) => ativas(c).reduce((n, m) => n + (m.pvPorNivel ?? 0), 0) * c.nivel + ativas(c).reduce((n, m) => n + (m.pvFixo ?? 0), 0)
   if (tem('bonusResistencias'))
     regras.bonusResistencias = (c) => ativas(c).reduce((n, m) => n + (m.bonusResistencias !== undefined ? valorDe(m.bonusResistencias, variaveisDe(c)) : 0), 0)
+  if (tem('aumentos'))
+    regras.aumentosDeClasse = (nivel) => {
+      const m = lista.find((x) => x.aumentos && vale({ ...x, se: undefined }, nivel, {}))?.aumentos
+      return m ? { aumentos: m.valores, maximo: m.maximo } : null
+    }
+  if (tem('compleicaoPoderosa')) regras.compleicaoPoderosa = (c) => ativas(c).some((m) => m.compleicaoPoderosa)
+  if (tem('sintonia')) regras.sintonia = (c) => Math.max(0, ...ativas(c).map((m) => m.sintonia ?? 0))
+  if (tem('bonusPericias'))
+    regras.bonusPericias = (c) =>
+      ativas(c).flatMap((m) => {
+        const b = m.bonusPericias
+        return b ? [{ nome: b.nome, pericias: pericias(b.pericias), bonus: Math.max(0, valorDe(b.bonus, variaveisDe(c))) }] : []
+      })
+  if (tem('desarmado')) regras.desarmado = (c) => ativas(c).flatMap((m) => (m.desarmado ? [desarmadoDe(m.desarmado, variaveisDe(c))] : []))
   if (tem('visaoNoEscuro'))
     regras.visaoNoEscuroExtra = (c) => ativas(c).filter((m) => m.visaoNoEscuro).at(-1)?.visaoNoEscuro ?? null
   if (tem('resistencias')) regras.resistenciasDinamicas = (c) => atributos(ativas(c).flatMap((m) => resolver(m.resistencias, c.escolhas)))
@@ -297,6 +321,8 @@ export function efeitosDasMecanicas(lista: MecanicaDeLivro[], escolhas: Record<s
   if (poderes.length) e.poderes = poderes
   const armas = juntar((m) => m.armas)
   if (armas.length) e.armas = armas
+  const desarmado = ativas.flatMap((m) => (m.desarmado ? [desarmadoDe(m.desarmado, vars)] : []))
+  if (desarmado.length) e.desarmado = desarmado
   const defesa = ativas.find((m) => m.defesaSemArmadura)?.defesaSemArmadura
   if (defesa) e.defesaSemArmadura = defesa
   const recursos = ativas.flatMap((m) => (m.recurso ? [recursoDe(m.recurso, vars)] : []))
@@ -310,6 +336,7 @@ const CHAVES = new Set([
   'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'meiaProficiencia', 'ca', 'defesaSemArmadura', 'deslocamento', 'movimento', 'danoExtra',
   'pvPorNivel', 'pvFixo', 'bonusResistencias', 'visaoNoEscuro', 'resistencias', 'resistenciasDano', 'imunidades', 'pericias', 'especializacoes',
   'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas', 'desMaxArmaduraMedia', 'ativavel', 'quando', 'aoAtacar',
+  'aumentos', 'compleicaoPoderosa', 'sintonia', 'bonusPericias', 'desarmado',
 ])
 const ARMAS_DO_EFEITO = ['pesada', 'distancia', 'corpo']
 const listaDeTexto = (x: unknown) => x === undefined || (Array.isArray(x) && x.every((y) => typeof y === 'string'))
@@ -340,7 +367,13 @@ export function problemaNaMecanica(m: MecanicaDeLivro): string | null {
     const p = problemaNaFormula(m.extra.valor, true)
     if (p) return `${m.extra.nome}: ${p}`
   }
-  for (const v of [m.iniciativa, m.bonusResistencias, m.ca?.bonus]) {
+  if (m.aumentos && (typeof m.aumentos.maximo !== 'number' || !Object.entries(m.aumentos.valores ?? {}).every(([a, v]) => IDS_ATRIBUTO.has(a) && typeof v === 'number')))
+    return 'aumento de atributo inválido'
+  if (m.compleicaoPoderosa !== undefined && typeof m.compleicaoPoderosa !== 'boolean') return 'compleição inválida'
+  if (m.sintonia !== undefined && !Number.isInteger(m.sintonia)) return 'sintonia inválida'
+  if (m.bonusPericias && (typeof m.bonusPericias.nome !== 'string' || !listaDeTexto(m.bonusPericias.pericias) || !m.bonusPericias.pericias)) return 'bônus de perícia inválido'
+  if (m.desarmado && !/^1d\d+$/.test(m.desarmado.dado) && !m.desarmado.dado?.includes('{')) return 'ataque desarmado inválido'
+  for (const v of [m.iniciativa, m.bonusResistencias, m.ca?.bonus, m.bonusPericias?.bonus]) {
     if (v === undefined) continue
     const p = problemaNaFormula(v)
     if (p) return p
