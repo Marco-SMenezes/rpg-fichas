@@ -538,6 +538,7 @@
   font-size: var(--t-36);
 }
 .ficha > .aviso {
+  white-space: pre-line;
   margin-bottom: var(--e-8);
 }
 
@@ -3065,6 +3066,14 @@ html.na-aba-dados .resultado {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--e-12);
+}
+.condicoes__efeitos {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--e-4);
 }
 .condicoes__lista {
   display: grid;

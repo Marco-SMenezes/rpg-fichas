@@ -1,3 +1,4 @@
+import { linhasDaExaustao } from '../dados/condicoes'
 import { describe, expect, it } from 'vitest'
 import { ANTECEDENTES, CLASSES, RACAS } from '../dados'
 import type { EscolhasDeCriacao } from './criacao'
@@ -541,6 +542,13 @@ describe('descansos e exaustão (2014 x 2024)', () => {
     base.pericias.forEach((x, i) => expect(f.pericias[i]!.bonus).toBe(x.bonus - 6))
     expect(f.percepcaoPassiva).toBe(base.percepcaoPassiva)
     expect(calcularFicha(definirExaustao(guerreiro(5, '2024'), 6)).deslocamento).toBe(Math.max(0, base.deslocamento - 9))
+  })
+  it('efeitos da exaustão vêm um por linha, pela regra da edição', () => {
+    expect(linhasDaExaustao(3, '2014')).toEqual(['Desvantagem em testes de habilidade.', 'Deslocamento pela metade.', 'Desvantagem em ataques e testes de resistência.'])
+    expect(linhasDaExaustao(3, '2024')).toEqual(['−6 em todo Teste de d20 (já descontado nos bônus).', 'Deslocamento reduzido em 4,5 m.'])
+    expect(linhasDaExaustao(6, '2024')).toEqual(['−12 em todo Teste de d20 (já descontado nos bônus).', 'Deslocamento reduzido em 9 m.', 'Morte.'])
+    expect(linhasDaExaustao(0, '2024')).toEqual([])
+    expect(calcularFicha(definirExaustao(guerreiro(5, '2024'), 1)).avisos).toContain('Exaustão 1:\n−2 em todo Teste de d20 (já descontado nos bônus).\nDeslocamento reduzido em 1,5 m.')
   })
   it('dano: PV temporários primeiro; zerar com sobra ≥ máximo é morte; dano a 0 PV é falha (crítico: duas)', () => {
     const p = { ...guerreiro(5, '2014'), estado: { ...guerreiro(5, '2014').estado, pvTemporario: 5 } }
