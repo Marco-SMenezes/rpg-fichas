@@ -94,7 +94,7 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 - Abas da ficha e da campanha (`.abas-ficha`): a barra da aba ativa é uma peça só que desliza entre as abas (420ms, `BarraDaAba.tsx`), como no topo.
 - Seções que abrem e fecham: `<details>` (Guia, itens, trilha de evolução) animam a altura em `--mov-abrir` 280ms onde o navegador suporta `::details-content`; os painéis criados no clique (detalhe da magia, lista de livros) entram com `abrir-painel`.
 - Vida no combate: o número pisca vermelho ao perder e verde ao ganhar (900ms, `pv-dano` e `pv-cura`).
-- Vida na ficha: o bloco inteiro pisca vermelho ao perder e verde ao ganhar (900ms, `bloco-perda-*` e `bloco-ganho-*`); os quadradinhos são verdes, amarelos abaixo da metade e vermelhos abaixo de um quarto. Os pontos temporários vêm depois, na cor de destaque (`--acento`). Até 30 de vida máxima é um quadradinho por ponto; acima disso cada um vale 5 e enche em partes.
+- Vida na ficha: o bloco inteiro pisca vermelho ao perder e verde ao ganhar (900ms, `bloco-perda-*` e `bloco-ganho-*`); os quadradinhos são verdes, amarelos abaixo da metade e vermelhos abaixo de um quarto. Os pontos temporários vêm depois, na cor de destaque (`--acento`). Até 30 pontos (vida máxima mais temporários) é um quadradinho por ponto; acima disso cada um vale 5 e enche em partes.
 - Listas (`.elenco__lista`, `.prateleira__livros`): os itens entram em sequência (`--mov-lista` 320ms, 60ms de espera entre os sete primeiros; do oitavo em diante entram juntos).
 - Só `transform` e `opacity` (e cor) animam; nada de `transition: all`.
 - Decoração de hover (como o livro que sobe 4px) fica dentro de `@media (prefers-reduced-motion: no-preference)`. Em `base.css`, movimento reduzido corta durações para 0,01ms.
