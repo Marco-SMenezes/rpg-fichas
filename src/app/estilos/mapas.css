@@ -54,11 +54,43 @@
   align-items: center;
   gap: var(--e-8);
 }
-.mapa__usar {
+.mapas__apagar {
+  align-self: flex-end;
+}
+/* Os controles abaixo do editor, uma coisa por linha e na mesma largura. */
+.mapa__controles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-12);
+  width: 100%;
+  max-width: 420px;
+}
+.mapa__linha {
+  display: flex;
+  gap: var(--e-8);
+}
+.mapa__zoom {
   margin-left: auto;
 }
-.mapas__apagar {
-  margin-left: auto;
+.mapa__medidas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e-12);
+}
+.mapa__medidas label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+}
+.mapa__definicao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  width: 100%;
+  max-width: 420px;
+}
+.mapa__definicao .segmentos button {
+  min-height: var(--toque);
 }
 .mapa__marca {
   display: inline-flex;

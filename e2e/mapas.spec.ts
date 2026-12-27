@@ -309,7 +309,7 @@ test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
   expect(erros).toEqual([])
 })
 
-test('a definição alta troca as imagens e fica guardada no aparelho', async ({ page }) => {
+test('a definição escolhida troca as imagens e fica guardada no aparelho', async ({ page }) => {
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
   nuvem.tabela('mapas').push({
     id: 'm1',
@@ -321,9 +321,12 @@ test('a definição alta troca as imagens e fica guardada no aparelho', async ({
   await page.goto('#/c/c1/mapas/m1')
   const pilar = page.locator('.mapa__desenho image[href*="pilar"]')
   await expect(pilar).toHaveAttribute('href', /mapas\/pintado\/pilar\.webp$/)
-  const botao = page.getByRole('button', { name: 'Alta definição' })
-  await botao.click()
-  await expect(botao).toHaveAttribute('aria-pressed', 'true')
+  const opcao = (nome: string) => page.getByRole('group', { name: 'Definição' }).getByRole('button', { name: nome })
+  await expect(opcao('Média')).toHaveAttribute('aria-pressed', 'true')
+  await opcao('Baixa').click()
+  await expect(pilar).toHaveAttribute('href', /mapas\/pintado\/baixa\/pilar\.webp$/)
+  await opcao('Alta').click()
+  await expect(opcao('Alta')).toHaveAttribute('aria-pressed', 'true')
   await expect(pilar).toHaveAttribute('href', /mapas\/pintado\/alta\/pilar\.webp$/)
   await page.reload()
   await expect(pilar).toHaveAttribute('href', /alta\/pilar\.webp$/)

@@ -18,7 +18,7 @@ import {
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { usePersonagens } from '../../estado'
 import { caminho } from '../../rotas'
-import { BotaoDeDefinicao } from './BotaoDeDefinicao'
+import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ficha, type Ponto } from './DesenhoDoMapa'
 import '../../estilos/mapas.css'
 
@@ -258,8 +258,8 @@ export function MapaDoCombate({
         <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 60} onClick={() => setZoom((z) => z + 5)}>
           +
         </button>
-        <BotaoDeDefinicao />
       </div>
+      <SeletorDeDefinicao />
     </div>
   )
 }

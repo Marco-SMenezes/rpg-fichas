@@ -30,7 +30,7 @@ import { apagarMapa, carregarMesa, criarMapa, listarMapas, porNaMesa, salvarMapa
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
-import { BotaoDeDefinicao } from './BotaoDeDefinicao'
+import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
 import { MenuDoMapa, type Abertura, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
@@ -257,32 +257,34 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           aoEscolherFundo={(fundo) => mudar({ ...mapa, fundo: fundo === 'rocha' ? undefined : fundo })}
         />
       </div>
-      <div className="mapa__barra">
-        <button
-          type="button"
-          className="botao"
-          disabled={!passado.length}
-          onClick={() => {
-            setMapa(passado[passado.length - 1]!)
-            setPassado((p) => p.slice(0, -1))
-          }}
-        >
-          Desfazer
-        </button>
-        <button type="button" className="botao" aria-label="Diminuir o zoom" disabled={zoom <= 15} onClick={() => setZoom((z) => z - 5)}>
-          <Icone nome="menos" />
-        </button>
-        <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 60} onClick={() => setZoom((z) => z + 5)}>
-          <Icone nome="mais" />
-        </button>
-        <BotaoDeDefinicao />
-        <button type="button" className="botao botao--primario mapa__usar" onClick={() => void usarNoCombate()}>
+      <div className="mapa__controles">
+        <div className="mapa__linha">
+          <button
+            type="button"
+            className="botao"
+            disabled={!passado.length}
+            onClick={() => {
+              setMapa(passado[passado.length - 1]!)
+              setPassado((p) => p.slice(0, -1))
+            }}
+          >
+            Desfazer
+          </button>
+          <button type="button" className="botao mapa__zoom" aria-label="Diminuir o zoom" disabled={zoom <= 15} onClick={() => setZoom((z) => z - 5)}>
+            <Icone nome="menos" />
+          </button>
+          <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 60} onClick={() => setZoom((z) => z + 5)}>
+            <Icone nome="mais" />
+          </button>
+        </div>
+        <SeletorDeDefinicao />
+        <div className="mapa__medidas">
+          {medida('Largura', mapa.largura, (n) => redimensionar(mapa, n, mapa.altura))}
+          {medida('Altura', mapa.altura, (n) => redimensionar(mapa, mapa.largura, n))}
+        </div>
+        <button type="button" className="botao botao--primario" onClick={() => void usarNoCombate()}>
           Usar no combate
         </button>
-      </div>
-      <div className="mapa__barra">
-        {medida('Largura', mapa.largura, (n) => redimensionar(mapa, n, mapa.altura))}
-        {medida('Altura', mapa.altura, (n) => redimensionar(mapa, mapa.largura, n))}
         <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
           <Icone nome="lixo" />
           Apagar mapa

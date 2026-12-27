@@ -3,14 +3,24 @@ import { useSyncExternalStore } from 'react'
 import { arte } from './arte'
 import type { TipoDeEstilo } from './mapa'
 
-const CHAVE = 'tomo:mapa-alta-definicao'
+export type Definicao = 'baixa' | 'media' | 'alta'
+export const DEFINICOES: { id: Definicao; nome: string }[] = [
+  { id: 'baixa', nome: 'Baixa' },
+  { id: 'media', nome: 'Média' },
+  { id: 'alta', nome: 'Alta' },
+]
+
+const CHAVE = 'tomo:mapa-definicao'
 const ouvintes = new Set<() => void>()
 
-function ler() {
+function ler(): Definicao {
   try {
-    return localStorage.getItem(CHAVE) === '1'
+    const d = localStorage.getItem(CHAVE)
+    if (DEFINICOES.some((x) => x.id === d)) return d as Definicao
+    // A escolha da primeira versão, que só ligava e desligava a alta.
+    return localStorage.getItem('tomo:mapa-alta-definicao') === '1' ? 'alta' : 'media'
   } catch {
-    return false
+    return 'media'
   }
 }
 
@@ -19,11 +29,11 @@ function assinar(ouvir: () => void) {
   return () => void ouvintes.delete(ouvir)
 }
 
-export const useAlta = () => useSyncExternalStore(assinar, ler)
+export const useDefinicao = () => useSyncExternalStore(assinar, ler)
 
-export function mudarAlta(alta: boolean) {
+export function mudarDefinicao(definicao: Definicao) {
   try {
-    localStorage.setItem(CHAVE, alta ? '1' : '0')
+    localStorage.setItem(CHAVE, definicao)
   } catch {
     // Sem armazenamento (navegação privada), a escolha não fica guardada.
   }
@@ -32,6 +42,6 @@ export function mudarAlta(alta: boolean) {
 
 /** `arte` já na definição escolhida neste aparelho. */
 export function useArte() {
-  const alta = useAlta()
-  return (estilo: TipoDeEstilo, nome: string) => arte(estilo, nome, alta)
+  const definicao = useDefinicao()
+  return (estilo: TipoDeEstilo, nome: string) => arte(estilo, nome, definicao)
 }

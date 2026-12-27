@@ -110,7 +110,12 @@ def liquido(estilo, nome, cores):
 def gravar(imagem, caminho, opaca):
     caminho.parent.mkdir(parents=True, exist_ok=True)
     pil = Image.fromarray((imagem * 255 + .5).astype(np.uint8), 'RGBA')
-    (pil.convert('RGB') if opaca else pil).save(caminho, 'WEBP', quality=84, method=6)
+    pil = pil.convert('RGB') if opaca else pil
+    pil.save(caminho, 'WEBP', quality=84, method=6)
+    if ALTA == 1:
+        # A definição baixa do site: a mesma imagem pela metade.
+        (caminho.parent / 'baixa').mkdir(exist_ok=True)
+        pil.resize((pil.width // 2, pil.height // 2), Image.LANCZOS).save(caminho.parent / 'baixa' / caminho.name, 'WEBP', quality=80, method=6)
 
 
 def main(bruto, saida):
