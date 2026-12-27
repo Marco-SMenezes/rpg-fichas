@@ -5,14 +5,14 @@ import type { TipoDeEstilo, TipoDeJanela, TipoDePorta } from '../../../mapas/map
 
 /** Puxador de ferro: uma barrinha de cada lado da folha. */
 function Puxador({ x }: { x: number }) {
-  return <path d={`M${x} -5.800h-3.500M${x} 5.800h-3.500`} fill="none" stroke="#2a2a2e" strokeWidth={2} strokeLinecap="round" />
+  return <path d={`M${x} -4.200h-3M${x} 4.200h-3`} fill="none" stroke="#2a2a2e" strokeWidth={1.6} strokeLinecap="round" />
 }
 
 /** Quanto o vão passa da casa para cada lado, para caber a folha aberta e ainda passar alguém. */
 export const FOLGA_DA_PORTA = 6
 
 /** Quanto a janela fica para dentro de cada face do muro. */
-export const RECUO_DA_JANELA = 2.4
+export const RECUO_DA_JANELA = 1.5
 
 /** `dentro` diz de que lado do muro fica o piso, nas medidas da borda deitada: 1 embaixo, -1 em cima. */
 export function PortaDoMapa({
@@ -36,7 +36,7 @@ export function PortaDoMapa({
   const folha = (
     <>
       {/* A imagem da folha tem um terço da largura em altura; a grossura fica a mesma em qualquer vão. */}
-      <image href={arte(estilo, `porta-${dupla ? 'madeira' : tipo}`)} y={-7} width={w} height={14} preserveAspectRatio="none" />
+      <image href={arte(estilo, `porta-${dupla ? 'madeira' : tipo}`)} y={-5} width={w} height={10} preserveAspectRatio="none" />
       {comPuxador && <Puxador x={w - 0.8} />}
     </>
   )
@@ -53,7 +53,7 @@ export function PortaDoMapa({
       </g>
       {/* Batentes finos, da espessura do muro. */}
       {[-FOLGA_DA_PORTA, U + FOLGA_DA_PORTA].map((bx) => (
-        <image key={bx} href={arte(estilo, 'poste-pedra')} x={bx - 5.5} y={-26} width={11} height={52} preserveAspectRatio="none" />
+        <image key={bx} href={arte(estilo, 'poste-pedra')} x={bx - 4} y={-19} width={8} height={38} preserveAspectRatio="none" />
       ))}
     </g>
   )
@@ -65,7 +65,7 @@ export function JanelaDoMapa({
   estilo,
   tipo = 'arco',
   dentro = 1,
-  grossura = 11,
+  grossura = 8,
 }: {
   chave: string
   estilo: TipoDeEstilo
@@ -88,18 +88,13 @@ export function JanelaDoMapa({
             <path
               d={Array.from(
                 { length: 9 },
-                (_, i) => `M${-4.5 + i * 4.33} ${-meia + 1.8}l4.330 ${meia * 2 - 3.6}m0 ${3.6 - meia * 2}l-4.330 ${meia * 2 - 3.6}`,
+                (_, i) => `M${-4.5 + i * 4.33} ${-meia + 1}l4.330 ${meia * 2 - 2}m0 ${2 - meia * 2}l-4.330 ${meia * 2 - 2}`,
               ).join('')}
               stroke="#c3d2d6"
               strokeWidth={0.35}
               opacity={0.7}
             />
-            <path
-              d={`M-1 ${meia - 2.2}l5 ${4.4 - meia * 2}M20 ${meia - 2.2}l5 ${4.4 - meia * 2}`}
-              stroke="#f2fafb"
-              strokeWidth={1.6}
-              opacity={0.55}
-            />
+            <path d={`M-1 ${meia - 1}l5 ${2 - meia * 2}M20 ${meia - 1}l5 ${2 - meia * 2}`} stroke="#f2fafb" strokeWidth={1.2} opacity={0.55} />
           </>
         )}
         <image
@@ -117,7 +112,7 @@ export function JanelaDoMapa({
             [33, -58, -1],
           ].map(([px, giro, lado]) => (
             <g key={px} transform={`translate(${px},${-meia}) rotate(${giro}) scale(1,${lado})`}>
-              <image href={arte(estilo, 'folha-de-janela')} y={-2.4} width={18} height={4.8} preserveAspectRatio="none" />
+              <image href={arte(estilo, 'folha-de-janela')} y={-1.8} width={18} height={3.6} preserveAspectRatio="none" />
             </g>
           ))}
       </g>

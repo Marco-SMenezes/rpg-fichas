@@ -27,7 +27,9 @@ export interface Desenho {
   postes: { x: number; y: number; muro: TipoDeParede }[]
 }
 
-export const grossuraDoMuro = (muro: TipoDeParede) => (muro === 'cantaria' ? 15 : 11)
+/** As imagens dos muros foram geradas mais grossas: o desenho as aperta por este fator na espessura. */
+export const AFINAR = 0.72
+export const grossuraDoMuro = (muro: TipoDeParede) => (muro === 'cantaria' ? 15 : 11) * AFINAR
 
 const quadrado = (x: number, y: number) => `M${x} ${y}h${U}v${U}h${-U}z`
 const variante = (x: number, y: number, d: string): 1 | 2 => ((x * 7 + y * 13 + (d === 'v' ? 5 : 0)) % 5 < 2 ? 2 : 1)

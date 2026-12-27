@@ -10,7 +10,7 @@ import numpy as np
 from mathutils import Vector
 
 ESTILOS = ('pintado', 'semi', 'realista')
-ALTA = 2 if os.environ.get('ALTA') else 1  # ALTA=1 gera as peças com o dobro de pixels
+ALTA = int(os.environ.get('ALTA') or 1)  # ALTA=3 gera as peças com o triplo de pixels por lado
 PX = 96 * ALTA   # pixels por casa
 PERIODO = 4      # casas que um piso cobre antes de repetir
 MARGEM = 0.25    # sobra em volta dos objetos, para a sombra

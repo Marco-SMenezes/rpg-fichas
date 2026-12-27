@@ -15,7 +15,7 @@ import {
 } from '../../../mapas/mapa'
 import { CASAS_DO_LADRILHO } from '../../../mapas/arte'
 import { useArte } from '../../../mapas/definicao'
-import { desenharMapa, grossuraDoMuro, U } from '../../../mapas/desenho'
+import { desenharMapa, AFINAR, grossuraDoMuro, U } from '../../../mapas/desenho'
 import { useZoomDoMapa } from './gestosDoMapa'
 import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa, RECUO_DA_JANELA } from './PortaDoMapa'
 import { DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
@@ -43,10 +43,10 @@ const iniciais = (nome: string) => (nome.trim()[0] ?? '?').toUpperCase() + (/\s(
 /** A tocha encosta no muro ao lado dela, se houver. */
 function encostar(o: Objeto, muros: Set<string>): ObjetoPosto {
   if (o.tipo !== 'tocha') return o
-  if (muros.has(`${o.x},${o.y},h`)) return { ...o, dy: -10 }
-  if (muros.has(`${o.x},${o.y},v`)) return { ...o, dx: -12 }
-  if (muros.has(`${o.x + 1},${o.y},v`)) return { ...o, dx: 12 }
-  if (muros.has(`${o.x},${o.y + 1},h`)) return { ...o, dy: 10 }
+  if (muros.has(`${o.x},${o.y},h`)) return { ...o, dy: -8 }
+  if (muros.has(`${o.x},${o.y},v`)) return { ...o, dx: -10 }
+  if (muros.has(`${o.x + 1},${o.y},v`)) return { ...o, dx: 10 }
+  if (muros.has(`${o.x},${o.y + 1},h`)) return { ...o, dy: 8 }
   return o
 }
 
@@ -129,7 +129,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           .map(([k, v]) => {
             const [x, y, d] = k.split(',')
             // A porta leva o muro inteiro; a janela, mais fina, só o miolo dele.
-            const meia = v === 'porta' ? 10 : grossuraDoMuro(muroEm(mapa, k)) / 2 - RECUO_DA_JANELA
+            const meia = v === 'porta' ? 10 * AFINAR : grossuraDoMuro(muroEm(mapa, k)) / 2 - RECUO_DA_JANELA
             return (
               <rect
                 key={k}
@@ -147,7 +147,14 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
         {p.muros.map((t) => (
           <g key={t.chave} className={t.diagonal ? 'mapa__canto' : undefined} transform={t.transform}>
             {/* A imagem do muro cobre uma casa e meia, com o trecho no meio. */}
-            <image href={arte(estilo, `muro-${t.muro}-${t.variante}`)} x={-0.75 * U} y={-0.75 * U} width={1.5 * U} height={1.5 * U} />
+            <image
+              href={arte(estilo, `muro-${t.muro}-${t.variante}`)}
+              x={-0.75 * U}
+              y={-0.75 * U * AFINAR}
+              width={1.5 * U}
+              height={1.5 * U * AFINAR}
+              preserveAspectRatio="none"
+            />
           </g>
         ))}
       </g>
@@ -164,7 +171,14 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           />
         ))}
       {p.postes.map((q) => (
-        <image key={`${q.x},${q.y}`} href={arte(estilo, `poste-${q.muro}`)} x={q.x - 0.75 * U} y={q.y - 0.75 * U} width={1.5 * U} height={1.5 * U} />
+        <image
+          key={`${q.x},${q.y}`}
+          href={arte(estilo, `poste-${q.muro}`)}
+          x={q.x - 0.75 * U * AFINAR}
+          y={q.y - 0.75 * U * AFINAR}
+          width={1.5 * U * AFINAR}
+          height={1.5 * U * AFINAR}
+        />
       ))}
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')

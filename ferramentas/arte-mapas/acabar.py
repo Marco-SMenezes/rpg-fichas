@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-ALTA = 2 if os.environ.get('ALTA') else 1  # o mesmo do gerar.py: os filtros crescem junto
+ALTA = int(os.environ.get('ALTA') or 1)  # ALTA=3 gera as peças com o triplo de pixels por lado
 PX, LADO = 96, 4 * 96
 TINTA = np.array([.09, .055, .04], np.float32)
 # (limite das normais, espessura, força do traço)
@@ -70,7 +70,7 @@ def acabar(estilo, cor, normais, pedacos, emenda):
     # Tira o véu quase invisível que o chão de sombra deixa em volta da peça.
     alfa = np.where(normais[..., 3] > .5, alfa, np.clip((alfa - .09) / .91, 0, 1))
     if estilo == 'pintado':
-        rgb = kuwahara(rgb, 4 * ALTA)
+        rgb = kuwahara(rgb, 4 if ALTA == 1 else 2 * ALTA)
         grao = np.tile(ruido((n, n), 2.5 * ALTA, 1), (3, 3)) if emenda else ruido(alfa.shape, 2.5 * ALTA, 1)
         rgb = rgb * (1 + .05 * grao[..., None])
         rgb = rgb + (rgb - ndimage.gaussian_filter(rgb, (5 * ALTA, 5 * ALTA, 0))) * .35
