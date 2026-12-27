@@ -8,6 +8,7 @@ python3 -m venv venv && venv/bin/pip install bpy numpy pillow scipy
 venv/bin/python baixar.py /tmp/assets
 venv/bin/python gerar.py /tmp/assets /tmp/bruto            # os três estilos
 venv/bin/python acabar.py /tmp/bruto ../../public/mapas    # traço, textura de pintura e WebP
+                                                       # o acabar.py também acende o fogo da tocha e da lareira (fogo.py)
 venv/bin/python tintas.py ../../public/mapas               # camadas de cor (rode depois de copiar baixa/ e alta/)
 ```
 

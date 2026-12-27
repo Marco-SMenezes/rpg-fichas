@@ -63,12 +63,15 @@ export function converterPara2024(p: Personagem): ConversaoPara2024 | null {
   if (p.subclasseId && p.nivel >= classe.nivelSubclasse && !subclasse)
     avisos.push('Escolha de novo a subclasse: a de 2014 não tem par exato no livro de 2024.')
 
-  const raca = RACAS.find((r) => r.id === `${p.racaId}-24`)
+  // O Tiefling mudou de nome no livro de 2024.
+  const raca = RACAS.find((r) => r.id === `${p.racaId === 'tiefling' ? 'tiferino' : p.racaId}-24`)
   if (raca?.subracas.length) avisos.push(`Escolha a ${raca.rotuloDaSubraca?.toLowerCase() ?? 'linhagem'} da espécie.`)
   if (raca?.talento) avisos.push('Escolha o talento de Origem do traço Versátil.')
   if (raca && ['elfo-24', 'gnomo-24', 'tiferino-24'].includes(raca.id)) avisos.push('Escolha o atributo de conjuração da espécie.')
 
-  const antecedente = ANTECEDENTES.find((a) => a.id === `${p.antecedenteId}-24`)
+  // A ficha de 2014 pode já ter um antecedente de 2024 (a escolha é por item).
+  const antecedenteId = p.antecedenteId.endsWith('-24') ? p.antecedenteId : `${p.antecedenteId}-24`
+  const antecedente = ANTECEDENTES.find((a) => a.id === antecedenteId)
   avisos.push(
     antecedente
       ? 'Escolha os aumentos de atributo do antecedente (+2/+1 ou +1/+1/+1).'
