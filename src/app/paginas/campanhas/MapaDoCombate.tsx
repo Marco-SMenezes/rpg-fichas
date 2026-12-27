@@ -1,4 +1,4 @@
-/** O mapa no combate: fichas ao vivo para a mesa toda; o mestre também revela e esconde áreas. */
+/** O mapa no combate: fichas ao vivo para a mesa toda. Só o mestre mexe; o jogador olha (e aproxima na própria tela). */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { alcance, andavel, bordaPerto, metrosDoTexto, revelarArea, usarPorta, portaEm, type Casa, type Mapa } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
@@ -18,6 +18,7 @@ import {
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { usePersonagens } from '../../estado'
 import { caminho } from '../../rotas'
+import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ficha, type Ponto } from './DesenhoDoMapa'
 import '../../estilos/mapas.css'
 
@@ -121,12 +122,11 @@ export function MapaDoCombate({
     )
   }
 
-  const minha = (p: Participante) => c.souMestre || (p.tipo === 'jogador' && !!p.personagem_id && fichas.some((f) => f.id === p.personagem_id))
   const noMapa = participantes.filter((p) => {
     const casa = posicoes[p.id]
     return casa && casa.x < mapa.largura && casa.y < mapa.altura
   })
-  const fora = participantes.filter((p) => !noMapa.includes(p) && minha(p))
+  const fora = c.souMestre ? participantes.filter((p) => !noMapa.includes(p)) : []
   const escolhida = participantes.find((p) => p.id === selecionada)
 
   const metros = (p: Participante): number | null => {
@@ -173,6 +173,7 @@ export function MapaDoCombate({
   const desenho: Ficha[] = noMapa.map((p) => ({
     id: p.id,
     nome: p.nome,
+    foto: p.foto,
     casa: posicoes[p.id]!,
     lado: p.tipo === 'monstro' ? 'inimigo' : 'jogador',
     selecionada: selecionada === p.id,
@@ -231,17 +232,12 @@ export function MapaDoCombate({
         previa={arraste}
         fichas={desenho}
         escondidas={c.souMestre ? revelado : null}
-        aoApontar={tocar}
+        aoApontar={c.souMestre ? tocar : undefined}
         aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
         aoSoltar={soltar}
-        aoEscolherFicha={(id) => {
-          const p = participantes.find((x) => x.id === id)
-          if (p && minha(p)) setSelecionada((s) => (s === id ? null : id))
-        }}
-        aoTeclarNaFicha={(id, dx, dy) => {
-          const p = participantes.find((x) => x.id === id)
-          if (p && minha(p)) mover(id, { x: posicoes[id]!.x + dx, y: posicoes[id]!.y + dy })
-        }}
+        aoCancelar={() => setArraste(null)}
+        aoEscolherFicha={c.souMestre ? (id) => setSelecionada((s) => (s === id ? null : id)) : undefined}
+        aoTeclarNaFicha={c.souMestre ? (id, dx, dy) => mover(id, { x: posicoes[id]!.x + dx, y: posicoes[id]!.y + dy }) : undefined}
       />
       <div className="mapa__barra">
         {fora.map((p) => (
@@ -263,10 +259,12 @@ export function MapaDoCombate({
           +
         </button>
       </div>
+      <SeletorDeDefinicao />
     </div>
   )
 }
 
 function Marca({ p }: { p: Participante }) {
+  if (p.foto) return <img className="mapa__marcador mapa__marcador--foto" src={p.foto} alt="" />
   return <span className={`mapa__marcador mapa__marcador--${p.tipo === 'monstro' ? 'inimigo' : 'jogador'}`} aria-hidden="true" />
 }

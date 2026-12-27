@@ -84,6 +84,10 @@ export async function moverFicha(participanteId: string, combateId: string, casa
   )
 }
 
+export async function tirarFicha(participanteId: string): Promise<void> {
+  await chamar((c) => c.from('posicoes_no_mapa').delete().eq('participante_id', participanteId))
+}
+
 export function ouvirMapa(combateId: string, aoMudar: () => void): () => void {
   let parar = () => {}
   let parado = false

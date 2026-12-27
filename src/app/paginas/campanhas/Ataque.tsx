@@ -144,7 +144,7 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
 
   function rolarDano() {
     const d = opcoes.dano()
-    const r = rolar(d?.expressao ?? ataque!.dano, { rotulo: `${rotulo} (dano)${d?.sufixo ?? ''}`, critico: rolado?.resultado === 'critico' })
+    const r = rolar(d?.expressao ?? ataque!.dano, { rotulo: `${rotulo} (dano)${d?.sufixo ?? ''}`, critico: rolado?.resultado === 'critico', extraNoCritico: d?.extraNoCritico })
     if (!r) return
     setDano(r.total)
     d?.gastar()

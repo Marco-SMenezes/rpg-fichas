@@ -244,8 +244,8 @@ describe('CA na forma com efeitos ligados', () => {
   it('soma Escudo da Fé, respeita a CA mínima da Pele-Casca e aceita Armadura Arcana', () => {
     expect(caNaForma(com())).toBe(12)
     expect(caNaForma(com('escudo-da-fe'))).toBe(14)
-    expect(caNaForma(com('pele-casca'))).toBe(17)
-    expect(caNaForma(com('pele-casca', 'escudo-da-fe'))).toBe(19)
+    expect(caNaForma(com('pele-casca'))).toBe(16)
+    expect(caNaForma(com('pele-casca', 'escudo-da-fe'))).toBe(16)
     expect(caNaForma(com('armadura-arcana'))).toBe(15)
   })
 })

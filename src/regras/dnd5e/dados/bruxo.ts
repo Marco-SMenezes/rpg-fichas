@@ -15,7 +15,7 @@ const NOME_PACTO = { corrente: 'Pacto da Corrente', lamina: 'Pacto da Lâmina', 
 
 /** Invocações Místicas (LdJ p. 61–62): nome, resumo e pré-requisitos. */
 const INVOCACOES: Invocacao[] = [
-  { nome: 'Armadura de Sombras', resumo: 'Armadura arcana em si mesmo à vontade.', pacto: 'tomo' },
+  { nome: 'Armadura de Sombras', resumo: 'Armadura arcana em si mesmo à vontade.' },
   { nome: 'Correntes de Cárceri', resumo: 'Imobilizar monstro em celestial, corruptor ou elemental à vontade.', nivel: 15, pacto: 'corrente' },
   { nome: 'Encharcar a Mente', resumo: 'Lentidão uma vez por descanso longo com espaço de bruxo.', nivel: 5 },
   { nome: 'Escultor de Carne', resumo: 'Metamorfose uma vez por descanso longo com espaço de bruxo.', nivel: 7 },

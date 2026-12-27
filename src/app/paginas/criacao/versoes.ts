@@ -87,10 +87,10 @@ export function diferencasDaEspecie(e14: Raca, e24: Raca): DiferencasDeVersoes {
   return d
 }
 
-export function diferencasDoAntecedente(a14: Antecedente, a24: Antecedente): DiferencasDeVersoes {
+export function diferencasDoAntecedente(a14: Antecedente, a24: Antecedente, somaAtributos = true): DiferencasDeVersoes {
   const d = vazio()
   d.e5.push(`Característica: ${a14.caracteristica.nome}`)
   d.e55.push(`Característica: ${a24.caracteristica.nome}`)
-  if (a24.talento) d.e55.push('Dá aumentos de atributo e um talento de Origem')
+  if (a24.talento) d.e55.push(somaAtributos ? 'Dá aumentos de atributo e um talento de Origem' : 'Dá um talento de Origem')
   return d
 }

@@ -103,6 +103,8 @@ export interface OpcoesDeRolagem {
   modo?: Modo
   /** Crítico: dobra a quantidade de dados (LdJ p. 198). */
   critico?: boolean
+  /** Dados que só entram no crítico e não dobram ("2d12"). */
+  extraNoCritico?: string
   aleatorio?: Aleatorio
   secreta?: boolean
 }
@@ -117,8 +119,9 @@ export function rolar(texto: string, opcoes: OpcoesDeRolagem = {}): Rolagem | nu
   let contagem = 0
   const contaSucessos = expressao.dados.some((t) => t.regra?.tipo === 'sucesso')
 
-  for (const termo of expressao.dados) {
-    const quantidade = critico ? termo.quantidade * 2 : termo.quantidade
+  const aMais = critico && opcoes.extraNoCritico ? (interpretar(opcoes.extraNoCritico)?.dados ?? []) : []
+  for (const [i, termo] of [...expressao.dados, ...aMais].entries()) {
+    const quantidade = critico && i < expressao.dados.length ? termo.quantidade * 2 : termo.quantidade
     const comVantagem = termo.lados === 20 && quantidade === 1 && modo !== 'normal'
     if (comVantagem) {
       const a = rolarDado(20, aleatorio)

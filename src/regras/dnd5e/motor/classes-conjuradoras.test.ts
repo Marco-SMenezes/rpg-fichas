@@ -205,7 +205,7 @@ describe('pré-requisitos das invocações (LdJ p. 61)', () => {
   })
 
   it('invocação de pacto não vale no 2º nível, antes de existir pacto', () => {
-    expect(() => ate('bruxo', 2, 'corruptor', { invocacao1: 'Armadura de Sombras' })).toThrow(/Pacto do Tomo/)
+    expect(() => ate('bruxo', 2, 'corruptor', { invocacao1: 'Livro de Segredos Antigos' })).toThrow(/Pacto do Tomo/)
   })
 
   it('nível exigido continua valendo', () => {

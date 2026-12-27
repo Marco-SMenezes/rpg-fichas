@@ -116,7 +116,7 @@ describe('atributos que vêm do antecedente', () => {
 describe('criação com antecedente de 2024', () => {
   const criar = (aumentosDoAntecedente?: Record<string, number>) => {
     registrarLivro('phb24', { especies: [especie], antecedentes: [origem] })
-    return criarPersonagem({ ...base, aumentosDoAntecedente }, new Date('2026-01-01T00:00:00Z'))
+    return criarPersonagem({ ...base, edicao: '2024', aumentosDoAntecedente }, new Date('2026-01-01T00:00:00Z'))
   }
 
   it('guarda a escolha na ficha e já conta a Constituição nos PV do 1º nível', () => {
@@ -125,6 +125,13 @@ describe('criação com antecedente de 2024', () => {
     // Guerreiro d10: 10 + mod(13 + 2 = 15) = 12; sem o aumento seria 10 + mod(13) = 11.
     expect(com.estado.pvAtual).toBe(12)
     expect(criar().estado.pvAtual).toBe(11)
+  })
+
+  it('ficha de 2014 não guarda nem conta o aumento, mesmo com antecedente de 2024', () => {
+    registrarLivro('phb24', { especies: [especie], antecedentes: [origem] })
+    const p = criarPersonagem({ ...base, aumentosDoAntecedente: { con: 2, for: 1 } }, new Date('2026-01-01T00:00:00Z'))
+    expect(p.aumentosDoAntecedente).toBeUndefined()
+    expect(p.estado.pvAtual).toBe(11)
   })
 
   it('escolha inválida não é guardada nem conta', () => {

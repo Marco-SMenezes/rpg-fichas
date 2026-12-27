@@ -8,7 +8,7 @@ import { obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../dados
 import { HISTORIA_VAZIA, PERSONALIDADE_VAZIA } from '../dados/historia'
 import type { EscolhasRaciais, Especializavel, Historia, ItemInventario, Personagem, Personalidade, PericiaId, ValoresAtributos } from '../tipos'
 import { modificador, pvPrimeiroNivel } from './calculos'
-import type { Edicao } from '../edicoes'
+import { edicaoDaFicha, type Edicao } from '../edicoes'
 import { aumentosValidosDoAntecedente } from './ficha'
 
 export type Aleatorio = () => number
@@ -229,7 +229,8 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
   const antecedente = obterAntecedente(escolhas.antecedenteId)
   const raca = obterRaca(escolhas.racaId)
   const subraca = obterSubraca(raca, escolhas.subracaId)
-  const doAntecedente = aumentosValidosDoAntecedente(antecedente, escolhas.aumentosDoAntecedente)
+  // O aumento do antecedente é regra de 2024: em ficha de 2014 quem dá os atributos é a espécie.
+  const doAntecedente = edicaoDaFicha(escolhas) === '2024' ? aumentosValidosDoAntecedente(antecedente, escolhas.aumentosDoAntecedente) : {}
   const con =
     escolhas.atributosBase.con +
     (doAntecedente.con ?? 0) +

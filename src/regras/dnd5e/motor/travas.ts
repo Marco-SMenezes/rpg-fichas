@@ -266,7 +266,8 @@ export function motivoParaPreparar(p: Personagem, id: string): string | null {
   const atual = p.magias.find((x) => x.id === id)
   const max = limitesDeMagia(p).preparadas
   if (!atual || atual.preparada || max === null) return null
-  return contagemDeMagias(p).preparadas >= max ? `Você já preparou as ${max} magias deste nível.` : null
+  if (contagemDeMagias(p).preparadas < max) return null
+  return max === 1 ? 'Você já preparou a magia deste nível.' : `Você já preparou as ${max} magias deste nível.`
 }
 
 /* ---------- Excessos ---------- */

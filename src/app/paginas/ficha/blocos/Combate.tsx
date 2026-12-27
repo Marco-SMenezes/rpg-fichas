@@ -163,7 +163,7 @@ function DialogoAtaque(props: {
               className="botao"
               onClick={() => {
                 const d = o.dano()!
-                rolar(d.expressao, { rotulo: `Dano: ${ataque.nome}${d.sufixo}`, critico: d.critico })
+                rolar(d.expressao, { rotulo: `Dano: ${ataque.nome}${d.sufixo}`, critico: d.critico, extraNoCritico: d.extraNoCritico })
                 d.gastar()
                 aoFechar()
               }}

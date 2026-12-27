@@ -54,11 +54,48 @@
   align-items: center;
   gap: var(--e-8);
 }
-.mapa__usar {
+.mapas__apagar {
+  align-self: flex-end;
+}
+/* Os controles abaixo do editor, uma coisa por linha e na mesma largura. */
+.mapa__controles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-12);
+  width: 100%;
+  max-width: 420px;
+}
+.mapa__linha {
+  display: flex;
+  gap: var(--e-8);
+}
+.mapa__zoom {
   margin-left: auto;
 }
-.mapas__apagar {
-  margin-left: auto;
+.mapa__medidas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e-12);
+}
+.mapa__medida {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-8);
+}
+.mapa__medidas label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+}
+.mapa__definicao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  width: 100%;
+  max-width: 420px;
+}
+.mapa__definicao .segmentos button {
+  min-height: var(--toque);
 }
 .mapa__marca {
   display: inline-flex;
@@ -81,6 +118,8 @@
   max-width: 100%;
   max-height: 70vh;
   overflow: auto;
+  /* A pinça e os dois toques aproximam o mapa, não a página. */
+  touch-action: pan-x pan-y;
   border: 1px solid var(--linha-forte);
   border-radius: var(--raio-g);
   background: #1a1715;
@@ -89,6 +128,14 @@
   display: block;
   margin: 0 auto;
   user-select: none;
+}
+/* No editor, a beira do mapa aparece quando ele é menor que o quadro. */
+.mapas .mapa__desenho {
+  outline: 1px solid #8a7f70;
+}
+.mapa__area .mapa__quadro {
+  /* Para o topo do quadro não parar embaixo da barra do site. */
+  scroll-margin-top: 72px;
 }
 .mapa__desenho--desenhando {
   touch-action: none;
@@ -106,9 +153,11 @@
   min-width: 0;
 }
 .mapa__area .mapa__quadro {
-  min-height: 500px;
+  /* Cabe o menu inteiro, com os botões de fundo e de estilo no fim. */
+  min-height: 674px;
 }
 .mapa__menu {
+  /* A altura vem da coluna de ferramentas, e a lista de estilos encosta embaixo, junto do botão dela. */
   position: absolute;
   top: var(--e-8);
   left: var(--e-8);
@@ -137,6 +186,17 @@
   background: none;
   color: var(--tinta);
   cursor: pointer;
+}
+.mapa__coluna--nomes {
+  align-self: flex-end;
+}
+.mapa__coluna--nomes .mapa__item {
+  width: auto;
+  height: auto;
+  min-width: 92px;
+  gap: 2px;
+  padding: var(--e-4);
+  font-size: 0.75rem;
 }
 .mapa__item--fundo {
   margin-top: var(--e-4);
@@ -176,9 +236,30 @@
   stroke-width: 2.5;
   stroke-dasharray: 7 5;
 }
+.mapa__fantasma {
+  pointer-events: none;
+}
+.mapa__fantasma-peca {
+  opacity: 0.6;
+}
+.mapa__fantasma-caixa {
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.mapa__fantasma--fora .mapa__fantasma-caixa {
+  fill: rgb(214 69 65 / 0.3);
+  stroke: #d64541;
+}
+.mapa__guia {
+  fill: rgb(255 255 255 / 0.14);
+}
 .mapa__ficha {
-  cursor: pointer;
   outline: none;
+}
+.mapa__ficha[role='button'] {
+  cursor: pointer;
 }
 .mapa__ficha circle {
   stroke: #f4ecdd;
@@ -197,6 +278,14 @@
 .mapa__ficha text {
   fill: #fff;
   font: 700 13px var(--fonte-titulo);
+}
+/* Com foto: ela em disco, e um aro na cor do lado por cima. */
+.mapa__foto {
+  clip-path: circle(50%);
+}
+.mapa__ficha--jogador circle.mapa__aro,
+.mapa__ficha--inimigo circle.mapa__aro {
+  fill: none;
 }
 .mapa__ficha--vez circle {
   stroke: var(--acento);
@@ -217,10 +306,149 @@
   border-radius: 50%;
   flex: none;
 }
+.mapa__marcador--foto {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+}
 
 /* Muitos móveis: em vez de uma coluna comprida, três. */
 .mapa__coluna--grade {
   display: grid;
   grid-template-columns: repeat(3, auto);
   align-content: start;
+}
+
+/* Ajustar: o contorno da peça pega e, sobre o pé do mapa, o que dá para fazer com ela. */
+.mapa__marcada {
+  fill: none;
+  stroke: #ffd36b;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 3;
+  pointer-events: none;
+}
+
+.mapa__ajuste {
+  /* Uma linha no pé do mapa; se ele passa da tela, no pé da tela, acima da barra de dados. */
+  position: sticky;
+  bottom: 84px;
+  z-index: 2;
+  /* A coluna do menu fica à esquerda. */
+  margin: -68px 8px 8px 84px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--e-4);
+  flex-wrap: wrap;
+  padding: var(--e-8);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+
+.mapa__abrir-cores {
+  display: flex;
+  align-items: center;
+  gap: var(--e-8);
+}
+
+/* As cores deslizam para o lado. */
+.mapa__cores {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  gap: var(--e-16);
+  padding: var(--e-4);
+}
+
+.mapa__cor {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid var(--linha-forte);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.mapa__abrir-cores .mapa__cor {
+  width: 24px;
+  height: 24px;
+}
+
+.mapa__cor[aria-pressed='true'],
+.mapa__cor--marcada,
+.mapa__cor:focus-within {
+  outline: 3px solid var(--acento);
+  outline-offset: 1px;
+}
+
+/* Sem cor: um risco no círculo. */
+.mapa__cor--original {
+  background: linear-gradient(135deg, transparent 46%, var(--linha-forte) 46% 54%, transparent 54%);
+}
+
+/* A seta que volta é estreita, para sobrar lugar às cores. */
+.mapa__voltar {
+  padding-inline: var(--e-8);
+}
+
+/* A última da fileira abre as três barras. */
+.mapa__cor--outra {
+  display: grid;
+  place-items: center;
+  background: var(--superficie-2);
+  color: inherit;
+}
+
+.mapa__seletor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--e-12);
+  padding-inline: var(--e-4);
+}
+
+.mapa__barras {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--e-4);
+}
+
+.mapa__barras input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  /* Os campos do site são altos; aqui é só o trilho, com folga para o dedo. */
+  min-height: 0;
+  padding: 0;
+  margin: 9px 0;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+}
+
+.mapa__barras input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  cursor: grab;
+}
+
+.mapa__barras input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  cursor: grab;
 }

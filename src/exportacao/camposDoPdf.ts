@@ -6,6 +6,7 @@ import { obterAntecedente, obterClasse, obterRaca, obterSubclasse, obterSubraca 
 import { ATRIBUTOS } from '../regras/dnd5e/dados/atributos'
 import { MAGIA_POR_ID } from '../regras/dnd5e/dados/magias'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import { magiasDeTalentos } from '../regras/dnd5e/motor/magias'
 import { xpEfetivo } from '../regras/dnd5e/motor/xp'
 import type { Atributo, Personagem } from '../regras/dnd5e/tipos'
 
@@ -174,6 +175,11 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
     if (!magia) continue
     porNivel[magia.nivel]!.push(magia.nome)
     preparadasPorNivel[magia.nivel]!.push(m.preparada)
+  }
+  // Talentos e espécie (Iniciado em Magia…): não ficam em p.magias; as de círculo vão como preparadas.
+  for (const { magia } of magiasDeTalentos(p)) {
+    porNivel[magia.nivel]!.push(magia.nome)
+    preparadasPorNivel[magia.nivel]!.push(magia.nivel > 0)
   }
   const sobra: string[] = []
   porNivel[0]!.forEach((nome, i) => (i < LINHAS_DE_TRUQUE ? t(`Preces e Truques ${i + 1}`, nome) : sobra.push(`Truque: ${nome}`)))

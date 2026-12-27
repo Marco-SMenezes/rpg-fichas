@@ -56,6 +56,8 @@ export interface MembroDaMesa {
   /** XP e liberação de subida lidos da ficha (null/false sem ficha ou sem o dado). */
   xp: number | null
   subida_liberada: boolean | null
+  /** Foto do personagem (data URL), ou null sem ficha ou sem foto. */
+  retrato: string | null
 }
 
 export interface MinhaCampanha extends Campanha {

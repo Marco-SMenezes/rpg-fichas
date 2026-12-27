@@ -52,6 +52,10 @@ export interface ContextoDoEfeito {
   mod: number
   cd: number
   ataque: number
+  /** Somado em cada projétil (Explosão Agonizante). */
+  bonusPorProjetil?: number
+  /** Somado na cura de pontos de vida (Discípulo da Vida). */
+  bonusNaCura?: number
 }
 
 export interface PlanoDeMagia {
@@ -127,9 +131,14 @@ export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: Con
   }
   const porProjetil = e.projeteis !== undefined || e.truque === 'raios'
   const dano = e.dano
-    ? partes(e.truque === 'dados' ? repetirDados(e.dano, multiplicadorDeTruque(ctx.nivelDoPersonagem)) : e.dano, porProjetil ? projeteis : 1)
+    ? somarExpressoes(
+        partes(e.truque === 'dados' ? repetirDados(e.dano, multiplicadorDeTruque(ctx.nivelDoPersonagem)) : e.dano, porProjetil ? projeteis : 1),
+        String((ctx.bonusPorProjetil ?? 0) * projeteis),
+      )
     : null
-  const cura = e.cura ? partes(e.cura, 1, e.somaModNaCura ? ctx.mod : somaMod) : null
+  // PV temporários (rótulo próprio) não são cura: ficam sem o bônus.
+  const bonusNaCura = e.rotuloCura ? 0 : (ctx.bonusNaCura ?? 0)
+  const cura = e.cura ? somarExpressoes(partes(e.cura, 1, e.somaModNaCura ? ctx.mod : somaMod), String(bonusNaCura)) : null
 
   return {
     ataque: e.ataque ? ctx.ataque : null,
