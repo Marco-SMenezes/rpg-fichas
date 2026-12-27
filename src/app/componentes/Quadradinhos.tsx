@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-/** Até esta vida máxima, um quadradinho por ponto; acima dela, cada um vale vários. */
+/** Até este total (vida máxima mais temporários), um quadradinho por ponto; acima dele, cada um vale vários. */
 const UM_POR_PONTO_ATE = 30
 const PONTOS_NA_VIDA_ALTA = 5
 
@@ -19,13 +19,13 @@ function partes(pontos: number, cheios: number, valor: number) {
 }
 
 /**
- * A vida em quadradinhos, com os pontos temporários em seguida. Até 30 de vida é um por ponto (20 por linha);
- * acima disso cada um vale 5 (14 por linha) e o último cheio esvazia aos poucos, de 1 em 1.
+ * A vida em quadradinhos, com os pontos temporários em seguida. Até 30 pontos (vida máxima mais temporários) é um por
+ * ponto (20 por linha); acima disso cada um vale 5 (14 por linha) e o último cheio esvazia aos poucos, de 1 em 1.
  */
 export function Quadradinhos({ atual, maximo, temporario = 0 }: { atual: number; maximo: number; temporario?: number }) {
   const normais = Math.max(0, Math.floor(maximo))
   const extras = Math.max(0, Math.floor(temporario))
-  const alta = normais > UM_POR_PONTO_ATE
+  const alta = normais + extras > UM_POR_PONTO_ATE
   const valor = alta ? PONTOS_NA_VIDA_ALTA : 1
   const vida = partes(normais, atual, valor)
   const temp = partes(Math.ceil(extras / valor) * valor, extras, valor)
