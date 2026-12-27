@@ -2010,7 +2010,24 @@ button.valor:hover .valor__pv strong {
   display: inline-flex;
   gap: 4px;
   margin-left: 4px;
-  vertical-align: 1px;
+  font-size: var(--t-12);
+  font-weight: 400;
+  color: var(--tinta-2);
+  vertical-align: 2px;
+}
+/* Origem, uso e nível em que foi aprendida: uma linha discreta sob o nome (some se vazia). */
+.magia__extra {
+  display: block;
+  font-size: var(--t-12);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--tinta-2);
+}
+.magia__extra > * + *::before {
+  content: ' · ';
+}
+.magia__segredo {
+  color: var(--acento-forte);
 }
 .magia__conjurar {
   flex: none;
@@ -2028,11 +2045,14 @@ button.valor:hover .valor__pv strong {
 }
 .segmentos--rolagem {
   overflow-x: auto;
+  /* Sem isto, dentro de uma janela com rolagem a barra é achatada até sumir. */
+  min-block-size: 42px;
   max-width: 100%;
   scrollbar-width: none;
 }
+/* Enchem a linha quando sobra espaço; com muitas opções não encolhem, a barra rola. */
 .segmentos--rolagem button {
-  flex: none;
+  flex: 1 0 auto;
 }
 .definicoes.definicoes--curtas {
   grid-template-columns: max-content 1fr;
@@ -2617,9 +2637,16 @@ button.valor:hover .valor__pv strong {
 .mesa__membro:first-child {
   border-top: 0;
 }
+.mesa__retrato {
+  inline-size: 44px;
+  block-size: 44px;
+  flex: none;
+  border-radius: var(--raio);
+  object-fit: cover;
+}
 .mesa__inicial {
-  inline-size: 32px;
-  block-size: 32px;
+  inline-size: 44px;
+  block-size: 44px;
   flex: none;
   display: grid;
   place-items: center;
@@ -2648,32 +2675,16 @@ button.valor:hover .valor__pv strong {
 .contas .mesa__membro .botao {
   flex: none;
 }
-/* Dar XP e liberar subida: linha própria abaixo do nome, também no celular. */
-.mesa__membro:has(.mesa__nivel) {
+/* Recado enviado ou falha: linha própria abaixo do nome, também no celular. */
+.mesa__membro:has(.mesa__aviso) {
   flex-wrap: wrap;
 }
-.mesa__nivel {
+.mesa__aviso {
   flex: 1 1 100%;
   display: grid;
   gap: var(--e-8);
   padding-block-end: var(--e-8);
-  padding-inline-start: 44px;
-}
-.mesa__nivel-dados {
-  margin: 0;
-  font-size: var(--t-14);
-}
-.mesa__nivel-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--e-8);
-}
-.mesa__nivel-campo {
-  flex: 1 1 96px;
-  max-inline-size: 140px;
-}
-.mesa__nivel-campo input {
-  inline-size: 100%;
+  padding-inline-start: 56px;
 }
 .mesa__texto {
   flex: 1;
@@ -5693,7 +5704,10 @@ a.arquivo {
 }
 
 /* Etiquetas das anotações (NPC, Local, Missão, Item) */
-.etiqueta {
+.etiqueta--npc,
+.etiqueta--local,
+.etiqueta--missao,
+.etiqueta--item {
   --etiqueta-matiz: 280;
   display: inline-block;
   padding: 0.1rem 0.55rem;

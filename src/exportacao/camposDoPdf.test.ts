@@ -68,3 +68,17 @@ describe('texto de aparência', () => {
     expect(textoDeAparencia(base)).toBe('Gênero: Masculino\nIdade: 19\nPeso: 45\nOlhos: cinzentos\n\nMagro.')
   })
 })
+
+describe('magias que não vêm da classe', () => {
+  it('as do talento entram na página de magias, mesmo sem classe conjuradora', () => {
+    const talento = { id: 'iniciado-em-magia', escolhas: { lista: 'mago', truque1: 'luz', truque2: 'maos-magicas', magia: 'escudo-arcano' } }
+    const variante = criarPersonagem(
+      { ...escolhas, racaId: 'humano-variante', escolhasRaciais: { aumentos: ['des', 'con'], pericias: ['historia'], ferramenta: '', ancestral: '', talento } },
+      new Date('2026-01-01T00:00:00Z'),
+    )
+    const campos = camposDoPdf(variante)
+    expect([campos.texto['Preces e Truques 1'], campos.texto['Preces e Truques 2']]).toEqual(['Luz', 'Mãos Mágicas'])
+    expect(campos.texto['Nome da Magia 1.1']).toBe('Escudo Arcano')
+    expect(campos.marcadas).toContain('Check Box Nome da Magia 1.1')
+  })
+})

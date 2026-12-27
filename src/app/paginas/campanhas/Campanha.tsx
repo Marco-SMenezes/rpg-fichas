@@ -17,7 +17,7 @@ import {
 } from '../../../nuvem/campanhas'
 import { recadosPendentesDaCampanha } from '../../../nuvem/nivel'
 import { fichaServe, juntarRolagens, nomeDoSistema, type RolagemDaMesa } from '../../../nuvem/mesa'
-import { LADO_DA_IMAGEM } from '../../../imagem/retrato'
+import { LADO_DA_IMAGEM, retratoValido } from '../../../imagem/retrato'
 import { sincronizar } from '../../../nuvem/nuvem'
 import { CLASSES, RACAS } from '../../../regras/dnd5e/dados'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -32,8 +32,7 @@ import { caminho, irPara, type AbaDaCampanha } from '../../rotas'
 import { Anotacoes } from './Anotacoes'
 import { Combate } from './Combate'
 import { Mapas } from './Mapas'
-import { AcoesDeNivel } from './AcoesDeNivel'
-import { AcoesDeLiberacao } from './AcoesDeLiberacao'
+import { AcoesDoMembro } from './AcoesDoMembro'
 import { OpcoesDeRegra } from './OpcoesDeRegra'
 import { regrasDeCampanha } from '../../../regras/sistemas'
 import { Escudo } from './Escudo'
@@ -596,9 +595,13 @@ function Mesa({
       <ul className="mesa">
         {membros.map((m) => (
           <li key={m.usuario} className="mesa__membro">
-            <span className="mesa__inicial" aria-hidden="true">
-              {(m.apelido || m.personagem_nome || '?').trim()[0]?.toUpperCase()}
-            </span>
+            {retratoValido(m.retrato) ? (
+              <img className="mesa__retrato" src={m.retrato} alt={`Foto de ${m.personagem_nome || m.apelido}`} />
+            ) : (
+              <span className="mesa__inicial" aria-hidden="true">
+                {(m.apelido || m.personagem_nome || '?').trim()[0]?.toUpperCase()}
+              </span>
+            )}
             <span className="mesa__texto">
               <strong>{m.apelido || 'Jogador'}</strong>
               <span className="suave">
@@ -615,40 +618,36 @@ function Mesa({
               </span>
             </span>
             {c.souMestre && (
-              <span className="mesa__acoes">
-                {m.personagem_id && (
-                  <a
-                    className="botao botao--fantasma botao--icone"
-                    href={caminho.fichaMesa(c.id, m.personagem_id)}
-                    aria-label={`Ver a ficha de ${m.apelido || m.personagem_nome}`}
-                    title="Ver ficha"
-                  >
-                    <Icone nome="olho" />
-                  </a>
-                )}
-                <button
-                  type="button"
-                  className="botao botao--fantasma botao--icone"
-                  onClick={() => setRemovendo(m)}
-                  aria-label={`Remover ${m.apelido || m.personagem_nome || 'jogador'}`}
-                  title="Remover da mesa"
-                >
-                  <Icone nome="fechar" />
-                </button>
-              </span>
-            )}
-            {comXp && m.personagem_id && m.sistema === 'dnd5e' && (
-              <AcoesDeNivel membro={m} campanhaId={c.id} pendentes={pendentes.dados ?? []} aoMudar={pendentes.recarregar} />
-            )}
-            {m.personagem_id && m.sistema === c.sistema && (
-              <AcoesDeLiberacao
+              <AcoesDoMembro
                 membro={m}
                 campanhaId={c.id}
-                liberacoes={liberacoes.filter((x) => x.valePara({ classe: m.classe }))}
+                comXp={comXp && !!m.personagem_id && m.sistema === 'dnd5e'}
+                liberacoes={m.personagem_id && m.sistema === c.sistema ? liberacoes.filter((x) => x.valePara({ classe: m.classe })) : []}
                 pendentes={pendentes.dados ?? []}
-                // Com XP automático o aviso de "aguardando" já aparece junto do XP.
-                avisarEspera={!comXp}
                 aoMudar={pendentes.recarregar}
+                antes={
+                  m.personagem_id && (
+                    <a
+                      className="botao botao--fantasma botao--icone"
+                      href={caminho.fichaMesa(c.id, m.personagem_id)}
+                      aria-label={`Ver a ficha de ${m.apelido || m.personagem_nome}`}
+                      title="Ver ficha"
+                    >
+                      <Icone nome="olho" />
+                    </a>
+                  )
+                }
+                depois={
+                  <button
+                    type="button"
+                    className="botao botao--fantasma botao--icone"
+                    onClick={() => setRemovendo(m)}
+                    aria-label={`Remover ${m.apelido || m.personagem_nome || 'jogador'}`}
+                    title="Remover da mesa"
+                  >
+                    <Icone nome="fechar" />
+                  </button>
+                }
               />
             )}
           </li>
@@ -726,12 +725,7 @@ function Notas({ c }: { c: MinhaCampanha }) {
     <section className="bloco">
       <h2>Anotações</h2>
       {c.souMestre ? (
-        <CampoNotas
-          titulo="Da mesa"
-          ajuda="Todos da campanha leem. Salva ao sair do campo."
-          inicial={c.notas}
-          salvar={(t) => salvarNotas(c.id, t)}
-        />
+        <CampoNotas titulo="Da mesa" ajuda="Todos da campanha leem. Salva ao sair do campo." inicial={c.notas} salvar={(t) => salvarNotas(c.id, t)} />
       ) : c.notas ? (
         <p className="campanha__notas">{c.notas}</p>
       ) : (

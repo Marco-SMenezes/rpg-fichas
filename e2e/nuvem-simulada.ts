@@ -226,7 +226,7 @@ export class NuvemSimulada {
               usuario: m.usuario,
               apelido: m.apelido,
               personagem_id: m.personagem_id,
-              personagem_nome: null,
+              personagem_nome: m.personagem_nome ?? null,
               raca: null,
               classe: m.classe ?? null,
               nivel: m.nivel ?? null,
@@ -235,6 +235,7 @@ export class NuvemSimulada {
               // Lidos da ficha no banco; aqui o membro pode trazer xp e subida_liberada para o teste.
               xp: m.xp ?? null,
               subida_liberada: m.subida_liberada ?? false,
+              retrato: m.retrato ?? null,
             })),
         }
       case 'confirmar_ajuste_de_nivel':

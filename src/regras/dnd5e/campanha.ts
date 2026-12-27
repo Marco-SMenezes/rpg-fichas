@@ -33,7 +33,12 @@ export const CAMPANHA_DND5E: RegrasDeCampanha = {
     })),
   ],
   liberacoes: [
-    { chave: LIBERAR_MAGIAS, rotulo: 'Liberar editar magias', valePara: () => true },
-    { chave: LIBERAR_COPIA, rotulo: 'Liberar cópia', valePara: (f) => f.classe === 'mago' || f.classe === 'mago-24' },
+    { chave: LIBERAR_MAGIAS, rotulo: 'Liberar editar magias', detalhe: 'Destrava as magias da ficha até o jogador concluir.', valePara: () => true },
+    {
+      chave: LIBERAR_COPIA,
+      rotulo: 'Liberar copiar magia',
+      detalhe: 'O mago copia para o grimório uma magia que achou. Vale uma vez.',
+      valePara: (f) => f.classe === 'mago' || f.classe === 'mago-24',
+    },
   ],
 }

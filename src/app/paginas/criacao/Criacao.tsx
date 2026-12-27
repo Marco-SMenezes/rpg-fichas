@@ -4,8 +4,16 @@ import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import { aumentosValidosDoAntecedente } from '../../../regras/dnd5e/motor/ficha'
 import { criarPersonagem, ferramentasRepetidas, opcoesDePericiaDaClasse, periciasFixas, periciasRepetidas } from '../../../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
-import { faltaEscolherMagias, limitesDeMagia, magiasDoPersonagem, magiasValidas, precisaEscolherMagias } from '../../../regras/dnd5e/motor/magias'
-import { excessos } from '../../../regras/dnd5e/motor/travas'
+import {
+  contagemDeMagias,
+  faltaEscolherMagias,
+  limitesDeMagia,
+  magiasDeTalentos,
+  magiasDoPersonagem,
+  magiasValidas,
+  precisaEscolherMagias,
+} from '../../../regras/dnd5e/motor/magias'
+import { temGrimorio, excessos } from '../../../regras/dnd5e/motor/travas'
 import { MAGIA_POR_ID } from '../../../regras/dnd5e/dados/magias'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
 import { criarEmNivel, magiasTravadas, problemaNasEscolhasDoTalento, requisitoDoTalento } from '../../../regras/dnd5e/motor/progressao'
@@ -14,7 +22,7 @@ import { sinal } from '../../../rolagem/rolagem'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { FaixaLivros } from '../../componentes/BotaoLivros'
-import { SeletorDeMagias } from '../ficha/blocos/Magias'
+import { SeletorDeMagias, SeletorDePreparadas } from '../ficha/blocos/Magias'
 import { personagens, usePersonagens } from '../../estado'
 import { caminho, irPara } from '../../rotas'
 import { formatarNumero, resumoPersonagem } from '../../util'
@@ -36,7 +44,8 @@ import { edicaoDaFicha } from '../../../regras/dnd5e/edicoes'
 import { aplicarEdicao, rascunhoDaFicha } from './edicao'
 import { atributosBase, gravarRascunho, lerRascunho, rascunhoInicial, type Rascunho } from './rascunho'
 
-type IdPasso = 'nome' | 'raca' | 'classe' | 'antecedente' | 'atributos' | 'pericias' | 'magias' | 'niveis' | 'equipamento' | 'historia' | 'revisao'
+type IdPasso =
+  'nome' | 'raca' | 'classe' | 'antecedente' | 'atributos' | 'pericias' | 'magias' | 'niveis' | 'preparadas' | 'equipamento' | 'historia' | 'revisao'
 
 const TODOS_OS_PASSOS: { id: IdPasso; titulo: string; componente: (p: PropsPasso) => React.JSX.Element }[] = [
   { id: 'nome', titulo: 'Nome e conceito', componente: PassoNome },
@@ -47,6 +56,7 @@ const TODOS_OS_PASSOS: { id: IdPasso; titulo: string; componente: (p: PropsPasso
   { id: 'pericias', titulo: 'Perícias', componente: PassoPericias },
   { id: 'magias', titulo: 'Magias', componente: PassoMagias },
   { id: 'niveis', titulo: 'Níveis', componente: PassoNiveis },
+  { id: 'preparadas', titulo: 'Preparadas', componente: PassoPreparadas },
   { id: 'equipamento', titulo: 'Equipamento', componente: PassoEquipamento },
   { id: 'historia', titulo: 'História', componente: PassoHistoria },
   { id: 'revisao', titulo: 'Revisão', componente: PassoRevisao },
@@ -62,14 +72,23 @@ function conjura(r: Rascunho): boolean {
   }
 }
 
+/** Quem tem grimório escolhe primeiro o que entra nele (passo Magias) e depois o que prepara. */
+function separaPreparadas(r: Rascunho): boolean {
+  const p = previaDoPersonagem(r)
+  return !!p && temGrimorio(p)
+}
+
 /**
  * O passo Níveis só existe quando o personagem começa acima do 1º nível; o de Magias, para quem conjura.
  * Magias vem antes de Níveis porque algumas invocações exigem um truque (Lança Mística pede Rajada Mística).
+ * Preparadas fica depois de Níveis, onde o atributo (e com ele o limite) já é o final.
  * Só quem conjura pela subclasse (Cavaleiro Arcano, Trapaceiro Arcano) escolhe a subclasse em Níveis, então Magias vem depois.
  */
 function passosAtivos(r: Rascunho) {
   const comMagias = conjura(r)
-  const lista = TODOS_OS_PASSOS.filter((p) => (p.id !== 'niveis' || r.nivel > 1) && (p.id !== 'magias' || comMagias))
+  const lista = TODOS_OS_PASSOS.filter(
+    (p) => (p.id !== 'niveis' || r.nivel > 1) && (p.id !== 'magias' || comMagias) && (p.id !== 'preparadas' || (comMagias && separaPreparadas(r))),
+  )
   if (!comMagias || obterClasse(r.classeId).conjuracao) return lista
   const magias = lista.find((p) => p.id === 'magias')!
   const sem = lista.filter((p) => p.id !== 'magias')
@@ -142,6 +161,7 @@ function pendencia(r: Rascunho, passo: IdPasso, original?: Personagem): string |
       const previa = previaDoPersonagem(r)
       return excessoDeMagias(previa && comMagias(previa, r.magias ?? []))
     }
+    case 'preparadas':
     case 'revisao':
       return excessoDeMagias(montarComMagias(r))
     default:
@@ -406,8 +426,14 @@ function PassoMagias({ r, mudar }: PropsPasso) {
   const partes = [
     falta.truques > 0 ? `${falta.truques} ${falta.truques === 1 ? 'truque' : 'truques'}` : null,
     falta.conhecidas > 0 ? `${falta.conhecidas} ${falta.conhecidas === 1 ? 'magia conhecida' : 'magias conhecidas'}` : null,
-    falta.preparadas > 0 ? `${falta.preparadas} ${falta.preparadas === 1 ? 'magia preparada' : 'magias preparadas'}` : null,
+    !temGrimorio(p) && falta.preparadas > 0 ? `${falta.preparadas} ${falta.preparadas === 1 ? 'magia preparada' : 'magias preparadas'}` : null,
   ].filter(Boolean)
+  // No grimório a magia entra sem preparar: a preparação é escolhida no passo seguinte.
+  const guardar = (novo: Personagem) => {
+    if (!temGrimorio(p)) return mudar({ magias: novo.magias })
+    const antes = new Set(p.magias.map((x) => x.id))
+    mudar({ magias: novo.magias.map((x) => (antes.has(x.id) || MAGIA_POR_ID[x.id]?.nivel === 0 ? x : { ...x, preparada: false })) })
+  }
   return (
     <div className="formulario">
       <p className="suave">
@@ -416,12 +442,32 @@ function PassoMagias({ r, mudar }: PropsPasso) {
       </p>
       <SeletorDeMagias
         p={p}
-        aoMudar={(novo) => mudar({ magias: novo.magias })}
+        aoMudar={guardar}
         contexto={{ tipo: 'criacao' }}
         travadas={magiasTravadas(r.classeId, r.subclasseId, r.nivel, r.escolhasDeClasse)}
       />
       <p className="campo__ajuda" role="status">
         {partes.length > 0 ? `Ainda faltam ${partes.join(', ')}. Pode seguir e completar depois.` : 'Escolhas completas.'}
+      </p>
+    </div>
+  )
+}
+
+function PassoPreparadas({ r, mudar }: PropsPasso) {
+  const p = montarComMagias(r)
+  if (!p) return <p className="aviso">Falta completar os atributos ou as escolhas de nível. Volte a esses passos.</p>
+  const falta = faltaEscolherMagias(p).preparadas
+  const noGrimorio = contagemDeMagias(p).conhecidas
+  return (
+    <div className="formulario">
+      <p className="suave">Das magias do grimório, marque as que ficam preparadas. Dá para trocar na ficha.</p>
+      <SeletorDePreparadas p={p} aoMudar={(novo) => mudar({ magias: novo.magias })} />
+      <p className="campo__ajuda" role="status">
+        {noGrimorio === 0
+          ? 'O grimório está vazio. Volte ao passo Magias para escolher.'
+          : falta > 0
+            ? `Ainda ${falta === 1 ? 'falta 1 magia preparada' : `faltam ${falta} magias preparadas`}. Pode seguir e completar depois.`
+            : 'Escolhas completas.'}
       </p>
     </div>
   )
@@ -502,11 +548,11 @@ function PassoRevisao({ r }: PropsPasso) {
         <h3>Ataques</h3>
         <p>{f.ataques.map((a) => `${a.nome} ${sinal(a.bonusAtaque)}, ${a.dano} ${a.tipoDano}`).join(' · ')}</p>
       </section>
-      {p.magias.length > 0 && (
+      {(p.magias.length > 0 || f.magiasDeTalento > 0) && (
         <section className="bloco">
           <h3>Magias</h3>
           <p>
-            {magiasDoPersonagem(p)
+            {[...magiasDoPersonagem(p), ...magiasDeTalentos(p).map((x) => x.magia)]
               .map((m) => `${m.nome}${m.nivel === 0 ? ' (truque)' : ''}`)
               .join(' · ')}
           </p>

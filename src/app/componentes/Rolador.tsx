@@ -21,6 +21,7 @@ interface OpcoesRolar {
   rotulo?: string
   modo?: Modo
   critico?: boolean
+  extraNoCritico?: string
   /** Não vai para a mesa (rolagens do mestre). */
   secreta?: boolean
 }
@@ -108,7 +109,7 @@ export function RoladorProvider({
     (expressao: string, opcoes: OpcoesRolar = {}) => {
       const usaD20 = interpretar(expressao)?.dados.some((d) => d.lados === 20 && d.quantidade === 1) ?? false
       const modoUsado = opcoes.modo ?? (usaD20 ? modo : 'normal')
-      const r = rolarExpressao(expressao, { rotulo: opcoes.rotulo, modo: modoUsado, critico: opcoes.critico, secreta: opcoes.secreta ?? secretaPorPadrao })
+      const r = rolarExpressao(expressao, { rotulo: opcoes.rotulo, modo: modoUsado, critico: opcoes.critico, extraNoCritico: opcoes.extraNoCritico, secreta: opcoes.secreta ?? secretaPorPadrao })
       if (!r) return null
       setUltima(r)
       setHistorico((h) => [r, ...h].slice(0, MAX_HISTORICO))

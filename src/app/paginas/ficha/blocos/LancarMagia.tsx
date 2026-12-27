@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { efeitoDaMagia, planoDaMagia } from '../../../../regras/dnd5e/motor/efeitoDeMagia'
+import { bonusNaMagia } from '../../../../regras/dnd5e/motor/bonusDeMagia'
 import { chamaCriatura } from '../../../../regras/dnd5e/motor/invocacaoDeMagia'
 import { gastarEspaco, iniciarConcentracao } from '../../../../regras/dnd5e/motor/progressao'
 import { comExtrasDeD20 } from '../../../../regras/dnd5e/motor/efeitosAtivos'
@@ -55,6 +56,7 @@ export function LancarMagia({
           mod: f.atributos[c.atributo].modificador,
           cd: c.cd,
           ataque: c.ataque,
+          ...bonusNaMagia(p, magia, f.atributos.car.modificador, magia.nivel === 0 ? 0 : espaco),
         })
       : null
 

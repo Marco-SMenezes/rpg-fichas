@@ -69,6 +69,8 @@ export interface DesvantagemAtiva {
   em: VantagemDeTraco['em'] | 'ataque'
   /** Atributos em que vale. Ausente = todos. */
   atributos?: Atributo[]
+  /** Só vale nestas perícias (armadura que atrapalha a Furtividade). */
+  pericias?: string[]
   /** Só vale numa situação (ex.: "vê a fonte do medo"). Ausente = sempre vale. */
   contra?: string
   origem: string
@@ -89,8 +91,9 @@ export function desvantagensPara(lista: DesvantagemAtiva[], alvo: AlvoComDesvant
   const em = alvo.em === 'iniciativa' ? 'teste' : alvo.em
   const atributo = alvo.em === 'iniciativa' ? 'des' : alvo.atributo
   const servem = lista.filter((d) => {
-    const dEm = d.em === 'iniciativa' ? 'teste' : d.em
-    if (dEm !== em) return false
+    if (d.em === 'iniciativa') return alvo.em === 'iniciativa'
+    if (d.em !== em) return false
+    if (d.pericias && !(alvo.pericia !== undefined && d.pericias.includes(alvo.pericia))) return false
     return !d.atributos || (atributo !== undefined && d.atributos.includes(atributo))
   })
   return { sempre: servem.filter((d) => !d.contra), condicionais: servem.filter((d) => d.contra) }

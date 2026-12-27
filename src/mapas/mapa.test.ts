@@ -6,6 +6,10 @@ import {
   tirarObjeto,
   cantoEm,
   apagarArea,
+  apagarEm,
+  muroEm,
+  usarParede,
+  vestir,
   bordaEntre,
   mapaVazio,
   marcarBorda,
@@ -16,12 +20,22 @@ import {
   materialEm,
   chaoEm,
   usarPorta,
+  usarJanela,
   portaEm,
   porObjeto,
+  previaDoToque,
   redimensionar,
   revelarArea,
   revelarNoTamanhoNovo,
   vistaDaMesa,
+  girarObjeto,
+  moverAbertura,
+  moverObjeto,
+  paredePerto,
+  pecaEm,
+  pintarPeca,
+  corDaPeca,
+  limparPinturas,
 } from './mapa'
 
 const sala = () => pintarArea(mapaVazio(8, 6), { x: 1, y: 1 }, { x: 3, y: 3 }, 'p')
@@ -86,6 +100,24 @@ describe('mapa', () => {
     const novo = revelarNoTamanhoNovo(r, 5, mapaVazio(10, 5))
     expect(novo.indexOf('1')).toBe(11)
     expect(novo).toHaveLength(50)
+  })
+  it('cresce por cima e pela esquerda levando tudo junto', () => {
+    let m = porObjeto(usarPorta(sala(), '1,1,h', 'ferro'), { x: 2, y: 2 }, 'bau')
+    m = { ...m, muros: { '2,1,h': 'tijolo' } }
+    const n = redimensionar(m, 10, 9, 2, 3)
+    expect([chaoEm(n, { x: 3, y: 4 }), chaoEm(n, { x: 1, y: 1 })]).toEqual(['p', ' '])
+    expect(n.objetos).toEqual([{ x: 4, y: 5, tipo: 'bau' }])
+    expect(portaEm(n, '3,4,h')).toEqual({ tipo: 'ferro', aberta: false })
+    expect(n.muros).toEqual({ '4,4,h': 'tijolo' })
+    const r = revelarArea('0'.repeat(48), sala(), { x: 1, y: 1 }, { x: 1, y: 1 }, true)
+    expect(revelarNoTamanhoNovo(r, 8, n, 2, 3).indexOf('1')).toBe(4 * 10 + 3)
+  })
+  it('diminuir por cima corta o que fica de fora, e a parede solta na rocha continua', () => {
+    const piso = pintarArea(mapaVazio(8, 8), { x: 0, y: 0 }, { x: 0, y: 7 }, 'p')
+    const m = { ...piso, bordas: { '5,6,h': 'parede' as const } }
+    const n = redimensionar(m, 8, 5, 0, -3)
+    expect(n.chao.split('p')).toHaveLength(6)
+    expect(n.bordas).toEqual({ '5,3,h': 'parede' })
   })
   it('objeto grande ocupa várias casas, precisa caber e sai com um toque em qualquer delas', () => {
     const m = porObjeto(sala(), { x: 1, y: 1 }, 'mesa')
@@ -223,4 +255,175 @@ describe('móveis', () => {
     }
     expect(normalizarMapa(m).objetos.map((o) => o.giro)).toEqual([3, undefined])
   })
+})
+
+describe('estilo e plantas', () => {
+  it('o estilo continua ao redimensionar, vai para a mesa e valor desconhecido vira pintado', () => {
+    const m = { ...sala(), estilo: 'realista' as const }
+    expect(normalizarMapa(m).estilo).toBe('realista')
+    expect(redimensionar(m, 10, 10).estilo).toBe('realista')
+    expect(vistaDaMesa(m, null).estilo).toBe('realista')
+    expect(normalizarMapa({ ...m, estilo: 'aquarela' }).estilo).toBeUndefined()
+    expect(normalizarMapa({ ...m, estilo: 'pintado' }).estilo).toBeUndefined()
+  })
+
+  it('árvore e arbusto ficam fora da sala; móvel não', () => {
+    const vazio = mapaVazio(10, 10)
+    expect(porObjeto(vazio, { x: 1, y: 1 }, 'arvore').objetos).toHaveLength(1)
+    expect(porObjeto(vazio, { x: 1, y: 1 }, 'mesa').objetos).toEqual([])
+    expect(porObjeto(vazio, { x: 8, y: 8 }, 'arvore').objetos).toEqual([])
+    expect(redimensionar(porObjeto(vazio, { x: 1, y: 1 }, 'arbusto'), 8, 8).objetos).toHaveLength(1)
+  })
+})
+
+describe('janelas', () => {
+  it('põe, troca de modelo e tira, guardando só o que não é em arco', () => {
+    const sala = pintarArea(mapaVazio(12, 12), { x: 2, y: 2 }, { x: 5, y: 5 }, 'p')
+    const chave = '3,2,h'
+    const arco = usarJanela(sala, chave, 'arco')
+    expect(arco.bordas[chave]).toBe('janela')
+    expect(arco.janelas).toBeUndefined()
+    const grade = usarJanela(arco, chave, 'grade')
+    expect(grade.janelas).toEqual({ [chave]: 'grade' })
+    expect(normalizarMapa(JSON.parse(JSON.stringify(grade))).janelas).toEqual({ [chave]: 'grade' })
+    const sem = usarJanela(grade, chave, 'grade')
+    expect(sem.bordas[chave]).toBeUndefined()
+    expect(sem.janelas).toBeUndefined()
+  })
+})
+
+describe('parede por trecho', () => {
+  const casa = (x: number, y: number, dx = 0.5, dy = 0.5) => ({ x, y, fx: x + dx, fy: y + dy })
+
+  it('a parede escolhida vale só para os muros novos', () => {
+    const pedra = sala()
+    const outra = vestir(pedra, pintarArea(pedra, { x: 5, y: 1 }, { x: 6, y: 2 }, 'p'), 'madeira')
+    expect(muroEm(outra, '1,1,h')).toBe('pedra')
+    expect(muroEm(outra, '5,1,h')).toBe('madeira')
+    expect(normalizarMapa(outra).muros).toEqual(outra.muros)
+    expect(redimensionar(outra, 10, 10).muros).toEqual(outra.muros)
+  })
+
+  it('a ferramenta de parede troca o tipo de um trecho que já existe', () => {
+    const m = usarParede(sala(), '1,1,h', 'tijolo')
+    expect(muroEm(m, '1,1,h')).toBe('tijolo')
+    expect(muroEm(m, '2,1,h')).toBe('pedra')
+    expect(paredes(m)).toContain('1,1,h')
+  })
+
+  it('apagar num toque tira primeiro a peça, depois o muro e por último o chão', () => {
+    let m = porObjeto(sala(), { x: 1, y: 1 }, 'pilar')
+    m = apagarEm(m, casa(1, 1, 0.5, 0.05))
+    expect(m.objetos).toEqual([])
+    expect(paredes(m)).toContain('1,1,h')
+    m = apagarEm(m, casa(1, 1, 0.5, 0.05))
+    expect(paredes(m)).not.toContain('1,1,h')
+    expect(chaoEm(m, { x: 1, y: 1 })).toBe('p')
+    expect(paredes(normalizarMapa(m))).not.toContain('1,1,h')
+    expect(paredes(usarParede(m, '1,1,h', 'pedra'))).toContain('1,1,h')
+    expect(chaoEm(apagarEm(m, casa(1, 1)), { x: 1, y: 1 })).toBe(' ')
+  })
+
+  it('apagar uma área não leva a árvore que está longe', () => {
+    const m = porObjeto(sala(), { x: 5, y: 3 }, 'arbusto')
+    expect(apagarArea(m, { x: 1, y: 1 }, { x: 1, y: 1 }).objetos).toHaveLength(1)
+    expect(apagarArea(m, { x: 5, y: 3 }, { x: 5, y: 3 }).objetos).toEqual([])
+  })
+})
+
+describe('prévia do que vai ser posto', () => {
+  const no = (x: number, y: number, fx = 0.5, fy = 0.5) => ({ x, y, fx: x + fx, fy: y + fy })
+
+  it('mostra a peça onde ela cabe e avisa onde não cabe', () => {
+    expect(previaDoToque(sala(), no(1, 1), { objeto: 'mesa' })).toEqual({ peca: { x: 1, y: 1, tipo: 'mesa' }, cabe: true })
+    expect(previaDoToque(sala(), no(3, 3), { objeto: 'mesa' })).toEqual({ peca: { x: 3, y: 3, tipo: 'mesa' }, cabe: false })
+  })
+  it('sobre uma peça igual, mostra ela girada', () => {
+    const m = porObjeto(sala(), { x: 1, y: 1 }, 'cama')
+    expect(previaDoToque(m, no(1, 1), { objeto: 'cama' })).toMatchObject({ peca: { giro: 1 }, cabe: true })
+  })
+  it('mostra a porta na borda mais perto, e nada quando o toque a tiraria', () => {
+    const previa = previaDoToque(sala(), no(1, 1, 0.5, 0.05), { abertura: 'ferro' })
+    expect(previa).toMatchObject({ borda: '1,1,h', mapa: { bordas: { '1,1,h': 'porta' } } })
+    expect(previaDoToque(sala(), no(6, 4), { abertura: 'ferro' })).toMatchObject({ mapa: null })
+    const comJanela = usarJanela(sala(), '1,1,h', 'arco')
+    expect(previaDoToque(comJanela, no(1, 1, 0.5, 0.05), { abertura: 'janela-arco' })).toBeNull()
+  })
+})
+
+describe('ajustar peças', () => {
+  const sala = () => pintarArea(mapaVazio(10, 10), { x: 1, y: 1 }, { x: 6, y: 5 }, 'p')
+
+  it('move o objeto só para onde ele cabe inteiro e sem subir em outro', () => {
+    const m = porObjeto(porObjeto(sala(), { x: 1, y: 1 }, 'cama'), { x: 4, y: 1 }, 'bau')
+    const cama = m.objetos[0]!
+    expect(moverObjeto(m, cama, { x: 2, y: 2 }).objetos[0]).toMatchObject({ x: 2, y: 2, tipo: 'cama' })
+    expect(moverObjeto(m, cama, { x: 4, y: 1 })).toBe(m)
+    expect(moverObjeto(m, cama, { x: 1, y: 5 })).toBe(m)
+  })
+
+  it('gira chegando para o lado quando a peça está encostada no muro', () => {
+    const m = porObjeto(sala(), { x: 6, y: 1 }, 'cama')
+    const r = girarObjeto(m, m.objetos[0]!)
+    expect(r.objeto).toMatchObject({ x: 5, y: 1, giro: 1 })
+    expect(r.mapa.objetos).toEqual([r.objeto])
+  })
+
+  it('pega a porta pela borda e o objeto pelo meio da casa', () => {
+    const m = porObjeto(usarPorta(sala(), '1,1,v', 'ferro'), { x: 1, y: 1 }, 'bau')
+    expect(pecaEm(m, { x: 1, y: 1, fx: 1.05, fy: 1.5 })).toEqual({ chave: '1,1,v' })
+    expect(pecaEm(m, { x: 1, y: 1, fx: 1.5, fy: 1.5 })).toMatchObject({ objeto: { tipo: 'bau' } })
+    expect(pecaEm(m, { x: 3, y: 3, fx: 3.5, fy: 3.5 })).toBeNull()
+  })
+
+  it('leva a porta, com o tipo dela, a outra parede, e a parede volta ao lugar antigo', () => {
+    let m = sala()
+    for (let y = 1; y <= 5; y++) m = usarParede(m, `4,${y},v`, 'pedra')
+    m = usarPorta(m, '4,2,v', 'ferro')
+    const movida = moverAbertura(m, '4,2,v', '4,4,v')
+    expect(movida.bordas['4,4,v']).toBe('porta')
+    expect(movida.portas).toEqual({ '4,4,v': { tipo: 'ferro' } })
+    expect(movida.bordas['4,2,v']).toBe('parede')
+    // No contorno, o muro volta sozinho; no meio do nada, não há onde pôr a porta.
+    const contorno = moverAbertura(usarPorta(sala(), '1,1,v', 'madeira'), '1,1,v', '1,3,v')
+    expect(contorno.bordas).toEqual({ '1,3,v': 'porta' })
+    expect(moverAbertura(m, '4,2,v', '2,3,v')).toBe(m)
+    expect(paredePerto(m, 1.1, 3.5, '4,2,v')).toBe('1,3,v')
+  })
+})
+
+describe('pintar peças', () => {
+  const sala = () => pintarArea(mapaVazio(10, 10), { x: 1, y: 1 }, { x: 6, y: 5 }, 'p')
+
+  it('pinta o objeto, a porta e a parede, e a cor sobrevive à gravação', () => {
+    let m = usarPorta(porObjeto(sala(), { x: 3, y: 3 }, 'bau'), '1,1,v', 'ferro')
+    m = pintarPeca(m, { objeto: m.objetos[0]! }, 'azul').mapa
+    m = pintarPeca(m, { chave: '1,1,v' }, 'vermelho').mapa
+    m = pintarPeca(m, { chave: '1,1,h' }, 'verde').mapa
+    expect(m.objetos[0]!.cor).toBe('azul')
+    expect(m.pinturas).toEqual({ 'porta:1,1,v': 'vermelho', 'muro:1,1,h': 'verde' })
+    expect(normalizarMapa(JSON.parse(JSON.stringify(m)))).toEqual(m)
+    expect(pecaEm(m, { x: 2, y: 1, fx: 2.5, fy: 1.05 })).toEqual({ chave: '2,1,h' })
+  })
+
+  it('pinta todas as paredes de uma vez e tira a cor', () => {
+    const toda = pintarPeca(sala(), { chave: '1,1,h' }, 'roxo', true).mapa
+    expect(Object.keys(toda.pinturas!)).toHaveLength(paredes(toda).length)
+    expect(pintarPeca(toda, { chave: '1,1,h' }, undefined, true).mapa.pinturas).toBeUndefined()
+  })
+
+  it('a cor acompanha a porta e o tamanho novo, e some com o que saiu', () => {
+    let m = pintarPeca(usarPorta(sala(), '1,1,v', 'ferro'), { chave: '1,1,v' }, 'azul').mapa
+    m = moverAbertura(m, '1,1,v', '1,3,v')
+    expect(corDaPeca(m, { chave: '1,3,v' })).toBe('azul')
+    expect(redimensionar(m, 12, 10, 2, 0).pinturas).toEqual({ 'porta:3,3,v': 'azul' })
+    expect(limparPinturas(marcarBorda(m, '1,3,v', 'porta')).pinturas).toBeUndefined()
+  })
+})
+
+it('aceita a cor personalizada e recusa o que não é cor', () => {
+  let m = porObjeto(pintarArea(mapaVazio(10, 10), { x: 1, y: 1 }, { x: 6, y: 5 }, 'p'), { x: 2, y: 2 }, 'bau')
+  m = pintarPeca(m, { objeto: m.objetos[0]! }, '#3a7f9c').mapa
+  expect(normalizarMapa(JSON.parse(JSON.stringify(m)))).toEqual(m)
+  expect(normalizarMapa({ ...m, objetos: [{ ...m.objetos[0], cor: 'url(x)' }] }).objetos[0]).not.toHaveProperty('cor')
 })

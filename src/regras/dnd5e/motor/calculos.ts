@@ -78,11 +78,11 @@ export function capacidadeDeCarga(forca: number): { carga: number; arrastar: num
 }
 
 /**
- * Dados de vida recuperados num descanso longo. 2014 (LdJ p. 188): metade do total, sem mínimo no livro em português,
- * arredondando para baixo. 2024 (glossário, "Descanso Longo"): todos os dados gastos voltam.
+ * Dados de vida recuperados num descanso longo. 2014 (LdJ p. 188): metade do total, arredondando para baixo,
+ * com o mínimo de 1 (está no livro em inglês). 2024 (glossário, "Descanso Longo"): todos os dados gastos voltam.
  */
 export function dadosDeVidaRecuperados(total: number, edicao: '2014' | '2024' = '2014'): number {
-  return edicao === '2024' ? total : Math.floor(total / 2)
+  return edicao === '2024' ? total : Math.max(1, Math.floor(total / 2))
 }
 
 /** Cura de um Dado de Vida gasto num descanso curto: dado + Con; 2014 aceita 0 (p. 188), 2024 dá no mínimo 1 (glossário). */

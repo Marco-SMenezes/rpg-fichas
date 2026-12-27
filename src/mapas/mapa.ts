@@ -7,7 +7,8 @@ export const MAX_LADO = 40
 export const METROS_POR_CASA = 1.5
 
 export type Chao = ' ' | 'p' | 'a' | '?'
-export type TipoDeBorda = 'parede' | 'porta' | 'janela'
+/** 'aberta' é um trecho do contorno em que o mestre tirou o muro. */
+export type TipoDeBorda = 'parede' | 'porta' | 'janela' | 'aberta'
 /** Tamanho em casas de 1,5 m: a cama tem 3 m de comprimento, a mesa com cadeiras ocupa 3 × 3 m. */
 export const OBJETOS = [
   { tipo: 'pilar', nome: 'Pilar', l: 1, a: 1 },
@@ -30,8 +31,18 @@ export const OBJETOS = [
   { tipo: 'estante', nome: 'Estante', l: 2, a: 1 },
   { tipo: 'tapete', nome: 'Tapete', l: 2, a: 3 },
   { tipo: 'vaso', nome: 'Vaso de planta', l: 1, a: 1 },
+  { tipo: 'arvore', nome: 'Árvore', l: 3, a: 3 },
+  { tipo: 'arbusto', nome: 'Arbusto', l: 1, a: 1 },
 ] as const
 export type TipoDeObjeto = (typeof OBJETOS)[number]['tipo']
+
+/** Estilo da arte do mapa inteiro. Sem valor no mapa, é o pintado. */
+export const ESTILOS = [
+  { tipo: 'pintado', nome: 'Pintado' },
+  { tipo: 'semi', nome: 'Semirrealista' },
+  { tipo: 'realista', nome: 'Realista' },
+] as const
+export type TipoDeEstilo = (typeof ESTILOS)[number]['tipo']
 
 /** O que aparece em volta das salas. */
 export const FUNDOS = [
@@ -81,6 +92,32 @@ export const PORTAS = [
   { tipo: 'secreta', nome: 'Secreta' },
 ] as const
 export type TipoDePorta = (typeof PORTAS)[number]['tipo']
+export const JANELAS = [
+  { tipo: 'arco', nome: 'Janela em arco' },
+  { tipo: 'folhas', nome: 'Janela com folhas' },
+  { tipo: 'grade', nome: 'Janela com grade' },
+] as const
+export type TipoDeJanela = (typeof JANELAS)[number]['tipo']
+/** A paleta para pintar uma peça, porta, janela ou parede; sem cor, fica o desenho original. */
+export const CORES = [
+  { tipo: 'vermelho', nome: 'Vinho', hex: '#8e3036' },
+  { tipo: 'laranja', nome: 'Terracota', hex: '#b5643c' },
+  { tipo: 'amarelo', nome: 'Mostarda', hex: '#c29a3c' },
+  { tipo: 'verde', nome: 'Musgo', hex: '#5f7a45' },
+  { tipo: 'petroleo', nome: 'Petróleo', hex: '#2f6f73' },
+  { tipo: 'azul', nome: 'Azul', hex: '#3b5379' },
+  { tipo: 'roxo', nome: 'Ameixa', hex: '#6b4a72' },
+  { tipo: 'marrom', nome: 'Carvalho', hex: '#8a5f3c' },
+  { tipo: 'branco', nome: 'Marfim', hex: '#d9cfb8' },
+  { tipo: 'preto', nome: 'Grafite', hex: '#55555c' },
+] as const
+/** Uma da paleta, ou a que o mestre escolher, como "#3a7f9c". */
+export type Cor = (typeof CORES)[number]['tipo'] | `#${string}`
+const ehCor = (c: unknown): c is Cor => CORES.some((k) => k.tipo === c) || (typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c))
+export const hexDaCor = (c: Cor) => CORES.find((k) => k.tipo === c)?.hex ?? c
+/** As cores que o mapa usa, sem repetir. */
+export const coresUsadas = (m: Mapa): Cor[] => [...new Set([...m.objetos.flatMap((o) => (o.cor ? [o.cor] : [])), ...Object.values(m.pinturas ?? {})])]
+
 /** Sem valor, a porta é de madeira e está fechada. */
 export interface Porta {
   tipo?: TipoDePorta
@@ -96,6 +133,7 @@ export interface Objeto extends Casa {
   tipo: TipoDeObjeto
   /** Quartos de volta no sentido do relógio; sem valor, a posição de origem. */
   giro?: 1 | 2 | 3
+  cor?: Cor
 }
 export interface Mapa {
   largura: number
@@ -104,16 +142,24 @@ export interface Mapa {
   /** "x,y,h" é a borda de cima da casa (x, y); "x,y,v" é a da esquerda. */
   bordas: Record<string, TipoDeBorda>
   objetos: Objeto[]
+  /** Sem valor, é o pintado. */
+  estilo?: TipoDeEstilo
   /** Sem valor, é rocha. */
   fundo?: TipoDeFundo
   /** Material de cada casa que não é o comum (pedra ou água); ' ' é o comum. */
   materiais?: string
   /** Sem valor, a parede é de pedra. */
   muro?: TipoDeParede
+  /** Só os trechos de parede diferentes de `muro`; a chave é a mesma de `paredes`. */
+  muros?: Record<string, TipoDeParede>
   /** Só as portas que não são de madeira fechada; a chave é a mesma de `bordas`. */
   portas?: Record<string, Porta>
+  /** Só as janelas que não são em arco; a chave é a mesma de `bordas`. */
+  janelas?: Record<string, TipoDeJanela>
   /** Casas ("x,y") com o canto cortado na diagonal; a orientação sai dos vizinhos vazios. */
   cantos?: string[]
+  /** Cor das portas, janelas e paredes pintadas; a chave é "porta:x,y,h", "janela:x,y,v" ou "muro:x,y,h". */
+  pinturas?: Record<string, Cor>
 }
 /** O que a mesa recebe: o mapa filtrado e, quando há área escondida, o que já foi revelado. */
 export interface VistaDaMesa extends Mapa {
@@ -187,6 +233,15 @@ export const portaEm = (m: Mapa, chave: string) => ({
   aberta: !!m.portas?.[chave]?.aberta,
 })
 
+export const janelaEm = (m: Mapa, chave: string): TipoDeJanela => m.janelas?.[chave] ?? 'arco'
+
+/** Mantém em `janelas` só o que ainda é janela e foge do comum. */
+function comJanelas(m: Mapa, janelas: Record<string, TipoDeJanela> = m.janelas ?? {}): Mapa {
+  const { janelas: _, ...resto } = m
+  const ficam = Object.entries(janelas).filter(([k, v]) => m.bordas[k] === 'janela' && v !== 'arco' && JANELAS.some((j) => j.tipo === v))
+  return ficam.length ? { ...resto, janelas: Object.fromEntries(ficam) } : resto
+}
+
 /** Mantém em `portas` só o que ainda é porta e foge do comum. */
 function comPortas(m: Mapa, portas: Record<string, Porta> = m.portas ?? {}): Mapa {
   const { portas: _, ...resto } = m
@@ -195,7 +250,7 @@ function comPortas(m: Mapa, portas: Record<string, Porta> = m.portas ?? {}): Map
     const porta: Porta = { ...(tipo && tipo !== 'madeira' && { tipo }), ...(v?.aberta === true && { aberta: true }) }
     return m.bordas[k] === 'porta' && Object.keys(porta).length ? [[k, porta] as const] : []
   })
-  return ficam.length ? { ...resto, portas: Object.fromEntries(ficam) } : resto
+  return comJanelas(ficam.length ? { ...resto, portas: Object.fromEntries(ficam) } : resto)
 }
 
 export function normalizarMapa(x: unknown): Mapa {
@@ -207,23 +262,35 @@ export function normalizarMapa(x: unknown): Mapa {
     .padEnd(n)
     .slice(0, n)
   const bordas = Object.fromEntries(
-    Object.entries(d.bordas ?? {}).filter(([k, v]) => /^\d+,\d+,[hv]$/.test(k) && (v === 'parede' || v === 'porta' || v === 'janela')),
+    Object.entries(d.bordas ?? {}).filter(
+      ([k, v]) => /^\d+,\d+,[hv]$/.test(k) && (v === 'parede' || v === 'porta' || v === 'janela' || v === 'aberta'),
+    ),
   )
   const objetos = (Array.isArray(d.objetos) ? d.objetos : [])
     .filter((o) => !!o && OBJETOS.some((t) => t.tipo === o.tipo) && dentro(base, o))
-    .map(({ giro, ...o }) => (giro === 1 || giro === 2 || giro === 3 ? { ...o, giro } : o))
+    .map(({ giro, cor, ...o }) => ({ ...o, ...((giro === 1 || giro === 2 || giro === 3) && { giro }), ...(ehCor(cor) && { cor }) }))
   const fundo = FUNDOS.find((f) => f.tipo === d.fundo)?.tipo
   const muro = PAREDES.find((p) => p.tipo === d.muro)?.tipo
+  const estilo = ESTILOS.find((e) => e.tipo === d.estilo)?.tipo
   const materiais = String(d.materiais ?? '')
     .replace(/[^ mtregwdcvlsb]/g, ' ')
     .padEnd(n)
     .slice(0, n)
   const lido = comMateriais(
-    { ...base, chao, bordas, objetos, ...(fundo && fundo !== 'rocha' && { fundo }), ...(muro && muro !== 'pedra' && { muro }) },
+    {
+      ...base,
+      chao,
+      bordas,
+      objetos,
+      ...(estilo && estilo !== 'pintado' && { estilo }),
+      ...(fundo && fundo !== 'rocha' && { fundo }),
+      ...(muro && muro !== 'pedra' && { muro }),
+    },
     materiais,
   )
   const cantos = (Array.isArray(d.cantos) ? d.cantos : []).filter((k) => typeof k === 'string' && /^\d+,\d+$/.test(k))
-  return comCantos(comPortas(lido, d.portas ?? {}), cantos)
+  const pronto = comMuros(comCantos(comJanelas(comPortas(lido, d.portas ?? {}), d.janelas ?? {}), cantos), d.muros ?? {})
+  return limparPinturas({ ...pronto, ...(d.pinturas && { pinturas: d.pinturas }) })
 }
 
 export function casasDaArea(m: Mapa, a: Casa, b: Casa): Casa[] {
@@ -253,20 +320,81 @@ export function pintarArea(m: Mapa, a: Casa, b: Casa, material: Material): Mapa 
 /** As quatro bordas de uma casa. */
 const bordasDa = ({ x, y }: Casa) => [`${x},${y},h`, `${x},${y + 1},h`, `${x},${y},v`, `${x + 1},${y},v`]
 
+export const muroEm = (m: Mapa, chave: string): TipoDeParede => m.muros?.[chave] ?? m.muro ?? 'pedra'
+
+/** Mantém em `muros` só o que ainda é parede (ou porta) e foge do comum. */
+function comMuros(m: Mapa, muros: Record<string, TipoDeParede> = m.muros ?? {}): Mapa {
+  const { muros: _, ...resto } = m
+  const de = new Set(paredes(resto))
+  const ficam = Object.entries(muros).filter(
+    ([k, v]) => (de.has(k) || m.bordas[k] === 'porta') && v !== (m.muro ?? 'pedra') && PAREDES.some((p) => p.tipo === v),
+  )
+  return ficam.length ? { ...resto, muros: Object.fromEntries(ficam) } : resto
+}
+
+/** Os muros que a mudança criou nascem do tipo escolhido; os que já existiam ficam como estão. */
+export function vestir(antes: Mapa, depois: Mapa, muro: TipoDeParede): Mapa {
+  if (depois === antes) return antes
+  const havia = new Set([...paredes(antes), ...Object.keys(antes.bordas).filter((k) => antes.bordas[k] === 'porta')])
+  const novos = [...paredes(depois), ...Object.keys(depois.bordas).filter((k) => depois.bordas[k] === 'porta')].filter((k) => !havia.has(k))
+  return comMuros(depois, { ...depois.muros, ...Object.fromEntries(novos.map((k) => [k, muro])) })
+}
+
+/** Apaga tudo o que está na área: peças, paredes, portas, janelas e o chão. */
 export function apagarArea(m: Mapa, a: Casa, b: Casa): Mapa {
   const casas = casasDaArea(m, a, b)
   const chao = trocar(m.chao, m, casas, ' ')
   const novo = comMateriais({ ...m, chao }, trocar(materiaisDe(m), m, casas, ' '))
   const tocadas = new Set(casas.flatMap(bordasDa))
+  const apagadas = new Set(casas.map((c) => `${c.x},${c.y}`))
   // Some a porta que ficou sem piso de um dos lados; a janela fica enquanto houver piso de um deles.
   const fica = ([k, v]: [string, TipoDeBorda]) => !tocadas.has(k) || vizinhasDaBorda(k)[v === 'janela' ? 'some' : 'every']((c) => andavel(novo, c))
-  return comCantos(
+  const depois = comCantos(
     comPortas({
       ...novo,
       bordas: Object.fromEntries(Object.entries(m.bordas).filter(fica)),
-      objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(novo, k))),
+      objetos: m.objetos.filter((o) => !casasDoObjeto(o).some((k) => apagadas.has(`${k.x},${k.y}`))),
     }),
   )
+  // O contorno que sobra em volta do buraco segue o muro que estava ali.
+  const tirados = paredes(m).filter((k) => tocadas.has(k))
+  const contagem = new Map<TipoDeParede, number>()
+  for (const k of tirados) contagem.set(muroEm(m, k), (contagem.get(muroEm(m, k)) ?? 0) + 1)
+  const [vizinho] = [...contagem].sort((x, y) => y[1] - x[1])
+  return vizinho ? vestir(m, depois, vizinho[0]) : comMuros(depois)
+}
+
+/** Um toque com o apagador tira uma coisa por vez: a peça, o muro (porta ou janela) e, por último, o chão. */
+export function apagarEm(m: Mapa, p: Casa & { fx: number; fy: number }): Mapa {
+  const semPeca = tirarObjeto(m, p)
+  if (semPeca !== m) return semPeca
+  const { chave, distancia } = bordaPerto(p)
+  if (distancia <= 0.25) {
+    const tipo = m.bordas[chave]
+    const contorno = vizinhasDaBorda(chave).filter((c) => andavel(m, c)).length === 1
+    if (tipo === 'porta' || tipo === 'janela' || paredes(m).includes(chave)) {
+      const bordas = { ...m.bordas }
+      // O contorno do piso é automático: para ficar sem muro, fica marcado.
+      if (contorno && tipo !== 'porta' && tipo !== 'janela') bordas[chave] = 'aberta'
+      else delete bordas[chave]
+      return comMuros(comPortas({ ...m, bordas }))
+    }
+  }
+  return apagarArea(m, p, p)
+}
+
+/** Toque com a ferramenta de parede: põe o muro, troca o tipo do trecho ou, se já é o mesmo, tira o que foi posto. */
+export function usarParede(m: Mapa, chave: string, muro: TipoDeParede): Mapa {
+  const existe = paredes(m).includes(chave)
+  const trocarTipo = (de: Mapa) => comMuros(de, { ...de.muros, [chave]: muro })
+  if (existe && muroEm(m, chave) !== muro) return trocarTipo(m)
+  if (m.bordas[chave] === 'aberta') {
+    const bordas = { ...m.bordas }
+    delete bordas[chave]
+    return trocarTipo({ ...m, bordas })
+  }
+  const depois = marcarBorda(m, chave, 'parede')
+  return depois.bordas[chave] === 'parede' ? trocarTipo(depois) : comMuros(depois)
 }
 
 export type Lado = 'norte' | 'sul' | 'oeste' | 'leste'
@@ -288,6 +416,15 @@ export function marcarBorda(m: Mapa, chave: string, tipo: TipoDeBorda): Mapa {
   return comPortas({ ...m, bordas })
 }
 
+/** Toque com uma janela escolhida: põe; tocar de novo com a mesma tira; com outra, troca. */
+export function usarJanela(m: Mapa, chave: string, tipo: TipoDeJanela): Mapa {
+  const jaTem = m.bordas[chave] === 'janela'
+  if (jaTem && janelaEm(m, chave) === tipo) return marcarBorda(m, chave, 'janela')
+  const com = jaTem ? m : marcarBorda(m, chave, 'janela')
+  if (com.bordas[chave] !== 'janela') return m
+  return comJanelas(com, { ...com.janelas, [chave]: tipo })
+}
+
 /** Toque com a ferramenta de porta: põe a porta; tocar de novo abre e fecha; com outro tipo escolhido, troca. */
 export function usarPorta(m: Mapa, chave: string, tipo: TipoDePorta): Mapa {
   const nova = m.bordas[chave] !== 'porta'
@@ -296,6 +433,35 @@ export function usarPorta(m: Mapa, chave: string, tipo: TipoDePorta): Mapa {
   const atual = portaEm(m, chave)
   const aberta = nova ? false : atual.tipo === tipo ? !atual.aberta : atual.aberta
   return comPortas(com, { ...com.portas, [chave]: { tipo, aberta } })
+}
+
+/** O que se põe numa borda: um tipo de porta, um de janela ou o apagar das duas. */
+export type Abertura = TipoDePorta | `janela-${TipoDeJanela}`
+
+/** O toque com a ferramenta de porta ou de janela numa borda. */
+export function usarAbertura(m: Mapa, chave: string, abertura: Abertura): Mapa {
+  const janela = JANELAS.find((j) => `janela-${j.tipo}` === abertura)
+  return janela ? usarJanela(m, chave, janela.tipo) : usarPorta(m, chave, abertura as TipoDePorta)
+}
+
+/** O que o toque em `p` vai pôr, para mostrar antes: a peça, ou o mapa com a porta ou janela nova (null: ali não cabe). */
+export type Previa = { peca: Objeto; cabe: boolean } | { borda: string; mapa: Mapa | null }
+
+export function previaDoToque(
+  m: Mapa,
+  p: Casa & { fx: number; fy: number },
+  escolha: { objeto: TipoDeObjeto } | { abertura: Abertura },
+): Previa | null {
+  if ('objeto' in escolha) {
+    const depois = porObjeto(m, p, escolha.objeto)
+    const peca = depois.objetos.find((o) => !m.objetos.includes(o))
+    return peca ? { peca, cabe: true } : { peca: { x: p.x, y: p.y, tipo: escolha.objeto }, cabe: false }
+  }
+  const borda = bordaPerto(p).chave
+  const depois = usarAbertura(m, borda, escolha.abertura)
+  if (depois === m) return { borda, mapa: null }
+  // Tocar de novo na mesma janela a tira: não há o que mostrar.
+  return depois.bordas[borda] === 'porta' || depois.bordas[borda] === 'janela' ? { borda, mapa: depois } : null
 }
 
 /** A borda mais perto de um ponto dentro da casa (fx e fy em casas), e a que distância. */
@@ -311,6 +477,9 @@ export function bordaPerto(p: Casa & { fx: number; fy: number }): { chave: strin
   const [distancia, lado] = lados.sort((a, b) => a[0] - b[0])[0]!
   return { chave: bordaEntre(p, lado), distancia }
 }
+
+/** Árvore e arbusto ficam também fora das salas; o resto precisa de piso. */
+const cabe = (m: Mapa, tipo: TipoDeObjeto, casa: Casa) => (tipo === 'arvore' || tipo === 'arbusto' ? dentro(m, casa) : andavel(m, casa))
 
 /** O tapete é chão: os outros móveis ficam em cima dele. */
 const camada = (tipo: TipoDeObjeto) => (tipo === 'tapete' ? 0 : 1)
@@ -329,14 +498,14 @@ export function porObjeto(m: Mapa, c: Casa, tipo: TipoDeObjeto): Mapa {
       const giro = ((tocado.giro ?? 0) + i) % 4
       const { giro: _, ...base } = tocado
       const girado: Objeto = giro ? { ...base, giro: giro as 1 | 2 | 3 } : base
-      if (casasDoObjeto(girado).every((k) => andavel(m, k) && !outros.some((o) => ocupa(o, k))))
+      if (casasDoObjeto(girado).every((k) => cabe(m, tipo, k) && !outros.some((o) => ocupa(o, k))))
         return { ...m, objetos: m.objetos.map((o) => (o === tocado ? girado : o)) }
     }
     return m
   }
   const novo: Objeto = { x: c.x, y: c.y, tipo }
   const casas = casasDoObjeto(novo)
-  if (!casas.every((k) => andavel(m, k))) return m
+  if (!casas.every((k) => cabe(m, tipo, k))) return m
   return { ...m, objetos: [...m.objetos.filter((o) => !vizinhos.includes(o) || !casas.some((k) => ocupa(o, k))), novo] }
 }
 
@@ -346,31 +515,67 @@ export function tirarObjeto(m: Mapa, c: Casa): Mapa {
   return alvo ? { ...m, objetos: m.objetos.filter((o) => o !== alvo) } : m
 }
 
-/** Muda o tamanho mantendo o desenho no canto de cima à esquerda. */
-export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
+/** Leva as chaves de casas e bordas ("x,y" ou "x,y,lado") para o lugar novo; o que passa da beira sai. */
+function mover<T>(mapa: Record<string, T> | undefined, dx: number, dy: number): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(mapa ?? {}).flatMap(([k, v]) => {
+      const [x, y, ...resto] = k.split(',')
+      const [nx, ny] = [Number(x) + dx, Number(y) + dy]
+      return nx < 0 || ny < 0 ? [] : [[[nx, ny, ...resto].join(','), v] as const]
+    }),
+  )
+}
+
+/**
+ * Muda o tamanho. `dx` e `dy` são as casas que o desenho anda: positivos quando o mapa cresce pela
+ * esquerda ou por cima, negativos quando diminui por esses lados.
+ */
+export function redimensionar(m: Mapa, largura: number, altura: number, dx = 0, dy = 0): Mapa {
   const novo = mapaVazio(largura, altura)
-  const chao = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 })
-    .map((c) => chaoEm(m, c))
-    .join('')
-  const materiais = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 })
-    .map((c) => (dentro(m, c) ? materiaisDe(m)[c.y * m.largura + c.x] : ' '))
-    .join('')
-  const r = comMateriais({ ...novo, chao, ...(m.fundo && { fundo: m.fundo }), ...(m.muro && { muro: m.muro }) }, materiais)
-  const dentroDoNovo = (m.cantos ?? []).filter((k) => {
+  const antes = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 }).map((c) => ({ x: c.x - dx, y: c.y - dy }))
+  const chao = antes.map((c) => chaoEm(m, c)).join('')
+  const materiais = antes.map((c) => (dentro(m, c) ? materiaisDe(m)[c.y * m.largura + c.x] : ' ')).join('')
+  const muros = mover(m.muros, dx, dy)
+  const r = comMateriais(
+    {
+      ...novo,
+      chao,
+      ...(m.estilo && { estilo: m.estilo }),
+      ...(m.fundo && { fundo: m.fundo }),
+      ...(m.muro && { muro: m.muro }),
+      ...(Object.keys(muros).length && { muros }),
+    },
+    materiais,
+  )
+  const cantos = Object.keys(mover(Object.fromEntries((m.cantos ?? []).map((k) => [k, true])), dx, dy)).filter((k) => {
     const [x, y] = k.split(',').map(Number)
     return dentro(r, { x: x!, y: y! })
   })
-  return comCantos(
-    comPortas(
-      {
-        ...r,
-        bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
-        objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => andavel(r, k))),
-      },
-      m.portas,
-    ),
-    dentroDoNovo,
+  // Fica a borda que encosta em piso, e a parede solta na rocha que continua dentro do mapa.
+  const bordas = Object.fromEntries(
+    Object.entries(mover(m.bordas, dx, dy)).filter(([k]) => {
+      const casas = vizinhasDaBorda(k)
+      const solta = casas.every((c) => !andavel(m, { x: c.x - dx, y: c.y - dy }))
+      return casas.some((c) => (solta ? dentro(r, c) : andavel(r, c)))
+    }),
   )
+  const objetos = m.objetos.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })).filter((o) => casasDoObjeto(o).every((k) => cabe(r, o.tipo, k)))
+  const janelas = mover(m.janelas, dx, dy)
+  const pinturas = Object.fromEntries(
+    Object.entries(m.pinturas ?? {}).flatMap(([k, v]) => {
+      const [de, chave] = k.split(':')
+      return Object.keys(mover({ [chave!]: v }, dx, dy)).map((nova) => [`${de}:${nova}`, v] as const)
+    }),
+  )
+  const feito = comCantos(comPortas({ ...r, bordas, objetos, ...(Object.keys(janelas).length && { janelas }) }, mover(m.portas, dx, dy)), cantos)
+  return limparPinturas({ ...feito, pinturas })
+}
+
+/** Ao trocar `antes` por `depois`, algum chão, parede, porta ou peça fica de fora? */
+export function perdeDesenho(antes: Mapa, depois: Mapa): boolean {
+  const contar = (m: Mapa) => [m.chao.replace(/ /g, '').length, Object.keys(m.bordas).length, m.objetos.length]
+  const d = contar(depois)
+  return contar(antes).some((n, i) => d[i]! < n)
 }
 
 /** Segmentos de parede: o contorno do piso com a rocha, mais as paredes desenhadas. Porta substitui a parede. */
@@ -381,8 +586,8 @@ export function paredes(m: Mapa): string[] {
       if (!andavel(m, { x, y })) continue
       for (const k of bordasDa({ x, y })) if (vizinhasDaBorda(k).some((c) => chaoEm(m, c) === ' ')) r.add(k)
     }
-  for (const [k, v] of Object.entries(m.bordas)) if (v !== 'porta') r.add(k)
-  for (const [k, v] of Object.entries(m.bordas)) if (v === 'porta') r.delete(k)
+  for (const [k, v] of Object.entries(m.bordas)) if (v === 'parede' || v === 'janela') r.add(k)
+  for (const [k, v] of Object.entries(m.bordas)) if (v === 'porta' || v === 'aberta') r.delete(k)
   // No canto cortado, uma diagonal ("d" é \ e "e" é /) toma o lugar dos dois lados vazios.
   for (const k of m.cantos ?? []) {
     const [x, y] = k.split(',').map(Number)
@@ -442,11 +647,12 @@ export function revelarArea(revelado: string, m: Mapa, a: Casa, b: Casa, mostrar
   return trocar(revelado.padEnd(m.largura * m.altura, '0'), m, casasDaArea(m, a, b), mostrar ? '1' : '0')
 }
 
-/** O que já foi revelado, depois de o mapa mudar de largura ou altura. */
-export function revelarNoTamanhoNovo(revelado: string, larguraAntes: number, m: Mapa): string {
+/** O que já foi revelado, depois de o mapa mudar de largura ou altura (e de o desenho andar `dx`, `dy`). */
+export function revelarNoTamanhoNovo(revelado: string, larguraAntes: number, m: Mapa, dx = 0, dy = 0): string {
   return Array.from({ length: m.largura * m.altura }, (_, i) => {
-    const x = i % m.largura
-    return x < larguraAntes && revelado[Math.floor(i / m.largura) * larguraAntes + x] === '1' ? '1' : '0'
+    const x = (i % m.largura) - dx
+    const y = Math.floor(i / m.largura) - dy
+    return x >= 0 && x < larguraAntes && y >= 0 && revelado[y * larguraAntes + x] === '1' ? '1' : '0'
   }).join('')
 }
 
@@ -457,7 +663,7 @@ function esconderSecretas(m: Mapa): Mapa {
     const porta = portaEm(m, k)
     if (bordas[k] === 'porta' && porta.tipo === 'secreta' && !porta.aberta) bordas[k] = 'parede'
   }
-  return comPortas({ ...m, bordas })
+  return limparPinturas(comPortas({ ...m, bordas }))
 }
 
 /** O mapa como os jogadores recebem. `revelado` nulo: nada escondido. */
@@ -490,4 +696,133 @@ export function vistaDaMesa(m: Mapa, revelado: string | null): VistaDaMesa {
     return visto({ x: x!, y: y! })
   })
   return { ...comCantos(vista, cantos), revelado }
+}
+
+/** O que dá para pegar no mapa: um objeto, ou a porta ou janela numa borda. */
+export type Peca = { objeto: Objeto } | { chave: string }
+
+/** A peça debaixo do dedo: a porta ou janela se o toque foi junto da borda dela, senão o objeto de cima. */
+export function pecaEm(m: Mapa, p: Casa & { fx: number; fy: number }): Peca | null {
+  const { chave, distancia } = bordaPerto(p)
+  const abertura = m.bordas[chave] === 'porta' || m.bordas[chave] === 'janela'
+  const parede = !abertura && paredes(m).includes(chave)
+  // Bem em cima do muro, é o muro, mesmo com uma peça encostada nele.
+  if ((abertura && distancia <= 0.25) || (parede && distancia <= 0.15)) return { chave }
+  const [objeto] = m.objetos.filter((o) => ocupa(o, p)).sort((a, b) => camada(b.tipo) - camada(a.tipo))
+  if (objeto) return { objeto }
+  return abertura || (parede && distancia <= 0.25) ? { chave } : null
+}
+
+/** Que coisa está na borda. */
+export const naBorda = (m: Mapa, chave: string): 'porta' | 'janela' | 'muro' | null =>
+  m.bordas[chave] === 'porta' ? 'porta' : m.bordas[chave] === 'janela' ? 'janela' : paredes(m).includes(chave) ? 'muro' : null
+
+/** Tira a cor do que não existe mais; sem nada a tirar, devolve o mesmo mapa. */
+export function limparPinturas(m: Mapa): Mapa {
+  if (!m.pinturas) return m
+  const muros = new Set(paredes(m))
+  const todas = Object.entries(m.pinturas)
+  const ficam = todas.filter(([k, v]) => {
+    const [de, chave] = k.split(':')
+    return ehCor(v) && (de === 'muro' ? muros.has(chave!) : (de === 'porta' || de === 'janela') && m.bordas[chave!] === de)
+  })
+  if (ficam.length === todas.length && ficam.length) return m
+  const { pinturas: _, ...resto } = m
+  return ficam.length ? { ...resto, pinturas: Object.fromEntries(ficam) } : resto
+}
+
+export function corDaPeca(m: Mapa, peca: Peca): Cor | undefined {
+  if ('objeto' in peca) return peca.objeto.cor
+  return m.pinturas?.[`${naBorda(m, peca.chave)}:${peca.chave}`]
+}
+
+/** Pinta a peça (sem cor, volta ao desenho original). Numa parede, `todas` pinta o mapa inteiro. */
+export function pintarPeca(m: Mapa, peca: Peca, cor: Cor | undefined, todas = false): { mapa: Mapa; peca: Peca } {
+  if (corDaPeca(m, peca) === cor && !todas) return { mapa: m, peca }
+  if ('objeto' in peca) {
+    const { cor: _, ...base } = peca.objeto
+    const objeto: Objeto = cor ? { ...base, cor } : base
+    return { mapa: trocarObjeto(m, peca.objeto, objeto), peca: { objeto } }
+  }
+  const de = naBorda(m, peca.chave)
+  if (!de) return { mapa: m, peca }
+  const pinturas = { ...m.pinturas }
+  for (const chave of de === 'muro' && todas ? paredes(m) : [peca.chave]) {
+    if (cor) pinturas[`${de}:${chave}`] = cor
+    else delete pinturas[`${de}:${chave}`]
+  }
+  return { mapa: limparPinturas({ ...m, pinturas }), peca }
+}
+
+/** Inteiro no piso e sem subir em outra peça da mesma camada. */
+const livre = (m: Mapa, o: Objeto, menos: Objeto) =>
+  casasDoObjeto(o).every((k) => cabe(m, o.tipo, k) && !m.objetos.some((v) => v !== menos && camada(v.tipo) === camada(o.tipo) && ocupa(v, k)))
+
+const trocarObjeto = (m: Mapa, de: Objeto, por: Objeto): Mapa => ({ ...m, objetos: m.objetos.map((o) => (o === de ? por : o)) })
+
+/** Leva o objeto para outra casa; onde ele não cabe, o mapa fica como está. */
+export function moverObjeto(m: Mapa, o: Objeto, para: Casa): Mapa {
+  if (para.x === o.x && para.y === o.y) return m
+  const novo = { ...o, x: para.x, y: para.y }
+  return livre(m, novo, o) ? trocarObjeto(m, o, novo) : m
+}
+
+/**
+ * Um quarto de volta. Se deitada a peça não cabe a partir da mesma casa (encostada no muro, por exemplo),
+ * ela chega para o lado, sem sair de cima de onde estava.
+ */
+export function girarObjeto(m: Mapa, o: Objeto): { mapa: Mapa; objeto: Objeto } {
+  const antes = casasDoObjeto(o)
+  for (let i = 1; i < 4; i++) {
+    const giro = ((o.giro ?? 0) + i) % 4
+    const { giro: _, ...base } = o
+    const girado: Objeto = giro ? { ...base, giro: giro as 1 | 2 | 3 } : base
+    const alcance = [0, -1, 1, -2, 2]
+    const lugares = alcance.flatMap((dy) => alcance.map((dx) => ({ ...girado, x: o.x + dx, y: o.y + dy })))
+    lugares.sort((a, b) => Math.abs(a.x - o.x) + Math.abs(a.y - o.y) - (Math.abs(b.x - o.x) + Math.abs(b.y - o.y)))
+    const cabivel = lugares.find((n) => casasDoObjeto(n).some((k) => antes.some((c) => c.x === k.x && c.y === k.y)) && livre(m, n, o))
+    if (cabivel) return { mapa: trocarObjeto(m, o, cabivel), objeto: cabivel }
+  }
+  return { mapa: m, objeto: o }
+}
+
+/** O trecho de parede reto mais perto do ponto, para a porta ou a janela escorregar até ele. */
+export function paredePerto(m: Mapa, fx: number, fy: number, atual: string): string | null {
+  const distancia = (k: string) => {
+    const [x, y, d] = k.split(',')
+    return Math.hypot(fx - Number(x) - (d === 'h' ? 0.5 : 0), fy - Number(y) - (d === 'h' ? 0 : 0.5))
+  }
+  const [perto] = [atual, ...paredes(m).filter((k) => /[hv]$/.test(k) && m.bordas[k] !== 'janela')].sort((a, b) => distancia(a) - distancia(b))
+  return distancia(perto!) <= 1 ? perto! : null
+}
+
+/** Leva a porta ou a janela para outro trecho de parede, com o tipo e o estado dela. */
+export function moverAbertura(m: Mapa, de: string, para: string): Mapa {
+  const tipo = m.bordas[de]
+  if (de === para || (tipo !== 'porta' && tipo !== 'janela')) return m
+  if (!paredes(m).includes(para) || m.bordas[para] === 'janela') return m
+  const bordas: Mapa['bordas'] = { ...m.bordas, [para]: tipo }
+  delete bordas[de]
+  // No meio das salas, a parede volta ao lugar de onde a peça saiu se havia parede continuando ao lado.
+  const [x, y, d] = de.split(',')
+  const aoLado = [-1, 1].map((i) => (d === 'h' ? `${Number(x) + i},${y},h` : `${x},${Number(y) + i},v`))
+  const linha = new Set([...paredes(m), ...Object.keys(m.bordas).filter((k) => m.bordas[k] === 'porta')])
+  if (vizinhasDaBorda(de).every((c) => andavel(m, c)) && aoLado.some((k) => linha.has(k))) bordas[de] = 'parede'
+  const levar = <T>(de_: Record<string, T> | undefined) => {
+    const r = { ...de_ }
+    delete r[para]
+    if (r[de] !== undefined) r[para] = r[de]
+    delete r[de]
+    return r
+  }
+  const muros = { ...m.muros, [de]: muroEm(m, de), [para]: muroEm(m, para) }
+  const movido = comMuros(comPortas({ ...m, bordas, janelas: levar(m.janelas) }, levar(m.portas)), muros)
+  // A cor vai junto, e a parede que reaparece fica da cor da que estava no lugar de destino.
+  const pinturas = { ...m.pinturas }
+  const propria = pinturas[`${tipo}:${de}`]
+  const doMuro = pinturas[`muro:${para}`]
+  delete pinturas[`${tipo}:${de}`]
+  if (propria) pinturas[`${tipo}:${para}`] = propria
+  if (doMuro) pinturas[`muro:${de}`] = doMuro
+  return limparPinturas({ ...movido, pinturas })
 }
