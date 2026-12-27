@@ -33,11 +33,11 @@ export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   'leque-cromatico': { dano: '6d10', porNivel: '2d10', tipoDano: 'de PV afetados', rotuloDano: 'Total' },
   // 2º nível
   'raio-ardente': { ataque: true, dano: '2d6', tipoDano: 'fogo', projeteis: 3, projeteisPorNivel: 1 },
-  'flecha-acida-de-melf': { ataque: true, dano: '4d4', tipoDano: 'ácido', porNivel: '1d4' },
+  'flecha-acida-de-melf': { ataque: true, dano: '4d4', tipoDano: 'ácido', porNivel: '1d4', segundo: { dano: '2d4', tipoDano: 'ácido', rotulo: 'No fim do próximo turno', porNivel: '1d4' } },
   despedacar: { teste: 'con', dano: '3d8', tipoDano: 'trovejante', metade: true, porNivel: '1d8' },
   'esfera-flamejante': { teste: 'des', dano: '2d6', tipoDano: 'fogo', metade: true, porNivel: '1d6' },
   'lamina-flamejante': { ataque: true, dano: '3d6', tipoDano: 'fogo', porNivel: '1d6', acada: 2 },
-  'raio-lunar': { teste: 'con', dano: '2d10', tipoDano: 'radiante', porNivel: '1d10' },
+  'raio-lunar': { teste: 'con', metade: true, dano: '2d10', tipoDano: 'radiante', porNivel: '1d10' },
   'arma-espiritual': { ataque: true, dano: '1d8', tipoDano: 'energia', somaMod: true, porNivel: '1d8', acada: 2 },
   'oracao-curativa': { cura: '2d8', somaMod: true, porNivel: '1d8' },
   // 3º nível
@@ -57,7 +57,7 @@ export const EFEITOS_DE_MAGIA: Record<string, EfeitoDeMagia> = {
   'nevoa-mortal': { teste: 'con', dano: '5d8', tipoDano: 'veneno', metade: true, porNivel: '1d8' },
   // 6º nível
   'corrente-de-relampagos': { teste: 'des', dano: '10d8', tipoDano: 'elétrico', metade: true },
-  'cura-completa': { cura: '70' },
+  'cura-completa': { cura: '70', porNivel: '10' },
   desintegrar: { teste: 'des', dano: '10d6+40', tipoDano: 'energia', porNivel: '3d6' },
   'circulo-da-morte': { teste: 'con', dano: '8d6', tipoDano: 'necrótico', metade: true, porNivel: '2d6' },
   'esfera-congelante-de-otiluke': { teste: 'con', dano: '10d6', tipoDano: 'frio', metade: true, porNivel: '1d6' },

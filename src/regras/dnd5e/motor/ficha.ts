@@ -14,9 +14,10 @@ import {
   obterSubraca,
 } from '../dados'
 import { dadosAtaqueFurtivo } from '../dados/ladino'
+import { dadosCriticoBrutal } from '../dados/barbaro'
 import { lembretesDeReacao, type Lembrete } from './lembretes'
 import { acoesRolaveisDe, danosExtrasDe, temEvasao, type AcaoRolavel, type DanoExtra } from './habilidadesDeCombate'
-import { resolverEfeitos, type EfeitosResolvidos, type ExtraDeD20 } from './efeitosAtivos'
+import { pisoDaCa, resolverEfeitos, type EfeitosResolvidos, type ExtraDeD20 } from './efeitosAtivos'
 import { dadosSopro } from '../dados/racas'
 import { espacosDeMagia } from '../dados/magia'
 import { MAGIA_POR_ID } from '../dados/magias'
@@ -92,6 +93,10 @@ export interface Ataque {
   furtivo: boolean
   /** Arma de ataque à distância (ausente nos ataques sem arma). */
   aDistancia?: boolean
+  /** Dados de dano a mais num crítico, que não dobram (Crítico Brutal, Ataques Selvagens). */
+  dadosNoCritico?: number
+  /** O que dá desvantagem só neste ataque (arma Pesada). */
+  desvantagem?: string
 }
 
 /** Testes, resistências e ataques dos atributos dados passam a ter desvantagem. */
@@ -558,6 +563,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     const c = CONDICAO_POR_ID[id]
     for (const d of c?.desvantagens ?? []) desvantagens.push({ ...d, origem: c!.nome })
     if (c?.aviso) avisos.push(c.aviso)
+    if (em2024 && c?.incapacita) desvantagens.push({ em: 'iniciativa', origem: c.nome })
   }
 
   // Forma Selvagem (LdJ p. 67; 2024, "Estatísticas de Jogo"): os testes usam For/Des/Con da fera, o druida mantém as
@@ -647,10 +653,6 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       }
     }
   }
-  if (efeitos.caMinima > ca) {
-    ca = efeitos.caMinima
-    descricaoCa = 'Pele-Casca (CA mínima 17)'
-  }
   // CA natural da espécie: vale no lugar da armadura (e sem Des) quando der mais; escudo continua somando.
   let usouNatural = false
   if (racial.caNatural) {
@@ -685,6 +687,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ca += 1
     descricaoCa += ' + Ambidestro'
   }
+  // Pele-Casca é um piso para o total: não soma com nada.
+  const pisoCa = pisoDaCa(efeitos, em2024)
+  if (pisoCa > ca) {
+    ca = pisoCa
+    descricaoCa = `Pele-Casca (CA mínima ${pisoCa})`
+  }
 
   const armadurasProficientes = Array.from(
     new Set([...classe.armaduras, ...racial.armaduras, ...regras.flatMap((r) => r.armaduras ?? []), ...talentos.armaduras]),
@@ -696,6 +704,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   if (escudo && !armadurasProficientes.includes('escudo')) {
     avisos.push('Sem proficiência com escudo: desvantagem em testes e ataques de Força e Destreza.')
     desvantagensDeForcaEDestreza(desvantagens, ['for', 'des'], 'Sem proficiência com escudo')
+  }
+
+  const dominaArmaduraMedia = armadura?.categoria === 'media' && talentosDe(p).some((t) => t.talento.id === 'maestria-armadura-media')
+  if (armadura?.desvantagemFurtividade && !dominaArmaduraMedia && !fera) {
+    desvantagens.push({ em: 'teste', pericias: ['furtividade'], origem: armadura.nome })
   }
 
   // Deslocamento
@@ -744,12 +757,15 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     if (permitido) deslocamento += extra.metros
   }
 
+  if (efeitos.dobraDeslocamento) deslocamento *= 2
+
   // Exaustão e condições (LdJ p. 291–292; 2024: glossário)
   const condicoesAtivas = (p.estado.condicoes ?? []).map((id) => CONDICAO_POR_ID[id]).filter((c) => !!c)
   if (em2024) deslocamento = Math.max(0, deslocamento - 1.5 * exaustao)
   else if (exaustao >= 5) deslocamento = 0
   else if (exaustao >= 2) deslocamento = deslocamento / 2
-  const parado = condicoesAtivas.find((c) => c.paraDeslocamento)
+  // O Atordoado de 2024 não zera o deslocamento.
+  const parado = condicoesAtivas.find((c) => c.paraDeslocamento && !(em2024 && c.id === 'atordoado'))
   if (parado) deslocamento = 0
   if (exaustao > 0) {
     avisos.push(
@@ -781,6 +797,9 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   // Ataques: armas no inventário
   const armasExtras = [...racial.armas, ...talentos.armas]
   const ataques: Ataque[] = []
+  const artesDaClasse = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
+  // Artes marciais só sem armadura e sem escudo.
+  const artes = !armadura && !escudo ? artesDaClasse : undefined
   for (const item of p.inventario) {
     const doCatalogo = item.itemId ? buscarItem(item.itemId) : undefined
     if ((!item.arma && doCatalogo?.tipo !== 'arma') || item.guardado) continue
@@ -788,15 +807,14 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     const catalogo: Arma = item.arma
       ? { tipo: 'arma', id: item.itemId ?? item.uid, nome: item.nome, peso: item.peso, precoPo: 0, ...item.arma }
       : armaDaEdicao(doCatalogo as Arma, edicaoDaFicha(p))
-    const artesDoNivel = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
     const armaDeMonge =
-      !!artesDoNivel &&
+      !!artes &&
       (catalogo.id === 'espadaCurta' ||
         (catalogo.categoria === 'simples' && catalogo.alcance === 'corpo' && !catalogo.propriedades.some((x) => x === 'duasMaos' || x === 'pesada')))
     const categoriasExtras = regras.flatMap((r) => r.armasCategorias ?? [])
     const ataque = calcularAtaque(
       item,
-      armaDeMonge ? { ...catalogo, propriedades: [...catalogo.propriedades, 'acuidade'], dano: catalogo.dano.includes('+') ? catalogo.dano : maiorDado(catalogo.dano, artesDoNivel!) } : catalogo,
+      armaDeMonge ? { ...catalogo, propriedades: [...catalogo.propriedades, 'acuidade'], dano: catalogo.dano.includes('+') ? catalogo.dano : maiorDado(catalogo.dano, artes!) } : catalogo,
       atributos,
       prof,
       proficienteComArma(catalogo, classe, armasExtras) || categoriasExtras.includes(catalogo.categoria),
@@ -813,23 +831,30 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     if (estilos.includes('duelismo') && catalogo.alcance === 'corpo' && !catalogo.propriedades.includes('duasMaos')) {
       ataque.dano = somarAoDano(ataque.dano, 2)
     }
+    // Arma Pesada: em 2014 atrapalha criatura Pequena; em 2024, quem tem For (corpo a corpo) ou Des (à distância) abaixo de 13.
+    const atributoDaPesada = catalogo.alcance === 'distancia' ? 'des' : 'for'
+    if (catalogo.propriedades.includes('pesada') && (em2024 ? atributos[atributoDaPesada].valor < 13 : raca.tamanho === 'Pequeno')) {
+      ataque.desvantagem = 'Arma Pesada'
+    }
+    // Crítico Brutal (bárbaro) e Ataques Selvagens (meio-orc): dados a mais, só no corpo a corpo com arma.
+    const aMais = (p.classeId === 'barbaro' ? dadosCriticoBrutal(nivel) : 0) + (raca.tracos.some((t) => t.id === 'meio-orc-selvagem') ? 1 : 0)
+    if (aMais > 0 && catalogo.alcance === 'corpo') ataque.dadosNoCritico = aMais
     ataques.push(ataque)
   }
-  const artes = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
-  if (artes) {
-    const atributo: Atributo = atributos.des.modificador >= atributos.for.modificador ? 'des' : 'for'
+  if (artesDaClasse) {
+    const atributo: Atributo = artes && atributos.des.modificador >= atributos.for.modificador ? 'des' : 'for'
     const mod = atributos[atributo].modificador
     ataques.unshift({
       uid: 'desarmado',
       nome: 'Ataque desarmado',
       bonusAtaque: mod + prof - penalidadeD20,
-      dano: formatarDano(artes, mod),
+      dano: artes ? formatarDano(artes, mod) : String(Math.max(0, 1 + mod)),
       danoVersatil: null,
       tipoDano: 'concussão',
       proficiente: true,
       atributo,
       alcance: '1,5 m',
-      propriedades: ['artes marciais'],
+      propriedades: artes ? ['artes marciais'] : [],
       furtivo: false,
     })
   }
@@ -840,6 +865,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const furia = danoDaFuria > 0 ? { ativa: !!p.estado.furia && armadura?.categoria !== 'pesada', dano: danoDaFuria } : null
   if (furia?.ativa) {
     for (const a of ataques) {
+      // Arma de acuidade com For e Des iguais: em fúria vale a Força, para o dano da fúria entrar.
+      if (a.propriedades.includes('acuidade') && !a.aDistancia && atributos.for.modificador >= atributos.des.modificador) a.atributo = 'for'
       if (a.atributo !== 'for' || /^\d+\/\d+/.test(a.alcance)) continue
       a.dano = somarAoDano(a.dano, furia.dano)
       if (a.danoVersatil) a.danoVersatil = somarAoDano(a.danoVersatil, furia.dano)
@@ -966,6 +993,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     vantagens: [
       ...vantagensDaFicha(habilidades, { furia: furia?.ativa }),
       ...efeitos.lista.flatMap((e) => (e.def.vantagem ?? []).map((v) => ({ ...v, origem: e.def.nome }))),
+      ...(em2024 && (p.estado.condicoes ?? []).includes('invisivel') ? [{ em: 'iniciativa' as const, origem: 'Invisível' }] : []),
     ],
     furia,
     desvantagens,

@@ -3,12 +3,13 @@
  * 2014 (LdJ p. 73): a fera tem vida própria. 2024: você segue com a sua vida e ganha PV temporários.
  * Puro, para testar. O bloco da fera vem do bestiário (veja `bestiario/formaSelvagem.ts`).
  */
+import { edicaoDaFicha } from '../edicoes'
 import { ndComoNumero } from '../dados/monstros/busca'
 import type { Monstro } from '../dados/monstros/tipos'
 import { ndFormaSelvagem } from '../dados/druida'
 import type { FormaSelvagemAtiva, Personagem } from '../tipos'
 import { calcularFicha } from './ficha'
-import { resolverEfeitos } from './efeitosAtivos'
+import { pisoDaCa, resolverEfeitos } from './efeitosAtivos'
 import { modificador } from './calculos'
 import { aplicarDano, usarRecurso } from './progressao'
 
@@ -81,7 +82,7 @@ export function caNaForma(p: Personagem): number {
   if (!f) return 0
   const e = resolverEfeitos(p.estado.efeitos)
   const base = e.caBase13 ? Math.max(f.ca, 13 + modificador(f.atributos.des)) : f.ca
-  return Math.max(base, e.caMinima) + e.ca.reduce((n, b) => n + b.bonus, 0)
+  return Math.max(base + e.ca.reduce((n, b) => n + b.bonus, 0), pisoDaCa(e, edicaoDaFicha(p) === '2024'))
 }
 
 /** A vida que está em jogo: na forma de 2014 é a da fera (o dano vai nela); fora dela, a do personagem. */

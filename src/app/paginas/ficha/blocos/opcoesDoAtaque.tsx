@@ -80,6 +80,7 @@ export function useOpcoesDoAtaque({
   if (!ataque && aberto) setAberto(null)
 
   const doAtaque = desvantagensPara(desvantagens, { em: 'ataque', atributo: ataque?.atributo })
+  if (ataque?.desvantagem) doAtaque.sempre.push({ em: 'ataque', origem: ataque.desvantagem })
   const desvAplicadas = [...doAtaque.sempre, ...doAtaque.condicionais.filter((d) => condMarcadas.includes(chaveDe(d)))]
   const modoFinal: Modo = modoDeD20(modo, naoAgiu || vantagemDe.length > 0, desvAplicadas.length > 0)
   const ehCritico = critico || surpreso
@@ -260,7 +261,9 @@ export function useOpcoesDoAtaque({
       circuloGasto = escolhido
       return [`${dadosDaDestruicao(escolhido, d.porEspaco)}d8${contraEspecial && d.contra ? `+${d.contra.expressao}` : ''}`]
     })
+    const dado = /d\d+/.exec(base)?.[0]
     return {
+      extraNoCritico: ataque.dadosNoCritico && dado ? `${ataque.dadosNoCritico}${dado}` : undefined,
       expressao: [comFurtivo && podeFurtivo ? `${base}+${furtivo}` : base, ...partes].join('+'),
       sufixo: `${comFurtivo && podeFurtivo ? ' + furtivo' : ''}${usados.length ? ` + ${usados.map((d) => d.nome).join(', ')}` : ''}`,
       critico: ehCritico,

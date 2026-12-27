@@ -72,6 +72,7 @@ export function danosExtrasDe(c: ContextoDeCombate): DanoExtra[] {
       expressao: '2d8',
       detalhe: 'Gasta um espaço de magia: 2d8 radiante, +1d8 por nível do espaço acima do 1º (máximo 5d8).',
       porEspaco: { minimo: 1, maximo: 5, dadosBase: 2, maximoDeDados: 5 },
+      armas: 'corpo',
       contra: { rotulo: 'Morto-vivo ou corruptor', expressao: '1d8' },
     })
   }
@@ -82,6 +83,7 @@ export function danosExtrasDe(c: ContextoDeCombate): DanoExtra[] {
       expressao: '1d8',
       detalhe: '+1d8 radiante em todo acerto corpo a corpo com arma.',
       marcado: true,
+      armas: 'corpo',
     })
   }
   if (c.classeId === 'clerigo' && c.subclasseId === 'vida' && c.nivel >= 8) {
