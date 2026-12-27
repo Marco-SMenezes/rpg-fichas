@@ -1683,23 +1683,57 @@ html.com-trilhas .pagina {
   margin: 0;
   padding: 0;
 }
+/* Nome, quantidade e lixeira na primeira linha; "Descrição e mais" e "Em uso" embaixo. */
 .item {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'nome qtd lixo'
+    'cargas cargas cargas'
+    'mais uso uso';
   align-items: center;
-  justify-content: space-between;
-  gap: var(--e-8) var(--e-16);
+  column-gap: var(--e-8);
   padding: var(--e-8) 0;
   border-bottom: 1px solid var(--linha);
 }
 .item__principal {
+  grid-area: nome;
   display: grid;
   min-width: 0;
-  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
+.item__quantidade {
+  grid-area: qtd;
+}
+.item__remover {
+  grid-area: lixo;
+}
+.item__quantidade .contador button,
+.item__cargas .contador button {
+  width: 36px;
+  height: 40px;
+}
+.item__cargas {
+  grid-area: cargas;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--e-8);
+  padding-top: var(--e-8);
+}
+.item__uso {
+  grid-area: uso;
+  justify-self: end;
+  display: flex;
+  gap: var(--e-12);
 }
 .item__notas {
-  flex: 1 1 100%;
+  grid-area: mais;
   font-size: var(--t-14);
+}
+.item__notas[open] {
+  grid-column: 1 / -1;
+  grid-row: 4;
 }
 .item__notas summary {
   cursor: pointer;
@@ -1822,13 +1856,40 @@ html.com-trilhas .pagina {
   padding-block: var(--e-4, 4px);
   border-bottom: 1px solid var(--linha);
 }
-.item__nome {
-  font-weight: 700;
+.itens-da-opcao.busca-item__lista {
+  max-block-size: none;
 }
-.item__controles {
+.loja__lista li {
+  flex-wrap: wrap;
+}
+.loja__item {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: var(--e-8);
+  min-height: var(--toque);
+  padding: 0;
+  text-align: start;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.loja__item svg {
+  flex: none;
+  color: var(--tinta-suave);
+}
+.loja__item[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+  color: var(--acento);
+}
+.loja__descricao {
+  flex-basis: 100%;
+  border-bottom: 0;
+}
+.item__nome {
+  font-weight: 700;
 }
 .alternar {
   display: inline-flex;

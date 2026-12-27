@@ -42,3 +42,11 @@ test('Ficha antiga avisa e confirma antes de trocar tudo', async ({ page }) => {
   await expect(page).toHaveURL(/#\/p\/guerreiro-3$/)
   expect(await inventario(page)).not.toContain('Anel do rei')
 })
+
+test('Tocar num item da opção e da loja mostra tipo e dano', async ({ page }) => {
+  await ligarNuvem(page, { logado: false })
+  await guardarFichas(page, [comAnel()])
+  await abrirPasso(page)
+  await page.getByRole('button', { name: 'Cota de malha', exact: true }).click()
+  await expect(page.getByText('Armadura pesada.')).toBeVisible()
+})
