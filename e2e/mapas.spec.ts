@@ -462,3 +462,43 @@ test('o mapa cresce por cima levando desenho e fichas, e avisa antes de cortar',
   await expect(page.getByLabel('Altura')).toHaveValue('15')
   expect(erros).toEqual([])
 })
+
+test('a peça aparece transparente antes de entrar, e só entra ao soltar', async ({ page, hasTouch }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  await arrastar(page, 'Mapa Mapa 1', [4, 1], [12, 8])
+  await page.getByRole('button', { name: 'Objeto', exact: true }).click()
+  await page.getByRole('group', { name: 'Objeto', exact: true }).getByRole('button', { name: 'Mesa', exact: true }).click()
+
+  const svg = page.getByRole('group', { name: 'Mapa Mapa 1' })
+  await svg.scrollIntoViewIfNeeded()
+  const caixa = (await svg.boundingBox())!
+  const lado = caixa.width / 20
+  const em = (x: number, y: number) => ({ x: caixa.x + (x + 0.5) * lado, y: caixa.y + (y + 0.5) * lado })
+  const fantasma = page.locator('.mapa__fantasma')
+  const objetos = () => (nuvem.tabela('mapas')[0] as { dados: { objetos: unknown[] } }).dados.objetos
+  const cdp = hasTouch ? await page.context().newCDPSession(page) : null
+  const toque = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) =>
+    cdp!.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] })
+
+  // Segurando o dedo (ou passando o mouse), a prévia acompanha e nada é posto.
+  if (cdp) {
+    await toque('touchStart', em(5, 2))
+    await toque('touchMove', em(8, 4))
+  } else await page.mouse.move(em(8, 4).x, em(8, 4).y)
+  await expect(fantasma).toBeVisible()
+  await expect(fantasma.locator('.mapa__fantasma-caixa')).toHaveAttribute('x', String(8 * 30))
+  await page.waitForTimeout(900)
+  expect(objetos()).toEqual([])
+
+  if (cdp) await toque('touchEnd')
+  else {
+    await page.mouse.down()
+    await page.mouse.up()
+  }
+  await expect.poll(objetos).toMatchObject([{ x: 8, y: 4, tipo: 'mesa' }])
+  await expect(fantasma).toHaveCount(0)
+  expect(erros).toEqual([])
+})

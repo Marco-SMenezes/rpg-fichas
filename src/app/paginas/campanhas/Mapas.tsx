@@ -11,7 +11,6 @@ import {
   cantoPossivel,
   bordaPerto,
   mapaVazio,
-  marcarBorda,
   MAX_LADO,
   MIN_LADO,
   pintarArea,
@@ -23,10 +22,8 @@ import {
   type Mapa,
   type TipoDeObjeto,
   type Material,
-  usarPorta,
-  usarJanela,
-  JANELAS,
-  type TipoDePorta,
+  usarAbertura,
+  previaDoToque,
 } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { carregarCombate, novoCombate } from '../../../nuvem/combate'
@@ -204,19 +201,21 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const tocar = (p: Ponto) => {
     if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
     else if (ferramenta === 'objeto') mudar(objeto === 'tirar' ? tirarObjeto(mapa, p) : porObjeto(mapa, p, objeto))
-    else if (ferramenta === 'parede' || ferramenta === 'porta') {
+    else if (ferramenta === 'porta') mudar(vestir(mapa, usarAbertura(mapa, bordaPerto(p).chave, porta), muro))
+    else if (ferramenta === 'parede') {
       const { chave, distancia } = bordaPerto(p)
-      const la = mapa.bordas[chave]
       // Parede tocada no meio de uma casa de canto corta o canto na diagonal.
-      if (ferramenta === 'parede' && distancia > 0.3 && cantoPossivel(mapa, p)) mudar(vestir(mapa, alternarCanto(mapa, p), muro))
-      else if (ferramenta === 'porta' && porta === 'tirar') {
-        if (la === 'porta' || la === 'janela') mudar(marcarBorda(mapa, chave, la))
-      } else if (ferramenta === 'porta' && porta !== 'tirar') {
-        const janela = JANELAS.find((j) => `janela-${j.tipo}` === porta)
-        mudar(vestir(mapa, janela ? usarJanela(mapa, chave, janela.tipo) : usarPorta(mapa, chave, porta as TipoDePorta), muro))
-      } else if (ferramenta === 'parede') mudar(usarParede(mapa, chave, muro))
+      if (distancia > 0.3 && cantoPossivel(mapa, p)) mudar(vestir(mapa, alternarCanto(mapa, p), muro))
+      else mudar(usarParede(mapa, chave, muro))
     }
   }
+  // Peça, porta e janela aparecem transparentes onde vão entrar.
+  const mirar =
+    ferramenta === 'objeto' && objeto !== 'tirar'
+      ? (p: Ponto) => previaDoToque(mapa, p, { objeto })
+      : ferramenta === 'porta' && porta !== 'tirar'
+        ? (p: Ponto) => previaDoToque(mapa, p, { abertura: porta })
+        : undefined
   const soltar = () => {
     if (!arraste) return
     const { a, b } = arraste
@@ -299,6 +298,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           rotulo={`Mapa ${nome}`}
           desenhando={ferramenta !== 'mover'}
           previa={arraste}
+          mirar={mirar}
           aoApontar={tocar}
           aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
           aoSoltar={soltar}

@@ -23,6 +23,7 @@ import {
   usarJanela,
   portaEm,
   porObjeto,
+  previaDoToque,
   redimensionar,
   revelarArea,
   revelarNoTamanhoNovo,
@@ -319,5 +320,25 @@ describe('parede por trecho', () => {
     const m = porObjeto(sala(), { x: 5, y: 3 }, 'arbusto')
     expect(apagarArea(m, { x: 1, y: 1 }, { x: 1, y: 1 }).objetos).toHaveLength(1)
     expect(apagarArea(m, { x: 5, y: 3 }, { x: 5, y: 3 }).objetos).toEqual([])
+  })
+})
+
+describe('prévia do que vai ser posto', () => {
+  const no = (x: number, y: number, fx = 0.5, fy = 0.5) => ({ x, y, fx: x + fx, fy: y + fy })
+
+  it('mostra a peça onde ela cabe e avisa onde não cabe', () => {
+    expect(previaDoToque(sala(), no(1, 1), { objeto: 'mesa' })).toEqual({ peca: { x: 1, y: 1, tipo: 'mesa' }, cabe: true })
+    expect(previaDoToque(sala(), no(3, 3), { objeto: 'mesa' })).toEqual({ peca: { x: 3, y: 3, tipo: 'mesa' }, cabe: false })
+  })
+  it('sobre uma peça igual, mostra ela girada', () => {
+    const m = porObjeto(sala(), { x: 1, y: 1 }, 'cama')
+    expect(previaDoToque(m, no(1, 1), { objeto: 'cama' })).toMatchObject({ peca: { giro: 1 }, cabe: true })
+  })
+  it('mostra a porta na borda mais perto, e nada quando o toque a tiraria', () => {
+    const previa = previaDoToque(sala(), no(1, 1, 0.5, 0.05), { abertura: 'ferro' })
+    expect(previa).toMatchObject({ borda: '1,1,h', mapa: { bordas: { '1,1,h': 'porta' } } })
+    expect(previaDoToque(sala(), no(6, 4), { abertura: 'ferro' })).toMatchObject({ mapa: null })
+    const comJanela = usarJanela(sala(), '1,1,h', 'arco')
+    expect(previaDoToque(comJanela, no(1, 1, 0.5, 0.05), { abertura: 'janela-arco' })).toBeNull()
   })
 })

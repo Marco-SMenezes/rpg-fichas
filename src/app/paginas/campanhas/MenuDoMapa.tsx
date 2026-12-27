@@ -14,8 +14,8 @@ import {
   type TipoDeParede,
   PORTAS,
   JANELAS,
+  type Abertura,
   type TipoDeJanela,
-  type TipoDePorta,
 } from '../../../mapas/mapa'
 import { arte } from '../../../mapas/arte'
 import { Icone } from '../../componentes/Icone'
@@ -37,7 +37,7 @@ const LISTAS = { sala: 'Chão', agua: 'Líquido', parede: 'Parede', porta: 'Port
 type Lista = keyof typeof LISTAS
 
 /** O que a ferramenta Porta põe na parede, ou tira dela. */
-export type Abertura = TipoDePorta | `janela-${TipoDeJanela}` | 'tirar'
+export type { Abertura }
 
 interface Props {
   ferramenta: Ferramenta
