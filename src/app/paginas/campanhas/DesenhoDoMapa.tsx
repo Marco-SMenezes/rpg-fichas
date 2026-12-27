@@ -1,8 +1,10 @@
 import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { bordaEntre, casasDoObjeto, chaoEm, janelaEm, paredes, portaEm, type Casa, type Lado, type Mapa, type Objeto } from '../../../mapas/mapa'
 import { CASAS_DO_LADRILHO } from '../../../mapas/arte'
 import { useArte } from '../../../mapas/definicao'
 import { desenharMapa, U } from '../../../mapas/desenho'
+import { useZoomDoMapa } from './gestosDoMapa'
 import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa, RECUO_DA_JANELA } from './PortaDoMapa'
 import { DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
@@ -173,6 +175,7 @@ export function DesenhoDoMapa({
   aoApontar,
   aoArrastar,
   aoSoltar,
+  aoCancelar,
   aoEscolherFicha,
   aoTeclarNaFicha,
 }: {
@@ -190,12 +193,35 @@ export function DesenhoDoMapa({
   aoApontar?: (p: Ponto) => void
   aoArrastar?: (p: Ponto) => void
   aoSoltar?: () => void
+  /** Um segundo dedo entrou: o que o primeiro começou a arrastar não vale. */
+  aoCancelar?: () => void
   aoEscolherFicha?: (id: string) => void
   aoTeclarNaFicha?: (id: string, dx: number, dy: number) => void
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const id = useId()
   const apertado = useRef(false)
+  const quadro = useRef<HTMLDivElement>(null)
+  // No dedo, a marca só entra ao soltar ou arrastar: pode ser o começo de uma pinça.
+  const espera = useRef<{ p: Ponto; x: number; y: number } | null>(null)
+  const soltar = useRef(aoSoltar)
+  soltar.current = aoSoltar
+  const { fator, eventos } = useZoomDoMapa(quadro, svg, {
+    doisToques: !desenhando,
+    aoPincar: () => {
+      espera.current = null
+      if (!apertado.current) return
+      apertado.current = false
+      aoCancelar?.()
+    },
+  })
+  const marcar = () => {
+    const e = espera.current
+    if (!e) return
+    espera.current = null
+    // Na hora, para quem solta já enxergar o arrasto que acabou de começar.
+    flushSync(() => aoApontar?.(e.p))
+  }
   const largura = mapa.largura * U
   const altura = mapa.altura * U
   const casas = Array.from({ length: mapa.largura * mapa.altura }, (_, i) => ({ x: i % mapa.largura, y: Math.floor(i / mapa.largura) }))
@@ -218,28 +244,39 @@ export function DesenhoDoMapa({
   }
 
   return (
-    <div className="mapa__quadro">
+    <div className="mapa__quadro" ref={quadro} {...eventos}>
       <svg
         ref={svg}
         className={`mapa__desenho${desenhando ? ' mapa__desenho--desenhando' : ''}`}
         viewBox={`0 0 ${largura} ${altura}`}
-        width={mapa.largura * zoom}
-        height={mapa.altura * zoom}
+        width={mapa.largura * zoom * fator}
+        height={mapa.altura * zoom * fator}
         role="group"
         aria-label={rotulo}
         onPointerDown={(e) => {
-          if (!desenhando || e.button !== 0) return
+          if (!desenhando || e.button !== 0 || !e.isPrimary) return
           apertado.current = true
           e.currentTarget.setPointerCapture(e.pointerId)
-          aoApontar?.(ponto(e))
+          if (e.pointerType === 'touch') espera.current = { p: ponto(e), x: e.clientX, y: e.clientY }
+          else aoApontar?.(ponto(e))
         }}
-        onPointerMove={(e) => apertado.current && aoArrastar?.(ponto(e))}
+        onPointerMove={(e) => {
+          if (!apertado.current || !e.isPrimary) return
+          const x = espera.current
+          if (x && Math.hypot(e.clientX - x.x, e.clientY - x.y) < 8) return
+          marcar()
+          aoArrastar?.(ponto(e))
+        }}
         onPointerUp={() => {
           if (!apertado.current) return
           apertado.current = false
-          aoSoltar?.()
+          marcar()
+          soltar.current?.()
         }}
-        onPointerCancel={() => (apertado.current = false)}
+        onPointerCancel={() => {
+          apertado.current = false
+          espera.current = null
+        }}
         // Sem desenhar, o toque é um clique comum: arrastar o dedo rola o mapa.
         onClick={(e) => !desenhando && aoApontar?.(ponto(e))}
       >

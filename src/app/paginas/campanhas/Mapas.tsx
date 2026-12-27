@@ -236,6 +236,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           aoApontar={tocar}
           aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
           aoSoltar={soltar}
+          aoCancelar={() => setArraste(null)}
         />
         <MenuDoMapa
           ferramenta={ferramenta}

@@ -235,6 +235,7 @@ export function MapaDoCombate({
         aoApontar={c.souMestre ? tocar : undefined}
         aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
         aoSoltar={soltar}
+        aoCancelar={() => setArraste(null)}
         aoEscolherFicha={c.souMestre ? (id) => setSelecionada((s) => (s === id ? null : id)) : undefined}
         aoTeclarNaFicha={c.souMestre ? (id, dx, dy) => mover(id, { x: posicoes[id]!.x + dx, y: posicoes[id]!.y + dy }) : undefined}
       />

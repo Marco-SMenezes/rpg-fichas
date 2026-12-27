@@ -328,3 +328,63 @@ test('a definição alta troca as imagens e fica guardada no aparelho', async ({
   await page.reload()
   await expect(pilar).toHaveAttribute('href', /alta\/pilar\.webp$/)
 })
+
+async function mapaDeTeste(page: Page) {
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  nuvem.tabela('mapas').push({
+    id: 'm1',
+    campanha_id: 'c1',
+    nome: 'Sala',
+    dados: { largura: 20, altura: 20, chao: 'p'.repeat(400), bordas: {}, objetos: [] },
+    criado_em: '2026-12-01',
+  })
+  await page.goto('#/c/c1/mapas/m1')
+  const svg = page.locator('.mapa__desenho')
+  await expect(svg).toHaveAttribute('width', '600')
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { chao: string; objetos: unknown[] } }).dados
+  return { svg, dados }
+}
+
+test('dois toques aproximam o mapa e mais dois voltam', async ({ page, hasTouch }) => {
+  const { svg } = await mapaDeTeste(page)
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  const doisToques = async () => {
+    const r = (await page.locator('.mapa__quadro').boundingBox())!
+    const [x, y] = [r.x + r.width / 2, r.y + 150]
+    if (!hasTouch) return page.mouse.dblclick(x, y)
+    await page.touchscreen.tap(x, y)
+    await page.touchscreen.tap(x, y)
+  }
+  await doisToques()
+  await expect(svg).toHaveAttribute('width', '1500')
+  await page.waitForTimeout(400)
+  await doisToques()
+  await expect(svg).toHaveAttribute('width', '600')
+})
+
+test('a pinça aproxima o mapa sem desenhar nada', async ({ page }) => {
+  const { svg, dados } = await mapaDeTeste(page)
+  await page.getByRole('button', { name: 'Objeto', exact: true }).click()
+  await page.getByRole('button', { name: 'Objeto', exact: true }).click()
+  const r = (await page.locator('.mapa__quadro').boundingBox())!
+  const cdp = await page.context().newCDPSession(page)
+  const x = r.x + r.width / 2
+  const y = r.y + 100
+  const toque = (type: 'touchStart' | 'touchMove' | 'touchEnd', abertura?: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        abertura === undefined
+          ? []
+          : [
+              { x: x - abertura, y, id: 0 },
+              { x: x + abertura, y, id: 1 },
+            ],
+    })
+  await toque('touchStart', 30)
+  for (const a of [40, 50, 60]) await toque('touchMove', a)
+  await toque('touchEnd')
+  await expect(svg).toHaveAttribute('width', '1200')
+  await page.waitForTimeout(900)
+  expect(dados().objetos).toEqual([])
+})
