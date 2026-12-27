@@ -355,7 +355,7 @@ function EscolhasPendentes({ p, atualizar }: { p: Personagem; atualizar: (p: Per
   return (
     <section className="nota pendentes" aria-labelledby="t-pendentes">
       <h2 id="t-pendentes">Faltam escolhas</h2>
-      <p>Estas escolhas entraram no Tomo depois que a ficha foi criada. Complete quando puder.</p>
+      <p>Complete quando puder.</p>
       {pendentes.map((e) => (
         <SeletorEscolha
           key={e.id}

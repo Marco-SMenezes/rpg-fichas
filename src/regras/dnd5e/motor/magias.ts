@@ -1,4 +1,5 @@
 /** Escolha de magias: o que cada personagem pode pegar e quantas. */
+import { RITUAIS_DO_LIVRO } from './escolhasExtras'
 import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
 import type { Atributo, Magia, Personagem, TruquesExtras } from '../tipos'
 import { calcularFicha, mecanicasRaciais, regrasAtivas, regrasDeCalculo, sempreSemConjuracao, type FichaCalculada } from './ficha'
@@ -218,8 +219,14 @@ export function magiasDeTalentos(p: Personagem): MagiaDeTalento[] {
         const magia = MAGIA_POR_ID[id]!
         return { magia, talento: obterClasse(p.classeId).nome, uso: magia.nivel === 0 ? 'truque' : 'ritual', atributo: 'sab' }
       })
+  // Livro de Segredos Antigos (bruxo de 2014): os rituais escolhidos, só como ritual. No de 2024 eles já vêm preparados.
+  const doLivro = RITUAIS_DO_LIVRO.flatMap((id): MagiaDeTalento[] => {
+    const magia = Object.values(p.escolhasDeClasse ?? {}).includes('Livro de Segredos Antigos') ? MAGIA_POR_ID[p.escolhasDeClasse?.[id] ?? ''] : undefined
+    return magia ? [{ magia, talento: 'Livro das Sombras', uso: 'ritual', atributo: 'car' }] : []
+  })
   return [
     ...daClasse,
+    ...doLivro,
     ...daEspecie,
     ...talentosDe(p).flatMap(({ talento, escolhas }) =>
       (talento.magias?.(escolhas) ?? []).flatMap((x): MagiaDeTalento[] => {
