@@ -15,9 +15,9 @@ import {
 } from '../../../mapas/mapa'
 import { CASAS_DO_LADRILHO } from '../../../mapas/arte'
 import { useArte } from '../../../mapas/definicao'
-import { desenharMapa, AFINAR, grossuraDoMuro, U } from '../../../mapas/desenho'
+import { desenharMapa, AFINAR, grossuraDoMuro, ombreiras, U } from '../../../mapas/desenho'
 import { useZoomDoMapa } from './gestosDoMapa'
-import { FOLGA_DA_PORTA, JanelaDoMapa, PortaDoMapa, RECUO_DA_JANELA } from './PortaDoMapa'
+import { JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
 import { DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
@@ -121,43 +121,29 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       <path d={p.margens} fill="none" stroke="#1f1a14" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
       <path className="mapa__grade" d={p.grade} />
       {p.fora && <path d={p.fora} fill={tinta} />}
-      {/* Os vãos de portas e janelas são recortados do muro, com folga para os lados. */}
-      <mask id={`${id}-vaos`} maskUnits="userSpaceOnUse" x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U}>
-        <rect x={-U} y={-U} width={(mapa.largura + 2) * U} height={(mapa.altura + 2) * U} fill="#fff" />
-        {Object.entries(mapa.bordas)
-          .filter(([, v]) => v === 'porta' || v === 'janela')
-          .map(([k, v]) => {
-            const [x, y, d] = k.split(',')
-            // A porta leva o muro inteiro; a janela, mais fina, só o miolo dele.
-            const meia = v === 'porta' ? 10 * AFINAR : grossuraDoMuro(muroEm(mapa, k)) / 2 - RECUO_DA_JANELA
-            return (
-              <rect
-                key={k}
-                transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}
-                x={-FOLGA_DA_PORTA}
-                y={-meia}
-                width={U + FOLGA_DA_PORTA * 2}
-                height={meia * 2}
-                fill="#000"
-              />
-            )
-          })}
-      </mask>
-      <g mask={`url(#${id}-vaos)`}>
-        {p.muros.map((t) => (
-          <g key={t.chave} className={t.diagonal ? 'mapa__canto' : undefined} transform={t.transform}>
-            {/* A imagem do muro cobre uma casa e meia, com o trecho no meio. */}
-            <image
-              href={arte(estilo, `muro-${t.muro}-${t.variante}`)}
-              x={-0.75 * U}
-              y={-0.75 * U * AFINAR}
-              width={1.5 * U}
-              height={1.5 * U * AFINAR}
-              preserveAspectRatio="none"
-            />
-          </g>
-        ))}
-      </g>
+      {p.muros.map((t) => (
+        <g key={t.chave} className={t.diagonal ? 'mapa__canto' : undefined} transform={t.transform}>
+          {/* Onde há porta ou janela, o muro é recortado nas medidas dele, deitado. */}
+          {t.cortes.length > 0 && (
+            <mask id={`${id}-vao-${t.chave}`} maskUnits="userSpaceOnUse" x={-U} y={-U} width={U * 2} height={U * 2}>
+              <rect x={-U} y={-U} width={U * 2} height={U * 2} fill="#fff" />
+              {t.cortes.map((c) => (
+                <rect key={c.de} x={c.de} y={-c.meia} width={c.ate - c.de} height={c.meia * 2} fill="#000" />
+              ))}
+            </mask>
+          )}
+          {/* A imagem do muro cobre uma casa e meia, com o trecho no meio. */}
+          <image
+            href={arte(estilo, `muro-${t.muro}-${t.variante}`)}
+            x={-0.75 * U}
+            y={-0.75 * U * AFINAR}
+            width={1.5 * U}
+            height={1.5 * U * AFINAR}
+            preserveAspectRatio="none"
+            mask={t.cortes.length > 0 ? `url(#${id}-vao-${t.chave})` : undefined}
+          />
+        </g>
+      ))}
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'janela')
         .map(([k]) => (
@@ -168,7 +154,13 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
             tipo={janelaEm(mapa, k)}
             dentro={ladoDeDentro(mapa, k)}
             grossura={grossuraDoMuro(muroEm(mapa, k))}
+            pontas={ombreiras(mapa, k, muros)}
           />
+        ))}
+      {Object.entries(mapa.bordas)
+        .filter(([, v]) => v === 'porta')
+        .map(([k]) => (
+          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} estilo={estilo} dentro={ladoDeDentro(mapa, k)} pontas={ombreiras(mapa, k, muros)} />
         ))}
       {p.postes.map((q) => (
         <image
@@ -180,11 +172,6 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           height={1.5 * U * AFINAR}
         />
       ))}
-      {Object.entries(mapa.bordas)
-        .filter(([, v]) => v === 'porta')
-        .map(([k]) => (
-          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} estilo={estilo} dentro={ladoDeDentro(mapa, k)} />
-        ))}
       {objetos.map((o) => (
         <DesenhoDoObjeto key={`${o.tipo}${o.x},${o.y}`} o={o} estilo={estilo} />
       ))}

@@ -1,6 +1,6 @@
 /** A porta vista de cima, encaixada na borda da casa: fechada no vão, aberta girada na dobradiça. */
 import { useArte } from '../../../mapas/definicao'
-import { U } from '../../../mapas/desenho'
+import { RECUO_DA_JANELA, U, type Ombreira } from '../../../mapas/desenho'
 import type { TipoDeEstilo, TipoDeJanela, TipoDePorta } from '../../../mapas/mapa'
 
 /** Puxador de ferro: uma barrinha de cada lado da folha. */
@@ -8,11 +8,14 @@ function Puxador({ x }: { x: number }) {
   return <path d={`M${x} -4.200h-3M${x} 4.200h-3`} fill="none" stroke="#2a2a2e" strokeWidth={1.6} strokeLinecap="round" />
 }
 
-/** Quanto o vão passa da casa para cada lado, para caber a folha aberta e ainda passar alguém. */
-export const FOLGA_DA_PORTA = 6
+/** Metade da grossura que se vê de cada folha, pela imagem dela. */
+const MEIA_FOLHA: Record<TipoDePorta, number> = { madeira: 3.5, ferro: 3.5, grade: 1.6, secreta: 4.4, dupla: 3.5 }
 
-/** Quanto a janela fica para dentro de cada face do muro. */
-export const RECUO_DA_JANELA = 1.5
+/** Do centro do batente (ou do poste) até a face em que a folha aberta encosta. */
+const FACE = { batente: 1, poste: 4.5 }
+
+/** Onde fica a dobradiça da aba da janela quando a ponta é um poste: já fora dele. */
+const FORA_DO_POSTE = 7.5
 
 /** `dentro` diz de que lado do muro fica o piso, nas medidas da borda deitada: 1 embaixo, -1 em cima. */
 export function PortaDoMapa({
@@ -21,18 +24,27 @@ export function PortaDoMapa({
   aberta,
   estilo,
   dentro = 1,
+  pontas,
 }: {
   chave: string
   tipo: TipoDePorta
   aberta: boolean
   estilo: TipoDeEstilo
   dentro?: 1 | -1
+  pontas: [Ombreira, Ombreira]
 }) {
   const arte = useArte()
   const [x, y, d] = chave.split(',')
   const dupla = tipo === 'dupla'
   const comPuxador = tipo !== 'secreta' && tipo !== 'grade'
-  const w = dupla ? 19.5 : 39
+  const [ini, fim] = pontas
+  const [de, ate] = [-ini.folga, U + fim.folga]
+  const vao = ate - de - 3
+  const w = dupla ? vao / 2 : vao
+  // Aberta, a folha fica junto da ombreira, sem sobrar fresta entre as duas.
+  const meia = MEIA_FOLHA[tipo]
+  const eixo = de + FACE[ini.junto] + meia
+  const outroEixo = ate - FACE[fim.junto] - meia
   const folha = (
     <>
       {/* A imagem da folha tem um terço da largura em altura; a grossura fica a mesma em qualquer vão. */}
@@ -47,14 +59,36 @@ export function PortaDoMapa({
       transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}
     >
       <g transform={aberta ? `scale(1,${dentro})` : undefined}>
-        {aberta && !dupla && <path d="M34.500 1A39 39 0 0 1 4 40" fill="none" stroke="#f4ecdd" strokeDasharray="3 2.500" opacity={0.7} />}
-        <g transform={aberta ? 'translate(-.3,1) rotate(90)' : 'translate(-4.5,0)'}>{folha}</g>
-        {dupla && <g transform={aberta ? 'translate(30.3,1) rotate(90) scale(1,-1)' : 'translate(34.5,0) scale(-1,1)'}>{folha}</g>}
+        {aberta && !dupla && (
+          <path
+            d={`M${de + 1.5 + w} 1A${w} ${w} 0 0 1 ${eixo + meia} ${1 + w}`}
+            fill="none"
+            stroke="#f4ecdd"
+            strokeDasharray="3 2.500"
+            opacity={0.7}
+          />
+        )}
+        <g transform={aberta ? `translate(${eixo},1) rotate(90)` : `translate(${de + 1.5},0)`}>{folha}</g>
+        {dupla && <g transform={aberta ? `translate(${outroEixo},1) rotate(90) scale(1,-1)` : `translate(${ate - 1.5},0) scale(-1,1)`}>{folha}</g>}
       </g>
-      {/* Batentes finos, da espessura do muro. */}
-      {[-FOLGA_DA_PORTA, U + FOLGA_DA_PORTA].map((bx) => (
-        <image key={bx} href={arte(estilo, 'poste-pedra')} x={bx - 4} y={-19} width={8} height={38} preserveAspectRatio="none" />
-      ))}
+      {/* Batentes finos, da espessura do muro; onde há parede atravessada, o poste dela faz esse papel. */}
+      {[
+        [de, ini],
+        [ate, fim],
+      ].map(
+        ([bx, ponta]) =>
+          (ponta as Ombreira).junto === 'batente' && (
+            <image
+              key={bx as number}
+              href={arte(estilo, 'poste-pedra')}
+              x={(bx as number) - 4}
+              y={-19}
+              width={8}
+              height={38}
+              preserveAspectRatio="none"
+            />
+          ),
+      )}
     </g>
   )
 }
@@ -66,29 +100,35 @@ export function JanelaDoMapa({
   tipo = 'arco',
   dentro = 1,
   grossura = 8,
+  pontas,
 }: {
   chave: string
   estilo: TipoDeEstilo
   tipo?: TipoDeJanela
   dentro?: 1 | -1
   grossura?: number
+  pontas: [Ombreira, Ombreira]
 }) {
   const arte = useArte()
   const [x, y, d] = chave.split(',')
   // A janela fica um pouco mais fina que o muro.
   const meia = grossura / 2 - RECUO_DA_JANELA
+  // A imagem passa 7,5 para os lados onde há folga; numa quina ou ao lado de outro vão, para na divisa.
+  const [x0, x1] = [pontas[0].folga ? -7.5 : 0, pontas[1].folga ? U + 7.5 : U]
+  const [v0, v1] = [pontas[0].folga ? -4.5 : 1, pontas[1].folga ? U + 4.5 : U - 1]
+  const passo = (v1 - v0) / 9
   return (
     <g className="mapa__janela" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}>
       <g transform={`scale(1,${dentro})`}>
-        {/* Como a porta, a janela passa da casa para os dois lados: com os batentes, vai de -7,5 a 37,5. */}
+        {/* Como a porta, a janela no meio da parede passa da casa para os dois lados. */}
         {tipo !== 'grade' && (
           <>
             {/* Vidro transparente, só com o chumbo e o reflexo, por baixo do caixilho. */}
-            <rect x={-4.5} y={-meia} width={39} height={meia * 2} fill="#dcecef" opacity={0.16} />
+            <rect x={v0} y={-meia} width={v1 - v0} height={meia * 2} fill="#dcecef" opacity={0.16} />
             <path
               d={Array.from(
                 { length: 9 },
-                (_, i) => `M${-4.5 + i * 4.33} ${-meia + 1}l4.330 ${meia * 2 - 2}m0 ${2 - meia * 2}l-4.330 ${meia * 2 - 2}`,
+                (_, i) => `M${v0 + i * passo} ${-meia + 1}l${passo} ${meia * 2 - 2}m0 ${2 - meia * 2}l${-passo} ${meia * 2 - 2}`,
               ).join('')}
               stroke="#c3d2d6"
               strokeWidth={0.35}
@@ -99,17 +139,18 @@ export function JanelaDoMapa({
         )}
         <image
           href={arte(estilo, tipo === 'grade' ? 'janela-grade' : 'janela')}
-          x={-7.5}
+          x={x0}
           y={-meia}
-          width={45}
+          width={x1 - x0}
           height={meia * 2}
           preserveAspectRatio="none"
         />
         {tipo === 'folhas' &&
           // As folhas saem da face de fora da janela, presas pela dobradiça.
+          // Numa quina ou ao lado de outro vão, a aba abre reta para fora: inclinada, atravessaria a parede ou a outra aba.
           [
-            [-3, -122, 1],
-            [33, -58, -1],
+            pontas[0].folga ? [x0 + 4.5, -122, 1] : [x0 + (pontas[0].junto === 'poste' ? FORA_DO_POSTE : 4.5), -90, 1],
+            pontas[1].folga ? [x1 - 4.5, -58, -1] : [x1 - (pontas[1].junto === 'poste' ? FORA_DO_POSTE : 4.5), -90, -1],
           ].map(([px, giro, lado]) => (
             <g key={px} transform={`translate(${px},${-meia}) rotate(${giro}) scale(1,${lado})`}>
               <image href={arte(estilo, 'folha-de-janela')} y={-1.8} width={18} height={3.6} preserveAspectRatio="none" />
