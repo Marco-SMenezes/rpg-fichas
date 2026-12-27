@@ -265,7 +265,7 @@ function EscolherFera({
 export function AtaquesDaFera({ forma, f, desativado }: { forma: FormaSelvagemAtiva; f: PropsBloco['f']; desativado: boolean }) {
   const { rolar, rolarTeste } = useRolador()
   // Exaustão de 2024 desconta de todo Teste de d20; a de 2014 entra como desvantagem, pela ficha.
-  const penalidade = forma.edicao === '2024' ? 2 * f.exaustao : 0
+  const penalidade = f.regraDaExaustao === '2024' ? 2 * f.exaustao : 0
   // O que vale no ataque da fera: os efeitos ligados (Bênção…) e as condições; a armadura do druida não.
   const fonte = { ...f, vantagens: f.vantagemNosAtaques.map((origem) => ({ em: 'ataque' as const, origem })) }
   return (

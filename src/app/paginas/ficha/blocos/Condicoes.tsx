@@ -1,7 +1,6 @@
-import { edicaoDaFicha } from '../../../../regras/dnd5e/edicoes'
 import { CONDICOES, CONDICAO_POR_ID, EXAUSTAO, linhasDaExaustao } from '../../../../regras/dnd5e/dados/condicoes'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
-import { alternarCondicao, alternarEfeito, alternarPoder, definirExaustao, encerrarConcentracao, trocarEscolha, valorDoEfeito } from '../../../../regras/dnd5e/motor/progressao'
+import { alternarCondicao, alternarEfeito, alternarPoder, definirExaustao, definirRegraDaExaustao, encerrarConcentracao, trocarEscolha, valorDoEfeito } from '../../../../regras/dnd5e/motor/progressao'
 import { EFEITOS_ATIVOS } from '../../../../regras/dnd5e/dados/efeitosAtivos'
 import { Contador } from '../../../componentes/Contador'
 import type { PropsBloco } from '../contexto'
@@ -10,7 +9,7 @@ import type { PropsBloco } from '../contexto'
 export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
   const ativas = p.estado.condicoes ?? []
   const exaustao = p.estado.exaustao ?? 0
-  const edicao = edicaoDaFicha(p)
+  const regra = f.regraDaExaustao
   const concentracao = p.estado.concentracao
   const nomeConcentracao = concentracao ? (MAGIA_POR_ID[concentracao]?.nome ?? concentracao) : null
 
@@ -31,12 +30,19 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
       </div>
 
       <div className="condicoes__linha">
-        <span className="rotulo">Exaustão ({edicao === '2024' ? 'LdJ 2024' : 'LdJ p. 292'})</span>
+        <span className="rotulo">Exaustão ({regra === '2024' ? 'LdJ 2024' : 'LdJ p. 292'})</span>
         <div className="condicoes__exaustao">
           <Contador rotulo="nível de exaustão" valor={exaustao} min={0} max={6} aoMudar={(v) => atualizar(definirExaustao(p, v))} />
+          <div className="segmentos segmentos--iguais condicoes__regra" role="group" aria-label="Regra da exaustão">
+            {(['2014', '2024'] as const).map((r) => (
+              <button key={r} type="button" aria-pressed={regra === r} onClick={() => atualizar(definirRegraDaExaustao(p, r))}>
+                Regras de {r}
+              </button>
+            ))}
+          </div>
           {exaustao ? (
             <ul className="condicoes__efeitos">
-              {linhasDaExaustao(exaustao, edicao).map((linha) => (
+              {linhasDaExaustao(exaustao, regra).map((linha) => (
                 <li key={linha}>{linha}</li>
               ))}
             </ul>

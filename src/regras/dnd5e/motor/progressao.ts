@@ -191,6 +191,10 @@ export function definirExaustao(p: Personagem, nivel: number): Personagem {
   return comEstado(p, { exaustao })
 }
 
+export function definirRegraDaExaustao(p: Personagem, regra: '2014' | '2024'): Personagem {
+  return comEstado(p, { regraDaExaustao: regra })
+}
+
 /** Começar outra magia de concentração encerra a anterior (LdJ p. 205). */
 export function iniciarConcentracao(p: Personagem, magia: string): Personagem {
   return comEstado(p, { concentracao: magia })

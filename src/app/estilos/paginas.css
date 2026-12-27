@@ -3067,6 +3067,15 @@ html.na-aba-dados .resultado {
   align-items: center;
   gap: var(--e-12);
 }
+.condicoes__regra {
+  /* Ao lado do contador também no celular: o nome quebra em duas linhas se faltar espaço. */
+  flex: 1 1 0;
+  max-width: 280px;
+}
+.condicoes__regra button {
+  padding: var(--e-4) var(--e-8);
+  line-height: 1.2;
+}
 .condicoes__efeitos {
   flex-basis: 100%;
   margin: 0;

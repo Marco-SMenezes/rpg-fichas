@@ -853,6 +853,8 @@ export interface EstadoDeJogo {
   condicoes?: string[]
   /** Nível de exaustão, de 0 a 6 (LdJ p. 292). */
   exaustao?: number
+  /** Regra da exaustão escolhida na ficha; sem escolha, vale a da edição dela. */
+  regraDaExaustao?: '2014' | '2024'
   /** Magia em que está se concentrando (id), ou texto livre. */
   concentracao?: string | null
   /** Empunhando uma arma corpo a corpo em cada mão (vale para o talento Ambidestro). */

@@ -5,6 +5,7 @@ import type { EscolhasDeCriacao } from './criacao'
 import { calcularFicha } from './ficha'
 import {
   definirExaustao,
+  definirRegraDaExaustao,
   descansoCurto,
   descansoLongo,
   usarRecurso,
@@ -549,6 +550,24 @@ describe('descansos e exaustão (2014 x 2024)', () => {
     expect(linhasDaExaustao(6, '2024')).toEqual(['−12 em todo Teste de d20 (já descontado nos bônus).', 'Deslocamento reduzido em 9 m.', 'Morte.'])
     expect(linhasDaExaustao(0, '2024')).toEqual([])
     expect(calcularFicha(definirExaustao(guerreiro(5, '2024'), 1)).avisos).toContain('Exaustão 1:\n−2 em todo Teste de d20 (já descontado nos bônus).\nDeslocamento reduzido em 1,5 m.')
+  })
+  it('a regra da exaustão pode ser escolhida na ficha, sem mudar a edição dela', () => {
+    const base2024 = calcularFicha(guerreiro(5, '2024'))
+    const com2014 = calcularFicha(definirRegraDaExaustao(definirExaustao(guerreiro(5, '2024'), 4), '2014'))
+    expect(com2014.regraDaExaustao).toBe('2014')
+    expect(com2014.iniciativa).toBe(base2024.iniciativa)
+    expect(com2014.pvMaximo).toBe(Math.floor(base2024.pvMaximo / 2))
+    expect(com2014.deslocamento).toBe(base2024.deslocamento / 2)
+    expect(com2014.desvantagens.map((d) => d.em)).toContain('resistencia')
+    const base2014 = calcularFicha(guerreiro(5, '2014'))
+    const com2024 = calcularFicha(definirRegraDaExaustao(definirExaustao(guerreiro(5, '2014'), 4), '2024'))
+    expect(com2024.iniciativa).toBe(base2014.iniciativa - 8)
+    expect(com2024.pvMaximo).toBe(base2014.pvMaximo)
+    expect(com2024.deslocamento).toBe(base2014.deslocamento - 6)
+    expect(com2024.desvantagens.map((d) => d.origem)).not.toContain('Exaustão 4')
+    // Sem escolha, vale a edição da ficha.
+    expect(base2024.regraDaExaustao).toBe('2024')
+    expect(base2014.regraDaExaustao).toBe('2014')
   })
   it('dano: PV temporários primeiro; zerar com sobra ≥ máximo é morte; dano a 0 PV é falha (crítico: duas)', () => {
     const p = { ...guerreiro(5, '2014'), estado: { ...guerreiro(5, '2014').estado, pvTemporario: 5 } }

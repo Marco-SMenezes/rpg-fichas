@@ -131,6 +131,8 @@ export interface FichaCalculada {
   movimentos: { tipo: TipoMovimento; metros: number }[]
   /** Nível de exaustão (0 a 6). */
   exaustao: number
+  /** Regra (2014 ou 2024) pela qual a exaustão é calculada. */
+  regraDaExaustao: '2014' | '2024'
   /** Tem o talento Ambidestro (a ficha mostra a marcação de duas armas). */
   ambidestro: boolean
   /** Quantas magias vêm de talentos (o bloco de Magias aparece mesmo sem conjuração de classe). */
@@ -588,10 +590,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   // Exaustão de 2024 (glossário, "Exaustão"): cada nível reduz em 2 todo Teste de d20 (perícia, salvaguarda, ataque, iniciativa).
   const exaustao = p.estado.exaustao ?? 0
   const em2024 = edicaoDaFicha(p) === '2024'
-  const penalidadeD20 = em2024 ? 2 * exaustao : 0
+  // A regra da exaustão segue a edição da ficha, mas o jogador pode trocar no bloco de condições.
+  const regraDaExaustao = p.estado.regraDaExaustao ?? (em2024 ? '2024' : '2014')
+  const penalidadeD20 = regraDaExaustao === '2024' ? 2 * exaustao : 0
   // Exaustão de 2014: nível 1 desvantagem em testes; nível 3 em ataques e resistências.
-  if (!em2024 && exaustao >= 1) desvantagens.push({ em: 'teste', origem: `Exaustão ${exaustao}` })
-  if (!em2024 && exaustao >= 3) desvantagens.push({ em: 'ataque', origem: `Exaustão ${exaustao}` }, { em: 'resistencia', origem: `Exaustão ${exaustao}` })
+  if (regraDaExaustao === '2014' && exaustao >= 1) desvantagens.push({ em: 'teste', origem: `Exaustão ${exaustao}` })
+  if (regraDaExaustao === '2014' && exaustao >= 3) desvantagens.push({ em: 'ataque', origem: `Exaustão ${exaustao}` }, { em: 'resistencia', origem: `Exaustão ${exaustao}` })
   for (const id of p.estado.condicoes ?? []) {
     const c = CONDICAO_POR_ID[id]
     for (const d of c?.desvantagens ?? []) desvantagens.push({ ...d, origem: c!.nome })
@@ -796,13 +800,13 @@ export function calcularFicha(p: Personagem): FichaCalculada {
 
   // Exaustão e condições (LdJ p. 291–292; 2024: glossário)
   const condicoesAtivas = (p.estado.condicoes ?? []).map((id) => CONDICAO_POR_ID[id]).filter((c) => !!c)
-  if (em2024) deslocamento = Math.max(0, deslocamento - 1.5 * exaustao)
+  if (regraDaExaustao === '2024') deslocamento = Math.max(0, deslocamento - 1.5 * exaustao)
   else if (exaustao >= 5) deslocamento = 0
   else if (exaustao >= 2) deslocamento = deslocamento / 2
   // O Atordoado de 2024 não zera o deslocamento.
   const parado = condicoesAtivas.find((c) => c.paraDeslocamento && !(em2024 && c.id === 'atordoado'))
   if (parado) deslocamento = 0
-  if (exaustao > 0) avisos.push([`Exaustão ${exaustao}:`, ...linhasDaExaustao(exaustao, em2024 ? '2024' : '2014')].join('\n'))
+  if (exaustao > 0) avisos.push([`Exaustão ${exaustao}:`, ...linhasDaExaustao(exaustao, regraDaExaustao)].join('\n'))
   if (parado) avisos.push(`${parado.nome}: deslocamento 0.`)
   const maiorMovimento = new Map<TipoMovimento, number>()
   const poderesDaEspecie = racial.poderes.filter((x) => ctx.ativos?.includes(x.id))
@@ -1064,11 +1068,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     deslocamento,
     movimentos: movimentosDaFicha,
     exaustao,
+    regraDaExaustao,
     ambidestro,
     magiasDeTalento:
       talentosDe(p).reduce((n, t) => n + (t.talento.magias?.(t.escolhas).length ?? 0), 0) +
       racial.magias.filter((m) => nivel >= (m.apartirDe ?? 1) && MAGIA_POR_ID[m.id]).length,
-    pvMaximo: (!em2024 && exaustao >= 4 ? (x: number) => Math.floor(x / 2) : (x: number) => x)(
+    pvMaximo: (regraDaExaustao === '2014' && exaustao >= 4 ? (x: number) => Math.floor(x / 2) : (x: number) => x)(
       pvMaximo(classe.dadoDeVida, atributos.con.modificador, p.pvPorNivel.slice(0, nivel - 1), em2024 ? 1 : 0) +
       (racial.pvPorNivel + talentos.pvPorNivel + regras.reduce((n, r) => n + (r.pvPorNivel ?? 0), 0)) * nivel +
       talentos.pvFixo +
