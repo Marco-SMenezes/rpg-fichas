@@ -431,12 +431,10 @@ export function usarPorta(m: Mapa, chave: string, tipo: TipoDePorta): Mapa {
 }
 
 /** O que se põe numa borda: um tipo de porta, um de janela ou o apagar das duas. */
-export type Abertura = TipoDePorta | `janela-${TipoDeJanela}` | 'tirar'
+export type Abertura = TipoDePorta | `janela-${TipoDeJanela}`
 
-/** O toque com a ferramenta de porta numa borda. */
+/** O toque com a ferramenta de porta ou de janela numa borda. */
 export function usarAbertura(m: Mapa, chave: string, abertura: Abertura): Mapa {
-  const la = m.bordas[chave]
-  if (abertura === 'tirar') return la === 'porta' || la === 'janela' ? marcarBorda(m, chave, la) : m
   const janela = JANELAS.find((j) => `janela-${j.tipo}` === abertura)
   return janela ? usarJanela(m, chave, janela.tipo) : usarPorta(m, chave, abertura as TipoDePorta)
 }
@@ -454,7 +452,6 @@ export function previaDoToque(
     const peca = depois.objetos.find((o) => !m.objetos.includes(o))
     return peca ? { peca, cabe: true } : { peca: { x: p.x, y: p.y, tipo: escolha.objeto }, cabe: false }
   }
-  if (escolha.abertura === 'tirar') return null
   const borda = bordaPerto(p).chave
   const depois = usarAbertura(m, borda, escolha.abertura)
   if (depois === m) return { borda, mapa: null }

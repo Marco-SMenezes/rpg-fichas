@@ -23,6 +23,7 @@ import {
   type TipoDeObjeto,
   type Material,
   usarAbertura,
+  type Abertura,
   previaDoToque,
   girarObjeto,
   moverAbertura,
@@ -36,6 +37,8 @@ import {
   pintarPeca,
   type Cor,
   type Peca,
+  type TipoDePorta,
+  type TipoDeJanela,
 } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { carregarCombate, novoCombate } from '../../../nuvem/combate'
@@ -56,7 +59,7 @@ import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
-import { MenuDoMapa, type Abertura, type Ferramenta } from './MenuDoMapa'
+import { MenuDoMapa, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
 import '../../estilos/mapas.css'
 
@@ -122,7 +125,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [objeto, setObjeto] = useState<TipoDeObjeto | 'tirar'>('pilar')
   const [piso, setPiso] = useState<Material>('p')
   const [liquido, setLiquido] = useState<Material>('a')
-  const [porta, setPorta] = useState<Abertura>('madeira')
+  const [porta, setPorta] = useState<TipoDePorta>('madeira')
+  const [janela, setJanela] = useState<TipoDeJanela>('arco')
   // A parede escolhida é a dos próximos muros; os que já existem não mudam.
   const [muro, setMuro] = useState<TipoDeParede>(salvo.dados.muro ?? 'pedra')
   const [arraste, setArraste] = useState<{ a: Ponto; b: Ponto } | null>(null)
@@ -252,6 +256,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
     setMarcada(r.peca)
   }
 
+  // O que as ferramentas Porta e Janela põem na parede.
+  const abertura: Abertura = ferramenta === 'janela' ? `janela-${janela}` : porta
   const tocar = (p: Ponto) => {
     if (ferramenta === 'ajustar') {
       const tocada = pecaEm(mapa, p)
@@ -260,7 +266,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
       setPega(tocada && { peca: tocada, dx: p.x - origem.x, dy: p.y - origem.y, mapa, agora: tocada })
     } else if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
     else if (ferramenta === 'objeto') mudar(objeto === 'tirar' ? tirarObjeto(mapa, p) : porObjeto(mapa, p, objeto))
-    else if (ferramenta === 'porta') mudar(vestir(mapa, usarAbertura(mapa, bordaPerto(p).chave, porta), muro))
+    else if (ferramenta === 'porta' || ferramenta === 'janela') mudar(vestir(mapa, usarAbertura(mapa, bordaPerto(p).chave, abertura), muro))
     else if (ferramenta === 'parede') {
       const { chave, distancia } = bordaPerto(p)
       // Parede tocada no meio de uma casa de canto corta o canto na diagonal.
@@ -272,8 +278,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const mirar =
     ferramenta === 'objeto' && objeto !== 'tirar'
       ? (p: Ponto) => previaDoToque(mapa, p, { objeto })
-      : ferramenta === 'porta' && porta !== 'tirar'
-        ? (p: Ponto) => previaDoToque(mapa, p, { abertura: porta })
+      : ferramenta === 'porta' || ferramenta === 'janela'
+        ? (p: Ponto) => previaDoToque(mapa, p, { abertura })
         : undefined
   const soltar = () => {
     if (pega) {
@@ -421,6 +427,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           muro={muro}
           porta={porta}
           aoEscolherPorta={setPorta}
+          janela={janela}
+          aoEscolherJanela={setJanela}
           aoEscolherPiso={setPiso}
           aoEscolherLiquido={setLiquido}
           aoEscolherMuro={setMuro}
