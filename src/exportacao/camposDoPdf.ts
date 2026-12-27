@@ -6,7 +6,7 @@ import { obterAntecedente, obterClasse, obterRaca, obterSubclasse, obterSubraca 
 import { ATRIBUTOS } from '../regras/dnd5e/dados/atributos'
 import { MAGIA_POR_ID } from '../regras/dnd5e/dados/magias'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
-import { magiasDeTalentos } from '../regras/dnd5e/motor/magias'
+import { magiasDeTalentos, magiasSempre } from '../regras/dnd5e/motor/magias'
 import { xpEfetivo } from '../regras/dnd5e/motor/xp'
 import type { Atributo, Personagem } from '../regras/dnd5e/tipos'
 
@@ -170,14 +170,22 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
   }
   const porNivel: string[][] = Array.from({ length: 10 }, () => [])
   const preparadasPorNivel: boolean[][] = Array.from({ length: 10 }, () => [])
+  // As sempre preparadas (domínio, juramento, círculo…) não ficam em p.magias; se também estiverem lá, saem uma vez só.
+  const sempre = magiasSempre(p)
+  const idsSempre = new Set(sempre.map((m) => m.id))
+  for (const magia of sempre) {
+    porNivel[magia.nivel]!.push(magia.nome)
+    preparadasPorNivel[magia.nivel]!.push(magia.nivel > 0)
+  }
   for (const m of p.magias) {
     const magia = MAGIA_POR_ID[m.id]
-    if (!magia) continue
+    if (!magia || idsSempre.has(m.id)) continue
     porNivel[magia.nivel]!.push(magia.nome)
     preparadasPorNivel[magia.nivel]!.push(m.preparada)
   }
   // Talentos e espécie (Iniciado em Magia…): não ficam em p.magias; as de círculo vão como preparadas.
   for (const { magia } of magiasDeTalentos(p)) {
+    if (idsSempre.has(magia.id)) continue
     porNivel[magia.nivel]!.push(magia.nome)
     preparadasPorNivel[magia.nivel]!.push(magia.nivel > 0)
   }

@@ -692,7 +692,8 @@ function montarClasse(c: ClasseDeLivro, livro: LivroId, relatorio: RelatorioDoRe
     habilidades: c.habilidades.map((h) => ({ ...h, fonte: livro })),
     subclasses: [],
     fonte: livro,
-    ...(todas.length ? { escolhas: todas } : {}),
+    // As opções podem ter mecânicas (Protetor do clérigo, Taumaturgo): sem converter, ficavam só no texto.
+    ...(todas.length ? { escolhas: converterEscolhas(todas, c.id, relatorio) } : {}),
     ...(preparadas || preparadasPorNivel || truques
       ? {
           magias: {
