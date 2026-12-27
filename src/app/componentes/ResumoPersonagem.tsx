@@ -9,23 +9,9 @@ import { caminho } from '../rotas'
 import { fichaDisponivel, formatarNumero, resumoPersonagem } from '../util'
 import { Retrato } from './CampoRetrato'
 import { Icone } from './Icone'
+import { Quadradinhos } from './Quadradinhos'
 
-const SEGMENTOS = 20
-
-/** Vida em 20 segmentos, como uma barra de jogo. Abaixo de 30% fica na cor de perigo. */
-function Segmentos({ atual, maximo }: { atual: number; maximo: number }) {
-  const fracao = maximo > 0 ? Math.max(0, Math.min(1, atual / maximo)) : 0
-  const cheios = Math.round(fracao * SEGMENTOS)
-  return (
-    <span className={`resumo__segmentos${fracao < 0.3 ? ' resumo__segmentos--baixo' : ''}`} aria-hidden="true">
-      {Array.from({ length: SEGMENTOS }, (_, i) => (
-        <i key={i} className={i < cheios ? 'cheio' : undefined} />
-      ))}
-    </span>
-  )
-}
-
-/** Barra lisa (fichas personalizadas): a mesma informação dos segmentos, num desenho próprio. */
+/** Barra lisa (fichas personalizadas): a mesma informação dos quadradinhos, num desenho próprio. */
 function Barra({ atual, maximo }: { atual: number; maximo: number }) {
   const fracao = maximo > 0 ? Math.max(0, Math.min(1, atual / maximo)) : 0
   return (
@@ -112,7 +98,7 @@ export function ResumoPersonagem({
             <small> / {ficha.pvMaximo}</small>
             {p.estado.pvTemporario > 0 && <small> +{p.estado.pvTemporario}</small>}
           </span>
-          <Segmentos atual={p.estado.pvAtual} maximo={ficha.pvMaximo} />
+          <Quadradinhos atual={p.estado.pvAtual} maximo={ficha.pvMaximo} baixo={p.estado.pvAtual < ficha.pvMaximo * 0.3} />
         </Placa>
         <Placa rotulo="CA">
           <span className="resumo__valor numeros">{ficha.ca.valor}</span>

@@ -20,6 +20,7 @@ import {
 } from '../../../../regras/dnd5e/motor/formaSelvagem'
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { Dialogo } from '../../../componentes/Dialogo'
+import { Quadradinhos } from '../../../componentes/Quadradinhos'
 import { useRolador } from '../../../componentes/Rolador'
 import type { FormaSelvagemAtiva } from '../../../../regras/dnd5e/tipos'
 import type { PropsBloco } from '../contexto'
@@ -99,7 +100,6 @@ function FormaAtiva({
   const [quanto, setQuanto] = useState(1)
   const valor = Math.max(1, Math.trunc(quanto) || 1)
   const de2024 = forma.edicao === '2024'
-  const pct = Math.max(0, Math.min(100, (forma.pv / forma.pvMaximo) * 100))
   const conhecidas = p.estado.formasConhecidas ?? []
   return (
     <>
@@ -117,9 +117,7 @@ function FormaAtiva({
                 <span className="suave">/{forma.pvMaximo}</span>
               </span>
             </div>
-            <span className="medidor" aria-hidden="true">
-              <span style={{ inlineSize: `${pct}%` }} className={pct <= 25 ? 'medidor--perigo' : pct <= 50 ? 'medidor--alerta' : ''} />
-            </span>
+            <Quadradinhos atual={forma.pv} maximo={forma.pvMaximo} baixo={forma.pv <= forma.pvMaximo * 0.25} />
           </div>
           <div className="acoes acoes--duas">
             <label className="campo">

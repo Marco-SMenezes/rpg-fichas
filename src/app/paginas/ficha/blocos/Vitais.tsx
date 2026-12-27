@@ -5,6 +5,7 @@ import { ajustarPV, curar, definirVidaTotal, encerrarConcentracao, marcarMorte, 
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { Icone } from '../../../componentes/Icone'
 import { Confirmar } from '../../../componentes/Confirmar'
+import { Quadradinhos } from '../../../componentes/Quadradinhos'
 import { useRolador } from '../../../componentes/Rolador'
 import { formatarNumero } from '../../../util'
 import type { PropsBloco } from '../contexto'
@@ -25,7 +26,6 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
       setResultadoConc('')
     }
   }
-  const pct = Math.max(0, Math.min(100, (p.estado.pvAtual / f.pvMaximo) * 100))
   const total = p.estado.pvAtual + p.estado.pvTemporario
 
   const confirmar = () => {
@@ -87,9 +87,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           <Icone nome="mais" tamanho={24} />
         </button>
       </div>
-      <span className="medidor" aria-hidden="true">
-        <span style={{ inlineSize: `${pct}%` }} className={pct <= 25 ? 'medidor--perigo' : pct <= 50 ? 'medidor--alerta' : ''} />
-      </span>
+      <Quadradinhos atual={p.estado.pvAtual} maximo={f.pvMaximo} baixo={p.estado.pvAtual <= f.pvMaximo * 0.25} />
       {p.estado.concentracao && danoConc > 0 && (
         <TesteDeConcentracao
           magia={MAGIA_POR_ID[p.estado.concentracao]?.nome ?? p.estado.concentracao}
