@@ -5243,6 +5243,10 @@ button.combate__pv-valor:hover {
 .quadradinhos--critico i.cheio {
   background: var(--sangue);
 }
+/* Vida temporária: na cor de destaque do tema. */
+.quadradinhos i.temporario {
+  background: var(--acento);
+}
 /* Ficha personalizada: cartão arredondado com borda contínua, placas arredondadas e barras lisas (o D&D tem a forma de objeto). */
 .resumo--livre {
   border: 2px solid color-mix(in oklab, var(--acento) 35%, var(--linha));
