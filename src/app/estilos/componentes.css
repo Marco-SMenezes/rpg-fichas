@@ -821,6 +821,9 @@ html:has(dialog[open]) {
 .definicoes__item {
   display: block;
 }
+.definicoes__item + .definicoes__item {
+  margin-top: var(--e-8);
+}
 
 
 /* Selo da edição (2014 ou 2024) ao lado do nome, quando as duas edições estão ligadas. */

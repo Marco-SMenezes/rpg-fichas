@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { buscarItem } from '../../../../regras/dnd5e/dados/equipamento'
+import { maestriaDaArma } from '../../../../regras/dnd5e/maestrias'
 import { RESERVAS_DE_FEITICARIA, alternarFuria, ehReserva, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
 import { Confirmar } from '../../../componentes/Confirmar'
 import { Contador } from '../../../componentes/Contador'
@@ -20,6 +22,13 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
     ...(f.ataquesPorAcao > 1 ? [{ nome: 'Ataques por ação', valor: String(f.ataquesPorAcao) }] : []),
     ...(f.margemCritico < 20 ? [{ nome: 'Crítico', valor: `${f.margemCritico}–20` }] : []),
     ...f.extras,
+  ]
+  // Armas escolhidas para a Maestria em Arma (2024): o número sozinho não diz quais são.
+  const armasComMaestria = [
+    ...new Set([
+      ...Object.entries(p.escolhasDeClasse ?? {}).flatMap(([chave, arma]) => (chave.startsWith('maestria') ? [arma] : [])),
+      ...(p.maestriasEscolhidas ?? []),
+    ]),
   ]
   if (f.recursos.length === 0 && linhas.length === 0) return <p className="suave">Nada a controlar neste nível.</p>
   return (
@@ -98,7 +107,23 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
           {linhas.map((l) => (
             <div key={l.nome} className="definicoes__linha">
               <dt>{l.nome}</dt>
-              <dd className="numeros">{l.valor}</dd>
+              <dd className="numeros">
+                {/^maestria em armas?$/i.test(l.nome) && armasComMaestria.length > 0
+                  ? armasComMaestria.map((arma) => {
+                      const maestria = maestriaDaArma(arma)
+                      return (
+                        <span key={arma} className="definicoes__item">
+                          <strong>{buscarItem(arma)?.nome ?? arma}</strong>
+                          {maestria && (
+                            <>
+                              : {maestria.nome}. <span className="suave">{maestria.resumo}</span>
+                            </>
+                          )}
+                        </span>
+                      )
+                    })
+                  : l.valor}
+              </dd>
             </div>
           ))}
         </dl>
