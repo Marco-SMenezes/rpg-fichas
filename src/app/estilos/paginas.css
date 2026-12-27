@@ -3246,19 +3246,39 @@ html.na-aba-dados .resultado {
   font-size: var(--t-36);
   line-height: 1;
 }
-/* A vida mudou na ficha: o número pisca verde (ganhou) ou azul (perdeu). */
+/* A vida mudou na ficha: o bloco inteiro pisca verde (ganhou) ou vermelho (perdeu). */
 @media (prefers-reduced-motion: no-preference) {
-  .pv__valor--ganho {
-    animation: pv-cura 900ms ease-out;
+  .bloco-ficha:has([data-pisca='perda-0']) {
+    animation: bloco-perda-0 900ms ease-out;
   }
-  .pv__valor--perda {
-    animation: pv-perda 900ms ease-out;
+  .bloco-ficha:has([data-pisca='perda-1']) {
+    animation: bloco-perda-1 900ms ease-out;
+  }
+  .bloco-ficha:has([data-pisca='ganho-0']) {
+    animation: bloco-ganho-0 900ms ease-out;
+  }
+  .bloco-ficha:has([data-pisca='ganho-1']) {
+    animation: bloco-ganho-1 900ms ease-out;
   }
 }
-@keyframes pv-perda {
+@keyframes bloco-perda-0 {
   from {
-    background: color-mix(in srgb, var(--azul) 45%, transparent);
-    transform: scale(1.18);
+    background-color: color-mix(in srgb, var(--sangue) 45%, var(--superficie));
+  }
+}
+@keyframes bloco-perda-1 {
+  from {
+    background-color: color-mix(in srgb, var(--sangue) 45%, var(--superficie));
+  }
+}
+@keyframes bloco-ganho-0 {
+  from {
+    background-color: color-mix(in srgb, var(--verde) 45%, var(--superficie));
+  }
+}
+@keyframes bloco-ganho-1 {
+  from {
+    background-color: color-mix(in srgb, var(--verde) 45%, var(--superficie));
   }
 }
 .pv__entrada {

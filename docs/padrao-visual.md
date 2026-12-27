@@ -31,7 +31,6 @@ A casca é neutra, e cada cinza leva 3 a 8% da cor de destaque (`color-mix`), en
 | `--tinta` / `--tinta-2` / `--tinta-suave` | texto principal / secundário / apoio | `#ededf0` / `#c4c4cb` / `#8c8c95` | `#18181b` / `#45454d` / `#6e6e76` |
 | `--verde` | aliado, sucesso | `#7fbf73` | `#2f7d3f` |
 | `--amarelo` | vida abaixo da metade | `#e6c24f` | `#c99700` |
-| `--azul` | vida perdida (pisca na ficha) | `#6ea8e0` | `#2f6fb5` |
 | `--sangue`, `--sangue-fundo` | perigo, inimigo, erro | `#e0705e`, `#2e1a17` | `#c2402e`, `#fbe9e6` |
 
 **Destaque.** `--acento` (padrão cobre `#d0783f`) é escolhido pela pessoa entre 18 cores prontas (`src/tema/tema.ts`) ou livre. Derivados: `--acento-forte` (hover, links, texto sobre fundo), `--acento-fundo` (selecionado, nota), `--foco` (anel de foco) e `--sobre-acento` (branco ou quase preto, o que contrastar mais). Nunca escreva uma cor de destaque fixa: use esses tokens.
@@ -95,7 +94,7 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 - Abas da ficha e da campanha (`.abas-ficha`): a barra da aba ativa é uma peça só que desliza entre as abas (420ms, `BarraDaAba.tsx`), como no topo.
 - Seções que abrem e fecham: `<details>` (Guia, itens, trilha de evolução) animam a altura em `--mov-abrir` 280ms onde o navegador suporta `::details-content`; os painéis criados no clique (detalhe da magia, lista de livros) entram com `abrir-painel`.
 - Vida no combate: o número pisca vermelho ao perder e verde ao ganhar (900ms, `pv-dano` e `pv-cura`).
-- Vida na ficha: o número pisca azul ao perder e verde ao ganhar (`pv-perda` e `pv-cura`); os quadradinhos são verdes, amarelos abaixo da metade e vermelhos abaixo de um quarto.
+- Vida na ficha: o bloco inteiro pisca vermelho ao perder e verde ao ganhar (900ms, `bloco-perda-*` e `bloco-ganho-*`); os quadradinhos são verdes, amarelos abaixo da metade e vermelhos abaixo de um quarto.
 - Listas (`.elenco__lista`, `.prateleira__livros`): os itens entram em sequência (`--mov-lista` 320ms, 60ms de espera entre os sete primeiros; do oitavo em diante entram juntos).
 - Só `transform` e `opacity` (e cor) animam; nada de `transition: all`.
 - Decoração de hover (como o livro que sobe 4px) fica dentro de `@media (prefers-reduced-motion: no-preference)`. Em `base.css`, movimento reduzido corta durações para 0,01ms.

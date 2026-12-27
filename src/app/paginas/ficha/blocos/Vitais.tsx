@@ -28,7 +28,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
     }
   }
   const total = p.estado.pvAtual + p.estado.pvTemporario
-  const piscar = usePiscarVida(total)
+  const pisca = usePiscarVida(total)
 
   const confirmar = () => {
     const n = Number(texto)
@@ -40,7 +40,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
   }
 
   const vida = (
-    <div className="pv">
+    <div className="pv" data-pisca={pisca}>
       <div className="pv__linha">
         <button
           type="button"
@@ -72,10 +72,8 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           />
         ) : (
           <button
-            key={piscar.chave}
             type="button"
-            className={`pv__valor numeros${piscar.classe}`}
-            onAnimationEnd={piscar.parar}
+            className="pv__valor numeros"
             onClick={() => {
               setTexto(String(total))
               setEditando(true)

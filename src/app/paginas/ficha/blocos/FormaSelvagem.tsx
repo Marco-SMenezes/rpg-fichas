@@ -99,7 +99,7 @@ function FormaAtiva({
 }: Pick<PropsBloco, 'p' | 'atualizar'> & { abrirTroca: () => void; troca: boolean; fecharTroca: () => void }) {
   const forma = p.estado.forma!
   const [quanto, setQuanto] = useState(1)
-  const piscar = usePiscarVida(forma.pv)
+  const pisca = usePiscarVida(forma.pv)
   const valor = Math.max(1, Math.trunc(quanto) || 1)
   const de2024 = forma.edicao === '2024'
   const conhecidas = p.estado.formasConhecidas ?? []
@@ -112,9 +112,9 @@ function FormaAtiva({
         <p className="numeros">PV temporários: {p.estado.pvTemporario} (sua vida segue a mesma, no bloco de pontos de vida).</p>
       ) : (
         <>
-          <div className="pv">
+          <div className="pv" data-pisca={pisca}>
             <div className="pv__linha">
-              <span key={piscar.chave} className={`pv__valor numeros${piscar.classe}`} onAnimationEnd={piscar.parar} role="status" aria-label={`Vida da fera ${forma.pv} de ${forma.pvMaximo}`}>
+              <span className="pv__valor numeros" role="status" aria-label={`Vida da fera ${forma.pv} de ${forma.pvMaximo}`}>
                 {forma.pv}
                 <span className="suave">/{forma.pvMaximo}</span>
               </span>
