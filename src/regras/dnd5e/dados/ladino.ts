@@ -6,6 +6,8 @@ export const LADINO: Classe = {
   nome: 'Ladino',
   pagina: 89,
   dadoDeVida: 8,
+  // A gíria conta como um idioma que o ladino fala (LdJ p. 96).
+  idiomasExtras: () => ['Gíria de Ladrão'],
   resistencias: ['des', 'int'],
   armaduras: ['leve'],
   armas: {

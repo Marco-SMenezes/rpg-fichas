@@ -105,7 +105,7 @@ describe('elfo da floresta ladino, 1º nível', () => {
   })
 
   it('idiomas do elfo e ferramentas sem repetição', () => {
-    expect(ficha.proficiencias.idiomas).toEqual(['Comum', 'Élfico'])
+    expect(ficha.proficiencias.idiomas).toEqual(['Comum', 'Élfico', 'Gíria de Ladrão'])
     expect(ficha.proficiencias.ferramentas.filter((f) => f === 'Ferramentas de ladrão')).toHaveLength(1)
     expect(ficha.proficiencias.armas).toEqual(expect.arrayContaining(['Armas simples', 'Rapieira', 'Arco longo']))
   })

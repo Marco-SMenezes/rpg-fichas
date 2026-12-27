@@ -1063,7 +1063,7 @@ export function PassoEquipamento({ r, mudar, editando, temRegistroDaCriacao }: P
                 marcado={(r.equipamento[escolha.id] ?? 0) === i}
                 aoMudar={() => mudar({ equipamento: { ...r.equipamento, [escolha.id]: i } })}
                 titulo={op.rotulo}
-                detalhe={detalheDaOpcaoDeEquipamento(op)}
+                detalhe={detalheDaOpcaoDeEquipamento(op, edicaoDoItem(classe))}
               />
             ))}
           </div>
@@ -1096,12 +1096,12 @@ export function PassoEquipamento({ r, mudar, editando, temRegistroDaCriacao }: P
       {!comprando && <section className="bloco">
         <h3>Sempre recebe</h3>
         <p>
-          <span className="rotulo">{classe.nome}</span> {nomeItens(classe.equipamentoFixo)}
+          <span className="rotulo">{classe.nome}</span> {nomeItens(classe.equipamentoFixo, edicaoDoItem(classe))}
         </p>
         <p>
           <span className="rotulo">{antecedente.nome}</span>{' '}
           {[
-            nomeItens(antecedente.equipamento),
+            nomeItens(antecedente.equipamento, edicaoDoItem(classe)),
             ...(antecedente.equipamentoLivre ?? []).map((x) => (x.quantidade > 1 ? `${x.nome} (${x.quantidade})` : x.nome)),
             ...(antecedente.escolhaFerramenta?.noEquipamento && r.ferramentasEscolhidas[0] ? [r.ferramentasEscolhidas[0]] : []),
           ]

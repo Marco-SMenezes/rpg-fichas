@@ -124,7 +124,10 @@ export const MAGO: Classe = {
       h(6, 'nec-escravos', 'Escravos Mortos-Vivos', 101, 'Animar mortos cria um morto-vivo a mais, e eles ganham PV e dano extras.'),
       h(10, 'nec-acostumado', 'Acostumado à Morte-Vida', 101, 'Resistência a dano necrótico e o PV máximo não é reduzido.'),
       h(14, 'nec-comandar', 'Comandar Mortos-Vivos', 101, 'Toma controle de um morto-vivo (Car evita).'),
-    ], { magiasSempre: { 6: ['animar-mortos'] } }),
+    ], {
+      magiasSempre: { 6: ['animar-mortos'] },
+      resistenciasDanoExtras: ({ nivel }) => (nivel >= 10 ? ['necrótico'] : []),
+    }),
     escola('transmutacao', 'Escola de Transmutação', 101, 'Mudar a matéria e a forma.', [
       h(2, 'tra-instruida', 'Transmutação Instruída', 101, 'Copia magias de transmutação pela metade do tempo e do custo.'),
       h(2, 'tra-alquimia', 'Alquimia Menor', 101, 'Transforma um material em outro temporariamente.'),

@@ -5,8 +5,8 @@
  * vem do livro (`riquezaInicial` em `DadosDoLivro`), então sem o Livro do Jogador não há compra em 2014.
  */
 import { obterAntecedente, obterClasse } from './dados'
-import { edicaoDoItem } from './edicoes'
-import { ARMADURAS, ARMAS, ITENS, PACOTES } from './dados/equipamento'
+import { edicaoDoItem, type Edicao } from './edicoes'
+import { ARMADURAS, ARMAS, existeNaEdicao, itemDaEdicao, ITENS, pacotesDaEdicao } from './dados/equipamento'
 import { rolarDado, type Aleatorio } from '../../rolagem/rolagem'
 
 export interface RiquezaInicial {
@@ -42,24 +42,30 @@ const naLoja = (id: string, nome: string, tipo: ItemDaLoja['tipo'], precoPo: num
   return { id, nome, tipo, lote, precoPc: Math.round(precoPo * 100 * lote) }
 }
 
-/** Tudo o que tem preço. Os pacotes entram como equipamento. */
-export const LOJA: ItemDaLoja[] = [
-  ...[...ARMAS, ...ARMADURAS, ...ITENS].map((i) => naLoja(i.id, i.nome, i.tipo, i.precoPo)),
-  ...Object.entries(PACOTES).map(([id, p]) => naLoja(id, p.nome, 'item', p.precoPo)),
-].filter((i) => i.precoPc > 0)
+const lojaDe = (edicao: Edicao): ItemDaLoja[] =>
+  [
+    ...[...ARMAS, ...ARMADURAS, ...ITENS]
+      .filter((i) => existeNaEdicao('so' in i ? i : {}, edicao))
+      .map((i) => itemDaEdicao(i, edicao))
+      .map((i) => naLoja(i.id, i.nome, i.tipo, i.precoPo)),
+    ...Object.entries(pacotesDaEdicao(edicao)).map(([id, p]) => naLoja(id, p.nome, 'item', p.precoPo)),
+  ].filter((i) => i.precoPc > 0)
 
-const POR_ID = new Map(LOJA.map((i) => [i.id, i]))
+const LOJAS = { '2014': lojaDe('2014'), '2024': lojaDe('2024') }
+/** Tudo o que tem preço na edição. Os pacotes entram como equipamento. */
+export const lojaDaEdicao = (edicao: Edicao): ItemDaLoja[] => LOJAS[edicao]
+const POR_ID = { '2014': new Map(LOJAS['2014'].map((i) => [i.id, i])), '2024': new Map(LOJAS['2024'].map((i) => [i.id, i])) }
 
 /** Compras: id → quantos lotes. */
 export type Compras = Record<string, number>
 
-const validas = (compras: Compras | undefined): [ItemDaLoja, number][] =>
+const validas = (compras: Compras | undefined, edicao: Edicao): [ItemDaLoja, number][] =>
   Object.entries(compras ?? {}).flatMap(([id, n]) => {
-    const item = POR_ID.get(id)
+    const item = POR_ID[edicao].get(id)
     return item && Number.isInteger(n) && n > 0 ? [[item, n] as [ItemDaLoja, number]] : []
   })
 
-export const custoDasCompras = (compras: Compras | undefined): number => validas(compras).reduce((soma, [i, n]) => soma + i.precoPc * n, 0)
+export const custoDasCompras = (compras: Compras | undefined, edicao: Edicao = '2014'): number => validas(compras, edicao).reduce((soma, [i, n]) => soma + i.precoPc * n, 0)
 
 export interface EscolhasDaCompra {
   classeId: string
@@ -87,9 +93,11 @@ export function compraDisponivel(e: EscolhasDaCompra): { ouro: number; substitui
 export function resultadoDaCompra(e: EscolhasDaCompra) {
   const compra = compraDisponivel(e)
   if (!compra) return null
-  const cabe = custoDasCompras(e.compras) <= compra.ouro * 100
-  const itens = cabe ? validas(e.compras).map(([i, n]) => ({ itemId: i.id, quantidade: n * i.lote })) : []
-  const trocoPc = compra.ouro * 100 - (cabe ? custoDasCompras(e.compras) : 0)
+  const edicao = edicaoDoItem(obterClasse(e.classeId))
+  const custo = custoDasCompras(e.compras, edicao)
+  const cabe = custo <= compra.ouro * 100
+  const itens = cabe ? validas(e.compras, edicao).map(([i, n]) => ({ itemId: i.id, quantidade: n * i.lote })) : []
+  const trocoPc = compra.ouro * 100 - (cabe ? custo : 0)
   return { ...compra, itens, trocoPc }
 }
 

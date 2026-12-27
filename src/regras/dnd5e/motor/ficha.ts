@@ -933,6 +933,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       if (catalogo.propriedades.includes('duasMaos')) ataque.dadosDaArma = grandes
       else if (catalogo.versatil) ataque.dadosComDuasMaos = grandes
     }
+    // Arma sem dano (rede): nenhum bônus vira dano.
+    if (catalogo.dano === '0') ataque.dano = '0'
     ataques.push(ataque)
     if (catalogo.alcance === 'corpo') corpoACorpo.push({ item, arma: catalogo, ataque })
   }
@@ -1175,7 +1177,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       ...(p.especializacoes.includes('ferramentasDeLadrao') ? [{ rotulo: 'Especialização', valor: prof }] : []),
       ...(penalidadeD20 ? [{ rotulo: 'Exaustão', valor: -penalidadeD20 }] : []),
     ],
-    ataqueFurtivo: classe.id === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
+    ataqueFurtivo: classe.id.replace(/-24$/, '') === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
     habilidades,
     lembretes: lembretesDeReacao(habilidades),
     vantagens: [
@@ -1194,7 +1196,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       ),
     },
     conjuracao,
-    recursos: [...recursosDaEspecie(racial.recursos, nivel, prof), ...regras.flatMap((r) => r.recursos?.(ctx) ?? []), ...talentos.recursos].filter((r) => !tiradas.has(r.nome) && !tiradas.has(r.id)).map((r) => ({ ...r, gastos: Math.min(p.estado.recursosGastos?.[r.id] ?? 0, r.maximo ?? Infinity) })),
+    recursos: [...recursosDaEspecie(racial.recursos, nivel, prof), ...regras.flatMap((r) => r.recursos?.(ctx) ?? []), ...talentos.recursos].filter((r) => !tiradas.has(r.nome) && !tiradas.has(r.id)).map((r) => {
+      // Sem anotação (ficha nova ou depois do descanso longo), alguns recursos começam só com parte dos usos.
+      const semAnotacao = r.aposDescansoLongo === undefined || r.maximo === null ? 0 : Math.max(0, r.maximo - r.aposDescansoLongo)
+      return { ...r, gastos: Math.min(p.estado.recursosGastos?.[r.id] ?? semAnotacao, r.maximo ?? Infinity) }
+    }),
     extras: [...(racial.tromba ? [{ nome: 'Tromba', valor: `ergue até ${String(atributos.for.valor * 2.5).replace(".", ",")} kg, alcance 1,5 m` }] : []), ...regras.flatMap((r) => r.extras?.(ctx) ?? []), ...talentos.extras].filter((x) => !tiradas.has(x.nome)),
     ataquesPorAcao: Math.max(1, ...regras.map((r) => r.ataquesPorAcao?.(nivel) ?? 1)),
     margemCritico: Math.min(20, ...regras.map((r) => r.margemCritico?.(nivel) ?? 20)),

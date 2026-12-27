@@ -63,6 +63,9 @@ export interface MecanicaDeLivro {
     pagina?: number | null
     maximo: number | string | null
     curtoRecupera?: number | 'todos'
+    aposDescansoLongo?: number
+    curtoSeVazio?: boolean
+    naoRecarrega?: boolean
     curtoApartirDe?: number
   }
   /**
@@ -184,6 +187,9 @@ function recursoDe(r: NonNullable<MecanicaDeLivro['recurso']>, vars: VariaveisDe
     detalhe: r.detalhe ?? '',
     pagina: r.pagina ?? null,
     maximo: r.maximo === null ? null : Math.max(0, valorDe(r.maximo, vars)),
+    ...(r.aposDescansoLongo !== undefined ? { aposDescansoLongo: r.aposDescansoLongo } : {}),
+    ...(r.curtoSeVazio ? { curtoSeVazio: true } : {}),
+    ...(r.naoRecarrega ? { naoRecarrega: true } : {}),
     ...(r.curtoRecupera !== undefined ? { curtoRecupera: r.curtoRecupera, ...(r.curtoApartirDe ? { curtoApartirDe: r.curtoApartirDe } : {}) } : {}),
   }
 }

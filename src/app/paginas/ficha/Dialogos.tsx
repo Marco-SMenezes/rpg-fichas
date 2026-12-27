@@ -10,6 +10,7 @@ import {
   descansoCurto,
   descansoLongo,
   requisitosDoNivel,
+  escolhasDasLicoes,
   motivoDeBloqueio,
   magiasTravadas,
   requisitoDoTalento,
@@ -245,7 +246,17 @@ export function DialogoNivel({
     ...(p.especializacoes.includes('ferramentasDeLadrao') ? [] : (['ferramentasDeLadrao'] as const)),
   ]
 
+  // As Lições dos Grandes Antigos pedem o talento assim que a invocação é marcada.
+  const comAsNovas = { ...p.escolhasDeClasse, ...escolhas }
+  for (const { sai, entra } of Object.values(trocas)) if (sai && entra) comAsNovas[sai] = entra
+  const dasLicoes = previa ? escolhasDasLicoes({ ...previa, escolhasDeClasse: comAsNovas }).filter((e) => !p.escolhasDeClasse[e.id]) : []
+
   const confirmar = () => {
+    const falta = dasLicoes.find((e) => !escolhas[e.id])
+    if (falta) {
+      setErro(`Escolha: ${falta.rotulo}.`)
+      return
+    }
     if (travadoPeloXp && !podeSubirDeNivel(p)) {
       setErro('Falta XP para subir de nível. Peça ao mestre para liberar.')
       return
@@ -343,6 +354,19 @@ export function DialogoNivel({
           magias={idsDasMagias}
           valor={trocas[t.chave!] ?? { sai: '', entra: '' }}
           aoMudar={(v) => setTrocas({ ...trocas, [t.chave!]: v })}
+        />
+      ))}
+
+      {dasLicoes.map((e) => (
+        <SeletorEscolha
+          key={e.id}
+          escolha={e}
+          valor={escolhas[e.id]}
+          escolhas={comAsNovas}
+          magias={idsDasMagias}
+          idiomasConhecidos={f.proficiencias.idiomas}
+          livros={ativos}
+          aoMudar={(v) => setEscolhas({ ...escolhas, [e.id]: v })}
         />
       ))}
 

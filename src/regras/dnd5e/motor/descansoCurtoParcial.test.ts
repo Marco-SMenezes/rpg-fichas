@@ -99,3 +99,37 @@ describe('meia proficiência vinda de livro (Pau pra Toda Obra de 2024)', () => 
     expect(nivel5.iniciativa).toBe(nivel5.atributos.des.modificador + 1)
   })
 })
+
+describe('recursos que não voltam por inteiro no descanso longo', () => {
+  const especial = {
+    ...classe,
+    id: 'classe-surto',
+    mecanicas: [
+      { nivel: 1, recurso: { id: 'surto', nome: 'Surto', recarga: 'longo', maximo: 3, aposDescansoLongo: 1, curtoSeVazio: true } },
+      { nivel: 1, recurso: { id: 'desejo', nome: 'Desejo', recarga: 'longo', maximo: 1, naoRecarrega: true } },
+    ],
+  } as unknown as ClasseDeLivro
+  const restantes = (p: ReturnType<typeof criarPersonagem>, id: string) => {
+    const r = calcularFicha(p).recursos.find((x) => x.id === id)!
+    return r.maximo! - r.gastos
+  }
+
+  it('começa e volta do descanso longo com 1; o curto só devolve quando acabou', () => {
+    registrarLivro('tce', { classes: [especial] })
+    let p = criarPersonagem({ ...base, classeId: 'classe-surto' })
+    expect(restantes(p, 'surto')).toBe(1)
+    p = usarRecurso(p, 'surto', -1)
+    expect(restantes(p, 'surto')).toBe(2)
+    expect(restantes(descansoCurto(p, []), 'surto')).toBe(2)
+    p = usarRecurso(usarRecurso(p, 'surto', 1), 'surto', 1)
+    expect(restantes(descansoCurto(p, []), 'surto')).toBe(1)
+    expect(restantes(descansoLongo(p), 'surto')).toBe(1)
+  })
+
+  it('o que não recarrega continua gasto depois do descanso longo', () => {
+    registrarLivro('tce', { classes: [especial] })
+    const p = usarRecurso(criarPersonagem({ ...base, classeId: 'classe-surto' }), 'desejo', 1)
+    expect(restantes(descansoLongo(p), 'desejo')).toBe(0)
+    expect(restantes(usarRecurso(descansoLongo(p), 'desejo', -1), 'desejo')).toBe(1)
+  })
+})

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { ANTECEDENTES } from './dados'
-import { compraDisponivel, custoDasCompras, LOJA, RIQUEZA_INICIAL, rolarRiqueza } from './loja'
+import { compraDisponivel, custoDasCompras, lojaDaEdicao, RIQUEZA_INICIAL, rolarRiqueza } from './loja'
 import { criarPersonagem, type EscolhasDeCriacao } from './motor/criacao'
 import { descarregarLivro, registrarLivro, type ClasseDeLivro } from './registroDeLivros'
 
@@ -121,6 +121,6 @@ describe('loja', () => {
   it('pacotes têm preço, munição sai em lotes de 20 e item sem preço não é vendido', () => {
     expect(custoDasCompras({ pacoteAventureiro: 1 })).toBe(1200)
     expect(custoDasCompras({ flechas: 1 })).toBe(100)
-    expect(LOJA.some((x) => x.id === 'instrumento')).toBe(false)
+    expect(lojaDaEdicao('2014').some((x) => x.id === 'instrumento')).toBe(false)
   })
 })

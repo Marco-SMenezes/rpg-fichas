@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { obterAntecedente, obterClasse, obterRaca } from '../../../regras/dnd5e/dados'
+import { edicaoDoItem } from '../../../regras/dnd5e/edicoes'
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import { atributosDoAumento, aumentoDoAntecedente } from '../../../regras/dnd5e/motor/ficha'
 import { criarPersonagem, ferramentasRepetidas, opcoesDePericiaDaClasse, periciasFixas, periciasRepetidas } from '../../../regras/dnd5e/motor/criacao'
@@ -156,7 +157,7 @@ function pendencia(r: Rascunho, passo: IdPasso, original?: Personagem): string |
     case 'equipamento': {
       if (original && !r.refazerEquipamento) return null
       const compra = compraDisponivel(r)
-      return compra && custoDasCompras(r.compras) > compra.ouro * 100 ? 'As compras passam do ouro. Tire algum item.' : null
+      return compra && custoDasCompras(r.compras, edicaoDoItem(obterClasse(r.classeId))) > compra.ouro * 100 ? 'As compras passam do ouro. Tire algum item.' : null
     }
     case 'niveis':
       return r.nivel > 1 ? (pendenciaNiveis(r) ?? erroAoMontar(r)) : null

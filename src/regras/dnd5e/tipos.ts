@@ -218,6 +218,8 @@ export interface Arma {
   peso: number
   precoPo: number
   propriedades: PropriedadeArma[]
+  /** Só existe nesta edição (ausente: nas duas). */
+  so?: '2014' | '2024'
   /** Dano usando duas mãos (propriedade versátil). */
   versatil?: string
   /** Distância normal/longa em metros. */
@@ -266,6 +268,7 @@ export interface ItemComum {
   nome: string
   peso: number
   precoPo: number
+  so?: '2014' | '2024'
 }
 
 export type ItemCatalogo = Arma | Armadura | ItemComum
@@ -454,6 +457,12 @@ export interface Recurso {
   curtoRecupera?: number | 'todos'
   /** Nível de classe em que `curtoRecupera` passa a valer (padrão 1). */
   curtoApartirDe?: number
+  /** Usos com que o recurso fica depois do descanso longo, em vez de todos (Surto de Poder: 1). */
+  aposDescansoLongo?: number
+  /** Num descanso curto sem nenhum uso sobrando, volta um. */
+  curtoSeVazio?: boolean
+  /** Os descansos não devolvem: o jogador devolve à mão (Desejo Limitado, que leva 1d4 descansos longos). */
+  naoRecarrega?: boolean
 }
 
 /** Escolha feita ao ganhar um nível (estilo de luta, totem…). */
@@ -467,6 +476,10 @@ export interface OpcaoDeEscolha {
   nivelMinimo?: number
   /** Outra escolha exigida, feita no `nivel` indicado (ex.: Pacto da Lâmina no 3º). */
   exigeEscolha?: { id: string; valor: string; nivel: number; nome: string }
+  /** Outra opção da mesma série que precisa ter sido escolhida (invocações de 2024 que pedem um pacto). */
+  exigeOpcao?: { id: string; nome: string }
+  /** Precisa conhecer ao menos uma destas magias (truque de bruxo que cause dano). */
+  exigeUmaDasMagias?: { ids: string[]; nome: string }
   /** Magia que precisa conhecer (ex.: rajada mística); vira aviso na ficha. */
   exigeMagia?: string
   /** Contas que a opção muda quando escolhida (estilos de luta de livro). */

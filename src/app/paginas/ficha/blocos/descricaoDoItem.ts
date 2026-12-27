@@ -2,7 +2,7 @@
  * O que aparece ao tocar num item da janela "Adicionar item": linhas curtas, em palavras próprias, com as regras do SRD 5.1.
  * Armas e armaduras saem dos dados do catálogo; o resto está em TEXTOS.
  */
-import { armaDaEdicao, buscarItem } from '../../../../regras/dnd5e/dados/equipamento'
+import { buscarItem, itemDaEdicao } from '../../../../regras/dnd5e/dados/equipamento'
 import { maestriaDaArma } from '../../../../regras/dnd5e/maestrias'
 import { NOME_PROPRIEDADE } from '../../../../regras/dnd5e/motor/ficha'
 import { precoEmMoedas } from '../../../../guia/equipamento'
@@ -65,6 +65,64 @@ export const TEXTOS: Record<string, string> = {
   grimorio: 'Livro de 100 páginas onde o mago guarda suas magias.',
   virotes: 'Munição de besta.',
   instrumento: 'Com proficiência, soma o bônus nos testes para tocar.',
+  acido: 'Arremessado numa criatura a até 6 m como ataque à distância: se acertar, 2d6 de dano de ácido.',
+  aguaBenta: 'Arremessada como ataque à distância a até 6 m: 2d6 de dano radiante em corruptores e mortos-vivos.',
+  antitoxina: 'Quem bebe tem vantagem em resistências contra veneno por 1 hora.',
+  apito: 'Som agudo para dar sinais.',
+  arieteportatil: 'Arromba portas: +4 no teste de Força, com vantagem se alguém ajudar.',
+  armadilhaDeCaca: 'Anel de aço dentado: quem pisa faz resistência de Destreza CD 13 ou sofre 1d4 perfurante e fica preso pela corrente.',
+  arpeu: 'Gancho para prender uma corda numa beirada e escalar.',
+  balas: 'Munição de arma de fogo.',
+  balde: 'Balde para carregar água e outras coisas.',
+  baliza: 'Vara de 3 m para tocar ou cutucar coisas à distância.',
+  barril: 'Guarda líquidos ou mantimentos.',
+  cadeado: 'Vem com chave. Sem ela, abre-se com ferramentas de ladrão (teste de Destreza CD 15).',
+  cesta: 'Cesta para carregar coisas.',
+  corrente: 'Tem 10 pontos de vida e arrebenta com um teste de Força CD 20.',
+  escada: 'Escada de 3 m.',
+  espelho: 'Para se olhar, espiar esquinas ou fazer sinais com a luz.',
+  estacasDeFerro: 'Para cravar em portas, frestas e no chão.',
+  estojoDeVirotes: 'Guarda até 20 virotes.',
+  estrepes: 'Com uma ação, cobre um quadrado de 1,5 m. Quem entrar faz resistência de Destreza CD 15 ou para de andar, sofre 1 perfurante e perde 3 m de deslocamento até se curar.',
+  fogoAlquimico: 'Arremessado como ataque à distância a até 6 m: 1d4 de fogo no começo de cada turno do alvo, até apagarem com um teste de Destreza CD 10.',
+  frasco: 'Frasco pequeno para líquidos.',
+  garrafaDeVidro: 'Garrafa para líquidos.',
+  grilhoes: 'Prendem uma criatura Pequena ou Média. Escapar: Destreza CD 20; arrebentar: Força CD 20. Vêm com chave.',
+  jarro: 'Jarro para líquidos.',
+  kitDeCurandeiro: 'Dez usos. Com uma ação, estabiliza uma criatura com 0 pontos de vida sem teste de Medicina.',
+  kitDeEscalada: 'Pítons, biqueiras, luvas e arnês. Ancorado, você não cai mais de 7,5 m.',
+  lanternaFocaFacho: 'Luz plena num cone de 18 m e penumbra por mais 18 m, 6 horas por frasco de óleo.',
+  luneta: 'Faz o que está longe parecer duas vezes maior.',
+  lupa: 'Vantagem em testes para examinar coisas pequenas ou cheias de detalhes. Também acende fogo ao sol.',
+  mapa: 'Mapa de um lugar.',
+  pa: 'Pá para cavar.',
+  pocaoDeCura: 'Beber ou dar de beber gasta uma ação e devolve 2d4+2 pontos de vida.',
+  pote: 'Pote de barro.',
+  poteDeFerro: 'Panela grande de ferro.',
+  redeDeArremesso: 'Substitui um ataque: criatura Grande ou menor a até 4,5 m faz resistência de Destreza (CD 8 + Des + proficiência) ou fica Contida até escapar.',
+  roldana: 'Ajuda a içar até quatro vezes o peso que você levantaria.',
+  roupasDeViagem: 'Roupa resistente para a estrada.',
+  saca: 'Saca de pano.',
+  tenda: 'Abrigo de lona para duas pessoas.',
+  venenoBasico: 'Passado numa arma ou em três munições, por 1 minuto: quem for ferido faz resistência de Constituição CD 10 ou sofre 1d4 de veneno.',
+}
+
+/** O que o Livro do Jogador de 2024 descreve diferente. */
+const TEXTOS_DE_2024: Record<string, string> = {
+  acido: 'No lugar de um ataque, arremessa numa criatura ou objeto a até 6 m: resistência de Destreza (CD 8 + Des + proficiência) ou 2d6 de dano de ácido.',
+  aguaBenta: 'No lugar de um ataque, arremessa a até 6 m: corruptor ou morto-vivo faz resistência de Destreza (CD 8 + Des + proficiência) ou sofre 2d8 radiante.',
+  antitoxina: 'Ação bônus para beber: por 1 hora, vantagem nas resistências para evitar ou encerrar Envenenado.',
+  cadeado: 'Vem com chave. Sem ela, abre-se com ferramentas de ladrão (Prestidigitação CD 15).',
+  caixaDeFogo: 'Acender vela, lâmpada, lanterna ou tocha é uma ação bônus; outras fogueiras levam 1 minuto.',
+  cordaCanhamo: '15 metros. Amarrar um nó pede Prestidigitação CD 10; romper pede Atletismo CD 20. Prende uma criatura Contida, Imobilizada ou Incapacitada; escapar pede Acrobacia CD 15.',
+  corrente: 'Enrola uma criatura Contida, Imobilizada ou Incapacitada (Atletismo CD 13). Escapar: Acrobacia CD 18; arrebentar: Atletismo CD 20.',
+  esferas: 'Ação Usar Objeto: cobre um quadrado de 3 m. Quem entrar faz resistência de Destreza CD 10 ou fica Caído. Recolher leva 10 minutos.',
+  estrepes: 'Ação Usar Objeto: cobre um quadrado de 1,5 m. Quem entrar faz resistência de Destreza CD 15 ou sofre 1 perfurante e fica com deslocamento 0 até o começo do próximo turno.',
+  fogoAlquimico: 'No lugar de um ataque, arremessa a até 6 m: resistência de Destreza (CD 8 + Des + proficiência) ou 1d4 de fogo e o alvo pega fogo.',
+  grilhoes: 'Prendem uma criatura Pequena ou Média Contida, Imobilizada ou Incapacitada (Prestidigitação CD 13). Escapar: Prestidigitação CD 20; arrebentar: Atletismo CD 25.',
+  livro: 'Consultar um livro sobre o tema dá +5 no teste de Arcanismo, História, Natureza ou Religião.',
+  mapa: 'Consultar um mapa detalhado dá +5 em Sobrevivência para achar o caminho naquele lugar.',
+  pocaoDeCura: 'Ação bônus para beber ou dar a alguém: devolve 2d4+2 pontos de vida.',
 }
 
 const PROPRIEDADES: Record<string, string> = {
@@ -84,19 +142,20 @@ const numero = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits:
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
 export function descricaoDoItem(id: string, edicao: Edicao): string[] {
-  const item = buscarItem(id)
-  if (!item) return []
+  const doCatalogo = buscarItem(id)
+  if (!doCatalogo) return []
+  const item = itemDaEdicao(doCatalogo, edicao)
   const linhas: string[] = []
   if (item.tipo === 'arma') {
-    const a = armaDaEdicao(item, edicao)
+    const a = item
     linhas.push(`Arma ${a.categoria === 'simples' ? 'simples' : 'marcial'}, ${a.alcance === 'corpo' ? 'corpo a corpo' : 'à distância'}.`)
-    linhas.push(`Dano ${a.dano} ${DANO[a.tipoDano]}${a.versatil ? ` (${a.versatil} com duas mãos)` : ''}.`)
+    linhas.push(a.dano === '0' ? 'Não causa dano: o alvo Grande ou menor fica Contido até escapar (Força CD 10).' : `Dano ${a.dano} ${DANO[a.tipoDano]}${a.versatil ? ` (${a.versatil} com duas mãos)` : ''}.`)
     if (a.distancia) linhas.push(`Alcance ${numero(a.distancia[0])} m; até ${numero(a.distancia[1])} m com desvantagem.`)
     for (const p of a.propriedades) {
       const pesada = edicao === '2024' ? 'desvantagem se o atributo do ataque for menor que 13' : 'criaturas Pequenas atacam com desvantagem'
       linhas.push(`${maiuscula(NOME_PROPRIEDADE[p] ?? p)}: ${p === 'pesada' ? pesada : PROPRIEDADES[p]}.`)
     }
-    if (id === 'lancaDeMontaria') linhas.push('Especial: desvantagem contra alvos a até 1,5 m e, a pé, pede as duas mãos.')
+    if (id === 'lancaDeMontaria') linhas.push(edicao === '2024' ? 'Pede as duas mãos, a menos que você esteja montado.' : 'Especial: desvantagem contra alvos a até 1,5 m e, a pé, pede as duas mãos.')
     const maestria = edicao === '2024' ? maestriaDaArma(id) : null
     if (maestria) linhas.push(`Maestria ${maestria.nome}: ${maestria.resumo}`)
   } else if (item.tipo === 'armadura') {
@@ -105,7 +164,7 @@ export function descricaoDoItem(id: string, edicao: Edicao): string[] {
     if (item.forcaMinima) linhas.push(`Pede Força ${item.forcaMinima}; com menos, o deslocamento cai 3 m.`)
     if (item.desvantagemFurtividade) linhas.push('Desvantagem em Furtividade.')
   } else if (TEXTOS[id]) {
-    linhas.push(TEXTOS[id])
+    linhas.push((edicao === '2024' && TEXTOS_DE_2024[id]) || TEXTOS[id])
   }
   const preco = item.precoPo ? ` · ${precoEmMoedas(item.precoPo)}` : ''
   linhas.push(`${item.peso ? `${numero(item.peso)} kg` : 'Sem peso'}${preco}`)

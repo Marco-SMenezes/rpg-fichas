@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ARMADURAS, ARMAS, ITENS, buscarItem } from '../../../../regras/dnd5e/dados/equipamento'
+import { ARMADURAS, ARMAS, ITENS, buscarItem, existeNaEdicao, itemDaEdicao } from '../../../../regras/dnd5e/dados/equipamento'
 import { itensDoCatalogo, novoId } from '../../../../regras/dnd5e/motor/criacao'
 import type { ItemInventario, ItemMagico, Personagem, Raridade } from '../../../../regras/dnd5e/tipos'
 import { Contador } from '../../../componentes/Contador'
@@ -319,7 +319,7 @@ const GRUPOS = [
   ['item', 'Equipamento'],
 ] as const
 
-const CATALOGO_LISTA = [...ARMAS, ...ARMADURAS, ...ITENS].map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, busca: SEM_ACENTO(c.nome) }))
+const CATALOGO_LISTA = [...ARMAS, ...ARMADURAS, ...ITENS].map((c) => ({ id: c.id, so: 'so' in c ? c.so : undefined }))
 
 function DialogoAdicionar({
   aberto,
@@ -341,12 +341,17 @@ function DialogoAdicionar({
   const [erro, setErro] = useState('')
 
   const termo = SEM_ACENTO(busca.trim())
-  const resultados = CATALOGO_LISTA.filter((c) => (grupo === 'todos' || c.tipo === grupo) && (!termo || c.busca.includes(termo)))
+  const edicao = edicaoDaFicha(p)
+  const catalogo = CATALOGO_LISTA.filter((c) => existeNaEdicao(c, edicao)).map((c) => {
+    const i = itemDaEdicao(buscarItem(c.id)!, edicao)
+    return { id: i.id, nome: i.nome, tipo: i.tipo, busca: SEM_ACENTO(i.nome) }
+  })
+  const resultados = catalogo.filter((c) => (grupo === 'todos' || c.tipo === grupo) && (!termo || c.busca.includes(termo)))
 
   const adicionar = () => {
     let novo: ItemInventario
     if (!proprio && resultados.some((c) => c.id === itemId)) {
-      novo = itensDoCatalogo([{ itemId, quantidade: 1 }])[0]!
+      novo = itensDoCatalogo([{ itemId, quantidade: 1 }], edicao)[0]!
       novo.equipado = false
     } else if (proprio && nome.trim()) {
       novo = {

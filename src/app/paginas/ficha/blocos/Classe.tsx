@@ -52,7 +52,7 @@ export function BlocoClasse({ p, f, atualizar }: PropsBloco) {
                 <div className="recurso__texto">
                   <span className="recurso__nome">{r.nome}</span>
                   <span className="suave">
-                    {r.detalhe} · volta no descanso {r.recarga}
+                    {r.naoRecarrega || r.aposDescansoLongo !== undefined ? r.detalhe : `${r.detalhe} · volta no descanso ${r.recarga}`}
                   </span>
                 </div>
                 {f.furia && /^furia(24)?$/.test(r.id) && (

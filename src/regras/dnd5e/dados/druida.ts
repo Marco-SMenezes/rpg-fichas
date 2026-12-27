@@ -27,6 +27,8 @@ export const DRUIDA: Classe = {
   nome: 'Druida',
   pagina: 71,
   dadoDeVida: 8,
+  // LdJ p. 66: o idioma secreto da classe.
+  idiomasExtras: () => ['Druídico'],
   resistencias: ['int', 'sab'],
   armaduras: ['leve', 'media', 'escudo'],
   armas: {

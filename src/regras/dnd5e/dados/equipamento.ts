@@ -56,14 +56,20 @@ export const ARMAS: Arma[] = [
   arma({ id: 'arcoLongo', nome: 'Arco longo', categoria: 'marcial', alcance: 'distancia', dano: '1d8', tipoDano: 'perfurante', peso: 1, precoPo: 50, propriedades: ['municao', 'pesada', 'duasMaos'], distancia: [45, 180] }),
   arma({ id: 'bestaDeMao', nome: 'Besta de mão', categoria: 'marcial', alcance: 'distancia', dano: '1d6', tipoDano: 'perfurante', peso: 1.5, precoPo: 75, propriedades: ['municao', 'leve', 'recarga'], distancia: [9, 36] }),
   arma({ id: 'bestaPesada', nome: 'Besta pesada', categoria: 'marcial', alcance: 'distancia', dano: '1d10', tipoDano: 'perfurante', peso: 4.5, precoPo: 50, propriedades: ['municao', 'pesada', 'recarga', 'duasMaos'], distancia: [30, 120] }),
+  arma({ id: 'zarabatana', nome: 'Zarabatana', categoria: 'marcial', alcance: 'distancia', dano: '1', tipoDano: 'perfurante', peso: 0.5, precoPo: 10, propriedades: ['municao', 'recarga'], distancia: [7.5, 30] }),
+  // A rede não causa dano. Em 2024 ela deixou de ser arma e virou item de aventura.
+  arma({ id: 'rede', nome: 'Rede', categoria: 'marcial', alcance: 'distancia', dano: '0', tipoDano: 'concussao', peso: 1.5, precoPo: 1, propriedades: ['arremesso'], distancia: [1.5, 4.5], so: '2014' }),
+  arma({ id: 'mosquete', nome: 'Mosquete', categoria: 'marcial', alcance: 'distancia', dano: '1d12', tipoDano: 'perfurante', peso: 5, precoPo: 500, propriedades: ['municao', 'recarga', 'duasMaos'], distancia: [12, 36], so: '2024' }),
+  arma({ id: 'pistola', nome: 'Pistola', categoria: 'marcial', alcance: 'distancia', dano: '1d10', tipoDano: 'perfurante', peso: 1.5, precoPo: 250, propriedades: ['municao', 'recarga'], distancia: [9, 27], so: '2024' }),
 ]
 
-const item = (id: string, nome: string, peso: number, precoPo: number): ItemComum => ({
+const item = (id: string, nome: string, peso: number, precoPo: number, so?: '2014' | '2024'): ItemComum => ({
   tipo: 'item',
   id,
   nome,
   peso,
   precoPo,
+  ...(so ? { so } : {}),
 })
 
 /** Itens usados em antecedentes e pacotes (LdJ p. 152–156). */
@@ -124,6 +130,47 @@ export const ITENS: ItemComum[] = [
   item('grimorio', 'Grimório', 1.5, 50),
   item('virotes', 'Virotes', 0.0375, 0.05),
   item('instrumento', 'Instrumento musical (à escolha)', 1, 0),
+  // Equipamento de aventura (SRD: mesmos nomes e preços nas duas edições, salvo as trocas de 2024 abaixo).
+  item('acido', 'Ácido (frasco)', 0.5, 25),
+  item('aguaBenta', 'Água benta (frasco)', 0.5, 25),
+  item('antitoxina', 'Antitoxina (frasco)', 0, 50),
+  item('apito', 'Apito sinalizador', 0, 0.05),
+  item('arieteportatil', 'Aríete portátil', 16.5, 4),
+  item('armadilhaDeCaca', 'Armadilha de caça', 12.5, 5),
+  item('arpeu', 'Arpéu', 2, 2),
+  item('balas', 'Balas (arma de fogo)', 0.1, 0.3, '2024'),
+  item('balde', 'Balde', 1, 0.05),
+  item('baliza', 'Baliza (vara de 3 m)', 3.5, 0.05),
+  item('barril', 'Barril', 35, 2),
+  item('cadeado', 'Cadeado', 0.5, 10),
+  item('cesta', 'Cesta', 1, 0.4),
+  item('corrente', 'Corrente (3 m)', 5, 5),
+  item('escada', 'Escada (3 m)', 12.5, 0.1),
+  item('espelho', 'Espelho de aço', 0.25, 5),
+  item('estacasDeFerro', 'Estacas de ferro (10)', 2.5, 1),
+  item('estojoDeVirotes', 'Estojo de virotes', 0.5, 1),
+  item('estrepes', 'Estrepes (sacola)', 1, 1),
+  item('fogoAlquimico', 'Fogo alquímico (frasco)', 0.5, 50),
+  item('frasco', 'Frasco', 0, 1),
+  item('garrafaDeVidro', 'Garrafa de vidro', 1, 2),
+  item('grilhoes', 'Grilhões (algemas)', 3, 2),
+  item('jarro', 'Jarro', 2, 0.02),
+  item('kitDeCurandeiro', 'Kit de curandeiro', 1.5, 5),
+  item('kitDeEscalada', 'Kit de escalada', 6, 25),
+  item('lanternaFocaFacho', 'Lanterna foca-facho', 1, 10),
+  item('luneta', 'Luneta', 0.5, 1000),
+  item('lupa', 'Lupa', 0, 100),
+  item('mapa', 'Mapa', 0, 1),
+  item('pa', 'Pá', 2.5, 2),
+  item('pocaoDeCura', 'Poção de cura', 0.25, 50),
+  item('pote', 'Pote', 0.5, 0.02),
+  item('poteDeFerro', 'Pote de ferro', 5, 2),
+  item('redeDeArremesso', 'Rede', 1.5, 1, '2024'),
+  item('roldana', 'Roldana e polias', 2.5, 1),
+  item('roupasDeViagem', 'Roupas de viagem', 2, 2),
+  item('saca', 'Saca', 0.25, 0.01),
+  item('tenda', 'Tenda (duas pessoas)', 10, 2),
+  item('venenoBasico', 'Veneno básico (frasco)', 0, 100),
 ]
 
 /** Pacotes de equipamento (LdJ p. 153), abertos em itens. */
@@ -242,18 +289,53 @@ export const CATALOGO: Record<string, ItemCatalogo> = Object.fromEntries(
   [...ARMADURAS, ...ARMAS, ...ITENS].map((i) => [i.id, i]),
 )
 
-/** Armas que mudaram de dano ou de propriedades no Livro do Jogador de 2024 (capítulo 6, tabela Armas). */
-const AJUSTES_DE_2024: Record<string, Partial<Omit<Arma, 'tipo' | 'id'>>> = {
-  lancaDeMontaria: { dano: '1d10' },
+/** O que mudou no Livro do Jogador de 2024 (capítulo 6): dano, propriedades, pesos, preços e nomes. */
+const AJUSTES_DE_2024: Record<string, Partial<Pick<Arma, 'nome' | 'dano' | 'versatil' | 'propriedades' | 'peso' | 'precoPo'>>> = {
+  clavaGrande: { propriedades: ['duasMaos'] },
+  dardo: { peso: 0.15 },
+  lancaDeMontaria: { dano: '1d10', propriedades: ['alcance', 'pesada', 'duasMaos'] },
+  lancaLonga: { peso: 9 },
+  machadoDeBatalha: { peso: 2.5 },
+  bestaPesada: { peso: 9 },
   picaretaDeGuerra: { propriedades: ['versatil'], versatil: '1d10' },
   tridente: { dano: '1d8', versatil: '1d10' },
+  algibeira: { precoPo: 0.5 },
+  caixaDeFogo: { nome: 'Caixa para fogo' },
+  cordaCanhamo: { nome: 'Corda (15 m)', peso: 2.5 },
+  esferas: { nome: 'Esferas de metal (sacola)' },
+  vestes: { nome: 'Túnica' },
 }
 
-/** A arma como vale na edição da ficha: em 2024 algumas têm outro dano. */
-export function armaDaEdicao(arma: Arma, edicao: '2014' | '2024'): Arma {
-  const ajuste = edicao === '2024' ? AJUSTES_DE_2024[arma.id] : undefined
-  return ajuste ? { ...arma, ...ajuste } : arma
+/** O item como vale na edição da ficha: em 2024 algumas armas e itens mudaram. */
+export function itemDaEdicao<T extends ItemCatalogo>(i: T, edicao: '2014' | '2024'): T {
+  const ajuste = edicao === '2024' ? AJUSTES_DE_2024[i.id] : undefined
+  return ajuste ? ({ ...i, ...ajuste } as T) : i
 }
+
+export const armaDaEdicao = (arma: Arma, edicao: '2014' | '2024'): Arma => itemDaEdicao(arma, edicao)
+
+/** Se o item existe nos livros da edição (mosquete só em 2024, por exemplo). */
+export const existeNaEdicao = (i: { so?: '2014' | '2024' }, edicao: '2014' | '2024'): boolean => !i.so || i.so === edicao
+
+type Pacote = (typeof PACOTES)[string]
+const pacote = (nome: string, precoPo: number, itens: [string, number][]): Pacote => ({
+  nome,
+  precoPo,
+  itens: itens.map(([itemId, quantidade]) => ({ itemId, quantidade })),
+})
+
+/** Os pacotes de 2024 (LdJ de 2024, cap. 6). Os ids são os mesmos dos de 2014; "explorador" é o Kit de Aventureiro. */
+const PACOTES_DE_2024: Record<string, Pacote> = {
+  pacoteArtista: pacote('Kit de artista', 40, [['caixaDeFogo', 1], ['cantil', 1], ['espelho', 1], ['fantasia', 3], ['lanternaFocaFacho', 1], ['mochila', 1], ['oleo', 8], ['racoes', 9], ['sacoDeDormir', 1], ['sino', 1]]),
+  pacoteAssaltante: pacote('Kit de assaltante', 16, [['caixaDeFogo', 1], ['cantil', 1], ['cordaCanhamo', 1], ['esferas', 1], ['lanternaCoberta', 1], ['mochila', 1], ['oleo', 7], ['peDeCabra', 1], ['racoes', 5], ['sino', 1], ['vela', 10]]),
+  pacoteExplorador: pacote('Kit de aventureiro', 10, [['caixaDeFogo', 1], ['cantil', 1], ['cordaCanhamo', 1], ['mochila', 1], ['oleo', 2], ['racoes', 10], ['sacoDeDormir', 1], ['tocha', 10]]),
+  pacoteAventureiro: pacote('Kit de explorador de masmorras', 12, [['caixaDeFogo', 1], ['cantil', 1], ['cordaCanhamo', 1], ['estrepes', 1], ['mochila', 1], ['oleo', 2], ['peDeCabra', 1], ['racoes', 10], ['tocha', 10]]),
+  pacoteDiplomata: pacote('Kit de diplomata', 39, [['bau', 1], ['caixaDeFogo', 1], ['canetaTinteiro', 5], ['portaMapas', 2], ['lampada', 1], ['oleo', 4], ['perfume', 1], ['papel', 5], ['pergaminho', 5], ['roupasFinas', 1], ['tinta', 1]]),
+  pacoteEstudioso: pacote('Kit de erudito', 40, [['caixaDeFogo', 1], ['canetaTinteiro', 1], ['lampada', 1], ['livro', 1], ['mochila', 1], ['oleo', 10], ['pergaminho', 10], ['tinta', 1]]),
+  pacoteSacerdote: pacote('Kit de sacerdote', 33, [['aguaBenta', 1], ['caixaDeFogo', 1], ['cobertor', 1], ['lampada', 1], ['mochila', 1], ['racoes', 7], ['vestes', 1]]),
+}
+
+export const pacotesDaEdicao = (edicao: '2014' | '2024'): Record<string, Pacote> => (edicao === '2024' ? PACOTES_DE_2024 : PACOTES)
 
 export function buscarItem(id: string): ItemCatalogo | undefined {
   return CATALOGO[id]

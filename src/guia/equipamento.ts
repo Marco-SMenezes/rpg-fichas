@@ -44,7 +44,7 @@ function moedas(): Cartao {
 }
 
 function armas(): Cartao {
-  const linhas = ARMAS.map((a) => {
+  const linhas = ARMAS.filter((a) => a.so !== '2024').map((a) => {
     const props = a.propriedades.map((x) => NOME_PROPRIEDADE[x] ?? x)
     if (a.versatil) props.push(`versátil ${a.versatil}`)
     if (a.distancia) props.push(`${virgula(a.distancia[0])}/${virgula(a.distancia[1])} m`)

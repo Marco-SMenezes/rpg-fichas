@@ -153,6 +153,8 @@ export interface RecursoDeLivro {
   apartirDe?: number
   /** Máximo por nível de classe (índice 0 = 1º nível). */
   porNivel?: number[]
+  /** Multiplica o modificador de `atributo` (Item Armazenador de Magia: 2 × Int). */
+  vezes?: number
   /** Máximo = modificador deste atributo (com `minimo`, padrão 1). */
   atributo?: Atributo
   minimo?: number
@@ -753,7 +755,7 @@ function montarClasse(c: ClasseDeLivro, livro: LivroId, relatorio: RelatorioDoRe
                   maximo: r.porNivel
                     ? (porNivel(r.porNivel, nivel) ?? 0)
                     : r.atributo
-                      ? Math.max(r.minimo ?? 1, mod[r.atributo])
+                      ? Math.max(r.minimo ?? 1, (r.vezes ?? 1) * mod[r.atributo])
                       : r.proficiencia
                         ? proficiencia
                         : null,

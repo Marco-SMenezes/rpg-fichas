@@ -1,13 +1,13 @@
 import { retratoValido } from '../../../imagem/retrato'
 /** Criação de personagem: atributos, perícias e equipamento inicial. */
 import { CUSTO_COMPRA_PONTOS, PERICIAS, PONTOS_DISPONIVEIS } from '../dados/atributos'
-import { ARMAS, buscarItem, PACOTES } from '../dados/equipamento'
+import { ARMAS, buscarItem, existeNaEdicao, itemDaEdicao, pacotesDaEdicao } from '../dados/equipamento'
 import { emMoedas, resultadoDaCompra, type Compras } from '../loja'
 import { PESO_FERRAMENTA } from '../dados/ferramentas'
 import { obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../dados'
 import { HISTORIA_VAZIA, PERSONALIDADE_VAZIA } from '../dados/historia'
 import type { EscolhasRaciais, Especializavel, Historia, ItemInventario, Personagem, Personalidade, PericiaId, ValoresAtributos } from '../tipos'
-import type { Edicao } from '../edicoes'
+import { edicaoDoItem, type Edicao } from '../edicoes'
 import { aumentoDoAntecedente, calcularFicha } from './ficha'
 
 export type Aleatorio = () => number
@@ -105,7 +105,7 @@ export function novoId(prefixo = 'id'): string {
 }
 
 /** Converte ids do catálogo (e pacotes) em itens de inventário. */
-export function itensDoCatalogo(lista: { itemId: string; quantidade: number }[]): ItemInventario[] {
+export function itensDoCatalogo(lista: { itemId: string; quantidade: number }[], edicao: Edicao = '2014'): ItemInventario[] {
   const resultado: ItemInventario[] = []
   const adicionar = (itemId: string, quantidade: number) => {
     const existente = resultado.find((i) => i.itemId === itemId)
@@ -113,8 +113,9 @@ export function itensDoCatalogo(lista: { itemId: string; quantidade: number }[])
       existente.quantidade += quantidade
       return
     }
-    const item = buscarItem(itemId)
-    if (!item) throw new Error(`Item desconhecido: ${itemId}`)
+    const doCatalogo = buscarItem(itemId)
+    if (!doCatalogo) throw new Error(`Item desconhecido: ${itemId}`)
+    const item = itemDaEdicao(doCatalogo, edicao)
     resultado.push({
       uid: novoId('item'),
       itemId,
@@ -126,7 +127,7 @@ export function itensDoCatalogo(lista: { itemId: string; quantidade: number }[])
     })
   }
   for (const { itemId, quantidade } of lista) {
-    const pacote = PACOTES[itemId]
+    const pacote = pacotesDaEdicao(edicao)[itemId]
     if (pacote) pacote.itens.forEach((i) => adicionar(i.itemId, i.quantidade * quantidade))
     else adicionar(itemId, quantidade)
   }
@@ -182,7 +183,8 @@ export function equipamentoInicial(
   const classe = obterClasse(escolhas.classeId)
   const antecedente = obterAntecedente(escolhas.antecedenteId)
   const compra = resultadoDaCompra(escolhas)
-  if (compra?.substituiTudo) return itensDoCatalogo(compra.itens)
+  const edicao = edicaoDoItem(classe)
+  if (compra?.substituiTudo) return itensDoCatalogo(compra.itens, edicao)
   const escolhidos = classe.equipamentoEscolhas.flatMap((escolha) => {
     const opcao = escolha.opcoes[escolhas.equipamento[escolha.id] ?? 0]
     if (!opcao) return []
@@ -206,7 +208,7 @@ export function equipamentoInicial(
   if (ferramenta) {
     livres.push({ uid: novoId('item'), itemId: null, nome: ferramenta, quantidade: 1, peso: PESO_FERRAMENTA[ferramenta] ?? 0, equipado: false, notas: '' })
   }
-  return [...itensDoCatalogo([...classe.equipamentoFixo, ...escolhidos, ...antecedente.equipamento, ...(compra?.itens ?? [])]), ...livres]
+  return [...itensDoCatalogo([...classe.equipamentoFixo, ...escolhidos, ...antecedente.equipamento, ...(compra?.itens ?? [])], edicao), ...livres]
 }
 
 /** Ouro da opção de equipamento escolhida na classe (livros de 2024: ex. Ladino A = 8 po). */
@@ -321,9 +323,9 @@ export function normalizarPersonagem(p: Personagem): Personagem {
 }
 
 /** Armas que servem para um coringa como 'qualquer:marcial-corpo'. */
-export function armasDoCoringa(coringa: string) {
+export function armasDoCoringa(coringa: string, edicao: Edicao = '2014') {
   const [categoria, alcance] = coringa.replace('qualquer:', '').split('-') as ['simples' | 'marcial', 'corpo' | undefined]
-  return ARMAS.filter((a) => a.categoria === categoria && (!alcance || a.alcance === alcance))
+  return ARMAS.filter((a) => a.categoria === categoria && (!alcance || a.alcance === alcance) && existeNaEdicao(a, edicao))
 }
 
 function armaValida(coringa: string, escolhida: string | undefined): string {

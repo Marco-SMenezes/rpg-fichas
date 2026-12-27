@@ -241,6 +241,7 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
     if (r.recarga !== 'longo' || r.curtoRecupera === undefined || p.nivel < (r.curtoApartirDe ?? 1) || !recursosGastos[r.id]) continue
     recursosGastos[r.id] = r.curtoRecupera === 'todos' ? 0 : Math.max(0, recursosGastos[r.id]! - r.curtoRecupera)
   }
+  for (const r of ficha.recursos) if (r.curtoSeVazio && r.maximo && r.gastos >= r.maximo) recursosGastos[r.id] = r.maximo - 1
   // Magia de pacto (bruxo): os espaços voltam no descanso curto.
   const pacto = obterClasse(p.classeId).conjuracao?.tipo === 'pacto'
   return comEstado(curado, {
@@ -272,7 +273,7 @@ export function descansoLongo(p: Personagem): Personagem {
     pvTemporario: 0,
     dadosDeVidaGastos: Math.max(0, p.estado.dadosDeVidaGastos - recuperados),
     espacosGastos: [],
-    recursosGastos: {},
+    recursosGastos: Object.fromEntries(ficha.recursos.filter((r) => r.naoRecarrega && r.gastos).map((r) => [r.id, r.gastos])),
     morte: { sucessos: 0, falhas: 0 },
     // Um descanso longo tira um nível de exaustão (LdJ p. 292).
     exaustao: Math.max(0, (p.estado.exaustao ?? 0) - 1),
@@ -284,7 +285,7 @@ export function descansoLongo(p: Personagem): Personagem {
 export function usarRecurso(p: Personagem, id: string, delta: 1 | -1): Personagem {
   const recurso = calcularFicha(p).recursos.find((r) => r.id === id)
   if (!recurso) return p
-  const atual = p.estado.recursosGastos?.[id] ?? 0
+  const atual = recurso?.gastos ?? 0
   const limite = recurso.maximo ?? Infinity
   const novo = Math.min(limite, Math.max(0, atual + delta))
   return comEstado(p, { recursosGastos: { ...p.estado.recursosGastos, [id]: novo } })
@@ -429,6 +430,8 @@ export function motivoDeBloqueio(o: OpcaoDeEscolha, nivel: number, escolhas: Rec
   if ((o.nivelMinimo ?? 0) > nivel) return `Requer ${o.nivelMinimo}º nível.`
   const e = o.exigeEscolha
   if (e && (nivel < e.nivel || escolhas[e.id] !== e.valor)) return `Requer ${e.nome}.`
+  if (o.exigeOpcao && !Object.values(escolhas).includes(o.exigeOpcao.id)) return `Requer ${o.exigeOpcao.nome}.`
+  if (o.exigeUmaDasMagias && !o.exigeUmaDasMagias.ids.some((id) => magias.includes(id))) return `Requer ${o.exigeUmaDasMagias.nome}.`
   if (o.exigeMagia && !magias.includes(o.exigeMagia)) return `Requer o truque ${MAGIA_POR_ID[o.exigeMagia]?.nome ?? o.exigeMagia}.`
   return null
 }
@@ -563,6 +566,13 @@ export function escolhasPendentes(p: Personagem): EscolhaDeClasse[] {
   return regrasComOpcionais(p)
     .flatMap((r) => r.escolhas ?? [])
     .filter((e) => e.nivel <= p.nivel && !p.escolhasDeClasse?.[e.id] && !substituidas.has(e.id))
+}
+
+/** O que as Lições dos Grandes Antigos ainda pedem (o talento e as escolhas dele): a subida de nível pergunta junto. */
+export function escolhasDasLicoes(p: Personagem): EscolhaDeClasse[] {
+  return regrasComOpcionais(p)
+    .flatMap((r) => r.escolhas ?? [])
+    .filter((e) => e.id === 'talentoDasLicoes' || e.id.startsWith('licoes.'))
 }
 
 /* ---------- Talentos (regra opcional, LdJ p. 167) ---------- */

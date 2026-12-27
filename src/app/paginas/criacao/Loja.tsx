@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LOJA, custoDasCompras, type Compras, type ItemDaLoja } from '../../../regras/dnd5e/loja'
+import { lojaDaEdicao, custoDasCompras, type Compras, type ItemDaLoja } from '../../../regras/dnd5e/loja'
 import { Contador } from '../../componentes/Contador'
 import { formatarNumero } from '../../util'
 import { Icone } from '../../componentes/Icone'
@@ -27,10 +27,11 @@ export function Loja({ edicao, ouro, compras, aoMudar }: { edicao: Edicao; ouro:
   const [grupo, setGrupo] = useState<ItemDaLoja['tipo']>('arma')
   const [busca, setBusca] = useState('')
   const [aberto, setAberto] = useState('')
-  const resto = ouro * 100 - custoDasCompras(compras)
+  const resto = ouro * 100 - custoDasCompras(compras, edicao)
   const termo = SEM_ACENTO(busca.trim())
-  const lista = LOJA.filter((i) => (termo ? SEM_ACENTO(i.nome).includes(termo) : i.tipo === grupo))
-  const comprados = LOJA.filter((i) => (compras[i.id] ?? 0) > 0)
+  const loja = lojaDaEdicao(edicao)
+  const lista = loja.filter((i) => (termo ? SEM_ACENTO(i.nome).includes(termo) : i.tipo === grupo))
+  const comprados = loja.filter((i) => (compras[i.id] ?? 0) > 0)
 
   const mudar = (id: string, n: number) => {
     const { [id]: _, ...outros } = compras

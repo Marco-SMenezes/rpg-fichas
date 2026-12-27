@@ -16,7 +16,7 @@ import { TALENTO_POR_ID } from '../dados/talentos'
 import { ANTECEDENTES } from '../dados/antecedentes'
 import { RACAS } from '../dados/racas'
 import { MAESTRIAS } from '../maestrias'
-import { armaDaEdicao, CATALOGO, PACOTES } from '../dados/equipamento'
+import { armaDaEdicao, CATALOGO, pacotesDaEdicao } from '../dados/equipamento'
 import { registrarLivro, type DadosDoLivro } from '../registroDeLivros'
 import type { LivroId } from '../livros'
 import type { EscolhasDeCriacao } from '../motor/criacao'
@@ -188,8 +188,8 @@ function conferir(item: Item, assercao: string) {
     real = arma?.tipo === 'arma' ? caminho(armaDaEdicao(arma, '2024'), resto) : undefined
   } else if (alvo.startsWith('maestria.')) real = MAESTRIAS[alvo.slice(9)]
   else if (alvo.startsWith('item.')) real = caminho(CATALOGO, alvo.slice(5).split('.'))
-  else if (alvo.startsWith('pacote.')) {
-    const pacote = PACOTES[alvo.slice(7)]
+  else if (alvo.startsWith('pacote.') || alvo.startsWith('pacote24.')) {
+    const pacote = pacotesDaEdicao(alvo.startsWith('pacote24.') ? '2024' : '2014')[alvo.slice(alvo.indexOf('.') + 1)]
     real = pacote && `${pacote.precoPo}po ${pacote.itens.map((i) => `${i.quantidade}x${i.itemId}`).sort().join(' ')}`
   } else if (alvo.startsWith('conta.'))
     real = regrasComOpcionais(p)
