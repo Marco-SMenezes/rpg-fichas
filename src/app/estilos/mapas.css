@@ -124,6 +124,14 @@
   margin: 0 auto;
   user-select: none;
 }
+/* No editor, a beira do mapa aparece quando ele é menor que o quadro. */
+.mapas .mapa__desenho {
+  outline: 1px solid #8a7f70;
+}
+.mapa__area .mapa__quadro {
+  /* Para o topo do quadro não parar embaixo da barra do site. */
+  scroll-margin-top: 72px;
+}
 .mapa__desenho--desenhando {
   touch-action: none;
   cursor: crosshair;
