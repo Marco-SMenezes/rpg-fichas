@@ -125,18 +125,6 @@ class Cena:
         ligar(relevo.outputs[0], bsdf.inputs['Normal'])
         return m
 
-    def chama(self, nome, cor, forca):
-        if nome not in self.materiais:
-            m = bpy.data.materials.new(nome)
-            m.use_nodes = True
-            b = m.node_tree.nodes['Principled BSDF']
-            b.inputs['Base Color'].default_value = (.02, .005, 0, 1)
-            b.inputs['Specular IOR Level'].default_value = 0
-            b.inputs['Emission Color'].default_value = (*cor, 1)
-            b.inputs['Emission Strength'].default_value = forca
-            self.materiais[nome] = m
-        return self.materiais[nome]
-
     # --- formas ---
     def juntar(self, objeto):
         self.raiz.objects.link(objeto)
@@ -655,14 +643,9 @@ def barril(c):
 
 
 def tocha(c):
+    """Só o cabo e o bocal; o fogo é pintado no acabar.py (fogo.py)."""
     c.caixa(0, -.1, .2, .09, .34, .09, 'viga')
-    c.cilindro(0, .06, .24, .11, .1, 'ferro', 16, .01)
-    for raio, alto, cor, n in ((.11, .2, (1, .12, .005), 9), (.06, .32, (1, .45, .02), 5)):
-        for i in range(n):
-            a = TAU * i / n
-            x, y = math.cos(a) * raio * .6, .06 + math.sin(a) * raio * .6
-            verts = [(x - .04, y, .34), (x, y - .04, .34), (x + .04, y, .34), (x, y + .04, .34), (x * 1.8, (y - .06) * 1.8 + .06, .34 + alto)]
-            c.sem_traco(c.malha(verts, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], c.chama(f'chama{alto}', cor, 2.2)))
+    c.cilindro(0, .03, .24, .05, .08, 'viga', 16, .01)
 
 
 def banqueta(c):
@@ -724,14 +707,6 @@ def lareira(c):
         c.caixa(-.8 + .32 * k, .33, .12, .31, .27, .56 + random.uniform(-.03, .03), random.choice(['pedra', 'pedra3']), chanfro=.045, torto=.014)
     for k, a in enumerate((.3, -.35)):
         c.caixa(0, -.08, .16 + k * .06, .85, .13, .11, 'viga', a, .045)
-    brasa = c.chama('brasa', (1, .09, .005), .9)
-    fogo = c.chama('fogo', (1, .35, .01), 2.2)
-    for i in range(70):
-        c.caixa(random.gauss(0, .25), random.gauss(-.08, .11), .14, .06, .05, .04, brasa, random.random() * 3, .012, .01)
-    for i in range(12):
-        x, y, h = random.gauss(0, .17), random.gauss(-.08, .08), random.uniform(.18, .4)
-        verts = [(-.06, 0, 0), (0, -.06, 0), (.06, 0, 0), (0, .06, 0), (random.uniform(-.06, .06), random.uniform(-.06, .06), h)]
-        c.sem_traco(c.malha(verts, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], fogo)).location = (x, y, .25)
 
 
 def estante(c):

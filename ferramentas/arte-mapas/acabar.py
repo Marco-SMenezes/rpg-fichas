@@ -7,6 +7,8 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+from fogo import FOGOS, acender
+
 ALTA = int(os.environ.get('ALTA') or 1)  # ALTA=3 gera as peças com o triplo de pixels por lado
 PX, LADO = 96, 4 * 96
 TINTA = np.array([.09, .055, .04], np.float32)
@@ -128,7 +130,10 @@ def main(bruto, saida):
             emenda = nome.startswith(('chao-', 'fundo-'))
             cor = abrir(arquivo)
             normais, pedacos = (abrir(arquivo.with_name(f'{nome}_{s}.png')) for s in 'ni')
-            gravar(acabar(estilo, cor, normais, pedacos, emenda), saida / estilo / f'{nome}.webp', emenda)
+            pronta = acabar(estilo, cor, normais, pedacos, emenda)
+            if nome in FOGOS:
+                pronta = acender(nome, pronta)
+            gravar(pronta, saida / estilo / f'{nome}.webp', emenda)
         for nome, cores in LIQUIDOS.items():
             # Líquidos e neve são lisos: em alta, é a mesma imagem ampliada.
             imagem = liquido(estilo, nome, cores)
