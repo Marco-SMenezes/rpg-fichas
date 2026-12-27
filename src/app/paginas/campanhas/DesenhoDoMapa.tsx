@@ -12,6 +12,7 @@ import {
   type Lado,
   type Mapa,
   type Objeto,
+  type Peca,
 } from '../../../mapas/mapa'
 import { CASAS_DO_LADRILHO } from '../../../mapas/arte'
 import { useArte } from '../../../mapas/definicao'
@@ -189,6 +190,27 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
   )
 })
 
+/** O contorno em volta da peça pega. */
+function Marca({ peca }: { peca: Peca }) {
+  if ('objeto' in peca) {
+    const casas = casasDoObjeto(peca.objeto)
+    const fim = casas[casas.length - 1]!
+    const { x, y } = peca.objeto
+    return <rect className="mapa__marcada" x={x * U} y={y * U} width={(fim.x - x + 1) * U} height={(fim.y - y + 1) * U} />
+  }
+  const [x, y, d] = peca.chave.split(',')
+  const deitada = d === 'h'
+  return (
+    <rect
+      className="mapa__marcada"
+      x={Number(x) * U - (deitada ? 0 : U / 4)}
+      y={Number(y) * U - (deitada ? U / 4 : 0)}
+      width={deitada ? U : U / 2}
+      height={deitada ? U / 2 : U}
+    />
+  )
+}
+
 export function DesenhoDoMapa({
   mapa,
   zoom,
@@ -196,6 +218,7 @@ export function DesenhoDoMapa({
   desenhando = false,
   destaque = [],
   previa = null,
+  marcada = null,
   fichas = [],
   escondidas,
   aoApontar,
@@ -213,6 +236,8 @@ export function DesenhoDoMapa({
   desenhando?: boolean
   destaque?: Casa[]
   previa?: { a: Casa; b: Casa } | null
+  /** A peça pega com a ferramenta Ajustar. */
+  marcada?: Peca | null
   fichas?: Ficha[]
   /** Só para o mestre: casas que a mesa ainda não vê, sombreadas. */
   escondidas?: string | null
@@ -329,6 +354,7 @@ export function DesenhoDoMapa({
             height={(Math.abs(previa.a.y - previa.b.y) + 1) * U}
           />
         )}
+        {marcada && <Marca peca={marcada} />}
         {fichas.map((f) => (
           <g
             key={f.id}

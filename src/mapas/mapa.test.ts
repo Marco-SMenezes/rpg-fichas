@@ -27,6 +27,11 @@ import {
   revelarArea,
   revelarNoTamanhoNovo,
   vistaDaMesa,
+  girarObjeto,
+  moverAbertura,
+  moverObjeto,
+  paredePerto,
+  pecaEm,
 } from './mapa'
 
 const sala = () => pintarArea(mapaVazio(8, 6), { x: 1, y: 1 }, { x: 3, y: 3 }, 'p')
@@ -301,5 +306,46 @@ describe('parede por trecho', () => {
     const m = porObjeto(sala(), { x: 5, y: 3 }, 'arbusto')
     expect(apagarArea(m, { x: 1, y: 1 }, { x: 1, y: 1 }).objetos).toHaveLength(1)
     expect(apagarArea(m, { x: 5, y: 3 }, { x: 5, y: 3 }).objetos).toEqual([])
+  })
+})
+
+describe('ajustar peças', () => {
+  const sala = () => pintarArea(mapaVazio(10, 10), { x: 1, y: 1 }, { x: 6, y: 5 }, 'p')
+
+  it('move o objeto só para onde ele cabe inteiro e sem subir em outro', () => {
+    const m = porObjeto(porObjeto(sala(), { x: 1, y: 1 }, 'cama'), { x: 4, y: 1 }, 'bau')
+    const cama = m.objetos[0]!
+    expect(moverObjeto(m, cama, { x: 2, y: 2 }).objetos[0]).toMatchObject({ x: 2, y: 2, tipo: 'cama' })
+    expect(moverObjeto(m, cama, { x: 4, y: 1 })).toBe(m)
+    expect(moverObjeto(m, cama, { x: 1, y: 5 })).toBe(m)
+  })
+
+  it('gira chegando para o lado quando a peça está encostada no muro', () => {
+    const m = porObjeto(sala(), { x: 6, y: 1 }, 'cama')
+    const r = girarObjeto(m, m.objetos[0]!)
+    expect(r.objeto).toMatchObject({ x: 5, y: 1, giro: 1 })
+    expect(r.mapa.objetos).toEqual([r.objeto])
+  })
+
+  it('pega a porta pela borda e o objeto pelo meio da casa', () => {
+    const m = porObjeto(usarPorta(sala(), '1,1,v', 'ferro'), { x: 1, y: 1 }, 'bau')
+    expect(pecaEm(m, { x: 1, y: 1, fx: 1.05, fy: 1.5 })).toEqual({ chave: '1,1,v' })
+    expect(pecaEm(m, { x: 1, y: 1, fx: 1.5, fy: 1.5 })).toMatchObject({ objeto: { tipo: 'bau' } })
+    expect(pecaEm(m, { x: 3, y: 3, fx: 3.5, fy: 3.5 })).toBeNull()
+  })
+
+  it('leva a porta, com o tipo dela, a outra parede, e a parede volta ao lugar antigo', () => {
+    let m = sala()
+    for (let y = 1; y <= 5; y++) m = usarParede(m, `4,${y},v`, 'pedra')
+    m = usarPorta(m, '4,2,v', 'ferro')
+    const movida = moverAbertura(m, '4,2,v', '4,4,v')
+    expect(movida.bordas['4,4,v']).toBe('porta')
+    expect(movida.portas).toEqual({ '4,4,v': { tipo: 'ferro' } })
+    expect(movida.bordas['4,2,v']).toBe('parede')
+    // No contorno, o muro volta sozinho; no meio do nada, não há onde pôr a porta.
+    const contorno = moverAbertura(usarPorta(sala(), '1,1,v', 'madeira'), '1,1,v', '1,3,v')
+    expect(contorno.bordas).toEqual({ '1,3,v': 'porta' })
+    expect(moverAbertura(m, '4,2,v', '2,3,v')).toBe(m)
+    expect(paredePerto(m, 1.1, 3.5, '4,2,v')).toBe('1,3,v')
   })
 })

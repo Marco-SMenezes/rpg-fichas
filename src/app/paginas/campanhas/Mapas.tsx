@@ -23,6 +23,12 @@ import {
   type Material,
   usarPorta,
   usarJanela,
+  girarObjeto,
+  moverAbertura,
+  moverObjeto,
+  paredePerto,
+  pecaEm,
+  type Peca,
   JANELAS,
   type TipoDePorta,
 } from '../../../mapas/mapa'
@@ -106,6 +112,9 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [arraste, setArraste] = useState<{ a: Ponto; b: Ponto } | null>(null)
   const [passado, setPassado] = useState<Mapa[]>([])
   const [zoom, setZoom] = useState(30)
+  // Ajustar: a peça marcada e, enquanto o dedo arrasta, o mapa com ela no lugar novo.
+  const [marcada, setMarcada] = useState<Peca | null>(null)
+  const [pega, setPega] = useState<{ peca: Peca; dx: number; dy: number; mapa: Mapa; agora: Peca } | null>(null)
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
   const [apagando, setApagando] = useState(false)
@@ -164,8 +173,41 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   }, [nome, mapa, gravar])
   useEffect(() => () => void gravar(), [gravar])
 
+  // A marca some junto com a peça (apagada, desfeita ou fora do mapa menor).
+  const noMapa =
+    marcada && ('objeto' in marcada ? mapa.objetos.includes(marcada.objeto) : ['porta', 'janela'].includes(mapa.bordas[marcada.chave]!))
+  const peca = ferramenta !== 'ajustar' ? null : pega ? pega.agora : noMapa ? marcada : null
+
+  const arrastarPeca = (p: Ponto) =>
+    setPega((g) => {
+      if (!g) return g
+      if ('objeto' in g.peca) {
+        const novo = moverObjeto(mapa, g.peca.objeto, { x: p.x - g.dx, y: p.y - g.dy })
+        // Onde não cabe, ela espera no último lugar em que coube.
+        if (novo === mapa) return p.x - g.dx === g.peca.objeto.x && p.y - g.dy === g.peca.objeto.y ? { ...g, mapa, agora: g.peca } : g
+        const objeto = novo.objetos[mapa.objetos.indexOf(g.peca.objeto)]!
+        const antes = (g.agora as { objeto: typeof objeto }).objeto
+        return antes.x === objeto.x && antes.y === objeto.y ? g : { ...g, mapa: novo, agora: { objeto } }
+      }
+      const chave = paredePerto(mapa, p.fx, p.fy, g.peca.chave)
+      if (!chave || chave === (g.agora as { chave: string }).chave) return g
+      return { ...g, mapa: moverAbertura(mapa, g.peca.chave, chave), agora: { chave } }
+    })
+
+  const girar = () => {
+    if (!peca || !('objeto' in peca)) return
+    const r = girarObjeto(mapa, peca.objeto)
+    mudar(r.mapa)
+    setMarcada({ objeto: r.objeto })
+  }
+
   const tocar = (p: Ponto) => {
-    if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
+    if (ferramenta === 'ajustar') {
+      const tocada = pecaEm(mapa, p)
+      setMarcada(tocada)
+      const origem = tocada && 'objeto' in tocada ? tocada.objeto : p
+      setPega(tocada && { peca: tocada, dx: p.x - origem.x, dy: p.y - origem.y, mapa, agora: tocada })
+    } else if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
     else if (ferramenta === 'objeto') mudar(objeto === 'tirar' ? tirarObjeto(mapa, p) : porObjeto(mapa, p, objeto))
     else if (ferramenta === 'parede' || ferramenta === 'porta') {
       const { chave, distancia } = bordaPerto(p)
@@ -181,6 +223,11 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
     }
   }
   const soltar = () => {
+    if (pega) {
+      setPega(null)
+      mudar(pega.mapa)
+      setMarcada(pega.agora)
+    }
     if (!arraste) return
     const { a, b } = arraste
     setArraste(null)
@@ -246,16 +293,25 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
       )}
       <div className="mapa__area" ref={area}>
         <DesenhoDoMapa
-          mapa={mapa}
+          mapa={pega?.mapa ?? mapa}
+          marcada={peca}
           zoom={zoom}
           rotulo={`Mapa ${nome}`}
           desenhando={ferramenta !== 'mover'}
           previa={arraste}
           aoApontar={tocar}
-          aoArrastar={(p) => setArraste((a) => a && { a: a.a, b: p })}
+          aoArrastar={(p) => (pega ? arrastarPeca(p) : setArraste((a) => a && { a: a.a, b: p }))}
           aoSoltar={soltar}
-          aoCancelar={() => setArraste(null)}
+          aoCancelar={() => {
+            setArraste(null)
+            setPega(null)
+          }}
         />
+        {peca && 'objeto' in peca && (
+          <button type="button" className="botao mapa__girar" onClick={girar}>
+            Girar
+          </button>
+        )}
         <MenuDoMapa
           ferramenta={ferramenta}
           objeto={objeto}

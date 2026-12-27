@@ -419,3 +419,43 @@ test('ao mudar o tamanho, o mapa inteiro aparece no quadro', async ({ page }) =>
   await expect.poll(async () => (await largura()) / 40).toBeLessThan(antes)
   expect(erros).toEqual([])
 })
+
+test('o mestre ajusta: move e gira um objeto e desliza a porta pela parede', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { objetos: unknown[]; bordas: Record<string, string> } }).dados
+  const item = async (ferramenta: string, opcao: string) => {
+    await page.getByRole('button', { name: ferramenta, exact: true }).click()
+    await page.getByRole('group', { name: ferramenta, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
+  }
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  await arrastar(page, 'Mapa Mapa 1', [6, 3], [12, 9])
+  await item('Objeto', 'Cama')
+  await casa(page, 'Mapa Mapa 1', 8, 4)
+  await item('Porta', 'Ferro')
+  const svg = page.getByRole('group', { name: 'Mapa Mapa 1' })
+  const lado = (await svg.boundingBox())!.width / 20
+  await svg.click({ position: { x: 9.5 * lado, y: 3.05 * lado } })
+  await expect.poll(() => dados().bordas['9,3,h']).toBe('porta')
+
+  await page.getByRole('button', { name: 'Ajustar', exact: true }).click()
+  await arrastar(page, 'Mapa Mapa 1', [8, 4], [10, 6])
+  await expect.poll(() => dados().objetos).toEqual([{ x: 10, y: 6, tipo: 'cama' }])
+  await page.getByRole('button', { name: 'Girar' }).click()
+  await expect.poll(() => dados().objetos).toEqual([{ x: 10, y: 6, tipo: 'cama', giro: 1 }])
+
+  // A porta é pega junto da borda e escorrega até a parede mais perto do dedo.
+  await svg.scrollIntoViewIfNeeded()
+  const caixa = (await svg.boundingBox())!
+  await page.mouse.move(caixa.x + 9.5 * lado, caixa.y + 3.05 * lado)
+  await page.mouse.down()
+  await page.mouse.move(caixa.x + 6.1 * lado, caixa.y + 5.5 * lado, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(() => dados().bordas).toEqual({ '6,5,v': 'porta' })
+  await page.screenshot({ path: `test-results/ajustar-${test.info().project.name}.png` })
+
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect.poll(() => dados().bordas).toEqual({ '9,3,h': 'porta' })
+  expect(erros).toEqual([])
+})
