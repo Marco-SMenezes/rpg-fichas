@@ -32,6 +32,9 @@ import {
   moverObjeto,
   paredePerto,
   pecaEm,
+  pintarPeca,
+  corDaPeca,
+  limparPinturas,
 } from './mapa'
 
 const sala = () => pintarArea(mapaVazio(8, 6), { x: 1, y: 1 }, { x: 3, y: 3 }, 'p')
@@ -365,5 +368,34 @@ describe('ajustar peças', () => {
     expect(contorno.bordas).toEqual({ '1,3,v': 'porta' })
     expect(moverAbertura(m, '4,2,v', '2,3,v')).toBe(m)
     expect(paredePerto(m, 1.1, 3.5, '4,2,v')).toBe('1,3,v')
+  })
+})
+
+describe('pintar peças', () => {
+  const sala = () => pintarArea(mapaVazio(10, 10), { x: 1, y: 1 }, { x: 6, y: 5 }, 'p')
+
+  it('pinta o objeto, a porta e a parede, e a cor sobrevive à gravação', () => {
+    let m = usarPorta(porObjeto(sala(), { x: 3, y: 3 }, 'bau'), '1,1,v', 'ferro')
+    m = pintarPeca(m, { objeto: m.objetos[0]! }, 'azul').mapa
+    m = pintarPeca(m, { chave: '1,1,v' }, 'vermelho').mapa
+    m = pintarPeca(m, { chave: '1,1,h' }, 'verde').mapa
+    expect(m.objetos[0]!.cor).toBe('azul')
+    expect(m.pinturas).toEqual({ 'porta:1,1,v': 'vermelho', 'muro:1,1,h': 'verde' })
+    expect(normalizarMapa(JSON.parse(JSON.stringify(m)))).toEqual(m)
+    expect(pecaEm(m, { x: 2, y: 1, fx: 2.5, fy: 1.05 })).toEqual({ chave: '2,1,h' })
+  })
+
+  it('pinta todas as paredes de uma vez e tira a cor', () => {
+    const toda = pintarPeca(sala(), { chave: '1,1,h' }, 'roxo', true).mapa
+    expect(Object.keys(toda.pinturas!)).toHaveLength(paredes(toda).length)
+    expect(pintarPeca(toda, { chave: '1,1,h' }, undefined, true).mapa.pinturas).toBeUndefined()
+  })
+
+  it('a cor acompanha a porta e o tamanho novo, e some com o que saiu', () => {
+    let m = pintarPeca(usarPorta(sala(), '1,1,v', 'ferro'), { chave: '1,1,v' }, 'azul').mapa
+    m = moverAbertura(m, '1,1,v', '1,3,v')
+    expect(corDaPeca(m, { chave: '1,3,v' })).toBe('azul')
+    expect(redimensionar(m, 12, 10, 2, 0).pinturas).toEqual({ 'porta:3,3,v': 'azul' })
+    expect(limparPinturas(marcarBorda(m, '1,3,v', 'porta')).pinturas).toBeUndefined()
   })
 })

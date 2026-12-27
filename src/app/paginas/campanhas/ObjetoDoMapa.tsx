@@ -18,7 +18,7 @@ export interface ObjetoPosto extends Objeto {
   folga?: { cima: number; baixo: number; esquerda: number; direita: number }
 }
 
-export function DesenhoDoObjeto({ o, estilo }: { o: ObjetoPosto; estilo: TipoDeEstilo }) {
+export function DesenhoDoObjeto({ o, estilo, tinta }: { o: ObjetoPosto; estilo: TipoDeEstilo; tinta?: string }) {
   const arte = useArte()
   const t = tamanhoDoObjeto(o.tipo)
   const giro = o.giro ?? 0
@@ -35,7 +35,7 @@ export function DesenhoDoObjeto({ o, estilo }: { o: ObjetoPosto; estilo: TipoDeE
     <g transform={`translate(${x},${y}) scale(${ex},${ey})`} className="mapa__objeto">
       <title>{t.nome}</title>
       <g transform={volta}>
-        <image href={arte(estilo, o.tipo)} x={-MARGEM} y={-MARGEM} width={t.l * U + 2 * MARGEM} height={t.a * U + 2 * MARGEM} />
+        <image href={arte(estilo, o.tipo)} x={-MARGEM} y={-MARGEM} width={t.l * U + 2 * MARGEM} height={t.a * U + 2 * MARGEM} filter={tinta} />
       </g>
     </g>
   )

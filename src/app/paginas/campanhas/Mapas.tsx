@@ -30,6 +30,12 @@ import {
   moverObjeto,
   paredePerto,
   pecaEm,
+  CORES,
+  corDaPeca,
+  limparPinturas,
+  naBorda,
+  pintarPeca,
+  type Cor,
   type Peca,
   JANELAS,
   type TipoDePorta,
@@ -132,6 +138,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [zoom, setZoom] = useState(30)
   // Ajustar: a peça marcada e, enquanto o dedo arrasta, o mapa com ela no lugar novo.
   const [marcada, setMarcada] = useState<Peca | null>(null)
+  // Numa parede, a cor vai para o trecho tocado ou para todas as paredes.
+  const [todas, setTodas] = useState(false)
   const [pega, setPega] = useState<{ peca: Peca; dx: number; dy: number; mapa: Mapa; agora: Peca } | null>(null)
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
@@ -153,7 +161,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const mudar = (novo: Mapa) => {
     if (novo === mapa) return
     setPassado((p) => [...p, { mapa, origem }].slice(-50))
-    setMapa(novo)
+    // Cor de parede ou porta que saiu não volta quando outra é posta no lugar.
+    setMapa(limparPinturas(novo))
   }
   const andar = (novo: Mapa, dx: number, dy: number) => {
     mudar(novo)
@@ -211,8 +220,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   useEffect(() => () => void gravar(), [gravar])
 
   // A marca some junto com a peça (apagada, desfeita ou fora do mapa menor).
-  const noMapa =
-    marcada && ('objeto' in marcada ? mapa.objetos.includes(marcada.objeto) : ['porta', 'janela'].includes(mapa.bordas[marcada.chave]!))
+  const noMapa = marcada && ('objeto' in marcada ? mapa.objetos.includes(marcada.objeto) : naBorda(mapa, marcada.chave) !== null)
   const peca = ferramenta !== 'ajustar' ? null : pega ? pega.agora : noMapa ? marcada : null
 
   const arrastarPeca = (p: Ponto) =>
@@ -226,6 +234,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
         const antes = (g.agora as { objeto: typeof objeto }).objeto
         return antes.x === objeto.x && antes.y === objeto.y ? g : { ...g, mapa: novo, agora: { objeto } }
       }
+      // Parede não se arrasta.
+      if (naBorda(mapa, g.peca.chave) === 'muro') return g
       const chave = paredePerto(mapa, p.fx, p.fy, g.peca.chave)
       if (!chave || chave === (g.agora as { chave: string }).chave) return g
       return { ...g, mapa: moverAbertura(mapa, g.peca.chave, chave), agora: { chave } }
@@ -236,6 +246,13 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
     const r = girarObjeto(mapa, peca.objeto)
     mudar(r.mapa)
     setMarcada({ objeto: r.objeto })
+  }
+
+  const pintar = (cor: Cor | undefined) => {
+    if (!peca) return
+    const r = pintarPeca(mapa, peca, cor, todas)
+    mudar(r.mapa)
+    setMarcada(r.peca)
   }
 
   const tocar = (p: Ponto) => {
@@ -355,10 +372,46 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
             setPega(null)
           }}
         />
-        {peca && 'objeto' in peca && (
-          <button type="button" className="botao mapa__girar" onClick={girar}>
-            Girar
-          </button>
+        {peca && (
+          <div className="mapa__ajuste" role="group" aria-label="Ajustar a peça">
+            {'objeto' in peca && (
+              <button type="button" className="botao mapa__girar" onClick={girar}>
+                Girar
+              </button>
+            )}
+            {'chave' in peca && naBorda(mapa, peca.chave) === 'muro' && (
+              <div className="segmentos" role="group" aria-label="Onde pintar">
+                <button type="button" aria-pressed={!todas} onClick={() => setTodas(false)}>
+                  Este trecho
+                </button>
+                <button type="button" aria-pressed={todas} onClick={() => setTodas(true)}>
+                  Todas
+                </button>
+              </div>
+            )}
+            <div className="mapa__cores" role="group" aria-label="Cor">
+              <button
+                type="button"
+                className="mapa__cor mapa__cor--original"
+                aria-label="Cor original"
+                title="Cor original"
+                aria-pressed={!corDaPeca(mapa, peca)}
+                onClick={() => pintar(undefined)}
+              />
+              {CORES.map((k) => (
+                <button
+                  key={k.tipo}
+                  type="button"
+                  className="mapa__cor"
+                  style={{ background: k.hex }}
+                  aria-label={k.nome}
+                  title={k.nome}
+                  aria-pressed={corDaPeca(mapa, peca) === k.tipo}
+                  onClick={() => pintar(k.tipo)}
+                />
+              ))}
+            </div>
+          </div>
         )}
         <MenuDoMapa
           ferramenta={ferramenta}

@@ -300,7 +300,7 @@
   align-content: start;
 }
 
-/* Ajustar: o contorno da peça pega e o botão que a gira, sobre o canto do mapa. */
+/* Ajustar: o contorno da peça pega e, sobre o pé do mapa, o que dá para fazer com ela. */
 .mapa__marcada {
   fill: none;
   stroke: #ffd36b;
@@ -309,8 +309,46 @@
   pointer-events: none;
 }
 
-.mapa__girar {
+.mapa__ajuste {
   position: absolute;
   right: var(--e-8);
   bottom: var(--e-8);
+  /* A coluna do menu fica à esquerda. */
+  max-width: calc(100% - 96px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--e-4);
+  padding: var(--e-8);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+
+/* Dez círculos em duas fileiras, para o dedo. */
+.mapa__cores {
+  display: grid;
+  grid-template-columns: repeat(5, 44px);
+  gap: var(--e-4);
+}
+
+.mapa__cor {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--linha-forte);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.mapa__cor[aria-pressed='true'] {
+  outline: 3px solid var(--acento);
+  outline-offset: 1px;
+}
+
+/* Sem cor: um risco no círculo. */
+.mapa__cor--original {
+  background: linear-gradient(135deg, transparent 46%, var(--linha-forte) 46% 54%, transparent 54%);
 }

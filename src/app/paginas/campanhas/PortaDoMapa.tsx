@@ -25,7 +25,10 @@ export function PortaDoMapa({
   estilo,
   dentro = 1,
   pontas,
+  tinta,
 }: {
+  /** Filtro que pinta a folha. */
+  tinta?: string
   chave: string
   tipo: TipoDePorta
   aberta: boolean
@@ -48,7 +51,7 @@ export function PortaDoMapa({
   const folha = (
     <>
       {/* A imagem da folha tem um terço da largura em altura; a grossura fica a mesma em qualquer vão. */}
-      <image href={arte(estilo, `porta-${dupla ? 'madeira' : tipo}`)} y={-5} width={w} height={10} preserveAspectRatio="none" />
+      <image href={arte(estilo, `porta-${dupla ? 'madeira' : tipo}`)} y={-5} width={w} height={10} preserveAspectRatio="none" filter={tinta} />
       {comPuxador && <Puxador x={w - 0.8} />}
     </>
   )
@@ -101,7 +104,9 @@ export function JanelaDoMapa({
   dentro = 1,
   grossura = 8,
   pontas,
+  tinta,
 }: {
+  tinta?: string
   chave: string
   estilo: TipoDeEstilo
   tipo?: TipoDeJanela
@@ -144,6 +149,7 @@ export function JanelaDoMapa({
           width={x1 - x0}
           height={meia * 2}
           preserveAspectRatio="none"
+          filter={tinta}
         />
         {tipo === 'folhas' &&
           // As folhas saem da face de fora da janela, presas pela dobradiça.
@@ -153,7 +159,7 @@ export function JanelaDoMapa({
             pontas[1].folga ? [x1 - 4.5, -58, -1] : [x1 - (pontas[1].junto === 'poste' ? FORA_DO_POSTE : 4.5), -90, -1],
           ].map(([px, giro, lado]) => (
             <g key={px} transform={`translate(${px},${-meia}) rotate(${giro}) scale(1,${lado})`}>
-              <image href={arte(estilo, 'folha-de-janela')} y={-1.8} width={18} height={3.6} preserveAspectRatio="none" />
+              <image href={arte(estilo, 'folha-de-janela')} y={-1.8} width={18} height={3.6} preserveAspectRatio="none" filter={tinta} />
             </g>
           ))}
       </g>

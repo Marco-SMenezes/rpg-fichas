@@ -2,6 +2,8 @@ import { memo, useId, useRef, type KeyboardEvent, type PointerEvent } from 'reac
 import { flushSync } from 'react-dom'
 import {
   bordaEntre,
+  CORES,
+  type Cor,
   casasDoObjeto,
   chaoEm,
   janelaEm,
@@ -102,6 +104,11 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
   const nomes = [...p.chao.map((c) => `chao-${c.material}`), ...(fundo === 'preto' ? [] : [`fundo-${fundo}`])]
   const tinta = fundo === 'preto' ? '#0c0b0b' : `url(#${id}-fundo-${fundo})`
   const lado = CASAS_DO_LADRILHO * U
+  const tinto = (cor: Cor | undefined) => (cor ? `url(#${id}-tinta-${cor})` : undefined)
+  const pintura = (de: 'porta' | 'janela' | 'muro', chave: string) => tinto(mapa.pinturas?.[`${de}:${chave}`])
+  /** O poste pega a cor de um dos muros que chegam nele. */
+  const corDoPoste = (x: number, y: number) =>
+    [`${x},${y},h`, `${x - 1},${y},h`, `${x},${y},v`, `${x},${y - 1},v`].map((k) => pintura('muro', k)).find(Boolean)
   return (
     <g>
       <defs>
@@ -114,6 +121,16 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           <stop offset="0" stopColor="#ffb347" stopOpacity="0.45" />
           <stop offset="1" stopColor="#ffb347" stopOpacity="0" />
         </radialGradient>
+        {/* Pintar: o claro e o escuro do desenho continuam, só a cor muda. */}
+        {CORES.map((c) => {
+          const [r, g, b] = [1, 3, 5].map((i) => (parseInt(c.hex.slice(i, i + 2), 16) / 255) * 1.6)
+          const linha = (v: number) => `${v * 0.2126} ${v * 0.7152} ${v * 0.0722} 0 0`
+          return (
+            <filter key={c.tipo} id={`${id}-tinta-${c.tipo}`} colorInterpolationFilters="sRGB">
+              <feColorMatrix values={`${linha(r!)} ${linha(g!)} ${linha(b!)} 0 0 0 1 0`} />
+            </filter>
+          )
+        })}
       </defs>
       <rect className="mapa__rocha" width={mapa.largura * U} height={mapa.altura * U} fill={tinta} />
       {p.chao.map((c) => (
@@ -142,6 +159,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
             height={1.5 * U * AFINAR}
             preserveAspectRatio="none"
             mask={t.cortes.length > 0 ? `url(#${id}-vao-${t.chave})` : undefined}
+            filter={pintura('muro', t.chave)}
           />
         </g>
       ))}
@@ -156,12 +174,21 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
             dentro={ladoDeDentro(mapa, k)}
             grossura={grossuraDoMuro(muroEm(mapa, k))}
             pontas={ombreiras(mapa, k, muros)}
+            tinta={pintura('janela', k)}
           />
         ))}
       {Object.entries(mapa.bordas)
         .filter(([, v]) => v === 'porta')
         .map(([k]) => (
-          <PortaDoMapa key={k} chave={k} {...portaEm(mapa, k)} estilo={estilo} dentro={ladoDeDentro(mapa, k)} pontas={ombreiras(mapa, k, muros)} />
+          <PortaDoMapa
+            key={k}
+            chave={k}
+            {...portaEm(mapa, k)}
+            estilo={estilo}
+            dentro={ladoDeDentro(mapa, k)}
+            pontas={ombreiras(mapa, k, muros)}
+            tinta={pintura('porta', k)}
+          />
         ))}
       {p.postes.map((q) => (
         <image
@@ -171,10 +198,11 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           y={q.y - 0.75 * U * AFINAR}
           width={1.5 * U * AFINAR}
           height={1.5 * U * AFINAR}
+          filter={corDoPoste(q.x / U, q.y / U)}
         />
       ))}
       {objetos.map((o) => (
-        <DesenhoDoObjeto key={`${o.tipo}${o.x},${o.y}`} o={o} estilo={estilo} />
+        <DesenhoDoObjeto key={`${o.tipo}${o.x},${o.y}`} o={o} estilo={estilo} tinta={tinto(o.cor)} />
       ))}
       {objetos.map((o) => {
         const raio = LUZES[o.tipo]

@@ -444,6 +444,8 @@ test('o mestre ajusta: move e gira um objeto e desliza a porta pela parede', asy
   await expect.poll(() => dados().objetos).toEqual([{ x: 10, y: 6, tipo: 'cama' }])
   await page.getByRole('button', { name: 'Girar' }).click()
   await expect.poll(() => dados().objetos).toEqual([{ x: 10, y: 6, tipo: 'cama', giro: 1 }])
+  await page.getByRole('button', { name: 'Azul', exact: true }).click()
+  await expect.poll(() => dados().objetos).toEqual([{ x: 10, y: 6, tipo: 'cama', giro: 1, cor: 'azul' }])
 
   // A porta é pega junto da borda e escorrega até a parede mais perto do dedo.
   await svg.scrollIntoViewIfNeeded()
