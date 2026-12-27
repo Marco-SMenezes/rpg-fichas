@@ -13,6 +13,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { TALENTO_POR_ID } from '../dados/talentos'
+import { ANTECEDENTES } from '../dados/antecedentes'
+import { RACAS } from '../dados/racas'
 import { CATALOGO, PACOTES } from '../dados/equipamento'
 import { registrarLivro, type DadosDoLivro } from '../registroDeLivros'
 import type { LivroId } from '../livros'
@@ -174,7 +176,12 @@ function conferir(item: Item, assercao: string) {
       .find((e) => e.id === alvo.slice(7))
       ?.opcoes.map((o) => o.nome)
   else if (alvo.startsWith('talento.')) real = caminho(TALENTO_POR_ID[item.contexto.talento ?? ''], alvo.slice(8).split('.'))
-  else if (alvo.startsWith('item.')) real = caminho(CATALOGO, alvo.slice(5).split('.'))
+  else if (alvo.startsWith('antecedente.')) real = caminho(ANTECEDENTES.find((a) => a.id === p.antecedenteId), alvo.slice(12).split('.'))
+  else if (alvo.startsWith('especie.') || alvo.startsWith('linhagem.')) {
+    const especie = RACAS.find((r) => r.id === p.racaId)
+    const base = alvo.startsWith('especie.') ? especie : especie?.subracas.find((r) => r.id === p.subracaId)
+    real = caminho(base, alvo.slice(alvo.indexOf('.') + 1).split('.'))
+  } else if (alvo.startsWith('item.')) real = caminho(CATALOGO, alvo.slice(5).split('.'))
   else if (alvo.startsWith('pacote.')) {
     const pacote = PACOTES[alvo.slice(7)]
     real = pacote && `${pacote.precoPo}po ${pacote.itens.map((i) => `${i.quantidade}x${i.itemId}`).sort().join(' ')}`
