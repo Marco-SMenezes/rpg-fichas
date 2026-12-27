@@ -2,6 +2,7 @@ import { retratoValido } from '../../../imagem/retrato'
 /** Criação de personagem: atributos, perícias e equipamento inicial. */
 import { CUSTO_COMPRA_PONTOS, PERICIAS, PONTOS_DISPONIVEIS } from '../dados/atributos'
 import { ARMAS, buscarItem, PACOTES } from '../dados/equipamento'
+import { emMoedas, resultadoDaCompra, type Compras } from '../loja'
 import { PESO_FERRAMENTA } from '../dados/ferramentas'
 import { obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../dados'
 import { HISTORIA_VAZIA, PERSONALIDADE_VAZIA } from '../dados/historia'
@@ -164,18 +165,25 @@ export interface EscolhasDeCriacao {
   subclasseId?: string | null
   /** Arma escolhida quando a opção é "qualquer arma marcial" etc., por id da escolha. */
   armasEscolhidas?: Record<string, string>
+  /** 2014: trocar o equipamento da classe e do antecedente pelo ouro rolado. */
+  comprarComOuro?: boolean
+  ouroRolado?: number
+  /** Itens comprados com o ouro, id → quantos lotes (ver `loja.ts`). */
+  compras?: Compras
   /** Foto do personagem (opcional). */
   retrato?: string
 }
 
 export function equipamentoInicial(
-  escolhas: Pick<EscolhasDeCriacao, 'classeId' | 'antecedenteId' | 'equipamento'> & {
+  escolhas: Pick<EscolhasDeCriacao, 'classeId' | 'antecedenteId' | 'equipamento' | 'comprarComOuro' | 'ouroRolado' | 'compras'> & {
     ferramentasEscolhidas?: string[]
     armasEscolhidas?: Record<string, string>
   },
 ): ItemInventario[] {
   const classe = obterClasse(escolhas.classeId)
   const antecedente = obterAntecedente(escolhas.antecedenteId)
+  const compra = resultadoDaCompra(escolhas)
+  if (compra?.substituiTudo) return itensDoCatalogo(compra.itens)
   const escolhidos = classe.equipamentoEscolhas.flatMap((escolha) => {
     const opcao = escolha.opcoes[escolhas.equipamento[escolha.id] ?? 0]
     if (!opcao) return []
@@ -199,7 +207,7 @@ export function equipamentoInicial(
   if (ferramenta) {
     livres.push({ uid: novoId('item'), itemId: null, nome: ferramenta, quantidade: 1, peso: PESO_FERRAMENTA[ferramenta] ?? 0, equipado: false, notas: '' })
   }
-  return [...itensDoCatalogo([...classe.equipamentoFixo, ...escolhidos, ...antecedente.equipamento]), ...livres]
+  return [...itensDoCatalogo([...classe.equipamentoFixo, ...escolhidos, ...antecedente.equipamento, ...(compra?.itens ?? [])]), ...livres]
 }
 
 /** Ouro da opção de equipamento escolhida na classe (livros de 2024: ex. Ladino A = 8 po). */
@@ -208,6 +216,12 @@ export function moedasDoEquipamentoDaClasse(classeId: string, equipamento: Recor
     (soma, escolha) => soma + (escolha.opcoes[equipamento[escolha.id] ?? 0]?.moedasPo ?? 0),
     0,
   )
+}
+
+function moedasIniciais(escolhas: EscolhasDeCriacao): Personagem['moedas'] {
+  const compra = resultadoDaCompra(escolhas)
+  const po = obterAntecedente(escolhas.antecedenteId).moedasPo + moedasDoEquipamentoDaClasse(escolhas.classeId, escolhas.equipamento)
+  return { pc: 0, pp: 0, po, pe: 0, pl: 0, ...(compra ? emMoedas(compra.trocoPc) : {}) }
 }
 
 export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date()): Personagem {
@@ -269,7 +283,7 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
       concentracao: null,
     },
     inventario: equipamentoInicial(escolhas),
-    moedas: { pc: 0, pp: 0, pe: 0, po: antecedente.moedasPo + moedasDoEquipamentoDaClasse(escolhas.classeId, escolhas.equipamento), pl: 0 },
+    moedas: moedasIniciais(escolhas),
     historia: aparar({ ...HISTORIA_VAZIA, ...escolhas.historia }),
     personalidade: aparar({ ...PERSONALIDADE_VAZIA, ...escolhas.personalidade }),
     anotacoes: '',

@@ -9,6 +9,7 @@ import { invocacaoValida } from './motor/invocacaoDeMagia'
 import { ANTECEDENTES, CLASSES, RACAS } from './dados'
 import { ARMAS } from './dados/equipamento'
 import { MAESTRIAS, propriedadeDeMaestria } from './maestrias'
+import { RIQUEZA_INICIAL, type RiquezaInicial } from './loja'
 import { ehCategoriaDeTalento } from './talentosPorCategoria'
 import { NOME_ATRIBUTO } from './dados/atributos'
 import { escolhasEmSerie } from './dados/escolhas'
@@ -231,6 +232,8 @@ export interface DadosDoLivro {
   antecedentes?: Antecedente[]
   /** Maestria em arma (2024): id da arma → id da propriedade (afligir, agil, derrubar…). */
   maestrias?: Record<string, string>
+  /** 2014: ouro inicial de cada classe para quem compra o equipamento (id da classe → dados). */
+  riquezaInicial?: Record<string, RiquezaInicial>
   /** Classes que passam a ter uma magia que já existe (ex.: Tasha acrescenta o artífice). */
   listasExtras?: Record<string, string[]>
   opcoesExtras?: OpcoesExtrasDeLivro[]
@@ -253,6 +256,8 @@ export interface RelatorioDoRegistro {
 
 const originais = new Map<string, string[]>()
 const carregados = new Set<LivroId>()
+/** Classes cuja riqueza inicial veio de cada livro. */
+const riquezasDoLivro = new Map<LivroId, string[]>()
 /** Armas cuja maestria veio de cada livro (para tirar ao descarregar). */
 const maestriasDoLivro = new Map<LivroId, string[]>()
 /** Listas de opções que receberam opções de algum livro (para tirar ao descarregar). */
@@ -264,6 +269,8 @@ export const livrosCarregados = (): LivroId[] => [...carregados]
 export function descarregarLivro(livro: LivroId): void {
   for (const arma of maestriasDoLivro.get(livro) ?? []) delete MAESTRIAS[arma]
   maestriasDoLivro.delete(livro)
+  for (const classe of riquezasDoLivro.get(livro) ?? []) delete RIQUEZA_INICIAL[classe]
+  riquezasDoLivro.delete(livro)
   for (let i = RACAS.length - 1; i >= 0; i--) if (RACAS[i]!.fonte === livro) RACAS.splice(i, 1)
   for (const r of RACAS) for (let i = r.subracas.length - 1; i >= 0; i--) if (r.subracas[i]!.fonte === livro) r.subracas.splice(i, 1)
   for (let i = ANTECEDENTES.length - 1; i >= 0; i--) if (ANTECEDENTES[i]!.fonte === livro) ANTECEDENTES.splice(i, 1)
@@ -411,6 +418,15 @@ export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDo
     }
     CLASSES.push(montarClasse(c, livro, relatorio))
     relatorio.classes++
+  }
+
+  for (const [classe, r] of Object.entries(dados.riquezaInicial ?? {})) {
+    if (!CLASSES.some((c) => c.id === classe) || ![r?.dados, r?.faces, r?.vezes].every((n) => Number.isInteger(n) && n > 0)) {
+      relatorio.ignorados.push(`${classe}: riqueza inicial inválida`)
+      continue
+    }
+    RIQUEZA_INICIAL[classe] = { dados: r.dados, faces: r.faces, vezes: r.vezes }
+    riquezasDoLivro.set(livro, [...(riquezasDoLivro.get(livro) ?? []), classe])
   }
 
   for (const [arma, propriedade] of Object.entries(dados.maestrias ?? {})) {

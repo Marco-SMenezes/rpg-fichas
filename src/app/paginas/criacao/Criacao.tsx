@@ -32,6 +32,7 @@ import {
 } from './Passos'
 import { aumentosAEscolher, niveisDoRascunho, pendenciaNiveis } from './niveis'
 import { previaDoPersonagem } from './previa'
+import { compraDisponivel, custoDasCompras } from '../../../regras/dnd5e/loja'
 import { aplicarEdicao, rascunhoDaFicha } from './edicao'
 import { atributosBase, gravarRascunho, lerRascunho, rascunhoInicial, type Rascunho } from './rascunho'
 
@@ -134,6 +135,10 @@ function pendencia(r: Rascunho, passo: IdPasso, original?: Personagem): string |
       // Ficha antiga sem a Especialização marcada: não trava a edição (dá para marcar na aba Perícias da ficha).
       if (original && original.classeId === r.classeId) return null
       return r.especializacoes.length < esp ? `Escolha ${esp} especializações.` : null
+    }
+    case 'equipamento': {
+      const compra = compraDisponivel(r)
+      return compra && custoDasCompras(r.compras) > compra.ouro * 100 ? 'As compras passam do ouro. Tire algum item.' : null
     }
     case 'niveis':
       return r.nivel > 1 ? (pendenciaNiveis(r) ?? erroAoMontar(r)) : null

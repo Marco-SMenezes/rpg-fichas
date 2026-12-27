@@ -126,9 +126,10 @@ export const ITENS: ItemComum[] = [
 ]
 
 /** Pacotes de equipamento (LdJ p. 153), abertos em itens. */
-export const PACOTES: Record<string, { nome: string; itens: { itemId: string; quantidade: number }[] }> = {
+export const PACOTES: Record<string, { nome: string; precoPo: number; itens: { itemId: string; quantidade: number }[] }> = {
   pacoteArtista: {
     nome: 'Pacote de artista',
+    precoPo: 40,
     itens: [
       { itemId: 'mochila', quantidade: 1 },
       { itemId: 'sacoDeDormir', quantidade: 1 },
@@ -141,6 +142,7 @@ export const PACOTES: Record<string, { nome: string; itens: { itemId: string; qu
   },
   pacoteDiplomata: {
     nome: 'Pacote de diplomata',
+    precoPo: 39,
     itens: [
       { itemId: 'bau', quantidade: 1 },
       { itemId: 'portaMapas', quantidade: 2 },
@@ -157,6 +159,7 @@ export const PACOTES: Record<string, { nome: string; itens: { itemId: string; qu
   },
   pacoteEstudioso: {
     nome: 'Pacote de estudioso',
+    precoPo: 40,
     itens: [
       { itemId: 'mochila', quantidade: 1 },
       { itemId: 'livro', quantidade: 1 },
@@ -169,6 +172,7 @@ export const PACOTES: Record<string, { nome: string; itens: { itemId: string; qu
   },
   pacoteSacerdote: {
     nome: 'Pacote de sacerdote',
+    precoPo: 19,
     itens: [
       { itemId: 'mochila', quantidade: 1 },
       { itemId: 'cobertor', quantidade: 1 },
@@ -184,6 +188,7 @@ export const PACOTES: Record<string, { nome: string; itens: { itemId: string; qu
   },
   pacoteAssaltante: {
     nome: 'Pacote de assaltante',
+    precoPo: 16,
     itens: [
       { itemId: 'mochila', quantidade: 1 },
       { itemId: 'esferas', quantidade: 1 },
@@ -203,6 +208,7 @@ export const PACOTES: Record<string, { nome: string; itens: { itemId: string; qu
   },
   pacoteAventureiro: {
     nome: 'Pacote de aventureiro',
+    precoPo: 12,
     itens: [
       { itemId: 'mochila', quantidade: 1 },
       { itemId: 'peDeCabra', quantidade: 1 },
@@ -217,6 +223,7 @@ export const PACOTES: Record<string, { nome: string; itens: { itemId: string; qu
   },
   pacoteExplorador: {
     nome: 'Pacote de explorador',
+    precoPo: 10,
     itens: [
       { itemId: 'mochila', quantidade: 1 },
       { itemId: 'sacoDeDormir', quantidade: 1 },

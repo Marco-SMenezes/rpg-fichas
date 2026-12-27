@@ -14,15 +14,21 @@ import type {
   TalentoEscolhido,
 } from '../../../regras/dnd5e/tipos'
 
+import type { Compras } from '../../../regras/dnd5e/loja'
+
 export type Atribuicao = Record<Atributo, number | null>
 
 export interface Rascunho extends Omit<
   EscolhasDeCriacao,
-  'atributosBase' | 'historia' | 'personalidade' | 'escolhasRaciais' | 'escolhasDeClasse' | 'armasEscolhidas'
+  'atributosBase' | 'historia' | 'personalidade' | 'escolhasRaciais' | 'escolhasDeClasse' | 'armasEscolhidas' | 'comprarComOuro' | 'ouroRolado' | 'compras'
 > {
   escolhasRaciais: EscolhasRaciais
   escolhasDeClasse: Record<string, string>
   armasEscolhidas: Record<string, string>
+  comprarComOuro: boolean
+  /** 0: ainda não rolou. */
+  ouroRolado: number
+  compras: Compras
   historia: Historia
   personalidade: Personalidade
   /** Nível inicial (campanhas que começam acima do 1º). */
@@ -89,6 +95,9 @@ export function rascunhoInicial(): Rascunho {
     escolhasRaciais: { ...ESCOLHAS_RACIAIS_VAZIAS },
     escolhasDeClasse: {},
     armasEscolhidas: {},
+    comprarComOuro: false,
+    ouroRolado: 0,
+    compras: {},
     nivel: 1,
     pvModo: 'media',
     pvRolagens: [],
@@ -146,6 +155,9 @@ export function lerRascunho(): Rascunho {
         // campos que as telas percorrem: um valor de tipo errado derrubaria a tela
         equipamento: sane(salvo.equipamento, inicial.equipamento),
         armasEscolhidas: sane(salvo.armasEscolhidas, inicial.armasEscolhidas),
+        comprarComOuro: sane(salvo.comprarComOuro, inicial.comprarComOuro),
+        ouroRolado: sane(salvo.ouroRolado, inicial.ouroRolado),
+        compras: sane(salvo.compras, inicial.compras),
         escolhasDeClasse: sane(salvo.escolhasDeClasse, inicial.escolhasDeClasse),
         incrementos: sane(salvo.incrementos, inicial.incrementos),
         talentosDeNivel: sane(salvo.talentosDeNivel, inicial.talentosDeNivel),

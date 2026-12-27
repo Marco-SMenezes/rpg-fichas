@@ -35,6 +35,8 @@ import { EscolhaEmPainel } from '../../componentes/EscolhaEmPainel'
 import { Contador } from '../../componentes/Contador'
 import { aumentosDaEspecieValem, pesosDosAumentosLivres } from '../../../regras/dnd5e/motor/ficha'
 import { detalheDaOpcaoDeEquipamento, nomeItens } from './equipamento'
+import { RIQUEZA_INICIAL, compraDisponivel, resultadoDaCompra, rolarRiqueza } from '../../../regras/dnd5e/loja'
+import { Loja, emPo } from './Loja'
 import { atributosAntesDoNivel, aumentosDaCriacao, planoDeNiveis } from './niveis'
 import { semIdiomasConhecidos } from '../../../regras/dnd5e/motor/idiomas'
 import { faltaRacaDoTalento } from '../../../regras/dnd5e/motor/progressao'
@@ -440,6 +442,9 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
                 periciasEscolhidas: [],
                 especializacoes: [],
                 equipamento: {},
+                comprarComOuro: false,
+                ouroRolado: 0,
+                compras: {},
                 subclasseId: null,
                 incrementos: {},
                 especializacoesExtras: [],
@@ -970,9 +975,34 @@ export function PassoPericias({ r, mudar }: PropsPasso) {
 export function PassoEquipamento({ r, mudar }: PropsPasso) {
   const classe = obterClasse(r.classeId)
   const antecedente = obterAntecedente(r.antecedenteId)
+  const riqueza = RIQUEZA_INICIAL[classe.id]
+  const comprando = !!riqueza && !!r.comprarComOuro
+  const compra = compraDisponivel(r)
+  const rolar = () => rolarRiqueza(riqueza!)
   return (
     <div className="formulario">
-      {classe.equipamentoEscolhas.map((escolha, n) => (
+      {riqueza && (
+        <div className="segmentos" role="group" aria-label="Equipamento inicial">
+          <button type="button" aria-pressed={!comprando} onClick={() => mudar({ comprarComOuro: false })}>
+            Equipamento da classe
+          </button>
+          <button type="button" aria-pressed={comprando} onClick={() => mudar({ comprarComOuro: true, ouroRolado: r.ouroRolado || rolar() })}>
+            Comprar com ouro
+          </button>
+        </div>
+      )}
+      {comprando && (
+        <section className="bloco loja">
+          <p className="suave">
+            {riqueza.dados}d{riqueza.faces}
+            {riqueza.vezes > 1 ? ` × ${riqueza.vezes}` : ''} po no lugar do equipamento da classe e do antecedente (LdJ cap. 5).
+          </p>
+          <button type="button" className="botao" onClick={() => mudar({ ouroRolado: rolar(), compras: {} })}>
+            Rolar de novo
+          </button>
+        </section>
+      )}
+      {!comprando && classe.equipamentoEscolhas.map((escolha, n) => (
         <fieldset key={escolha.id} className="grupo">
           <legend className="rotulo">Escolha {n + 1}</legend>
           <div className="lista-opcoes">
@@ -1006,7 +1036,8 @@ export function PassoEquipamento({ r, mudar }: PropsPasso) {
             ))}
         </fieldset>
       ))}
-      <section className="bloco">
+      {compra && <Loja ouro={compra.ouro} compras={r.compras} aoMudar={(compras) => mudar({ compras })} />}
+      {!comprando && <section className="bloco">
         <h3>Sempre recebe</h3>
         <p>
           <span className="rotulo">{classe.nome}</span> {nomeItens(classe.equipamentoFixo)}
@@ -1020,10 +1051,11 @@ export function PassoEquipamento({ r, mudar }: PropsPasso) {
           ]
             .filter(Boolean)
             .join(', ')}{' '}
-          e {antecedente.moedasPo + moedasDoEquipamentoDaClasse(classe.id, r.equipamento)} po
+          e{' '}
+          {emPo(resultadoDaCompra(r)?.trocoPc ?? (antecedente.moedasPo + moedasDoEquipamentoDaClasse(classe.id, r.equipamento)) * 100)}
         </p>
         <p className="suave">Equipamento inicial: LdJ p. {classe.pagina} em diante. Pacotes: LdJ p. 153.</p>
-      </section>
+      </section>}
     </div>
   )
 }

@@ -1624,6 +1624,29 @@ html.com-trilhas .pagina {
   font: inherit;
   cursor: pointer;
 }
+/* Loja do equipamento inicial (criação). */
+.loja {
+  display: grid;
+  gap: var(--e-8);
+}
+.loja > .botao {
+  justify-self: start;
+}
+.loja__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-block-size: 50vh;
+  overflow-y: auto;
+}
+.loja__lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+  padding-block: var(--e-4, 4px);
+  border-bottom: 1px solid var(--linha);
+}
 .item__nome {
   font-weight: 700;
 }
