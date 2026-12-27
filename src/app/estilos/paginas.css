@@ -1739,8 +1739,7 @@ html.com-trilhas .pagina {
   margin-inline-end: auto;
 }
 .busca-item__abas [aria-pressed='true'],
-.busca-item__proprio[aria-pressed='true'],
-.busca-item__lista [aria-pressed='true'] {
+.busca-item__proprio[aria-pressed='true'] {
   border-color: var(--acento);
   background: var(--acento);
   color: var(--sobre-acento, #fff);
@@ -1763,6 +1762,42 @@ html.com-trilhas .pagina {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+.busca-item__lista button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+}
+.busca-item__lista button svg {
+  flex: none;
+  color: var(--tinta-suave);
+}
+.busca-item__lista button[aria-expanded='true'] {
+  border-bottom-color: transparent;
+  font-weight: 700;
+}
+.busca-item__lista button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+  color: var(--acento);
+}
+.busca-item__descricao,
+.item__descricao {
+  display: grid;
+  gap: var(--e-4);
+  font-size: var(--t-14);
+  color: var(--tinta-2);
+}
+.busca-item__descricao p,
+.item__descricao p {
+  margin: 0;
+}
+.busca-item__descricao {
+  padding: 0 var(--e-8) var(--e-12);
+  border-bottom: 1px solid var(--linha);
+}
+.item__descricao {
+  padding-block: var(--e-8);
 }
 /* Loja do equipamento inicial (criação). */
 .loja {
