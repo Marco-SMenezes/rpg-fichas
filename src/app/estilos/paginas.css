@@ -1812,8 +1812,13 @@ html.com-trilhas .pagina {
   flex: none;
   color: var(--tinta-suave);
 }
+.busca-item__lista li {
+  border-bottom: 1px solid var(--linha);
+}
+.busca-item__lista li button {
+  border-bottom: 0;
+}
 .busca-item__lista button[aria-expanded='true'] {
-  border-bottom-color: transparent;
   font-weight: 700;
 }
 .busca-item__lista button[aria-expanded='true'] svg {
@@ -1833,7 +1838,27 @@ html.com-trilhas .pagina {
 }
 .busca-item__descricao {
   padding: 0 var(--e-8) var(--e-12);
-  border-bottom: 1px solid var(--linha);
+}
+/* A descrição desce e sobe: a linha da grade vai de 0 à altura do texto. */
+.busca-item__gaveta {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.busca-item__gaveta > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.busca-item__gaveta[data-aberto] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .busca-item__gaveta {
+    transition:
+      grid-template-rows var(--mov-abrir) var(--mov-curva),
+      visibility var(--mov-abrir);
+  }
 }
 .item__descricao {
   padding-block: var(--e-8);

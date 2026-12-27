@@ -439,13 +439,20 @@ function DialogoAdicionar({
                     {c.nome}
                     <Icone nome="baixo" />
                   </button>
-                  {aberto && (
-                    <div className="busca-item__descricao">
-                      {descricaoDoItem(c.id, edicaoDaFicha(p)).map((linha) => (
-                        <p key={linha}>{linha}</p>
-                      ))}
+                  {/* fica sempre na página, para a altura poder animar também ao fechar */}
+                  <div
+                    className="busca-item__gaveta"
+                    data-aberto={aberto || undefined}
+                    onTransitionEnd={(e) => aberto && e.currentTarget.parentElement?.scrollIntoView({ block: 'nearest' })}
+                  >
+                    <div>
+                      <div className="busca-item__descricao">
+                        {descricaoDoItem(c.id, edicaoDaFicha(p)).map((linha) => (
+                          <p key={linha}>{linha}</p>
+                        ))}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </li>
               )
             })}
