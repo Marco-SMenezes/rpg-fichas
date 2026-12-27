@@ -422,3 +422,46 @@ test('ao mudar o tamanho, o mapa inteiro aparece no quadro', async ({ page }) =>
   await expect.poll(async () => (await largura()) / 40).toBeLessThan(antes)
   expect(erros).toEqual([])
 })
+
+test('o mapa cresce por cima levando desenho e fichas, e avisa antes de cortar', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, {
+    campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }],
+    combates: [{}],
+    participantes: [{ id: 'p1', nome: 'Lia', usuario: OUTRO }],
+  })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  await arrastar(page, 'Mapa Mapa 1', [4, 0], [6, 1])
+  await page.getByRole('button', { name: 'Usar no combate' }).click()
+  await page.getByRole('region', { name: 'Mapa do combate' }).getByRole('button', { name: 'Lia', exact: true }).click()
+  await casa(page, 'Mapa Mapa 1', 5, 1)
+  await expect.poll(() => nuvem.tabela('posicoes_no_mapa')).toMatchObject([{ x: 5, y: 1 }])
+
+  await page.goto('#/c/c1/mapas')
+  await page
+    .getByRole('button', { name: /Mapa 1/ })
+    .or(page.getByRole('link', { name: /Mapa 1/ }))
+    .click()
+  const primeira = () => {
+    const d = (nuvem.tabela('mapas')[0] as { dados: { largura: number; chao: string } }).dados
+    return Math.floor(d.chao.indexOf('p') / d.largura)
+  }
+  await page.getByRole('button', { name: 'Cima' }).click()
+  await page.getByLabel('Altura').selectOption('30')
+  await expect.poll(primeira).toBe(10)
+  await expect.poll(() => nuvem.tabela('posicoes_no_mapa')).toMatchObject([{ x: 5, y: 11 }])
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect.poll(primeira).toBe(0)
+  await expect.poll(() => nuvem.tabela('posicoes_no_mapa')).toMatchObject([{ x: 5, y: 1 }])
+
+  // Diminuir por cima pegaria o chão: pergunta antes.
+  await page.getByLabel('Altura').selectOption('15')
+  const aviso = page.getByRole('dialog', { name: 'Diminuir apaga parte do desenho' })
+  await aviso.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByLabel('Altura')).toHaveValue('20')
+  await page.getByLabel('Altura').selectOption('15')
+  await aviso.getByRole('button', { name: 'Diminuir' }).click()
+  await expect(page.getByLabel('Altura')).toHaveValue('15')
+  expect(erros).toEqual([])
+})

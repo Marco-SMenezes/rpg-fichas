@@ -462,15 +462,27 @@ export function tirarObjeto(m: Mapa, c: Casa): Mapa {
   return alvo ? { ...m, objetos: m.objetos.filter((o) => o !== alvo) } : m
 }
 
-/** Muda o tamanho mantendo o desenho no canto de cima à esquerda. */
-export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
+/** Leva as chaves de casas e bordas ("x,y" ou "x,y,lado") para o lugar novo; o que passa da beira sai. */
+function mover<T>(mapa: Record<string, T> | undefined, dx: number, dy: number): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(mapa ?? {}).flatMap(([k, v]) => {
+      const [x, y, ...resto] = k.split(',')
+      const [nx, ny] = [Number(x) + dx, Number(y) + dy]
+      return nx < 0 || ny < 0 ? [] : [[[nx, ny, ...resto].join(','), v] as const]
+    }),
+  )
+}
+
+/**
+ * Muda o tamanho. `dx` e `dy` são as casas que o desenho anda: positivos quando o mapa cresce pela
+ * esquerda ou por cima, negativos quando diminui por esses lados.
+ */
+export function redimensionar(m: Mapa, largura: number, altura: number, dx = 0, dy = 0): Mapa {
   const novo = mapaVazio(largura, altura)
-  const chao = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 })
-    .map((c) => chaoEm(m, c))
-    .join('')
-  const materiais = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 })
-    .map((c) => (dentro(m, c) ? materiaisDe(m)[c.y * m.largura + c.x] : ' '))
-    .join('')
+  const antes = casasDaArea(novo, { x: 0, y: 0 }, { x: novo.largura - 1, y: novo.altura - 1 }).map((c) => ({ x: c.x - dx, y: c.y - dy }))
+  const chao = antes.map((c) => chaoEm(m, c)).join('')
+  const materiais = antes.map((c) => (dentro(m, c) ? materiaisDe(m)[c.y * m.largura + c.x] : ' ')).join('')
+  const muros = mover(m.muros, dx, dy)
   const r = comMateriais(
     {
       ...novo,
@@ -478,26 +490,32 @@ export function redimensionar(m: Mapa, largura: number, altura: number): Mapa {
       ...(m.estilo && { estilo: m.estilo }),
       ...(m.fundo && { fundo: m.fundo }),
       ...(m.muro && { muro: m.muro }),
-      ...(m.muros && { muros: m.muros }),
+      ...(Object.keys(muros).length && { muros }),
     },
     materiais,
   )
-  const dentroDoNovo = (m.cantos ?? []).filter((k) => {
+  const cantos = Object.keys(mover(Object.fromEntries((m.cantos ?? []).map((k) => [k, true])), dx, dy)).filter((k) => {
     const [x, y] = k.split(',').map(Number)
     return dentro(r, { x: x!, y: y! })
   })
-  return comCantos(
-    comPortas(
-      {
-        ...r,
-        bordas: Object.fromEntries(Object.entries(m.bordas).filter(([k]) => vizinhasDaBorda(k).some((c) => andavel(r, c)))),
-        objetos: m.objetos.filter((o) => casasDoObjeto(o).every((k) => cabe(r, o.tipo, k))),
-        ...(m.janelas && { janelas: m.janelas }),
-      },
-      m.portas,
-    ),
-    dentroDoNovo,
+  // Fica a borda que encosta em piso, e a parede solta na rocha que continua dentro do mapa.
+  const bordas = Object.fromEntries(
+    Object.entries(mover(m.bordas, dx, dy)).filter(([k]) => {
+      const casas = vizinhasDaBorda(k)
+      const solta = casas.every((c) => !andavel(m, { x: c.x - dx, y: c.y - dy }))
+      return casas.some((c) => (solta ? dentro(r, c) : andavel(r, c)))
+    }),
   )
+  const objetos = m.objetos.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })).filter((o) => casasDoObjeto(o).every((k) => cabe(r, o.tipo, k)))
+  const janelas = mover(m.janelas, dx, dy)
+  return comCantos(comPortas({ ...r, bordas, objetos, ...(Object.keys(janelas).length && { janelas }) }, mover(m.portas, dx, dy)), cantos)
+}
+
+/** Ao trocar `antes` por `depois`, algum chão, parede, porta ou peça fica de fora? */
+export function perdeDesenho(antes: Mapa, depois: Mapa): boolean {
+  const contar = (m: Mapa) => [m.chao.replace(/ /g, '').length, Object.keys(m.bordas).length, m.objetos.length]
+  const d = contar(depois)
+  return contar(antes).some((n, i) => d[i]! < n)
 }
 
 /** Segmentos de parede: o contorno do piso com a rocha, mais as paredes desenhadas. Porta substitui a parede. */
@@ -569,11 +587,12 @@ export function revelarArea(revelado: string, m: Mapa, a: Casa, b: Casa, mostrar
   return trocar(revelado.padEnd(m.largura * m.altura, '0'), m, casasDaArea(m, a, b), mostrar ? '1' : '0')
 }
 
-/** O que já foi revelado, depois de o mapa mudar de largura ou altura. */
-export function revelarNoTamanhoNovo(revelado: string, larguraAntes: number, m: Mapa): string {
+/** O que já foi revelado, depois de o mapa mudar de largura ou altura (e de o desenho andar `dx`, `dy`). */
+export function revelarNoTamanhoNovo(revelado: string, larguraAntes: number, m: Mapa, dx = 0, dy = 0): string {
   return Array.from({ length: m.largura * m.altura }, (_, i) => {
-    const x = i % m.largura
-    return x < larguraAntes && revelado[Math.floor(i / m.largura) * larguraAntes + x] === '1' ? '1' : '0'
+    const x = (i % m.largura) - dx
+    const y = Math.floor(i / m.largura) - dy
+    return x >= 0 && x < larguraAntes && y >= 0 && revelado[y * larguraAntes + x] === '1' ? '1' : '0'
   }).join('')
 }
 
