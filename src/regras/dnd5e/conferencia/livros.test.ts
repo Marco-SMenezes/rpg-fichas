@@ -178,7 +178,12 @@ function conferir(item: Item, assercao: string) {
   else if (alvo.startsWith('pacote.')) {
     const pacote = PACOTES[alvo.slice(7)]
     real = pacote && `${pacote.precoPo}po ${pacote.itens.map((i) => `${i.quantidade}x${i.itemId}`).sort().join(' ')}`
-  } else if (alvo.startsWith('lim.')) real = caminho(limitesDeMagia(p), alvo.slice(4).split('.'))
+  } else if (alvo.startsWith('conta.'))
+    real = regrasComOpcionais(p)
+      .flatMap((r) => r.escolhas ?? [])
+      .filter((e) => e.nivel <= p.nivel && e.id.startsWith(alvo.slice(6))).length
+  else if (alvo === 'espacos') real = f.conjuracao?.espacos.join(' ').replace(/( 0)+$/, '')
+  else if (alvo.startsWith('lim.')) real = caminho(limitesDeMagia(p), alvo.slice(4).split('.'))
   else if (alvo.startsWith('pericia.')) real = f.pericias.find((x) => x.id === alvo.slice(8))?.bonus
   else real = caminho(f, alvo.split('.'))
   const rotulo = `${assercao} → o site dá ${texto(real)?.slice(0, 300)}`
