@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { LOJA, custoDasCompras, type Compras, type ItemDaLoja } from '../../../regras/dnd5e/loja'
 import { Contador } from '../../componentes/Contador'
 import { formatarNumero } from '../../util'
+import { Icone } from '../../componentes/Icone'
+import type { Edicao } from '../../../regras/dnd5e/edicoes'
+import { linhasDoItem } from './ItensComDescricao'
 
 const GRUPOS = [
   ['arma', 'Armas'],
@@ -20,9 +23,10 @@ export const emPo = (pc: number) => `${formatarNumero(pc / 100)} po`
 export const nomeNaLoja = (i: ItemDaLoja) => (i.lote > 1 ? `${i.nome} (${i.lote})` : i.nome)
 
 /** Lista de compras do equipamento inicial: o que cabe no ouro pode ser somado; o resto fica travado. */
-export function Loja({ ouro, compras, aoMudar }: { ouro: number; compras: Compras; aoMudar: (compras: Compras) => void }) {
+export function Loja({ edicao, ouro, compras, aoMudar }: { edicao: Edicao; ouro: number; compras: Compras; aoMudar: (compras: Compras) => void }) {
   const [grupo, setGrupo] = useState<ItemDaLoja['tipo']>('arma')
   const [busca, setBusca] = useState('')
+  const [aberto, setAberto] = useState('')
   const resto = ouro * 100 - custoDasCompras(compras)
   const termo = SEM_ACENTO(busca.trim())
   const lista = LOJA.filter((i) => (termo ? SEM_ACENTO(i.nome).includes(termo) : i.tipo === grupo))
@@ -71,9 +75,12 @@ export function Loja({ ouro, compras, aoMudar }: { ouro: number; compras: Compra
           const n = compras[i.id] ?? 0
           return (
             <li key={i.id}>
-              <span>
-                {nomeNaLoja(i)} <span className="suave numeros">{emPo(i.precoPc)}</span>
-              </span>
+              <button type="button" className="loja__item" aria-expanded={aberto === i.id} onClick={() => setAberto(aberto === i.id ? '' : i.id)}>
+                <span>
+                  {nomeNaLoja(i)} <span className="suave numeros">{emPo(i.precoPc)}</span>
+                </span>
+                <Icone nome="baixo" />
+              </button>
               <Contador
                 rotulo={`quantidade de ${i.nome}`}
                 valor={n}
@@ -81,6 +88,13 @@ export function Loja({ ouro, compras, aoMudar }: { ouro: number; compras: Compra
                 max={n + Math.max(0, Math.floor(resto / i.precoPc))}
                 aoMudar={(v) => mudar(i.id, v)}
               />
+              {aberto === i.id && (
+                <div className="busca-item__descricao loja__descricao">
+                  {linhasDoItem(i.id, edicao).map((linha) => (
+                    <p key={linha}>{linha}</p>
+                  ))}
+                </div>
+              )}
             </li>
           )
         })}

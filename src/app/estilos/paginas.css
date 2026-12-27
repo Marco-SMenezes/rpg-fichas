@@ -1822,6 +1822,38 @@ html.com-trilhas .pagina {
   padding-block: var(--e-4, 4px);
   border-bottom: 1px solid var(--linha);
 }
+.itens-da-opcao.busca-item__lista {
+  max-block-size: none;
+}
+.loja__lista li {
+  flex-wrap: wrap;
+}
+.loja__item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--e-8);
+  min-height: var(--toque);
+  padding: 0;
+  text-align: start;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.loja__item svg {
+  flex: none;
+  color: var(--tinta-suave);
+}
+.loja__item[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+  color: var(--acento);
+}
+.loja__descricao {
+  flex-basis: 100%;
+  border-bottom: 0;
+}
 .item__nome {
   font-weight: 700;
 }

@@ -35,6 +35,7 @@ import { EscolhaEmPainel } from '../../componentes/EscolhaEmPainel'
 import { Contador } from '../../componentes/Contador'
 import { atributosDoAumento, aumentosDaEspecieValem, pesosDosAumentosLivres } from '../../../regras/dnd5e/motor/ficha'
 import { detalheDaOpcaoDeEquipamento, nomeItens } from './equipamento'
+import { ItensComDescricao } from './ItensComDescricao'
 import { RIQUEZA_INICIAL, compraDisponivel, resultadoDaCompra, rolarRiqueza } from '../../../regras/dnd5e/loja'
 import { Loja, emPo } from './Loja'
 import { atributosAntesDoNivel, aumentosDaCriacao, planoDeNiveis } from './niveis'
@@ -1083,9 +1084,15 @@ export function PassoEquipamento({ r, mudar, editando, temRegistroDaCriacao }: P
                 </select>
               </label>
             ))}
+          <ItensComDescricao
+            edicao={edicaoDoItem(classe)}
+            itens={(escolha.opcoes[r.equipamento[escolha.id] ?? 0]?.itens ?? []).map((i) =>
+              i.itemId.startsWith('qualquer:') ? { ...i, itemId: (armasDoCoringa(i.itemId).find((a) => a.id === r.armasEscolhidas[escolha.id]) ?? armasDoCoringa(i.itemId)[0]!).id } : i,
+            )}
+          />
         </fieldset>
       ))}
-      {compra && <Loja ouro={compra.ouro} compras={r.compras} aoMudar={(compras) => mudar({ compras })} />}
+      {compra && <Loja edicao={edicaoDoItem(classe)} ouro={compra.ouro} compras={r.compras} aoMudar={(compras) => mudar({ compras })} />}
       {!comprando && <section className="bloco">
         <h3>Sempre recebe</h3>
         <p>

@@ -95,6 +95,8 @@ test('5.5: a opção de ouro deixa comprar duas cimitarras', async ({ page }, in
   await expect(page.getByText('sobram 25 po')).toBeVisible()
   await page.getByRole('radio', { name: /^B: 75 po/ }).check()
   await somar(page, 'Cimitarra', 2)
+  await page.getByRole('button', { name: /^Cimitarra / }).click()
+  await expect(page.getByText('Dano 1d6 cortante.')).toBeVisible()
   await page.screenshot({ path: info.outputPath('loja-55.png'), fullPage: true })
   const p = await criar(page)
   expect(p.inventario.find((i: { itemId: string }) => i.itemId === 'cimitarra').quantidade).toBe(2)
