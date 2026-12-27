@@ -92,6 +92,24 @@ describe('mapa', () => {
     expect(novo.indexOf('1')).toBe(11)
     expect(novo).toHaveLength(50)
   })
+  it('cresce por cima e pela esquerda levando tudo junto', () => {
+    let m = porObjeto(usarPorta(sala(), '1,1,h', 'ferro'), { x: 2, y: 2 }, 'bau')
+    m = { ...m, muros: { '2,1,h': 'tijolo' } }
+    const n = redimensionar(m, 10, 9, 2, 3)
+    expect([chaoEm(n, { x: 3, y: 4 }), chaoEm(n, { x: 1, y: 1 })]).toEqual(['p', ' '])
+    expect(n.objetos).toEqual([{ x: 4, y: 5, tipo: 'bau' }])
+    expect(portaEm(n, '3,4,h')).toEqual({ tipo: 'ferro', aberta: false })
+    expect(n.muros).toEqual({ '4,4,h': 'tijolo' })
+    const r = revelarArea('0'.repeat(48), sala(), { x: 1, y: 1 }, { x: 1, y: 1 }, true)
+    expect(revelarNoTamanhoNovo(r, 8, n, 2, 3).indexOf('1')).toBe(4 * 10 + 3)
+  })
+  it('diminuir por cima corta o que fica de fora, e a parede solta na rocha continua', () => {
+    const piso = pintarArea(mapaVazio(8, 8), { x: 0, y: 0 }, { x: 0, y: 7 }, 'p')
+    const m = { ...piso, bordas: { '5,6,h': 'parede' as const } }
+    const n = redimensionar(m, 8, 5, 0, -3)
+    expect(n.chao.split('p')).toHaveLength(6)
+    expect(n.bordas).toEqual({ '5,3,h': 'parede' })
+  })
   it('objeto grande ocupa várias casas, precisa caber e sai com um toque em qualquer delas', () => {
     const m = porObjeto(sala(), { x: 1, y: 1 }, 'mesa')
     expect(m.objetos).toHaveLength(1)

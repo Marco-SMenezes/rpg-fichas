@@ -1,6 +1,7 @@
 /** Aba Mapas (só o mestre): os mapas salvos da campanha e o editor em grade. */
 import { useEffect, useRef, useState } from 'react'
 import {
+  dentro,
   alternarCanto,
   apagarArea,
   apagarEm,
@@ -17,6 +18,7 @@ import {
   porObjeto,
   tirarObjeto,
   redimensionar,
+  perdeDesenho,
   revelarNoTamanhoNovo,
   type Mapa,
   type TipoDeObjeto,
@@ -28,7 +30,18 @@ import {
 } from '../../../mapas/mapa'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { carregarCombate, novoCombate } from '../../../nuvem/combate'
-import { apagarMapa, carregarMesa, criarMapa, listarMapas, porNaMesa, salvarMapa, tirarDaMesa, type MapaSalvo } from '../../../nuvem/mapas'
+import {
+  tirarFicha,
+  moverFicha,
+  apagarMapa,
+  carregarMesa,
+  criarMapa,
+  listarMapas,
+  porNaMesa,
+  salvarMapa,
+  tirarDaMesa,
+  type MapaSalvo,
+} from '../../../nuvem/mapas'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
@@ -104,7 +117,12 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   // A parede escolhida é a dos próximos muros; os que já existem não mudam.
   const [muro, setMuro] = useState<TipoDeParede>(salvo.dados.muro ?? 'pedra')
   const [arraste, setArraste] = useState<{ a: Ponto; b: Ponto } | null>(null)
-  const [passado, setPassado] = useState<Mapa[]>([])
+  // Quanto o desenho já andou desde que o editor abriu (crescer por cima ou pela esquerda empurra tudo).
+  const [origem, setOrigem] = useState({ x: 0, y: 0 })
+  const [passado, setPassado] = useState<{ mapa: Mapa; origem: { x: number; y: number } }[]>([])
+  const [ladoX, setLadoX] = useState<'esquerda' | 'direita'>('direita')
+  const [ladoY, setLadoY] = useState<'cima' | 'baixo'>('baixo')
+  const [corte, setCorte] = useState<{ mapa: Mapa; dx: number; dy: number } | null>(null)
   const [zoom, setZoom] = useState(30)
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
@@ -125,29 +143,48 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
 
   const mudar = (novo: Mapa) => {
     if (novo === mapa) return
-    setPassado((p) => [...p, mapa].slice(-50))
+    setPassado((p) => [...p, { mapa, origem }].slice(-50))
     setMapa(novo)
+  }
+  const andar = (novo: Mapa, dx: number, dy: number) => {
+    mudar(novo)
+    setOrigem((o) => ({ x: o.x + dx, y: o.y + dy }))
+  }
+  const mudarTamanho = (largura: number, altura: number) => {
+    const dx = ladoX === 'esquerda' ? largura - mapa.largura : 0
+    const dy = ladoY === 'cima' ? altura - mapa.altura : 0
+    const novo = redimensionar(mapa, largura, altura, dx, dy)
+    if (perdeDesenho(mapa, novo)) setCorte({ mapa: novo, dx, dy })
+    else andar(novo, dx, dy)
   }
 
   // Salva sozinho um instante depois da última mudança, e na hora ao sair da tela.
-  const atual = useRef({ nome: salvo.nome, mapa: salvo.dados })
+  const atual = useRef({ nome: salvo.nome, mapa: salvo.dados, origem })
   const gravado = useRef(atual.current)
-  atual.current = { nome, mapa }
+  atual.current = { nome, mapa, origem }
   const fila = useRef(Promise.resolve())
   const gravar = useRef(() => {
     fila.current = fila.current.then(async () => {
       const v = atual.current
       if (v.nome === gravado.current.nome && v.mapa === gravado.current.mapa) return
+      const dx = v.origem.x - gravado.current.origem.x
+      const dy = v.origem.y - gravado.current.origem.y
       setEstado('Salvando…')
       try {
         await salvarMapa(salvo.id, v.nome, v.mapa)
         gravado.current = v
         // Se este mapa está na mesa, a mesa recebe a mudança.
         const combate = (await carregarCombate(c.id)).combate
-        const naMesa = combate ? (await carregarMesa(combate.id)).naMesa : null
-        if (combate && naMesa?.mapa_id === salvo.id) {
-          const r = naMesa.vista.revelado
-          await porNaMesa(combate.id, salvo.id, v.mapa, r && revelarNoTamanhoNovo(r, naMesa.vista.largura, v.mapa))
+        const mesa = combate ? await carregarMesa(combate.id) : null
+        if (combate && mesa?.naMesa?.mapa_id === salvo.id) {
+          const { revelado: r, largura } = mesa.naMesa.vista
+          await porNaMesa(combate.id, salvo.id, v.mapa, r && revelarNoTamanhoNovo(r, largura, v.mapa, dx, dy))
+          // As fichas andam junto com o desenho; a que ficou fora do mapa sai dele.
+          if (dx || dy)
+            for (const [id, p] of Object.entries(mesa.posicoes)) {
+              const casa = { x: p.x + dx, y: p.y + dy }
+              await (dentro(v.mapa, casa) ? moverFicha(id, combate.id, casa) : tirarFicha(id))
+            }
         }
         setEstado('Salvo')
         setErro('')
@@ -209,10 +246,10 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
     }
   }
 
-  const medida = (rotulo: string, valor: number, aplicar: (n: number) => Mapa) => (
+  const medida = (rotulo: string, valor: number, aplicar: (n: number) => void) => (
     <label>
       {rotulo}
-      <select value={valor} onChange={(e) => mudar(aplicar(Number(e.target.value)))}>
+      <select value={valor} onChange={(e) => aplicar(Number(e.target.value))}>
         {[...new Set([MIN_LADO, 10, 15, 20, 25, 30, 35, MAX_LADO, valor])]
           .sort((a, b) => a - b)
           .map((n) => (
@@ -222,6 +259,17 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           ))}
       </select>
     </label>
+  )
+
+  /** De que lado o mapa ganha ou perde casas. */
+  const lados = <L extends string>(rotulo: string, opcoes: L[], escolhido: L, escolher: (l: L) => void) => (
+    <div className="segmentos segmentos--iguais" role="group" aria-label={rotulo}>
+      {opcoes.map((l) => (
+        <button key={l} type="button" aria-pressed={escolhido === l} onClick={() => escolher(l)}>
+          {l[0]!.toUpperCase() + l.slice(1)}
+        </button>
+      ))}
+    </div>
   )
 
   return (
@@ -282,7 +330,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
             className="botao"
             disabled={!passado.length}
             onClick={() => {
-              setMapa(passado[passado.length - 1]!)
+              setMapa(passado[passado.length - 1]!.mapa)
+              setOrigem(passado[passado.length - 1]!.origem)
               setPassado((p) => p.slice(0, -1))
             }}
           >
@@ -297,8 +346,14 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
         </div>
         <SeletorDeDefinicao />
         <div className="mapa__medidas">
-          {medida('Largura', mapa.largura, (n) => redimensionar(mapa, n, mapa.altura))}
-          {medida('Altura', mapa.altura, (n) => redimensionar(mapa, mapa.largura, n))}
+          <div className="mapa__medida">
+            {medida('Largura', mapa.largura, (n) => mudarTamanho(n, mapa.altura))}
+            {lados('Lado que muda na horizontal', ['esquerda', 'direita'], ladoX, setLadoX)}
+          </div>
+          <div className="mapa__medida">
+            {medida('Altura', mapa.altura, (n) => mudarTamanho(mapa.largura, n))}
+            {lados('Lado que muda na vertical', ['cima', 'baixo'], ladoY, setLadoY)}
+          </div>
         </div>
         <button type="button" className="botao botao--primario" onClick={() => void usarNoCombate()}>
           Usar no combate
@@ -308,6 +363,30 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
           Apagar mapa
         </button>
       </div>
+      <Dialogo
+        aberto={!!corte}
+        titulo="Diminuir apaga parte do desenho"
+        aoFechar={() => setCorte(null)}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={() => setCorte(null)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="botao botao--primario"
+              onClick={() => {
+                andar(corte!.mapa, corte!.dx, corte!.dy)
+                setCorte(null)
+              }}
+            >
+              Diminuir
+            </button>
+          </>
+        }
+      >
+        <p>O que está na beira que vai sair some do mapa.</p>
+      </Dialogo>
       <Dialogo
         aberto={apagando}
         titulo={`Apagar ${nome}?`}
