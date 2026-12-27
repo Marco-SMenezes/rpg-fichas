@@ -1690,7 +1690,7 @@ html.com-trilhas .pagina {
   grid-template-areas:
     'nome qtd lixo'
     'cargas cargas cargas'
-    'mais uso uso';
+    'mais mais mais';
   align-items: center;
   column-gap: var(--e-8);
   padding: var(--e-8) 0;
@@ -1722,8 +1722,12 @@ html.com-trilhas .pagina {
   padding-top: var(--e-8);
 }
 .item__uso {
-  grid-area: uso;
+  /* na linha de "Descrição e mais", por cima do lado direito dela */
+  grid-row: 3;
+  grid-column: 2 / -1;
   justify-self: end;
+  align-self: start;
+  z-index: 1;
   display: flex;
   gap: var(--e-12);
 }
@@ -1731,9 +1735,10 @@ html.com-trilhas .pagina {
   grid-area: mais;
   font-size: var(--t-14);
 }
-.item__notas[open] {
-  grid-column: 1 / -1;
-  grid-row: 4;
+/* Com "Em uso" ao lado, o título fica da mesma altura da caixa, e a descrição começa abaixo dela.
+   A seção não muda de lugar ao abrir ou fechar: se mudasse, a animação de fechar pularia. */
+.item:has(.item__uso) .item__notas summary {
+  padding-block: var(--e-12);
 }
 .item__notas summary {
   cursor: pointer;
