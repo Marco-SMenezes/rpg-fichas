@@ -669,3 +669,81 @@ export function vistaDaMesa(m: Mapa, revelado: string | null): VistaDaMesa {
   })
   return { ...comCantos(vista, cantos), revelado }
 }
+
+/** O que dá para pegar no mapa: um objeto, ou a porta ou janela numa borda. */
+export type Peca = { objeto: Objeto } | { chave: string }
+
+/** A peça debaixo do dedo: a porta ou janela se o toque foi junto da borda dela, senão o objeto de cima. */
+export function pecaEm(m: Mapa, p: Casa & { fx: number; fy: number }): Peca | null {
+  const { chave, distancia } = bordaPerto(p)
+  const abertura = m.bordas[chave] === 'porta' || m.bordas[chave] === 'janela'
+  if (abertura && distancia <= 0.25) return { chave }
+  const [objeto] = m.objetos.filter((o) => ocupa(o, p)).sort((a, b) => camada(b.tipo) - camada(a.tipo))
+  if (objeto) return { objeto }
+  return abertura ? { chave } : null
+}
+
+/** Inteiro no piso e sem subir em outra peça da mesma camada. */
+const livre = (m: Mapa, o: Objeto, menos: Objeto) =>
+  casasDoObjeto(o).every((k) => cabe(m, o.tipo, k) && !m.objetos.some((v) => v !== menos && camada(v.tipo) === camada(o.tipo) && ocupa(v, k)))
+
+const trocarObjeto = (m: Mapa, de: Objeto, por: Objeto): Mapa => ({ ...m, objetos: m.objetos.map((o) => (o === de ? por : o)) })
+
+/** Leva o objeto para outra casa; onde ele não cabe, o mapa fica como está. */
+export function moverObjeto(m: Mapa, o: Objeto, para: Casa): Mapa {
+  if (para.x === o.x && para.y === o.y) return m
+  const novo = { ...o, x: para.x, y: para.y }
+  return livre(m, novo, o) ? trocarObjeto(m, o, novo) : m
+}
+
+/**
+ * Um quarto de volta. Se deitada a peça não cabe a partir da mesma casa (encostada no muro, por exemplo),
+ * ela chega para o lado, sem sair de cima de onde estava.
+ */
+export function girarObjeto(m: Mapa, o: Objeto): { mapa: Mapa; objeto: Objeto } {
+  const antes = casasDoObjeto(o)
+  for (let i = 1; i < 4; i++) {
+    const giro = ((o.giro ?? 0) + i) % 4
+    const { giro: _, ...base } = o
+    const girado: Objeto = giro ? { ...base, giro: giro as 1 | 2 | 3 } : base
+    const alcance = [0, -1, 1, -2, 2]
+    const lugares = alcance.flatMap((dy) => alcance.map((dx) => ({ ...girado, x: o.x + dx, y: o.y + dy })))
+    lugares.sort((a, b) => Math.abs(a.x - o.x) + Math.abs(a.y - o.y) - (Math.abs(b.x - o.x) + Math.abs(b.y - o.y)))
+    const cabivel = lugares.find((n) => casasDoObjeto(n).some((k) => antes.some((c) => c.x === k.x && c.y === k.y)) && livre(m, n, o))
+    if (cabivel) return { mapa: trocarObjeto(m, o, cabivel), objeto: cabivel }
+  }
+  return { mapa: m, objeto: o }
+}
+
+/** O trecho de parede reto mais perto do ponto, para a porta ou a janela escorregar até ele. */
+export function paredePerto(m: Mapa, fx: number, fy: number, atual: string): string | null {
+  const distancia = (k: string) => {
+    const [x, y, d] = k.split(',')
+    return Math.hypot(fx - Number(x) - (d === 'h' ? 0.5 : 0), fy - Number(y) - (d === 'h' ? 0 : 0.5))
+  }
+  const [perto] = [atual, ...paredes(m).filter((k) => /[hv]$/.test(k) && m.bordas[k] !== 'janela')].sort((a, b) => distancia(a) - distancia(b))
+  return distancia(perto!) <= 1 ? perto! : null
+}
+
+/** Leva a porta ou a janela para outro trecho de parede, com o tipo e o estado dela. */
+export function moverAbertura(m: Mapa, de: string, para: string): Mapa {
+  const tipo = m.bordas[de]
+  if (de === para || (tipo !== 'porta' && tipo !== 'janela')) return m
+  if (!paredes(m).includes(para) || m.bordas[para] === 'janela') return m
+  const bordas: Mapa['bordas'] = { ...m.bordas, [para]: tipo }
+  delete bordas[de]
+  // No meio das salas, a parede volta ao lugar de onde a peça saiu se havia parede continuando ao lado.
+  const [x, y, d] = de.split(',')
+  const aoLado = [-1, 1].map((i) => (d === 'h' ? `${Number(x) + i},${y},h` : `${x},${Number(y) + i},v`))
+  const linha = new Set([...paredes(m), ...Object.keys(m.bordas).filter((k) => m.bordas[k] === 'porta')])
+  if (vizinhasDaBorda(de).every((c) => andavel(m, c)) && aoLado.some((k) => linha.has(k))) bordas[de] = 'parede'
+  const levar = <T,>(de_: Record<string, T> | undefined) => {
+    const r = { ...de_ }
+    delete r[para]
+    if (r[de] !== undefined) r[para] = r[de]
+    delete r[de]
+    return r
+  }
+  const muros = { ...m.muros, [de]: muroEm(m, de), [para]: muroEm(m, para) }
+  return comMuros(comPortas({ ...m, bordas, janelas: levar(m.janelas) }, levar(m.portas)), muros)
+}

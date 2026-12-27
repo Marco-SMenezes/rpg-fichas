@@ -8,6 +8,13 @@ import { tamanhoDoObjeto, type TipoDeEstilo, type TipoDeJanela, type TipoDeObjet
 import { JanelaDoMapa } from './PortaDoMapa'
 
 const SIMBOLOS = {
+  // Uma peça pega, com os cantos marcados.
+  ajustar: (
+    <>
+      <path d="M4 10V4h6M20 4h6v6M26 20v6h-6M10 26H4v-6" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" />
+      <rect x={10} y={10} width={10} height={10} rx={1.5} fill="currentColor" />
+    </>
+  ),
   mover: (
     <path d="M15 3l4 5h-2.800v5.800H22V11l5 4-5 4v-2.800h-5.800V22H19l-4 5-4-5h2.800v-5.800H8V19l-5-4 5-4v2.800h5.800V8H11z" fill="currentColor" />
   ),
