@@ -193,6 +193,10 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
     })
   }
   const adicionais = [
+    // O campo Deslocamento é pequeno: escalada, natação e voo entram aqui.
+    f.movimentos.length
+      ? `Deslocamento de ${f.movimentos.map((m) => `${{ escalada: 'escalada', natacao: 'natação', voo: 'voo' }[m.tipo]} ${String(m.metros).replace('.', ',')} m`).join(', ')}`
+      : '',
     ...f.recursos.map(
       (r) =>
         `${r.nome}: ${r.maximo === null ? 'ilimitado' : `${Math.max(0, r.maximo - r.gastos)}/${r.maximo}`} (${r.recarga === 'curto' ? 'descanso curto' : 'descanso longo'})`,

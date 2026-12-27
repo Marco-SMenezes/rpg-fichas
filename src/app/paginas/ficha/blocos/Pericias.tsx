@@ -130,7 +130,11 @@ export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
             <button
               type="button"
               className="linha"
-              onClick={() => rolar(expressaoTeste(f.ferramentasDeLadrao!), { rotulo: 'Ferramentas de ladrão' })}
+              onClick={() => {
+                // Talento Confiável vale para ferramenta com proficiência, e o Sortudo do halfling para qualquer teste.
+                const confiavel = f.habilidades.some((h) => h.nome === 'Talento Confiável')
+                rolar(expressaoTeste(f.ferramentasDeLadrao!), { rotulo: 'Ferramentas de ladrão', sortudo: f.sortudo, minimoNoD20: confiavel ? 10 : undefined })
+              }}
             >
               <span className={`marca marca--cheia ${p.especializacoes.includes('ferramentasDeLadrao') ? 'marca--dupla' : ''}`} aria-hidden="true" />
               <span className="linha__nome">

@@ -4,10 +4,13 @@
  * marcado, vários alvos de uma vez (quem passa na salvaguarda toma metade). Sem atacante (botão do alto da tela) o
  * diálogo é só de dano em área, para armadilhas e magias de fora. Rolar o dano pelo app continua possível.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AtaqueDeCombate } from '../../../combate/ataques'
+import { avisoDoAlvo } from '../../../combate/condicoesDoAlvo'
 import { danoComEfeito, danoDaSalvaguarda, efeitoDoDano, NOME_DO_EFEITO } from '../../../combate/dano'
+import { lerFichaDaMesa } from '../../../nuvem/campanhas'
 import { registrarAtaqueDoMestre, type Participante } from '../../../nuvem/combate'
+import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { sinal } from '../../../rolagem/rolagem'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -18,7 +21,11 @@ export interface AlvoDoDano {
   p: Participante
   /** O bloco do monstro, para a resistência, a vulnerabilidade e a imunidade valerem sozinhas. */
   monstro: Monstro | null
+  /** Condições do alvo, para o aviso de vantagem (monstro: do segredo; jogador: da linha). */
+  condicoes: string[]
 }
+
+type Defesas = Pick<Monstro, 'resistencias' | 'vulnerabilidades' | 'imunidades'>
 
 interface Props {
   aberto: boolean
@@ -55,6 +62,29 @@ export function DialogoDoAtaque({ aberto, aoFechar, atacante, ataques, alvos, ap
   const [passaram, setPassaram] = useState<Set<string>>(new Set())
   const [abertoAntes, setAbertoAntes] = useState(false)
 
+  // Resistências e imunidades dos jogadores (espécie, classe, fúria ligada) saem da ficha de cada um.
+  const [dosJogadores, setDosJogadores] = useState<Record<string, Defesas>>({})
+  const jogadores = alvos.filter((a) => !a.monstro && a.p.personagem_id).map((a) => `${a.p.id} ${a.p.personagem_id}`).join(',')
+  useEffect(() => {
+    if (!aberto || !jogadores) return
+    let vale = true
+    for (const par of jogadores.split(',')) {
+      const [id, personagem] = par.split(' ') as [string, string]
+      lerFichaDaMesa(personagem)
+        .then((ficha) => {
+          if (!vale || ficha?.tipo !== 'dnd5e') return
+          const f = calcularFicha(ficha.personagem)
+          const d = { resistencias: f.resistenciasDano.join('; '), imunidades: f.imunidadesDano.join('; '), vulnerabilidades: '' }
+          setDosJogadores((antes) => ({ ...antes, [id]: d }))
+        })
+        // Sem a ficha, o dano entra inteiro e o mestre ajusta.
+        .catch(() => undefined)
+    }
+    return () => {
+      vale = false
+    }
+  }, [aberto, jogadores])
+
   // Cada vez que abre é um ataque novo.
   if (aberto !== abertoAntes) {
     setAbertoAntes(aberto)
@@ -90,7 +120,10 @@ export function DialogoDoAtaque({ aberto, aoFechar, atacante, ataques, alvos, ap
 
   const atingidos = emArea ? alvos.filter((a) => escolhidos.has(a.p.id)) : alvos.filter((a) => a.p.id === alvoId)
   const calculos = atingidos.map((a) => {
-    const efeito = a.monstro ? efeitoDoDano(a.monstro, tipo, magico || emArea) : null
+    const defesas = a.monstro ?? dosJogadores[a.p.id]
+    let efeito = defesas ? efeitoDoDano(defesas, tipo, magico || emArea) : null
+    // Petrificado resiste a todo dano (LdJ p. 291).
+    if (!efeito && a.condicoes.includes('Petrificado')) efeito = 'resistencia'
     const base = emArea ? danoDaSalvaguarda(dano, passaram.has(a.p.id)) : dano
     return { ...a, efeito, n: danoComEfeito(base, efeito) }
   })
@@ -268,6 +301,11 @@ export function DialogoDoAtaque({ aberto, aoFechar, atacante, ataques, alvos, ap
                 ))}
               </select>
             </div>
+            {calculos[0] && avisoDoAlvo(calculos[0].condicoes) && (
+              <p className="nota" role="status">
+                {avisoDoAlvo(calculos[0].condicoes)}
+              </p>
+            )}
             {calculos[0] && dano > 0 && (
               <p className="suave numeros" role="status">
                 {calculos[0].n} de dano{calculos[0].efeito ? ` (${NOME_DO_EFEITO[calculos[0].efeito]} a ${tipo})` : ''}

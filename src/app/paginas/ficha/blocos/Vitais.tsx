@@ -97,7 +97,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           aoRolar={() => {
             const cd = Math.max(10, Math.floor(danoConc / 2))
             const c = rolagemDeConcentracao(f)
-            const r = rolar(c.expressao, { rotulo: `Concentração (CD ${cd})${c.sufixo}`, modo: c.modo })
+            const r = rolar(c.expressao, { rotulo: `Concentração (CD ${cd})${c.sufixo}`, modo: c.modo, sortudo: c.sortudo })
             if (!r) return
             if (r.total < cd) {
               atualizar(encerrarConcentracao(p))
@@ -156,7 +156,7 @@ function TestesContraMorte({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'at
   const { sucessos, falhas } = p.estado.morte
   const rolarTeste = () => {
     const c = rolagemContraMorte(f)
-    const r = rolar(c.expressao, { rotulo: `Teste contra a morte${c.sufixo}`, modo: c.modo })
+    const r = rolar(c.expressao, { rotulo: `Teste contra a morte${c.sufixo}`, modo: c.modo, sortudo: c.sortudo })
     if (r?.d20) atualizar(salvamentoContraMorte(p, r.d20, r.total))
   }
   const marcas = (tipo: 'sucessos' | 'falhas', atual: number) => (

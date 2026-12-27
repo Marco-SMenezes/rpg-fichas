@@ -21,12 +21,14 @@ function ataqueNaFicha(ficha: Personagem, f: ReturnType<typeof calcularFicha>, q
  * O banco confere a CA secreta do monstro e recebe o dano do acerto (uma vez). O mestre ataca por outro
  * caminho (DanoDoAtaque): os dados rolam na mesa e ele só informa o dano.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { type AtaqueDeCombate, type Resultado } from '../../../combate/ataques'
+import { efeitoDasCondicoesDoAlvo } from '../../../combate/condicoesDoAlvo'
 import { calcularFicha, type Ataque } from '../../../regras/dnd5e/motor/ficha'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
 import { useOpcoesDoAtaque } from '../ficha/blocos/opcoesDoAtaque'
-import { atacarMonstro, causarDano, type Participante } from '../../../nuvem/combate'
+import { atacarMonstro, causarDano, condicoesDoAlvo, type Participante } from '../../../nuvem/combate'
+import { modoDeD20 } from '../../../regras/dnd5e/motor/vantagens'
 import { sinal, type Modo } from '../../../rolagem/rolagem'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
@@ -92,20 +94,45 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
   const f = ficha ? calcularFicha(ficha) : null
   const fera = !!ficha?.estado.forma
   const daFicha = aberto && ficha && f && ataque ? (ataqueNaFicha(ficha, f, ataques[qual] ? qual : 0, ataque) ?? null) : null
+  // O que o alvo está sofrendo muda o ataque (caído, atordoado…). Sem resposta do banco, nada muda.
+  const alvoEscolhido = (alvos.find((a) => a.p.id === alvoId) ?? alvos[0])?.p.id
+  const [doAlvo, setDoAlvo] = useState<{ id: string; condicoes: string[] }>({ id: '', condicoes: [] })
+  useEffect(() => {
+    if (!aberto || !alvoEscolhido) return
+    let vale = true
+    condicoesDoAlvo(alvoEscolhido)
+      .then((condicoes) => vale && setDoAlvo({ id: alvoEscolhido, condicoes }))
+      .catch(() => vale && setDoAlvo({ id: '', condicoes: [] }))
+    return () => {
+      vale = false
+    }
+  }, [aberto, alvoEscolhido])
+  const efeitoNoAlvo = efeitoDasCondicoesDoAlvo(doAlvo.id === alvoEscolhido ? doAlvo.condicoes : [], daFicha ? !daFicha.aDistancia : null)
+  const motivosDoAlvo = [
+    efeitoNoAlvo.vantagem.length ? `Vantagem: ${efeitoNoAlvo.vantagem.join(', ')}.` : '',
+    efeitoNoAlvo.desvantagem.length ? `Desvantagem: ${efeitoNoAlvo.desvantagem.join(', ')}.` : '',
+    efeitoNoAlvo.acertoCritico ? 'Acerto é crítico.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   const opcoes = useOpcoesDoAtaque({
     ataque: daFicha,
     furtivo: fera ? null : (f?.ataqueFurtivo ?? null),
     assassino: ficha?.subclasseId === 'assassino' && ficha.nivel >= 3,
     // A armadura do druida não atrapalha a fera: ficam só as desvantagens que valem para qualquer atributo.
-    desvantagens: (f?.desvantagens ?? []).filter((d) => !fera || !d.atributos),
+    desvantagens: [
+      ...(f?.desvantagens ?? []).filter((d) => !fera || !d.atributos),
+      ...efeitoNoAlvo.desvantagem.map((origem) => ({ em: 'ataque' as const, origem })),
+    ],
     extras: f?.dadosExtras ?? [],
     danosExtras: fera ? [] : (f?.danosExtras ?? []),
     dicas: fera ? [] : (f?.dicasDeAtaque ?? []),
-    vantagemDe: f?.vantagemNosAtaques ?? [],
+    vantagemDe: [...(f?.vantagemNosAtaques ?? []), ...efeitoNoAlvo.vantagem],
     p: ficha ?? null,
     espacos: f?.conjuracao?.espacos ?? [],
     atualizar: (novo) => void personagens.salvar(novo),
     criticoNaMao: false,
+    sortudo: f?.sortudo,
   })
   const alvo = alvos.find((a) => a.p.id === alvoId) ?? alvos[0]
   if (!ataque || !alvo)
@@ -122,13 +149,17 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
   async function rolarAtaque() {
     setErro('')
     const j = opcoes.jogada()
-    const r = j ? rolar(j.expressao, { rotulo: `${rotulo}${j.sufixo}`, modo: j.modo }) : rolar(`1d20${sinal(ataque!.bonus)}`, { rotulo, modo })
+    const r = j ? rolar(j.expressao, { rotulo: `${rotulo}${j.sufixo}`, modo: j.modo, sortudo: j.sortudo }) : rolar(`1d20${sinal(ataque!.bonus)}`, {
+          rotulo,
+          modo: modoDeD20(modo, efeitoNoAlvo.vantagem.length > 0, efeitoNoAlvo.desvantagem.length > 0),
+          sortudo: f?.sortudo,
+        })
     if (!r) return
     setEstado('ocupado')
     try {
       const resp = await atacarMonstro(atacante.id, alvo!.p.id, arma, r.total, r.d20 ?? 0)
       const resultado: Resultado = resp.acertou
-        ? opcoes.surpreso || (r.d20 ?? 0) >= margemCritico
+        ? opcoes.surpreso || efeitoNoAlvo.acertoCritico || (r.d20 ?? 0) >= margemCritico
           ? 'critico'
           : 'acerto'
         : r.d20 === 1
@@ -144,7 +175,7 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
 
   function rolarDano() {
     const d = opcoes.dano()
-    const r = rolar(d?.expressao ?? ataque!.dano, { rotulo: `${rotulo} (dano)${d?.sufixo ?? ''}`, critico: rolado?.resultado === 'critico', extraNoCritico: d?.extraNoCritico })
+    const r = rolar(d?.expressao ?? ataque!.dano, { rotulo: `${rotulo} (dano)${d?.sufixo ?? ''}`, critico: rolado?.resultado === 'critico', extraNoCritico: d?.extraNoCritico, dadosDaArma: d?.dadosDaArma })
     if (!r) return
     setDano(r.total)
     d?.gastar()
@@ -187,6 +218,12 @@ export function DialogoAtaque({ aberto, aoFechar, atacante, ataques, alvos, marg
             ))}
           </select>
         </label>
+
+        {motivosDoAlvo && (
+          <p className="nota" role="status">
+            {motivosDoAlvo}
+          </p>
+        )}
 
         {!rolado ? (
           <>

@@ -361,6 +361,11 @@ export async function atacarMonstro(
   return (await chamar((c) => c.rpc('atacar', { atacante, alvo, arma, total, dado }))) as { acertou: boolean; ataque: number | null }
 }
 
+/** As condições de um monstro que mudam o ataque contra ele (o resto do segredo continua só com o mestre). */
+export async function condicoesDoAlvo(alvo: string): Promise<string[]> {
+  return ((await chamar((c) => c.rpc('condicoes_do_alvo', { alvo }))) as string[] | null) ?? []
+}
+
 /** O dano do acerto conferido (vale uma vez). */
 export async function causarDano(ataque: number, dano: number) {
   await chamar((c) => c.rpc('causar_dano', { ataque, dano: Math.max(0, Math.trunc(dano)) }))

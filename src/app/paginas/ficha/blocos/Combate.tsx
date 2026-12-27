@@ -94,6 +94,7 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
         vantagemDe={f.vantagemNosAtaques}
         p={p}
         espacos={f.conjuracao?.espacos ?? []}
+        sortudo={f.sortudo}
         atualizar={atualizar}
         aoFechar={() => setAtaque(null)}
       />
@@ -128,6 +129,7 @@ function DialogoAtaque(props: {
   vantagemDe: string[]
   p: Personagem
   espacos: number[]
+  sortudo: boolean
   atualizar: (novo: Personagem) => void
   aoFechar: () => void
 }) {
@@ -152,7 +154,7 @@ function DialogoAtaque(props: {
               className="botao botao--primario"
               onClick={() => {
                 const j = o.jogada()!
-                rolar(j.expressao, { rotulo: `Ataque: ${ataque.nome}${j.sufixo}`, modo: j.modo })
+                rolar(j.expressao, { rotulo: `Ataque: ${ataque.nome}${j.sufixo}`, modo: j.modo, sortudo: j.sortudo })
                 aoFechar()
               }}
             >
@@ -163,7 +165,7 @@ function DialogoAtaque(props: {
               className="botao"
               onClick={() => {
                 const d = o.dano()!
-                rolar(d.expressao, { rotulo: `Dano: ${ataque.nome}${d.sufixo}`, critico: d.critico, extraNoCritico: d.extraNoCritico })
+                rolar(d.expressao, { rotulo: `Dano: ${ataque.nome}${d.sufixo}`, critico: d.critico, extraNoCritico: d.extraNoCritico, dadosDaArma: d.dadosDaArma })
                 d.gastar()
                 aoFechar()
               }}

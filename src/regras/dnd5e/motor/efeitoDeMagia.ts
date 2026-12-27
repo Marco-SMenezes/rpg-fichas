@@ -56,6 +56,10 @@ export interface ContextoDoEfeito {
   bonusPorProjetil?: number
   /** Somado na cura de pontos de vida (Discípulo da Vida). */
   bonusNaCura?: number
+  /** Somado uma vez no dano (Evocação Potencializada, Afinidade Elemental…). */
+  bonusNoDano?: number
+  /** Cura Suprema: cada dado de cura vale o máximo. */
+  curaMaxima?: boolean
 }
 
 export interface PlanoDeMagia {
@@ -134,11 +138,13 @@ export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: Con
     ? somarExpressoes(
         partes(e.truque === 'dados' ? repetirDados(e.dano, multiplicadorDeTruque(ctx.nivelDoPersonagem)) : e.dano, porProjetil ? projeteis : 1),
         String((ctx.bonusPorProjetil ?? 0) * projeteis),
+        String(ctx.bonusNoDano ?? 0),
       )
     : null
   // PV temporários (rótulo próprio) não são cura: ficam sem o bônus.
   const bonusNaCura = e.rotuloCura ? 0 : (ctx.bonusNaCura ?? 0)
-  const cura = e.cura ? somarExpressoes(partes(e.cura, 1, e.somaModNaCura ? ctx.mod : somaMod), String(bonusNaCura)) : null
+  const curaRolada = e.cura ? somarExpressoes(partes(e.cura, 1, e.somaModNaCura ? ctx.mod : somaMod), String(bonusNaCura)) : null
+  const cura = curaRolada && ctx.curaMaxima && !e.rotuloCura ? noMaximo(curaRolada) : curaRolada
 
   return {
     ataque: e.ataque ? ctx.ataque : null,
@@ -164,6 +170,9 @@ export function planoDaMagia(m: Pick<Magia, 'id' | 'nivel' | 'efeito'>, ctx: Con
     limitePv: e.limitePv ?? null,
   }
 }
+
+/** Troca cada dado pelo seu valor máximo ("2d8+3" → "19"). */
+const noMaximo = (expressao: string): string => somarExpressoes(expressao.replace(/(\d+)d(\d+)/g, (_, n, lados) => String(Number(n) * Number(lados))))
 
 /** Multiplica só a quantidade de dados ("1d8" × 2 = "2d8"), sem mexer em valores fixos. */
 function repetirDados(expressao: string, vezes: number): string {

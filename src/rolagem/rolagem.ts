@@ -107,6 +107,12 @@ export interface OpcoesDeRolagem {
   extraNoCritico?: string
   aleatorio?: Aleatorio
   secreta?: boolean
+  /** Sortudo do halfling: um 1 no d20 é rolado de novo e vale o novo resultado. */
+  sortudo?: boolean
+  /** Talento Confiável: o d20 abaixo disto conta como isto. */
+  minimoNoD20?: number
+  /** Armas Grandes: vale nos dados da arma, que são o primeiro grupo da expressão (e os do crítico a mais). */
+  dadosDaArma?: { rerolar: number } | { minimo: number }
 }
 
 export function rolar(texto: string, opcoes: OpcoesDeRolagem = {}): Rolagem | null {
@@ -122,23 +128,26 @@ export function rolar(texto: string, opcoes: OpcoesDeRolagem = {}): Rolagem | nu
   const aMais = critico && opcoes.extraNoCritico ? (interpretar(opcoes.extraNoCritico)?.dados ?? []) : []
   for (const [i, termo] of [...expressao.dados, ...aMais].entries()) {
     const quantidade = critico && i < expressao.dados.length ? termo.quantidade * 2 : termo.quantidade
-    const comVantagem = termo.lados === 20 && quantidade === 1 && modo !== 'normal'
-    if (comVantagem) {
-      const a = rolarDado(20, aleatorio)
-      const b = rolarDado(20, aleatorio)
-      const fica = modo === 'vantagem' ? Math.max(a, b) : Math.min(a, b)
-      const descartaPrimeiro = a !== fica
-      dados.push({ lados: 20, valor: a, descartado: descartaPrimeiro })
-      dados.push({ lados: 20, valor: b, descartado: !descartaPrimeiro })
-      d20 = fica
-      soma += fica
+    // Um d20 sozinho é o teste: vantagem, Sortudo e Talento Confiável entram aqui.
+    if (termo.lados === 20 && quantidade === 1 && !termo.regra) {
+      const { dadosDoTeste, vale } = rolarTesteD20(modo, aleatorio, opcoes)
+      dados.push(...dadosDoTeste)
+      d20 = vale
+      soma += vale
       continue
     }
-    const grupo: ResultadoDado[] = Array.from({ length: quantidade }, () => ({
-      lados: termo.lados,
-      valor: rolarDado(termo.lados, aleatorio),
-      descartado: false,
-    }))
+    // Os dados da arma são o primeiro grupo e os que só entram no crítico.
+    const daArma = i === 0 || i >= expressao.dados.length ? opcoes.dadosDaArma : undefined
+    const grupo: ResultadoDado[] = []
+    for (let n = 0; n < quantidade; n++) {
+      let valor = rolarDado(termo.lados, aleatorio)
+      if (daArma && 'rerolar' in daArma && valor <= daArma.rerolar) {
+        dados.push({ lados: termo.lados, valor, descartado: true })
+        valor = rolarDado(termo.lados, aleatorio)
+      }
+      if (daArma && 'minimo' in daArma) valor = Math.max(valor, daArma.minimo)
+      grupo.push({ lados: termo.lados, valor, descartado: false })
+    }
     aplicarRegra(grupo, termo.regra)
     dados.push(...grupo)
     const valendo = grupo.filter((d) => !d.descartado)
@@ -160,6 +169,26 @@ export function rolar(texto: string, opcoes: OpcoesDeRolagem = {}): Rolagem | nu
   }
   if (opcoes.secreta) r.secreta = true
   return r
+}
+
+/** O d20 de um teste: um ou dois dados (vantagem), o 1 rolado de novo (Sortudo) e o piso (Talento Confiável). */
+function rolarTesteD20(modo: Modo, aleatorio: Aleatorio, opcoes: OpcoesDeRolagem): { dadosDoTeste: ResultadoDado[]; vale: number } {
+  const valores = Array.from({ length: modo === 'normal' ? 1 : 2 }, () => rolarDado(20, aleatorio))
+  const trocados: ResultadoDado[] = []
+  const um = opcoes.sortudo ? valores.indexOf(1) : -1
+  if (um >= 0) {
+    trocados.push({ lados: 20, valor: 1, descartado: true })
+    valores[um] = rolarDado(20, aleatorio)
+  }
+  let vale = modo === 'desvantagem' ? Math.min(...valores) : Math.max(...valores)
+  const fica = valores.indexOf(vale)
+  const dadosDoTeste = [...trocados, ...valores.map((valor, i) => ({ lados: 20, valor, descartado: i !== fica }))]
+  if (opcoes.minimoNoD20 && vale < opcoes.minimoNoD20) {
+    for (const d of dadosDoTeste) d.descartado = true
+    vale = opcoes.minimoNoD20
+    dadosDoTeste.push({ lados: 20, valor: vale, descartado: false })
+  }
+  return { dadosDoTeste, vale }
 }
 
 /** Marca como descartados os dados que a regra tira da conta. */

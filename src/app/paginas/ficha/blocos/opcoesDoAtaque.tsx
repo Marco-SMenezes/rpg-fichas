@@ -1,3 +1,4 @@
+import { edicaoDaFicha } from '../../../../regras/dnd5e/edicoes'
 /**
  * O que a pessoa marca num ataque (vantagem, condições, Ataque Furtivo, Destruição Divina, talentos…) e a conta que sai disso.
  * A janela de ataque da ficha e a do combate da campanha usam a mesma, para os dois darem o mesmo resultado.
@@ -31,6 +32,8 @@ export interface EntradaDoAtaque {
   atualizar: (novo: Personagem) => void
   /** Na campanha quem diz se foi crítico é o resultado do ataque, não uma caixa marcada. */
   criticoNaMao?: boolean
+  /** Sortudo do halfling. */
+  sortudo?: boolean
 }
 
 export function useOpcoesDoAtaque({
@@ -46,6 +49,7 @@ export function useOpcoesDoAtaque({
   espacos,
   atualizar,
   criticoNaMao = true,
+  sortudo,
 }: EntradaDoAtaque) {
   const { modo: modoGlobal } = useRolador()
   const [modo, setModo] = useState<Modo>('normal')
@@ -60,7 +64,12 @@ export function useOpcoesDoAtaque({
   const [espacoDaDestruicao, setEspacoDaDestruicao] = useState(1)
   const [contraEspecial, setContraEspecial] = useState(false)
   // Só os efeitos que cabem na arma deste ataque (Pesada, à distância…).
-  const danosExtras = ataque ? todosOsDanosExtras.filter((d) => efeitoServeAoAtaque(ataque, d)) : []
+  const danosExtras = ataque
+    ? todosOsDanosExtras.filter(
+        // Destruição Divina de 2014 é de ataque com arma: não vale no desarmado.
+        (d) => efeitoServeAoAtaque(ataque, d) && !(d.porEspaco && ataque.uid === 'desarmado' && p && edicaoDaFicha(p) === '2014'),
+      )
+    : []
   const dicasDoLivro = ataque ? dicasDoAtaque(ataque, dicas) : []
 
   // Cada ataque é uma situação nova: as opções voltam ao padrão sempre que a janela abre.
@@ -244,6 +253,7 @@ export function useOpcoesDoAtaque({
     return {
       expressao: extra.expressao,
       modo: modoFinal,
+      sortudo,
       sufixo: `${trocas.length ? ` (${sinal(redutor)} ${trocas.map((d) => d.nome).join(', ')})` : ''}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}${desvAplicadas.length ? ` (${[...new Set(desvAplicadas.map((d) => d.origem))].join(', ')})` : ''}`,
     }
   }
@@ -267,6 +277,8 @@ export function useOpcoesDoAtaque({
       expressao: [comFurtivo && podeFurtivo ? `${base}+${furtivo}` : base, ...partes].join('+'),
       sufixo: `${comFurtivo && podeFurtivo ? ' + furtivo' : ''}${usados.length ? ` + ${usados.map((d) => d.nome).join(', ')}` : ''}`,
       critico: ehCritico,
+      // Armas Grandes: a versátil só quando usada com as duas mãos.
+      dadosDaArma: ataque.dadosDaArma ?? (duasMaos ? ataque.dadosComDuasMaos : undefined),
       gastar: () => {
         if (circuloGasto && p) atualizar(gastarEspaco(p, circuloGasto, 1))
       },

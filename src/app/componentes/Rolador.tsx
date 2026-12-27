@@ -17,11 +17,17 @@ import { Icone } from './Icone'
 const CHAVE_HISTORICO = 'tomo:historico:v1'
 const MAX_HISTORICO = 50
 
+type OpcoesDoD20 = { sortudo?: boolean; minimoNoD20?: number }
+
 interface OpcoesRolar {
   rotulo?: string
   modo?: Modo
   critico?: boolean
   extraNoCritico?: string
+  /** Sortudo, Talento Confiável e Armas Grandes: ver `rolagem.ts`. */
+  sortudo?: boolean
+  minimoNoD20?: number
+  dadosDaArma?: { rerolar: number } | { minimo: number }
   /** Não vai para a mesa (rolagens do mestre). */
   secreta?: boolean
 }
@@ -36,7 +42,7 @@ interface Contexto {
    * as que dependem da situação abrem uma pergunta curta antes de rolar.
    */
   rolarTeste: (
-    fonte: { vantagens: VantagemAtiva[]; desvantagens: DesvantagemAtiva[]; dadosExtras?: ExtraDeD20[] },
+    fonte: { vantagens: VantagemAtiva[]; desvantagens: DesvantagemAtiva[]; dadosExtras?: ExtraDeD20[]; sortudo?: boolean; periciasConfiaveis?: string[] },
     alvo: AlvoComDesvantagem,
     expressao: string,
     rotulo: string,
@@ -109,7 +115,7 @@ export function RoladorProvider({
     (expressao: string, opcoes: OpcoesRolar = {}) => {
       const usaD20 = interpretar(expressao)?.dados.some((d) => d.lados === 20 && d.quantidade === 1) ?? false
       const modoUsado = opcoes.modo ?? (usaD20 ? modo : 'normal')
-      const r = rolarExpressao(expressao, { rotulo: opcoes.rotulo, modo: modoUsado, critico: opcoes.critico, extraNoCritico: opcoes.extraNoCritico, secreta: opcoes.secreta ?? secretaPorPadrao })
+      const r = rolarExpressao(expressao, { rotulo: opcoes.rotulo, modo: modoUsado, critico: opcoes.critico, extraNoCritico: opcoes.extraNoCritico, sortudo: opcoes.sortudo, minimoNoD20: opcoes.minimoNoD20, dadosDaArma: opcoes.dadosDaArma, secreta: opcoes.secreta ?? secretaPorPadrao })
       if (!r) return null
       setUltima(r)
       setHistorico((h) => [r, ...h].slice(0, MAX_HISTORICO))
@@ -125,21 +131,23 @@ export function RoladorProvider({
     expressao: string
     rotulo: string
     sempre: Aplicadas
+    d20: OpcoesDoD20
     condV: VantagemAtiva[]
     condD: DesvantagemAtiva[]
   } | null>(null)
 
   const rolarAplicando = useCallback(
-    (expressao: string, rotulo: string, a: Aplicadas) => {
+    (expressao: string, rotulo: string, a: Aplicadas, d20: OpcoesDoD20) => {
       const origens = [...a.vant, ...a.desv].map((x) => x.origem)
       if (origens.length === 0) {
-        rolar(expressao, { rotulo })
+        rolar(expressao, { rotulo, ...d20 })
         return
       }
       const usaD20 = interpretar(expressao)?.dados.some((d) => d.lados === 20 && d.quantidade === 1) ?? false
       rolar(expressao, {
         rotulo: `${rotulo} (${[...new Set(origens)].join(', ')})`,
         modo: usaD20 ? modoDeD20(modo, a.vant.length > 0, a.desv.length > 0) : 'normal',
+        ...d20,
       })
       if (usaD20) setModo('normal')
     },
@@ -155,8 +163,10 @@ export function RoladorProvider({
       const v = vantagensPara(fonte.vantagens, alvo)
       const d = desvantagensPara(fonte.desvantagens, alvo)
       const sempre = { vant: v.sempre, desv: d.sempre }
-      if (v.condicionais.length + d.condicionais.length === 0) rolarAplicando(expressao, rotulo, sempre)
-      else setPergunta({ expressao, rotulo, sempre, condV: v.condicionais, condD: d.condicionais })
+      const confiavel = !!alvo.pericia && !!fonte.periciasConfiaveis?.includes(alvo.pericia)
+      const d20: OpcoesDoD20 = { sortudo: fonte.sortudo, minimoNoD20: confiavel ? 10 : undefined }
+      if (v.condicionais.length + d.condicionais.length === 0) rolarAplicando(expressao, rotulo, sempre, d20)
+      else setPergunta({ expressao, rotulo, sempre, d20, condV: v.condicionais, condD: d.condicionais })
     },
     [rolarAplicando],
   )
@@ -170,7 +180,7 @@ export function RoladorProvider({
       desv: escolhida?.desv ? [...p.sempre.desv, escolhida.desv] : p.sempre.desv,
     }
     // Espera o diálogo fechar, para o resultado não ser desenhado dentro dele.
-    setTimeout(() => rolarAplicando(p.expressao, p.rotulo, aplicadas), 0)
+    setTimeout(() => rolarAplicando(p.expressao, p.rotulo, aplicadas, p.d20), 0)
   }
 
   const limparHistorico = useCallback(() => setHistorico([]), [])

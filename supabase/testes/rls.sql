@@ -295,6 +295,15 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok: o dano de um acerto vale uma vez só';
 end $$;
 select pg_temp.esperar((select count(*) from historico_do_combate where tipo = 'ataque' and nome = 'Lia' and de = 1 and para = 2 and detalhe = 'Goblin 1 · Espada') = 1, 'ataque com dano no histórico para a mesa');
+-- Condições do alvo (0041): quem ataca vê só as que mudam o ataque.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update segredos_do_combate set condicoes = '{Envenenado,Caído,Atordoado}' where participante_id = current_setting('tomo.mon')::uuid;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.esperar(condicoes_do_alvo(current_setting('tomo.mon')::uuid) = '{Caído,Atordoado}', 'quem ataca vê só as condições que mudam o ataque');
+select pg_temp.esperar((select count(*) from segredos_do_combate) = 0, 'jogadora continua sem ler o segredo');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.esperar(condicoes_do_alvo(current_setting('tomo.mon')::uuid) is null, 'intruso não vê condição de ninguém');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 do $$ begin
   perform atacar(current_setting('tomo.pj')::uuid, current_setting('tomo.pj')::uuid, 'Espada', 20, 15);
   raise exception 'FALHOU: jogadora atacou um jogador pelo banco';

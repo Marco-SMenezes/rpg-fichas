@@ -1,6 +1,6 @@
 /**
  * Dano no combate: resistência, vulnerabilidade e imunidade do monstro, dano em área e a CD da concentração.
- * Puro, para testar. Só os monstros trazem esses dados (texto do bloco); fichas de jogador ficam no ajuste manual.
+ * Puro, para testar. Monstros trazem esses dados no texto do bloco; os dos jogadores vêm da ficha calculada.
  */
 import type { Monstro } from '../regras/dnd5e/dados/monstros/tipos'
 
@@ -21,7 +21,12 @@ const SINONIMOS: Record<string, string[]> = {
   contundente: ['contundente', 'concussao'],
   concussao: ['contundente', 'concussao'],
   eletrico: ['eletrico', 'relampago'],
-  trovejante: ['trovejante'],
+  trovejante: ['trovejante', 'trovao'],
+  // Os nomes de 2024, que a ficha do jogador usa.
+  fogo: ['fogo', 'igneo'],
+  frio: ['frio', 'gelido'],
+  veneno: ['veneno', 'venenoso'],
+  energetico: ['energetico', 'energia'],
 }
 
 function nomesDoTipo(tipo: string): string[] {

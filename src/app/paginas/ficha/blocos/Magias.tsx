@@ -141,7 +141,7 @@ function LinhaDeTalento({
           </button>
         ) : (
           (x.uso !== 'truque' || x.magia.concentracao) && (
-            <button type="button" className="botao botao--fantasma magia__conjurar" onClick={conjurar} disabled={esgotado}>
+            <button type="button" className="botao botao--fantasma magia__conjurar" onClick={conjurar} disabled={esgotado || !!motivoParaNaoConjurar(p)}>
               {x.uso === 'ritual' ? 'Como ritual' : esgotado ? 'Usada' : 'Conjurar'}
             </button>
           )
@@ -279,8 +279,8 @@ function ConjuracaoDaClasse(props: PropsBloco) {
     }
   }
 
-  /** Magia com números abre a janela de conjurar e rolar (a da Arcana Mística gasta o recurso, sem escolher espaço). */
-  const abrirOuConjurar = (m: Magia) => (temEfeito(m) && !recursoDaArcana(m) ? setLancando(m) : conjurar(m))
+  /** Magia com números abre a janela de conjurar e rolar (lá, a da Arcana Mística gasta o recurso, sem escolher espaço). */
+  const abrirOuConjurar = (m: Magia) => (temEfeito(m) ? setLancando(m) : conjurar(m))
 
   return (
     <>

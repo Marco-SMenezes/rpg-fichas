@@ -10,7 +10,7 @@ function rolagem(f: FichaCalculada, bonus: number, alvo: AlvoComDesvantagem, con
   const desv = desvantagensPara(f.desvantagens, alvo).sempre
   const extra = comExtrasDeD20(expressaoTeste(bonus), f.dadosExtras, 'resistencia')
   const origens = [...new Set([...extra.origens, ...vant.map((x) => x.origem), ...desv.map((x) => x.origem)])]
-  return { expressao: extra.expressao, modo: modoDeD20('normal', vant.length > 0, desv.length > 0), sufixo: origens.length ? ` (${origens.join(', ')})` : '' }
+  return { expressao: extra.expressao, sortudo: f.sortudo, modo: modoDeD20('normal', vant.length > 0, desv.length > 0), sufixo: origens.length ? ` (${origens.join(', ')})` : '' }
 }
 
 export const rolagemDeConcentracao = (f: FichaCalculada) =>

@@ -3,7 +3,8 @@ import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { efeitoDaMagia, planoDaMagia } from '../../../../regras/dnd5e/motor/efeitoDeMagia'
 import { bonusNaMagia } from '../../../../regras/dnd5e/motor/bonusDeMagia'
 import { chamaCriatura } from '../../../../regras/dnd5e/motor/invocacaoDeMagia'
-import { gastarEspaco, iniciarConcentracao } from '../../../../regras/dnd5e/motor/progressao'
+import { gastarEspaco, iniciarConcentracao, usarRecurso } from '../../../../regras/dnd5e/motor/progressao'
+import { ehDaArcana } from '../../../../regras/dnd5e/motor/travas'
 import { comExtrasDeD20 } from '../../../../regras/dnd5e/motor/efeitosAtivos'
 import { desvantagensPara, modoDeD20 } from '../../../../regras/dnd5e/motor/vantagens'
 import type { Magia } from '../../../../regras/dnd5e/tipos'
@@ -36,7 +37,15 @@ export function LancarMagia({
 
   const c = f.conjuracao
   const livres = (n: number) => (c?.espacos[n - 1] ?? 0) - (p.estado.espacosGastos[n - 1] ?? 0)
-  const niveis = magia && c ? Array.from({ length: c.espacos.length - magia.nivel + 1 }, (_, i) => magia.nivel + i).filter((n) => livres(n) > 0) : []
+  // Magia da Arcana Mística não usa espaço: gasta o uso dela, no nível da própria magia.
+  const arcana = magia && ehDaArcana(p, magia) ? f.recursos.find((r) => r.id === `arcana-${magia.nivel}`) : undefined
+  const niveis = arcana
+    ? arcana.gastos < (arcana.maximo ?? 1)
+      ? [magia!.nivel]
+      : []
+    : magia && c
+      ? Array.from({ length: c.espacos.length - magia.nivel + 1 }, (_, i) => magia.nivel + i).filter((n) => livres(n) > 0)
+      : []
 
   // Cada magia é uma situação nova: as opções voltam ao padrão sempre que a janela abre.
   if (magia && aberta !== magia.id) {
@@ -56,7 +65,7 @@ export function LancarMagia({
           mod: f.atributos[c.atributo].modificador,
           cd: c.cd,
           ataque: c.ataque,
-          ...bonusNaMagia(p, magia, f.atributos.car.modificador, magia.nivel === 0 ? 0 : espaco),
+          ...bonusNaMagia(p, magia, f.atributos.car.modificador, magia.nivel === 0 ? 0 : espaco, f),
         })
       : null
 
@@ -66,7 +75,7 @@ export function LancarMagia({
 
   const conjurar = () => {
     if (!magia) return
-    const gasto = gastarEspaco(p, espaco, 1)
+    const gasto = arcana ? usarRecurso(p, arcana.id, 1) : gastarEspaco(p, espaco, 1)
     atualizar(magia.concentracao ? iniciarConcentracao(gasto, magia.id) : gasto)
     setConjurada(true)
   }
@@ -79,7 +88,17 @@ export function LancarMagia({
             CD <strong>{c.cd}</strong> · Ataque <strong>{sinal(c.ataque)}</strong> · {NOME_ATRIBUTO[c.atributo]}
           </p>
 
-          {magia.nivel > 0 && (
+          {arcana && (
+            <div className="campo">
+              <span className="rotulo">{arcana.nome}</span>
+              {semEspaco && !conjurada && <span className="suave">Já usada; volta no descanso longo.</span>}
+              <button type="button" className="botao botao--primario" onClick={conjurar} disabled={conjurada || semEspaco}>
+                {conjurada ? 'Conjurada' : 'Conjurar'}
+              </button>
+            </div>
+          )}
+
+          {magia.nivel > 0 && !arcana && (
             <div className="campo">
               <label className="rotulo" htmlFor="espaco-da-magia">
                 Espaço de magia
@@ -168,6 +187,7 @@ export function LancarMagia({
                       const r = rolar(extra.expressao, {
                         rotulo: `Ataque: ${magia.nome}${extra.origens.length ? ` (+ ${extra.origens.join(', ')})` : ''}`,
                         modo: modoFinal,
+                        sortudo: f.sortudo,
                       })
                       if (r?.d20 === 20) setCritico(true)
                     }}

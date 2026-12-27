@@ -313,7 +313,7 @@ export function Combate({ c }: { c: MinhaCampanha }) {
           aplicar={aplicarDano}
           alvos={estado.participantes
             .filter((x) => !monstroMorto(x, x.tipo === 'monstro' ? (estado.segredos[x.id] ?? null) : null))
-            .map((x) => ({ p: x, monstro: estado.segredos[x.id]?.monstro ?? null }))}
+            .map((x) => ({ p: x, monstro: estado.segredos[x.id]?.monstro ?? null, condicoes: estado.segredos[x.id]?.condicoes ?? x.condicoes }))}
         />
       )}
 
@@ -984,7 +984,7 @@ function Linha({
   const alvosDoMestre = c.souMestre
     ? estado.participantes
         .filter((x) => x.id !== p.id && !monstroMorto(x, x.tipo === 'monstro' ? (estado.segredos[x.id] ?? null) : null))
-        .map((x) => ({ p: x, monstro: estado.segredos[x.id]?.monstro ?? null }))
+        .map((x) => ({ p: x, monstro: estado.segredos[x.id]?.monstro ?? null, condicoes: estado.segredos[x.id]?.condicoes ?? x.condicoes }))
     : []
   const alvos: Alvo[] = c.souMestre ? [] : estado.participantes.filter((x) => x.tipo === 'monstro' && !x.morto).map((x) => ({ p: x }))
   const caido = vida ? vida.pv === 0 : false
@@ -1395,7 +1395,7 @@ function TestesDeMorte({
           className="botao"
           onClick={() => {
             const c = ficha ? rolagemContraMorte(calcularFicha(ficha)) : null
-            const r = rolar(c?.expressao ?? '1d20', { rotulo: `Teste contra a morte · ${p.nome}${c?.sufixo ?? ''}`, modo: c?.modo ?? 'normal' })
+            const r = rolar(c?.expressao ?? '1d20', { rotulo: `Teste contra a morte · ${p.nome}${c?.sufixo ?? ''}`, modo: c?.modo ?? 'normal', sortudo: c?.sortudo })
             if (!r?.d20) return
             if (ficha) personagens.salvar(salvamentoContraMorte(ficha, r.d20, r.total))
             else aoMestrar?.(testeNaLinha({ sucessos, falhas }, r.d20))

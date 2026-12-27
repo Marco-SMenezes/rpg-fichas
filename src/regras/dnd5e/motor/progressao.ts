@@ -111,6 +111,10 @@ export function motivoParaNaoConjurar(p: Personagem): string | null {
   if (m) return m.replace('não pode atacar', 'não pode conjurar').replace('então não pode atacar', 'então não pode conjurar')
   // Na Forma Selvagem não se conjura, até as Magias da Besta no 18º nível (LdJ p. 73–74).
   if (p.estado.forma && !podeConjurarNaForma(p)) return 'Em Forma Selvagem: não pode conjurar.'
+  const f = calcularFicha(p)
+  // Fúria e armadura sem proficiência tiram a conjuração (LdJ p. 48 e 144).
+  if (f.furia?.ativa) return 'Em Fúria: não pode conjurar.'
+  if (f.semProficiencia) return `Sem proficiência em ${f.semProficiencia}: não pode conjurar.`
   return null
 }
 
@@ -136,7 +140,8 @@ export function salvamentoContraMorte(p: Personagem, d20: number, total = d20): 
 /** Quem morreu (três falhas) volta com 1 PV e os testes zerados. Quem não está morto não muda. */
 export function trazerDeVolta(p: Personagem): Personagem {
   if (situacaoDaMorte(p) !== 'morto') return p
-  return comEstado(p, { pvAtual: 1, morte: { sucessos: 0, falhas: 0 } })
+  // Quem morreu de exaustão volta no 5º nível, senão morreria de novo.
+  return comEstado(p, { pvAtual: 1, morte: { sucessos: 0, falhas: 0 }, exaustao: Math.min(5, p.estado.exaustao ?? 0) })
 }
 
 /** Marca à mão (ex.: o Mestre rolou): quantidade de sucessos ou falhas, de 0 a 3. */
@@ -180,7 +185,10 @@ export function valorDoEfeito(p: Personagem, id: string, valor: number): Persona
 }
 
 export function definirExaustao(p: Personagem, nivel: number): Personagem {
-  return comEstado(p, { exaustao: Math.max(0, Math.min(6, Math.floor(nivel))) })
+  const exaustao = Math.max(0, Math.min(6, Math.floor(nivel)))
+  // O 6º nível mata (LdJ p. 291).
+  if (exaustao === 6) return comEstado(p, { exaustao, pvAtual: 0, pvTemporario: 0, concentracao: null, morte: { sucessos: 0, falhas: 3 } })
+  return comEstado(p, { exaustao })
 }
 
 /** Começar outra magia de concentração encerra a anterior (LdJ p. 205). */

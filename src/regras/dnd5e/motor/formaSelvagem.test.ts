@@ -145,7 +145,7 @@ const classe2024 = {
   pagina: 1,
   dadoDeVida: 8,
   resistencias: ['int', 'sab'],
-  armaduras: ['leve'],
+  armaduras: ['leve', 'escudo'],
   armas: { categorias: ['simples'], especificas: [] },
   ferramentas: [],
   pericias: { quantidade: 2, opcoes: ['atletismo', 'percepcao', 'historia'] },

@@ -79,6 +79,9 @@ export interface LinhaPericia {
   grau: GrauProficiencia
 }
 
+/** Armas Grandes: o que acontece com 1 e 2 nos dados da arma (2014 rola de novo uma vez; 2024 conta como 3). */
+export type DadosDaArma = { rerolar: number } | { minimo: number }
+
 export interface Ataque {
   uid: string
   nome: string
@@ -95,6 +98,10 @@ export interface Ataque {
   aDistancia?: boolean
   /** Dados de dano a mais num crítico, que não dobram (Crítico Brutal, Ataques Selvagens). */
   dadosNoCritico?: number
+  /** Armas Grandes numa arma de duas mãos. */
+  dadosDaArma?: DadosDaArma
+  /** Armas Grandes numa arma versátil: só quando usada com as duas mãos. */
+  dadosComDuasMaos?: DadosDaArma
   /** O que dá desvantagem só neste ataque (arma Pesada). */
   desvantagem?: string
 }
@@ -164,6 +171,12 @@ export interface FichaCalculada {
   falhasAutomaticas: { atributo: Atributo; origem: string }[]
   /** Bônus fixo do teste contra a morte (Aura de Proteção, exaustão de 2024). */
   testeContraMorte: number
+  /** Sortudo do halfling: o 1 no d20 é rolado de novo. */
+  sortudo: boolean
+  /** Talento Confiável (ladino): nestas perícias o d20 abaixo de 10 conta como 10. */
+  periciasConfiaveis: PericiaId[]
+  /** Nome da armadura ou "escudo" usado sem proficiência (impede conjurar); null se nenhum. */
+  semProficiencia: string | null
   /** Condições que dão vantagem aos seus ataques (Invisível). */
   vantagemNosAtaques: string[]
   proficiencias: { armaduras: string[]; armas: string[]; ferramentas: string[]; idiomas: string[] }
@@ -461,6 +474,8 @@ function maiorDado(a: string, b: string): string {
 }
 
 function somarAoDano(dano: string, extra: number): string {
+  // Dano sem dado (ataque desarmado de quem não é monge) soma direto.
+  if (/^\d+$/.test(dano)) return String(Math.max(0, Number(dano) + extra))
   const m = /^(.*?)(?:([+−])(\d+))?$/.exec(dano)!
   const atual = m[3] ? (m[2] === '−' ? -1 : 1) * Number(m[3]) : 0
   return formatarDano(m[1]!, atual + extra)
@@ -659,6 +674,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const bonusDeArmadura = equipados.filter((i) => buscarItem(i.itemId!)?.tipo === 'armadura').reduce((n, i) => n + bonusMagico(i), 0)
   const escudo = armaduras.some((a) => a.categoria === 'escudo')
   const estilos = estilosDeLuta(p)
+  // O livro de 2024 usa outros nomes para os mesmos estilos.
+  const estilos2024: string[] = estilos
   let ca = classeDeArmadura(atributos.des.modificador, armadura, escudo, talentos.desMaxArmaduraMedia || undefined)
   let descricaoCa = [armadura ? armadura.nome : 'Sem armadura', escudo ? 'escudo' : null].filter(Boolean).join(' + ')
   if (!armadura) {
@@ -818,6 +835,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const artesDaClasse = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
   // Artes marciais só sem armadura e sem escudo.
   const artes = !armadura && !escudo ? artesDaClasse : undefined
+  const corpoACorpo: { item: ItemInventario; arma: Arma; ataque: Ataque }[] = []
   for (const item of p.inventario) {
     const doCatalogo = item.itemId ? buscarItem(item.itemId) : undefined
     if ((!item.arma && doCatalogo?.tipo !== 'arma') || item.guardado) continue
@@ -857,7 +875,44 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     // Crítico Brutal (bárbaro) e Ataques Selvagens (meio-orc): dados a mais, só no corpo a corpo com arma.
     const aMais = (p.classeId === 'barbaro' ? dadosCriticoBrutal(nivel) : 0) + (raca.tracos.some((t) => t.id === 'meio-orc-selvagem') ? 1 : 0)
     if (aMais > 0 && catalogo.alcance === 'corpo') ataque.dadosNoCritico = aMais
+    // Armas Grandes (LdJ p. 85): corpo a corpo, de duas mãos ou versátil usada com as duas.
+    const grandes: DadosDaArma | null = estilos.includes('armasGrandes') ? { rerolar: 2 } : estilos2024.includes('combate-armas-grandes') ? { minimo: 3 } : null
+    if (grandes && catalogo.alcance === 'corpo') {
+      if (catalogo.propriedades.includes('duasMaos')) ataque.dadosDaArma = grandes
+      else if (catalogo.versatil) ataque.dadosComDuasMaos = grandes
+    }
     ataques.push(ataque)
+    if (catalogo.alcance === 'corpo') corpoACorpo.push({ item, arma: catalogo, ataque })
+  }
+
+  // Segunda arma (LdJ p. 195): o ataque da outra mão não soma o modificador no dano, salvo se negativo ou com o estilo.
+  const talentosDaFicha = talentosDe(p).map((t) => t.talento.id)
+  const ambidestro14 = talentosDaFicha.includes('ambidestro')
+  const ambidestro24 = talentosDaFicha.includes('especialista-ambidestro-24')
+  const leve = (a: Arma) => a.propriedades.includes('leve')
+  const deUmaMao = (a: Arma) => !a.propriedades.includes('duasMaos')
+  const fazPar = (outraMao: Arma, principal: Arma) =>
+    ambidestro14
+      ? deUmaMao(outraMao) && deUmaMao(principal)
+      : ambidestro24
+        ? deUmaMao(outraMao) && leve(principal)
+        : leve(outraMao) && leve(principal)
+  const somaModNaOutra = estilos.includes('duasArmas') || estilos2024.includes('combate-duas-armas')
+  for (const x of corpoACorpo) {
+    const temPar = corpoACorpo.some((y) => (y !== x || (x.item.quantidade ?? 1) > 1) && fazPar(x.arma, y.arma))
+    if (!temPar) continue
+    const mod = atributos[x.ataque.atributo].modificador
+    const magico = bonusMagico(x.item)
+    const dano = formatarDano(x.arma.dano, somaModNaOutra ? mod : Math.min(0, mod))
+    ataques.push({
+      ...x.ataque,
+      uid: `${x.ataque.uid}-segunda`,
+      nome: `${x.ataque.nome} (segunda arma)`,
+      dano: magico ? somarAoDano(dano, magico) : dano,
+      danoVersatil: null,
+      dadosDaArma: undefined,
+      dadosComDuasMaos: undefined,
+    })
   }
   if (artesDaClasse) {
     const atributo: Atributo = artes && atributos.des.modificador >= atributos.for.modificador ? 'des' : 'for'
@@ -873,6 +928,24 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       atributo,
       alcance: '1,5 m',
       propriedades: artes ? ['artes marciais'] : [],
+      furtivo: false,
+    })
+  } else {
+    // Ataque desarmado (LdJ p. 195): 1 + Força. O estilo Combate Desarmado (2024) troca por 1d6, ou 1d8 de mãos livres.
+    const mod = atributos.for.modificador
+    const lutador = estilos2024.includes('combate-desarmado')
+    const maosLivres = !escudo && !ataques.length
+    ataques.push({
+      uid: 'desarmado',
+      nome: 'Ataque desarmado',
+      bonusAtaque: mod + prof - penalidadeD20,
+      dano: lutador ? formatarDano(maosLivres ? '1d8' : '1d6', mod) : String(Math.max(0, 1 + mod)),
+      danoVersatil: null,
+      tipoDano: 'concussão',
+      proficiente: true,
+      atributo: 'for',
+      alcance: '1,5 m',
+      propriedades: lutador ? ['combate desarmado'] : [],
       furtivo: false,
     })
   }
@@ -987,6 +1060,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     evasao: temEvasao(ctxCombate),
     // O teste contra a morte é uma salvaguarda sem atributo: leva o que vale para todas.
     testeContraMorte: bonusResist - penalidadeD20,
+    sortudo: raca.tracos.some((t) => t.id === 'halfling-sortudo' || t.id === 'pequenino-24-sorte'),
+    periciasConfiaveis: habilidades.some((h) => h.nome === 'Talento Confiável') ? pericias.filter((x) => x.grau > 0).map((x) => x.id) : [],
+    semProficiencia:
+      armadura && !armadurasProficientes.includes(armadura.categoria) ? armadura.nome : escudo && !armadurasProficientes.includes('escudo') ? 'escudo' : null,
     falhasAutomaticas: (p.estado.condicoes ?? []).flatMap((id) => (CONDICAO_POR_ID[id]?.falhaAutomatica ?? []).map((atributo) => ({ atributo, origem: CONDICAO_POR_ID[id]!.nome }))),
     vantagemNosAtaques: (p.estado.condicoes ?? []).filter((id) => CONDICAO_POR_ID[id]?.vantagemNosAtaques).map((id) => CONDICAO_POR_ID[id]!.nome),
     iniciativa: atributosDeTeste.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,

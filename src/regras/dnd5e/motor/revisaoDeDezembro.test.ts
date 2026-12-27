@@ -115,7 +115,7 @@ describe('dado a mais no crítico', () => {
     const f = calcularFicha(
       ficha({ classeId: 'barbaro', subclasseId: 'furioso', racaId: 'meio-orc', nivel: 9, inventario: [item('machadoGrande'), item('arcoLongo')] }),
     )
-    expect(f.ataques.map((a) => a.dadosNoCritico ?? 0)).toEqual([2, 0])
+    expect(f.ataques.map((a) => a.dadosNoCritico ?? 0)).toEqual([2, 0, 0]) // machado, arco e o desarmado
   })
   it('o dado a mais não é dobrado', () => {
     const r = rolar('1d12+3', { critico: true, extraNoCritico: '2d12', aleatorio: () => 0 })
@@ -139,8 +139,8 @@ describe('desvantagens que faltavam', () => {
     expect(pequeno.ataques[0]?.desvantagem).toBe('Arma Pesada')
     const atributosBase = { for: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 }
     const fraco = ficha({ atributosBase, inventario: [item('machadoGrande'), item('arcoLongo')] })
-    expect(calcularFicha(fraco).ataques.map((a) => a.desvantagem)).toEqual([undefined, undefined])
-    expect(calcularFicha({ ...fraco, edicao: '2024' }).ataques.map((a) => a.desvantagem)).toEqual(['Arma Pesada', 'Arma Pesada'])
+    expect(calcularFicha(fraco).ataques.map((a) => a.desvantagem)).toEqual([undefined, undefined, undefined])
+    expect(calcularFicha({ ...fraco, edicao: '2024' }).ataques.map((a) => a.desvantagem)).toEqual(['Arma Pesada', 'Arma Pesada', undefined])
   })
 })
 
