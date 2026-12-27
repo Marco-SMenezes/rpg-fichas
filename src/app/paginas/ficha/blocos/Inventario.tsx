@@ -7,6 +7,8 @@ import { Dialogo } from '../../../componentes/Dialogo'
 import { Icone } from '../../../componentes/Icone'
 import { formatarNumero } from '../../../util'
 import type { PropsBloco } from '../contexto'
+import { edicaoDaFicha } from '../../../../regras/dnd5e/edicoes'
+import { descricaoDoItem } from './descricaoDoItem'
 
 const MOEDAS = [
   ['pc', 'PC', 'cobre'],
@@ -154,7 +156,14 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                 </button>
               </div>
               <details className="item__notas" open={!!i.notas || !!i.magico || !!i.recipiente}>
-                <summary>Notas e item mágico</summary>
+                <summary>Descrição e mais</summary>
+                {i.itemId && (
+                  <div className="item__descricao">
+                    {descricaoDoItem(i.itemId, edicaoDaFicha(p)).map((linha) => (
+                      <p key={linha}>{linha}</p>
+                    ))}
+                  </div>
+                )}
                 <label className="alternar">
                   <input
                     type="checkbox"
@@ -334,7 +343,7 @@ function DialogoAdicionar({
 
   const adicionar = () => {
     let novo: ItemInventario
-    if (!proprio && itemId) {
+    if (!proprio && resultados.some((c) => c.id === itemId)) {
       novo = itensDoCatalogo([{ itemId, quantidade: 1 }])[0]!
       novo.equipado = false
     } else if (proprio && nome.trim()) {
@@ -348,7 +357,7 @@ function DialogoAdicionar({
         notas: '',
       }
     } else {
-      setErro(proprio ? 'Escreva um nome para o item.' : 'Escolha um item da lista ou crie um item próprio.')
+      setErro(proprio ? 'Escreva um nome para o item.' : 'Toque num item da lista ou crie um item próprio.')
       return
     }
     atualizar({ ...p, inventario: [...p.inventario, novo] })
@@ -411,13 +420,33 @@ function DialogoAdicionar({
             <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Espada, corda, tocha…" autoComplete="off" spellCheck={false} />
           </label>
           <ul className="busca-item__lista">
-            {resultados.map((c) => (
-              <li key={c.id}>
-                <button type="button" aria-pressed={itemId === c.id} onClick={() => setItemId(c.id)}>
-                  {c.nome}
-                </button>
-              </li>
-            ))}
+            {resultados.map((c) => {
+              const aberto = itemId === c.id
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    aria-expanded={aberto}
+                    onClick={(e) => {
+                      setItemId(aberto ? '' : c.id)
+                      setErro('')
+                      const linha = e.currentTarget.parentElement
+                      if (!aberto) requestAnimationFrame(() => linha?.scrollIntoView({ block: 'nearest' }))
+                    }}
+                  >
+                    {c.nome}
+                    <Icone nome="baixo" />
+                  </button>
+                  {aberto && (
+                    <div className="busca-item__descricao">
+                      {descricaoDoItem(c.id, edicaoDaFicha(p)).map((linha) => (
+                        <p key={linha}>{linha}</p>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
             {resultados.length === 0 && <li className="suave">Nada com esse nome.</li>}
           </ul>
         </>
