@@ -1,4 +1,4 @@
-import type { Classe, EscolhaDeClasse } from '../tipos'
+import type { Classe, EscolhaDeClasse, RegrasDeClasse } from '../tipos'
 import { magias as m } from './nomesDeMagias'
 
 interface Invocacao {
@@ -9,6 +9,8 @@ interface Invocacao {
   pacto?: 'corrente' | 'lamina' | 'tomo'
   /** Exige o truque rajada mística. */
   rajada?: true
+  /** O que ela muda nas contas. */
+  regras?: RegrasDeClasse
 }
 
 const NOME_PACTO = { corrente: 'Pacto da Corrente', lamina: 'Pacto da Lâmina', tomo: 'Pacto do Tomo' }
@@ -24,7 +26,7 @@ const INVOCACOES: Invocacao[] = [
   { nome: 'Idioma Bestial', resumo: 'Falar com animais à vontade.' },
   { nome: 'Influência Enganadora', resumo: 'Proficiência em Enganação e Persuasão.' },
   { nome: 'Lacaios do Caos', resumo: 'Conjurar elemental uma vez por descanso longo com espaço de bruxo.', nivel: 9 },
-  { nome: 'Lâmina Sedenta', resumo: 'Dois ataques com a arma do pacto por ação de Ataque.', nivel: 5, pacto: 'lamina' },
+  { nome: 'Lâmina Sedenta', resumo: 'Dois ataques com a arma do pacto por ação de Ataque.', nivel: 5, pacto: 'lamina', regras: { ataquesPorAcao: (n) => (n >= 5 ? 2 : 1) } },
   { nome: 'Lança Mística', resumo: 'Rajada mística com alcance de 90 m.', rajada: true },
   { nome: 'Larápio dos Cinco Destinos', resumo: 'Perdição uma vez por descanso longo com espaço de bruxo.' },
   { nome: 'Livro de Segredos Antigos', resumo: 'Registra e conjura rituais de qualquer classe no Livro das Sombras.', pacto: 'tomo' },
@@ -36,7 +38,9 @@ const INVOCACOES: Invocacao[] = [
   { nome: 'Passo Ascendente', resumo: 'Levitação em si mesmo à vontade.', nivel: 9 },
   { nome: 'Salto Transcendental', resumo: 'Salto em si mesmo à vontade.', nivel: 9 },
   { nome: 'Sinal de Mau Agouro', resumo: 'Rogar maldição uma vez por descanso longo com espaço de bruxo.', nivel: 5 },
-  { nome: 'Sorvedor de Vida', resumo: 'A arma do pacto causa necrótico extra igual ao Carisma.', nivel: 12, pacto: 'lamina' },
+  { nome: 'Sorvedor de Vida', resumo: 'A arma do pacto causa necrótico extra igual ao Carisma.', nivel: 12, pacto: 'lamina', regras: {
+    danosExtrasDeLivro: ({ mod }) => [{ id: 'sorvedor-de-vida', nome: 'Sorvedor de Vida', expressao: String(Math.max(1, mod.car)), detalhe: 'Ao acertar com a arma do pacto: dano necrótico.', marcado: true }],
+  } },
   { nome: 'Sussurros da Sepultura', resumo: 'Falar com os mortos à vontade.', nivel: 9 },
   { nome: 'Sussurros Sedutores', resumo: 'Compulsão uma vez por descanso longo com espaço de bruxo.', nivel: 7 },
   { nome: 'Uno com as Sombras', resumo: 'Na penumbra ou escuridão, fica invisível parado.', nivel: 5 },
@@ -69,6 +73,7 @@ const invocacao = (n: number): EscolhaDeClasse => ({
     // A Dádiva do Pacto é escolhida no 3º nível.
     ...(i.pacto ? { exigeEscolha: { id: 'pacto', valor: i.pacto, nivel: 3, nome: NOME_PACTO[i.pacto] } } : {}),
     ...(i.rajada ? { exigeMagia: 'rajada-mistica' } : {}),
+    ...(i.regras ? { regras: i.regras } : {}),
   })),
 })
 

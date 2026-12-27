@@ -89,7 +89,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           <Icone nome="mais" tamanho={24} />
         </button>
       </div>
-      <Quadradinhos atual={p.estado.pvAtual} maximo={f.pvMaximo} />
+      <Quadradinhos atual={p.estado.pvAtual} maximo={f.pvMaximo} temporario={p.estado.pvTemporario} />
       {p.estado.concentracao && danoConc > 0 && (
         <TesteDeConcentracao
           magia={MAGIA_POR_ID[p.estado.concentracao]?.nome ?? p.estado.concentracao}

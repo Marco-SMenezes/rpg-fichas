@@ -80,6 +80,8 @@ export const FEITICEIRO: Classe = {
       pagina: 80,
       resumo: 'Magia herdada de um ancestral dragão.',
       ferramentas: [],
+      // Ancestral Dracônico: fala, lê e escreve Dracônico (LdJ p. 80).
+      idiomasExtras: () => ['Dracônico'],
       pvPorNivel: 1,
       defesaSemArmadura: { base: 13, permiteEscudo: true },
       escolhas: [

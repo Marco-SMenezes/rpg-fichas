@@ -6,7 +6,7 @@ import type { Monstro } from '../../../../regras/dnd5e/dados/monstros/tipos'
 import { novoId } from '../../../../regras/dnd5e/motor/criacao'
 import { chamarInvocacao, dispensarInvocacao, invocacoesDe, mudarPvDaInvocacao } from '../../../../regras/dnd5e/motor/invocacoes'
 import type { InvocacaoAtiva } from '../../../../regras/dnd5e/tipos'
-import { sinal } from '../../../../rolagem/rolagem'
+import { BonusDeAcerto, DanoDoCartao } from './CartaoDeAtaque'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
 import type { PropsBloco } from '../contexto'
@@ -54,10 +54,8 @@ export function Invocacoes({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'at
                       onClick={() => rolar(`1d20${a.bonus < 0 ? a.bonus : `+${a.bonus}`}`, { rotulo: `${a.nome} (${i.nome})` })}
                     >
                       <span className="ataque__nome">{a.nome}</span>
-                      <span className="ataque__bonus numeros">{sinal(a.bonus)}</span>
-                      <span className="ataque__dano numeros">
-                        {a.dano} {a.tipo}
-                      </span>
+                      <BonusDeAcerto bonus={a.bonus} />
+                      <DanoDoCartao dano={a.dano} tipo={a.tipo} />
                     </button>
                     {a.dano && (
                       <button type="button" className="botao botao--fantasma" onClick={() => rolar(a.dano, { rotulo: `Dano: ${a.nome} (${i.nome})` })}>

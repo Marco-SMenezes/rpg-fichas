@@ -8,9 +8,10 @@ function nivel(atual: number, maximo: number) {
   return atual < maximo / 2 ? ' quadradinhos--baixo' : ''
 }
 
-/** Um quadradinho por ponto de vida. Até 20 cabem numa linha só; acima disso, quebra a cada 20. */
-export function Quadradinhos({ atual, maximo }: { atual: number; maximo: number }) {
-  const total = Math.max(0, Math.floor(maximo))
+/** Um quadradinho por ponto de vida, e os temporários em seguida. Até 20 cabem numa linha só; acima disso, quebra a cada 20. */
+export function Quadradinhos({ atual, maximo, temporario = 0 }: { atual: number; maximo: number; temporario?: number }) {
+  const normais = Math.max(0, Math.floor(maximo))
+  const total = normais + Math.max(0, Math.floor(temporario))
   return (
     <span
       className={`quadradinhos${nivel(atual, maximo)}`}
@@ -18,7 +19,7 @@ export function Quadradinhos({ atual, maximo }: { atual: number; maximo: number 
       aria-hidden="true"
     >
       {Array.from({ length: total }, (_, i) => (
-        <i key={i} className={i < atual ? 'cheio' : undefined} />
+        <i key={i} className={i >= normais ? 'temporario' : i < atual ? 'cheio' : undefined} />
       ))}
     </span>
   )

@@ -7,6 +7,7 @@ import type { ValoresAtributos } from '../tipos'
 import type { EscolhasDeCriacao } from './criacao'
 import { criarEmNivel } from './progressao'
 import { calcularFicha } from './ficha'
+import { limitesDeMagia, magiasSempre } from './magias'
 
 const base = (classeId: string, extra: Partial<EscolhasDeCriacao>): EscolhasDeCriacao => ({
   nome: 'T',
@@ -161,5 +162,38 @@ describe('contas corrigidas pela conferência', () => {
     const f = ficha('patrulheiro', 't-feerico', 3, { sab: 8, car: 10 })
     const persuasao = f.pericias.find((x) => x.id === 'persuasao')!
     expect(persuasao.partes.find((x) => x.rotulo === 'Graça Sobrenatural')?.valor).toBe(1)
+  })
+})
+
+describe('escolhas e magias corrigidas pela conferência', () => {
+  it('Círculo da Terra: um truque de druida a mais no 2º (LdJ p. 68)', () => {
+    const druida = (subclasse: string) => ({ ...criarEmNivel(base('druida', { subclasseId: subclasse }), []), nivel: 2, subclasseId: subclasse })
+    expect(limitesDeMagia(druida('terra')).truques).toBe(limitesDeMagia(druida('lua')).truques! + 1)
+  })
+
+  it('Sorvedor de Vida: necrótico igual ao Carisma', () => {
+    const p = { ...criarEmNivel(base('bruxo', { subclasseId: 'corruptor' }), []), nivel: 12, subclasseId: 'corruptor' }
+    const f = calcularFicha({ ...p, escolhasDeClasse: { pacto: 'lamina', invocacao1: 'Sorvedor de Vida', invocacao2: 'Lâmina Sedenta' } })
+    expect(f.danosExtras.find((d) => d.nome === 'Sorvedor de Vida')?.expressao).toBe(String(f.atributos.car.modificador))
+    expect(f.ataquesPorAcao).toBe(2)
+  })
+})
+
+describe('magias e idiomas de subclasse', () => {
+  const ficha = (classe: string, subclasse: string, nivel: number) => ({
+    ...criarEmNivel(base(classe, { subclasseId: subclasse }), []),
+    nivel,
+    subclasseId: subclasse,
+  })
+
+  it('Linhagem Dracônica fala Dracônico', () => {
+    expect(calcularFicha(ficha('feiticeiro', 'draconica', 1)).proficiencias.idiomas).toContain('Dracônico')
+  })
+
+  it('escolas de mago dão as magias delas (ilusão menor, animar mortos, metamorfose)', () => {
+    const ids = (escola: string, nivel: number) => magiasSempre(ficha('mago', escola, nivel)).map((m) => m.id)
+    expect(ids('ilusao', 2)).toContain('ilusao-menor')
+    expect(ids('necromancia', 6)).toContain('animar-mortos')
+    expect(ids('transmutacao', 10)).toContain('metamorfose')
   })
 })

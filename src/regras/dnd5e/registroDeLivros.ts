@@ -375,8 +375,34 @@ export function espelharSubclassesDeComplementos(): void {
     const antiga = CLASSES.find((c) => c.id === (NOME_EM_2014[base] ?? base))
     if (!antiga) continue
     for (const s of antiga.subclasses) {
-      if (s.fonte && COMPLEMENTOS_DE_SUBCLASSE.includes(s.fonte) && !nova.subclasses.some((x) => x.id === s.id)) nova.subclasses.push(s)
+      if (s.fonte && COMPLEMENTOS_DE_SUBCLASSE.includes(s.fonte) && !nova.subclasses.some((x) => x.id === s.id)) nova.subclasses.push(comMagiasDe2024(s))
     }
+  }
+}
+
+/** Na ficha de 2024, as magias da subclasse vêm na versão 2024 quando ela existe (`luz` → `luz-24`). */
+function comMagiasDe2024<T extends Classe['subclasses'][number]>(s: T): T {
+  const nova = (tabela: Record<number, string[]>) =>
+    Object.fromEntries(
+      Object.entries(tabela).map(([n, ids]) => [
+        n,
+        ids.map((id) => {
+          const de2024 = id === 'infringir-ferimentos' ? 'infligir-ferimentos-24' : `${id}-24`
+          return MAGIAS.some((m) => m.id === de2024) ? de2024 : id
+        }),
+      ]),
+    )
+  return {
+    ...s,
+    ...(s.magiasSempre ? { magiasSempre: nova(s.magiasSempre) } : {}),
+    ...(s.magiasPorEscolha
+      ? {
+          magiasPorEscolha: {
+            ...s.magiasPorEscolha,
+            porOpcao: Object.fromEntries(Object.entries(s.magiasPorEscolha.porOpcao).map(([o, t]) => [o, nova(t)])),
+          },
+        }
+      : {}),
   }
 }
 

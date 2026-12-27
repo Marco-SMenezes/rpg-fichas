@@ -117,20 +117,20 @@ export const MAGO: Classe = {
       h(6, 'ilu-moldavel', 'Ilusões Moldáveis', 100, 'Altera ilusões de 1 minuto ou mais com uma ação.'),
       h(10, 'ilu-eu', 'Eu Ilusório', 100, 'Reação: um ataque contra você erra automaticamente. Uma vez por descanso.'),
       h(14, 'ilu-realidade', 'Realidade Ilusória', 100, 'Torna real por 1 minuto um objeto inanimado da sua ilusão.'),
-    ]),
+    ], { magiasSempre: { 2: ['ilusao-menor'] } }),
     escola('necromancia', 'Escola de Necromancia', 100, 'Vida, morte e mortos-vivos.', [
       h(2, 'nec-instruida', 'Necromancia Instruída', 100, 'Copia magias de necromancia pela metade do tempo e do custo.'),
       h(2, 'nec-colheita', 'Colheita Sinistra', 100, 'Ao matar com magia, cura 2 × nível da magia (3 × se for necromancia).'),
       h(6, 'nec-escravos', 'Escravos Mortos-Vivos', 101, 'Animar mortos cria um morto-vivo a mais, e eles ganham PV e dano extras.'),
       h(10, 'nec-acostumado', 'Acostumado à Morte-Vida', 101, 'Resistência a dano necrótico e o PV máximo não é reduzido.'),
       h(14, 'nec-comandar', 'Comandar Mortos-Vivos', 101, 'Toma controle de um morto-vivo (Car evita).'),
-    ]),
+    ], { magiasSempre: { 6: ['animar-mortos'] } }),
     escola('transmutacao', 'Escola de Transmutação', 101, 'Mudar a matéria e a forma.', [
       h(2, 'tra-instruida', 'Transmutação Instruída', 101, 'Copia magias de transmutação pela metade do tempo e do custo.'),
       h(2, 'tra-alquimia', 'Alquimia Menor', 101, 'Transforma um material em outro temporariamente.'),
       h(6, 'tra-pedra', 'Pedra de Transmutador', 101, 'Cria uma pedra que dá visão no escuro, +3 m, proficiência em Con ou resistência a um tipo de dano.'),
       h(10, 'tra-metamorfo', 'Metamorfo', 101, 'Conjura metamorfose em si mesmo sem gastar espaço, uma vez por descanso.'),
       h(14, 'tra-mestre', 'Mestre Transmutador', 101, 'Destrói a pedra para transformar objetos, curar, rejuvenescer ou reviver.'),
-    ]),
+    ], { magiasSempre: { 10: ['metamorfose'] } }),
   ],
 }

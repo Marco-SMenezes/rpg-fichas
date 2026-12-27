@@ -19,6 +19,7 @@ import {
   usosDaFormaSelvagem,
 } from '../../../../regras/dnd5e/motor/formaSelvagem'
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
+import { BonusDeAcerto, DanoDoCartao } from './CartaoDeAtaque'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { Quadradinhos } from '../../../componentes/Quadradinhos'
 import { usePiscarVida } from '../../../componentes/usePiscarVida'
@@ -290,10 +291,8 @@ export function AtaquesDaFera({ forma, f, desativado }: { forma: FormaSelvagemAt
                   onClick={() => rolarTeste(fonte, { em: 'ataque' }, expressaoTeste(bonus), `${a.nome} (${forma.nome})`)}
                 >
                   <span className="ataque__nome">{a.nome}</span>
-                  <span className="ataque__bonus numeros">{sinal(bonus)}</span>
-                  <span className="ataque__dano numeros">
-                    {a.dano} {a.tipo}
-                  </span>
+                  <BonusDeAcerto bonus={bonus} />
+                  <DanoDoCartao dano={a.dano} tipo={a.tipo} />
                 </button>
                 {a.dano && (
                   <button

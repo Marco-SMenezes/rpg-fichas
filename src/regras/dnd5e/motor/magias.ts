@@ -1,8 +1,9 @@
 /** Escolha de magias: o que cada personagem pode pegar e quantas. */
 import { MAGIAS, MAGIA_POR_ID } from '../dados/magias'
-import type { Atributo, Magia, Personagem } from '../tipos'
-import { calcularFicha, mecanicasRaciais, regrasAtivas, regrasComOpcionais, type FichaCalculada } from './ficha'
+import type { Atributo, Magia, Personagem, TruquesExtras } from '../tipos'
+import { calcularFicha, mecanicasRaciais, regrasAtivas, regrasComOpcionais, regrasDeCalculo, sempreSemConjuracao, type FichaCalculada } from './ficha'
 import { talentosDe } from './talentos'
+import { obterClasse } from '../dados'
 import { circulosDeArcana, ehDaArcana, motivoParaDesmarcar, motivoParaMarcar, motivoParaPreparar, temGrimorio, type ContextoDeMagias } from './travas'
 
 /** Lista de magias usada pelo personagem: a da classe ou, para Cavaleiro Arcano e Trapaceiro Arcano, a de mago. */
@@ -48,6 +49,7 @@ export function segredosMagicos(p: Personagem): number {
 
 /** A magia é da lista do personagem (classe ou lista expandida)? Senão, só entra como Segredo Mágico. */
 export function daListaDoPersonagem(p: Personagem, m: Magia): boolean {
+  if (m.nivel === 0 && truquesExtras(p).some((x) => (x.ids ? x.ids.includes(m.id) : !x.listas || x.listas.some((l) => m.classes.includes(l))))) return true
   const lista = listaDeMagias(p)
   if (!lista) return false
   const expandida = new Set(regrasAtivas(p).flatMap((r) => Object.values(r.listaExpandida ?? {}).flat()))
@@ -60,7 +62,7 @@ export function daListaDoPersonagem(p: Personagem, m: Magia): boolean {
  * e, com Segredos Mágicos, as de qualquer classe (`deOutrasClasses`).
  */
 export function magiasDisponiveis(p: Personagem, deOutrasClasses = false): Magia[] {
-  if (!listaDeMagias(p)) return []
+  if (!listaDeMagias(p) && !truquesExtras(p).length) return []
   const max = nivelMaximoDeMagia(p)
   const arcana = circulosDeArcana(p)
   const outras = deOutrasClasses && segredosMagicos(p) > 0
@@ -93,17 +95,21 @@ export interface LimitesDeMagia {
 export function limitesDeMagia(p: Personagem): LimitesDeMagia {
   const c = conjuracaoDe(p)
   const truques = c?.truques ?? null
-  return { truques: truques === null ? null : truques + truquesExtras(p), conhecidas: c?.conhecidas ?? null, preparadas: c?.preparadas ?? null }
+  const aMais = truquesExtras(p).reduce((n, x) => n + x.quantos, 0)
+  return { truques: truques === null && !aMais ? null : (truques ?? 0) + aMais, conhecidas: c?.conhecidas ?? null, preparadas: c?.preparadas ?? null }
 }
 
 /**
  * Truques que o livro dá fora da tabela da classe e que entram na mesma lista: o do alto elfo, que é de mago (LdJ p. 24),
- * e os três do Pacto do Tomo (LdJ p. 59). Sem lugar próprio para eles, só aumentam o limite de quem os escolhe na lista da ficha.
+ * os três do Pacto do Tomo, de qualquer classe (LdJ p. 59), e os de estilos, ordens e círculos.
  */
-function truquesExtras(p: Personagem): number {
-  const doAltoElfo = p.subracaId === 'elfo-alto' && listaDeMagias(p) === 'mago' ? 1 : 0
-  const doTomo = p.classeId === 'bruxo' && p.nivel >= 3 && p.escolhasDeClasse?.pacto === 'tomo' ? 3 : 0
-  return doAltoElfo + doTomo
+function truquesExtras(p: Personagem): TruquesExtras[] {
+  const c = { nivel: p.nivel, escolhas: p.escolhasDeClasse ?? {} }
+  return [
+    ...(p.subracaId === 'elfo-alto' ? [{ quantos: 1, listas: ['mago'] }] : []),
+    ...(p.classeId === 'bruxo' && p.nivel >= 3 && p.escolhasDeClasse?.pacto === 'tomo' ? [{ quantos: 3 }] : []),
+    ...regrasDeCalculo(p).flatMap((r) => r.truquesExtras?.(c) ?? []),
+  ]
 }
 
 export function magiasDoPersonagem(p: Personagem): (Magia & { preparada: boolean })[] {
@@ -204,7 +210,14 @@ export function magiasDeTalentos(p: Personagem): MagiaDeTalento[] {
       },
     ]
   })
+  const daClasse = conjuracaoDe(p)
+    ? []
+    : sempreSemConjuracao(p).map((id): MagiaDeTalento => {
+        const magia = MAGIA_POR_ID[id]!
+        return { magia, talento: obterClasse(p.classeId).nome, uso: magia.nivel === 0 ? 'truque' : 'ritual', atributo: 'sab' }
+      })
   return [
+    ...daClasse,
     ...daEspecie,
     ...talentosDe(p).flatMap(({ talento, escolhas }) =>
       (talento.magias?.(escolhas) ?? []).flatMap((x): MagiaDeTalento[] => {

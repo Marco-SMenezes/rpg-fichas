@@ -22,6 +22,7 @@ import type {
   PoderAtivavel,
   Recurso,
   Desarmado,
+  TruquesExtras,
   RegrasDeClasse,
   TipoMovimento,
 } from './tipos'
@@ -29,6 +30,7 @@ import type {
 export interface MecanicaDeLivro {
   /** Aumentos que a classe dá sozinha, com o teto deles (Campeão Primitivo: For e Con +4, máximo 25). */
   aumentos?: { valores: Partial<Record<Atributo, number>>; maximo: number }
+  truques?: TruquesExtras
   compleicaoPoderosa?: boolean
   /** Total de itens sintonizados permitidos. */
   sintonia?: number
@@ -252,6 +254,9 @@ export function regrasDasMecanicas(lista: MecanicaDeLivro[], escolhasDaFonte: Es
       const m = lista.find((x) => x.aumentos && vale({ ...x, se: undefined }, nivel, {}))?.aumentos
       return m ? { aumentos: m.valores, maximo: m.maximo } : null
     }
+  if (tem('truques')) regras.truquesExtras = (c) => ativas(c).flatMap((m) => (m.truques ? [m.truques] : []))
+  const armasEspecificas = (c: ContextoEscolhas) => ativas(c).flatMap((m) => resolver(m.armas, c.escolhas))
+  if (tem('armas')) regras.armasDinamicas = armasEspecificas
   if (tem('compleicaoPoderosa')) regras.compleicaoPoderosa = (c) => ativas(c).some((m) => m.compleicaoPoderosa)
   if (tem('sintonia')) regras.sintonia = (c) => Math.max(0, ...ativas(c).map((m) => m.sintonia ?? 0))
   if (tem('bonusPericias'))
@@ -336,7 +341,7 @@ const CHAVES = new Set([
   'nivel', 'ate', 'se', 'recurso', 'extra', 'ataquesPorAcao', 'margemCritico', 'iniciativa', 'meiaProficiencia', 'ca', 'defesaSemArmadura', 'deslocamento', 'movimento', 'danoExtra',
   'pvPorNivel', 'pvFixo', 'bonusResistencias', 'visaoNoEscuro', 'resistencias', 'resistenciasDano', 'imunidades', 'pericias', 'especializacoes',
   'idiomas', 'ferramentas', 'armaduras', 'armasCategorias', 'armas', 'passivas', 'desMaxArmaduraMedia', 'ativavel', 'quando', 'aoAtacar',
-  'aumentos', 'compleicaoPoderosa', 'sintonia', 'bonusPericias', 'desarmado',
+  'truques', 'aumentos', 'compleicaoPoderosa', 'sintonia', 'bonusPericias', 'desarmado',
 ])
 const ARMAS_DO_EFEITO = ['pesada', 'distancia', 'corpo']
 const listaDeTexto = (x: unknown) => x === undefined || (Array.isArray(x) && x.every((y) => typeof y === 'string'))
@@ -369,6 +374,7 @@ export function problemaNaMecanica(m: MecanicaDeLivro): string | null {
   }
   if (m.aumentos && (typeof m.aumentos.maximo !== 'number' || !Object.entries(m.aumentos.valores ?? {}).every(([a, v]) => IDS_ATRIBUTO.has(a) && typeof v === 'number')))
     return 'aumento de atributo inválido'
+  if (m.truques && (!Number.isInteger(m.truques.quantos) || !listaDeTexto(m.truques.listas) || !listaDeTexto(m.truques.ids))) return 'truques inválidos'
   if (m.compleicaoPoderosa !== undefined && typeof m.compleicaoPoderosa !== 'boolean') return 'compleição inválida'
   if (m.sintonia !== undefined && !Number.isInteger(m.sintonia)) return 'sintonia inválida'
   if (m.bonusPericias && (typeof m.bonusPericias.nome !== 'string' || !listaDeTexto(m.bonusPericias.pericias) || !m.bonusPericias.pericias)) return 'bônus de perícia inválido'
