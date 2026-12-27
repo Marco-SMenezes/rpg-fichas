@@ -247,6 +247,7 @@ export function DesenhoDoMapa({
   soltar.current = aoSoltar
   const { fator, eventos } = useZoomDoMapa(quadro, svg, {
     doisToques: !desenhando,
+    tamanho: `${mapa.largura}x${mapa.altura}`,
     aoPincar: () => {
       espera.current = null
       if (!apertado.current) return
