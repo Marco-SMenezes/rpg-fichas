@@ -1,7 +1,7 @@
 /** Os objetos do mapa, vistos de cima. Cada casa tem 30 × 30; os grandes ocupam mais de uma. */
 import { arte, CASAS_DO_LADRILHO } from '../../../mapas/arte'
-import { useArte } from '../../../mapas/definicao'
 import { U } from '../../../mapas/desenho'
+import { Pintavel } from './Pintavel'
 import { tamanhoDoObjeto, type Material, type Objeto, type TipoDeEstilo, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
 
 /** A imagem de um objeto sobra um quarto de casa de cada lado, para a sombra. */
@@ -33,7 +33,6 @@ export function encaixe(o: ObjetoPosto) {
 }
 
 export function DesenhoDoObjeto({ o, estilo, tinta }: { o: ObjetoPosto; estilo: TipoDeEstilo; tinta?: string }) {
-  const arte = useArte()
   const t = tamanhoDoObjeto(o.tipo)
   const giro = o.giro ?? 0
   const { l, a, x, y, ex, ey } = encaixe(o)
@@ -43,7 +42,7 @@ export function DesenhoDoObjeto({ o, estilo, tinta }: { o: ObjetoPosto; estilo: 
     <g transform={`translate(${x},${y}) scale(${ex},${ey})`} className="mapa__objeto">
       <title>{t.nome}</title>
       <g transform={volta}>
-        <image href={arte(estilo, o.tipo)} x={-MARGEM} y={-MARGEM} width={t.l * U + 2 * MARGEM} height={t.a * U + 2 * MARGEM} filter={tinta} />
+        <Pintavel estilo={estilo} nome={o.tipo} tinta={tinta} x={-MARGEM} y={-MARGEM} width={t.l * U + 2 * MARGEM} height={t.a * U + 2 * MARGEM} />
       </g>
     </g>
   )

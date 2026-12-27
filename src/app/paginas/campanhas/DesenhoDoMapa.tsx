@@ -23,6 +23,7 @@ import { useArte } from '../../../mapas/definicao'
 import { desenharMapa, AFINAR, grossuraDoMuro, ombreiras, U } from '../../../mapas/desenho'
 import { useZoomDoMapa } from './gestosDoMapa'
 import { JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
+import { GANHO_DA_TINTA, Pintavel } from './Pintavel'
 import { DesenhoDoObjeto, encaixe, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
@@ -125,11 +126,11 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
         </radialGradient>
         {/* Pintar: o claro e o escuro do desenho continuam, só a cor muda. */}
         {coresUsadas(mapa).map((cor) => {
-          const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hexDaCor(cor).slice(i, i + 2), 16) / 255) * 1.6)
-          const linha = (v: number) => `${v * 0.2126} ${v * 0.7152} ${v * 0.0722} 0 0`
+          // A camada de tinta é cinza, com a média do material em 1 / GANHO_DA_TINTA.
+          const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hexDaCor(cor).slice(i, i + 2), 16) / 255) * GANHO_DA_TINTA)
           return (
             <filter key={cor} id={`${id}-tinta-${cor.replace('#', '')}`} colorInterpolationFilters="sRGB">
-              <feColorMatrix values={`${linha(r!)} ${linha(g!)} ${linha(b!)} 0 0 0 1 0`} />
+              <feColorMatrix values={`${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`} />
             </filter>
           )
         })}
@@ -153,15 +154,16 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
             </mask>
           )}
           {/* A imagem do muro cobre uma casa e meia, com o trecho no meio. */}
-          <image
-            href={arte(estilo, `muro-${t.muro}-${t.variante}`)}
+          <Pintavel
+            estilo={estilo}
+            nome={`muro-${t.muro}-${t.variante}`}
             x={-0.75 * U}
             y={-0.75 * U * AFINAR}
             width={1.5 * U}
             height={1.5 * U * AFINAR}
             preserveAspectRatio="none"
             mask={t.cortes.length > 0 ? `url(#${id}-vao-${t.chave})` : undefined}
-            filter={pintura('muro', t.chave)}
+            tinta={pintura('muro', t.chave)}
           />
         </g>
       ))}
@@ -193,14 +195,15 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           />
         ))}
       {p.postes.map((q) => (
-        <image
+        <Pintavel
           key={`${q.x},${q.y}`}
-          href={arte(estilo, `poste-${q.muro}`)}
+          estilo={estilo}
+          nome={`poste-${q.muro}`}
           x={q.x - 0.75 * U * AFINAR}
           y={q.y - 0.75 * U * AFINAR}
           width={1.5 * U * AFINAR}
           height={1.5 * U * AFINAR}
-          filter={corDoPoste(q.x / U, q.y / U)}
+          tinta={corDoPoste(q.x / U, q.y / U)}
         />
       ))}
       {objetos.map((o) => (

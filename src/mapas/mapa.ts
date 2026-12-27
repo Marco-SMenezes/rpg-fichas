@@ -100,24 +100,23 @@ export const JANELAS = [
 export type TipoDeJanela = (typeof JANELAS)[number]['tipo']
 /** A paleta para pintar uma peça, porta, janela ou parede; sem cor, fica o desenho original. */
 export const CORES = [
-  { tipo: 'vermelho', nome: 'Vermelho', hex: '#c8463d' },
-  { tipo: 'laranja', nome: 'Laranja', hex: '#e08a3c' },
-  { tipo: 'amarelo', nome: 'Amarelo', hex: '#e3c24a' },
-  { tipo: 'verde', nome: 'Verde', hex: '#6a9c52' },
-  { tipo: 'azul', nome: 'Azul', hex: '#4f7fc4' },
-  { tipo: 'roxo', nome: 'Roxo', hex: '#8a62b5' },
-  { tipo: 'marrom', nome: 'Marrom', hex: '#8b5a34' },
-  { tipo: 'branco', nome: 'Branco', hex: '#f2eee4' },
-  { tipo: 'preto', nome: 'Preto', hex: '#4a474c' },
+  { tipo: 'vermelho', nome: 'Vinho', hex: '#8e3036' },
+  { tipo: 'laranja', nome: 'Terracota', hex: '#b5643c' },
+  { tipo: 'amarelo', nome: 'Mostarda', hex: '#c29a3c' },
+  { tipo: 'verde', nome: 'Musgo', hex: '#5f7a45' },
+  { tipo: 'petroleo', nome: 'Petróleo', hex: '#2f6f73' },
+  { tipo: 'azul', nome: 'Azul', hex: '#3b5379' },
+  { tipo: 'roxo', nome: 'Ameixa', hex: '#6b4a72' },
+  { tipo: 'marrom', nome: 'Carvalho', hex: '#8a5f3c' },
+  { tipo: 'branco', nome: 'Marfim', hex: '#d9cfb8' },
+  { tipo: 'preto', nome: 'Grafite', hex: '#55555c' },
 ] as const
 /** Uma da paleta, ou a que o mestre escolher, como "#3a7f9c". */
 export type Cor = (typeof CORES)[number]['tipo'] | `#${string}`
 const ehCor = (c: unknown): c is Cor => CORES.some((k) => k.tipo === c) || (typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c))
 export const hexDaCor = (c: Cor) => CORES.find((k) => k.tipo === c)?.hex ?? c
 /** As cores que o mapa usa, sem repetir. */
-export const coresUsadas = (m: Mapa): Cor[] => [
-  ...new Set([...m.objetos.flatMap((o) => (o.cor ? [o.cor] : [])), ...Object.values(m.pinturas ?? {})]),
-]
+export const coresUsadas = (m: Mapa): Cor[] => [...new Set([...m.objetos.flatMap((o) => (o.cor ? [o.cor] : [])), ...Object.values(m.pinturas ?? {})])]
 
 /** Sem valor, a porta é de madeira e está fechada. */
 export interface Porta {

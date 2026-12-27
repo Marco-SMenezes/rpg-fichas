@@ -1,5 +1,6 @@
 /** A porta vista de cima, encaixada na borda da casa: fechada no vão, aberta girada na dobradiça. */
 import { useArte } from '../../../mapas/definicao'
+import { Pintavel } from './Pintavel'
 import { RECUO_DA_JANELA, U, type Ombreira } from '../../../mapas/desenho'
 import type { TipoDeEstilo, TipoDeJanela, TipoDePorta } from '../../../mapas/mapa'
 
@@ -51,7 +52,7 @@ export function PortaDoMapa({
   const folha = (
     <>
       {/* A imagem da folha tem um terço da largura em altura; a grossura fica a mesma em qualquer vão. */}
-      <image href={arte(estilo, `porta-${dupla ? 'madeira' : tipo}`)} y={-5} width={w} height={10} preserveAspectRatio="none" filter={tinta} />
+      <Pintavel estilo={estilo} nome={`porta-${dupla ? 'madeira' : tipo}`} tinta={tinta} y={-5} width={w} height={10} preserveAspectRatio="none" />
       {comPuxador && <Puxador x={w - 0.8} />}
     </>
   )
@@ -114,7 +115,6 @@ export function JanelaDoMapa({
   grossura?: number
   pontas: [Ombreira, Ombreira]
 }) {
-  const arte = useArte()
   const [x, y, d] = chave.split(',')
   // A janela fica um pouco mais fina que o muro.
   const meia = grossura / 2 - RECUO_DA_JANELA
@@ -142,14 +142,15 @@ export function JanelaDoMapa({
             <path d={`M-1 ${meia - 1}l5 ${2 - meia * 2}M20 ${meia - 1}l5 ${2 - meia * 2}`} stroke="#f2fafb" strokeWidth={1.2} opacity={0.55} />
           </>
         )}
-        <image
-          href={arte(estilo, tipo === 'grade' ? 'janela-grade' : 'janela')}
+        <Pintavel
+          estilo={estilo}
+          nome={tipo === 'grade' ? 'janela-grade' : 'janela'}
           x={x0}
           y={-meia}
           width={x1 - x0}
           height={meia * 2}
           preserveAspectRatio="none"
-          filter={tinta}
+          tinta={tinta}
         />
         {tipo === 'folhas' &&
           // As folhas saem da face de fora da janela, presas pela dobradiça.
@@ -159,7 +160,7 @@ export function JanelaDoMapa({
             pontas[1].folga ? [x1 - 4.5, -58, -1] : [x1 - (pontas[1].junto === 'poste' ? FORA_DO_POSTE : 4.5), -90, -1],
           ].map(([px, giro, lado]) => (
             <g key={px} transform={`translate(${px},${-meia}) rotate(${giro}) scale(1,${lado})`}>
-              <image href={arte(estilo, 'folha-de-janela')} y={-1.8} width={18} height={3.6} preserveAspectRatio="none" filter={tinta} />
+              <Pintavel estilo={estilo} nome="folha-de-janela" tinta={tinta} y={-1.8} width={18} height={3.6} preserveAspectRatio="none" />
             </g>
           ))}
       </g>

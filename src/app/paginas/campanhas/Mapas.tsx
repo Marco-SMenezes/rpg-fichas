@@ -58,6 +58,7 @@ import {
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
+import { SeletorDeCor } from './SeletorDeCor'
 import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
 import { MenuDoMapa, type Ferramenta } from './MenuDoMapa'
@@ -117,32 +118,6 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
   )
 }
 
-/** A cor à escolha, pelo seletor do aparelho. Só vale ao confirmar: cada passo do seletor seria um Desfazer. */
-function CorPropria({ cor, aoEscolher }: { cor: Cor | undefined; aoEscolher: (c: Cor) => void }) {
-  const campo = useRef<HTMLInputElement>(null)
-  const escolher = useRef(aoEscolher)
-  escolher.current = aoEscolher
-  const propria = cor?.startsWith('#') ? cor : null
-  useEffect(() => {
-    const el = campo.current!
-    const confirmar = () => escolher.current(el.value as Cor)
-    el.addEventListener('change', confirmar)
-    return () => el.removeEventListener('change', confirmar)
-  }, [])
-  useEffect(() => {
-    campo.current!.value = cor ? hexDaCor(cor) : '#808080'
-  }, [cor])
-  return (
-    <label
-      className={`mapa__cor mapa__cor--propria${propria ? ' mapa__cor--marcada' : ''}`}
-      title="Cor personalizada"
-      style={propria ? { background: propria } : undefined}
-    >
-      <input ref={campo} type="color" aria-label="Cor personalizada" />
-    </label>
-  )
-}
-
 const AREA: Ferramenta[] = ['sala', 'agua', 'apagar']
 
 function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
@@ -168,6 +143,8 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [marcada, setMarcada] = useState<Peca | null>(null)
   // Numa parede, a cor vai para o trecho tocado ou para todas as paredes.
   const [todas, setTodas] = useState(false)
+  // Na barra: os botões, as cores ou as três barras da cor à escolha.
+  const [aba, setAba] = useState<'' | 'cores' | 'outra'>('')
   const [pega, setPega] = useState<{ peca: Peca; dx: number; dy: number; mapa: Mapa; agora: Peca } | null>(null)
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
@@ -407,44 +384,79 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
         />
         {peca && (
           <div className="mapa__ajuste" role="group" aria-label="Ajustar a peça">
-            {'objeto' in peca && (
-              <button type="button" className="botao mapa__girar" onClick={girar}>
-                Girar
+            {!aba && (
+              <>
+                {'objeto' in peca && (
+                  <button type="button" className="botao mapa__girar" onClick={girar}>
+                    Girar
+                  </button>
+                )}
+                {'chave' in peca && naBorda(mapa, peca.chave) === 'muro' && (
+                  <div className="segmentos" role="group" aria-label="Onde pintar">
+                    <button type="button" aria-pressed={!todas} onClick={() => setTodas(false)}>
+                      Este trecho
+                    </button>
+                    <button type="button" aria-pressed={todas} onClick={() => setTodas(true)}>
+                      Todas
+                    </button>
+                  </div>
+                )}
+                <button type="button" className="botao mapa__abrir-cores" onClick={() => setAba('cores')}>
+                  <span
+                    className={`mapa__cor${corDaPeca(mapa, peca) ? '' : ' mapa__cor--original'}`}
+                    style={corDaPeca(mapa, peca) ? { background: hexDaCor(corDaPeca(mapa, peca)!) } : undefined}
+                  />
+                  Cor
+                </button>
+              </>
+            )}
+            {aba && (
+              <button
+                type="button"
+                className="botao mapa__voltar"
+                aria-label={aba === 'outra' ? 'Voltar às cores' : 'Fechar as cores'}
+                onClick={() => setAba(aba === 'outra' ? 'cores' : '')}
+              >
+                <Icone nome="voltar" />
               </button>
             )}
-            {'chave' in peca && naBorda(mapa, peca.chave) === 'muro' && (
-              <div className="segmentos" role="group" aria-label="Onde pintar">
-                <button type="button" aria-pressed={!todas} onClick={() => setTodas(false)}>
-                  Este trecho
-                </button>
-                <button type="button" aria-pressed={todas} onClick={() => setTodas(true)}>
-                  Todas
+            {aba === 'outra' && (
+              <SeletorDeCor key={corDaPeca(mapa, peca) ?? ''} cor={hexDaCor(corDaPeca(mapa, peca) ?? '#2f6f73')} aoEscolher={pintar} />
+            )}
+            {aba === 'cores' && (
+              <div className="mapa__cores" role="group" aria-label="Cor">
+                <button
+                  type="button"
+                  className="mapa__cor mapa__cor--original"
+                  aria-label="Cor original"
+                  title="Cor original"
+                  aria-pressed={!corDaPeca(mapa, peca)}
+                  onClick={() => pintar(undefined)}
+                />
+                {CORES.map((k) => (
+                  <button
+                    key={k.tipo}
+                    type="button"
+                    className="mapa__cor"
+                    style={{ background: k.hex }}
+                    aria-label={k.nome}
+                    title={k.nome}
+                    aria-pressed={corDaPeca(mapa, peca) === k.tipo}
+                    onClick={() => pintar(k.tipo)}
+                  />
+                ))}
+                <button
+                  type="button"
+                  className={`mapa__cor mapa__cor--outra${corDaPeca(mapa, peca)?.startsWith('#') ? ' mapa__cor--marcada' : ''}`}
+                  style={corDaPeca(mapa, peca)?.startsWith('#') ? { background: corDaPeca(mapa, peca) } : undefined}
+                  aria-label="Outra cor"
+                  title="Outra cor"
+                  onClick={() => setAba('outra')}
+                >
+                  <Icone nome="mais" />
                 </button>
               </div>
             )}
-            <div className="mapa__cores" role="group" aria-label="Cor">
-              <button
-                type="button"
-                className="mapa__cor mapa__cor--original"
-                aria-label="Cor original"
-                title="Cor original"
-                aria-pressed={!corDaPeca(mapa, peca)}
-                onClick={() => pintar(undefined)}
-              />
-              {CORES.map((k) => (
-                <button
-                  key={k.tipo}
-                  type="button"
-                  className="mapa__cor"
-                  style={{ background: k.hex }}
-                  aria-label={k.nome}
-                  title={k.nome}
-                  aria-pressed={corDaPeca(mapa, peca) === k.tipo}
-                  onClick={() => pintar(k.tipo)}
-                />
-              ))}
-              <CorPropria cor={corDaPeca(mapa, peca)} aoEscolher={pintar} />
-            </div>
           </div>
         )}
         <MenuDoMapa

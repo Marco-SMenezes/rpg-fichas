@@ -329,16 +329,17 @@
 }
 
 .mapa__ajuste {
-  position: absolute;
-  right: var(--e-8);
-  bottom: var(--e-8);
+  /* Uma linha no pé do mapa; se ele passa da tela, no pé da tela, acima da barra de dados. */
+  position: sticky;
+  bottom: 84px;
+  z-index: 2;
   /* A coluna do menu fica à esquerda. */
-  max-width: calc(100% - 96px);
+  margin: -68px 8px 8px 84px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
   gap: var(--e-4);
+  flex-wrap: wrap;
   padding: var(--e-8);
   border: 1px solid var(--linha-forte);
   border-radius: var(--raio-g);
@@ -346,20 +347,35 @@
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
 }
 
-/* Dez círculos em duas fileiras, para o dedo. */
+.mapa__abrir-cores {
+  display: flex;
+  align-items: center;
+  gap: var(--e-8);
+}
+
+/* As cores deslizam para o lado. */
 .mapa__cores {
-  display: grid;
-  grid-template-columns: repeat(6, 40px);
-  gap: var(--e-4);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow-x: auto;
+  gap: var(--e-16);
+  padding: var(--e-4);
 }
 
 .mapa__cor {
+  flex: none;
   width: 40px;
   height: 40px;
   padding: 0;
   border: 2px solid var(--linha-forte);
   border-radius: 50%;
   cursor: pointer;
+}
+
+.mapa__abrir-cores .mapa__cor {
+  width: 24px;
+  height: 24px;
 }
 
 .mapa__cor[aria-pressed='true'],
@@ -374,17 +390,65 @@
   background: linear-gradient(135deg, transparent 46%, var(--linha-forte) 46% 54%, transparent 54%);
 }
 
-/* A cor à escolha: o arco-íris, ou a cor escolhida; o seletor do aparelho fica por cima, invisível. */
-.mapa__cor--propria {
-  position: relative;
-  background: conic-gradient(#d24a43, #e3c24a, #6a9c52, #4fb0c4, #4f62c4, #b453b0, #d24a43);
+/* A seta que volta é estreita, para sobrar lugar às cores. */
+.mapa__voltar {
+  padding-inline: var(--e-8);
 }
 
-.mapa__cor--propria input {
-  position: absolute;
-  inset: 0;
+/* A última da fileira abre as três barras. */
+.mapa__cor--outra {
+  display: grid;
+  place-items: center;
+  background: var(--superficie-2);
+  color: inherit;
+}
+
+.mapa__seletor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--e-12);
+  padding-inline: var(--e-4);
+}
+
+.mapa__barras {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--e-4);
+}
+
+.mapa__barras input {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
+  height: 14px;
+  /* Os campos do site são altos; aqui é só o trilho, com folga para o dedo. */
+  min-height: 0;
+  padding: 0;
+  margin: 9px 0;
+  border: 1px solid var(--linha-forte);
+  border-radius: 999px;
+}
+
+.mapa__barras input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  cursor: grab;
+}
+
+.mapa__barras input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  cursor: grab;
 }
