@@ -1639,13 +1639,29 @@ html.com-trilhas .pagina {
   text-align: center;
   padding: 8px 4px;
 }
-/* Fica no topo do bloco: não é preciso descer o inventário inteiro para adicionar. */
+/* Na mesma linha do título "Itens", sem ocupar espaço na lista. */
+.bloco-ficha[data-bloco='itens'] .bloco-ficha__corpo {
+  position: relative;
+}
 .itens__novo {
-  display: flex;
-  width: fit-content;
-  margin-inline-start: auto;
+  position: absolute;
+  /* sobe do corpo do bloco até o meio da linha do título */
+  top: -37px;
+  right: 0;
+  min-height: 34px;
+  gap: var(--e-4);
   padding: 0 var(--e-12);
   font-size: var(--t-14);
+}
+/* área de toque maior que o desenho do botão */
+.itens__novo::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+/* organizando os blocos, o canto é do botão de ajustar */
+.bloco-ficha__corpo[inert] .itens__novo {
+  display: none;
 }
 .itens {
   list-style: none;
