@@ -5462,6 +5462,11 @@ button.combate__pv-valor:hover {
 .ficha--dnd .linhas > li:nth-child(odd) > .linha {
   background: var(--superficie-2);
 }
+/* Perícia: o fundo da linha segue por trás da descrição aberta, num bloco só. */
+.ficha--dnd .linhas > li.pericia:nth-child(odd) {
+  border-radius: 3px;
+  background: var(--superficie-2);
+}
 .ficha--dnd .linha:hover {
   background: var(--superficie-3);
 }
