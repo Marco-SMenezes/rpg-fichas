@@ -3107,13 +3107,16 @@ html.na-aba-dados .resultado {
   gap: var(--e-12);
 }
 .condicoes__regra {
-  /* Ao lado do contador também no celular: o nome quebra em duas linhas se faltar espaço. */
-  flex: 1 1 0;
-  max-width: 280px;
+  /* Caixa de seleção: borda como a do contador, e da mesma altura. */
+  border: 1px solid var(--linha-forte);
+  min-height: var(--toque);
 }
-.condicoes__regra button {
-  padding: var(--e-4) var(--e-8);
-  line-height: 1.2;
+.condicoes__exaustao .menu-acoes__lista {
+  /* Da largura da caixa, para não sair do bloco no celular. */
+  min-width: 100%;
+}
+.condicoes__sem {
+  flex-basis: 100%;
 }
 .condicoes__efeitos {
   flex-basis: 100%;
@@ -3203,6 +3206,21 @@ html.na-aba-dados .resultado {
   font-family: var(--fonte-titulo);
   font-size: var(--t-36);
   line-height: 1;
+}
+/* A vida mudou na ficha: o número pisca verde (ganhou) ou azul (perdeu). */
+@media (prefers-reduced-motion: no-preference) {
+  .pv__valor--ganho {
+    animation: pv-cura 900ms ease-out;
+  }
+  .pv__valor--perda {
+    animation: pv-perda 900ms ease-out;
+  }
+}
+@keyframes pv-perda {
+  from {
+    background: color-mix(in srgb, var(--azul) 45%, transparent);
+    transform: scale(1.18);
+  }
 }
 .pv__entrada {
   flex: 1;
@@ -5150,12 +5168,12 @@ button.combate__pv-valor:hover {
   background: color-mix(in oklab, var(--r-tinta, var(--tinta)) 12%, transparent);
 }
 .quadradinhos i.cheio {
-  background: var(--acento);
+  background: var(--verde);
 }
 .quadradinhos--baixo i.cheio {
-  background: var(--dnd-perigo);
+  background: var(--amarelo);
 }
-.ficha--dnd .quadradinhos--baixo i.cheio {
+.quadradinhos--critico i.cheio {
   background: var(--sangue);
 }
 /* Ficha personalizada: cartão arredondado com borda contínua, placas arredondadas e barras lisas (o D&D tem a forma de objeto). */
@@ -5442,6 +5460,11 @@ button.combate__pv-valor:hover {
   padding: 0 var(--e-12);
 }
 .ficha--dnd .linhas > li:nth-child(odd) > .linha {
+  background: var(--superficie-2);
+}
+/* Perícia: o fundo da linha segue por trás da descrição aberta, num bloco só. */
+.ficha--dnd .linhas > li.pericia:nth-child(odd) {
+  border-radius: 3px;
   background: var(--superficie-2);
 }
 .ficha--dnd .linha:hover {
