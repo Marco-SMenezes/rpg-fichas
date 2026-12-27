@@ -553,7 +553,6 @@
   font-size: var(--t-36);
 }
 .ficha > .aviso {
-  white-space: pre-line;
   margin-bottom: var(--e-8);
 }
 
@@ -3144,14 +3143,25 @@ html.na-aba-dados .resultado {
   /* Da largura da caixa, para não sair do bloco no celular. */
   min-width: 100%;
 }
+.exaustao-morte {
+  color: var(--sangue);
+  font-weight: 700;
+}
+.aviso__efeitos {
+  margin: var(--e-4) 0 0;
+  padding-left: 1.2em;
+  list-style: disc;
+  display: grid;
+  gap: var(--e-4);
+}
 .condicoes__sem {
   flex-basis: 100%;
 }
 .condicoes__efeitos {
   flex-basis: 100%;
   margin: 0;
-  padding: 0;
-  list-style: none;
+  padding: 0 0 0 1.2em;
+  list-style: disc;
   display: grid;
   gap: var(--e-4);
 }
