@@ -7,6 +7,11 @@ import { alternarEspecializacao, especializacoesDaClasse } from '../../../../reg
 import { desvantagensPara, vantagensPara, type AlvoComDesvantagem } from '../../../../regras/dnd5e/motor/vantagens'
 import type { PropsBloco } from '../contexto'
 
+/** Parcelas do bônus: "+1 Inteligência · +2 Proficiência (Sábio)". */
+function Partes({ partes }: { partes: FichaCalculada['partesDasFerramentas'] }) {
+  return <span className="suave numeros linha__partes">{partes.map((x) => `${sinal(x.valor)} ${x.rotulo}`).join(' · ')}</span>
+}
+
 /** Etiqueta curta da linha: "vant. contra veneno" ou "desv. Envenenado". Vazia quando não há nada. */
 function EtiquetaDeVantagem({ f, alvo }: { f: FichaCalculada; alvo: AlvoComDesvantagem }) {
   const v = vantagensPara(f.vantagens, alvo)
@@ -79,6 +84,7 @@ export function BlocoResistencias({ f }: PropsBloco) {
 export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
   const { rolar, rolarTeste } = useRolador()
   const [editando, setEditando] = useState(false)
+  const [detalhando, setDetalhando] = useState(false)
   const limite = especializacoesDaClasse(p)
   const usadas = p.especializacoes.length
   const deFora = especializacoesDe(p)
@@ -87,6 +93,9 @@ export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
   return (
     <>
       <p className="nota">Os bônus já estão somados (atributo e proficiência).</p>
+      <button type="button" className="botao pericias__detalhar" aria-expanded={detalhando} onClick={() => setDetalhando(!detalhando)}>
+        {detalhando ? 'Esconder de onde vem' : 'Mostrar de onde vem'}
+      </button>
       <p className="suave numeros">Percepção passiva {f.percepcaoPassiva}</p>
       <ul className="linhas">
         {f.pericias.map((x) => (
@@ -110,6 +119,7 @@ export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
               <span className="linha__nome">
                 {x.nome} <span className="suave">{ATRIBUTOS.find((a) => a.id === x.atributo)!.abrev.toLowerCase()}</span>{' '}
                 <EtiquetaDeVantagem f={f} alvo={{ em: 'teste', atributo: x.atributo, pericia: x.id }} />
+                {detalhando && <Partes partes={x.partes} />}
               </span>
               {x.grau > 0 && <span className="visualmente-oculto">{x.grau === 2 ? '(especialização)' : '(proficiente)'}</span>}
               <span className="linha__valor numeros">{sinal(x.bonus)}</span>
@@ -140,6 +150,7 @@ export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
               <span className={`marca marca--cheia ${p.especializacoes.includes('ferramentasDeLadrao') ? 'marca--dupla' : ''}`} aria-hidden="true" />
               <span className="linha__nome">
                 Ferramentas de ladrão <span className="suave">des</span>
+                {detalhando && <Partes partes={f.partesDasFerramentas} />}
               </span>
               <span className="linha__valor numeros">{sinal(f.ferramentasDeLadrao)}</span>
             </button>

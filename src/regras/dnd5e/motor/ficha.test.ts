@@ -371,3 +371,37 @@ describe('desvantagens em d20', () => {
     expect(origens).toContain('resistencia:Exaustão 3')
   })
 })
+
+describe('de onde vem cada bônus de perícia', () => {
+  const ficha = calcularFicha(novo())
+  const de = (id: string) => ficha.pericias.find((x) => x.id === id)!.partes
+
+  it('sem proficiência: só o atributo', () => {
+    expect(de('arcanismo')).toEqual([{ rotulo: 'Inteligência', valor: 1 }])
+  })
+
+  it('proficiência diz a origem (raça, antecedente, classe) e a especialização vem à parte', () => {
+    expect(de('percepcao')).toEqual([
+      { rotulo: 'Sabedoria', valor: 2 },
+      { rotulo: 'Proficiência (Elfo)', valor: 2 },
+    ])
+    expect(de('enganacao')).toEqual([
+      { rotulo: 'Carisma', valor: 0 },
+      { rotulo: 'Proficiência (Criminoso)', valor: 2 },
+    ])
+    expect(de('furtividade')).toEqual([
+      { rotulo: 'Destreza', valor: 3 },
+      { rotulo: 'Proficiência (Criminoso)', valor: 2 },
+      { rotulo: 'Especialização', valor: 2 },
+    ])
+    expect(de('acrobacia')[1]).toEqual({ rotulo: 'Proficiência (Ladino)', valor: 2 })
+  })
+
+  it('a soma das parcelas é sempre o bônus, também com exaustão', () => {
+    const p = novo()
+    const cansado = calcularFicha({ ...p, edicao: '2024', estado: { ...p.estado, exaustao: 2 } })
+    for (const f of [ficha, cansado])
+      for (const x of f.pericias) expect(x.partes.reduce((n, y) => n + y.valor, 0)).toBe(x.bonus)
+    expect(cansado.pericias[0]!.partes.at(-1)).toEqual({ rotulo: 'Exaustão', valor: -4 })
+  })
+})

@@ -4,7 +4,7 @@
  */
 import { vantagensDaFicha, type DesvantagemAtiva, type VantagemAtiva } from './vantagens'
 import { umPorGrupo } from '../mecanicas'
-import { ATRIBUTOS, NOME_PERICIA, PERICIAS } from '../dados/atributos'
+import { ATRIBUTOS, NOME_ATRIBUTO, NOME_PERICIA, PERICIAS } from '../dados/atributos'
 import { armaDaEdicao, buscarItem } from '../dados/equipamento'
 import {
   obterAntecedente,
@@ -77,6 +77,8 @@ export interface LinhaPericia {
   atributo: Atributo
   bonus: number
   grau: GrauProficiencia
+  /** De onde vem o bônus; a soma dos valores é o `bonus`. */
+  partes: { rotulo: string; valor: number }[]
 }
 
 /** Armas Grandes: o que acontece com 1 e 2 nos dados da arma (2014 rola de novo uma vez; 2024 conta como 3). */
@@ -145,6 +147,7 @@ export interface FichaCalculada {
   ataqueFurtivo: string | null
   /** Bônus em testes com ferramentas de ladrão (Des + proficiência, dobrada com Especialização). */
   ferramentasDeLadrao: number | null
+  partesDasFerramentas: LinhaPericia['partes']
   habilidades: HabilidadeNaFicha[]
   /** Reações que as habilidades dão, em uma frase cada. */
   lembretes: Lembrete[]
@@ -654,17 +657,39 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const meiaProfDe = (atributo: Atributo) =>
     Math.max(0, ...meias.filter((m) => m?.atributos.includes(atributo)).map((m) => (m!.paraCima ? Math.ceil(prof / 2) : Math.floor(prof / 2))))
   const especializacoes = especializacoesDe(p)
+  // Proficiência não soma duas vezes: quando mais de uma fonte dá a mesma perícia, todas são citadas.
+  const origensDe = (id: PericiaId, daForma: boolean) => {
+    const origens = [
+      racial.pericias.includes(id) ? raca.nome : null,
+      antecedente.pericias.includes(id) ? antecedente.nome : null,
+      p.periciasEscolhidas.includes(id) || regras.some((r) => r.periciasExtras?.({ nivel, escolhas: p.escolhasDeClasse ?? {} }).includes(id))
+        ? classe.nome
+        : null,
+      talentos.pericias.includes(id) ? 'talento' : null,
+    ].filter(Boolean)
+    if (origens.length) return origens.join(', ')
+    return daForma ? 'Forma Selvagem' : ''
+  }
   const pericias: LinhaPericia[] = PERICIAS.map((pericia) => {
     const especialista = especializacoes.has(pericia.id) && proficientes.has(pericia.id)
     const daFera = fera?.pericias?.find((x) => x.nome === NOME_PERICIA[pericia.id])?.bonus
     const grau: GrauProficiencia = especialista ? 2 : proficientes.has(pericia.id) || daFera !== undefined ? 1 : 0
-    const proprio = bonusTeste(atributosDeTeste[pericia.atributo].modificador, prof, grau) + (grau === 0 ? meiaProfDe(pericia.atributo) : 0)
+    const meia = grau === 0 ? meiaProfDe(pericia.atributo) : 0
+    const proprio = bonusTeste(atributosDeTeste[pericia.atributo].modificador, prof, grau) + meia
+    const origem = origensDe(pericia.id, daFera !== undefined)
+    const partes = [{ rotulo: NOME_ATRIBUTO[pericia.atributo], valor: atributosDeTeste[pericia.atributo].modificador }]
+    if (grau >= 1) partes.push({ rotulo: origem ? `Proficiência (${origem})` : 'Proficiência', valor: prof })
+    if (grau === 2) partes.push({ rotulo: 'Especialização', valor: prof })
+    if (meia) partes.push({ rotulo: 'Metade da proficiência', valor: meia })
+    if (daFera !== undefined && daFera > proprio) partes.push({ rotulo: 'Valor da fera', valor: daFera - proprio })
+    if (penalidadeD20) partes.push({ rotulo: 'Exaustão', valor: -penalidadeD20 })
     return {
       id: pericia.id,
       nome: NOME_PERICIA[pericia.id],
       atributo: pericia.atributo,
       grau,
       bonus: Math.max(proprio, daFera ?? -Infinity) - penalidadeD20,
+      partes,
     }
   })
   const percepcao = pericias.find((x) => x.id === 'percepcao')!
@@ -1086,6 +1111,12 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ferramentasDeLadrao: ferramentas.includes('Ferramentas de ladrão')
       ? bonusTeste(atributos.des.modificador, prof, p.especializacoes.includes('ferramentasDeLadrao') ? 2 : 1) - penalidadeD20
       : null,
+    partesDasFerramentas: [
+      { rotulo: NOME_ATRIBUTO.des, valor: atributos.des.modificador },
+      { rotulo: 'Proficiência', valor: prof },
+      ...(p.especializacoes.includes('ferramentasDeLadrao') ? [{ rotulo: 'Especialização', valor: prof }] : []),
+      ...(penalidadeD20 ? [{ rotulo: 'Exaustão', valor: -penalidadeD20 }] : []),
+    ],
     ataqueFurtivo: classe.id === 'ladino' ? `${dadosAtaqueFurtivo(nivel)}d6` : null,
     habilidades,
     lembretes: lembretesDeReacao(habilidades),
