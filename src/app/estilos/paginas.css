@@ -380,8 +380,23 @@
   .definicoes {
     grid-template-columns: 1fr;
   }
-  .definicoes dd {
+  /* Empilhado, o título vira rótulo colado no texto dele, com um filete separando do grupo seguinte. */
+  .definicoes:not(.definicoes--curtas) dt {
+    font-size: var(--t-12);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--tinta-suave);
+  }
+  .definicoes:not(.definicoes--curtas) dd {
     margin-bottom: var(--e-8);
+    padding-bottom: var(--e-12);
+    border-bottom: 1px solid var(--linha);
+  }
+  .definicoes:not(.definicoes--curtas) > dd:last-child,
+  .definicoes:not(.definicoes--curtas) > div:last-child > dd {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 }
 .etiquetas {

@@ -70,6 +70,7 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 - **Campo** `.campo` (rótulo + controle + `.campo__ajuda`), controles com fundo `--superficie-2` e borda `--linha-forte`. Grades: `.grade-campos`, `.grade-textos`.
 - **Segmentos** `.segmentos` para 2–5 opções exclusivas curtas; **Opção** `.opcao` para escolhas com título e detalhe; **Contador** `.contador` (− valor +).
 - **Bloco** `.bloco`: filete em cima, título e conteúdo; separa seções sem cartão.
+- **Título e texto** `dl.definicoes`: duas colunas em tela larga; no celular (até 479px) o título vira rótulo (12px, caixa alta, `--tinta-suave`) colado no texto, com um filete entre os grupos.
 - **Etiqueta** `.etiqueta` (`--acento`, `--aliado`, `--inimigo`). Só as etiquetas das anotações são pílulas coloridas.
 - **Linha de magia**: nome com C/R pequenos (`.magia__etiquetas`); origem, uso e nível aprendido em texto pequeno sob o nome (`.magia__extra`), sem caixa.
 - **Aviso** `.aviso` (perigo/erro) e **nota** `.nota` (informação): barra de 3px à esquerda.
