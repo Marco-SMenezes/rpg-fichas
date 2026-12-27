@@ -3,7 +3,7 @@
  * só o que não é coisa do mapa (mover, apagar) é símbolo.
  */
 import { useArte } from '../../../mapas/definicao'
-import { AFINAR, grossuraDoMuro, U } from '../../../mapas/desenho'
+import { AFINAR, FOLGA_DA_PORTA, grossuraDoMuro, U, type Ombreira } from '../../../mapas/desenho'
 import { tamanhoDoObjeto, type TipoDeEstilo, type TipoDeJanela, type TipoDeObjeto, type TipoDeParede, type TipoDePorta } from '../../../mapas/mapa'
 import { JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
 
@@ -70,6 +70,9 @@ export function IconeDoMuro({ estilo, muro }: { estilo: TipoDeEstilo; muro: Tipo
   )
 }
 
+/** O vão do ícone é o de uma porta no meio de uma parede. */
+const PONTA: Ombreira = { folga: FOLGA_DA_PORTA, junto: 'batente' }
+
 /** A porta ou a janela fechada no vão, vista de cima como no mapa, mas engrossada para se ver no quadro pequeno. */
 export function IconeDoVao({
   estilo,
@@ -82,9 +85,9 @@ export function IconeDoVao({
     <svg {...quadro(U / 2 - lado / 2, janela === 'folhas' ? -lado * 0.72 : -lado / 2, lado)}>
       <g transform="scale(1,2.2)">
         {porta ? (
-          <PortaDoMapa chave="0,0,h" tipo={porta} aberta={false} estilo={estilo} />
+          <PortaDoMapa chave="0,0,h" tipo={porta} aberta={false} estilo={estilo} pontas={[PONTA, PONTA]} />
         ) : (
-          <JanelaDoMapa chave="0,0,h" tipo={janela} estilo={estilo} grossura={grossuraDoMuro('pedra')} />
+          <JanelaDoMapa chave="0,0,h" tipo={janela} estilo={estilo} grossura={grossuraDoMuro('pedra')} pontas={[PONTA, PONTA]} />
         )}
       </g>
     </svg>
