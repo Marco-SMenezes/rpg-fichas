@@ -3107,13 +3107,16 @@ html.na-aba-dados .resultado {
   gap: var(--e-12);
 }
 .condicoes__regra {
-  /* Ao lado do contador também no celular: o nome quebra em duas linhas se faltar espaço. */
-  flex: 1 1 0;
-  max-width: 280px;
+  /* Caixa de seleção: borda como a do contador, e da mesma altura. */
+  border: 1px solid var(--linha-forte);
+  min-height: var(--toque);
 }
-.condicoes__regra button {
-  padding: var(--e-4) var(--e-8);
-  line-height: 1.2;
+.condicoes__exaustao .menu-acoes__lista {
+  /* Da largura da caixa, para não sair do bloco no celular. */
+  min-width: 100%;
+}
+.condicoes__sem {
+  flex-basis: 100%;
 }
 .condicoes__efeitos {
   flex-basis: 100%;

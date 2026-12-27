@@ -3,6 +3,7 @@ import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
 import { alternarCondicao, alternarEfeito, alternarPoder, definirExaustao, definirRegraDaExaustao, encerrarConcentracao, trocarEscolha, valorDoEfeito } from '../../../../regras/dnd5e/motor/progressao'
 import { EFEITOS_ATIVOS } from '../../../../regras/dnd5e/dados/efeitosAtivos'
 import { Contador } from '../../../componentes/Contador'
+import { MenuDeAcoes } from '../../../componentes/MenuDeAcoes'
 import type { PropsBloco } from '../contexto'
 
 /** Concentração, exaustão e condições (LdJ p. 205, 291–293). */
@@ -33,13 +34,12 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
         <span className="rotulo">Exaustão ({regra === '2024' ? 'LdJ 2024' : 'LdJ p. 292'})</span>
         <div className="condicoes__exaustao">
           <Contador rotulo="nível de exaustão" valor={exaustao} min={0} max={6} aoMudar={(v) => atualizar(definirExaustao(p, v))} />
-          <div className="segmentos segmentos--iguais condicoes__regra" role="group" aria-label="Regra da exaustão">
-            {(['2014', '2024'] as const).map((r) => (
-              <button key={r} type="button" aria-pressed={regra === r} onClick={() => atualizar(definirRegraDaExaustao(p, r))}>
-                Regras de {r}
-              </button>
-            ))}
-          </div>
+          <MenuDeAcoes
+            rotulo="Regra da exaustão"
+            alinhar="inicio"
+            gatilho={{ texto: `Regras de ${regra}`, classe: 'condicoes__regra' }}
+            acoes={(['2014', '2024'] as const).map((r) => ({ texto: `Regras de ${r}`, aoEscolher: () => atualizar(definirRegraDaExaustao(p, r)) }))}
+          />
           {exaustao ? (
             <ul className="condicoes__efeitos">
               {linhasDaExaustao(exaustao, regra).map((linha) => (
@@ -47,7 +47,7 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
               ))}
             </ul>
           ) : (
-            <span className="suave">{EXAUSTAO[0]}</span>
+            <span className="condicoes__sem suave">{EXAUSTAO[0]}</span>
           )}
         </div>
       </div>
