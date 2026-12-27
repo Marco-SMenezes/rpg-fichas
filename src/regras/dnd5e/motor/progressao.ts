@@ -1,4 +1,5 @@
 /** Ficha em jogo: dano, cura, descansos e subida de nível. Tudo imutável. */
+import { EFEITO_ATIVO_POR_ID } from '../dados/efeitosAtivos'
 import { desligarEfeito, ligarEfeito, mudarValorDoEfeito } from './efeitosAtivos'
 import { xpEfetivo, xpMinimoDoNivel } from './xp'
 import { obterClasse } from '../dados'
@@ -60,6 +61,7 @@ export function aplicarDano(p: Personagem, dano: number, critico = false): Perso
  */
 export function ajustarPV(p: Personagem, delta: number): Personagem {
   const d = Math.trunc(delta)
+  if (d > 0 && situacaoDaMorte(p) === 'morto') return p
   if (d < 0) return aplicarDano(p, -d)
   if (d === 0) return p
   const max = calcularFicha(p).pvMaximo
@@ -123,12 +125,12 @@ function estabilizar(p: Personagem): Personagem {
 }
 
 /** Resultado do d20: 10 ou mais é sucesso, 1 conta duas falhas, 20 devolve 1 PV. O terceiro sucesso devolve 1 PV. */
-export function salvamentoContraMorte(p: Personagem, d20: number): Personagem {
+export function salvamentoContraMorte(p: Personagem, d20: number, total = d20): Personagem {
   if (situacaoDaMorte(p) !== 'morrendo') return p
   if (d20 >= 20) return comEstado(p, { pvAtual: 1, morte: { sucessos: 0, falhas: 0 } })
   const { sucessos, falhas } = p.estado.morte
   if (d20 <= 1) return comEstado(p, { morte: { sucessos, falhas: Math.min(3, falhas + 2) } })
-  return estabilizar(comEstado(p, { morte: d20 >= 10 ? { sucessos: sucessos + 1, falhas } : { sucessos, falhas: falhas + 1 } }))
+  return estabilizar(comEstado(p, { morte: total >= 10 ? { sucessos: sucessos + 1, falhas } : { sucessos, falhas: falhas + 1 } }))
 }
 
 /** Quem morreu (três falhas) volta com 1 PV e os testes zerados. Quem não está morto não muda. */
@@ -192,6 +194,8 @@ export function encerrarConcentracao(p: Personagem): Personagem {
 
 /** Cura não passa do máximo nem recupera PV temporários. Sair de 0 PV zera os testes contra a morte. */
 export function curar(p: Personagem, cura: number): Personagem {
+  // Cura não traz morto de volta (LdJ p. 197): isso é com "Trazer de volta".
+  if (situacaoDaMorte(p) === 'morto') return p
   const max = calcularFicha(p).pvMaximo
   const pvAtual = Math.min(max, p.estado.pvAtual + Math.max(0, Math.floor(cura)))
   const morte = p.estado.pvAtual === 0 && pvAtual > 0 ? { sucessos: 0, falhas: 0 } : p.estado.morte
@@ -229,7 +233,7 @@ export function descansoCurto(p: Personagem, rolagens: number[]): Personagem {
   return comEstado(curado, {
     furia: false,
     forma: null,
-    efeitos: [],
+    efeitos: (p.estado.efeitos ?? []).filter((e) => EFEITO_ATIVO_POR_ID[e.id]?.atravessaDescansoCurto),
     poderes: [],
     dadosDeVidaGastos: p.estado.dadosDeVidaGastos + gastos,
     recursosGastos,
@@ -607,7 +611,7 @@ export function gastarDaReserva(p: Personagem, id: string, quantidade: number): 
 /** Cura pelas Mãos em você mesmo: gasta a reserva e soma os PV (até o máximo). Devolve null se não houver pontos. */
 export function curarComReserva(p: Personagem, id: string, quantidade: number): Personagem | null {
   const q = Math.trunc(quantidade)
-  if (q < 1 || q > (restanteDaReserva(p, id) ?? 0)) return null
+  if (q < 1 || q > (restanteDaReserva(p, id) ?? 0) || situacaoDaMorte(p) === 'morto') return null
   return curar(gastarDaReserva(p, id, q), q)
 }
 

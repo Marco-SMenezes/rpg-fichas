@@ -1,7 +1,6 @@
-import { obterAntecedente, obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
+import { obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
-import { edicaoDaFicha } from '../../../regras/dnd5e/edicoes'
-import { aumentosDaEspecieValem, aumentosLivres, aumentosValidosDoAntecedente, pesosDosAumentosLivres, somarAumentos } from '../../../regras/dnd5e/motor/ficha'
+import { aumentosDaEspecieValem, aumentosLivres, aumentoDoAntecedente, pesosDosAumentosLivres, somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import {
@@ -79,7 +78,7 @@ export function aumentosDaCriacao(r: Rascunho): Record<Atributo, number> {
     // Só vale o que a espécie realmente oferece à escolha: sobra de uma espécie anterior não soma.
     daEspecie ? aumentosLivres([raca, ...(subraca ? [subraca] : [])], r.escolhasRaciais) : {},
     raca.talento ? aumentosDoTalento(r.escolhasRaciais.talento) : {},
-    edicaoDaFicha(r) === '2024' ? aumentosValidosDoAntecedente(obterAntecedente(r.antecedenteId), r.aumentosDoAntecedente) : {},
+    aumentoDoAntecedente(r),
   )
 }
 

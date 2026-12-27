@@ -238,7 +238,7 @@ describe('vida em jogo', () => {
     expect(p.estado).toMatchObject({ pvTemporario: 0, pvAtual: 8 })
   })
   it('PV não ficam negativos e cura não passa do máximo', () => {
-    let p = aplicarDano(novo(), 50)
+    let p = aplicarDano(novo(), 15)
     expect(p.estado.pvAtual).toBe(0)
     p = curar(p, 99)
     expect(p.estado.pvAtual).toBe(10)

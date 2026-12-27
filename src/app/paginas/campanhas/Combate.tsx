@@ -49,6 +49,7 @@ import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
 import { MapaDoCombate } from './MapaDoCombate'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import { caNaForma, vidaEmJogo } from '../../../regras/dnd5e/motor/formaSelvagem'
+import { rolagemContraMorte } from '../../../regras/dnd5e/motor/testesDeVida'
 import { marcarMorte, motivoDeCondicoes, motivoParaNaoAtacar, salvamentoContraMorte, situacaoDaMorte, trazerDeVolta } from '../../../regras/dnd5e/motor/progressao'
 import type { Personagem } from '../../../regras/dnd5e/tipos'
 import { rolar as rolarExpressao, sinal } from '../../../rolagem/rolagem'
@@ -1393,9 +1394,10 @@ function TestesDeMorte({
           type="button"
           className="botao"
           onClick={() => {
-            const r = rolar('1d20', { rotulo: `Teste contra a morte · ${p.nome}`, modo: 'normal' })
+            const c = ficha ? rolagemContraMorte(calcularFicha(ficha)) : null
+            const r = rolar(c?.expressao ?? '1d20', { rotulo: `Teste contra a morte · ${p.nome}${c?.sufixo ?? ''}`, modo: c?.modo ?? 'normal' })
             if (!r?.d20) return
-            if (ficha) personagens.salvar(salvamentoContraMorte(ficha, r.d20))
+            if (ficha) personagens.salvar(salvamentoContraMorte(ficha, r.d20, r.total))
             else aoMestrar?.(testeNaLinha({ sucessos, falhas }, r.d20))
           }}
         >

@@ -92,7 +92,9 @@ export function desvantagensPara(lista: DesvantagemAtiva[], alvo: AlvoComDesvant
   const atributo = alvo.em === 'iniciativa' ? 'des' : alvo.atributo
   const servem = lista.filter((d) => {
     if (d.em === 'iniciativa') return alvo.em === 'iniciativa'
-    if (d.em !== em) return false
+    // O teste contra a morte é uma salvaguarda: leva as desvantagens que valem para todas elas.
+    const paraTodas = em === 'morte' && d.em === 'resistencia' && !d.atributos
+    if (d.em !== em && !paraTodas) return false
     if (d.pericias && !(alvo.pericia !== undefined && d.pericias.includes(alvo.pericia))) return false
     return !d.atributos || (atributo !== undefined && d.atributos.includes(atributo))
   })

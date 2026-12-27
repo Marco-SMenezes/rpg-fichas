@@ -2,7 +2,7 @@
 import { resumoPersonagem } from '../app/util'
 import { CONDICAO_POR_ID, CONDICOES } from '../regras/dnd5e/dados/condicoes'
 import { curaNaForma, danoNaForma } from '../regras/dnd5e/motor/formaSelvagem'
-import { ajustarPV, alternarCondicao } from '../regras/dnd5e/motor/progressao'
+import { ajustarPV, alternarCondicao, situacaoDaMorte, trazerDeVolta } from '../regras/dnd5e/motor/progressao'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import { rolar } from '../rolagem/rolagem'
 import { atualDoRecurso, calcularFichaLivre, type FichaLivre, type Modelo } from '../universal/modelo'
@@ -120,6 +120,8 @@ export const resumoDoPersonagem = (p: Personagem) => resumoPersonagem(p)
 /** Ajustes do mestre, em ordem, com as regras de vida da ficha. */
 export function aplicarDeltas(p: Personagem, deltas: number[]): Personagem {
   return deltas.reduce((acc, d) => {
+    // Vida dada pela mesa ("Trazer de volta" ou o ajuste do mestre) levanta um morto; a cura da própria ficha, não.
+    if (d > 0 && situacaoDaMorte(acc) === 'morto') return ajustarPV(trazerDeVolta(acc), d - 1)
     // Na Forma Selvagem de 2014 o dano e a cura do mestre vão na fera; o que passar do zero volta ao druida.
     const f = acc.estado.forma
     if (!f || f.edicao === '2024') return ajustarPV(acc, d)

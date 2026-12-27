@@ -62,6 +62,11 @@ async function ateOEquipamento(page: Page, versao: RegExp) {
   await expect(titulo(page)).toHaveText('Antecedente')
   await page.getByRole('radio', { name: /^Soldado/ }).check()
   await page.getByRole('group', { name: 'Um tipo de kit de jogo' }).getByRole('radio', { name: /^Conjunto de dados/ }).check()
+  // Numa classe 5.5 com antecedente e espécie 5.0, o aumento de atributo é escolhido aqui.
+  if (await page.getByLabel('+2 em', { exact: true }).isVisible()) {
+    await page.getByLabel('+2 em', { exact: true }).selectOption('for')
+    await page.getByLabel('+1 em', { exact: true }).selectOption('con')
+  }
   await proximo(page)
   await proximo(page)
   await expect(titulo(page)).toHaveText('Perícias')

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ATRIBUTOS, DESCRICAO_PERICIA, NOME_ATRIBUTO, NOME_PERICIA, PONTOS_DISPONIVEIS } from '../../../regras/dnd5e/dados/atributos'
 import { descricaoDaFerramenta } from '../../../regras/dnd5e/dados/ferramentas'
 import { TALENTO_POR_ID } from '../../../regras/dnd5e/dados/talentos'
@@ -19,7 +19,7 @@ import {
   rolarDado,
   todasAsPericias,
 } from '../../../regras/dnd5e/motor/criacao'
-import { edicaoDaFicha, edicaoDoItem } from '../../../regras/dnd5e/edicoes'
+import { edicaoDoItem } from '../../../regras/dnd5e/edicoes'
 import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../../regras/dnd5e/livros'
 import { useLivrosAtivos } from '../../livros'
 import type { Atributo, Especializavel, Habilidade, PericiaId, ValoresAtributos } from '../../../regras/dnd5e/tipos'
@@ -33,7 +33,7 @@ import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { SeletorTalento } from '../../componentes/SeletorTalento'
 import { EscolhaEmPainel } from '../../componentes/EscolhaEmPainel'
 import { Contador } from '../../componentes/Contador'
-import { aumentosDaEspecieValem, pesosDosAumentosLivres } from '../../../regras/dnd5e/motor/ficha'
+import { atributosDoAumento, aumentosDaEspecieValem, pesosDosAumentosLivres } from '../../../regras/dnd5e/motor/ficha'
 import { detalheDaOpcaoDeEquipamento, nomeItens } from './equipamento'
 import { RIQUEZA_INICIAL, compraDisponivel, resultadoDaCompra, rolarRiqueza } from '../../../regras/dnd5e/loja'
 import { Loja, emPo } from './Loja'
@@ -553,7 +553,11 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
 /** Antecedente de 2024: +2 e +1 em dois atributos dele, ou +1 em cada um dos três. */
 function AumentosDoAntecedente({ r, mudar, atributos }: PropsPasso & { atributos: Atributo[] }) {
   const atual = r.aumentosDoAntecedente ?? {}
-  const tres = Object.keys(atual).length === 3
+  // Antecedente 5.0 não lista atributos: a escolha é entre os seis, e o +1 em três se marca um a um.
+  const livre = atributos.length > 3
+  const marcados = Object.keys(atual) as Atributo[]
+  const [tresLivre, setTresLivre] = useState(() => marcados.length > 0 && Object.values(atual).every((v) => v === 1))
+  const tres = livre ? tresLivre : marcados.length === 3
   const em = (valor: number) => atributos.find((a) => atual[a] === valor) ?? ''
   const definir = (valor: number, atributo: string) => {
     const novo: Partial<ValoresAtributos> = {}
@@ -565,26 +569,49 @@ function AumentosDoAntecedente({ r, mudar, atributos }: PropsPasso & { atributos
     }
     mudar({ aumentosDoAntecedente: novo })
   }
-  const modo = (como: 'dois' | 'tres') => mudar({ aumentosDoAntecedente: como === 'tres' ? Object.fromEntries(atributos.map((a) => [a, 1])) : {} })
+  const modo = (como: 'dois' | 'tres') => {
+    setTresLivre(como === 'tres')
+    mudar({ aumentosDoAntecedente: como === 'tres' && !livre ? Object.fromEntries(atributos.map((a) => [a, 1])) : {} })
+  }
+  const lista = livre ? 'qualquer atributo' : atributos.map((a) => NOME_ATRIBUTO[a]).join(', ')
   return (
     <fieldset className="grupo">
-      <legend className="rotulo">Aumento de atributo do antecedente</legend>
+      <legend className="rotulo">{livre ? 'Aumento de atributo' : 'Aumento de atributo do antecedente'}</legend>
       <div className="lista-opcoes">
         <Opcao
           nome="aumento-antecedente"
           marcado={!tres}
           aoMudar={() => modo('dois')}
           titulo="+2 em um e +1 em outro"
-          detalhe={atributos.map((a) => NOME_ATRIBUTO[a]).join(', ')}
+          detalhe={lista}
         />
         <Opcao
           nome="aumento-antecedente"
           marcado={tres}
           aoMudar={() => modo('tres')}
-          titulo="+1 em cada um dos três"
-          detalhe={atributos.map((a) => NOME_ATRIBUTO[a]).join(', ')}
+          titulo={livre ? '+1 em três atributos' : '+1 em cada um dos três'}
+          detalhe={lista}
         />
       </div>
+      {tres && livre && (
+        <div className="lista-opcoes">
+          {atributos.map((a) => (
+            <label key={a} className="opcao">
+              <input
+                type="checkbox"
+                checked={marcados.includes(a)}
+                disabled={!marcados.includes(a) && marcados.length >= 3}
+                onChange={(e) =>
+                  mudar({ aumentosDoAntecedente: Object.fromEntries((e.target.checked ? [...marcados, a] : marcados.filter((x) => x !== a)).map((x) => [x, 1])) })
+                }
+              />
+              <span className="opcao__texto">
+                <span className="opcao__titulo">{NOME_ATRIBUTO[a]}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
       {!tres && (
         <>
           <label className="campo">
@@ -618,6 +645,7 @@ function AumentosDoAntecedente({ r, mudar, atributos }: PropsPasso & { atributos
 /* ---------- 4. Antecedente ---------- */
 export function PassoAntecedente({ r, mudar }: PropsPasso) {
   const antecedente = obterAntecedente(r.antecedenteId)
+  const aumentaveis = atributosDoAumento(r)
   const repetidas = ferramentasRepetidas(r.classeId, r.antecedenteId)
   const escolha = antecedente.escolhaFerramenta
   const ferramentas = r.ferramentasEscolhidas
@@ -646,7 +674,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
               })
             }
             detalhe={(a) => `${a.pericias.map((p) => NOME_PERICIA[p]).join(', ')} · ${a.moedasPo} po · ${siglaDaPagina(a)}`}
-            diferencas={(e5, e55) => diferencasDoAntecedente(e5, e55, edicaoDaFicha(r) === '2024')}
+            diferencas={(e5, e55) => diferencasDoAntecedente(e5, e55, !!aumentaveis)}
           />
       </fieldset>
       <section className="bloco">
@@ -665,7 +693,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
         )}
         <p className="suave">Ferramentas: {[...antecedente.ferramentas, escolha?.rotulo].filter(Boolean).join(', ')}.</p>
       </section>
-      {antecedente.atributos && edicaoDaFicha(r) === '2024' && <AumentosDoAntecedente r={r} mudar={mudar} atributos={antecedente.atributos} />}
+      {aumentaveis && <AumentosDoAntecedente key={aumentaveis.length} r={r} mudar={mudar} atributos={aumentaveis} />}
       {antecedente.talento && TALENTO_POR_ID[antecedente.talento] && (
         <fieldset className="grupo">
           <legend className="rotulo">Talento de Origem do antecedente</legend>

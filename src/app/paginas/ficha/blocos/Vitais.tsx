@@ -1,7 +1,7 @@
 import { useState } from 'react'
+import { rolagemContraMorte, rolagemDeConcentracao } from '../../../../regras/dnd5e/motor/testesDeVida'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
-import { ajustarPV, curar, definirVidaTotal, encerrarConcentracao, marcarMorte, salvamentoContraMorte, situacaoDaMorte } from '../../../../regras/dnd5e/motor/progressao'
-import { vantagensPara } from '../../../../regras/dnd5e/motor/vantagens'
+import { ajustarPV, curar, definirVidaTotal, encerrarConcentracao, marcarMorte, salvamentoContraMorte, situacaoDaMorte, trazerDeVolta } from '../../../../regras/dnd5e/motor/progressao'
 import { expressaoTeste, sinal } from '../../../../rolagem/rolagem'
 import { Icone } from '../../../componentes/Icone'
 import { Confirmar } from '../../../componentes/Confirmar'
@@ -96,7 +96,8 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
           cd={Math.max(10, Math.floor(danoConc / 2))}
           aoRolar={() => {
             const cd = Math.max(10, Math.floor(danoConc / 2))
-            const r = rolar(expressaoTeste(f.resistencias.con.bonus), { rotulo: `Concentração (CD ${cd})` })
+            const c = rolagemDeConcentracao(f)
+            const r = rolar(c.expressao, { rotulo: `Concentração (CD ${cd})${c.sufixo}`, modo: c.modo })
             if (!r) return
             if (r.total < cd) {
               atualizar(encerrarConcentracao(p))
@@ -154,14 +155,9 @@ function TestesContraMorte({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'at
   const situacao = situacaoDaMorte(p)
   const { sucessos, falhas } = p.estado.morte
   const rolarTeste = () => {
-    // Só vantagens fixas (Resistente, Sobrevivente): o teste contra a morte não tem situação a perguntar.
-    const vant = vantagensPara(f.vantagens, { em: 'morte' }).sempre
-    const origens = [...new Set(vant.map((v) => v.origem))].join(', ')
-    const r = rolar('1d20', {
-      rotulo: `Teste contra a morte${origens ? ` (${origens})` : ''}`,
-      modo: vant.length ? 'vantagem' : 'normal',
-    })
-    if (r?.d20) atualizar(salvamentoContraMorte(p, r.d20))
+    const c = rolagemContraMorte(f)
+    const r = rolar(c.expressao, { rotulo: `Teste contra a morte${c.sufixo}`, modo: c.modo })
+    if (r?.d20) atualizar(salvamentoContraMorte(p, r.d20, r.total))
   }
   const marcas = (tipo: 'sucessos' | 'falhas', atual: number) => (
     <div className={`morte__linha morte__linha--${tipo}`}>
@@ -191,6 +187,11 @@ function TestesContraMorte({ p, f, atualizar }: Pick<PropsBloco, 'p' | 'f' | 'at
       </p>
       {marcas('sucessos', sucessos)}
       {marcas('falhas', falhas)}
+      {situacao === 'morto' && (
+        <button type="button" className="botao" onClick={() => atualizar(trazerDeVolta(p))}>
+          Trazer de volta
+        </button>
+      )}
       {situacao === 'morrendo' && (
         <button type="button" className="botao botao--primario" onClick={rolarTeste}>
           Rolar teste contra a morte

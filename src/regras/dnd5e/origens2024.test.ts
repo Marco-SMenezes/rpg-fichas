@@ -127,9 +127,9 @@ describe('criação com antecedente de 2024', () => {
     expect(criar().estado.pvAtual).toBe(11)
   })
 
-  it('ficha de 2014 não guarda nem conta o aumento, mesmo com antecedente de 2024', () => {
+  it('ficha de 2014 com espécie de 2014 não guarda nem conta o aumento, mesmo com antecedente de 2024', () => {
     registrarLivro('phb24', { especies: [especie], antecedentes: [origem] })
-    const p = criarPersonagem({ ...base, aumentosDoAntecedente: { con: 2, for: 1 } }, new Date('2026-01-01T00:00:00Z'))
+    const p = criarPersonagem({ ...base, racaId: 'elfo', subracaId: 'alto-elfo', aumentosDoAntecedente: { con: 2, for: 1 } }, new Date('2026-01-01T00:00:00Z'))
     expect(p.aumentosDoAntecedente).toBeUndefined()
     expect(p.estado.pvAtual).toBe(11)
   })

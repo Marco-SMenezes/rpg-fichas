@@ -162,6 +162,8 @@ export interface FichaCalculada {
   evasao: boolean
   /** Resistências em que falha sozinha (Paralisado, Atordoado…), com a condição que causa. */
   falhasAutomaticas: { atributo: Atributo; origem: string }[]
+  /** Bônus fixo do teste contra a morte (Aura de Proteção, exaustão de 2024). */
+  testeContraMorte: number
   /** Condições que dão vantagem aos seus ataques (Invisível). */
   vantagemNosAtaques: string[]
   proficiencias: { armaduras: string[]; armas: string[]; ferramentas: string[]; idiomas: string[] }
@@ -364,9 +366,25 @@ export function aumentosValidosDoAntecedente(
   return confere ? Object.fromEntries(itens) : {}
 }
 
-/** O aumento do antecedente é regra de 2024: ficha de 2014 não o soma. */
-export const aumentoDoAntecedente = (p: Personagem): Partial<ValoresAtributos> =>
-  edicaoDaFicha(p) !== '2024' ? {} : aumentosValidosDoAntecedente(obterAntecedente(p.antecedenteId), p.aumentosDoAntecedente)
+/**
+ * Os atributos em que o jogador põe o +2/+1 (ou +1/+1/+1), ou null quando quem dá o aumento é a espécie de 2014.
+ * Ficha de 2024, ou espécie de 2024 (que não dá aumento) em ficha de 2014: valem os três do antecedente de 2024;
+ * antecedente de 2014 não lista atributos, então vale qualquer um.
+ */
+export function atributosDoAumento(p: { edicao?: Edicao; racaId: string; antecedenteId: string }): Atributo[] | null {
+  if (edicaoDaFicha(p) !== '2024' && edicaoDoItem(obterRaca(p.racaId)) !== '2024') return null
+  return obterAntecedente(p.antecedenteId).atributos ?? ATRIBUTOS.map((a) => a.id)
+}
+
+export function aumentoDoAntecedente(p: {
+  edicao?: Edicao
+  racaId: string
+  antecedenteId: string
+  aumentosDoAntecedente?: Partial<ValoresAtributos>
+}): Partial<ValoresAtributos> {
+  const atributos = atributosDoAumento(p)
+  return atributos ? aumentosValidosDoAntecedente({ atributos }, p.aumentosDoAntecedente) : {}
+}
 
 /** Atributos finais: base + raça/sub-raça + antecedente + incrementos (máximo 20 pelos incrementos). */
 export function calcularAtributos(p: Personagem): Record<Atributo, ValorAtributo> {
@@ -940,6 +958,9 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   const imunidadesDano = Array.from(new Set(regras.flatMap((r) => r.imunidadesDano?.(ctx) ?? [])))
 
   if (peso > capacidade) avisos.push('Carga acima da capacidade.')
+  if (atributosDoAumento(p) && Object.keys(aumentoDoAntecedente(p)).length === 0) {
+    avisos.push('Falta escolher o aumento de atributo: edite a ficha no passo Antecedente.')
+  }
   const sintonizados = p.inventario.filter((i) => i.magico?.sintonia && i.magico.sintonizado).length
   if (sintonizados > LIMITE_DE_SINTONIA) avisos.push(`Sintonizado com ${sintonizados} itens: o limite é ${LIMITE_DE_SINTONIA}.`)
 
@@ -964,6 +985,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       .map((e) => ({ id: e.id, rotulo: e.rotulo, quando: e.troca!, opcoes: e.opcoes, valor: ctx.escolhas[e.id] ?? '' })),
     acoesRolaveis: acoesRolaveisDe(ctxCombate),
     evasao: temEvasao(ctxCombate),
+    // O teste contra a morte é uma salvaguarda sem atributo: leva o que vale para todas.
+    testeContraMorte: bonusResist - penalidadeD20,
     falhasAutomaticas: (p.estado.condicoes ?? []).flatMap((id) => (CONDICAO_POR_ID[id]?.falhaAutomatica ?? []).map((atributo) => ({ atributo, origem: CONDICAO_POR_ID[id]!.nome }))),
     vantagemNosAtaques: (p.estado.condicoes ?? []).filter((id) => CONDICAO_POR_ID[id]?.vantagemNosAtaques).map((id) => CONDICAO_POR_ID[id]!.nome),
     iniciativa: atributosDeTeste.des.modificador + meiaProfDe('des') + talentos.iniciativa + regras.reduce((n, r) => n + (r.iniciativaExtra?.(ctx) ?? 0), 0) - penalidadeD20,

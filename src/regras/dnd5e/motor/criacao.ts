@@ -7,9 +7,8 @@ import { PESO_FERRAMENTA } from '../dados/ferramentas'
 import { obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../dados'
 import { HISTORIA_VAZIA, PERSONALIDADE_VAZIA } from '../dados/historia'
 import type { EscolhasRaciais, Especializavel, Historia, ItemInventario, Personagem, Personalidade, PericiaId, ValoresAtributos } from '../tipos'
-import { modificador, pvPrimeiroNivel } from './calculos'
-import { edicaoDaFicha, type Edicao } from '../edicoes'
-import { aumentosValidosDoAntecedente } from './ficha'
+import type { Edicao } from '../edicoes'
+import { aumentoDoAntecedente, calcularFicha } from './ficha'
 
 export type Aleatorio = () => number
 
@@ -227,19 +226,9 @@ function moedasIniciais(escolhas: EscolhasDeCriacao): Personagem['moedas'] {
 export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date()): Personagem {
   const classe = obterClasse(escolhas.classeId)
   const antecedente = obterAntecedente(escolhas.antecedenteId)
-  const raca = obterRaca(escolhas.racaId)
-  const subraca = obterSubraca(raca, escolhas.subracaId)
-  // O aumento do antecedente é regra de 2024: em ficha de 2014 quem dá os atributos é a espécie.
-  const doAntecedente = edicaoDaFicha(escolhas) === '2024' ? aumentosValidosDoAntecedente(antecedente, escolhas.aumentosDoAntecedente) : {}
-  const con =
-    escolhas.atributosBase.con +
-    (doAntecedente.con ?? 0) +
-    (raca.aumentos.con ?? 0) +
-    (subraca?.aumentos.con ?? 0) +
-    (escolhas.escolhasRaciais?.aumentos?.includes('con') ? 1 : 0)
-  const pv = pvPrimeiroNivel(classe.dadoDeVida, modificador(con)) + (raca.pvPorNivel ?? 0) + (subraca?.pvPorNivel ?? 0)
+  const doAntecedente = aumentoDoAntecedente(escolhas)
   const data = agora.toISOString()
-  return {
+  const ficha: Personagem = {
     versao: 1,
     sistema: 'dnd5e',
     ...(escolhas.edicao === '2024' ? { edicao: '2024' as const } : {}),
@@ -272,7 +261,7 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
     idiomasEscolhidos: [...escolhas.idiomasEscolhidos],
     pvPorNivel: [],
     estado: {
-      pvAtual: Math.max(1, pv),
+      pvAtual: 1,
       pvTemporario: 0,
       dadosDeVidaGastos: 0,
       inspiracao: false,
@@ -290,6 +279,8 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
     anotacoes: '',
     anotacoesHabilidades: {},
   }
+  // A ficha nasce com a vida cheia: o máximo conta espécie, subclasse e talentos.
+  return { ...ficha, estado: { ...ficha.estado, pvAtual: calcularFicha(ficha).pvMaximo } }
 }
 
 /** Ferramentas repetidas entre classe e antecedente: cada repetição vira uma escolha livre (LdJ p. 127). */

@@ -22,6 +22,8 @@ export interface EfeitoAtivoDef {
   caMinima2024?: number
   /** O deslocamento vale o dobro. */
   dobraDeslocamento?: boolean
+  /** Dura horas: o descanso curto não o encerra. */
+  atravessaDescansoCurto?: boolean
   /** Bônus fixo somado em todas as resistências. */
   resistencias?: number
   /** Dado (ou valor) somado em cada rolagem destes tipos; negativo desconta. `{v}` vira o valor escolhido. */
@@ -111,7 +113,7 @@ export const EFEITOS_ATIVOS: EfeitoAtivoDef[] = [
     ca: 2,
   },
   { id: 'pele-casca', nome: 'Pele-Casca', origem: 'Pele-Casca (magia)', resumo: 'A CA não fica abaixo de 16 (17 na ficha de 2024), seja qual for a armadura.', caMinima: 16, caMinima2024: 17 },
-  { id: 'armadura-arcana', nome: 'Armadura Arcana', origem: 'Armadura Arcana (magia)', resumo: 'Sem armadura, a CA vira 13 + Des.', caBase13: true },
+  { id: 'armadura-arcana', nome: 'Armadura Arcana', origem: 'Armadura Arcana (magia)', resumo: 'Sem armadura, a CA vira 13 + Des.', caBase13: true, atravessaDescansoCurto: true },
 ]
 
 export const EFEITO_ATIVO_POR_ID: Record<string, EfeitoAtivoDef> = Object.fromEntries(EFEITOS_ATIVOS.map((e) => [e.id, e]))

@@ -14,7 +14,7 @@ import {
   opcoesDePericiaDaClasse,
   type EscolhasDeCriacao,
 } from '../regras/dnd5e/motor/criacao'
-import { calcularFicha, pesosDosAumentosLivres } from '../regras/dnd5e/motor/ficha'
+import { atributosDoAumento, calcularFicha, pesosDosAumentosLivres } from '../regras/dnd5e/motor/ficha'
 import { criarEmNivel, incrementoPassaDe20, primeiraOpcaoLivre, requisitosDoNivel, type EscolhasDeNivel } from '../regras/dnd5e/motor/progressao'
 import type { Monstro } from '../regras/dnd5e/dados/monstros/tipos'
 import { fichaParaBloco } from './blocoDaFicha'
@@ -139,8 +139,9 @@ function escolhasDoNivel1(p: PedidoDePersonagem, a: Aleatorio): EscolhasDeCriaca
   const ferramentas = antecedente.escolhaFerramenta ? [antecedente.escolhaFerramenta.opcoes[0]!] : []
 
   let aumentosDoAntecedente: Partial<ValoresAtributos> | undefined
-  if (p.edicao === '2024' && antecedente.atributos?.length) {
-    const doBg = prioridade.filter((x) => antecedente.atributos!.includes(x))
+  const aumentaveis = atributosDoAumento({ edicao: p.edicao, racaId: p.racaId, antecedenteId: antecedente.id })
+  if (aumentaveis?.length) {
+    const doBg = prioridade.filter((x) => aumentaveis.includes(x))
     aumentosDoAntecedente = { [doBg[0]!]: 2, ...(doBg[1] ? { [doBg[1]]: 1 } : {}) }
   }
 

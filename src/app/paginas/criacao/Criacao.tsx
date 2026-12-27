@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { obterAntecedente, obterClasse, obterRaca } from '../../../regras/dnd5e/dados'
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
-import { aumentosValidosDoAntecedente } from '../../../regras/dnd5e/motor/ficha'
+import { atributosDoAumento, aumentoDoAntecedente } from '../../../regras/dnd5e/motor/ficha'
 import { criarPersonagem, ferramentasRepetidas, opcoesDePericiaDaClasse, periciasFixas, periciasRepetidas } from '../../../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import {
@@ -41,7 +41,6 @@ import {
 import { aumentosAEscolher, niveisDoRascunho, pendenciaNiveis } from './niveis'
 import { previaDoPersonagem } from './previa'
 import { compraDisponivel, custoDasCompras } from '../../../regras/dnd5e/loja'
-import { edicaoDaFicha } from '../../../regras/dnd5e/edicoes'
 import { aplicarEdicao, rascunhoDaFicha } from './edicao'
 import { atributosBase, gravarRascunho, lerRascunho, rascunhoInicial, type Rascunho } from './rascunho'
 
@@ -125,10 +124,7 @@ function pendencia(r: Rascunho, passo: IdPasso, original?: Personagem): string |
     }
     case 'antecedente': {
       const antecedente = obterAntecedente(r.antecedenteId)
-      if (antecedente.atributos && edicaoDaFicha(r) === '2024') {
-        const valem = aumentosValidosDoAntecedente(antecedente, r.aumentosDoAntecedente)
-        if (Object.keys(valem).length === 0) return 'Escolha os aumentos de atributo do antecedente.'
-      }
+      if (atributosDoAumento(r) && Object.keys(aumentoDoAntecedente(r)).length === 0) return 'Escolha os aumentos de atributo do antecedente.'
       if (antecedente.talento) {
         const erro = problemaNasEscolhasDoTalento({ id: antecedente.talento, escolhas: r.talentoDoAntecedente ?? {} })
         if (erro) return erro
