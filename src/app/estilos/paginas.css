@@ -1683,23 +1683,57 @@ html.com-trilhas .pagina {
   margin: 0;
   padding: 0;
 }
+/* Nome, quantidade e lixeira na primeira linha; "Descrição e mais" e "Em uso" embaixo. */
 .item {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'nome qtd lixo'
+    'cargas cargas cargas'
+    'mais uso uso';
   align-items: center;
-  justify-content: space-between;
-  gap: var(--e-8) var(--e-16);
+  column-gap: var(--e-8);
   padding: var(--e-8) 0;
   border-bottom: 1px solid var(--linha);
 }
 .item__principal {
+  grid-area: nome;
   display: grid;
   min-width: 0;
-  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
+.item__quantidade {
+  grid-area: qtd;
+}
+.item__remover {
+  grid-area: lixo;
+}
+.item__quantidade .contador button,
+.item__cargas .contador button {
+  width: 36px;
+  height: 40px;
+}
+.item__cargas {
+  grid-area: cargas;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--e-8);
+  padding-top: var(--e-8);
+}
+.item__uso {
+  grid-area: uso;
+  justify-self: end;
+  display: flex;
+  gap: var(--e-12);
 }
 .item__notas {
-  flex: 1 1 100%;
+  grid-area: mais;
   font-size: var(--t-14);
+}
+.item__notas[open] {
+  grid-column: 1 / -1;
+  grid-row: 4;
 }
 .item__notas summary {
   cursor: pointer;
@@ -1824,11 +1858,6 @@ html.com-trilhas .pagina {
 }
 .item__nome {
   font-weight: 700;
-}
-.item__controles {
-  display: flex;
-  align-items: center;
-  gap: var(--e-8);
 }
 .alternar {
   display: inline-flex;
