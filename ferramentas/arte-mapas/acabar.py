@@ -113,9 +113,10 @@ def gravar(imagem, caminho, opaca):
     pil = pil.convert('RGB') if opaca else pil
     pil.save(caminho, 'WEBP', quality=84, method=6)
     if ALTA == 1:
-        # A definição baixa do site: a mesma imagem pela metade.
+        # A definição baixa do site: um terço de cada lado, para a diferença aparecer na tela do celular.
         (caminho.parent / 'baixa').mkdir(exist_ok=True)
-        pil.resize((pil.width // 2, pil.height // 2), Image.LANCZOS).save(caminho.parent / 'baixa' / caminho.name, 'WEBP', quality=80, method=6)
+        menor = (round(pil.width / 3), round(pil.height / 3))
+        pil.resize(menor, Image.LANCZOS).save(caminho.parent / 'baixa' / caminho.name, 'WEBP', quality=75, method=6)
 
 
 def main(bruto, saida):
