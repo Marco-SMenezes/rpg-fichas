@@ -10,6 +10,11 @@ test('a segunda arma é um botão dentro do cartão da arma, sem cartão repetid
   await page.getByRole('navigation', { name: 'Seções da ficha' }).getByRole('button', { name: 'Combate', exact: true }).click()
   await expect(page.locator('button.ataque', { hasText: 'segunda arma' })).toHaveCount(0)
   await expect(page.locator('button.ataque', { hasText: 'Adaga' }).locator('.ataque__dado')).toHaveText(/1d4\+3 perfurante/)
+  // Tocar na parte de cima contorna o cartão inteiro, com o botão junto.
+  const cartao = page.locator('li.ataques__com-segunda', { hasText: 'Adaga' })
+  await cartao.locator('button.ataque').hover()
+  await expect(cartao).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+  await expect(cartao.locator('button.ataque')).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
   await page.getByRole('button', { name: 'Segunda arma · 1d4: Adaga', exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText('Adaga (segunda arma)')
 })

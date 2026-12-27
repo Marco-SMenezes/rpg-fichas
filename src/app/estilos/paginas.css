@@ -819,7 +819,22 @@
 /* Cartão com o botão da segunda arma: o fundo abraça os dois. */
 .ataques__com-segunda {
   background: var(--superficie-2);
+  border: 1px solid transparent;
   border-radius: var(--raio);
+}
+/* Tocar na parte de cima contorna o cartão inteiro, não só ela. */
+.ataques__com-segunda > .ataque {
+  border-color: transparent;
+}
+.ataques__com-segunda:has(> .ataque:not(:disabled):hover) {
+  border-color: var(--acento);
+}
+.ataques__com-segunda:has(> .ataque:focus-visible) {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+.ataques__com-segunda > .ataque:focus-visible {
+  outline: none;
 }
 .ataques__segunda {
   width: calc(100% - 2 * var(--e-12));
