@@ -420,3 +420,10 @@ describe('pintar peças', () => {
     expect(limparPinturas(marcarBorda(m, '1,3,v', 'porta')).pinturas).toBeUndefined()
   })
 })
+
+it('aceita a cor personalizada e recusa o que não é cor', () => {
+  let m = porObjeto(pintarArea(mapaVazio(10, 10), { x: 1, y: 1 }, { x: 6, y: 5 }, 'p'), { x: 2, y: 2 }, 'bau')
+  m = pintarPeca(m, { objeto: m.objetos[0]! }, '#3a7f9c').mapa
+  expect(normalizarMapa(JSON.parse(JSON.stringify(m)))).toEqual(m)
+  expect(normalizarMapa({ ...m, objetos: [{ ...m.objetos[0], cor: 'url(x)' }] }).objetos[0]).not.toHaveProperty('cor')
+})

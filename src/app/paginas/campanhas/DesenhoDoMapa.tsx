@@ -2,7 +2,8 @@ import { memo, useId, useRef, useState, type KeyboardEvent, type PointerEvent } 
 import { flushSync } from 'react-dom'
 import {
   bordaEntre,
-  CORES,
+  coresUsadas,
+  hexDaCor,
   type Cor,
   casasDoObjeto,
   chaoEm,
@@ -22,7 +23,7 @@ import { useArte } from '../../../mapas/definicao'
 import { desenharMapa, AFINAR, grossuraDoMuro, ombreiras, U } from '../../../mapas/desenho'
 import { useZoomDoMapa } from './gestosDoMapa'
 import { JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
-import { DesenhoDoObjeto, type ObjetoPosto } from './ObjetoDoMapa'
+import { DesenhoDoObjeto, encaixe, type ObjetoPosto } from './ObjetoDoMapa'
 
 export interface Ficha {
   id: string
@@ -105,7 +106,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
   const nomes = [...p.chao.map((c) => `chao-${c.material}`), ...(fundo === 'preto' ? [] : [`fundo-${fundo}`])]
   const tinta = fundo === 'preto' ? '#0c0b0b' : `url(#${id}-fundo-${fundo})`
   const lado = CASAS_DO_LADRILHO * U
-  const tinto = (cor: Cor | undefined) => (cor ? `url(#${id}-tinta-${cor})` : undefined)
+  const tinto = (cor: Cor | undefined) => (cor ? `url(#${id}-tinta-${cor.replace('#', '')})` : undefined)
   const pintura = (de: 'porta' | 'janela' | 'muro', chave: string) => tinto(mapa.pinturas?.[`${de}:${chave}`])
   /** O poste pega a cor de um dos muros que chegam nele. */
   const corDoPoste = (x: number, y: number) =>
@@ -123,11 +124,11 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
           <stop offset="1" stopColor="#ffb347" stopOpacity="0" />
         </radialGradient>
         {/* Pintar: o claro e o escuro do desenho continuam, só a cor muda. */}
-        {CORES.map((c) => {
-          const [r, g, b] = [1, 3, 5].map((i) => (parseInt(c.hex.slice(i, i + 2), 16) / 255) * 1.6)
+        {coresUsadas(mapa).map((cor) => {
+          const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hexDaCor(cor).slice(i, i + 2), 16) / 255) * 1.6)
           const linha = (v: number) => `${v * 0.2126} ${v * 0.7152} ${v * 0.0722} 0 0`
           return (
-            <filter key={c.tipo} id={`${id}-tinta-${c.tipo}`} colorInterpolationFilters="sRGB">
+            <filter key={cor} id={`${id}-tinta-${cor.replace('#', '')}`} colorInterpolationFilters="sRGB">
               <feColorMatrix values={`${linha(r!)} ${linha(g!)} ${linha(b!)} 0 0 0 1 0`} />
             </filter>
           )
@@ -268,23 +269,26 @@ function Fantasma({ mapa, previa, toque }: { mapa: Mapa; previa: Previa; toque: 
   )
 }
 
-/** O contorno em volta da peça pega. */
-function Marca({ peca }: { peca: Peca }) {
+/** O contorno em volta da peça pega, onde ela está desenhada. */
+function Marca({ peca, mapa }: { peca: Peca; mapa: Mapa }) {
   if ('objeto' in peca) {
-    const casas = casasDoObjeto(peca.objeto)
-    const fim = casas[casas.length - 1]!
-    const { x, y } = peca.objeto
-    return <rect className="mapa__marcada" x={x * U} y={y * U} width={(fim.x - x + 1) * U} height={(fim.y - y + 1) * U} />
+    const o = peca.objeto
+    // Junto do muro a peça encolhe e se afasta dele: o contorno vai junto.
+    const posto = o.tipo === 'arvore' || o.tipo === 'arbusto' ? o : folgar(o, new Set(paredes(mapa)), mapa)
+    const { l, a, x, y, ex, ey } = encaixe(posto)
+    return <rect className="mapa__marcada" x={x} y={y} width={l * U * ex} height={a * U * ey} />
   }
   const [x, y, d] = peca.chave.split(',')
   const deitada = d === 'h'
+  // As pontas do muro e as ombreiras passam um pouco da borda.
+  const [ponta, meia] = [U / 4, U / 3]
   return (
     <rect
       className="mapa__marcada"
-      x={Number(x) * U - (deitada ? 0 : U / 4)}
-      y={Number(y) * U - (deitada ? U / 4 : 0)}
-      width={deitada ? U : U / 2}
-      height={deitada ? U / 2 : U}
+      x={Number(x) * U - (deitada ? ponta : meia)}
+      y={Number(y) * U - (deitada ? meia : ponta)}
+      width={deitada ? U + 2 * ponta : 2 * meia}
+      height={deitada ? 2 * meia : U + 2 * ponta}
     />
   )
 }
@@ -475,7 +479,7 @@ export function DesenhoDoMapa({
             height={(Math.abs(previa.a.y - previa.b.y) + 1) * U}
           />
         )}
-        {marcada && <Marca peca={marcada} />}
+        {marcada && <Marca peca={marcada} mapa={mapa} />}
         {mirado && <Fantasma mapa={mapa} previa={mirado} toque={mira!.toque} />}
         {fichas.map((f) => (
           <g

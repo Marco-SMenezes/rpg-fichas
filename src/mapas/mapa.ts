@@ -110,8 +110,14 @@ export const CORES = [
   { tipo: 'branco', nome: 'Branco', hex: '#f2eee4' },
   { tipo: 'preto', nome: 'Preto', hex: '#4a474c' },
 ] as const
-export type Cor = (typeof CORES)[number]['tipo']
-const ehCor = (c: unknown): c is Cor => CORES.some((k) => k.tipo === c)
+/** Uma da paleta, ou a que o mestre escolher, como "#3a7f9c". */
+export type Cor = (typeof CORES)[number]['tipo'] | `#${string}`
+const ehCor = (c: unknown): c is Cor => CORES.some((k) => k.tipo === c) || (typeof c === 'string' && /^#[0-9a-f]{6}$/.test(c))
+export const hexDaCor = (c: Cor) => CORES.find((k) => k.tipo === c)?.hex ?? c
+/** As cores que o mapa usa, sem repetir. */
+export const coresUsadas = (m: Mapa): Cor[] => [
+  ...new Set([...m.objetos.flatMap((o) => (o.cor ? [o.cor] : [])), ...Object.values(m.pinturas ?? {})]),
+]
 
 /** Sem valor, a porta é de madeira e está fechada. */
 export interface Porta {

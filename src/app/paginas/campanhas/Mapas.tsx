@@ -32,6 +32,7 @@ import {
   pecaEm,
   CORES,
   corDaPeca,
+  hexDaCor,
   limparPinturas,
   naBorda,
   pintarPeca,
@@ -113,6 +114,32 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
         </ul>
       )}
     </section>
+  )
+}
+
+/** A cor à escolha, pelo seletor do aparelho. Só vale ao confirmar: cada passo do seletor seria um Desfazer. */
+function CorPropria({ cor, aoEscolher }: { cor: Cor | undefined; aoEscolher: (c: Cor) => void }) {
+  const campo = useRef<HTMLInputElement>(null)
+  const escolher = useRef(aoEscolher)
+  escolher.current = aoEscolher
+  const propria = cor?.startsWith('#') ? cor : null
+  useEffect(() => {
+    const el = campo.current!
+    const confirmar = () => escolher.current(el.value as Cor)
+    el.addEventListener('change', confirmar)
+    return () => el.removeEventListener('change', confirmar)
+  }, [])
+  useEffect(() => {
+    campo.current!.value = cor ? hexDaCor(cor) : '#808080'
+  }, [cor])
+  return (
+    <label
+      className={`mapa__cor mapa__cor--propria${propria ? ' mapa__cor--marcada' : ''}`}
+      title="Cor personalizada"
+      style={propria ? { background: propria } : undefined}
+    >
+      <input ref={campo} type="color" aria-label="Cor personalizada" />
+    </label>
   )
 }
 
@@ -416,6 +443,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
                   onClick={() => pintar(k.tipo)}
                 />
               ))}
+              <CorPropria cor={corDaPeca(mapa, peca)} aoEscolher={pintar} />
             </div>
           </div>
         )}

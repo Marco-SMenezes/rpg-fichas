@@ -349,20 +349,22 @@
 /* Dez círculos em duas fileiras, para o dedo. */
 .mapa__cores {
   display: grid;
-  grid-template-columns: repeat(5, 44px);
+  grid-template-columns: repeat(6, 40px);
   gap: var(--e-4);
 }
 
 .mapa__cor {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 2px solid var(--linha-forte);
   border-radius: 50%;
   cursor: pointer;
 }
 
-.mapa__cor[aria-pressed='true'] {
+.mapa__cor[aria-pressed='true'],
+.mapa__cor--marcada,
+.mapa__cor:focus-within {
   outline: 3px solid var(--acento);
   outline-offset: 1px;
 }
@@ -370,4 +372,19 @@
 /* Sem cor: um risco no círculo. */
 .mapa__cor--original {
   background: linear-gradient(135deg, transparent 46%, var(--linha-forte) 46% 54%, transparent 54%);
+}
+
+/* A cor à escolha: o arco-íris, ou a cor escolhida; o seletor do aparelho fica por cima, invisível. */
+.mapa__cor--propria {
+  position: relative;
+  background: conic-gradient(#d24a43, #e3c24a, #6a9c52, #4fb0c4, #4f62c4, #b453b0, #d24a43);
+}
+
+.mapa__cor--propria input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }

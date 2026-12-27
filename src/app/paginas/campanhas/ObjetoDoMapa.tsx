@@ -18,19 +18,27 @@ export interface ObjetoPosto extends Objeto {
   folga?: { cima: number; baixo: number; esquerda: number; direita: number }
 }
 
-export function DesenhoDoObjeto({ o, estilo, tinta }: { o: ObjetoPosto; estilo: TipoDeEstilo; tinta?: string }) {
-  const arte = useArte()
+/** Onde a peça é desenhada: as casas dela, encolhidas e afastadas dos muros em volta. */
+export function encaixe(o: ObjetoPosto) {
   const t = tamanhoDoObjeto(o.tipo)
   const giro = o.giro ?? 0
   const [l, a] = giro % 2 ? [t.a, t.l] : [t.l, t.a]
-  // Gira em volta do canto e traz de volta para as casas ocupadas.
-  const volta = [undefined, `translate(${l * U},0) rotate(90)`, `translate(${l * U},${a * U}) rotate(180)`, `translate(0,${a * U}) rotate(270)`][giro]
   const f = o.folga ?? { cima: 0, baixo: 0, esquerda: 0, direita: 0 }
   let ex = (l * U - f.esquerda - f.direita) / (l * U)
   let ey = (a * U - f.cima - f.baixo) / (a * U)
   if (REDONDOS.includes(o.tipo)) ex = ey = Math.min(ex, ey)
   const x = o.x * U + (o.dx ?? 0) + f.esquerda + (l * U * (1 - ex) - f.esquerda - f.direita) / 2
   const y = o.y * U + (o.dy ?? 0) + f.cima + (a * U * (1 - ey) - f.cima - f.baixo) / 2
+  return { l, a, x, y, ex, ey }
+}
+
+export function DesenhoDoObjeto({ o, estilo, tinta }: { o: ObjetoPosto; estilo: TipoDeEstilo; tinta?: string }) {
+  const arte = useArte()
+  const t = tamanhoDoObjeto(o.tipo)
+  const giro = o.giro ?? 0
+  const { l, a, x, y, ex, ey } = encaixe(o)
+  // Gira em volta do canto e traz de volta para as casas ocupadas.
+  const volta = [undefined, `translate(${l * U},0) rotate(90)`, `translate(${l * U},${a * U}) rotate(180)`, `translate(0,${a * U}) rotate(270)`][giro]
   return (
     <g transform={`translate(${x},${y}) scale(${ex},${ey})`} className="mapa__objeto">
       <title>{t.nome}</title>
