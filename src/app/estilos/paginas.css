@@ -678,11 +678,43 @@
     0 0 0 2px var(--fundo),
     0 0 0 3.5px var(--acento);
 }
-.pericias__detalhar {
-  margin-block: var(--e-8);
+/* A setinha divide a célula com a linha (fica por cima, no fim); a descrição abre embaixo. */
+.pericia {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
-.linha__partes {
-  display: block;
+.pericia.linha--com-controle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.linhas > .pericia > .linha {
+  grid-area: 1 / -2;
+  padding-right: calc(var(--toque) + var(--e-4));
+}
+.pericia__seta {
+  grid-area: 1 / -2;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: var(--toque);
+  min-height: var(--toque);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--tinta-suave);
+  cursor: pointer;
+}
+.pericia__seta[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.pericia__atributo {
+  font-size: var(--t-12);
+}
+.pericia__partes {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0;
+  padding: var(--e-4) var(--e-12) var(--e-8) var(--e-32);
   font-size: var(--t-14);
 }
 /* Legenda das perícias: o anel da especialização fica fora da bolinha, então precisa de espaço em volta. */
