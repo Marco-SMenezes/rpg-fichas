@@ -19,7 +19,7 @@ import {
 } from '../../../mapas/mapa'
 import { arte } from '../../../mapas/arte'
 import { Icone } from '../../componentes/Icone'
-import { IconeDoMuro, IconeDoObjeto, IconeDoVao, Simbolo } from './IconesDoMapa'
+import { IconeDaJanela, IconeDaPorta, IconeDoMuro, IconeDoObjeto, Simbolo } from './IconesDoMapa'
 import { Amostra } from './ObjetoDoMapa'
 
 export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
@@ -70,9 +70,9 @@ const iconeDaPorta = (estilo: TipoDeEstilo, t: Abertura) =>
   t === 'tirar' ? (
     <Simbolo tipo="apagar" />
   ) : t === 'janela-arco' || t === 'janela-folhas' || t === 'janela-grade' ? (
-    <IconeDoVao estilo={estilo} janela={t.slice(7) as TipoDeJanela} />
+    <IconeDaJanela estilo={estilo} tipo={t.slice(7) as TipoDeJanela} />
   ) : (
-    <IconeDoVao estilo={estilo} porta={t} />
+    <IconeDaPorta tipo={t} />
   )
 
 export function MenuDoMapa(p: Props) {

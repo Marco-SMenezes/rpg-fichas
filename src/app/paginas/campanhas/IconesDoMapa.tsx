@@ -1,11 +1,11 @@
 /**
  * Os ícones do menu do mapa. As coisas do mapa usam as mesmas imagens do desenho, no estilo escolhido;
- * só o que não é coisa do mapa (mover, apagar) é símbolo.
+ * a porta é vista de frente, e o que não é coisa do mapa (mover, apagar) é símbolo.
  */
 import { useArte } from '../../../mapas/definicao'
 import { AFINAR, FOLGA_DA_PORTA, grossuraDoMuro, U, type Ombreira } from '../../../mapas/desenho'
 import { tamanhoDoObjeto, type TipoDeEstilo, type TipoDeJanela, type TipoDeObjeto, type TipoDeParede, type TipoDePorta } from '../../../mapas/mapa'
-import { JanelaDoMapa, PortaDoMapa } from './PortaDoMapa'
+import { JanelaDoMapa } from './PortaDoMapa'
 
 const SIMBOLOS = {
   mover: (
@@ -70,25 +70,77 @@ export function IconeDoMuro({ estilo, muro }: { estilo: TipoDeEstilo; muro: Tipo
   )
 }
 
-/** O vão do ícone é o de uma porta no meio de uma parede. */
+/** O vão do ícone é o de uma janela no meio de uma parede. */
 const PONTA: Ombreira = { folga: FOLGA_DA_PORTA, junto: 'batente' }
 
-/** A porta ou a janela fechada no vão, vista de cima como no mapa, mas engrossada para se ver no quadro pequeno. */
-export function IconeDoVao({
-  estilo,
-  porta,
-  janela,
-}: { estilo: TipoDeEstilo } & ({ porta: TipoDePorta; janela?: never } | { porta?: never; janela: TipoDeJanela })) {
-  // As folhas da janela saem para um lado só: o quadro sobe para elas caberem.
-  const lado = porta ? 48 : 46
+/** A janela fechada no vão, vista de cima como no mapa, mas engrossada para se ver no quadro pequeno. */
+export function IconeDaJanela({ estilo, tipo }: { estilo: TipoDeEstilo; tipo: TipoDeJanela }) {
+  // As folhas saem para um lado só: o quadro sobe para elas caberem.
   return (
-    <svg {...quadro(U / 2 - lado / 2, janela === 'folhas' ? -lado * 0.72 : -lado / 2, lado)}>
+    <svg {...quadro(U / 2 - 23, tipo === 'folhas' ? -33 : -23, 46)}>
       <g transform="scale(1,2.2)">
-        {porta ? (
-          <PortaDoMapa chave="0,0,h" tipo={porta} aberta={false} estilo={estilo} pontas={[PONTA, PONTA]} />
-        ) : (
-          <JanelaDoMapa chave="0,0,h" tipo={janela} estilo={estilo} grossura={grossuraDoMuro('pedra')} pontas={[PONTA, PONTA]} />
-        )}
+        <JanelaDoMapa chave="0,0,h" tipo={tipo} estilo={estilo} grossura={grossuraDoMuro('pedra')} pontas={[PONTA, PONTA]} />
+      </g>
+    </svg>
+  )
+}
+
+const MADEIRA = '#876447'
+const FERRO = '#4e4e53'
+const PEDRA = '#87847d'
+
+/** A porta é a exceção: vista de frente, que se reconhece melhor que de cima (no mapa continua de cima). */
+const PORTAS_DE_FRENTE: Record<TipoDePorta, React.ReactNode> = {
+  madeira: (
+    <>
+      <path d="M3 29V12q0-11 12-11t12 11v17z" fill={PEDRA} />
+      <path d="M7 29V13q0-8 8-8t8 8v16z" fill={MADEIRA} />
+      <path d="M12 6v23M18 6v23" fill="none" strokeWidth={0.68} />
+      <path d="M7 13h10v2.500H7zM7 23h10v2.500H7z" fill={FERRO} />
+      {/* Argola de ferro. */}
+      <circle cx={19.5} cy={18} r={1.2} fill={FERRO} />
+      <circle cx={19.5} cy={21} r={2.6} fill="none" stroke="#cccdd0" strokeWidth={0.84} />
+    </>
+  ),
+  ferro: (
+    <>
+      <path d="M3 29V12q0-11 12-11t12 11v17z" fill={PEDRA} />
+      <path d="M7 29V13q0-8 8-8t8 8v16z" fill="#8a8c93" />
+      <path d="M9.500 13h0M15 9h0M20.500 13h0M9.500 26h0M15 26h0M20.500 26h0" fill="none" strokeWidth={2.04} strokeLinecap="round" />
+      <path d="M7 16h16v3H7z" fill={FERRO} />
+      <circle cx={19} cy={22} r={2.2} fill="none" />
+    </>
+  ),
+  dupla: (
+    <>
+      <path d="M2 29V12q0-11 13-11t13 11v17z" fill={PEDRA} />
+      <path d="M5 29V13q0-8 10-8t10 8v16z" fill={MADEIRA} />
+      <path d="M15 5v24" fill="none" strokeWidth={1.08} />
+      <path d="M5 13h6v2.500H5zM19 13h6v2.500h-6zM5 23h6v2.500H5zM19 23h6v2.500h-6z" fill={FERRO} />
+      <circle cx={12} cy={19} r={1.9} fill="none" stroke="#cccdd0" />
+      <circle cx={18} cy={19} r={1.9} fill="none" stroke="#cccdd0" />
+    </>
+  ),
+  grade: (
+    <>
+      <path d="M3 29V12q0-11 12-11t12 11v17z" fill={PEDRA} />
+      <path d="M7 29V13q0-8 8-8t8 8v16z" fill="#252220" />
+      <path d="M10.500 8v21M15 5v24M19.500 8v21M7 14h16M7 21h16" fill="none" stroke="#b2b5bc" strokeWidth={0.96} />
+    </>
+  ),
+  secreta: (
+    <>
+      <path d="M2 4h13v7H2zM15 4h13v7H15zM2 11h7v7H2zM9 11h13v7H9zM22 11h6v7h-6zM2 18h13v7H2zM15 18h13v7H15z" fill={PEDRA} />
+      <path d="M9 25V11q6-5 12 0v14" fill="none" stroke="#efe5bc" strokeWidth={1.08} strokeDasharray="3 2" />
+    </>
+  ),
+}
+
+export function IconeDaPorta({ tipo }: { tipo: TipoDePorta }) {
+  return (
+    <svg {...quadro(-1, -1, 32)}>
+      <g stroke="#2f2822" strokeWidth={0.78} strokeLinejoin="round">
+        {PORTAS_DE_FRENTE[tipo]}
       </g>
     </svg>
   )
