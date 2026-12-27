@@ -789,8 +789,41 @@
   grid-row: span 2;
   align-self: center;
 }
-.ataque__dano {
+.ataque__bonus--rotulado {
+  display: grid;
+  justify-items: center;
+}
+.ataque__rotulo {
+  font-family: var(--fonte-texto);
+  font-size: var(--t-12);
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--tinta-suave);
+}
+.ataque__dano {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-4) var(--e-8);
+  margin-block: var(--e-4);
+  font-weight: 700;
+}
+/* O dado vai numa etiqueta com fundo de destaque, para não se confundir com o nome. */
+.ataque__dado {
+  padding: 2px var(--e-12);
+  border: 1px solid var(--acento);
+  border-radius: var(--raio);
+  background: var(--acento-fundo);
+}
+/* Cartão com o botão da segunda arma: o fundo abraça os dois. */
+.ataques__com-segunda {
+  background: var(--superficie-2);
+  border-radius: var(--raio);
+}
+.ataques__segunda {
+  width: calc(100% - 2 * var(--e-12));
+  margin: 0 var(--e-12) var(--e-12);
 }
 .ataque__detalhe {
   grid-column: 1 / -1;
@@ -5509,6 +5542,7 @@ button.combate__pv-valor:hover {
 }
 
 /* Ataques, recursos e linhas sobre placas */
+.ficha--dnd .ataques__com-segunda,
 .ficha--dnd .ataque {
   border-radius: 3px;
   box-shadow: inset 0 1px 0 var(--dnd-luz);

@@ -3,6 +3,7 @@ import type { Ataque } from '../../../../regras/dnd5e/motor/ficha'
 import { type DesvantagemAtiva } from '../../../../regras/dnd5e/motor/vantagens'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { sinal } from '../../../../rolagem/rolagem'
+import { BonusDeAcerto, DanoDoCartao } from './CartaoDeAtaque'
 import type { ExtraDeD20 } from '../../../../regras/dnd5e/motor/efeitosAtivos'
 import { Dialogo } from '../../../componentes/Dialogo'
 import { useRolador } from '../../../componentes/Rolador'
@@ -44,22 +45,37 @@ export function BlocoAtaques({ p, f, atualizar }: PropsBloco) {
         <p className="suave">Nenhuma arma no inventário.</p>
       ) : (
         <ul className="ataques">
-          {f.ataques.map((a) => (
-            <li key={a.uid}>
-              <button type="button" className="ataque" disabled={!!semAtaque} onClick={() => setAtaque(a)}>
-                <span className="ataque__nome">{a.nome}</span>
-                <span className="ataque__bonus numeros">{sinal(a.bonusAtaque)}</span>
-                <span className="ataque__dano numeros">
-                  {a.dano} {a.tipoDano}
-                </span>
-                <span className="ataque__detalhe">
-                  {a.alcance}
-                  {a.propriedades.length > 0 && ` · ${a.propriedades.join(', ')}`}
-                  {!a.proficiente && ' · sem proficiência'}
-                </span>
-              </button>
-            </li>
-          ))}
+          {/* O ataque da outra mão não tem cartão próprio: é o botão Segunda arma dentro do cartão da arma. */}
+          {f.ataques
+            .filter((a) => !a.uid.endsWith('-segunda'))
+            .map((a) => {
+              const segunda = f.ataques.find((x) => x.uid === `${a.uid}-segunda`)
+              return (
+                <li key={a.uid} className={segunda && 'ataques__com-segunda'}>
+                  <button type="button" className="ataque" disabled={!!semAtaque} onClick={() => setAtaque(a)}>
+                    <span className="ataque__nome">{a.nome}</span>
+                    <BonusDeAcerto bonus={a.bonusAtaque} />
+                    <DanoDoCartao dano={a.dano} tipo={a.tipoDano} />
+                    <span className="ataque__detalhe">
+                      {a.alcance}
+                      {a.propriedades.length > 0 && ` · ${a.propriedades.join(', ')}`}
+                      {!a.proficiente && ' · sem proficiência'}
+                    </span>
+                  </button>
+                  {segunda && (
+                    <button
+                      type="button"
+                      className="botao ataques__segunda numeros"
+                      aria-label={`Segunda arma · ${segunda.dano}: ${a.nome}`}
+                      disabled={!!semAtaque}
+                      onClick={() => setAtaque(segunda)}
+                    >
+                      Segunda arma · {segunda.dano}
+                    </button>
+                  )}
+                </li>
+              )
+            })}
         </ul>
       )}
       {f.sopro && <Sopro sopro={f.sopro} desativado={!!semAtaque} />}
@@ -108,9 +124,7 @@ function Sopro({ sopro, desativado }: { sopro: NonNullable<PropsBloco['f']['sopr
     <button type="button" className="ataque" disabled={desativado} onClick={() => rolar(sopro.dano, { rotulo: `Sopro (${sopro.tipo})` })}>
       <span className="ataque__nome">Arma de sopro</span>
       <span className="ataque__bonus numeros">CD {sopro.cd}</span>
-      <span className="ataque__dano numeros">
-        {sopro.dano} {sopro.tipo}
-      </span>
+      <DanoDoCartao dano={sopro.dano} tipo={sopro.tipo} />
       <span className="ataque__detalhe">
         {sopro.area} · resistência de {NOME_ATRIBUTO[sopro.teste]}, metade se passar · recarrega em descanso · tocar rola o dano
       </span>
