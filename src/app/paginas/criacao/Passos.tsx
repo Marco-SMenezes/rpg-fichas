@@ -49,6 +49,8 @@ export interface PropsPasso {
   mudar: (parcial: Partial<Rascunho>) => void
   /** Editando uma ficha que já existe: a edição das regras e o nível não mudam por aqui. */
   editando?: boolean
+  /** A ficha editada registra o que veio da criação: refazer o equipamento troca só isso. */
+  temRegistroDaCriacao?: boolean
 }
 
 const pag = (n: number | null) => (n ? `LdJ p. ${n}` : 'LdJ p. ?')
@@ -1000,15 +1002,34 @@ export function PassoPericias({ r, mudar }: PropsPasso) {
 }
 
 /* ---------- 7. Equipamento ---------- */
-export function PassoEquipamento({ r, mudar }: PropsPasso) {
+export function PassoEquipamento({ r, mudar, editando, temRegistroDaCriacao }: PropsPasso) {
   const classe = obterClasse(r.classeId)
   const antecedente = obterAntecedente(r.antecedenteId)
   const riqueza = RIQUEZA_INICIAL[classe.id]
   const comprando = !!riqueza && !!r.comprarComOuro
   const compra = compraDisponivel(r)
   const rolar = () => rolarRiqueza(riqueza!)
+  const escolhaNaEdicao = editando && (
+    <div className="segmentos" role="group" aria-label="Equipamento da ficha">
+      <button type="button" aria-pressed={!r.refazerEquipamento} onClick={() => mudar({ refazerEquipamento: false })}>
+        Manter o atual
+      </button>
+      <button type="button" aria-pressed={!!r.refazerEquipamento} onClick={() => mudar({ refazerEquipamento: true })}>
+        Refazer equipamento
+      </button>
+    </div>
+  )
+  if (editando && !r.refazerEquipamento) return <div className="formulario">{escolhaNaEdicao}</div>
   return (
     <div className="formulario">
+      {escolhaNaEdicao}
+      {editando && (
+        <p className="aviso-campo">
+          {temRegistroDaCriacao
+            ? 'Troca só o que veio da criação. O que entrou depois fica.'
+            : 'Troca o inventário e as moedas inteiros, inclusive o que o personagem ganhou jogando.'}
+        </p>
+      )}
       {riqueza && (
         <div className="segmentos" role="group" aria-label="Equipamento inicial">
           <button type="button" aria-pressed={!comprando} onClick={() => mudar({ comprarComOuro: false })}>

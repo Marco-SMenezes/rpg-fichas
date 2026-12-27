@@ -228,6 +228,8 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
   const antecedente = obterAntecedente(escolhas.antecedenteId)
   const doAntecedente = aumentoDoAntecedente(escolhas)
   const data = agora.toISOString()
+  const inventario = equipamentoInicial(escolhas)
+  const moedas = moedasIniciais(escolhas)
   const ficha: Personagem = {
     versao: 1,
     sistema: 'dnd5e',
@@ -272,8 +274,9 @@ export function criarPersonagem(escolhas: EscolhasDeCriacao, agora = new Date())
       exaustao: 0,
       concentracao: null,
     },
-    inventario: equipamentoInicial(escolhas),
-    moedas: moedasIniciais(escolhas),
+    inventario,
+    moedas,
+    daCriacao: { itens: Object.fromEntries(inventario.map((i) => [i.uid, i.quantidade])), moedas: { ...moedas } },
     historia: aparar({ ...HISTORIA_VAZIA, ...escolhas.historia }),
     personalidade: aparar({ ...PERSONALIDADE_VAZIA, ...escolhas.personalidade }),
     anotacoes: '',

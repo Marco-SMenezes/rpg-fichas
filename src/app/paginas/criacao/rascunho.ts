@@ -29,6 +29,8 @@ export interface Rascunho extends Omit<
   /** 0: ainda não rolou. */
   ouroRolado: number
   compras: Compras
+  /** Editando: trocar o equipamento da criação em vez de manter o que está na ficha. */
+  refazerEquipamento?: boolean
   historia: Historia
   personalidade: Personalidade
   /** Nível inicial (campanhas que começam acima do 1º). */

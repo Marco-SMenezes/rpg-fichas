@@ -990,6 +990,8 @@ export interface Personagem {
    */
   layout?: LayoutsSalvos
   inventario: ItemInventario[]
+  /** O que veio da criação: quantidade por `uid` e as moedas iniciais. Ausente em fichas antigas. */
+  daCriacao?: { itens: Record<string, number>; moedas: Personagem['moedas'] }
   /** Regra opcional de carga variante (LdJ p. 176). */
   cargaVariante?: boolean
   moedas: { pc: number; pp: number; pe: number; po: number; pl: number }
