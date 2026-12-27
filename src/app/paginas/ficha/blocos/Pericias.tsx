@@ -86,6 +86,7 @@ export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
   const podeAjustar = limite > 0 || usadas > 0
   return (
     <>
+      <p className="nota">Os bônus já estão somados (atributo e proficiência).</p>
       <p className="suave numeros">Percepção passiva {f.percepcaoPassiva}</p>
       <ul className="linhas">
         {f.pericias.map((x) => (

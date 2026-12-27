@@ -538,6 +538,7 @@
   font-size: var(--t-36);
 }
 .ficha > .aviso {
+  white-space: pre-line;
   margin-bottom: var(--e-8);
 }
 
@@ -3066,6 +3067,14 @@ html.na-aba-dados .resultado {
   align-items: center;
   gap: var(--e-12);
 }
+.condicoes__efeitos {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--e-4);
+}
 .condicoes__lista {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
@@ -5081,21 +5090,25 @@ button.combate__pv-valor:hover {
   font-weight: 500;
   color: var(--r-suave);
 }
-.resumo__segmentos {
+/* Vida: um quadradinho por ponto, no máximo 20 por linha (--colunas vem do componente). */
+.quadradinhos {
   display: grid;
-  grid-template-columns: repeat(20, 1fr);
+  grid-template-columns: repeat(var(--colunas), minmax(0, 1fr));
   gap: 2px;
   margin-top: 6px;
 }
-.resumo__segmentos i {
+.quadradinhos i {
   block-size: 8px;
-  background: color-mix(in oklab, var(--r-tinta) 12%, transparent);
+  background: color-mix(in oklab, var(--r-tinta, var(--tinta)) 12%, transparent);
 }
-.resumo__segmentos i.cheio {
+.quadradinhos i.cheio {
   background: var(--acento);
 }
-.resumo__segmentos--baixo i.cheio {
+.quadradinhos--baixo i.cheio {
   background: var(--dnd-perigo);
+}
+.ficha--dnd .quadradinhos--baixo i.cheio {
+  background: var(--sangue);
 }
 /* Ficha personalizada: cartão arredondado com borda contínua, placas arredondadas e barras lisas (o D&D tem a forma de objeto). */
 .resumo--livre {
@@ -5323,7 +5336,7 @@ button.combate__pv-valor:hover {
   font-weight: 800;
 }
 
-/* Vida: botões de cantos cortados e a barra em 20 segmentos */
+/* Vida: botões de cantos cortados. Medidores (carga) em 20 segmentos. */
 .ficha--dnd .pv__botao {
   border-radius: 3px;
   clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);

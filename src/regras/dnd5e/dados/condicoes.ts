@@ -48,3 +48,14 @@ export const EXAUSTAO: string[] = [
   'Deslocamento 0.',
   'Morte.',
 ]
+
+/** O que a exaustão está fazendo neste nível, uma frase por efeito. A de 2024 é uma penalidade que cresce (glossário, "Exaustão"). */
+export function linhasDaExaustao(nivel: number, edicao: '2014' | '2024'): string[] {
+  if (nivel <= 0) return []
+  if (edicao === '2014') return EXAUSTAO.slice(1, nivel + 1)
+  return [
+    `−${2 * nivel} em todo Teste de d20 (já descontado nos bônus).`,
+    `Deslocamento reduzido em ${String(1.5 * nivel).replace('.', ',')} m.`,
+    ...(nivel >= 6 ? ['Morte.'] : []),
+  ]
+}

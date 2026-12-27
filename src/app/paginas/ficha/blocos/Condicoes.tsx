@@ -1,4 +1,5 @@
-import { CONDICOES, CONDICAO_POR_ID, EXAUSTAO } from '../../../../regras/dnd5e/dados/condicoes'
+import { edicaoDaFicha } from '../../../../regras/dnd5e/edicoes'
+import { CONDICOES, CONDICAO_POR_ID, EXAUSTAO, linhasDaExaustao } from '../../../../regras/dnd5e/dados/condicoes'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
 import { alternarCondicao, alternarEfeito, alternarPoder, definirExaustao, encerrarConcentracao, trocarEscolha, valorDoEfeito } from '../../../../regras/dnd5e/motor/progressao'
 import { EFEITOS_ATIVOS } from '../../../../regras/dnd5e/dados/efeitosAtivos'
@@ -9,6 +10,7 @@ import type { PropsBloco } from '../contexto'
 export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
   const ativas = p.estado.condicoes ?? []
   const exaustao = p.estado.exaustao ?? 0
+  const edicao = edicaoDaFicha(p)
   const concentracao = p.estado.concentracao
   const nomeConcentracao = concentracao ? (MAGIA_POR_ID[concentracao]?.nome ?? concentracao) : null
 
@@ -29,10 +31,18 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
       </div>
 
       <div className="condicoes__linha">
-        <span className="rotulo">Exaustão (LdJ p. 292)</span>
+        <span className="rotulo">Exaustão ({edicao === '2024' ? 'LdJ 2024' : 'LdJ p. 292'})</span>
         <div className="condicoes__exaustao">
           <Contador rotulo="nível de exaustão" valor={exaustao} min={0} max={6} aoMudar={(v) => atualizar(definirExaustao(p, v))} />
-          <span className={exaustao ? '' : 'suave'}>{exaustao ? EXAUSTAO.slice(1, exaustao + 1).join(' ') : EXAUSTAO[0]}</span>
+          {exaustao ? (
+            <ul className="condicoes__efeitos">
+              {linhasDaExaustao(exaustao, edicao).map((linha) => (
+                <li key={linha}>{linha}</li>
+              ))}
+            </ul>
+          ) : (
+            <span className="suave">{EXAUSTAO[0]}</span>
+          )}
         </div>
       </div>
 

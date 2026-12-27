@@ -22,7 +22,7 @@ import { dadosSopro } from '../dados/racas'
 import { espacosDeMagia } from '../dados/magia'
 import { MAGIA_POR_ID } from '../dados/magias'
 import { TALENTO_POR_ID } from '../dados/talentos'
-import { CONDICAO_POR_ID, EXAUSTAO } from '../dados/condicoes'
+import { CONDICAO_POR_ID, linhasDaExaustao } from '../dados/condicoes'
 import { edicaoDaFicha, edicaoDoItem, type Edicao } from '../edicoes'
 import { aumentosDoTalento, descricaoDoTalento, efeitosDosTalentos, talentosDe } from './talentos'
 import { preencher, variaveisDe } from '../formulas'
@@ -802,13 +802,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   // O Atordoado de 2024 não zera o deslocamento.
   const parado = condicoesAtivas.find((c) => c.paraDeslocamento && !(em2024 && c.id === 'atordoado'))
   if (parado) deslocamento = 0
-  if (exaustao > 0) {
-    avisos.push(
-      em2024
-        ? `Exaustão ${exaustao}: −${penalidadeD20} em todo Teste de d20 (já descontado nos bônus) e deslocamento reduzido em ${String(1.5 * exaustao).replace('.', ',')} m.`
-        : `Exaustão ${exaustao}: ${EXAUSTAO.slice(1, exaustao + 1).join(' ')}`,
-    )
-  }
+  if (exaustao > 0) avisos.push([`Exaustão ${exaustao}:`, ...linhasDaExaustao(exaustao, em2024 ? '2024' : '2014')].join('\n'))
   if (parado) avisos.push(`${parado.nome}: deslocamento 0.`)
   const maiorMovimento = new Map<TipoMovimento, number>()
   const poderesDaEspecie = racial.poderes.filter((x) => ctx.ativos?.includes(x.id))
