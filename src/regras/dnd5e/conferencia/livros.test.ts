@@ -12,6 +12,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { TALENTO_POR_ID } from '../dados/talentos'
+import { CATALOGO, PACOTES } from '../dados/equipamento'
 import { registrarLivro, type DadosDoLivro } from '../registroDeLivros'
 import type { LivroId } from '../livros'
 import type { EscolhasDeCriacao } from '../motor/criacao'
@@ -34,6 +36,8 @@ interface Item {
   nome: string
   nomeNoSite: string
   habilidade: boolean
+  /** `+r`: o mesmo nome já veio num nível anterior. */
+  repetida: boolean
   asserts: string[]
   diferenca?: string
 }
@@ -79,7 +83,8 @@ function lerItens(): Item[] {
           nome: m[3]!,
           nomeNoSite: (m[4] ?? m[3])!,
           habilidade: !todas.includes('-h'),
-          asserts: todas.filter((a) => a !== '-h'),
+          repetida: todas.includes('+r'),
+          asserts: todas.filter((a) => a !== '-h' && a !== '+r'),
           diferenca,
         })
       })
@@ -116,7 +121,7 @@ function ficha(c: Record<string, string>, nivel: number): Personagem {
   return {
     ...p,
     nivel,
-    subclasseId: c.sub ?? null,
+    subclasseId: c.sub || null,
     escolhasDeClasse: { ...p.escolhasDeClasse, ...escolhas },
     ...(c.talento ? { incrementos: [{ nivel: 4, talento: { id: c.talento, escolhas } }] } : {}),
   } as Personagem
@@ -129,6 +134,7 @@ function caminho(obj: unknown, partes: string[]): unknown {
     if (Array.isArray(v) && !/^\d+$|^length$/.test(parte)) {
       v = v.find((x) => norm(x?.id) === norm(parte) || norm(x?.nome) === norm(parte)) ?? v.find((x) => norm(x?.nome).includes(norm(parte)))
     } else v = (v as Record<string, unknown> | undefined)?.[parte]
+    if (parte === 'opcoes' && typeof v === 'function') v = (v as () => unknown)()
   }
   return v
 }
@@ -139,9 +145,12 @@ const texto = (v: unknown): string => {
   return String(v)
 }
 
-const habilidadesComNome = (p: Personagem, nome: string) =>
-  calcularFicha(p).habilidades.filter(
-    (h) => norm(h.nome) === norm(nome) || norm(h.nome).startsWith(`${norm(nome)} (`) || norm(h.nome).startsWith(`${norm(nome)}:`),
+/** `sub=a,b,c` procura em cada uma das subclasses. */
+const habilidadesComNome = (c: Record<string, string>, nivel: number, nome: string) =>
+  (c.sub?.split(',') ?? ['']).flatMap((sub) =>
+    calcularFicha(ficha({ ...c, sub }, nivel)).habilidades.filter(
+      (h) => norm(h.nome) === norm(nome) || norm(h.nome).startsWith(`${norm(nome)} (`) || norm(h.nome).startsWith(`${norm(nome)}:`),
+    ),
   )
 
 function conferir(item: Item, assercao: string) {
@@ -164,7 +173,12 @@ function conferir(item: Item, assercao: string) {
       .flatMap((r) => r.escolhas ?? [])
       .find((e) => e.id === alvo.slice(7))
       ?.opcoes.map((o) => o.nome)
-  else if (alvo.startsWith('lim.')) real = caminho(limitesDeMagia(p), alvo.slice(4).split('.'))
+  else if (alvo.startsWith('talento.')) real = caminho(TALENTO_POR_ID[item.contexto.talento ?? ''], alvo.slice(8).split('.'))
+  else if (alvo.startsWith('item.')) real = caminho(CATALOGO, alvo.slice(5).split('.'))
+  else if (alvo.startsWith('pacote.')) {
+    const pacote = PACOTES[alvo.slice(7)]
+    real = pacote && `${pacote.precoPo}po ${pacote.itens.map((i) => `${i.quantidade}x${i.itemId}`).sort().join(' ')}`
+  } else if (alvo.startsWith('lim.')) real = caminho(limitesDeMagia(p), alvo.slice(4).split('.'))
   else if (alvo.startsWith('pericia.')) real = f.pericias.find((x) => x.id === alvo.slice(8))?.bonus
   else real = caminho(f, alvo.split('.'))
   const rotulo = `${assercao} → o site dá ${texto(real)?.slice(0, 300)}`
@@ -188,9 +202,9 @@ describe.skipIf(ITENS.length === 0)('conferência completa com os livros', () =>
     const nome = `${item.onde} p${item.pagina} ${Object.values(item.contexto).join('/')} n${item.nivel} ${item.nome}${item.diferenca ? ` [diferença ${item.diferenca}]` : ''}`
     const corpo = () => {
       if (item.habilidade) {
-        expect(habilidadesComNome(ficha(item.contexto, item.nivel), item.nomeNoSite).length, `não aparece no nível ${item.nivel}`).toBeGreaterThan(0)
-        if (item.nivel > 1 && !item.contexto.talento)
-          expect(habilidadesComNome(ficha(item.contexto, item.nivel - 1), item.nomeNoSite).length, `já aparece no nível ${item.nivel - 1}`).toBe(0)
+        expect(habilidadesComNome(item.contexto, item.nivel, item.nomeNoSite).length, `não aparece no nível ${item.nivel}`).toBeGreaterThan(0)
+        if (item.nivel > 1 && !item.contexto.talento && !item.repetida)
+          expect(habilidadesComNome(item.contexto, item.nivel - 1, item.nomeNoSite).length, `já aparece no nível ${item.nivel - 1}`).toBe(0)
       }
       for (const a of item.asserts) conferir(item, a)
     }
