@@ -107,11 +107,13 @@ describe('gastar o ouro da opção em moedas (2024)', () => {
     expect(criarPersonagem(e).moedas.po).toBe(25 + antecedente.moedasPo)
   })
 
-  it('com a opção de equipamento não há compra', () => {
+  it('quem fica com o equipamento gasta as moedas que vêm com ele e com o antecedente', () => {
     registrar()
-    const e = escolhas({ classeId: 'barbaro-teste', equipamento: { inicial: 0 }, compras: { cimitarra: 2 } })
-    expect(compraDisponivel(e)).toBeNull()
-    expect(quantidadeDe(e, 'cimitarra')).toBe(0)
+    const e = escolhas({ classeId: 'barbaro-teste', equipamento: { inicial: 0 }, compras: { adaga: 3 } })
+    expect(compraDisponivel(e)).toEqual({ ouro: 15 + antecedente.moedasPo, substituiTudo: false })
+    expect(quantidadeDe(e, 'machadoGrande')).toBe(1)
+    expect(quantidadeDe(e, 'adaga')).toBe(3)
+    expect(criarPersonagem(e).moedas.po).toBe(15 + antecedente.moedasPo - 6)
   })
 })
 

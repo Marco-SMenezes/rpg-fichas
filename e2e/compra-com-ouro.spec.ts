@@ -86,7 +86,8 @@ async function criar(page: Page) {
 test('5.5: a opção de ouro deixa comprar duas cimitarras', async ({ page }, info) => {
   const erros = vigiarErros(page)
   await ateOEquipamento(page, /E5\.5/)
-  await expect(page.getByRole('heading', { name: 'Comprar equipamento' })).toHaveCount(0)
+  // Ficando com o equipamento, já dá para gastar os 15 po da classe e os 10 do soldado.
+  await expect(page.getByText('sobram 25 po')).toBeVisible()
   await page.getByRole('radio', { name: /^B: 75 po/ }).check()
   await somar(page, 'Cimitarra', 2)
   await page.screenshot({ path: info.outputPath('loja-55.png'), fullPage: true })

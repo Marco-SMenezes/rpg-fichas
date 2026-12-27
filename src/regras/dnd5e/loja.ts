@@ -1,9 +1,11 @@
 /**
- * Compra do equipamento inicial com ouro. Em 2024 a classe tem uma opção que é só moedas; em 2014 o ouro é rolado e
+ * Compra do equipamento inicial com ouro. Em 2024 todas as moedas da classe e do antecedente podem ser gastas na hora,
+ * com ou sem o equipamento; em 2014 o ouro é rolado e
  * substitui o equipamento da classe e do antecedente (LdJ, cap. 5). A tabela de riqueza inicial de 2014 não é SRD:
  * vem do livro (`riquezaInicial` em `DadosDoLivro`), então sem o Livro do Jogador não há compra em 2014.
  */
 import { obterAntecedente, obterClasse } from './dados'
+import { edicaoDoItem } from './edicoes'
 import { ARMADURAS, ARMAS, ITENS, PACOTES } from './dados/equipamento'
 import { rolarDado, type Aleatorio } from '../../rolagem/rolagem'
 
@@ -72,9 +74,10 @@ export interface EscolhasDaCompra {
 export function compraDisponivel(e: EscolhasDaCompra): { ouro: number; substituiTudo: boolean } | null {
   const classe = obterClasse(e.classeId)
   const opcoes = classe.equipamentoEscolhas.map((x) => x.opcoes[e.equipamento[x.id] ?? 0])
-  if (opcoes.some((o) => o && o.itens.length === 0 && o.moedasPo)) {
+  if (edicaoDoItem(classe) === '2024') {
     const daClasse = opcoes.reduce((soma, o) => soma + (o?.moedasPo ?? 0), 0)
-    return { ouro: obterAntecedente(e.antecedenteId).moedasPo + daClasse, substituiTudo: false }
+    const ouro = obterAntecedente(e.antecedenteId).moedasPo + daClasse
+    return ouro > 0 ? { ouro, substituiTudo: false } : null
   }
   if (e.comprarComOuro && e.ouroRolado && RIQUEZA_INICIAL[e.classeId]) return { ouro: e.ouroRolado, substituiTudo: true }
   return null
