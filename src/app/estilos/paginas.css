@@ -5388,29 +5388,36 @@ button.combate__pv-valor:hover {
   font-weight: 500;
   color: var(--r-suave);
 }
-/* Vida: um quadradinho por ponto, no máximo 20 por linha (--colunas vem do componente). */
+/* Vida em quadradinhos (--colunas vem do componente). --parte é quanto do quadradinho está cheio. */
 .quadradinhos {
   display: grid;
   grid-template-columns: repeat(var(--colunas), minmax(0, 1fr));
   gap: 2px;
   margin-top: 6px;
+  --cor: var(--verde);
+}
+.quadradinhos--baixo {
+  --cor: var(--amarelo);
+}
+.quadradinhos--critico {
+  --cor: var(--sangue);
 }
 .quadradinhos i {
+  --vazio: color-mix(in oklab, var(--r-tinta, var(--tinta)) 12%, transparent);
   block-size: 8px;
-  background: color-mix(in oklab, var(--r-tinta, var(--tinta)) 12%, transparent);
+  background: var(--vazio);
 }
-.quadradinhos i.cheio {
-  background: var(--verde);
+/* Vida alta, cada quadradinho vale 5: mais altos, para o enchimento parcial aparecer. */
+.quadradinhos--grupos i {
+  block-size: 14px;
 }
-.quadradinhos--baixo i.cheio {
-  background: var(--amarelo);
-}
-.quadradinhos--critico i.cheio {
-  background: var(--sangue);
+.quadradinhos i.cheio,
+.quadradinhos i.temporario {
+  background: linear-gradient(90deg, var(--cor) var(--parte, 100%), var(--vazio) var(--parte, 100%));
 }
 /* Vida temporária: na cor de destaque do tema. */
 .quadradinhos i.temporario {
-  background: var(--acento);
+  --cor: var(--acento);
 }
 /* Ficha personalizada: cartão arredondado com borda contínua, placas arredondadas e barras lisas (o D&D tem a forma de objeto). */
 .resumo--livre {
