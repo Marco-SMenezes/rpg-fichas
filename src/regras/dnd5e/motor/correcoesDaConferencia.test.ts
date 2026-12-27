@@ -7,7 +7,7 @@ import type { ValoresAtributos } from '../tipos'
 import type { EscolhasDeCriacao } from './criacao'
 import { criarEmNivel } from './progressao'
 import { calcularFicha } from './ficha'
-import { limitesDeMagia, magiasSempre } from './magias'
+import { limitesDeMagia, magiasDeTalentos, magiasSempre } from './magias'
 
 const base = (classeId: string, extra: Partial<EscolhasDeCriacao>): EscolhasDeCriacao => ({
   nome: 'T',
@@ -195,5 +195,21 @@ describe('magias e idiomas de subclasse', () => {
     expect(ids('ilusao', 2)).toContain('ilusao-menor')
     expect(ids('necromancia', 6)).toContain('animar-mortos')
     expect(ids('transmutacao', 10)).toContain('metamorfose')
+  })
+})
+
+describe('espécies e equipamento', () => {
+  it('tiefling: taumaturgia sempre, repreensão no 3º e escuridão no 5º, com contador (LdJ p. 43)', () => {
+    const tiefling = (nivel: number) => ({ ...criarEmNivel(base('guerreiro', { racaId: 'tiefling' }), []), nivel })
+    const ids = (nivel: number) => magiasDeTalentos(tiefling(nivel)).map((m) => m.magia.id)
+    expect(ids(1)).toEqual(['taumaturgia'])
+    expect(ids(5)).toEqual(['taumaturgia', 'repreensao-infernal', 'escuridao'])
+    expect(calcularFicha(tiefling(5)).recursos.map((r) => r.nome)).toContain('Legado Infernal: Escuridão')
+  })
+
+  it('draconato e meio-orc têm o contador de uso', () => {
+    const nomes = (racaId: string) => calcularFicha(criarEmNivel(base('guerreiro', { racaId }), [])).recursos.map((r) => r.nome)
+    expect(nomes('draconato')).toContain('Arma de Sopro')
+    expect(nomes('meio-orc')).toContain('Resistência Implacável')
   })
 })

@@ -159,6 +159,7 @@ export const DRACONATO: Raca = {
   pericias: [],
   armas: [],
   ancestrais: ANCESTRAIS_DRACONICOS,
+  recursos: [{ id: 'draconato-sopro', nome: 'Arma de Sopro', maximo: 1, recarga: 'curto', detalhe: 'Draconato', pagina: 34 }],
   tracos: [
     t('draconato-ancestral', 'Ancestral Dracônico', 'A cor do dragão ancestral define o tipo de dano do sopro e da resistência.', 34),
     t(
@@ -244,6 +245,7 @@ export const MEIO_ORC: Raca = {
   pericias: ['intimidacao'],
   armas: [],
   visaoNoEscuro: 18,
+  recursos: [{ id: 'meio-orc-implacavel', nome: 'Resistência Implacável', maximo: 1, recarga: 'longo', detalhe: 'Meio-orc', pagina: 41 }],
   tracos: [
     visao('meio-orc', 41),
     t('meio-orc-ameacador', 'Ameaçador', 'Proficiência em Intimidação.', 41),
@@ -265,6 +267,15 @@ export const TIEFLING: Raca = {
   armas: [],
   resistenciasDano: ['fogo'],
   visaoNoEscuro: 18,
+  magias: [
+    { id: 'taumaturgia', uso: 'truque', atributo: 'car' },
+    { id: 'repreensao-infernal', uso: 'diaria', atributo: 'car', apartirDe: 3, recursoId: 'tiefling-repreensao' },
+    { id: 'escuridao', uso: 'diaria', atributo: 'car', apartirDe: 5, recursoId: 'tiefling-escuridao' },
+  ],
+  recursos: [
+    { id: 'tiefling-repreensao', nome: 'Legado Infernal: Repreensão Infernal', maximo: 1, recarga: 'longo', detalhe: 'Como magia de 2º nível', pagina: 43, apartirDe: 3 },
+    { id: 'tiefling-escuridao', nome: 'Legado Infernal: Escuridão', maximo: 1, recarga: 'longo', detalhe: 'Tiefling', pagina: 43, apartirDe: 5 },
+  ],
   tracos: [
     visao('tiefling', 43),
     t('tiefling-resistencia', 'Resistência Infernal', 'Resistência a dano de fogo.', 43),

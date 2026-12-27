@@ -50,7 +50,7 @@ export const MAGO: Classe = {
       id: 'pacote',
       opcoes: [
         { rotulo: 'Pacote de estudioso', itens: [{ itemId: 'pacoteEstudioso', quantidade: 1 }] },
-        { rotulo: 'Pacote de aventureiro', itens: [{ itemId: 'pacoteAventureiro', quantidade: 1 }] },
+        { rotulo: 'Pacote de explorador', itens: [{ itemId: 'pacoteExplorador', quantidade: 1 }] },
       ],
     },
   ],

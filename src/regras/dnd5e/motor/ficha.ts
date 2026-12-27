@@ -1190,7 +1190,16 @@ export function calcularFicha(p: Personagem): FichaCalculada {
           teste: racial.ancestral.teste,
           cd: 8 + atributos.con.modificador + prof,
         }
-      : null,
+      : raca.id === 'draconato-24' && subraca?.resistenciasDano?.[0]
+        ? {
+            // LdJ 2024: 1d10, 2d10 no 5º, 3d10 no 11º e 4d10 no 17º; substitui um ataque da ação de Ataque.
+            dano: `${nivel >= 17 ? 4 : nivel >= 11 ? 3 : nivel >= 5 ? 2 : 1}d10`,
+            tipo: subraca.resistenciasDano[0],
+            area: 'cone de 4,5 m ou linha de 9 m',
+            teste: 'des',
+            cd: 8 + atributos.con.modificador + prof,
+          }
+        : null,
     tamanho: raca.tamanho,
     carga: { peso, capacidade, arrastar, faixa, limites },
     sintonia: { usados: sintonizados, limite: limiteDeSintonia },

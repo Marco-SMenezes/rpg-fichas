@@ -79,6 +79,7 @@ export const ITENS: ItemComum[] = [
   item('ferramentasDeLadrao', 'Ferramentas de ladrão', 0.5, 25),
   item('flechas', 'Flechas', 0.025, 0.05),
   item('kitDeDisfarce', 'Kit de disfarce', 1.5, 25),
+  item('kitDeHerbalismo', 'Kit de herbalismo', 1.5, 5),
   item('kitDeFalsificacao', 'Kit de falsificação', 2.5, 15),
   item('kitDeRefeicao', 'Kit de refeição', 0, 0.2),
   item('lanternaCoberta', 'Lanterna coberta', 1, 5),
