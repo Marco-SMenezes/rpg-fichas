@@ -271,11 +271,26 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
           </p>
         )}
 
-        {f.avisos.map((a) => (
-          <p key={a} className="aviso">
-            {a}
-          </p>
-        ))}
+        {f.avisos.map((a) => {
+          // Aviso com várias linhas (a exaustão): título e um efeito por marcador.
+          const [titulo, ...efeitos] = a.split('\n')
+          return efeitos.length ? (
+            <div key={a} className="aviso">
+              {titulo}
+              <ul className="aviso__efeitos">
+                {efeitos.map((e) => (
+                  <li key={e} className={e === 'Morte.' ? 'exaustao-morte' : undefined}>
+                    {e}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p key={a} className="aviso">
+              {a}
+            </p>
+          )
+        })}
 
         {!somenteLeitura && <AvisoDeInvocacoes p={p} atualizar={atualizar} />}
 

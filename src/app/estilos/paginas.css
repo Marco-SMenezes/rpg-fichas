@@ -380,8 +380,23 @@
   .definicoes {
     grid-template-columns: 1fr;
   }
-  .definicoes dd {
+  /* Empilhado, o título vira rótulo colado no texto dele, com um filete separando do grupo seguinte. */
+  .definicoes:not(.definicoes--curtas) dt {
+    font-size: var(--t-12);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--tinta-suave);
+  }
+  .definicoes:not(.definicoes--curtas) dd {
     margin-bottom: var(--e-8);
+    padding-bottom: var(--e-12);
+    border-bottom: 1px solid var(--linha);
+  }
+  .definicoes:not(.definicoes--curtas) > dd:last-child,
+  .definicoes:not(.definicoes--curtas) > div:last-child > dd {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 }
 .etiquetas {
@@ -538,7 +553,6 @@
   font-size: var(--t-36);
 }
 .ficha > .aviso {
-  white-space: pre-line;
   margin-bottom: var(--e-8);
 }
 
@@ -1592,6 +1606,14 @@ html.com-trilhas .pagina {
   text-align: center;
   padding: 8px 4px;
 }
+/* Fica no topo do bloco: não é preciso descer o inventário inteiro para adicionar. */
+.itens__novo {
+  display: flex;
+  width: fit-content;
+  margin-inline-start: auto;
+  padding: 0 var(--e-12);
+  font-size: var(--t-14);
+}
 .itens {
   list-style: none;
   margin: 0;
@@ -1635,13 +1657,27 @@ html.com-trilhas .pagina {
   border-inline-start: 2px solid var(--linha);
   padding-inline-start: var(--e-8);
 }
+/* Filtros numa linha só, que desliza para o lado em telas estreitas. */
 .busca-item__abas {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--e-8);
+  overflow-x: auto;
+  /* folga para o contorno de foco não ser cortado pela rolagem */
+  padding: 4px;
+  margin: -4px;
+}
+.busca-item__abas .botao {
+  flex: none;
+  padding-inline: var(--e-12);
+  border-radius: 999px;
+}
+.busca-item__proprio {
+  margin-inline-end: auto;
 }
 .busca-item__abas [aria-pressed='true'],
+.busca-item__proprio[aria-pressed='true'],
 .busca-item__lista [aria-pressed='true'] {
+  border-color: var(--acento);
   background: var(--acento);
   color: var(--sobre-acento, #fff);
 }
@@ -3115,14 +3151,25 @@ html.na-aba-dados .resultado {
   /* Da largura da caixa, para não sair do bloco no celular. */
   min-width: 100%;
 }
+.exaustao-morte {
+  color: var(--sangue);
+  font-weight: 700;
+}
+.aviso__efeitos {
+  margin: var(--e-4) 0 0;
+  padding-left: 1.2em;
+  list-style: disc;
+  display: grid;
+  gap: var(--e-4);
+}
 .condicoes__sem {
   flex-basis: 100%;
 }
 .condicoes__efeitos {
   flex-basis: 100%;
   margin: 0;
-  padding: 0;
-  list-style: none;
+  padding: 0 0 0 1.2em;
+  list-style: disc;
   display: grid;
   gap: var(--e-4);
 }
@@ -3207,19 +3254,39 @@ html.na-aba-dados .resultado {
   font-size: var(--t-36);
   line-height: 1;
 }
-/* A vida mudou na ficha: o número pisca verde (ganhou) ou azul (perdeu). */
+/* A vida mudou na ficha: o bloco inteiro pisca verde (ganhou) ou vermelho (perdeu). */
 @media (prefers-reduced-motion: no-preference) {
-  .pv__valor--ganho {
-    animation: pv-cura 900ms ease-out;
+  .bloco-ficha:has([data-pisca='perda-0']) {
+    animation: bloco-perda-0 900ms ease-out;
   }
-  .pv__valor--perda {
-    animation: pv-perda 900ms ease-out;
+  .bloco-ficha:has([data-pisca='perda-1']) {
+    animation: bloco-perda-1 900ms ease-out;
+  }
+  .bloco-ficha:has([data-pisca='ganho-0']) {
+    animation: bloco-ganho-0 900ms ease-out;
+  }
+  .bloco-ficha:has([data-pisca='ganho-1']) {
+    animation: bloco-ganho-1 900ms ease-out;
   }
 }
-@keyframes pv-perda {
+@keyframes bloco-perda-0 {
   from {
-    background: color-mix(in srgb, var(--azul) 45%, transparent);
-    transform: scale(1.18);
+    background-color: color-mix(in srgb, var(--sangue) 45%, var(--superficie));
+  }
+}
+@keyframes bloco-perda-1 {
+  from {
+    background-color: color-mix(in srgb, var(--sangue) 45%, var(--superficie));
+  }
+}
+@keyframes bloco-ganho-0 {
+  from {
+    background-color: color-mix(in srgb, var(--verde) 45%, var(--superficie));
+  }
+}
+@keyframes bloco-ganho-1 {
+  from {
+    background-color: color-mix(in srgb, var(--verde) 45%, var(--superficie));
   }
 }
 .pv__entrada {
