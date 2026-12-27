@@ -129,32 +129,34 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                 )}
                 <span className="suave numeros">{i.peso ? `${formatarNumero(i.peso * i.quantidade)} kg` : '—'}</span>
               </div>
-              <div className="item__controles">
-                {i.cargas && (
-                  <Contador rotulo={`cargas de ${i.nome}`} valor={i.cargas.atual} min={0} max={i.cargas.maximo} aoMudar={(v) => mudarItem(i.uid, { cargas: { ...i.cargas!, atual: v } })} />
-                )}
+              <div className="item__quantidade">
                 <Contador rotulo={`quantidade de ${i.nome}`} valor={i.quantidade} min={0} aoMudar={(v) => mudarItem(i.uid, { quantidade: v })} />
-                {equipavel && (
-                  <label className="alternar">
-                    <input type="checkbox" checked={i.equipado} onChange={(e) => mudarItem(i.uid, { equipado: e.target.checked })} />
-                    Vestindo
-                  </label>
-                )}
-                {eArma && (
-                  <label className="alternar">
-                    <input type="checkbox" checked={!i.guardado} onChange={(e) => mudarItem(i.uid, { guardado: !e.target.checked })} />
-                    Em uso
-                  </label>
-                )}
-                <button
-                  type="button"
-                  className="botao botao--fantasma botao--icone so-edicao"
-                  onClick={() => remover(i.uid)}
-                  aria-label={`Remover ${i.nome}`}
-                >
-                  <Icone nome="lixo" />
-                </button>
               </div>
+              <button type="button" className="botao botao--fantasma botao--icone item__remover so-edicao" onClick={() => remover(i.uid)} aria-label={`Remover ${i.nome}`}>
+                <Icone nome="lixo" />
+              </button>
+              {i.cargas && (
+                <div className="item__cargas">
+                  <span className="suave">Cargas</span>
+                  <Contador rotulo={`cargas de ${i.nome}`} valor={i.cargas.atual} min={0} max={i.cargas.maximo} aoMudar={(v) => mudarItem(i.uid, { cargas: { ...i.cargas!, atual: v } })} />
+                </div>
+              )}
+              {(equipavel || eArma) && (
+                <div className="item__uso">
+                  {equipavel && (
+                    <label className="alternar">
+                      <input type="checkbox" checked={i.equipado} onChange={(e) => mudarItem(i.uid, { equipado: e.target.checked })} />
+                      Vestindo
+                    </label>
+                  )}
+                  {eArma && (
+                    <label className="alternar">
+                      <input type="checkbox" checked={!i.guardado} onChange={(e) => mudarItem(i.uid, { guardado: !e.target.checked })} />
+                      Em uso
+                    </label>
+                  )}
+                </div>
+              )}
               <details className="item__notas" open={!!i.notas || !!i.magico || !!i.recipiente}>
                 <summary>Descrição e mais</summary>
                 {i.itemId && (
