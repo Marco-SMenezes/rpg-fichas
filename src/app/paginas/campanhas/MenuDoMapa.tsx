@@ -19,7 +19,7 @@ import {
 } from '../../../mapas/mapa'
 import { arte } from '../../../mapas/arte'
 import { Icone } from '../../componentes/Icone'
-import { IconeDoMapa } from './IconesDoMapa'
+import { IconeDoMuro, IconeDoObjeto, IconeDoVao, Simbolo } from './IconesDoMapa'
 import { Amostra } from './ObjetoDoMapa'
 
 export type Ferramenta = 'mover' | 'sala' | 'agua' | 'parede' | 'porta' | 'objeto' | 'apagar'
@@ -66,35 +66,38 @@ interface Opcao {
   escolher: () => void
 }
 
-const iconeDaPorta = (t: Abertura) => (
-  <IconeDoMapa
-    tipo={
-      t === 'tirar'
-        ? 'apagar'
-        : t === 'janela-arco'
-          ? 'janela'
-          : t === 'janela-folhas' || t === 'janela-grade'
-            ? t
-            : t === 'madeira'
-              ? 'porta'
-              : `porta-${t}`
-    }
-  />
-)
+const iconeDaPorta = (estilo: TipoDeEstilo, t: Abertura) =>
+  t === 'tirar' ? (
+    <Simbolo tipo="apagar" />
+  ) : t === 'janela-arco' || t === 'janela-folhas' || t === 'janela-grade' ? (
+    <IconeDoVao estilo={estilo} janela={t.slice(7) as TipoDeJanela} />
+  ) : (
+    <IconeDoVao estilo={estilo} porta={t} />
+  )
 
 export function MenuDoMapa(p: Props) {
   const [aberto, setAberto] = useState(true)
   const [lista, setLista] = useState<Lista | null>(null)
   const atual = FERRAMENTAS.find((f) => f.id === p.ferramenta)!
 
-  // O botão mostra o que está escolhido; no comum, fica o desenho da ferramenta.
+  const iconeDoObjeto = (o: TipoDeObjeto | 'tirar') => (o === 'tirar' ? <Simbolo tipo="apagar" /> : <IconeDoObjeto estilo={p.estilo} tipo={o} />)
+  // O botão mostra o que está escolhido, com o desenho que vai para o mapa.
   const marca = (f: Ferramenta) => {
-    if (f === 'objeto') return <IconeDoMapa tipo={p.objeto === 'tirar' ? 'apagar' : p.objeto} />
-    if (f === 'sala' && p.piso !== 'p') return <Amostra estilo={p.estilo} de={{ chao: p.piso }} />
-    if (f === 'agua' && p.liquido !== 'a') return <Amostra estilo={p.estilo} de={{ chao: p.liquido }} />
-    if (f === 'parede' && p.muro !== 'pedra') return <IconeDoMapa tipo={`muro-${p.muro}`} />
-    if (f === 'porta') return iconeDaPorta(p.porta)
-    return <IconeDoMapa tipo={f} />
+    switch (f) {
+      case 'mover':
+      case 'apagar':
+        return <Simbolo tipo={f} />
+      case 'sala':
+        return <Amostra estilo={p.estilo} de={{ chao: p.piso }} />
+      case 'agua':
+        return <Amostra estilo={p.estilo} de={{ chao: p.liquido }} />
+      case 'parede':
+        return <IconeDoMuro estilo={p.estilo} muro={p.muro} />
+      case 'porta':
+        return iconeDaPorta(p.estilo, p.porta)
+      case 'objeto':
+        return iconeDoObjeto(p.objeto)
+    }
   }
 
   const botao = (f: (typeof FERRAMENTAS)[number], aoTocar: () => void) => (
@@ -122,7 +125,7 @@ export function MenuDoMapa(p: Props) {
           chave: t.tipo,
           nome: t.nome,
           marcada: p.muro === t.tipo,
-          desenho: <IconeDoMapa tipo={t.tipo === 'pedra' ? 'parede' : `muro-${t.tipo}`} />,
+          desenho: <IconeDoMuro estilo={p.estilo} muro={t.tipo} />,
           escolher: () => p.aoEscolherMuro(t.tipo),
         }))
       case 'porta':
@@ -134,7 +137,7 @@ export function MenuDoMapa(p: Props) {
           chave: t.tipo,
           nome: t.nome,
           marcada: p.porta === t.tipo,
-          desenho: iconeDaPorta(t.tipo),
+          desenho: iconeDaPorta(p.estilo, t.tipo),
           escolher: () => p.aoEscolherPorta(t.tipo),
         }))
       case 'objeto':
@@ -142,7 +145,7 @@ export function MenuDoMapa(p: Props) {
           chave: o.tipo,
           nome: o.nome,
           marcada: p.objeto === o.tipo,
-          desenho: <IconeDoMapa tipo={o.tipo === 'tirar' ? 'apagar' : o.tipo} />,
+          desenho: iconeDoObjeto(o.tipo),
           escolher: () => p.aoEscolherObjeto(o.tipo),
         }))
       case 'fundo':
@@ -202,7 +205,7 @@ export function MenuDoMapa(p: Props) {
               aria-expanded={lista === 'fundo'}
               onClick={() => setLista(lista === 'fundo' ? null : 'fundo')}
             >
-              <IconeDoMapa tipo="fundo" />
+              <Amostra estilo={p.estilo} de={{ fundo: p.fundo }} />
             </button>
             <button
               type="button"
@@ -220,7 +223,11 @@ export function MenuDoMapa(p: Props) {
         )}
       </div>
       {aberto && lista && (
-        <div className={`mapa__coluna${lista === 'objeto' ? ' mapa__coluna--grade' : lista === 'estilo' ? ' mapa__coluna--nomes' : ''}`} role="group" aria-label={LISTAS[lista]}>
+        <div
+          className={`mapa__coluna${lista === 'objeto' ? ' mapa__coluna--grade' : lista === 'estilo' ? ' mapa__coluna--nomes' : ''}`}
+          role="group"
+          aria-label={LISTAS[lista]}
+        >
           {opcoes(lista).map((o) => (
             <button
               key={o.chave}
