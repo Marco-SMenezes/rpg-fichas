@@ -14,6 +14,7 @@ import {
   obterSubraca,
 } from '../dados'
 import { dadosAtaqueFurtivo } from '../dados/ladino'
+import { dadoArtesMarciais2024 } from '../dados/monge'
 import { dadosCriticoBrutal } from '../dados/barbaro'
 import { lembretesDeReacao, type Lembrete } from './lembretes'
 import { acoesRolaveisDe, danosExtrasDe, temEvasao, type AcaoRolavel, type DanoExtra } from './habilidadesDeCombate'
@@ -872,7 +873,9 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   // Ataques: armas no inventário
   const armasExtras = [...racial.armas, ...talentos.armas, ...regras.flatMap((r) => r.armasDinamicas?.(ctx) ?? [])]
   const ataques: Ataque[] = []
-  const artesDaClasse = regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
+  // O monge de 2024 vem do livro sem a regra: o dado é o da tabela dele.
+  const monge2024 = classe.id === 'monge-24'
+  const artesDaClasse = monge2024 ? dadoArtesMarciais2024(nivel) : regras.map((r) => r.artesMarciais?.(nivel)).find(Boolean)
   // Artes marciais só sem armadura e sem escudo.
   const artes = !armadura && !escudo ? artesDaClasse : undefined
   const corpoACorpo: { item: ItemInventario; arma: Arma; ataque: Ataque }[] = []
@@ -883,17 +886,20 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     const catalogo: Arma = item.arma
       ? { tipo: 'arma', id: item.itemId ?? item.uid, nome: item.nome, peso: item.peso, precoPo: 0, ...item.arma }
       : armaDaEdicao(doCatalogo as Arma, edicaoDaFicha(p))
+    // Armas de monge: em 2024, as simples corpo a corpo e as marciais leves; em 2014, a espada curta e as simples sem duas mãos.
     const armaDeMonge =
       !!artes &&
-      (catalogo.id === 'espadaCurta' ||
-        (catalogo.categoria === 'simples' && catalogo.alcance === 'corpo' && !catalogo.propriedades.some((x) => x === 'duasMaos' || x === 'pesada')))
+      catalogo.alcance === 'corpo' &&
+      (monge2024
+        ? catalogo.categoria === 'simples' || catalogo.propriedades.includes('leve')
+        : catalogo.id === 'espadaCurta' || (catalogo.categoria === 'simples' && !catalogo.propriedades.some((x) => x === 'duasMaos' || x === 'pesada')))
     const categoriasExtras = regras.flatMap((r) => r.armasCategorias ?? [])
     const trocas = regras
       .flatMap((r) => r.atributosNaArma?.(ctx) ?? [])
       .filter((t) => (!t.armas || t.armas.includes(catalogo.id)) && (!t.soMagicas || !!item.magico))
     const ataque = calcularAtaque(
       item,
-      armaDeMonge ? { ...catalogo, propriedades: [...catalogo.propriedades, 'acuidade'], dano: catalogo.dano.includes('+') ? catalogo.dano : maiorDado(catalogo.dano, artes!) } : catalogo,
+      armaDeMonge ? { ...catalogo, propriedades: [...catalogo.propriedades, 'acuidade'], dano: catalogo.dano.includes('+') ? catalogo.dano : maiorDado(catalogo.dano, artes!), ...(catalogo.versatil ? { versatil: maiorDado(catalogo.versatil, artes!) } : {}) } : catalogo,
       atributos,
       prof,
       proficienteComArma(catalogo, classe, armasExtras) || categoriasExtras.includes(catalogo.categoria),

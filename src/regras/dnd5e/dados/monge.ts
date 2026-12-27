@@ -2,6 +2,9 @@ import type { Classe } from '../tipos'
 import { FERRAMENTAS_DE_ARTESAO, INSTRUMENTOS, descricaoDaFerramenta } from './ferramentas'
 
 /** Dado de artes marciais (LdJ p. 103). */
+/** Monge de 2024: o dado começa maior (LdJ de 2024, tabela do Monge). */
+export const dadoArtesMarciais2024 = (nivel: number): string => (nivel >= 17 ? '1d12' : nivel >= 11 ? '1d10' : nivel >= 5 ? '1d8' : '1d6')
+
 export function dadoArtesMarciais(nivel: number): string {
   return nivel >= 17 ? '1d10' : nivel >= 11 ? '1d8' : nivel >= 5 ? '1d6' : '1d4'
 }

@@ -304,6 +304,9 @@ const AJUSTES_DE_2024: Record<string, Partial<Pick<Arma, 'nome' | 'dano' | 'vers
   cordaCanhamo: { nome: 'Corda (15 m)', peso: 2.5 },
   esferas: { nome: 'Esferas de metal (sacola)' },
   vestes: { nome: 'Túnica' },
+  brunea: { peso: 22 },
+  cotaDeMalha: { peso: 27 },
+  placas: { peso: 32 },
 }
 
 /** O item como vale na edição da ficha: em 2024 algumas armas e itens mudaram. */

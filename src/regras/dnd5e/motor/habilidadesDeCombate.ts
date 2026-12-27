@@ -103,6 +103,17 @@ export function danosExtrasDe(c: ContextoDeCombate): DanoExtra[] {
       marcado: true,
     })
   }
+  // Marca do Predador (2024): a magia é o que vale, não a classe; no 20º nível do guardião o dado vira d10.
+  if (c.concentracao === 'marca-do-predador-24') {
+    const dado = c.classeId === 'guardiao-24' && c.nivel >= 20 ? '1d10' : '1d6'
+    lista.push({
+      id: 'marca-do-predador-24',
+      nome: 'Marca do Predador',
+      expressao: dado,
+      detalhe: `Contra a criatura marcada: +${dado} de energia.`,
+      marcado: true,
+    })
+  }
   return lista
 }
 
