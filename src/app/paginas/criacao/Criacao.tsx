@@ -8,6 +8,7 @@ import {
   contagemDeMagias,
   faltaEscolherMagias,
   limitesDeMagia,
+  magiasDeTalentos,
   magiasDoPersonagem,
   magiasValidas,
   precisaEscolherMagias,
@@ -546,11 +547,11 @@ function PassoRevisao({ r }: PropsPasso) {
         <h3>Ataques</h3>
         <p>{f.ataques.map((a) => `${a.nome} ${sinal(a.bonusAtaque)}, ${a.dano} ${a.tipoDano}`).join(' · ')}</p>
       </section>
-      {p.magias.length > 0 && (
+      {(p.magias.length > 0 || f.magiasDeTalento > 0) && (
         <section className="bloco">
           <h3>Magias</h3>
           <p>
-            {magiasDoPersonagem(p)
+            {[...magiasDoPersonagem(p), ...magiasDeTalentos(p).map((x) => x.magia)]
               .map((m) => `${m.nome}${m.nivel === 0 ? ' (truque)' : ''}`)
               .join(' · ')}
           </p>
