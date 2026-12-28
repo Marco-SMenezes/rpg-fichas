@@ -45,6 +45,7 @@ MATERIAIS = {
     'pano':    ((168, 52, 44), None, 1, None, 1),
     'pano2':   ((66, 40, 66), None, 1, None, 1),
     'linho':   ((214, 204, 184), None, 1, None, 1),
+    'couro':   ((104, 58, 34), None, 1, None, 1),
     'barro':   ((158, 100, 70), None, 1, None, 1),
     'louca':   ((200, 204, 206), None, 1, None, 1),
     'vidro':   ((150, 196, 222), None, 1, None, 1),
@@ -510,41 +511,84 @@ def folha_de_janela(c):
 
 # ---------------------------------------------------------------- objetos
 
-def pratos(c, x, y, z):
-    c.cilindro(x, y, z, .15, .022, 'louca', 28, .008)
-    c.cilindro(x, y, z + .022, .085, .012, random.choice(['barro', 'pano', 'folha2', 'ouro']), 20, .004)
+def baixa(f):
+    """Achata a peça: vista de cima, o encosto alto só alongava a sombra por cima do assento."""
+    def achatada(c, *args):
+        antes = len(c.novos)
+        f(c, *args)
+        for o in c.novos[antes:]:
+            o.location.z *= .6
+            o.scale.z *= .6
+    return achatada
 
 
-def cadeira(c, x=0.0, y=0.0, giro=0.0, tamanho=.62):
-    """Encosto ao norte quando `giro` é zero."""
-    if c.estilo != 'pintado':
-        c.modelo('dining_chair_02', x, y, 0, giro, tamanho)
-        return
-    k = tamanho / .62
+def em_volta(x, y, giro, k):
     co, se = math.cos(giro), math.sin(giro)
-    p = lambda dx, dy: (x + (dx * co - dy * se) * k, y + (dx * se + dy * co) * k)
-    for dx in (-.22, .22):
-        for dy in (-.22, .22):
-            c.caixa(*p(dx, dy), 0, .08 * k, .08 * k, .44, 'viga', giro)
-    c.caixa(*p(0, -.02), .42, .56 * k, .54 * k, .09, 'movel', giro, .035)
-    c.caixa(*p(0, -.06), .51, .42 * k, .38 * k, .05, 'pano', giro, .03)
+    return lambda dx, dy: (x + (dx * co - dy * se) * k, y + (dx * se + dy * co) * k)
+
+
+@baixa
+def cadeira(c, x=0.0, y=0.0, giro=0.0, tamanho=.66):
+    """De taverna: assento de tábuas e dois postes no encosto. Encosto ao norte quando `giro` é zero."""
+    k = tamanho / .62
+    p = em_volta(x, y, giro, k)
     for dx in (-.23, .23):
-        c.caixa(*p(dx, .26), .4, .09 * k, .09 * k, .6, 'viga', giro)
-    c.caixa(*p(0, .27), .86, .62 * k, .12 * k, .17, 'movel', giro, .045)
+        c.caixa(*p(dx, -.23), 0, .09 * k, .09 * k, .44, 'viga', giro)
+    for i in (-1, 0, 1):
+        c.caixa(*p(i * .18, -.02), .42, .17 * k, .54 * k, .08, 'movel', giro, .02, .006)
+    for dx in (-.25, .25):
+        c.caixa(*p(dx, .27), 0, .11 * k, .11 * k, .98, 'viga', giro, .02)
+        c.cilindro(*p(dx, .27), .98, .072 * k, .06, 'movel', 14, .02)
+    c.caixa(*p(0, .28), .72, .42 * k, .07 * k, .2, 'movel', giro, .02)
+
+
+@baixa
+def cadeira_nobre(c):
+    p = em_volta(0, 0, 0, .72 / .66)
+    k = .72 / .66
+    c.caixa(*p(0, -.03), 0, .62 * k, .56 * k, .4, 'viga', 0, .04)
+    c.caixa(*p(0, -.05), .4, .48 * k, .46 * k, .05, 'couro', 0, .03)
+    for dx in (-.3, .3):
+        c.caixa(*p(dx, -.04), .4, .1 * k, .56 * k, .2, 'movel', 0, .035)
+        c.cilindro(*p(dx, -.3), .6, .065 * k, .05, 'viga', 14, .02)
+        c.cilindro(*p(dx, .28), 0, .075 * k, 1.2, 'viga', 14, .02)
+        c.cilindro(*p(dx, .28), 1.2, .05 * k, .07, 'ouro', 12, .022)
+    c.caixa(*p(0, .28), .4, .52 * k, .11 * k, .66, 'movel', 0, .03)
+    for dx in (-.14, 0, .14):
+        c.cilindro(*p(dx, .28), 1.06, .022 * k, .02, 'ferro', 10, .006)
+
+
+@baixa
+def cadeira_rustica(c):
+    """Três pernas, assento redondo e encosto curvo de varetas."""
+    k = .66 / .62
+    p = em_volta(0, 0, 0, k)
+    for dx, dy in ((0, -.3), (-.27, .14), (.27, .14)):
+        c.cilindro(*p(dx, dy), 0, .055 * k, .42, 'viga', 10, .012)
+    c.cilindro(*p(0, -.03), .4, .28 * k, .09, 'movel', 26, .03)
+    for graus in (25, 57, 90, 123, 155):
+        a = math.radians(graus)
+        c.cilindro(*p(.3 * math.cos(a), -.02 + .3 * math.sin(a)), .45, .028 * k, .4, 'viga', 8, .006)
+    for i in range(8):
+        a = math.radians(18 + i * 20.6)
+        c.caixa(*p(.31 * math.cos(a), -.02 + .31 * math.sin(a)), .84, .085 * k, .135 * k, .09, 'movel', a, .025)
 
 
 def tampo_redondo(c, raio):
-    if c.estilo != 'pintado':
-        return c.modelo('round_wooden_table_01', tamanho=raio * 2)
-    for x in (-.3, .3):
-        for y in (-.3, .3):
-            c.caixa(x, y, 0, .13, .13, .66, 'viga', chanfro=.03)
-    c.cilindro(0, 0, .64, raio, .07, 'viga', 40, .025)
-    c.cilindro(0, 0, .71, raio - .07, .05, 'movel', 40, .02)
-    for k in range(-2, 3):
-        x = k * raio / 3 + raio / 6
-        c.caixa(x, 0, .758, .012, 2 * math.sqrt(max(.01, (raio - .09) ** 2 - x * x)), .004, 'viga', chanfro=0)
-    return .77
+    c.cilindro(0, 0, 0, .16, .66, 'viga', 16, .04)
+    c.cilindro(0, 0, .64, raio, .07, 'viga', 48, .025)
+    r = raio - .07
+    largura = r * 2 / 6
+    for i in range(6):
+        x0 = -r + i * largura
+        xs = [x0 + (largura - .014) * j / 8 for j in range(9)]
+        meias = [math.sqrt(max(0, r * r - x * x)) for x in xs]
+        pontos = [(x, -v) for x, v in zip(xs, meias)] + list(reversed(list(zip(xs, meias))))
+        n = len(pontos)
+        verts = [(x, y, z) for z in (.71, .76) for x, y in pontos]
+        faces = [tuple(range(n - 1, -1, -1)), tuple(range(n, 2 * n))]
+        faces += [(j, (j + 1) % n, (j + 1) % n + n, j + n) for j in range(n)]
+        c.malha(verts, faces, 'movel', .006)
 
 
 def tampo_reto(c, larga, funda):
@@ -555,36 +599,28 @@ def tampo_reto(c, larga, funda):
     tabua = (funda - .1) / 4
     for k in range(4):
         c.caixa(0, -funda / 2 + .05 + tabua * (k + .5), .7, larga - .1, tabua - .015, .05, 'movel', chanfro=.015)
-    return .76
 
 
 def mesa(c):
-    z = tampo_reto(c, 1.6, .9)
+    tampo_reto(c, 1.6, .9)
     for x in (-.45, .45):
-        cadeira(c, x, .66, 0, .55)
-        cadeira(c, x, -.66, math.pi, .55)
-        pratos(c, x, .18, z)
-        pratos(c, -x, -.18, z)
+        cadeira(c, x, .66, 0, .58)
+        cadeira(c, x, -.66, math.pi, .58)
 
 
 def mesa_redonda(c):
-    z = tampo_redondo(c, .62)
+    tampo_redondo(c, .64)
     for i in range(4):
         a = i * math.pi / 2
-        cadeira(c, -.72 * math.sin(a), .72 * math.cos(a), a, .52)
-    for x, y in ((-.24, .08), (.2, -.2), (.16, .26)):
-        pratos(c, x, y, z)
+        cadeira(c, -.76 * math.sin(a), .76 * math.cos(a), a, .54)
 
 
 def mesa_comprida(c):
-    z = tampo_reto(c, 2.7, .9)
+    tampo_reto(c, 2.7, .9)
     for y in (-.7, .7):
         c.caixa(0, y, .34, 2.4, .3, .09, 'movel', chanfro=.025)
         for x in (-1.0, 1.0):
             c.caixa(x, y, 0, .14, .24, .34, 'viga', chanfro=.01)
-    for x, y in ((-.85, .15), (-.1, -.18), (.8, .1)):
-        pratos(c, x, y, z)
-        c.cilindro(x + .25, y, z, .055, .13, 'ouro', 16, .012)
 
 
 def pilar(c):
@@ -756,7 +792,8 @@ def arbusto(c):
 OBJETOS = {
     'pilar': (pilar, 1, 1, True), 'bau': (bau, 1, 1, True), 'escada': (escada, 1, 2, True), 'mesa': (mesa, 2, 2, True),
     'armadilha': (armadilha, 2, 2, False), 'cama': (cama, 1, 2, True), 'barril': (barril, 1, 1, True), 'tocha': (tocha, 1, 1, True),
-    'cadeira': (cadeira, 1, 1, True), 'banqueta': (banqueta, 1, 1, True), 'poltrona': (poltrona, 1, 1, True),
+    'cadeira': (cadeira, 1, 1, True), 'cadeira-nobre': (cadeira_nobre, 1, 1, True),
+    'cadeira-rustica': (cadeira_rustica, 1, 1, True), 'banqueta': (banqueta, 1, 1, True), 'poltrona': (poltrona, 1, 1, True),
     'banco': (banco, 2, 1, True), 'mesa-redonda': (mesa_redonda, 2, 2, True), 'mesa-comprida': (mesa_comprida, 3, 2, True),
     'balcao': (balcao, 1, 1, False), 'balcao-canto': (balcao_canto, 1, 1, False), 'lareira': (lareira, 2, 1, True),
     'estante': (estante, 2, 1, True), 'tapete': (tapete, 2, 3, False), 'vaso': (vaso, 1, 1, True),

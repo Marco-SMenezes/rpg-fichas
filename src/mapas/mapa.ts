@@ -20,6 +20,8 @@ export const OBJETOS = [
   { tipo: 'barril', nome: 'Barril', l: 1, a: 1 },
   { tipo: 'tocha', nome: 'Tocha', l: 1, a: 1 },
   { tipo: 'cadeira', nome: 'Cadeira', l: 1, a: 1 },
+  { tipo: 'cadeira-nobre', nome: 'Cadeira de nobre', l: 1, a: 1 },
+  { tipo: 'cadeira-rustica', nome: 'Cadeira rústica', l: 1, a: 1 },
   { tipo: 'banqueta', nome: 'Banqueta', l: 1, a: 1 },
   { tipo: 'poltrona', nome: 'Poltrona', l: 1, a: 1 },
   { tipo: 'banco', nome: 'Banco', l: 2, a: 1 },

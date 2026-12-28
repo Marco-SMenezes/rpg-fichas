@@ -4,7 +4,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-MODELOS = 'round_wooden_table_01 wooden_table_02 dining_chair_02 wine_barrel_01 treasure_chest wooden_stool_01 ArmChair_01 potted_plant_02'.split()
+MODELOS = 'wine_barrel_01 treasure_chest wooden_stool_01 ArmChair_01 potted_plant_02'.split()
 TEXTURAS = 'old_wooden_floor_02 medieval_wood stone_wall leafy_grass cobblestone_floor_04'.split()
 
 

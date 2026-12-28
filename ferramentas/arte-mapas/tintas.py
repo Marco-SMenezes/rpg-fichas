@@ -16,9 +16,9 @@ GANHO = 1.4
 
 # De madeira: pinta a madeira e deixa o ferro, o pano e a pedra.
 MADEIRA = ['bau', 'mesa', 'mesa-redonda', 'mesa-comprida', 'barril', 'banco', 'balcao', 'balcao-canto',
-           'estante', 'porta-madeira', 'porta-ferro', 'janela', 'folha-de-janela']
+           'estante', 'porta-madeira', 'porta-ferro', 'janela', 'folha-de-janela', 'cadeira', 'cadeira-nobre', 'cadeira-rustica']
 # De pano: pinta o estofado e deixa a armação.
-ESTOFADO = ['poltrona', 'cama', 'tapete', 'banqueta', 'cadeira']
+ESTOFADO = ['poltrona', 'cama', 'tapete', 'banqueta']
 # O resto (pedra, metal, planta) é um material só.
 INTEIRO = ['pilar', 'lareira', 'armadilha', 'tocha', 'vaso', 'arvore', 'arbusto', 'porta-grade', 'porta-secreta', 'escada', 'janela-grade']
 MUROS = [f'muro-{m}-{v}' for m in ('pedra', 'cantaria', 'tijolo', 'madeira', 'caverna', 'sebe') for v in (1, 2)]
@@ -49,8 +49,7 @@ def mascara(nome, a):
     if nome in ('tocha', 'lareira'):
         parte = parte & ~((r > .45) & (saturacao > .45))
     # Se o material quase não aparece nesta imagem, pinta a peça toda, mais de leve.
-    # A cadeira escura dos modelos não tem estofado que dê para separar.
-    if parte.sum() < corpo.sum() * (.3 if nome == 'cadeira' else .12):
+    if parte.sum() < corpo.sum() * .12:
         parte, forca = corpo, .65
     im = Image.fromarray((parte * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(.5))
     return np.asarray(im, np.float32) / 255 * a[..., 3] * forca, luz
