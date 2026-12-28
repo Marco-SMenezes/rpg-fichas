@@ -20,7 +20,7 @@ Tocando numa cidade, vila ou aldeia do mapa de região: se ainda não há mapa, 
 - Construções: casa, mansão, taverna, loja, ferraria, templo, moinho, torre.
 - Gerar: tamanho (aldeia, vila, cidade), com ou sem muralha e rio; "Gerar de novo" enquanto não gostar. Tavernas e lojas já saem com nome (listas próprias).
 - Editar: pôr, mover, girar, trocar e apagar construções; desenhar ruas, rio e muralha; dar nome; desfazer.
-- Jogadores: a mesma regra do mapa de região (liberar o mapa, revelar lugares, ou mostrar tudo), na tabela `regioes_dos_jogadores`, sem migração nova.
+- Jogadores: liberar o mapa; eles veem a cidade desenhada inteira, e o nome e a descrição só do que foi revelado (ou de tudo, com "Mostrar o mapa todo"). Na tabela `regioes_dos_jogadores`, sem migração nova.
 
 ## Ordem
 

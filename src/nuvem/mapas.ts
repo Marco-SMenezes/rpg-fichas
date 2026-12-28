@@ -2,7 +2,7 @@
  * Mapas de batalha no Supabase (migração 0038). O mapa inteiro só o mestre lê; a mesa recebe a vista filtrada
  * (`mapas_na_mesa`) e as posições das fichas em casas reveladas. Quem manda é o banco (RLS).
  */
-import { ehCidade, normalizarCidade, type Cidade } from '../mapas/cidade'
+import { ehCidade, normalizarCidade, vistaDosJogadoresDaCidade, type Cidade } from '../mapas/cidade'
 import { normalizarMapa, vistaDaMesa, type Casa, type Mapa, type VistaDaMesa } from '../mapas/mapa'
 import { ehRegiao, normalizarRegiao, vistaDosJogadores, type Regiao } from '../mapas/regiao'
 import { erroLegivel } from './campanhas'
@@ -140,24 +140,35 @@ export function ouvirMapa(combateId: string, aoMudar: () => void): () => void {
 }
 
 /** As regiões que o mestre liberou para a mesa (migração 0043). */
-export async function listarRegioesLiberadas(campanhaId: string): Promise<RegiaoSalva[]> {
+export interface MapaLiberado {
+  id: string
+  campanha_id: string
+  nome: string
+  dados: Regiao | Cidade
+}
+
+export async function listarRegioesLiberadas(campanhaId: string): Promise<MapaLiberado[]> {
   const linhas = (await chamar((c) =>
     c.from('regioes_dos_jogadores').select('mapa_id, campanha_id, nome, dados').eq('campanha_id', campanhaId).order('nome'),
   )) as { mapa_id: string; campanha_id: string; nome: string; dados: unknown }[]
-  return linhas.map((l) => ({ id: l.mapa_id, campanha_id: l.campanha_id, nome: l.nome, dados: normalizarRegiao(l.dados) }))
+  return linhas.map((l) => ({
+    id: l.mapa_id,
+    campanha_id: l.campanha_id,
+    nome: l.nome,
+    dados: ehCidade(l.dados) ? normalizarCidade(l.dados) : normalizarRegiao(l.dados),
+  }))
 }
 
-/** Leva aos jogadores o que o mapa deixa ver agora, ou tira deles. */
-export async function publicarRegiao(campanhaId: string, mapaId: string, nome: string, regiao: Regiao): Promise<void> {
-  if (!regiao.jogadores) {
+/** Manda aos jogadores a vista de um mapa de região ou de cidade, ou tira se o mestre desmarcou. */
+export async function publicarRegiao(campanhaId: string, mapaId: string, nome: string, mapa: Regiao | Cidade): Promise<void> {
+  if (!mapa.jogadores) {
     await chamar((c) => c.from('regioes_dos_jogadores').delete().eq('mapa_id', mapaId))
     return
   }
   const limpo = nome.trim().slice(0, 80) || 'Mapa sem nome'
+  const dados = 'cidade' in mapa ? vistaDosJogadoresDaCidade(mapa) : vistaDosJogadores(mapa)
   await chamar((c) =>
-    c
-      .from('regioes_dos_jogadores')
-      .upsert({ mapa_id: mapaId, campanha_id: campanhaId, nome: limpo, dados: vistaDosJogadores(regiao) }, { onConflict: 'mapa_id' }),
+    c.from('regioes_dos_jogadores').upsert({ mapa_id: mapaId, campanha_id: campanhaId, nome: limpo, dados }, { onConflict: 'mapa_id' }),
   )
 }
 

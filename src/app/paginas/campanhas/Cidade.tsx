@@ -22,7 +22,7 @@ import {
 import { desenharCidade } from '../../../mapas/desenhoCidade'
 import type { Ponto } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
-import { apagarMapa, salvarMapa, type CidadeSalva } from '../../../nuvem/mapas'
+import { apagarMapa, publicarRegiao, salvarMapa, type CidadeSalva } from '../../../nuvem/mapas'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
@@ -98,6 +98,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
       setEstado('Salvando…')
       try {
         await salvarMapa(salva.id, v.nome, v.cidade)
+        // Os jogadores recebem a mudança, ou perdem o mapa se o mestre desmarcou.
+        if (v.cidade.jogadores || gravado.current.cidade.jogadores) await publicarRegiao(salva.campanha_id, salva.id, v.nome, v.cidade)
         gravado.current = v
         setEstado('Salvo')
         setErro('')
@@ -271,6 +273,12 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
             />
           </label>
         )}
+        {construcao && (
+          <label className="mapa__marca">
+            <input type="checkbox" checked={!!escolhida.revelado} onChange={(e) => trocar({ revelado: e.target.checked || undefined })} />
+            Nome e descrição revelados aos jogadores
+          </label>
+        )}
       </div>
       <div className="mapa__linha">
         <button type="button" className="botao" onClick={() => trocar({ giro: (escolhida.giro + 345) % 360 })}>
@@ -405,12 +413,26 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
               type="button"
               className="botao"
               onClick={() => {
-                mudar(gerarCidade({ ...cidade.gerada!, visao: cidade.visao }, sortear()))
+                mudar({
+                  ...gerarCidade({ ...cidade.gerada!, visao: cidade.visao }, sortear()),
+                  jogadores: cidade.jogadores,
+                  mapaTodo: cidade.mapaTodo,
+                })
                 setMarcada(null)
               }}
             >
               Gerar de novo
             </button>
+          )}
+          <label className="mapa__marca">
+            <input type="checkbox" checked={!!cidade.jogadores} onChange={(e) => mudar({ ...cidade, jogadores: e.target.checked || undefined })} />
+            Os jogadores podem ver este mapa
+          </label>
+          {cidade.jogadores && (
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!!cidade.mapaTodo} onChange={(e) => mudar({ ...cidade, mapaTodo: e.target.checked || undefined })} />
+              Mostrar o mapa todo, com todos os nomes
+            </label>
           )}
           <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
             <Icone nome="lixo" />

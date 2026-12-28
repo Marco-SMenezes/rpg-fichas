@@ -6,6 +6,7 @@ import {
   cidadeVazia,
   ehCidade,
   gerarCidade,
+  vistaDosJogadoresDaCidade,
   normalizarCidade,
   pecaEm,
   porPeca,
@@ -81,5 +82,27 @@ describe('mapa de cidade', () => {
     ])
     expect(comRua.ruas).toHaveLength(1)
     expect(apagarNaCidade(comRua, { x: 150, y: 104 }).ruas).toEqual([])
+  })
+})
+
+describe('o que os jogadores recebem', () => {
+  const cidade = normalizarCidade({
+    cidade: 1,
+    jogadores: true,
+    pecas: [
+      { x: 100, y: 100, tipo: 'taverna', nome: 'Secreta', descricao: 'porão' },
+      { x: 200, y: 200, tipo: 'loja', nome: 'Aberta', revelado: true },
+    ],
+  })
+
+  it('nome e descrição só do que foi revelado, com as construções todas no lugar', () => {
+    const vista = vistaDosJogadoresDaCidade(cidade)
+    expect(vista.pecas.map((p) => p.nome)).toEqual(['', 'Aberta'])
+    expect(JSON.stringify(vista)).not.toContain('porão')
+    expect(vista.jogadores).toBeUndefined()
+  })
+
+  it('com o mapa todo, vão todos os nomes', () => {
+    expect(vistaDosJogadoresDaCidade({ ...cidade, mapaTodo: true }).pecas.map((p) => p.nome)).toEqual(['Secreta', 'Aberta'])
   })
 })

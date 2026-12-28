@@ -1,7 +1,9 @@
-/** Aba Mapas do jogador: os mapas de região que o mestre liberou, só para olhar. */
+/** Aba Mapas do jogador: os mapas de região e de cidade que o mestre liberou, só para olhar. */
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { ALTURA_DA_CIDADE, LARGURA_DA_CIDADE, pecaEm, type Cidade } from '../../../mapas/cidade'
+import { desenharCidade } from '../../../mapas/desenhoCidade'
 import { ALTURA, LARGURA, desenharRegiao } from '../../../mapas/desenhoRegiao'
-import { COLUNAS, LINHAS, lugarEm, type Lugar, type Regiao } from '../../../mapas/regiao'
+import { COLUNAS, LINHAS, lugarEm, type Regiao } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { listarRegioesLiberadas, ouvirRegioes } from '../../../nuvem/mapas'
 import { Icone } from '../../componentes/Icone'
@@ -41,19 +43,38 @@ export function RegioesLiberadas({ c }: { c: MinhaCampanha }) {
               ))}
             </div>
           )}
-          <Folha key={aberta.id} nome={aberta.nome} regiao={aberta.dados} />
+          <Folha key={aberta.id} nome={aberta.nome} mapa={aberta.dados} />
         </>
       )}
     </section>
   )
 }
 
-function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
+/** O lugar ou a construção tocada. */
+interface Marcado {
+  nome: string
+  descricao?: string
+}
+
+function marcadoEm(mapa: Regiao | Cidade, fx: number, fy: number): Marcado | null {
+  if (!('cidade' in mapa)) return lugarEm(mapa, { x: fx * COLUNAS, y: fy * LINHAS })
+  const p = pecaEm(mapa, { x: fx * LARGURA_DA_CIDADE, y: fy * ALTURA_DA_CIDADE })
+  // Só o que o mestre revelou tem o que mostrar.
+  return p && (p.nome || p.descricao) ? p : null
+}
+
+function desenhar(tela: HTMLCanvasElement, mapa: Regiao | Cidade, marcado: Marcado | null) {
+  if ('cidade' in mapa) desenharCidade(tela, mapa, mapa.pecas.find((p) => p === marcado) ?? null)
+  else desenharRegiao(tela, mapa, mapa.lugares.find((l) => l === marcado) ?? null)
+}
+
+function Folha({ nome, mapa }: { nome: string; mapa: Regiao | Cidade }) {
   const [pronto, setPronto] = useState(false)
-  const [marcado, setMarcado] = useState<Lugar | null>(null)
+  const [marcado, setMarcado] = useState<Marcado | null>(null)
   const [zoom, setZoom] = useState(1)
   const tela = useRef<HTMLCanvasElement>(null)
-  const escolhido = marcado && regiao.lugares.includes(marcado) ? marcado : null
+  const itens: Marcado[] = 'cidade' in mapa ? mapa.pecas : mapa.lugares
+  const escolhido = marcado && itens.includes(marcado) ? marcado : null
   const quadro = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
   // Rodinha: o ponto embaixo do mouse continua embaixo dele.
@@ -96,8 +117,8 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
     }
   }, [])
   useEffect(() => {
-    if (pronto) desenharRegiao(tela.current!, regiao, escolhido)
-  }, [regiao, pronto, escolhido])
+    if (pronto) desenhar(tela.current!, mapa, escolhido)
+  }, [mapa, pronto, escolhido])
 
   // Um clique, e não um toque qualquer: arrastar para andar pelo mapa não marca nada.
   const tocar = (e: MouseEvent) => {
@@ -107,7 +128,7 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
       aproximar(zoom > 1 ? 1 / zoom : 2.5, e.clientX, e.clientY, true)
     } else toque.current = { x: e.clientX, y: e.clientY, t: e.timeStamp }
     const q = tela.current!.getBoundingClientRect()
-    setMarcado(lugarEm(regiao, { x: ((e.clientX - q.left) / q.width) * COLUNAS, y: ((e.clientY - q.top) / q.height) * LINHAS }))
+    setMarcado(marcadoEm(mapa, (e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height))
   }
 
   return (

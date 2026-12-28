@@ -88,6 +88,8 @@ export interface Peca extends Ponto {
   descricao?: string
   /** O sorteio do desenho: cada uma única. */
   semente: number
+  /** Os jogadores só recebem o nome e a descrição do que foi revelado. */
+  revelado?: boolean
 }
 export interface Cidade {
   cidade: 1
@@ -98,6 +100,10 @@ export interface Cidade {
   pecas: Peca[]
   /** O que o gerador usou, para o "Gerar de novo". */
   gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean }
+  /** Os jogadores podem ver este mapa. */
+  jogadores?: boolean
+  /** Eles recebem todos os nomes, revelados ou não. */
+  mapaTodo?: boolean
 }
 
 const MAX_PECAS = 400
@@ -145,6 +151,7 @@ function lerPeca(x: Partial<Peca>): Peca {
     ...(parede !== undefined && { parede }),
     nome: typeof x.nome === 'string' ? x.nome.slice(0, 40) : '',
     ...(descricao && { descricao }),
+    ...(x.revelado === true && { revelado: true }),
     semente: Number.isFinite(x.semente) ? Math.abs(Math.round(x.semente!)) % 1000000 : 1,
   }
 }
@@ -169,6 +176,25 @@ export function normalizarCidade(dados: unknown): Cidade {
       .slice(0, MAX_PECAS)
       .map(lerPeca),
     ...(g && TAMANHOS_DE_CIDADE.some((t) => t.tipo === g.tamanho) && { gerada: { tamanho: g.tamanho, muralha: !!g.muralha, rio: !!g.rio } }),
+    ...(d.jogadores === true && { jogadores: true }),
+    ...(d.mapaTodo === true && { mapaTodo: true }),
+  }
+}
+
+/**
+ * O que sai do aparelho do mestre para os jogadores: a cidade desenhada inteira, mas nome e descrição só do
+ * que foi revelado (ou de tudo, com o mapa todo). O nome que não foi revelado não sai daqui.
+ */
+export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, pecas, mapaTodo }: Cidade): Cidade {
+  return {
+    cidade: 1,
+    visao,
+    ruas,
+    rios,
+    muralhas,
+    pecas: pecas.map(({ nome, descricao, revelado, ...p }) =>
+      mapaTodo || revelado ? { ...p, nome, ...(descricao && { descricao }) } : { ...p, nome: '' },
+    ),
   }
 }
 
