@@ -1,10 +1,11 @@
 /** Aba Mapas do jogador: os mapas de região que o mestre liberou, só para olhar. */
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { ALTURA, LARGURA, carregarImagens, desenharRegiao, type Imagens } from '../../../mapas/desenhoRegiao'
 import { COLUNAS, LINHAS, lugarEm, type Lugar, type Regiao } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { listarRegioesLiberadas, ouvirRegioes } from '../../../nuvem/mapas'
 import { Icone } from '../../componentes/Icone'
+import { useMouseNoMapa } from './gestosDoMapa'
 import { useCarga } from './usarCarga'
 import '../../estilos/mapas.css'
 
@@ -53,6 +54,33 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
   const [zoom, setZoom] = useState(1)
   const tela = useRef<HTMLCanvasElement>(null)
   const escolhido = marcado && regiao.lugares.includes(marcado) ? marcado : null
+  const quadro = useRef<HTMLDivElement>(null)
+  const folha = useRef<HTMLDivElement>(null)
+  // Rodinha: o ponto embaixo do mouse continua embaixo dele.
+  const ancora = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null)
+  const zoomDeAgora = useRef(zoom)
+  zoomDeAgora.current = zoom
+  const mouse = useMouseNoMapa(quadro, folha, {
+    arrasta: true,
+    zoom: (vezes, x, y) => {
+      const novo = Math.min(3, Math.max(1, zoomDeAgora.current * vezes))
+      if (Math.abs(novo - zoomDeAgora.current) < 0.001) return false
+      const r = folha.current!.getBoundingClientRect()
+      ancora.current = { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y }
+      zoomDeAgora.current = novo
+      setZoom(novo)
+      return true
+    },
+  })
+  useLayoutEffect(() => {
+    const a = ancora.current
+    ancora.current = null
+    // Afastado de todo, o mapa volta para o lugar.
+    if (zoom === 1) return mouse.centrar()
+    if (!a) return
+    const r = folha.current!.getBoundingClientRect()
+    mouse.deslocar(a.x - (r.left + a.fx * r.width), a.y - (r.top + a.fy * r.height))
+  }, [zoom])
 
   useEffect(() => {
     let vivo = true
@@ -75,8 +103,8 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
 
   return (
     <>
-      <div className="regiao__quadro">
-        <div className="regiao__folha" style={{ width: `${zoom * 100}%` }}>
+      <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
+        <div className="regiao__folha" ref={folha} style={{ width: `${zoom * 100}%` }}>
           <canvas ref={tela} className="regiao__tela" width={LARGURA} height={ALTURA} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
         </div>
       </div>
@@ -93,11 +121,17 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
             className="botao mapa__zoom"
             aria-label="Diminuir o zoom"
             disabled={zoom <= 1}
-            onClick={() => setZoom((z) => z - 0.5)}
+            onClick={() => setZoom((z) => Math.max(1, z - 0.5))}
           >
             <Icone nome="menos" />
           </button>
-          <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.5)}>
+          <button
+            type="button"
+            className="botao"
+            aria-label="Aumentar o zoom"
+            disabled={zoom >= 3}
+            onClick={() => setZoom((z) => Math.min(3, z + 0.5))}
+          >
             <Icone nome="mais" />
           </button>
         </div>
