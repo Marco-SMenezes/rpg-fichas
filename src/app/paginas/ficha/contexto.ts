@@ -5,6 +5,8 @@ export type DialogoFicha = 'descanso' | 'nivel'
 
 export interface PropsBloco {
   p: Personagem
+  /** Modo de jogo: o que é montar a ficha fica escondido ou só para ver. */
+  jogando?: boolean
   f: FichaCalculada
   atualizar: (novo: Personagem) => void
   abrir: (dialogo: DialogoFicha) => void

@@ -21,10 +21,12 @@ const PERSONALIDADE: [keyof Personalidade, string, string][] = [
 interface PropsHistoria {
   historia: Historia
   aoMudar: (campo: keyof Historia, valor: string) => void
+  /** Modo de jogo da ficha: mostra sem deixar mudar (sem exemplos, para vazio não parecer preenchido). */
+  soLeitura?: boolean
 }
 
 /** Objetivo, passado e tendência (LdJ p. 124). */
-export function CamposObjetivo({ historia, aoMudar }: PropsHistoria) {
+export function CamposObjetivo({ historia, aoMudar, soLeitura }: PropsHistoria) {
   return (
     <>
       <label className="campo">
@@ -33,7 +35,8 @@ export function CamposObjetivo({ historia, aoMudar }: PropsHistoria) {
           rows={2}
           value={historia.objetivo}
           onChange={(e) => aoMudar('objetivo', e.target.value)}
-          placeholder="Encontrar quem traiu a guilda…"
+          placeholder={soLeitura ? undefined : 'Encontrar quem traiu a guilda…'}
+          readOnly={soLeitura}
         />
         <span className="campo__ajuda">O que move o personagem a se aventurar.</span>
       </label>
@@ -43,12 +46,13 @@ export function CamposObjetivo({ historia, aoMudar }: PropsHistoria) {
           rows={4}
           value={historia.passado}
           onChange={(e) => aoMudar('passado', e.target.value)}
-          placeholder="Cresceu na floresta, foi levada para a cidade…"
+          placeholder={soLeitura ? undefined : 'Cresceu na floresta, foi levada para a cidade…'}
+          readOnly={soLeitura}
         />
       </label>
       <label className="campo">
         <span className="rotulo">Tendência</span>
-        <select value={historia.tendencia} onChange={(e) => aoMudar('tendencia', e.target.value)}>
+        <select disabled={soLeitura} value={historia.tendencia} onChange={(e) => aoMudar('tendencia', e.target.value)}>
           <option value="">Sem tendência definida</option>
           {TENDENCIAS.map((t) => (
             <option key={t}>{t}</option>
@@ -60,15 +64,21 @@ export function CamposObjetivo({ historia, aoMudar }: PropsHistoria) {
   )
 }
 
-export function CamposAparencia({ historia, aoMudar }: PropsHistoria) {
+export function CamposAparencia({ historia, aoMudar, soLeitura }: PropsHistoria) {
   return (
     <>
-      <SeletorGenero valor={historia.genero} aoMudar={(v) => aoMudar('genero', v)} />
+      <SeletorGenero soLeitura={soLeitura} valor={historia.genero} aoMudar={(v) => aoMudar('genero', v)} />
       <div className="grade-campos">
         {APARENCIA.map(([id, nome, exemplo]) => (
           <label key={id} className="campo">
             <span className="rotulo">{nome}</span>
-            <input value={historia[id]} onChange={(e) => aoMudar(id, e.target.value)} placeholder={exemplo} autoComplete="off" />
+            <input
+              value={historia[id]}
+              onChange={(e) => aoMudar(id, e.target.value)}
+              placeholder={soLeitura ? undefined : exemplo}
+              readOnly={soLeitura}
+              autoComplete="off"
+            />
           </label>
         ))}
       </div>
@@ -78,7 +88,8 @@ export function CamposAparencia({ historia, aoMudar }: PropsHistoria) {
           rows={3}
           value={historia.aparencia}
           onChange={(e) => aoMudar('aparencia', e.target.value)}
-          placeholder="Cicatriz no queixo, capa verde remendada…"
+          placeholder={soLeitura ? undefined : 'Cicatriz no queixo, capa verde remendada…'}
+          readOnly={soLeitura}
         />
       </label>
     </>
@@ -88,18 +99,26 @@ export function CamposAparencia({ historia, aoMudar }: PropsHistoria) {
 export function CamposPersonalidade({
   personalidade,
   aoMudar,
+  soLeitura,
 }: {
   personalidade: Personalidade
   aoMudar: (campo: keyof Personalidade, valor: string) => void
+  soLeitura?: boolean
 }) {
   return (
     <>
-      <p className="campo__ajuda">Cada antecedente do livro tem tabelas para inspirar ou rolar (LdJ p. 129 em diante).</p>
+      <p className="campo__ajuda so-edicao">Cada antecedente do livro tem tabelas para inspirar ou rolar (LdJ p. 129 em diante).</p>
       <div className="grade-textos">
         {PERSONALIDADE.map(([id, nome, exemplo]) => (
           <label key={id} className="campo">
             <span className="rotulo">{nome}</span>
-            <textarea rows={3} value={personalidade[id]} onChange={(e) => aoMudar(id, e.target.value)} placeholder={exemplo} />
+            <textarea
+              rows={3}
+              value={personalidade[id]}
+              onChange={(e) => aoMudar(id, e.target.value)}
+              placeholder={soLeitura ? undefined : exemplo}
+              readOnly={soLeitura}
+            />
           </label>
         ))}
       </div>

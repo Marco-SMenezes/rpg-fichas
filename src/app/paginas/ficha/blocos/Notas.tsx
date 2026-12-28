@@ -35,17 +35,30 @@ export function BlocoProficiencias({ f }: PropsBloco) {
   )
 }
 
-export function BlocoObjetivo({ p, atualizar }: PropsBloco) {
-  return <CamposObjetivo historia={p.historia} aoMudar={(campo, valor) => atualizar({ ...p, historia: { ...p.historia, [campo]: valor } })} />
+export function BlocoObjetivo({ p, atualizar, jogando }: PropsBloco) {
+  return (
+    <CamposObjetivo
+      soLeitura={jogando}
+      historia={p.historia}
+      aoMudar={(campo, valor) => atualizar({ ...p, historia: { ...p.historia, [campo]: valor } })}
+    />
+  )
 }
 
-export function BlocoAparencia({ p, atualizar }: PropsBloco) {
-  return <CamposAparencia historia={p.historia} aoMudar={(campo, valor) => atualizar({ ...p, historia: { ...p.historia, [campo]: valor } })} />
+export function BlocoAparencia({ p, atualizar, jogando }: PropsBloco) {
+  return (
+    <CamposAparencia
+      soLeitura={jogando}
+      historia={p.historia}
+      aoMudar={(campo, valor) => atualizar({ ...p, historia: { ...p.historia, [campo]: valor } })}
+    />
+  )
 }
 
-export function BlocoPersonalidade({ p, atualizar }: PropsBloco) {
+export function BlocoPersonalidade({ p, atualizar, jogando }: PropsBloco) {
   return (
     <CamposPersonalidade
+      soLeitura={jogando}
       personalidade={p.personalidade}
       aoMudar={(campo, valor) => atualizar({ ...p, personalidade: { ...p.personalidade, [campo]: valor } })}
     />

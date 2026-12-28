@@ -3,7 +3,7 @@ import { useId } from 'react'
 const OPCOES = ['Feminino', 'Masculino', 'Não binário']
 
 /** Gênero do personagem: opções comuns ou texto livre em "Outro". */
-export function SeletorGenero({ valor, aoMudar }: { valor: string; aoMudar: (v: string) => void }) {
+export function SeletorGenero({ valor, aoMudar, soLeitura }: { valor: string; aoMudar: (v: string) => void; soLeitura?: boolean }) {
   const id = useId()
   const outro = valor !== '' && !OPCOES.includes(valor)
   const selecionado = outro ? 'outro' : valor
@@ -15,6 +15,7 @@ export function SeletorGenero({ valor, aoMudar }: { valor: string; aoMudar: (v: 
       <select
         id={id}
         value={selecionado}
+        disabled={soLeitura}
         onChange={(e) => {
           const v = e.target.value
           aoMudar(v === 'outro' ? ' ' : v)
@@ -33,7 +34,8 @@ export function SeletorGenero({ valor, aoMudar }: { valor: string; aoMudar: (v: 
           onChange={(e) => aoMudar(e.target.value || ' ')}
           placeholder="Como o personagem se identifica…"
           autoComplete="off"
-          autoFocus
+          readOnly={soLeitura}
+          autoFocus={!soLeitura}
         />
       )}
     </div>
