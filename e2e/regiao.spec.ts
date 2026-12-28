@@ -45,6 +45,14 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   await page.getByRole('button', { name: 'Desenhadas', exact: true }).click()
   await expect.poll(() => (dados() as { montanhas?: string }).montanhas).toBe('desenhadas')
 
+  // Pedras por cima do que já está pintado, sem trocar o terreno. No computador a escolha fica no menu.
+  await page.getByRole('button', { name: 'Terreno', exact: true }).click()
+  await page.getByRole('button', { name: 'Pedras', exact: true }).click()
+  const antes = dados().terreno
+  await arrastar(page, [0.3, 0.7], [0.6, 0.7])
+  await expect.poll(() => (dados() as { porCima?: string }).porCima ?? '').toContain('8')
+  expect(dados().terreno).toBe(antes)
+
   await page.getByRole('button', { name: 'Mover', exact: true }).click()
   await arrastar(page, [0.4, 0.5], [0.4, 0.5])
   await expect(page.getByRole('region', { name: 'Pedravale' })).toBeVisible()

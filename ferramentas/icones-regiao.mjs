@@ -8,7 +8,7 @@ const pagina = await navegador.newPage()
 await pagina.goto('http://localhost:5199/rpg-fichas/')
 const imagens = await pagina.evaluate(async () => {
   const { desenharRegiao } = await import('/rpg-fichas/src/mapas/desenhoRegiao.ts')
-  const { COLUNAS, LINHAS, TERRENOS, ESTILOS_DE_REGIAO } = await import('/rpg-fichas/src/mapas/regiao.ts')
+  const { COLUNAS, LINHAS, POR_CIMA, TERRENOS, ESTILOS_DE_REGIAO } = await import('/rpg-fichas/src/mapas/regiao.ts')
   const tela = document.createElement('canvas')
   const recorte = document.createElement('canvas')
   recorte.width = recorte.height = 84
@@ -24,6 +24,7 @@ const imagens = await pagina.evaluate(async () => {
       saida[`${estilo}-${nome}`] = recorte.toDataURL('image/webp', 0.9)
     }
     for (const t of TERRENOS) desenhar(t.letra, t.letra)
+    for (const p of POR_CIMA) if (p.bit) desenhar(p.tipo, 'c', { porCima: String.fromCharCode(48 + p.bit).repeat(COLUNAS * LINHAS) })
     const curva = [
       { x: 17, y: 22 },
       { x: 21, y: 25 },

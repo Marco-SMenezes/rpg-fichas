@@ -5,14 +5,18 @@ import {
   COLUNAS,
   ESTILOS_DE_REGIAO,
   LINHAS,
+  POR_CIMA,
   TERRENOS,
+  ehPorCima,
   TIPOS_DE_LUGAR,
   apagarEm,
   lugarEm,
   pintar,
+  porPorCima,
   porLugar,
   tracar,
   type Lugar,
+  type PorCima,
   type Ponto,
   type Regiao,
   type Terreno,
@@ -53,7 +57,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const [regiao, setRegiao] = useState(salva.dados)
   const [nome, setNome] = useState(salva.nome)
   const [ferramenta, setFerramenta] = useState<Ferramenta>(salva.dados.lugares.length ? 'mover' : 'terreno')
-  const [terreno, setTerreno] = useState<Terreno>('a')
+  const [terreno, setTerreno] = useState<Terreno | PorCima>('a')
   const [raio, setRaio] = useState(2.2)
   const [tipo, setTipo] = useState<TipoDeLugar>('vila')
   const [traco, setTraco] = useState<Ponto[]>([])
@@ -177,7 +181,13 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     if (tracando) {
       if (!traco.length) return
       const caminhoDoDedo = [...traco, p]
-      const mudou = mudar(ferramenta === 'terreno' ? pintar(regiao, caminhoDoDedo, terreno, raio) : tracar(regiao, ferramenta, caminhoDoDedo))
+      const mudou = mudar(
+        ferramenta !== 'terreno'
+          ? tracar(regiao, ferramenta, caminhoDoDedo)
+          : ehPorCima(terreno)
+            ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
+            : pintar(regiao, caminhoDoDedo, terreno, raio),
+      )
       // O risco do dedo fica na tela até o mapa novo ser desenhado.
       if (!mudou) setTraco([])
     } else if (ferramenta === 'apagar') {
@@ -314,6 +324,15 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 terreno,
                 setTerreno,
               )}
+              <div className="editor-mapa__campo">
+                <span aria-hidden="true">Por cima do terreno</span>
+                {segmentos(
+                  'Por cima',
+                  POR_CIMA.map((p) => ({ valor: p.tipo, nome: p.nome })),
+                  terreno,
+                  setTerreno,
+                )}
+              </div>
               {segmentos(
                 'Pincel',
                 PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),

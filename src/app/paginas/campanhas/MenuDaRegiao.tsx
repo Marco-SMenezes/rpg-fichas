@@ -1,7 +1,7 @@
 /** No computador, as ferramentas do mapa de região: um menu de ícones sobre o mapa, como o do mapa de batalha. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LADOS, desenharPovoado, type TipoDesenhado, type Visao } from '../../../mapas/casas'
-import { TERRENOS, TIPOS_DE_LUGAR, type EstiloDeRegiao, type Terreno, type TipoDeLugar } from '../../../mapas/regiao'
+import { POR_CIMA, TERRENOS, TIPOS_DE_LUGAR, type EstiloDeRegiao, type PorCima, type Terreno, type TipoDeLugar } from '../../../mapas/regiao'
 import { Simbolo } from './IconesDoMapa'
 
 export type FerramentaDeRegiao = 'mover' | 'terreno' | 'rios' | 'estradas' | 'lugar' | 'apagar'
@@ -9,12 +9,12 @@ export type FerramentaDeRegiao = 'mover' | 'terreno' | 'rios' | 'estradas' | 'lu
 interface Props {
   ferramentas: readonly { id: FerramentaDeRegiao; nome: string }[]
   ferramenta: FerramentaDeRegiao
-  terreno: Terreno
+  terreno: Terreno | PorCima
   tipo: TipoDeLugar
   estilo: EstiloDeRegiao
   visao: Visao
   aoEscolher: (f: FerramentaDeRegiao) => void
-  aoEscolherTerreno: (t: Terreno) => void
+  aoEscolherTerreno: (t: Terreno | PorCima) => void
   aoEscolherTipo: (t: TipoDeLugar) => void
 }
 
@@ -38,10 +38,11 @@ export function MenuDaRegiao(p: Props) {
   const [lista, setLista] = useState<'terreno' | 'lugar' | null>(null)
   // Os recortes saem do próprio desenho: ferramentas/icones-regiao.mjs.
   const amostra = (nome: string) => <img className="mapa__amostra" src={`${mapas}icones/${p.estilo}-${nome}.webp`} alt="" />
+  const pincel = (t: Terreno | PorCima) => (t === 'limpar' ? <Simbolo tipo="apagar" /> : amostra(t))
   const lugar = (t: TipoDeLugar) => (t === 'nome' ? <span aria-hidden="true">Aa</span> : <AmostraDeLugar tipo={t} visao={p.visao} />)
   const desenho = (f: FerramentaDeRegiao): ReactNode => {
     if (f === 'mover' || f === 'apagar') return <Simbolo tipo={f} />
-    if (f === 'terreno') return amostra(p.terreno)
+    if (f === 'terreno') return pincel(p.terreno)
     if (f === 'lugar') return lugar(p.tipo)
     return amostra(f)
   }
@@ -76,6 +77,16 @@ export function MenuDaRegiao(p: Props) {
                   setLista(null)
                 }),
               )}
+        </div>
+      )}
+      {lista === 'terreno' && p.ferramenta === 'terreno' && (
+        <div className="mapa__coluna" role="group" aria-label="Por cima">
+          {POR_CIMA.map((t) =>
+            botao(t.tipo, t.nome, p.terreno === t.tipo, pincel(t.tipo), () => {
+              p.aoEscolherTerreno(t.tipo)
+              setLista(null)
+            }),
+          )}
         </div>
       )}
     </div>

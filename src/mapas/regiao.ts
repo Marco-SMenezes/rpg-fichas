@@ -61,6 +61,11 @@ export interface Regiao {
   lugares: Lugar[]
   /** As casas vistas de cima, em vez de com fachada (o pergaminho é sempre desenhado à mão). */
   casas?: 'cima'
+  /**
+   * O que o mestre pôs por cima de qualquer terreno, um caractere por casa: '0' mais a soma dos `bit` de
+   * POR_CIMA. Sem o campo, não há nada.
+   */
+  porCima?: string
   /** No estilo pintado, montanhas desenhadas uma a uma em vez do chão em relevo. */
   montanhas?: 'desenhadas'
   /** Os jogadores veem este mapa. */
@@ -124,6 +129,10 @@ export function normalizarRegiao(x: unknown): Regiao {
         ...(l.revelado === true && { revelado: true }),
       }
     })
+  const porCima = String(d.porCima ?? '')
+    .replace(/[^0-o]/g, '0')
+    .padEnd(COLUNAS * LINHAS, '0')
+    .slice(0, COLUNAS * LINHAS)
   return {
     regiao: 1,
     estilo: ESTILOS_DE_REGIAO.find((e) => e.tipo === d.estilo)?.tipo ?? 'pintado',
@@ -131,6 +140,7 @@ export function normalizarRegiao(x: unknown): Regiao {
     rios: tracos(d.rios),
     estradas: tracos(d.estradas),
     lugares,
+    ...(/[^0]/.test(porCima) && { porCima }),
     ...(d.casas === 'cima' && { casas: 'cima' as const }),
     ...(d.montanhas === 'desenhadas' && { montanhas: 'desenhadas' as const }),
     ...(d.jogadores === true && { jogadores: true }),
@@ -142,13 +152,14 @@ export function normalizarRegiao(x: unknown): Regiao {
  * O que sai do aparelho do mestre para os jogadores: o terreno, os caminhos e os lugares revelados
  * (ou todos, com o mapa todo). Anotação e mapa de batalha ligados ficam com o mestre.
  */
-export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, casas, montanhas, mapaTodo }: Regiao): Regiao {
+export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, porCima, casas, montanhas, mapaTodo }: Regiao): Regiao {
   return {
     regiao: 1,
     estilo,
     terreno,
     rios,
     estradas,
+    ...(porCima && { porCima }),
     ...(casas && { casas }),
     ...(montanhas && { montanhas }),
     lugares: lugares
@@ -166,24 +177,55 @@ export function distancia(p: Ponto, a: Ponto, b: Ponto): number {
 }
 export const distanciaAoTraco = (p: Ponto, l: Ponto[]) => l.slice(1).reduce((m, b, i) => Math.min(m, distancia(p, l[i]!, b)), Infinity)
 
-/** Passa o pincel pelo caminho do dedo. */
-export function pintar(r: Regiao, caminho: Ponto[], terreno: Terreno, raio: number): Regiao {
-  const t = r.terreno.split('')
+/** As casas que o pincel alcança ao longo do risco. */
+function casasDoRisco(caminho: Ponto[], raio: number): number[] {
   const trechos = caminho.length > 1 ? caminho : [caminho[0]!, caminho[0]!]
-  let mudou = false
+  const achadas = new Set<number>()
   for (let i = 1; i < trechos.length; i++) {
     const a = trechos[i - 1]!
     const b = trechos[i]!
     for (let y = Math.max(0, Math.floor(Math.min(a.y, b.y) - raio)); y <= Math.min(LINHAS - 1, Math.ceil(Math.max(a.y, b.y) + raio)); y++)
-      for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x) - raio)); x <= Math.min(COLUNAS - 1, Math.ceil(Math.max(a.x, b.x) + raio)); x++) {
-        const i2 = y * COLUNAS + x
-        if (t[i2] !== terreno && distancia({ x: x + 0.5, y: y + 0.5 }, a, b) <= raio) {
-          t[i2] = terreno
-          mudou = true
-        }
-      }
+      for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x) - raio)); x <= Math.min(COLUNAS - 1, Math.ceil(Math.max(a.x, b.x) + raio)); x++)
+        if (distancia({ x: x + 0.5, y: y + 0.5 }, a, b) <= raio) achadas.add(y * COLUNAS + x)
   }
+  return [...achadas]
+}
+
+/** Passa o pincel pelo caminho do dedo. */
+export function pintar(r: Regiao, caminho: Ponto[], terreno: Terreno, raio: number): Regiao {
+  const t = r.terreno.split('')
+  let mudou = false
+  for (const i of casasDoRisco(caminho, raio))
+    if (t[i] !== terreno) {
+      t[i] = terreno
+      mudou = true
+    }
   return mudou ? { ...r, terreno: t.join('') } : r
+}
+
+export const POR_CIMA = [
+  { tipo: 'arvores', nome: 'Árvores', bit: 1 },
+  { tipo: 'secas', nome: 'Árvores secas', bit: 2 },
+  { tipo: 'juncos', nome: 'Juncos', bit: 4 },
+  { tipo: 'pedras', nome: 'Pedras', bit: 8 },
+  { tipo: 'morros', nome: 'Morros', bit: 16 },
+  { tipo: 'picos', nome: 'Picos', bit: 32 },
+  { tipo: 'limpar', nome: 'Tirar de cima', bit: 0 },
+] as const
+export type PorCima = (typeof POR_CIMA)[number]['tipo']
+export const ehPorCima = (v: string): v is PorCima => POR_CIMA.some((p) => p.tipo === v)
+/** Os enfeites da casa, como número. */
+export const porCimaEm = (porCima: string, i: number) => porCima.charCodeAt(i) - 48 || 0
+
+/** Põe enfeites sobre o que já está pintado, sem trocar o terreno. Vários podem ficar juntos. */
+export function porPorCima(r: Regiao, caminho: Ponto[], oQue: PorCima, raio: number): Regiao {
+  const vazio = '0'.repeat(COLUNAS * LINHAS)
+  const antes = r.porCima ?? vazio
+  const t = antes.split('')
+  const bit = POR_CIMA.find((p) => p.tipo === oQue)!.bit
+  for (const i of casasDoRisco(caminho, raio)) t[i] = String.fromCharCode(48 + (bit ? porCimaEm(antes, i) | bit : 0))
+  const depois = t.join('')
+  return depois === antes ? r : { ...r, porCima: depois === vazio ? undefined : depois }
 }
 
 /** Tira os pontos que quase não mudam o desenho (Ramer-Douglas-Peucker). */

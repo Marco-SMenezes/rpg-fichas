@@ -4,7 +4,19 @@
  */
 import { LADOS, desenharPovoado, type Visao } from './casas'
 import { plantar, type Planta } from './natureza'
-import { COLUNAS, LINHAS, distanciaAoTraco, type EstiloDeRegiao, type Lugar, type Ponto, type Regiao, type TipoDeLugar } from './regiao'
+import {
+  COLUNAS,
+  LINHAS,
+  POR_CIMA,
+  distanciaAoTraco,
+  porCimaEm,
+  type EstiloDeRegiao,
+  type Lugar,
+  type Ponto,
+  type PorCima,
+  type Regiao,
+  type TipoDeLugar,
+} from './regiao'
 
 /** Uma célula do terreno, em unidades do desenho. */
 export const CELULA = 25
@@ -481,6 +493,19 @@ function fundo(r: Regiao) {
 
 const tracoEmPontos = (l: Ponto[]) => suave(l.map((p) => [p.x * CELULA, p.y * CELULA] as XY))
 
+/** Como cada enfeite posto por cima se espalha. */
+const ENFEITES: Record<
+  Exclude<PorCima, 'limpar'>,
+  { passo: number; semente: number; qual: (s: number, x: number, y: number) => [Planta, number] }
+> = {
+  arvores: { passo: 17, semente: 43, qual: (s, x, y) => [fbm(x / 70 + 5, y / 70, 3) > 0.47 ? 'pinheiro' : 'folhosa', 6 + s * 5] },
+  secas: { passo: 27, semente: 53, qual: (s) => ['seca', 9 + s * 5] },
+  juncos: { passo: 22, semente: 59, qual: (s) => ['junco', 9 + s * 5] },
+  pedras: { passo: 24, semente: 47, qual: (s) => ['pedra', 4 + s * 5] },
+  morros: { passo: 40, semente: 61, qual: (s) => ['colina', 16 + s * 12] },
+  picos: { passo: 52, semente: 67, qual: (s) => ['pico', 22 + s * 24] },
+}
+
 /** `marcado`: o lugar escolhido, que ganha um anel. */
 export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null) {
   canvas.width = LARGURA * ESCALA
@@ -548,7 +573,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     x > 0 && y > 0 && x < LARGURA && y < ALTURA && terreno(x, y) === letra && emTerra(r, x, y) && livre(x, y, raio)
 
   // A natureza toda vai numa fila só, de cima para baixo, para o que está na frente cobrir o que está atrás.
-  const fila: { planta: Planta; x: number; y: number; r: number }[] = []
+  const fila: { planta: Planta; x: number; y: number; r: number; posto?: boolean; sobre?: number }[] = []
   const plantas = (passo: number, semente: number, letra: string, folga: number, qual: (s: number, x: number, y: number) => [Planta, number]) => {
     for (const [x, y] of espalhados(passo, semente, sobre(letra, folga))) {
       const [planta, raio] = qual(sorteio(x | 0, y | 0, 7), x, y)
@@ -578,14 +603,41 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       g.quadraticCurveTo(x + 6, y - 7, x + 12, y)
       g.stroke()
     }
-  fila.sort((a, b) => a.y - b.y)
+  // O que o mestre pôs por cima. Árvore, pedra e junco sobre serra ou morro vão na frente dos montes.
+  const { porCima } = r
+  if (porCima) {
+    const casaEm = (x: number, y: number) => {
+      const [dx, dy] = torto(x, y)
+      const c = Math.max(0, Math.min(COLUNAS - 1, Math.floor((x + dx * 0.6) / CELULA)))
+      return Math.max(0, Math.min(LINHAS - 1, Math.floor((y + dy * 0.6) / CELULA))) * COLUNAS + c
+    }
+    const naAgua: Planta[] = ['pedra', 'junco']
+    for (const { tipo, bit } of POR_CIMA) {
+      if (!bit) continue
+      const { passo, semente, qual } = ENFEITES[tipo as keyof typeof ENFEITES]
+      for (const [x, y] of espalhados(passo, semente, (x, y) => x > 0 && y > 0 && x < LARGURA && y < ALTURA && livre(x, y, 8))) {
+        const i = casaEm(x, y)
+        if (!(porCimaEm(porCima, i) & bit)) continue
+        const [planta, raio] = qual(sorteio(x | 0, y | 0, 7), x, y)
+        // Pedra no mar é recife e junco na beira d'água existe; o resto fica em terra.
+        if (!naAgua.includes(planta) && !emTerra(r, x, y)) continue
+        const monte = planta === 'pico' || planta === 'colina'
+        const t = terreno(x, y)
+        const sobreMonte = !monte && (t === 's' || t === 'h' || !!(porCimaEm(porCima, i) & 48))
+        // Pedras e juncos ganham um pouco de frente para não sumirem sob as copas.
+        const sobe = sobreMonte ? 60 : planta === 'pedra' || planta === 'junco' ? 14 : 0
+        fila.push({ planta, x, y, r: raio, posto: true, sobre: sobe })
+      }
+    }
+  }
+  fila.sort((a, b) => a.y + (a.sobre ?? 0) - (b.y + (b.sobre ?? 0)))
   for (const p of fila) {
     let y = p.y
     if (pintado && relevo) {
       const i = noRelevo(p.x, p.y)
       const a = relevo.altura[i]!
       // Nada atrás de um pico, e árvore não cresce no alto da serra.
-      if (!relevo.visivel[i] || (p.planta !== 'pedra' && p.planta !== 'pico' && a > 42)) continue
+      if (!relevo.visivel[i] || (!p.posto && p.planta !== 'pedra' && p.planta !== 'pico' && a > 42)) continue
       y -= a
     }
     // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
