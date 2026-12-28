@@ -234,7 +234,7 @@ export function magiasDeTalentos(p: Personagem): MagiaDeTalento[] {
       (talento.magias?.(escolhas) ?? []).flatMap((x): MagiaDeTalento[] => {
         const magia = MAGIA_POR_ID[x.id]
         if (!magia) return []
-        return [{ magia, talento: talento.nome, uso: x.uso, atributo: x.atributo, ...(x.recursoId ? { recursoId: x.recursoId } : {}) }]
+        return [{ magia, talento: talento.nome, uso: x.uso, atributo: x.atributo, ...(x.recursoId ? { recursoId: x.recursoId } : {}), ...(x.comEspaco ? { comEspaco: true } : {}) }]
       }),
     ),
   ]

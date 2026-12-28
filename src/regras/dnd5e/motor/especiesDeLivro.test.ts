@@ -3,6 +3,7 @@ import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
 import { calcularFicha } from './ficha'
 import { descarregarLivro, registrarLivro } from '../registroDeLivros'
 import type { Raca } from '../tipos'
+import { TALENTO_POR_ID } from '../dados/talentos'
 
 // Dados inventados: só testam armas naturais, tamanho à escolha e CA natural com itens mágicos.
 const especie: Raca = {
@@ -76,5 +77,16 @@ describe('espécies de livro: armas naturais, tamanho e CA natural', () => {
     })
     expect(f.tamanho).toBe('Pequeno')
     expect(f.ataques[0]!.desvantagem).toBe('Arma Pesada')
+  })
+})
+
+describe('talento de livro com magia que também gasta espaço', () => {
+  afterEach(() => descarregarLivro('phb24'))
+
+  it('leva a marca até a lista de magias', () => {
+    registrarLivro('phb24', {
+      talentos: [{ id: 'fada-de-teste', nome: 'Fada de teste', pagina: null, resumo: 'x', magias: [{ id: 'detectar-magia', uso: 'diaria', atributo: 'car', comEspaco: true }] }],
+    })
+    expect(TALENTO_POR_ID['fada-de-teste']!.magias!({})[0]!.comEspaco).toBe(true)
   })
 })

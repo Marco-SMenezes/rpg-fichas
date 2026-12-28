@@ -117,6 +117,8 @@ export interface MagiaDeTalentoDeLivro {
   recarga?: 'curto' | 'longo'
   /** Id do recurso do uso diário (padrão: gerado pelo talento). Fichas antigas guardam os usos por este id. */
   recursoId?: string
+  /** Gasto o uso grátis, também se conjura com espaço de magia (talentos de 2024). */
+  comEspaco?: boolean
 }
 
 /** Talento de livro: texto, pré-requisito e, se houver, +1 num atributo. O resto do efeito fica no resumo. */
@@ -951,7 +953,7 @@ function montarTalento(t: TalentoDeLivro, livro: LivroId, relatorio: RelatorioDo
             magias.flatMap((m, i) => {
               const id = idDaMagia(m, e)
               if (!id || !MAGIA_POR_ID[id]) return []
-              return [{ id, uso: m.uso, atributo: atributoDe(m, e), ...(m.uso === 'diaria' ? { recursoId: recursoId(i) } : {}) }]
+              return [{ id, uso: m.uso, atributo: atributoDe(m, e), ...(m.uso === 'diaria' ? { recursoId: recursoId(i) } : {}), ...(m.comEspaco ? { comEspaco: true } : {}) }]
             }),
         }
       : {}),

@@ -843,6 +843,8 @@ export interface MagiaDoTalento {
   atributo: Atributo | null
   /** Recurso que conta o uso diário. */
   recursoId?: string
+  /** Gasto o uso grátis, também se conjura com espaço de magia. */
+  comEspaco?: boolean
 }
 
 /** Efeito temporário ligado (Bênção, Escudo da Fé, aura de um aliado…); `valor` só nos que pedem um número. */
