@@ -35,6 +35,10 @@ test('mago escolhe o grimório num passo e as preparadas no seguinte', async ({ 
   await page.getByRole('checkbox', { name: 'Escolher Sono' }).check()
   await expect(contagem(page)).toContainText('Grimório 2/6')
   await expect(contagem(page)).not.toContainText('Preparadas')
+  // O filtro "Escolhidas" mostra só o que foi marcado, de qualquer nível.
+  await page.getByRole('button', { name: 'Escolhidas' }).click()
+  await expect(page.getByRole('checkbox', { name: /^Escolher / })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Todos' }).click()
   await proximo(page)
 
   await expect(titulo(page)).toHaveText('Preparadas')

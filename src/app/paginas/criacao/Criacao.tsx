@@ -464,23 +464,19 @@ function PassoMagias({ r, mudar }: PropsPasso) {
   }
   return (
     <div className="formulario formulario--magias">
+      <p className="suave">
+        Marque os truques e as magias de {obterClasse(r.classeId).nome.toLowerCase()}. Os limites vêm da classe e do nível. Depois de criada, a ficha
+        só troca magias quando a regra permite.
+      </p>
       <SeletorDeMagias
         p={p}
         aoMudar={guardar}
         contexto={{ tipo: 'criacao' }}
         travadas={magiasTravadas(r.classeId, r.subclasseId, r.nivel, r.escolhasDeClasse)}
-        antes={
-          <p className="suave">
-            Marque os truques e as magias de {obterClasse(r.classeId).nome.toLowerCase()}. Os limites vêm da classe e do nível. Depois de criada, a
-            ficha só troca magias quando a regra permite.
-          </p>
-        }
-        depois={
-          <p className="campo__ajuda" role="status">
-            {partes.length > 0 ? `Ainda faltam ${partes.join(', ')}. Pode seguir e completar depois.` : 'Escolhas completas.'}
-          </p>
-        }
       />
+      <p className="campo__ajuda" role="status">
+        {partes.length > 0 ? `Ainda faltam ${partes.join(', ')}. Pode seguir e completar depois.` : 'Escolhas completas.'}
+      </p>
     </div>
   )
 }
@@ -492,20 +488,15 @@ function PassoPreparadas({ r, mudar }: PropsPasso) {
   const noGrimorio = contagemDeMagias(p).conhecidas
   return (
     <div className="formulario formulario--magias">
-      <SeletorDePreparadas
-        p={p}
-        aoMudar={(novo) => mudar({ magias: novo.magias })}
-        antes={<p className="suave">Das magias do grimório, marque as que ficam preparadas. Dá para trocar na ficha.</p>}
-        depois={
-          <p className="campo__ajuda" role="status">
-            {noGrimorio === 0
-              ? 'O grimório está vazio. Volte ao passo Magias para escolher.'
-              : falta > 0
-                ? `Ainda ${falta === 1 ? 'falta 1 magia preparada' : `faltam ${falta} magias preparadas`}. Pode seguir e completar depois.`
-                : 'Escolhas completas.'}
-          </p>
-        }
-      />
+      <p className="suave">Das magias do grimório, marque as que ficam preparadas. Dá para trocar na ficha.</p>
+      <SeletorDePreparadas p={p} aoMudar={(novo) => mudar({ magias: novo.magias })} />
+      <p className="campo__ajuda" role="status">
+        {noGrimorio === 0
+          ? 'O grimório está vazio. Volte ao passo Magias para escolher.'
+          : falta > 0
+            ? `Ainda ${falta === 1 ? 'falta 1 magia preparada' : `faltam ${falta} magias preparadas`}. Pode seguir e completar depois.`
+            : 'Escolhas completas.'}
+      </p>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { SeloEdicao } from '../../../componentes/SeloEdicao'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { NOME_ATRIBUTO } from '../../../../regras/dnd5e/dados/atributos'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
 import { LIBERAR_MAGIAS } from '../../../../regras/dnd5e/campanha'
@@ -532,19 +532,8 @@ function DialogoMagias({
   )
 }
 
-/** Textos da tela que entram no painel dos controles (na criação em tela larga, a coluna ao lado da lista). */
-type PartesDoPainel = { antes?: ReactNode; depois?: ReactNode }
-
 /** Na criação de quem tem grimório: das magias já escolhidas, quais ficam preparadas. */
-export function SeletorDePreparadas({
-  p,
-  aoMudar,
-  antes,
-  depois,
-}: {
-  p: Personagem
-  aoMudar: (novo: Personagem) => void
-} & PartesDoPainel) {
+export function SeletorDePreparadas({ p, aoMudar }: { p: Personagem; aoMudar: (novo: Personagem) => void }) {
   const [aberta, setAberta] = useState<string | null>(null)
   const max = limitesDeMagia(p).preparadas
   const linhas = magiasDoPersonagem(p)
@@ -554,14 +543,10 @@ export function SeletorDePreparadas({
 
   return (
     <>
-      <div className="magias__painel">
-        {antes}
-        <p className="suave numeros magias__contagem">
-          Preparadas {contagemDeMagias(p).preparadas}/{max}
-        </p>
-        {motivo && <p className="campo__ajuda">{motivo}</p>}
-        {depois}
-      </div>
+      <p className="suave numeros magias__contagem">
+        Preparadas {contagemDeMagias(p).preparadas}/{max}
+      </p>
+      {motivo && <p className="campo__ajuda">{motivo}</p>}
       <ul className="magias">
         {linhas.map(({ m, motivo }) => (
           <li key={m.id} className="magia">
@@ -593,8 +578,6 @@ export function SeletorDeMagias({
   aoMudar,
   contexto,
   travadas = {},
-  antes,
-  depois,
 }: {
   p: Personagem
   aoMudar: (novo: Personagem) => void
@@ -602,9 +585,9 @@ export function SeletorDeMagias({
   contexto: ContextoDeMagias
   /** Magias que não podem ser desmarcadas porque uma escolha de classe as exige (id da magia → nome da opção). */
   travadas?: Record<string, string>
-} & PartesDoPainel) {
+}) {
   const [busca, setBusca] = useState('')
-  const [nivel, setNivel] = useState<number | 'todos'>('todos')
+  const [nivel, setNivel] = useState<number | 'todos' | 'escolhidas'>('todos')
   const [aberta, setAberta] = useState<string | null>(null)
   const [outrasClasses, setOutrasClasses] = useState(false)
   const segredos = segredosMagicos(p)
@@ -617,7 +600,9 @@ export function SeletorDeMagias({
   const foraDaLista = p.magias.flatMap((x) => (disponiveis.some((m) => m.id === x.id) ? [] : (MAGIA_POR_ID[x.id] ?? [])))
   const todas = foraDaLista.length ? [...disponiveis, ...foraDaLista].sort((a, b) => a.nivel - b.nivel) : disponiveis
   const lista = todas.filter(
-    (m) => (nivel === 'todos' || m.nivel === nivel) && (!termo || semAcento(m.nome).includes(termo) || semAcento(m.resumo).includes(termo)),
+    (m) =>
+      (nivel === 'todos' || (nivel === 'escolhidas' ? tem.has(m.id) : m.nivel === nivel)) &&
+      (!termo || semAcento(m.nome).includes(termo) || semAcento(m.resumo).includes(termo)),
   )
   const limites = limitesDeMagia(p)
   const conta = contagemDeMagias(p)
@@ -634,55 +619,57 @@ export function SeletorDeMagias({
 
   return (
     <>
-      <div className="magias__painel">
-        {antes}
-        <p className="suave numeros magias__contagem">
-          {[
-            limites.truques !== null ? `Truques ${conta.truques}/${limites.truques}` : null,
-            limites.conhecidas !== null ? `Conhecidas ${conta.conhecidas}/${limites.conhecidas}` : null,
-            // Na criação, quem tem grimório prepara num passo à parte.
-            limites.preparadas !== null && !(temGrimorio(p) && contexto.tipo === 'criacao')
-              ? `Preparadas ${conta.preparadas}/${limites.preparadas}`
-              : null,
-            grimorio !== null ? `Grimório ${conta.grimorio}/${grimorio}` : null,
-            arcanas > 0 ? `Arcana ${conta.arcana}/${arcanas}` : null,
-            segredos > 0 ? `Segredos mágicos ${conta.segredos}/${segredos}` : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-        {segredos > 0 && (
-          <label className="opcao">
-            <input type="checkbox" checked={outrasClasses} onChange={(e) => setOutrasClasses(e.target.checked)} />
-            <span className="opcao__texto">
-              <span className="opcao__titulo">Mostrar magias de outras classes</span>
-              <span className="opcao__detalhe">Segredos Mágicos (LdJ p. 54–55): {segredos} de qualquer lista, de um nível que você conjure.</span>
-            </span>
-          </label>
-        )}
-        <label className="campo">
-          <span className="rotulo">Buscar</span>
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Bola de fogo, cura…" autoComplete="off" spellCheck={false} />
+      <p className="suave numeros magias__contagem">
+        {[
+          limites.truques !== null ? `Truques ${conta.truques}/${limites.truques}` : null,
+          limites.conhecidas !== null ? `Conhecidas ${conta.conhecidas}/${limites.conhecidas}` : null,
+          // Na criação, quem tem grimório prepara num passo à parte.
+          limites.preparadas !== null && !(temGrimorio(p) && contexto.tipo === 'criacao')
+            ? `Preparadas ${conta.preparadas}/${limites.preparadas}`
+            : null,
+          grimorio !== null ? `Grimório ${conta.grimorio}/${grimorio}` : null,
+          arcanas > 0 ? `Arcana ${conta.arcana}/${arcanas}` : null,
+          segredos > 0 ? `Segredos mágicos ${conta.segredos}/${segredos}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      {segredos > 0 && (
+        <label className="opcao">
+          <input type="checkbox" checked={outrasClasses} onChange={(e) => setOutrasClasses(e.target.checked)} />
+          <span className="opcao__texto">
+            <span className="opcao__titulo">Mostrar magias de outras classes</span>
+            <span className="opcao__detalhe">Segredos Mágicos (LdJ p. 54–55): {segredos} de qualquer lista, de um nível que você conjure.</span>
+          </span>
         </label>
-        <div className="segmentos segmentos--rolagem" role="group" aria-label="Nível">
-          <button type="button" aria-pressed={nivel === 'todos'} onClick={() => setNivel('todos')}>
-            Todos
+      )}
+      <label className="campo">
+        <span className="rotulo">Buscar</span>
+        <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Bola de fogo, cura…" autoComplete="off" spellCheck={false} />
+      </label>
+      <div className="segmentos segmentos--rolagem" role="group" aria-label="Nível">
+        <button type="button" aria-pressed={nivel === 'todos'} onClick={() => setNivel('todos')}>
+          Todos
+        </button>
+        {/* Na criação: rever o que já foi marcado, de qualquer nível. */}
+        {contexto.tipo === 'criacao' && (
+          <button type="button" aria-pressed={nivel === 'escolhidas'} onClick={() => setNivel('escolhidas')}>
+            Escolhidas
           </button>
-          {niveis.map((n) => (
-            <button key={n} type="button" aria-pressed={nivel === n} onClick={() => setNivel(n)}>
-              {n === 0 ? 'Truques' : `${n}º`}
-            </button>
+        )}
+        {niveis.map((n) => (
+          <button key={n} type="button" aria-pressed={nivel === n} onClick={() => setNivel(n)}>
+            {n === 0 ? 'Truques' : `${n}º`}
+          </button>
+        ))}
+      </div>
+      {motivos.length > 0 && (
+        <div className="campo__ajuda">
+          {motivos.map((x) => (
+            <p key={x}>{x}</p>
           ))}
         </div>
-        {motivos.length > 0 && (
-          <div className="campo__ajuda">
-            {motivos.map((x) => (
-              <p key={x}>{x}</p>
-            ))}
-          </div>
-        )}
-        {depois}
-      </div>
+      )}
       {lista.length === 0 ? (
         <p className="suave">Nenhuma magia encontrada.</p>
       ) : (
