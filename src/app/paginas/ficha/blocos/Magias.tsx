@@ -15,6 +15,7 @@ import {
   motivoParaMarcar,
   motivoParaPreparar,
   type ContextoDeMagias,
+  limitesPorCirculo,
 } from '../../../../regras/dnd5e/motor/travas'
 import { temLiberacao } from '../../../../regras/liberacoes'
 import {
@@ -68,8 +69,8 @@ export function Etiquetas({ m }: { m: Magia }) {
     <>
       <SeloEdicao item={m} />
       <span className="magia__etiquetas">
-        {m.concentracao && <span title="Concentração">C</span>}
-        {m.ritual && <span title="Ritual">R</span>}
+        {m.concentracao && <span>Concentração</span>}
+        {m.ritual && <span>Ritual</span>}
       </span>
     </>
   )
@@ -609,6 +610,9 @@ export function SeletorDeMagias({
   const conta = contagemDeMagias(p)
   const grimorio = limiteDoGrimorio(p)
   const arcanas = circulosDeArcana(p).length
+  // Só os círculos em que o caminho dos níveis aperta: quem prepara da lista inteira não tem nenhum.
+  const totalPorNivel = grimorio ?? limites.conhecidas ?? 0
+  const porCirculo = limitesPorCirculo(p).filter((x) => x.maximo < totalPorNivel)
   const linhas = lista.map((m) => {
     const marcada = tem.has(m.id)
     const exigida = marcada ? travadas[m.id] : undefined
@@ -635,6 +639,20 @@ export function SeletorDeMagias({
           .filter(Boolean)
           .join(' · ')}
       </p>
+      {porCirculo[0]?.circulo === 2 && (
+        <div className="magias__circulos">
+          <p>
+            Pelo menos {totalPorNivel - porCirculo[0].maximo} das {totalPorNivel} são de 1º círculo: vêm dos níveis em que ainda não havia 2º.
+          </p>
+          <ul>
+            {porCirculo.map((x, i) => (
+              <li key={x.circulo}>
+                {x.circulo}º{i < porCirculo.length - 1 ? ' ou mais' : ''} <strong>{`${x.tem}/${x.maximo}`}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {segredos > 0 && (
         <label className="opcao">
           <input type="checkbox" checked={outrasClasses} onChange={(e) => setOutrasClasses(e.target.checked)} />

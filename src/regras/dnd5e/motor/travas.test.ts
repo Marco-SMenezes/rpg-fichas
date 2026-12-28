@@ -15,6 +15,7 @@ import {
   excessos,
   foraDaEscola,
   limiteDoGrimorio,
+  limitesPorCirculo,
   motivoParaDesmarcar,
   motivoParaMarcar,
   motivoParaPreparar,
@@ -206,6 +207,18 @@ describe('círculo pelo caminho dos níveis', () => {
     expect(excessoDeCirculo(p)).toEqual([])
     expect(motivoParaMarcar(p, 'aura-magica-de-nystul', criacao)).toMatch(/2º círculo/)
     expect(motivoParaMarcar(p, 'sono', criacao)).toBeNull()
+  })
+  it('mago do 13º: dos 30 do grimório, o máximo de cada círculo ou mais', () => {
+    const p = em('mago', 13, 'evocacao', ['alterar-se', 'sono'])
+    expect(limitesPorCirculo(p).map((x) => [x.circulo, x.tem, x.maximo])).toEqual([
+      [2, 1, 22],
+      [3, 0, 18],
+      [4, 0, 14],
+      [5, 0, 10],
+      [6, 0, 6],
+      [7, 0, 2],
+    ])
+    expect(limitesPorCirculo(em('clerigo', 13, 'vida'))).toEqual([])
   })
   it('bardo do 3º: uma nova e uma trocada', () => {
     const p = em('bardo', 3, 'conhecimento', ['arrombar', 'cativar'])

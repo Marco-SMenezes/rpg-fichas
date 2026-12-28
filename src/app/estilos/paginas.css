@@ -1402,6 +1402,29 @@
   }
 }
 
+/* Grimório e magias conhecidas: o máximo de cada círculo pelo caminho dos níveis. */
+.magias__circulos {
+  display: grid;
+  gap: var(--e-8);
+  font-size: var(--t-14);
+  color: var(--tinta-2);
+}
+.magias__circulos p {
+  margin: 0;
+}
+.magias__circulos ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-4) var(--e-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.magias__circulos strong {
+  color: var(--tinta);
+}
+
 /* Trilhas sonoras */
 .trilhas {
   display: grid;
@@ -2322,8 +2345,8 @@ button.valor:hover .valor__pv strong {
 }
 .magia__etiquetas {
   display: inline-flex;
-  gap: 4px;
-  margin-left: 4px;
+  gap: var(--e-8);
+  margin-left: var(--e-8);
   font-size: var(--t-12);
   font-weight: 400;
   color: var(--tinta-2);

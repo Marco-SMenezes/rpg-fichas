@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { descarregarLivro, registrarLivro, type ClasseDeLivro } from '../registroDeLivros'
 import { criarPersonagem, type EscolhasDeCriacao } from './criacao'
 import { contagemDeMagias } from './magias'
-import { limiteDoGrimorio, motivoParaCopiar, temGrimorio } from './travas'
+import { limiteDoGrimorio, limitesPorCirculo, motivoParaCopiar, temGrimorio } from './travas'
 import type { Personagem } from '../tipos'
 
 afterEach(() => descarregarLivro('phb24'))
@@ -55,6 +55,27 @@ describe('grimório do mago de 2024', () => {
     expect(limiteDoGrimorio({ ...p, nivel: 5 })).toBe(14)
     expect(contagemDeMagias(p).grimorio).toBe(0)
     expect(motivoParaCopiar(p, 'mísseis-mágicos')).toBe('Peça ao mestre para liberar a cópia.')
+  })
+  it('as magias grátis de Versado contam no máximo de cada círculo', () => {
+    registrarLivro('phb24', {
+      classes: [magoDe2024],
+      subclasses: [
+        {
+          id: 'versado-24',
+          ferramentas: [],
+          nome: 'Versado',
+          classe: 'mago-24',
+          pagina: 1,
+          resumo: '.',
+          habilidades: [{ nivel: 3, id: 'v', nome: 'V', pagina: 1, resumo: '.' }],
+          mecanicas: [{ nivel: 3, grimorio: '2+floor((min(nivel,17)-3)/2)' }],
+        },
+      ],
+    })
+    const p: Personagem = { ...criarPersonagem(base('mago-24')), nivel: 5, subclasseId: 'versado-24' }
+    // 14 por nível e mais 3 grátis; as de 2º ou mais: 4 (níveis 3 e 4) + 2 (nível 5) + as 3 grátis.
+    expect(limiteDoGrimorio(p)).toBe(17)
+    expect(limitesPorCirculo(p).map((x) => x.maximo)).toEqual([9, 3])
   })
   it('outras classes não têm grimório', () => {
     expect(limiteDoGrimorio(criarPersonagem(base('clerigo')))).toBeNull()

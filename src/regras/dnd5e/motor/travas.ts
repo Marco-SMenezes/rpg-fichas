@@ -110,7 +110,8 @@ function noNivel(p: Personagem, nivel: number): { quantas: number; circulo: numb
   let achado = caminhos.get(chave)
   if (!achado) {
     const c = calcularFicha({ ...p, nivel }).conjuracao
-    achado = { quantas: temGrimorio(p) ? 6 + 2 * (nivel - 1) : (c?.conhecidas ?? 0), circulo: c?.espacos.length ?? 0 }
+    // O grimório inclui as magias grátis de Versado (LdJ 2024), que chegam junto de cada círculo novo.
+    achado = { quantas: limiteDoGrimorio({ ...p, nivel }) ?? c?.conhecidas ?? 0, circulo: c?.espacos.length ?? 0 }
     caminhos.set(chave, achado)
   }
   return achado
@@ -120,27 +121,30 @@ function noNivel(p: Personagem, nivel: number): { quantas: number; circulo: numb
 const ganhaAosPoucos = (p: Personagem) => temGrimorio(p) || limitesDeMagia(p).conhecidas !== null
 
 /**
- * Quantas magias de cada círculo (ou mais) cabem, contando só as vagas abertas desde que o círculo apareceu
+ * Quantas magias de cada círculo (ou mais) a ficha tem e quantas cabem, contando só as vagas abertas desde que o círculo apareceu
  * e, para quem conhece magias, uma troca por subida de lá para cá. Copiadas e Arcana Mística ficam fora.
  */
-export function excessoDeCirculo(p: Personagem): { circulo: number; tem: number; maximo: number }[] {
+export function limitesPorCirculo(p: Personagem): { circulo: number; tem: number; maximo: number }[] {
   if (!ganhaAosPoucos(p)) return []
   const copiadas = new Set(p.magias.filter((x) => x.copiada).map((x) => x.id))
   const minhas = magiasDoPersonagem(p).filter((m) => m.nivel > 0 && !copiadas.has(m.id) && !ehDaArcana(p, m))
   const maior = noNivel(p, p.nivel).circulo
   const niveis = Array.from({ length: p.nivel }, (_, i) => i + 1)
   const primeiroComVagas = niveis.find((n) => noNivel(p, n).quantas > 0) ?? p.nivel
-  const excesso: { circulo: number; tem: number; maximo: number }[] = []
+  const limites: { circulo: number; tem: number; maximo: number }[] = []
   for (let circulo = 2; circulo <= maior; circulo++) {
     const desde = niveis.find((n) => noNivel(p, n).circulo >= circulo)!
     const novas = noNivel(p, p.nivel).quantas - noNivel(p, desde - 1).quantas
     const trocas = temGrimorio(p) ? 0 : Math.max(0, p.nivel - Math.max(desde, primeiroComVagas + 1) + 1)
     const maximo = Math.min(noNivel(p, p.nivel).quantas, novas + trocas)
     const tem = minhas.filter((m) => m.nivel >= circulo).length
-    if (tem > maximo) excesso.push({ circulo, tem, maximo })
+    limites.push({ circulo, tem, maximo })
   }
-  return excesso
+  return limites
 }
+
+/** Os círculos em que a ficha passou do que cabe. */
+export const excessoDeCirculo = (p: Personagem) => limitesPorCirculo(p).filter((x) => x.tem > x.maximo)
 
 /* ---------- Marcar ---------- */
 
