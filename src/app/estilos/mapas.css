@@ -452,3 +452,78 @@
   box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
   cursor: grab;
 }
+
+/* ---------- Mapa de região ---------- */
+.regiao__opcoes {
+  flex-wrap: wrap;
+  max-width: 560px;
+}
+.regiao__opcoes button {
+  min-height: var(--toque);
+}
+.regiao__quadro {
+  width: 100%;
+  max-width: 720px;
+  max-height: 80vh;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+}
+.regiao__folha {
+  position: relative;
+}
+.regiao__tela {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.regiao__tela--desenhando {
+  touch-action: none;
+  cursor: crosshair;
+}
+.regiao__risco {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.regiao__risco polyline {
+  fill: none;
+  stroke: var(--acento);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.5;
+}
+.regiao__ficha {
+  max-width: 720px;
+  padding: var(--e-12) var(--e-16);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-g);
+}
+.regiao__ficha h3,
+.regiao__ficha p {
+  margin: 0 0 var(--e-8);
+}
+.regiao__campos {
+  display: grid;
+  gap: var(--e-12);
+}
+.regiao__campos label {
+  display: grid;
+  gap: var(--e-4);
+}
+/* No computador, o mapa e os botões dele ficam no meio da tela. */
+.regiao .regiao__opcoes,
+.regiao .regiao__quadro,
+.regiao .regiao__ficha,
+.regiao .mapa__controles {
+  justify-self: center;
+  margin-inline: auto;
+}
+.regiao .regiao__ficha {
+  width: 100%;
+}

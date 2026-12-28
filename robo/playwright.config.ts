@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export default defineConfig({
   testDir: '.',
+  // Os roteiros que os agentes escrevem em saida/ rodam à parte (agentes.config.ts).
+  testIgnore: 'saida/**',
   outputDir: './saida/playwright',
   fullyParallel: true,
   workers: Number(process.env.TOMO_TRABALHADORES ?? 3),

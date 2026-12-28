@@ -5,6 +5,7 @@ import config from './playwright.config'
 export default defineConfig({
   ...config,
   testDir: './saida/agentes',
+  testIgnore: [],
   outputDir: './saida/agentes-resultado',
   workers: 1,
   timeout: 5 * 60_000,

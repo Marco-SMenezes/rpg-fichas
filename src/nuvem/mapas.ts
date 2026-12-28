@@ -3,6 +3,7 @@
  * (`mapas_na_mesa`) e as posições das fichas em casas reveladas. Quem manda é o banco (RLS).
  */
 import { normalizarMapa, vistaDaMesa, type Casa, type Mapa, type VistaDaMesa } from '../mapas/mapa'
+import { ehRegiao, normalizarRegiao, type Regiao } from '../mapas/regiao'
 import { erroLegivel } from './campanhas'
 import { obterCliente } from './nuvem'
 
@@ -11,6 +12,13 @@ export interface MapaSalvo {
   campanha_id: string
   nome: string
   dados: Mapa
+}
+/** O mapa de região mora na mesma tabela; `dados.regiao` diz qual é qual. */
+export interface RegiaoSalva {
+  id: string
+  campanha_id: string
+  nome: string
+  dados: Regiao
 }
 export interface MapaNaMesa {
   mapa_id: string
@@ -32,16 +40,27 @@ async function chamar<T>(f: (c: Awaited<ReturnType<typeof obterCliente>>) => Pro
 const COLUNAS = 'id, campanha_id, nome, dados'
 const lerMapa = (m: MapaSalvo): MapaSalvo => ({ ...m, dados: normalizarMapa(m.dados) })
 
+const lerLinhas = (campanhaId: string) =>
+  chamar((c) => c.from('mapas').select(COLUNAS).eq('campanha_id', campanhaId).order('criado_em')) as Promise<{ dados: unknown }[]>
+
+/** Os mapas de batalha. */
 export async function listarMapas(campanhaId: string): Promise<MapaSalvo[]> {
-  const linhas = (await chamar((c) => c.from('mapas').select(COLUNAS).eq('campanha_id', campanhaId).order('criado_em'))) as MapaSalvo[]
-  return linhas.map(lerMapa)
+  return ((await lerLinhas(campanhaId)).filter((m) => !ehRegiao(m.dados)) as MapaSalvo[]).map(lerMapa)
+}
+
+export async function listarRegioes(campanhaId: string): Promise<RegiaoSalva[]> {
+  return ((await lerLinhas(campanhaId)).filter((m) => ehRegiao(m.dados)) as RegiaoSalva[]).map((m) => ({ ...m, dados: normalizarRegiao(m.dados) }))
 }
 
 export async function criarMapa(campanhaId: string, nome: string, dados: Mapa): Promise<MapaSalvo> {
   return lerMapa((await chamar((c) => c.from('mapas').insert({ campanha_id: campanhaId, nome, dados }).select(COLUNAS).single())) as MapaSalvo)
 }
 
-export async function salvarMapa(id: string, nome: string, dados: Mapa): Promise<void> {
+export async function criarRegiao(campanhaId: string, nome: string, dados: Regiao): Promise<RegiaoSalva> {
+  return (await chamar((c) => c.from('mapas').insert({ campanha_id: campanhaId, nome, dados }).select(COLUNAS).single())) as RegiaoSalva
+}
+
+export async function salvarMapa(id: string, nome: string, dados: Mapa | Regiao): Promise<void> {
   const limpo = nome.trim().slice(0, 80) || 'Mapa sem nome'
   await chamar((c) => c.from('mapas').update({ nome: limpo, dados, atualizado_em: new Date().toISOString() }).eq('id', id))
 }

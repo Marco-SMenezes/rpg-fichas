@@ -61,10 +61,9 @@ As migrações `0001` a `0008` já foram aplicadas (rode todas em ordem num proj
 5. **Project Settings → API**: copie a *Project URL* e a chave *anon public* (ou *publishable*) para
    `src/nuvem/config.ts`. **Nunca** use a chave `service_role`/`secret`: ela ignora o RLS.
 
-**Esqueci minha senha** precisa de um servidor de e-mail próprio (o padrão do Supabase só entrega para membros da
-organização). Em **Authentication → Emails → SMTP Settings**, ligue o *Custom SMTP* (com Gmail: `smtp.gmail.com`, porta
-`465`, o endereço como usuário e uma *senha de app* do Google). Depois, em **Emails → Reset Password**, use
-[`supabase/email-senha-nova.html`](supabase/email-senha-nova.html): o link com `token_hash` vale em qualquer navegador.
+**Esqueci minha senha** não usa e-mail: a pessoa escolhe a senha nova na tela de entrar, passa o código de 4 números ao
+dono e ele aprova na página Contas (migração `0042`). A conta do dono fica de fora: a senha dele se troca no painel do
+Supabase.
 
 Como funciona:
 

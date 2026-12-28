@@ -50,6 +50,8 @@ import {
   carregarMesa,
   criarMapa,
   listarMapas,
+  listarRegioes,
+  criarRegiao,
   porNaMesa,
   salvarMapa,
   tirarDaMesa,
@@ -58,6 +60,8 @@ import {
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
+import { regiaoVazia } from '../../../mapas/regiao'
+import { EditorDeRegiao } from './Regiao'
 import { SeletorDeCor } from './SeletorDeCor'
 import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
@@ -66,49 +70,69 @@ import { useCarga } from './usarCarga'
 import '../../estilos/mapas.css'
 
 export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
-  const { dados: mapas, erro, recarregar } = useCarga(() => listarMapas(c.id), [c.id, abrir])
+  const { dados, erro, recarregar } = useCarga(() => Promise.all([listarMapas(c.id), listarRegioes(c.id)]), [c.id, abrir])
+  const [mapas, regioes] = dados ?? []
   const [falha, setFalha] = useState('')
   const aberto = mapas?.find((m) => m.id === abrir)
+  const regiao = regioes?.find((m) => m.id === abrir)
 
   if (aberto) return <Editor key={aberto.id} c={c} salvo={aberto} />
+  if (regiao) return <EditorDeRegiao key={regiao.id} c={c} salva={regiao} mapas={mapas!} />
 
-  const novo = async () => {
+  const novo = async (criar: () => Promise<{ id: string }>) => {
     try {
-      const m = await criarMapa(c.id, `Mapa ${(mapas?.length ?? 0) + 1}`, mapaVazio(20, 20))
+      const m = await criar()
       await recarregar()
       location.hash = caminho.campanha(c.id, 'mapas', m.id)
     } catch (e) {
       setFalha(e instanceof Error ? e.message : 'Não foi possível criar o mapa.')
     }
   }
+  const total = (mapas?.length ?? 0) + (regioes?.length ?? 0)
+  const lista = [
+    ...(regioes ?? []).map((m) => ({ id: m.id, nome: m.nome, sobre: 'Região' })),
+    ...(mapas ?? []).map((m) => ({ id: m.id, nome: m.nome, sobre: `${m.dados.largura} × ${m.dados.altura}` })),
+  ]
 
   return (
-    <section className={`bloco mapas${mapas?.length === 0 ? ' mapas--vazio' : ''}`} aria-labelledby="t-mapas">
+    <section className={`bloco mapas${dados && !total ? ' mapas--vazio' : ''}`} aria-labelledby="t-mapas">
       <h2 id="t-mapas">Mapas</h2>
       {(erro || falha) && (
         <p className="aviso" role="alert">
           {erro || falha}
         </p>
       )}
-      <div>
-        <button type="button" className="botao botao--primario" disabled={!mapas} onClick={() => void novo()}>
+      <div className="mapa__linha">
+        <button
+          type="button"
+          className="botao botao--primario"
+          disabled={!dados}
+          onClick={() => void novo(() => criarMapa(c.id, `Mapa ${(mapas?.length ?? 0) + 1}`, mapaVazio(20, 20)))}
+        >
           <Icone nome="mais" />
           Novo mapa
         </button>
+        <button
+          type="button"
+          className="botao"
+          disabled={!dados}
+          onClick={() => void novo(() => criarRegiao(c.id, `Região ${(regioes?.length ?? 0) + 1}`, regiaoVazia()))}
+        >
+          <Icone nome="mais" />
+          Nova região
+        </button>
       </div>
-      {!mapas ? (
+      {!dados ? (
         !erro && <p className="suave">Carregando os mapas…</p>
-      ) : mapas.length === 0 ? (
+      ) : !total ? (
         <p className="suave">Nenhum mapa salvo.</p>
       ) : (
         <ul className="mapas__lista">
-          {mapas.map((m) => (
+          {lista.map((m) => (
             <li key={m.id}>
               <a className="mapas__item" href={caminho.campanha(c.id, 'mapas', m.id)}>
                 <strong>{m.nome}</strong>
-                <span className="suave numeros">
-                  {m.dados.largura} × {m.dados.altura}
-                </span>
+                <span className="suave numeros">{m.sobre}</span>
               </a>
             </li>
           ))}
