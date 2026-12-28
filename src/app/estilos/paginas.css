@@ -1434,22 +1434,33 @@
   border-bottom: 1px solid var(--linha);
 }
 
-/* Escolha de magias em tela larga: contagem, busca e níveis em cima, a lista embaixo em duas colunas. */
+/* Escolha de magias em tela larga: contagem, busca e níveis em cima, na largura toda; a lista embaixo em duas colunas. */
 @media (min-width: 900px) {
   .criacao .formulario.formulario--magias {
-    grid-template-columns: minmax(240px, 420px) minmax(0, 1fr);
-    gap: var(--e-16) var(--e-24);
-  }
-  .criacao .formulario--magias > * {
-    grid-column: 1 / -1;
-  }
-  .criacao .formulario--magias > .campo {
-    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--e-16);
   }
   .criacao .formulario--magias > .segmentos {
-    grid-column: 2;
-    align-self: end;
+    justify-self: stretch;
     min-width: 0;
+  }
+  .formulario--magias > .segmentos button {
+    flex-basis: 0;
+  }
+  .formulario--magias .magias__circulos ul {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+    border: 1px solid var(--linha-forte);
+    border-radius: var(--raio);
+  }
+  .formulario--magias .magias__circulos li {
+    padding: var(--e-8);
+    text-align: center;
+  }
+  .formulario--magias .magias__circulos li + li {
+    border-left: 1px solid var(--linha-forte);
   }
   .formulario--magias > .magias {
     display: grid;
