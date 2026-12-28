@@ -40,7 +40,7 @@ const CORES = {
     folha: ['#4d7a35', '#5f8838', '#3e6d37', '#718c36', '#9a8a34'],
     pinho: ['#2f5a3a', '#3a6440', '#294f37'],
     tronco: '#5a3c22',
-    rocha: ['#8d857a', '#7f7a74', '#988b78'],
+    rocha: ['#9a8260', '#8c7a62', '#a38a66'],
     neve: '#eef0ee',
     relva: '#7f9148',
     junco: '#8d8a3a',
@@ -335,7 +335,7 @@ function pintor(g: Ctx, visao: Visao, semente: number) {
         risco,
         mao ? 1.1 : 0.8,
       )
-      for (let k = 0; k < 6; k++) pedregulho(R(2, 4.5), R(-r, r), R(-3, 7))
+      if (mao) for (let k = 0; k < 6; k++) pedregulho(R(2, 4.5), R(-r, r), R(-3, 7))
     },
     colina(r) {
       sombra(r * 0.3, r * (cima ? 0.15 : 0), r * 1.15, r * (cima ? 0.8 : 0.22))

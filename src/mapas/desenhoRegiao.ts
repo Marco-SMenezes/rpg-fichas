@@ -162,6 +162,8 @@ const noRelevo = (X: number, Y: number) =>
 
 function fundoPintado(r: Regiao) {
   const res = RES_PINTADO
+  // Desenhadas: o chão fica plano na serra e as montanhas vão por cima, uma a uma.
+  const planas = r.montanhas === 'desenhadas'
   const w = Math.round(LARGURA * res)
   const h = Math.round(ALTURA * res)
   const n = w * h
@@ -195,15 +197,11 @@ function fundoPintado(r: Regiao) {
       const m = q * q * (3 - 2 * q)
       M[i] = m
       let a = 0
-      if (m > 0) {
-        const crista = 1 - Math.abs(fbm(X / 74 + 9, Y / 58, 4) * 2.06 - 1)
-        const fina = 1 - Math.abs(fbm(X / 27, Y / 23 + 5, 3) * 2.2 - 1)
-        a = m * (10 + Math.max(0, crista) ** 3 * 100 + Math.max(0, fina) ** 2 * 9)
-      }
+      if (m > 0 && !planas) a = m * (12 + Math.max(0, fbm(X / 80 + 9, Y / 64, 3) - 0.28) * 260)
       const c = Math.max(0, colina[i]! - 0.25) / 0.75
       if (c > 0) a += c * Math.max(0, fbm(X / 38 + 3, Y / 30, 3) - 0.3) * 75
       altura[i] = a
-      E[i] = a + fbm(X / 150, Y / 150, 4) * 20 + (m > 0 ? m * fbm(X / 9, Y / 9, 2) * 5 : 0)
+      E[i] = a + fbm(X / 150, Y / 150, 4) * 20 + (m > 0 && !planas ? m * fbm(X / 9, Y / 9, 2) * 6 : 0)
     }
 
   const cor = new Uint8ClampedArray(n * 3)
@@ -232,9 +230,11 @@ function fundoPintado(r: Regiao) {
         // Do verde do pé ao capim seco, à terra, à pedra e à neve, sem degrau.
         const sobe = a + (fbm(X / 21, Y / 21, 3) - 0.45) * 30
         c = mistura(c, [128, 122, 78], (sobe - 14) / 22)
-        c = mistura(c, [130, 108, 80], (sobe - 34) / 24)
-        c = mistura(c, fbm(X / 19, Y / 17, 3) > 0.47 ? [138, 126, 110] : [118, 106, 94], (sobe - 54) / 24)
-        c = mistura(c, [232, 232, 226], ((sobe - 100 + (fbm(X / 13, Y / 15, 3) - 0.45) * 44) / 16) * M[i]!)
+        c = mistura(c, [130, 108, 80], (sobe - 52) / 24)
+        c = mistura(c, fbm(X / 19, Y / 17, 3) > 0.47 ? [138, 126, 110] : [118, 106, 94], (sobe - 68) / 24)
+        c = mistura(c, [232, 232, 226], ((sobe - 84 + (fbm(X / 13, Y / 15, 3) - 0.45) * 44) / 16) * M[i]!)
+        // Terra pedregosa no pé das montanhas desenhadas.
+        if (planas) c = mistura(c, [132, 118, 94], M[i]! * 1.5 * (fbm(X / 40, Y / 36, 3) - 0.12))
         if (brejo[i]! > 0.05) c = mistura(c, fbm(X / 17, Y / 13, 3) > 0.53 ? [58, 88, 88] : [88, 98, 62], (brejo[i]! - 0.15) * 2.2)
         c = mistura(c, [190, 170, 124], (1 - ateMar[i]! / 14) * (1 - M[i]!))
         const s = 0.55 + Math.max(0, luz) * 0.66
@@ -472,7 +472,7 @@ function rosa(g: Ctx, x: number, y: number, raio: number, cor: string, claro: st
 
 let guardado: { chave: string; tela: HTMLCanvasElement } | null = null
 function fundo(r: Regiao) {
-  const chave = `${r.estilo}:${r.terreno}`
+  const chave = `${r.estilo}:${r.montanhas ?? ''}:${r.terreno}`
   // O relevo acompanha o fundo pintado que está guardado.
   if (guardado?.chave !== chave || (r.estilo === 'pintado' && relevo?.terreno !== r.terreno))
     guardado = { chave, tela: r.estilo === 'pintado' ? fundoPintado(r) : r.estilo === 'pergaminho' ? fundoPergaminho(r) : fundoHexagonos(r) }
@@ -557,10 +557,12 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   }
   // Pinheiros e folhosas em manchas, não misturados um a um.
   plantas(pintado ? 13 : 17, 3, 'm', 12, (s, x, y) => [fbm(x / 70 + 5, y / 70, 3) > 0.47 ? 'pinheiro' : 'folhosa', 6 + s * 5])
-  plantas(27, 31, 's', 10, (s) => [s < 0.55 ? 'pedra' : 'pinheiro', 3 + s * 4])
+  // No pintado a serra é só a montanha, sem árvore nem pedra solta.
+  if (!pintado) plantas(27, 31, 's', 10, (s) => [s < 0.55 ? 'pedra' : 'pinheiro', 3 + s * 4])
   plantas(52, 19, 'h', 12, (s) => [s < 0.5 ? 'folhosa' : 'pedra', 4 + s * 4])
   plantas(23, 11, 'b', 12, (s) => [s < 0.12 ? 'seca' : 'junco', 9 + s * 5])
   // No pergaminho os montes são desenhados; no pintado eles já são o relevo do chão.
+  if (pintado && r.montanhas === 'desenhadas') plantas(66, 23, 's', 22, (s) => ['pico', 30 + s * 30])
   if (!pintado) {
     plantas(46, 23, 's', 24, (s) => ['pico', 24 + s * 24])
     plantas(40, 17, 'h', 18, (s) => ['colina', 17 + s * 13])
@@ -583,7 +585,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       const i = noRelevo(p.x, p.y)
       const a = relevo.altura[i]!
       // Nada atrás de um pico, e árvore não cresce no alto da serra.
-      if (!relevo.visivel[i] || (p.planta !== 'pedra' && a > 34)) continue
+      if (!relevo.visivel[i] || (p.planta !== 'pedra' && p.planta !== 'pico' && a > 42)) continue
       y -= a
     }
     // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.

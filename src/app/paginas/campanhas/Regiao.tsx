@@ -437,6 +437,16 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               regiao.casas ?? 'pintado',
               (v) => mudar(v === (regiao.casas ?? 'pintado') ? regiao : { ...regiao, casas: v === 'cima' ? 'cima' : undefined }),
             )}
+          {regiao.estilo === 'pintado' &&
+            segmentos(
+              'Montanhas',
+              [
+                { valor: 'relevo', nome: 'Em relevo' },
+                { valor: 'desenhadas', nome: 'Desenhadas' },
+              ],
+              regiao.montanhas ?? 'relevo',
+              (v) => mudar(v === (regiao.montanhas ?? 'relevo') ? regiao : { ...regiao, montanhas: v === 'desenhadas' ? 'desenhadas' : undefined }),
+            )}
           <label className="mapa__marca">
             <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
             Os jogadores podem ver este mapa
