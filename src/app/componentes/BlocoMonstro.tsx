@@ -158,6 +158,11 @@ export function BlocoMonstro({
     (m.subtipo ? ` (${m.subtipo})` : '') +
     (m.classe ? `, ${m.classe.toLowerCase()}` : '')
   const linhaDoTipo = m.linhaDoTipo ?? (m.tendencia ? `${tipo}, ${m.tendencia}` : tipo)
+  const imagens = m.nomeOriginal && (
+    <a className="bloco-monstro__imagens" href={linkDeImagens(m.nomeOriginal)} target="_blank" rel="noreferrer">
+      Ver imagens
+    </a>
+  )
   const salvaguardas = ATRIBUTOS.filter((a) => m.salvaguardas[a.id] !== undefined)
     .map((a) => `${a.nome.slice(0, 3)} ${sinal(m.salvaguardas[a.id]!)}`)
     .join(', ')
@@ -167,7 +172,10 @@ export function BlocoMonstro({
         <header className="bloco-monstro__topo">
           <div>
             <h2>{m.nome}</h2>
-            <p className="suave">{`${painel.papel} · ${linhaDoTipo}`}</p>
+            <p className="suave">
+              {`${painel.papel} · ${linhaDoTipo}`}
+              {imagens}
+            </p>
           </div>
           {painel.acao}
         </header>
@@ -175,7 +183,10 @@ export function BlocoMonstro({
       <div className="bloco-monstro__numeros">
         {!painel && (
           <header className="bloco-monstro__cabeca">
-            <p className="suave">{linhaDoTipo}</p>
+            <p className="suave">
+              {linhaDoTipo}
+              {imagens}
+            </p>
           </header>
         )}
         <Linhas
@@ -237,11 +248,6 @@ export function BlocoMonstro({
           ]}
         />
         <p className="bloco-monstro__nd">{`Nível de desafio ${m.nd} (${m.xp.toLocaleString('pt-BR')} XP${m.xpNoCovil ? `; ${m.xpNoCovil.toLocaleString('pt-BR')} no covil` : ''})`}</p>
-        {m.nomeOriginal && (
-          <a className="bloco-monstro__imagens" href={linkDeImagens(m.nomeOriginal)} target="_blank" rel="noreferrer">
-            Ver imagens
-          </a>
-        )}
       </div>
       <div className="bloco-monstro__textos">
         {m.tracos.length > 0 && (

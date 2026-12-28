@@ -3984,11 +3984,14 @@ html.na-aba-dados .resultado {
 .bloco-monstro__cabeca .suave {
   font-style: italic;
 }
+/* Na linha do tipo: o enchimento aumenta a área de toque sem empurrar a linha. */
 .bloco-monstro__imagens {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
-  justify-self: start;
+  display: inline-block;
+  margin-inline-start: var(--e-12);
+  padding-block: var(--e-12);
+  margin-block: calc(-1 * var(--e-12));
+  font-style: normal;
+  white-space: nowrap;
 }
 .bloco-monstro__linhas {
   display: grid;
