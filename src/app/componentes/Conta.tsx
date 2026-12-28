@@ -5,7 +5,7 @@ import {
   criarConta,
   entrarComSenha,
   enviarCodigo,
-  pedirNovaSenha,
+  pedirSenhaNova,
   resolverOutraConta,
   sair,
   sincronizar,
@@ -210,26 +210,37 @@ function EntrarComSenha({ criar, erroInicial, email, aoMudarEmail, aoEsquecer }:
 }
 
 function EsqueciASenha({ email, aoMudarEmail, aoVoltar }: { email: string; aoMudarEmail: (email: string) => void; aoVoltar: () => void }) {
-  const [enviado, setEnviado] = useState(false)
+  const [senha, setSenha] = useState('')
+  const [confirmacao, setConfirmacao] = useState('')
+  const [ver, setVer] = useState(false)
+  const [codigo, setCodigo] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
+    const problema = problemaNaSenha(senha) ?? (senha !== confirmacao ? 'As duas senhas estão diferentes.' : null)
+    if (problema) {
+      setErro(problema)
+      return
+    }
     setOcupado(true)
     setErro('')
-    const falha = await pedirNovaSenha(email.trim())
+    const r = await pedirSenhaNova(email.trim(), senha)
     setOcupado(false)
-    if (falha) setErro(falha)
-    else setEnviado(true)
+    if ('erro' in r) setErro(r.erro)
+    else setCodigo(r.codigo)
   }
 
-  if (enviado)
+  if (codigo)
     return (
       <div className="conta conta--form">
-        <p role="status">
-          Se houver uma conta com <strong>{email.trim()}</strong>, o link chega em alguns minutos. Olhe também a caixa de spam.
-        </p>
+        <div role="status">
+          <p>
+            Pedido feito. Diga este código ao dono do Tomo: <strong className="numeros">{codigo}</strong>
+          </p>
+          <p>Quando ele aprovar, entre com a senha nova.</p>
+        </div>
         <button type="button" className="botao" onClick={aoVoltar}>
           Voltar para entrar
         </button>
@@ -238,6 +249,7 @@ function EsqueciASenha({ email, aoMudarEmail, aoVoltar }: { email: string; aoMud
 
   return (
     <form className="conta conta--form" onSubmit={enviar}>
+      <p>Escolha a senha nova. Ela passa a valer quando o dono do Tomo aprovar.</p>
       <label className="campo">
         <span className="rotulo">E-mail</span>
         <input
@@ -252,6 +264,40 @@ function EsqueciASenha({ email, aoMudarEmail, aoVoltar }: { email: string; aoMud
           placeholder="voce@exemplo.com…"
         />
       </label>
+      <label className="campo">
+        <span className="rotulo">Senha nova</span>
+        <span className="conta__senha">
+          <input
+            type={ver ? 'text' : 'password'}
+            name="senha"
+            autoComplete="new-password"
+            required
+            minLength={MINIMO_DA_SENHA}
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
+          />
+          <button
+            type="button"
+            className="botao botao--fantasma botao--icone"
+            onClick={() => setVer(!ver)}
+            aria-label={ver ? 'Esconder senha' : 'Mostrar senha'}
+          >
+            <Icone nome={ver ? 'olho_fechado' : 'olho'} />
+          </button>
+        </span>
+        <span className="campo__ajuda">{REGRA_DA_SENHA}</span>
+      </label>
+      <label className="campo">
+        <span className="rotulo">Confirmar senha</span>
+        <input
+          type={ver ? 'text' : 'password'}
+          name="confirmacao"
+          autoComplete="new-password"
+          required
+          value={confirmacao}
+          onChange={(e) => setConfirmacao(e.target.value)}
+        />
+      </label>
       {erro && (
         <p className="aviso" role="alert">
           {erro}
@@ -259,7 +305,7 @@ function EsqueciASenha({ email, aoMudarEmail, aoVoltar }: { email: string; aoMud
       )}
       <div className="acoes">
         <button type="submit" className="botao botao--primario" disabled={ocupado}>
-          {ocupado ? 'Enviando…' : 'Enviar link'}
+          {ocupado ? 'Enviando…' : 'Pedir a troca'}
         </button>
         <button type="button" className="botao botao--fantasma" onClick={aoVoltar}>
           Voltar

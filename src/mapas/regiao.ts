@@ -1,0 +1,194 @@
+/**
+ * Mapa de região (reinos, estradas, cidades): regras puras. O terreno é uma grade fina, uma letra por célula;
+ * rios, estradas e lugares usam as mesmas unidades (célula), com casas decimais.
+ */
+export const COLUNAS = 40
+export const LINHAS = 52
+
+export const TERRENOS = [
+  { letra: 'c', nome: 'Campo' },
+  { letra: 'm', nome: 'Mata' },
+  { letra: 'h', nome: 'Colinas' },
+  { letra: 's', nome: 'Montanhas' },
+  { letra: 'b', nome: 'Brejo' },
+  { letra: 'a', nome: 'Mar' },
+] as const
+export type Terreno = (typeof TERRENOS)[number]['letra']
+
+export const ESTILOS_DE_REGIAO = [
+  { tipo: 'pergaminho', nome: 'Pergaminho' },
+  { tipo: 'pintado', nome: 'Pintado' },
+  { tipo: 'hexagonos', nome: 'Hexágonos' },
+] as const
+export type EstiloDeRegiao = (typeof ESTILOS_DE_REGIAO)[number]['tipo']
+
+/** `nome` é só um letreiro (mata, serra, mar), sem desenho. */
+export const TIPOS_DE_LUGAR = [
+  { tipo: 'cidade', nome: 'Cidade murada' },
+  { tipo: 'vila', nome: 'Vila' },
+  { tipo: 'aldeia', nome: 'Aldeia de pedra' },
+  { tipo: 'palafitas', nome: 'Palafitas' },
+  { tipo: 'forte', nome: 'Forte' },
+  { tipo: 'ruina', nome: 'Ruína' },
+  { tipo: 'navio', nome: 'Navio' },
+  { tipo: 'nome', nome: 'Só o nome' },
+] as const
+export type TipoDeLugar = (typeof TIPOS_DE_LUGAR)[number]['tipo']
+
+export interface Ponto {
+  x: number
+  y: number
+}
+export interface Lugar extends Ponto {
+  tipo: TipoDeLugar
+  nome: string
+  descricao?: string
+  /** Anotação da campanha ligada ao lugar. */
+  anotacaoId?: string
+  /** Mapa de batalha ligado ao lugar. */
+  mapaId?: string
+}
+export interface Regiao {
+  regiao: 1
+  estilo: EstiloDeRegiao
+  terreno: string
+  rios: Ponto[][]
+  estradas: Ponto[][]
+  lugares: Lugar[]
+}
+
+const MAX_TRACOS = 60
+const MAX_PONTOS = 80
+const MAX_LUGARES = 80
+
+export const regiaoVazia = (): Regiao => ({
+  regiao: 1,
+  estilo: 'pintado',
+  terreno: 'c'.repeat(COLUNAS * LINHAS),
+  rios: [],
+  estradas: [],
+  lugares: [],
+})
+
+export const ehRegiao = (dados: unknown): boolean => !!dados && (dados as { regiao?: unknown }).regiao === 1
+
+const dentroDoMapa = (p: unknown): p is Ponto => {
+  const q = p as Ponto
+  return !!q && Number.isFinite(q.x) && Number.isFinite(q.y) && q.x >= 0 && q.y >= 0 && q.x <= COLUNAS && q.y <= LINHAS
+}
+const casas = (n: number) => Math.round(n * 10) / 10
+const arredondar = (p: Ponto): Ponto => ({ x: casas(p.x), y: casas(p.y) })
+
+export function normalizarRegiao(x: unknown): Regiao {
+  const d = (x ?? {}) as Partial<Regiao>
+  const terreno = String(d.terreno ?? '')
+    .replace(/[^cmhsba]/g, 'c')
+    .padEnd(COLUNAS * LINHAS, 'c')
+    .slice(0, COLUNAS * LINHAS)
+  const tracos = (t: unknown): Ponto[][] =>
+    (Array.isArray(t) ? t : [])
+      .filter((l): l is Ponto[] => Array.isArray(l))
+      .map((l) => l.filter(dentroDoMapa))
+      .filter((l) => l.length > 1)
+      .slice(0, MAX_TRACOS)
+  const texto = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : undefined)
+  const lugares = (Array.isArray(d.lugares) ? d.lugares : [])
+    .filter((l) => dentroDoMapa(l) && TIPOS_DE_LUGAR.some((t) => t.tipo === l.tipo))
+    .slice(0, MAX_LUGARES)
+    .map((l) => {
+      const descricao = texto(l.descricao, 300)
+      const anotacaoId = texto(l.anotacaoId, 40)
+      const mapaId = texto(l.mapaId, 40)
+      return {
+        x: l.x,
+        y: l.y,
+        tipo: l.tipo,
+        nome: texto(l.nome, 40) ?? '',
+        ...(descricao && { descricao }),
+        ...(anotacaoId && { anotacaoId }),
+        ...(mapaId && { mapaId }),
+      }
+    })
+  return {
+    regiao: 1,
+    estilo: ESTILOS_DE_REGIAO.find((e) => e.tipo === d.estilo)?.tipo ?? 'pintado',
+    terreno,
+    rios: tracos(d.rios),
+    estradas: tracos(d.estradas),
+    lugares,
+  }
+}
+
+/** Distância de um ponto ao trecho entre `a` e `b`. */
+export function distancia(p: Ponto, a: Ponto, b: Ponto): number {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+}
+export const distanciaAoTraco = (p: Ponto, l: Ponto[]) => l.slice(1).reduce((m, b, i) => Math.min(m, distancia(p, l[i]!, b)), Infinity)
+
+/** Passa o pincel pelo caminho do dedo. */
+export function pintar(r: Regiao, caminho: Ponto[], terreno: Terreno, raio: number): Regiao {
+  const t = r.terreno.split('')
+  const trechos = caminho.length > 1 ? caminho : [caminho[0]!, caminho[0]!]
+  let mudou = false
+  for (let i = 1; i < trechos.length; i++) {
+    const a = trechos[i - 1]!
+    const b = trechos[i]!
+    for (let y = Math.max(0, Math.floor(Math.min(a.y, b.y) - raio)); y <= Math.min(LINHAS - 1, Math.ceil(Math.max(a.y, b.y) + raio)); y++)
+      for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x) - raio)); x <= Math.min(COLUNAS - 1, Math.ceil(Math.max(a.x, b.x) + raio)); x++) {
+        const i2 = y * COLUNAS + x
+        if (t[i2] !== terreno && distancia({ x: x + 0.5, y: y + 0.5 }, a, b) <= raio) {
+          t[i2] = terreno
+          mudou = true
+        }
+      }
+  }
+  return mudou ? { ...r, terreno: t.join('') } : r
+}
+
+/** Tira os pontos que quase não mudam o desenho (Ramer-Douglas-Peucker). */
+export function simplificar(l: Ponto[], folga = 0.35): Ponto[] {
+  if (l.length < 3) return l
+  const a = l[0]!
+  const b = l[l.length - 1]!
+  let longe = 0
+  let i = 0
+  for (let k = 1; k < l.length - 1; k++) {
+    const d = distancia(l[k]!, a, b)
+    if (d > longe) [longe, i] = [d, k]
+  }
+  return longe <= folga ? [a, b] : [...simplificar(l.slice(0, i + 1), folga).slice(0, -1), ...simplificar(l.slice(i), folga)]
+}
+
+export function tracar(r: Regiao, qual: 'rios' | 'estradas', caminho: Ponto[]): Regiao {
+  const limpo = simplificar(caminho.filter(dentroDoMapa)).slice(0, MAX_PONTOS).map(arredondar)
+  const comprimento = limpo.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - limpo[i]!.x, p.y - limpo[i]!.y), 0)
+  if (comprimento < 1 || r[qual].length >= MAX_TRACOS) return r
+  return { ...r, [qual]: [...r[qual], limpo] }
+}
+
+export function porLugar(r: Regiao, lugar: Lugar): Regiao {
+  if (r.lugares.length >= MAX_LUGARES || !dentroDoMapa(lugar)) return r
+  return { ...r, lugares: [...r.lugares, { ...lugar, ...arredondar(lugar) }] }
+}
+
+/** O lugar tocado, se houver; o mais perto ganha. */
+export function lugarEm(r: Regiao, p: Ponto): Lugar | null {
+  const perto = r.lugares
+    .map((l) => ({ l, d: Math.hypot(l.x - p.x, l.y - p.y) }))
+    .filter(({ d }) => d <= 2.6)
+    .sort((a, b) => a.d - b.d)[0]
+  return perto?.l ?? null
+}
+
+export function apagarEm(r: Regiao, p: Ponto): Regiao {
+  const lugar = lugarEm(r, p)
+  if (lugar) return { ...r, lugares: r.lugares.filter((l) => l !== lugar) }
+  for (const qual of ['estradas', 'rios'] as const) {
+    const traco = r[qual].find((l) => distanciaAoTraco(p, l) <= 1)
+    if (traco) return { ...r, [qual]: r[qual].filter((l) => l !== traco) }
+  }
+  return r
+}

@@ -1,0 +1,453 @@
+/** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { ALTURA, CELULA, LARGURA, carregarImagens, desenharRegiao, type Imagens } from '../../../mapas/desenhoRegiao'
+import {
+  COLUNAS,
+  ESTILOS_DE_REGIAO,
+  LINHAS,
+  TERRENOS,
+  TIPOS_DE_LUGAR,
+  apagarEm,
+  lugarEm,
+  pintar,
+  porLugar,
+  tracar,
+  type Lugar,
+  type Ponto,
+  type Regiao,
+  type Terreno,
+  type TipoDeLugar,
+} from '../../../mapas/regiao'
+import { listarAnotacoes } from '../../../nuvem/anotacoes'
+import type { MinhaCampanha } from '../../../nuvem/campanhas'
+import { apagarMapa, salvarMapa, type MapaSalvo, type RegiaoSalva } from '../../../nuvem/mapas'
+import { Dialogo } from '../../componentes/Dialogo'
+import { Icone } from '../../componentes/Icone'
+import { caminho } from '../../rotas'
+import { useCarga } from './usarCarga'
+
+const FERRAMENTAS = [
+  { id: 'mover', nome: 'Mover' },
+  { id: 'terreno', nome: 'Terreno' },
+  { id: 'rios', nome: 'Rio' },
+  { id: 'estradas', nome: 'Estrada' },
+  { id: 'lugar', nome: 'Lugar' },
+  { id: 'apagar', nome: 'Apagar' },
+] as const
+type Ferramenta = (typeof FERRAMENTAS)[number]['id']
+const PINCEIS = [
+  { raio: 1, nome: 'Fino' },
+  { raio: 2.2, nome: 'Médio' },
+  { raio: 4.5, nome: 'Largo' },
+]
+
+/** O lugar na janela; `antigo` é o que está sendo mudado. */
+type Edicao = { antigo: Lugar | null; lugar: Lugar }
+
+export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: RegiaoSalva; mapas: MapaSalvo[] }) {
+  const [regiao, setRegiao] = useState(salva.dados)
+  const [nome, setNome] = useState(salva.nome)
+  const [ferramenta, setFerramenta] = useState<Ferramenta>(salva.dados.lugares.length ? 'mover' : 'terreno')
+  const [terreno, setTerreno] = useState<Terreno>('a')
+  const [raio, setRaio] = useState(2.2)
+  const [tipo, setTipo] = useState<TipoDeLugar>('vila')
+  const [traco, setTraco] = useState<Ponto[]>([])
+  const [passado, setPassado] = useState<Regiao[]>([])
+  const [marcado, setMarcado] = useState<Lugar | null>(null)
+  const [edicao, setEdicao] = useState<Edicao | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
+  const [erro, setErro] = useState('')
+  const [apagando, setApagando] = useState(false)
+  const [imagens, setImagens] = useState<Imagens | null>(null)
+  const notas = useCarga(() => listarAnotacoes(c.id), [c.id])
+  const tela = useRef<HTMLCanvasElement>(null)
+  // O lugar que o dedo está levando, e se já saiu do lugar.
+  const levando = useRef<{ lugar: Lugar; antes: Regiao; andou: boolean } | null>(null)
+
+  useEffect(() => {
+    let vivo = true
+    // Os nomes do mapa usam a letra do site: espera ela chegar antes de desenhar.
+    void Promise.all([carregarImagens(), document.fonts.load('700 30px Alegreya'), document.fonts.load('italic 400 30px Alegreya')]).then(
+      ([i]) => vivo && setImagens(i),
+    )
+    return () => {
+      vivo = false
+    }
+  }, [])
+  useEffect(() => {
+    if (!imagens) return
+    const q = requestAnimationFrame(() => {
+      desenharRegiao(tela.current!, regiao, imagens, marcado)
+      setTraco((t) => (t.length ? [] : t))
+    })
+    return () => cancelAnimationFrame(q)
+  }, [regiao, imagens, marcado])
+
+  const mudar = (nova: Regiao) => {
+    if (nova === regiao) return false
+    setPassado((p) => [...p, regiao].slice(-30))
+    setRegiao(nova)
+    return true
+  }
+
+  // Salva sozinho um instante depois da última mudança, e na hora ao sair da tela.
+  const atual = useRef({ nome: salva.nome, regiao: salva.dados })
+  const gravado = useRef(atual.current)
+  atual.current = { nome, regiao }
+  const fila = useRef(Promise.resolve())
+  const gravar = useRef(() => {
+    fila.current = fila.current.then(async () => {
+      const v = atual.current
+      if (v.nome === gravado.current.nome && v.regiao === gravado.current.regiao) return
+      setEstado('Salvando…')
+      try {
+        await salvarMapa(salva.id, v.nome, v.regiao)
+        gravado.current = v
+        setEstado('Salvo')
+        setErro('')
+      } catch (e) {
+        setEstado('Não salvou')
+        setErro(e instanceof Error ? e.message : 'Não foi possível salvar o mapa.')
+      }
+    })
+    return fila.current
+  }).current
+  useEffect(() => {
+    const t = setTimeout(() => void gravar(), 700)
+    return () => clearTimeout(t)
+  }, [nome, regiao, gravar])
+  useEffect(() => () => void gravar(), [gravar])
+
+  const ponto = (e: PointerEvent): Ponto => {
+    const q = tela.current!.getBoundingClientRect()
+    return {
+      x: Math.max(0, Math.min(COLUNAS, ((e.clientX - q.left) / q.width) * COLUNAS)),
+      y: Math.max(0, Math.min(LINHAS, ((e.clientY - q.top) / q.height) * LINHAS)),
+    }
+  }
+  const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas'
+
+  const baixou = (e: PointerEvent) => {
+    if (!e.isPrimary || ferramenta === 'mover') return
+    const p = ponto(e)
+    e.currentTarget.setPointerCapture(e.pointerId)
+    if (tracando) setTraco([p])
+    else if (ferramenta === 'lugar') {
+      const lugar = lugarEm(regiao, p)
+      levando.current = lugar && { lugar, antes: regiao, andou: false }
+    }
+  }
+  const andou = (e: PointerEvent) => {
+    if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+    const p = ponto(e)
+    if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
+    const l = levando.current
+    if (!l || (!l.andou && Math.hypot(p.x - l.lugar.x, p.y - l.lugar.y) < 1)) return
+    const novo = { ...l.lugar, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }
+    setRegiao((r) => ({ ...r, lugares: r.lugares.map((x) => (x === l.lugar ? novo : x)) }))
+    l.lugar = novo
+    l.andou = true
+  }
+  const soltou = (e: PointerEvent) => {
+    if (!e.isPrimary) return
+    const p = ponto(e)
+    if (ferramenta === 'mover') return setMarcado(lugarEm(regiao, p))
+    if (tracando) {
+      if (!traco.length) return
+      const caminhoDoDedo = [...traco, p]
+      const mudou = mudar(ferramenta === 'terreno' ? pintar(regiao, caminhoDoDedo, terreno, raio) : tracar(regiao, ferramenta, caminhoDoDedo))
+      // O risco do dedo fica na tela até o mapa novo ser desenhado.
+      if (!mudou) setTraco([])
+    } else if (ferramenta === 'apagar') {
+      mudar(apagarEm(regiao, p))
+      setMarcado(null)
+    } else {
+      const l = levando.current
+      levando.current = null
+      if (l?.andou) {
+        setPassado((h) => [...h, l.antes].slice(-30))
+        setMarcado(l.lugar)
+      } else if (l) setEdicao({ antigo: l.lugar, lugar: l.lugar })
+      else setEdicao({ antigo: null, lugar: { x: p.x, y: p.y, tipo, nome: '' } })
+    }
+  }
+  const cancelou = () => {
+    setTraco([])
+    if (levando.current) setRegiao(levando.current.antes)
+    levando.current = null
+  }
+
+  const guardarLugar = () => {
+    const { antigo, lugar } = edicao!
+    const limpo = { ...lugar, nome: lugar.nome.trim() }
+    if (antigo) mudar({ ...regiao, lugares: regiao.lugares.map((l) => (l === antigo ? limpo : l)) })
+    else mudar(porLugar(regiao, limpo))
+    setTipo(limpo.tipo)
+    setMarcado(null)
+    setEdicao(null)
+  }
+  const campo = (mudanca: Partial<Lugar>) => setEdicao((e) => e && { ...e, lugar: { ...e.lugar, ...mudanca } })
+  const escolhido = marcado && regiao.lugares.includes(marcado) ? marcado : null
+  const nota = escolhido?.anotacaoId && notas.dados?.find((n) => n.id === escolhido.anotacaoId)
+  const batalha = escolhido?.mapaId && mapas.find((m) => m.id === escolhido.mapaId)
+
+  const segmentos = <T extends string | number>(
+    rotulo: string,
+    opcoes: readonly { valor: T; nome: string }[],
+    atual: T,
+    escolher: (v: T) => void,
+  ) => (
+    <div className="segmentos regiao__opcoes" role="group" aria-label={rotulo}>
+      {opcoes.map((o) => (
+        <button key={o.valor} type="button" aria-pressed={atual === o.valor} onClick={() => escolher(o.valor)}>
+          {o.nome}
+        </button>
+      ))}
+    </div>
+  )
+
+  return (
+    <section className="bloco mapas regiao" aria-label={`Editor do mapa ${nome}`}>
+      <div className="mapas__cabeca">
+        <a className="botao botao--fantasma" href={caminho.campanha(c.id, 'mapas')}>
+          <Icone nome="voltar" />
+          Mapas
+        </a>
+        <span className="suave" role="status">
+          {estado}
+        </span>
+      </div>
+      <label className="mapas__nome">
+        Nome
+        <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
+      </label>
+      {erro && (
+        <p className="aviso" role="alert">
+          {erro}
+        </p>
+      )}
+      {segmentos(
+        'Ferramentas',
+        FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
+        ferramenta,
+        setFerramenta,
+      )}
+      {ferramenta === 'terreno' && (
+        <>
+          {segmentos(
+            'Terreno',
+            TERRENOS.map((t) => ({ valor: t.letra, nome: t.nome })),
+            terreno,
+            setTerreno,
+          )}
+          {segmentos(
+            'Pincel',
+            PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
+            raio,
+            setRaio,
+          )}
+        </>
+      )}
+      {ferramenta === 'lugar' &&
+        segmentos(
+          'Tipo de lugar',
+          TIPOS_DE_LUGAR.map((t) => ({ valor: t.tipo, nome: t.nome })),
+          tipo,
+          setTipo,
+        )}
+      <div className="regiao__quadro">
+        <div className="regiao__folha" style={{ width: `${zoom * 100}%` }}>
+          <canvas
+            ref={tela}
+            className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
+            width={LARGURA}
+            height={ALTURA}
+            role="img"
+            aria-label={`Mapa ${nome}`}
+            onPointerDown={baixou}
+            onPointerMove={andou}
+            onPointerUp={soltou}
+            onPointerCancel={cancelou}
+          />
+          {traco.length > 0 && (
+            <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
+              <polyline
+                points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x * CELULA},${p.y * CELULA}`).join(' ')}
+                style={{ strokeWidth: ferramenta === 'terreno' ? raio * 2 * CELULA : 9 }}
+              />
+            </svg>
+          )}
+        </div>
+      </div>
+      {escolhido && (
+        <div className="regiao__ficha" role="region" aria-label={escolhido.nome || 'Lugar sem nome'}>
+          <h3>{escolhido.nome || 'Lugar sem nome'}</h3>
+          {escolhido.descricao && <p>{escolhido.descricao}</p>}
+          <div className="mapa__linha">
+            {nota && (
+              <a className="botao" href={caminho.campanha(c.id, 'anotacoes', nota.id)}>
+                Abrir anotação
+              </a>
+            )}
+            {batalha && (
+              <a className="botao botao--primario" href={caminho.campanha(c.id, 'mapas', batalha.id)}>
+                Abrir o mapa
+              </a>
+            )}
+            <button type="button" className="botao" onClick={() => setEdicao({ antigo: escolhido, lugar: escolhido })}>
+              Editar
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="mapa__controles">
+        <div className="mapa__linha">
+          <button
+            type="button"
+            className="botao"
+            disabled={!passado.length}
+            onClick={() => {
+              setRegiao(passado[passado.length - 1]!)
+              setPassado((p) => p.slice(0, -1))
+              setMarcado(null)
+            }}
+          >
+            Desfazer
+          </button>
+          <button
+            type="button"
+            className="botao mapa__zoom"
+            aria-label="Diminuir o zoom"
+            disabled={zoom <= 1}
+            onClick={() => setZoom((z) => z - 0.5)}
+          >
+            <Icone nome="menos" />
+          </button>
+          <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.5)}>
+            <Icone nome="mais" />
+          </button>
+        </div>
+        {segmentos(
+          'Estilo do mapa',
+          ESTILOS_DE_REGIAO.map((e) => ({ valor: e.tipo, nome: e.nome })),
+          regiao.estilo,
+          (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
+        )}
+        <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
+          <Icone nome="lixo" />
+          Apagar mapa
+        </button>
+      </div>
+      <Dialogo
+        aberto={!!edicao}
+        titulo={edicao?.antigo ? 'Editar lugar' : 'Novo lugar'}
+        aoFechar={() => setEdicao(null)}
+        rodape={
+          <>
+            {edicao?.antigo && (
+              <button
+                type="button"
+                className="botao botao--fantasma"
+                onClick={() => {
+                  mudar({ ...regiao, lugares: regiao.lugares.filter((l) => l !== edicao.antigo) })
+                  setMarcado(null)
+                  setEdicao(null)
+                }}
+              >
+                Tirar do mapa
+              </button>
+            )}
+            <button
+              type="button"
+              className="botao botao--primario"
+              disabled={edicao?.lugar.tipo === 'nome' && !edicao.lugar.nome.trim()}
+              onClick={guardarLugar}
+            >
+              Guardar
+            </button>
+          </>
+        }
+      >
+        {edicao && (
+          <div className="regiao__campos">
+            <label>
+              Nome do lugar
+              <input value={edicao.lugar.nome} maxLength={40} onChange={(e) => campo({ nome: e.target.value })} />
+            </label>
+            <label>
+              Tipo
+              <select value={edicao.lugar.tipo} onChange={(e) => campo({ tipo: e.target.value as TipoDeLugar })}>
+                {TIPOS_DE_LUGAR.map((t) => (
+                  <option key={t.tipo} value={t.tipo}>
+                    {t.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Descrição
+              <textarea
+                rows={3}
+                maxLength={300}
+                value={edicao.lugar.descricao ?? ''}
+                onChange={(e) => campo({ descricao: e.target.value || undefined })}
+              />
+            </label>
+            <label>
+              Anotação ligada
+              <select value={edicao.lugar.anotacaoId ?? ''} onChange={(e) => campo({ anotacaoId: e.target.value || undefined })}>
+                <option value="">Nenhuma</option>
+                {notas.dados?.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.titulo || 'Sem título'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Mapa de batalha ligado
+              <select value={edicao.lugar.mapaId ?? ''} onChange={(e) => campo({ mapaId: e.target.value || undefined })}>
+                <option value="">Nenhum</option>
+                {mapas.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+      </Dialogo>
+      <Dialogo
+        aberto={apagando}
+        titulo={`Apagar ${nome}?`}
+        aoFechar={() => setApagando(false)}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={() => setApagando(false)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="botao botao--primario"
+              onClick={() =>
+                void apagarMapa(salva.id).then(
+                  () => {
+                    gravado.current = atual.current
+                    location.hash = caminho.campanha(c.id, 'mapas')
+                  },
+                  (e) => setErro(e.message),
+                )
+              }
+            >
+              Apagar
+            </button>
+          </>
+        }
+      >
+        <p>O desenho não volta.</p>
+      </Dialogo>
+    </section>
+  )
+}
