@@ -75,7 +75,7 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 - **Aviso** `.aviso` (perigo/erro) e **nota** `.nota` (informação): barra de 3px à esquerda.
 - **Diálogo** `.dialogo`: cabeça e rodapé fixos, só o corpo rola; `--larga` em tela larga.
 - **Vazio** `.vazio`: título + uma frase + a ação que resolve. Aba de campanha sem nada (Trilhas, Mapas): painel tracejado com título, botão e frase centralizados.
-- **Tela larga** (a partir de 1100px): nada de lista esticada numa coluna só. Guia e Bestiário usam três colunas (o item aberto cresce na própria coluna); o Elenco põe a lista à esquerda e a ficha escolhida ao lado.
+- **Tela larga** (a partir de 1100px): nada de lista esticada numa coluna só. Guia e Bestiário usam três colunas (o item aberto cresce na própria coluna); o Elenco põe a lista à esquerda e a ficha escolhida ao lado (nome e Editar no alto, traços e ações fechados com setinha).
 - **Ícones**: SVG de traço em `src/app/componentes/Icone.tsx`, sem emoji.
 - **Foco**: `:focus-visible` com anel de 2px em `--foco`, nunca removido.
 

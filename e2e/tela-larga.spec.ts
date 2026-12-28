@@ -4,7 +4,10 @@ import { campanha, ligarNuvem } from './nuvem-simulada'
 
 test('elenco: no computador a ficha fica ao lado da lista; no celular abre embaixo', async ({ page }, info) => {
   await ligarNuvem(page, { logado: false })
-  await guardarPersonagensDoMestre(page, [personagemDoMestre('Capitã Lia', 'aliado'), personagemDoMestre('Orc Chefe', 'inimigo')])
+  await guardarPersonagensDoMestre(page, [
+    personagemDoMestre('Capitã Lia', 'aliado'),
+    personagemDoMestre('Orc Chefe', 'inimigo', { tracos: [{ nome: 'Fúria', texto: 'Ataca com o machado.' }] }),
+  ])
   await page.goto('#/meus-personagens')
   const lista = page.locator('.lista__itens')
   const orc = page.locator('li.bestiario__item', { hasText: 'Orc Chefe' })
@@ -18,6 +21,12 @@ test('elenco: no computador a ficha fica ao lado da lista; no celular abre embai
     await expect(outra).toBeVisible()
     // Só a página rola: o painel não tem rolagem própria.
     expect(await outra.evaluate((el) => getComputedStyle(el).overflowY)).toBe('visible')
+    // Nome e Editar no alto; o traço começa fechado e a setinha abre.
+    await expect(outra.getByRole('heading', { name: 'Orc Chefe' })).toBeVisible()
+    await expect(outra.getByRole('link', { name: 'Editar' })).toBeVisible()
+    await expect(outra.getByText('Ataca com o machado.')).toBeHidden()
+    await outra.getByText('Fúria', { exact: true }).click()
+    await expect(outra.getByText('Ataca com o machado.')).toBeVisible()
     // A linha inteira do escolhido fica marcada, com o botão Editar dentro.
     await expect(orc.locator('.pj')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   } else {

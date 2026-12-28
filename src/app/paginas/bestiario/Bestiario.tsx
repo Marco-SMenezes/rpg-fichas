@@ -188,7 +188,18 @@ export function SeletorDeMonstro({
         </ul>
         {aoLado && (
           <section key={aoLado.id} ref={ficha} className="elenco-lado__ficha bestiario__bloco" aria-label={`Ficha de ${aoLado.nome}`}>
-            <BlocoMonstro m={aoLado} />
+            <BlocoMonstro
+              m={aoLado}
+              painel={{
+                papel: PAPEIS.find((p) => p.id === papelDe(aoLado))?.nome ?? 'Inimigo',
+                acao: (
+                  <a className="botao" href={caminho.monstro(aoLado.id)}>
+                    <Icone nome="ajustes" />
+                    Editar
+                  </a>
+                ),
+              }}
+            />
           </section>
         )}
       </div>

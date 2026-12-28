@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { ATRIBUTOS } from '../../regras/dnd5e/dados/atributos'
 import type { Monstro, TextoDeMonstro } from '../../regras/dnd5e/dados/monstros/tipos'
+import { Icone } from './Icone'
 
 type Trecho = { texto: string } | { mostrar: string; expressao: string; rotulo: string }
 
@@ -64,17 +65,29 @@ function Linha({ texto, nome, aoRolar }: { texto: string; nome: string; aoRolar:
   )
 }
 
-function Texto({ t, aoRolar }: { t: TextoDeMonstro; aoRolar: Rolar | undefined }) {
+/** Um traço ou ação. Com `dobrado`, só o nome aparece e a setinha abre o texto embaixo. */
+function Texto({ t, aoRolar, dobrado }: { t: TextoDeMonstro; aoRolar: Rolar | undefined; dobrado?: boolean }) {
   const linhas = t.texto.split('\n').filter((l) => l.trim())
-  return (
+  const fechado = dobrado && !!t.nome
+  const corpo = (
     <div className="bloco-monstro__texto">
       {linhas.map((l, i) => (
         <p key={i} className={l.startsWith('* ') ? 'bloco-monstro__item' : undefined}>
-          {i === 0 && t.nome && <strong className="bloco-monstro__nome-texto">{t.nome}. </strong>}
+          {i === 0 && t.nome && !fechado && <strong className="bloco-monstro__nome-texto">{t.nome}. </strong>}
           <Linha texto={l.replace(/^\* /, '')} nome={t.nome} aoRolar={aoRolar} />
         </p>
       ))}
     </div>
+  )
+  if (!fechado) return corpo
+  return (
+    <details className="bloco-monstro__dobra">
+      <summary>
+        <Icone nome="avancar" tamanho={16} />
+        {t.nome}
+      </summary>
+      {corpo}
+    </details>
   )
 }
 
@@ -96,36 +109,67 @@ function Linhas({ itens }: { itens: [string, ReactNode][] }) {
   )
 }
 
-function Secao({ titulo, itens, intro, aoRolar }: { titulo: string; itens: TextoDeMonstro[]; intro?: string; aoRolar: Rolar | undefined }) {
+function Secao({
+  titulo,
+  itens,
+  intro,
+  aoRolar,
+  dobrado,
+}: {
+  titulo: string
+  itens: TextoDeMonstro[]
+  intro?: string
+  aoRolar: Rolar | undefined
+  dobrado: boolean
+}) {
   if (!itens.length) return null
   return (
     <section className="bloco-monstro__secao">
       <h4>{titulo}</h4>
       {intro && <p>{intro}</p>}
       {itens.map((t, i) => (
-        <Texto key={i} t={t} aoRolar={aoRolar} />
+        <Texto key={i} t={t} aoRolar={aoRolar} dobrado={dobrado} />
       ))}
     </section>
   )
 }
 
-export function BlocoMonstro({ m, aoRolar }: { m: Monstro; aoRolar?: Rolar }) {
+export function BlocoMonstro({
+  m,
+  aoRolar,
+  painel,
+}: {
+  m: Monstro
+  aoRolar?: Rolar
+  /** Ficha ao lado da lista do Elenco: nome e ação no alto, traços e ações fechados. */
+  painel?: { papel: string; acao: ReactNode }
+}) {
+  const dobrado = !!painel
   const tipo =
     [m.tamanho, m.tipo.toLowerCase()].filter(Boolean).join(' ') +
     (m.subtipo ? ` (${m.subtipo})` : '') +
     (m.classe ? `, ${m.classe.toLowerCase()}` : '')
+  const linhaDoTipo = m.tendencia ? `${tipo}, ${m.tendencia}` : tipo
   const salvaguardas = ATRIBUTOS.filter((a) => m.salvaguardas[a.id] !== undefined)
     .map((a) => `${a.nome.slice(0, 3)} ${sinal(m.salvaguardas[a.id]!)}`)
     .join(', ')
   return (
     <article className="bloco-monstro">
-      <div className="bloco-monstro__numeros">
-        <header className="bloco-monstro__cabeca">
-          <p className="suave">
-            {tipo}
-            {m.tendencia && `, ${m.tendencia}`}
-          </p>
+      {painel && (
+        <header className="bloco-monstro__topo">
+          <div>
+            <h2>{m.nome}</h2>
+            <p className="suave">{`${painel.papel} · ${linhaDoTipo}`}</p>
+          </div>
+          {painel.acao}
         </header>
+      )}
+      <div className="bloco-monstro__numeros">
+        {!painel && (
+          <header className="bloco-monstro__cabeca">
+            <p className="suave">{linhaDoTipo}</p>
+          </header>
+        )}
         <Linhas
           itens={[
             ['Classe de Armadura', `${m.ca}${m.caDescricao ? ` (${m.caDescricao})` : ''}`],
@@ -171,14 +215,14 @@ export function BlocoMonstro({ m, aoRolar }: { m: Monstro; aoRolar?: Rolar }) {
         {m.tracos.length > 0 && (
           <section className="bloco-monstro__secao">
             {m.tracos.map((t, i) => (
-              <Texto key={i} t={t} aoRolar={aoRolar} />
+              <Texto key={i} t={t} aoRolar={aoRolar} dobrado={dobrado} />
             ))}
           </section>
         )}
-        <Secao titulo="Ações" itens={m.acoes} aoRolar={aoRolar} />
-        <Secao titulo="Ações Bônus" itens={m.acoesBonus} aoRolar={aoRolar} />
-        <Secao titulo="Reações" itens={m.reacoes} aoRolar={aoRolar} />
-        <Secao titulo="Ações Lendárias" itens={m.lendarias} intro={m.descricaoLendaria} aoRolar={aoRolar} />
+        <Secao titulo="Ações" itens={m.acoes} dobrado={dobrado} aoRolar={aoRolar} />
+        <Secao titulo="Ações Bônus" itens={m.acoesBonus} dobrado={dobrado} aoRolar={aoRolar} />
+        <Secao titulo="Reações" itens={m.reacoes} dobrado={dobrado} aoRolar={aoRolar} />
+        <Secao titulo="Ações Lendárias" itens={m.lendarias} dobrado={dobrado} intro={m.descricaoLendaria} aoRolar={aoRolar} />
       </div>
     </article>
   )

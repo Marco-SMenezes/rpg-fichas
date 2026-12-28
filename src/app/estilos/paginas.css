@@ -7147,6 +7147,56 @@ span.termo {
 .elenco-lado__ficha .bloco-monstro {
   max-inline-size: none;
 }
+.bloco-monstro__topo {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-16);
+  padding-bottom: var(--e-16);
+  border-bottom: 1px solid var(--linha);
+}
+.bloco-monstro__topo > div {
+  min-width: 0;
+}
+.bloco-monstro__topo h2 {
+  margin: 0;
+}
+.bloco-monstro__topo p {
+  font-style: italic;
+}
+.bloco-monstro__topo .botao {
+  flex: none;
+}
+.bloco-monstro__dobra {
+  border-bottom: 1px solid var(--linha);
+}
+.bloco-monstro__dobra > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: var(--e-8);
+  min-height: var(--toque);
+  cursor: pointer;
+  font-weight: 700;
+}
+.bloco-monstro__dobra > summary::-webkit-details-marker {
+  display: none;
+}
+.bloco-monstro__dobra > summary svg {
+  flex: none;
+  color: var(--acento-forte);
+}
+.bloco-monstro__dobra[open] > summary svg {
+  transform: rotate(90deg);
+}
+.bloco-monstro__dobra > .bloco-monstro__texto {
+  padding-bottom: var(--e-12);
+}
+/* As linhas fechadas já se separam por filete. */
+.bloco-monstro__secao:has(> .bloco-monstro__dobra) {
+  gap: 0;
+}
 @container (min-width: 48rem) {
   .elenco-lado__ficha .bloco-monstro {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
