@@ -15,6 +15,8 @@ import {
   MIN_LADO,
   pintarArea,
   porObjeto,
+  miudo,
+  lugarDoMiudo,
   tirarObjeto,
   redimensionar,
   perdeDesenho,
@@ -256,9 +258,11 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
     setPega((g) => {
       if (!g) return g
       if ('objeto' in g.peca) {
-        const novo = moverObjeto(mapa, g.peca.objeto, { x: p.x - g.dx, y: p.y - g.dy })
+        // O miúdo acompanha o dedo de quarto em quarto de casa; o móvel, de casa em casa.
+        const para = miudo(g.peca.objeto.tipo) ? lugarDoMiudo(p.fx - g.dx, p.fy - g.dy) : { x: p.x - g.dx, y: p.y - g.dy }
+        const novo = moverObjeto(mapa, g.peca.objeto, para)
         // Onde não cabe, ela espera no último lugar em que coube.
-        if (novo === mapa) return p.x - g.dx === g.peca.objeto.x && p.y - g.dy === g.peca.objeto.y ? { ...g, mapa, agora: g.peca } : g
+        if (novo === mapa) return para.x === g.peca.objeto.x && para.y === g.peca.objeto.y ? { ...g, mapa, agora: g.peca } : g
         const objeto = novo.objetos[mapa.objetos.indexOf(g.peca.objeto)]!
         const antes = (g.agora as { objeto: typeof objeto }).objeto
         return antes.x === objeto.x && antes.y === objeto.y ? g : { ...g, mapa: novo, agora: { objeto } }
@@ -291,7 +295,10 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
       const tocada = pecaEm(mapa, p)
       setMarcada(tocada)
       const origem = tocada && 'objeto' in tocada ? tocada.objeto : p
-      setPega(tocada && { peca: tocada, dx: p.x - origem.x, dy: p.y - origem.y, mapa, agora: tocada })
+      const solto = tocada && 'objeto' in tocada && miudo(tocada.objeto.tipo)
+      // No miúdo, a distância do dedo ao centro dele; no resto, em casas inteiras.
+      const [dx, dy] = solto ? [p.fx - origem.x - 0.5, p.fy - origem.y - 0.5] : [p.x - origem.x, p.y - origem.y]
+      setPega(tocada && { peca: tocada, dx, dy, mapa, agora: tocada })
     } else if (AREA.includes(ferramenta)) setArraste({ a: p, b: p })
     else if (ferramenta === 'objeto') mudar(objeto === 'tirar' ? tirarObjeto(mapa, p) : porObjeto(mapa, p, objeto))
     else if (ferramenta === 'porta' || ferramenta === 'janela') mudar(vestir(mapa, usarAbertura(mapa, bordaPerto(p).chave, abertura), muro))
@@ -425,13 +432,15 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
                     </button>
                   </div>
                 )}
-                <button type="button" className="botao mapa__abrir-cores" onClick={() => setAba('cores')}>
-                  <span
-                    className={`mapa__cor${corDaPeca(mapa, peca) ? '' : ' mapa__cor--original'}`}
-                    style={corDaPeca(mapa, peca) ? { background: hexDaCor(corDaPeca(mapa, peca)!) } : undefined}
-                  />
-                  Cor
-                </button>
+                {!('objeto' in peca && miudo(peca.objeto.tipo)) && (
+                  <button type="button" className="botao mapa__abrir-cores" onClick={() => setAba('cores')}>
+                    <span
+                      className={`mapa__cor${corDaPeca(mapa, peca) ? '' : ' mapa__cor--original'}`}
+                      style={corDaPeca(mapa, peca) ? { background: hexDaCor(corDaPeca(mapa, peca)!) } : undefined}
+                    />
+                    Cor
+                  </button>
+                )}
               </>
             )}
             {aba && (

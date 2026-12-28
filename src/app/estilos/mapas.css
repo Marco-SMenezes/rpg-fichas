@@ -326,6 +326,9 @@
   grid-template-columns: repeat(3, auto);
   align-content: start;
 }
+.mapa__abas {
+  grid-column: 1 / -1;
+}
 
 /* Ajustar: o contorno da peça pega e, sobre o pé do mapa, o que dá para fazer com ela. */
 .mapa__marcada {

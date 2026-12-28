@@ -9,6 +9,9 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+import miudos
+from cores import linear
+
 ESTILOS = ('pintado', 'semi', 'realista')
 ALTA = int(os.environ.get('ALTA') or 1)  # ALTA=3 gera as peças com o triplo de pixels por lado
 PX = 96 * ALTA   # pixels por casa
@@ -49,12 +52,21 @@ MATERIAIS = {
     'barro':   ((158, 100, 70), None, 1, None, 1),
     'louca':   ((200, 204, 206), None, 1, None, 1),
     'vidro':   ((150, 196, 222), None, 1, None, 1),
+    'pao':     ((196, 140, 70), None, 1, None, 1),
+    'miolo':   ((226, 188, 120), None, 1, None, 1),
+    'carne':   ((140, 66, 40), None, 1, None, 1),
+    'vinho':   ((86, 16, 24), None, 1, None, 1),
+    'garrafa': ((52, 96, 60), None, 1, None, 1),
+    'pocao':   ((190, 30, 60), None, 1, None, 1),
+    'cera':    ((232, 220, 186), None, 1, None, 1),
+    'chama':   ((255, 190, 40), None, 1, None, 1),
+    'papel':   ((226, 206, 160), None, 1, None, 1),
+    'tintaesc': ((70, 48, 34), None, 1, None, 1),
+    'caldo':   ((186, 120, 40), None, 1, None, 1),
+    'aco':     ((168, 172, 182), None, 1, None, 1),
+    'estanho': ((150, 150, 156), None, 1, None, 1),
 }
-METAIS = {'ferro', 'ouro', 'louca'}
-
-
-def linear(c):
-    return ((c / 255 + .055) / 1.055) ** 2.4 if c > 10 else c / 255 / 12.92
+METAIS = {'ferro', 'ouro', 'louca', 'aco', 'estanho'}
 
 
 class Cena:
@@ -284,7 +296,7 @@ class Cena:
         if sombra:
             chao = self.caixa(0, 0, -.02, 20, 20, .019, 'junta', chanfro=0)
             chao.is_shadow_catcher = True
-        self._render(pasta / f'{nome}.png', 32, False)
+        self._render(pasta / f'{nome}.png', 96 if nome in miudos.NOMES else 32, False)
         if chao:
             chao.hide_render = True
         camada = bpy.context.view_layer
@@ -798,6 +810,8 @@ OBJETOS = {
     'balcao': (balcao, 1, 1, False), 'balcao-canto': (balcao_canto, 1, 1, False), 'lareira': (lareira, 2, 1, True),
     'estante': (estante, 2, 1, True), 'tapete': (tapete, 2, 3, False), 'vaso': (vaso, 1, 1, True),
     'arvore': (arvore, 3, 3, True), 'arbusto': (arbusto, 1, 1, True),
+    # A foto do miúdo tem 0,75 casa: um quarto de casa mais as duas margens.
+    **{nome: (miudos.montar(nome), .25, .25, True) for nome in miudos.NOMES},
 }
 
 

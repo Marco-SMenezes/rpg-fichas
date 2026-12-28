@@ -2,13 +2,16 @@
 import { arte, CASAS_DO_LADRILHO } from '../../../mapas/arte'
 import { U } from '../../../mapas/desenho'
 import { Pintavel } from './Pintavel'
-import { tamanhoDoObjeto, type Material, type Objeto, type TipoDeEstilo, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
+import { miudo, tamanhoDoObjeto, type Material, type Objeto, type TipoDeEstilo, type TipoDeFundo, type TipoDeObjeto } from '../../../mapas/mapa'
 
 /** A imagem de um objeto sobra um quarto de casa de cada lado, para a sombra. */
 const MARGEM = U / 4
 
 /** Peça redonda encolhe por igual junto do muro, para não virar oval. */
 const REDONDOS: TipoDeObjeto[] = ['barril', 'pilar', 'vaso', 'banqueta', 'mesa-redonda']
+
+/** O miúdo é desenhado em três quartos de casa, no meio do lugar dele. */
+export const LADO_DO_MIUDO = U * 0.75
 
 export interface ObjetoPosto extends Objeto {
   /** Deslocamento dentro da casa (a tocha encosta no muro). */
@@ -38,11 +41,14 @@ export function DesenhoDoObjeto({ o, estilo, tinta }: { o: ObjetoPosto; estilo: 
   const { l, a, x, y, ex, ey } = encaixe(o)
   // Gira em volta do canto e traz de volta para as casas ocupadas.
   const volta = [undefined, `translate(${l * U},0) rotate(90)`, `translate(${l * U},${a * U}) rotate(180)`, `translate(0,${a * U}) rotate(270)`][giro]
+  const caixa = miudo(o.tipo)
+    ? { x: (U - LADO_DO_MIUDO) / 2, y: (U - LADO_DO_MIUDO) / 2, width: LADO_DO_MIUDO, height: LADO_DO_MIUDO }
+    : { x: -MARGEM, y: -MARGEM, width: t.l * U + 2 * MARGEM, height: t.a * U + 2 * MARGEM }
   return (
     <g transform={`translate(${x},${y}) scale(${ex},${ey})`} className="mapa__objeto">
       <title>{t.nome}</title>
       <g transform={volta}>
-        <Pintavel estilo={estilo} nome={o.tipo} tinta={tinta} x={-MARGEM} y={-MARGEM} width={t.l * U + 2 * MARGEM} height={t.a * U + 2 * MARGEM} />
+        <Pintavel estilo={estilo} nome={o.tipo} tinta={tinta} {...caixa} />
       </g>
     </g>
   )

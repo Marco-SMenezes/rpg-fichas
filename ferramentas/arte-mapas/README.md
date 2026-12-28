@@ -2,6 +2,7 @@
 
 Gera as imagens de `public/mapas/<estilo>/` (estilos `pintado`, `semi` e `realista`) com o Blender.
 Modelos e texturas são da Poly Haven (CC0); muros, pisos e a maioria das peças são modelados pelo script.
+Os miúdos que vão em cima das mesas estão em `miudos.py`; a chama da vela, em `chama.py`.
 
 ```sh
 python3 -m venv venv && venv/bin/pip install bpy numpy pillow scipy

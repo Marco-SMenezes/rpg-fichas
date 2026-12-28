@@ -35,8 +35,28 @@ export const OBJETOS = [
   { tipo: 'vaso', nome: 'Vaso de planta', l: 1, a: 1 },
   { tipo: 'arvore', nome: 'Árvore', l: 3, a: 3 },
   { tipo: 'arbusto', nome: 'Arbusto', l: 1, a: 1 },
+  { tipo: 'caneca', nome: 'Caneca', l: 1, a: 1, miudo: true },
+  { tipo: 'jarra', nome: 'Jarra', l: 1, a: 1, miudo: true },
+  { tipo: 'garrafa', nome: 'Garrafa', l: 1, a: 1, miudo: true },
+  { tipo: 'prato', nome: 'Prato de carne', l: 1, a: 1, miudo: true },
+  { tipo: 'sopa', nome: 'Tigela de sopa', l: 1, a: 1, miudo: true },
+  { tipo: 'pao', nome: 'Pão', l: 1, a: 1, miudo: true },
+  { tipo: 'vela', nome: 'Vela', l: 1, a: 1, miudo: true },
+  { tipo: 'livro', nome: 'Livro aberto', l: 1, a: 1, miudo: true },
+  { tipo: 'pergaminho', nome: 'Pergaminho', l: 1, a: 1, miudo: true },
+  { tipo: 'moedas', nome: 'Moedas', l: 1, a: 1, miudo: true },
+  { tipo: 'adaga', nome: 'Adaga', l: 1, a: 1, miudo: true },
+  { tipo: 'pocao', nome: 'Poção', l: 1, a: 1, miudo: true },
 ] as const
 export type TipoDeObjeto = (typeof OBJETOS)[number]['tipo']
+
+/**
+ * Objeto miúdo: vai em cima da mesa (ou no chão), onde o dedo tocar. `x` e `y` andam de quarto em quarto de casa,
+ * e a casa dele é a que tem o centro do objeto.
+ */
+export const miudo = (tipo: TipoDeObjeto) => 'miudo' in tamanhoDoObjeto(tipo)
+/** O lugar do miúdo cujo centro fica no ponto dado, em casas. */
+export const lugarDoMiudo = (fx: number, fy: number): Casa => ({ x: Math.round((fx - 0.5) * 4) / 4, y: Math.round((fy - 0.5) * 4) / 4 })
 
 /** Estilo da arte do mapa inteiro. Sem valor no mapa, é o pintado. */
 export const ESTILOS = [
@@ -173,6 +193,7 @@ export const tamanhoDoObjeto = (tipo: TipoDeObjeto) => OBJETOS.find((o) => o.tip
 /** As casas que o objeto ocupa, a partir da de cima à esquerda. */
 export function casasDoObjeto(o: Objeto): Casa[] {
   const t = tamanhoDoObjeto(o.tipo)
+  if (miudo(o.tipo)) return [{ x: Math.floor(o.x + 0.5), y: Math.floor(o.y + 0.5) }]
   const [l, a] = (o.giro ?? 0) % 2 ? [t.a, t.l] : [t.l, t.a]
   return Array.from({ length: l * a }, (_, i) => ({ x: o.x + (i % l), y: o.y + Math.floor(i / l) }))
 }
@@ -269,7 +290,7 @@ export function normalizarMapa(x: unknown): Mapa {
     ),
   )
   const objetos = (Array.isArray(d.objetos) ? d.objetos : [])
-    .filter((o) => !!o && OBJETOS.some((t) => t.tipo === o.tipo) && dentro(base, o))
+    .filter((o) => !!o && OBJETOS.some((t) => t.tipo === o.tipo) && dentro(base, casasDoObjeto(o)[0]!))
     .map(({ giro, cor, ...o }) => ({ ...o, ...((giro === 1 || giro === 2 || giro === 3) && { giro }), ...(ehCor(cor) && { cor }) }))
   const fundo = FUNDOS.find((f) => f.tipo === d.fundo)?.tipo
   const muro = PAREDES.find((p) => p.tipo === d.muro)?.tipo
@@ -483,15 +504,29 @@ export function bordaPerto(p: Casa & { fx: number; fy: number }): { chave: strin
 /** Árvore e arbusto ficam também fora das salas; o resto precisa de piso. */
 const cabe = (m: Mapa, tipo: TipoDeObjeto, casa: Casa) => (tipo === 'arvore' || tipo === 'arbusto' ? dentro(m, casa) : andavel(m, casa))
 
-/** O tapete é chão: os outros móveis ficam em cima dele. */
-const camada = (tipo: TipoDeObjeto) => (tipo === 'tapete' ? 0 : 1)
+/** O tapete é chão: os outros móveis ficam em cima dele, e os miúdos em cima dos móveis. */
+const camada = (tipo: TipoDeObjeto) => (tipo === 'tapete' ? 0 : miudo(tipo) ? 2 : 1)
+
+type Toque = Casa & { fx?: number; fy?: number }
+/** O miúdo debaixo do ponto (o de cima, se houver dois); sem o ponto exato, o de qualquer lugar da casa. */
+function miudoEm(objetos: Objeto[], p: Toque, raio: number): Objeto | undefined {
+  const perto = objetos
+    .filter((o) => miudo(o.tipo))
+    .map((o) => ({ o, d: p.fx === undefined ? (ocupa(o, p) ? 0 : Infinity) : Math.hypot(o.x + 0.5 - p.fx, o.y + 0.5 - p.fy!) }))
+    .filter((c) => c.d <= raio)
+  return perto.reverse().sort((a, b) => a.d - b.d)[0]?.o
+}
+/** O que está debaixo do ponto, de cima para baixo: o miúdo tocado e, senão, o móvel da casa. */
+const objetoEm = (objetos: Objeto[], p: Toque): Objeto | undefined =>
+  miudoEm(objetos, p, 0.35) ?? objetos.filter((o) => !miudo(o.tipo) && ocupa(o, p)).sort((a, b) => camada(b.tipo) - camada(a.tipo))[0]
 const ocupa = (o: Objeto, casa: Casa) => casasDoObjeto(o).some((k) => k.x === casa.x && k.y === casa.y)
 
 /**
  * Põe o objeto a partir da casa tocada; ele precisa caber inteiro no piso e toma o lugar do que estiver na mesma camada.
  * Tocar num objeto igual gira um quarto de volta, pulando a posição que não cabe.
  */
-export function porObjeto(m: Mapa, c: Casa, tipo: TipoDeObjeto): Mapa {
+export function porObjeto(m: Mapa, c: Toque, tipo: TipoDeObjeto): Mapa {
+  if (miudo(tipo)) return porMiudo(m, c, tipo)
   const vizinhos = m.objetos.filter((o) => camada(o.tipo) === camada(tipo))
   const tocado = vizinhos.find((o) => ocupa(o, c))
   if (tocado?.tipo === tipo) {
@@ -511,9 +546,18 @@ export function porObjeto(m: Mapa, c: Casa, tipo: TipoDeObjeto): Mapa {
   return { ...m, objetos: [...m.objetos.filter((o) => !vizinhos.includes(o) || !casas.some((k) => ocupa(o, k))), novo] }
 }
 
-/** Tira o que está na casa: primeiro o que fica por cima. */
-export function tirarObjeto(m: Mapa, c: Casa): Mapa {
-  const [alvo] = m.objetos.filter((o) => ocupa(o, c)).sort((a, b) => camada(b.tipo) - camada(a.tipo))
+/** O miúdo entra onde o toque foi; em cima de outro, troca; num igual, gira um quarto de volta. */
+function porMiudo(m: Mapa, c: Toque, tipo: TipoDeObjeto): Mapa {
+  if (!andavel(m, c)) return m
+  const lugar = lugarDoMiudo(c.fx ?? c.x + 0.5, c.fy ?? c.y + 0.5)
+  const tocado = miudoEm(m.objetos, c.fx === undefined ? c : { ...c, fx: lugar.x + 0.5, fy: lugar.y + 0.5 }, 0.3)
+  if (tocado?.tipo === tipo) return girarObjeto(m, tocado).mapa
+  return { ...m, objetos: [...m.objetos.filter((o) => o !== tocado), { ...lugar, tipo }] }
+}
+
+/** Tira o que está no ponto: primeiro o que fica por cima. */
+export function tirarObjeto(m: Mapa, c: Toque): Mapa {
+  const alvo = objetoEm(m.objetos, c)
   return alvo ? { ...m, objetos: m.objetos.filter((o) => o !== alvo) } : m
 }
 
@@ -710,7 +754,7 @@ export function pecaEm(m: Mapa, p: Casa & { fx: number; fy: number }): Peca | nu
   const parede = !abertura && paredes(m).includes(chave)
   // Bem em cima do muro, é o muro, mesmo com uma peça encostada nele.
   if ((abertura && distancia <= 0.25) || (parede && distancia <= 0.15)) return { chave }
-  const [objeto] = m.objetos.filter((o) => ocupa(o, p)).sort((a, b) => camada(b.tipo) - camada(a.tipo))
+  const objeto = objetoEm(m.objetos, p)
   if (objeto) return { objeto }
   return abertura || (parede && distancia <= 0.25) ? { chave } : null
 }
@@ -758,7 +802,9 @@ export function pintarPeca(m: Mapa, peca: Peca, cor: Cor | undefined, todas = fa
 
 /** Inteiro no piso e sem subir em outra peça da mesma camada. */
 const livre = (m: Mapa, o: Objeto, menos: Objeto) =>
-  casasDoObjeto(o).every((k) => cabe(m, o.tipo, k) && !m.objetos.some((v) => v !== menos && camada(v.tipo) === camada(o.tipo) && ocupa(v, k)))
+  casasDoObjeto(o).every(
+    (k) => cabe(m, o.tipo, k) && (miudo(o.tipo) || !m.objetos.some((v) => v !== menos && camada(v.tipo) === camada(o.tipo) && ocupa(v, k))),
+  )
 
 const trocarObjeto = (m: Mapa, de: Objeto, por: Objeto): Mapa => ({ ...m, objetos: m.objetos.map((o) => (o === de ? por : o)) })
 

@@ -4,6 +4,7 @@ import {
   ESTILOS,
   FUNDOS,
   LIQUIDOS,
+  miudo,
   OBJETOS,
   PAREDES,
   PISOS,
@@ -79,6 +80,8 @@ interface Opcao {
 export function MenuDoMapa(p: Props) {
   const [aberto, setAberto] = useState(true)
   const [lista, setLista] = useState<Lista | null>(null)
+  // Os objetos vêm em duas abas: os móveis e o que vai em cima deles.
+  const [naMesa, setNaMesa] = useState(p.objeto !== 'tirar' && miudo(p.objeto))
   const atual = FERRAMENTAS.find((f) => f.id === p.ferramenta)!
 
   const iconeDoObjeto = (o: TipoDeObjeto | 'tirar') => (o === 'tirar' ? <Simbolo tipo="apagar" /> : <IconeDoObjeto estilo={p.estilo} tipo={o} />)
@@ -149,7 +152,7 @@ export function MenuDoMapa(p: Props) {
           escolher: () => p.aoEscolherJanela(j.tipo),
         }))
       case 'objeto':
-        return [...OBJETOS, { tipo: 'tirar' as const, nome: 'Tirar objeto' }].map((o) => ({
+        return [...OBJETOS.filter((o) => miudo(o.tipo) === naMesa), { tipo: 'tirar' as const, nome: 'Tirar objeto' }].map((o) => ({
           chave: o.tipo,
           nome: o.nome,
           marcada: p.objeto === o.tipo,
@@ -236,6 +239,16 @@ export function MenuDoMapa(p: Props) {
           role="group"
           aria-label={LISTAS[lista]}
         >
+          {lista === 'objeto' && (
+            <div className="segmentos segmentos--iguais mapa__abas" role="group" aria-label="Tipo de objeto">
+              <button type="button" aria-pressed={!naMesa} onClick={() => setNaMesa(false)}>
+                Móveis
+              </button>
+              <button type="button" aria-pressed={naMesa} onClick={() => setNaMesa(true)}>
+                Na mesa
+              </button>
+            </div>
+          )}
           {opcoes(lista).map((o) => (
             <button
               key={o.chave}

@@ -4,7 +4,15 @@
  */
 import { useArte } from '../../../mapas/definicao'
 import { AFINAR, FOLGA_DA_PORTA, grossuraDoMuro, U, type Ombreira } from '../../../mapas/desenho'
-import { tamanhoDoObjeto, type TipoDeEstilo, type TipoDeJanela, type TipoDeObjeto, type TipoDeParede, type TipoDePorta } from '../../../mapas/mapa'
+import {
+  miudo,
+  tamanhoDoObjeto,
+  type TipoDeEstilo,
+  type TipoDeJanela,
+  type TipoDeObjeto,
+  type TipoDeParede,
+  type TipoDePorta,
+} from '../../../mapas/mapa'
 import { JanelaDoMapa } from './PortaDoMapa'
 
 const SIMBOLOS = {
@@ -41,6 +49,12 @@ export function IconeDoObjeto({ estilo, tipo }: { estilo: TipoDeEstilo; tipo: Ti
   const arte = useArte()
   const t = tamanhoDoObjeto(tipo)
   const [l, a] = [t.l * U, t.a * U]
+  if (miudo(tipo))
+    return (
+      <svg {...quadro(U * 0.2, U * 0.2, U * 0.6)}>
+        <image href={arte(estilo, tipo)} x={U / 8} y={U / 8} width={U * 0.75} height={U * 0.75} />
+      </svg>
+    )
   // A tocha é pequena dentro da própria casa: aproximada, para se ver a chama.
   const lado = Math.max(l, a) * (tipo === 'tocha' ? 0.7 : 1.1)
   return (

@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+from chama import chama
 from fogo import FOGOS, acender
 
 ALTA = int(os.environ.get('ALTA') or 1)  # ALTA=3 gera as peças com o triplo de pixels por lado
@@ -15,6 +16,9 @@ TINTA = np.array([.09, .055, .04], np.float32)
 # Peças soltas que fazem sombra no chão (as mesmas de OBJETOS em gerar.py).
 COM_SOMBRA = {'pilar', 'bau', 'escada', 'mesa', 'cama', 'barril', 'cadeira', 'cadeira-nobre', 'cadeira-rustica', 'banqueta',
               'poltrona', 'banco', 'mesa-redonda', 'mesa-comprida', 'estante', 'vaso', 'arvore', 'arbusto'}
+# Os de miudos.py: fora do pintado, saem sem traço, que é o que dá cara de desenho.
+MIUDOS = {'caneca', 'jarra', 'garrafa', 'prato', 'sopa', 'pao', 'vela', 'livro', 'pergaminho', 'moedas', 'adaga', 'pocao'}
+COM_SOMBRA |= MIUDOS
 # (limite das normais, espessura, força do traço)
 TRACO = {'pintado': (.28, .8, .8), 'semi': (.4, .5, .4), 'realista': None}
 # cor de base, das cristas e das partes fundas
@@ -77,7 +81,7 @@ def desvanecer(imagem, casa):
     return imagem
 
 
-def acabar(estilo, cor, normais, pedacos, emenda):
+def acabar(estilo, cor, normais, pedacos, emenda, traco=True):
     """`emenda` diz que a imagem repete: o filtro olha o outro lado em vez da borda."""
     if emenda:
         n = cor.shape[0]
@@ -90,7 +94,7 @@ def acabar(estilo, cor, normais, pedacos, emenda):
         grao = np.tile(ruido((n, n), 2.5 * ALTA, 1), (3, 3)) if emenda else ruido(alfa.shape, 2.5 * ALTA, 1)
         rgb = rgb * (1 + .05 * grao[..., None])
         rgb = rgb + (rgb - ndimage.gaussian_filter(rgb, (5 * ALTA, 5 * ALTA, 0))) * .35
-    if TRACO[estilo]:
+    if traco and TRACO[estilo]:
         limite, espessura, forca = TRACO[estilo]
         # O contorno de fora sai da silhueta da peça (a passagem das normais não tem a sombra).
         linhas = bordas(normais[..., :3], limite) | bordas(pedacos[..., 0], .012) | bordas(normais[..., 3], .5)
@@ -144,11 +148,13 @@ def main(bruto, saida):
             emenda = nome.startswith(('chao-', 'fundo-'))
             cor = abrir(arquivo)
             normais, pedacos = (abrir(arquivo.with_name(f'{nome}_{s}.png')) for s in 'ni')
-            pronta = acabar(estilo, cor, normais, pedacos, emenda)
+            pronta = acabar(estilo, cor, normais, pedacos, emenda, estilo == 'pintado' or nome not in MIUDOS)
             if nome in FOGOS:
                 pronta = acender(nome, pronta)
             elif nome in COM_SOMBRA:
                 pronta = desvanecer(pronta, PX * ALTA)
+            if nome == 'vela' and estilo != 'pintado':
+                pronta = chama(pronta)
             gravar(pronta, saida / estilo / f'{nome}.webp', emenda)
         for nome, cores in LIQUIDOS.items():
             # Líquidos e neve são lisos: em alta, é a mesma imagem ampliada.

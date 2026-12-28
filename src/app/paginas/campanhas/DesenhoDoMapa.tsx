@@ -6,6 +6,7 @@ import {
   hexDaCor,
   type Cor,
   casasDoObjeto,
+  miudo,
   chaoEm,
   janelaEm,
   muroEm,
@@ -59,6 +60,8 @@ function encostar(o: Objeto, muros: Set<string>): ObjetoPosto {
 /** Os lados em que a peça faz divisa com um muro, para ela parar na face dele. */
 function folgar(o: Objeto, muros: Set<string>, mapa: Mapa): ObjetoPosto {
   if (o.tipo === 'tocha') return encostar(o, muros)
+  // O miúdo está onde o mestre o pôs: não encolhe junto do muro.
+  if (miudo(o.tipo)) return o
   const casas = casasDoObjeto(o)
   const lado = (nome: Lado) =>
     Math.max(
@@ -89,10 +92,10 @@ function ladoDeDentro(mapa: Mapa, chave: string): 1 | -1 {
   return chaoEm(mapa, embaixo) === ' ' && chaoEm(mapa, emCima) !== ' ' ? -1 : 1
 }
 
-/** Do que fica por baixo para o que fica por cima: o tapete sob os móveis e a copa da árvore sobre tudo. */
-const altura = (tipo: Objeto['tipo']) => (tipo === 'tapete' ? 0 : tipo === 'arvore' ? 2 : 1)
+/** Do que fica por baixo para o que fica por cima: tapete, móveis, miúdos e a copa da árvore sobre tudo. */
+const altura = (tipo: Objeto['tipo']) => (tipo === 'tapete' ? 0 : tipo === 'arvore' ? 3 : miudo(tipo) ? 2 : 1)
 /** Fontes de luz: o centro da claridade dentro do objeto e o raio dela. */
-const LUZES: Partial<Record<Objeto['tipo'], number>> = { tocha: 46, lareira: 58 }
+const LUZES: Partial<Record<Objeto['tipo'], number>> = { tocha: 46, lareira: 58, vela: 26 }
 
 /** Piso, muros, portas e objetos. Só é redesenhado quando o mapa muda. */
 const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) {
@@ -213,7 +216,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
         const raio = LUZES[o.tipo]
         if (!raio) return null
         const casas = casasDoObjeto(o)
-        const fim = casas[casas.length - 1]!
+        const fim = miudo(o.tipo) ? o : casas[casas.length - 1]!
         const posto: ObjetoPosto = o
         const cx = ((o.x + fim.x + 1) * U) / 2 + (posto.dx ?? 0)
         const cy = ((o.y + fim.y + 1) * U) / 2 + (posto.dy ?? 0)
@@ -233,7 +236,9 @@ function Fantasma({ mapa, previa, toque }: { mapa: Mapa; previa: Previa; toque: 
     const casas = casasDoObjeto(previa.peca)
     const fim = casas[casas.length - 1]!
     const { x, y } = previa.peca
-    caixa = { x: x * U, y: y * U, width: (fim.x - x + 1) * U, height: (fim.y - y + 1) * U }
+    caixa = miudo(previa.peca.tipo)
+      ? { x: (x + 0.15) * U, y: (y + 0.15) * U, width: 0.7 * U, height: 0.7 * U }
+      : { x: x * U, y: y * U, width: (fim.x - x + 1) * U, height: (fim.y - y + 1) * U }
     cabe = previa.cabe
     desenho = <DesenhoDoObjeto o={folgar(previa.peca, new Set(paredes(mapa)), mapa)} estilo={estilo} />
   } else {
@@ -279,6 +284,7 @@ function Marca({ peca, mapa }: { peca: Peca; mapa: Mapa }) {
     // Junto do muro a peça encolhe e se afasta dele: o contorno vai junto.
     const posto = o.tipo === 'arvore' || o.tipo === 'arbusto' ? o : folgar(o, new Set(paredes(mapa)), mapa)
     const { l, a, x, y, ex, ey } = encaixe(posto)
+    if (miudo(o.tipo)) return <rect className="mapa__marcada" x={x + 0.15 * U} y={y + 0.15 * U} width={0.7 * U} height={0.7 * U} />
     return <rect className="mapa__marcada" x={x} y={y} width={l * U * ex} height={a * U * ey} />
   }
   const [x, y, d] = peca.chave.split(',')

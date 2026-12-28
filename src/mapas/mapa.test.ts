@@ -427,3 +427,38 @@ it('aceita a cor personalizada e recusa o que não é cor', () => {
   expect(normalizarMapa(JSON.parse(JSON.stringify(m)))).toEqual(m)
   expect(normalizarMapa({ ...m, objetos: [{ ...m.objetos[0], cor: 'url(x)' }] }).objetos[0]).not.toHaveProperty('cor')
 })
+
+describe('miúdos em cima da mesa', () => {
+  const sala = () => pintarArea(mapaVazio(10, 10), { x: 1, y: 1 }, { x: 6, y: 6 }, 'p')
+  const toque = (fx: number, fy: number) => ({ x: Math.floor(fx), y: Math.floor(fy), fx, fy })
+  const comMesa = () => porObjeto(sala(), { x: 2, y: 2 }, 'mesa')
+
+  it('entram onde o dedo tocou, sem tirar a mesa, e cabem vários na mesma casa', () => {
+    let m = porObjeto(comMesa(), toque(2.25, 2.25), 'caneca')
+    m = porObjeto(m, toque(2.75, 2.75), 'pao')
+    expect(m.objetos.map((o) => [o.tipo, o.x, o.y])).toEqual([
+      ['mesa', 2, 2],
+      ['caneca', 1.75, 1.75],
+      ['pao', 2.25, 2.25],
+    ])
+    expect(casasDoObjeto(m.objetos[1]!)).toEqual([{ x: 2, y: 2 }])
+    expect(normalizarMapa(JSON.parse(JSON.stringify(m))).objetos).toEqual(m.objetos)
+  })
+
+  it('o mesmo tocado de novo gira; outro em cima dele troca', () => {
+    const uma = porObjeto(comMesa(), toque(2.5, 2.5), 'adaga')
+    expect(porObjeto(uma, toque(2.55, 2.5), 'adaga').objetos[1]).toMatchObject({ tipo: 'adaga', giro: 1 })
+    expect(porObjeto(uma, toque(2.55, 2.5), 'vela').objetos.map((o) => o.tipo)).toEqual(['mesa', 'vela'])
+  })
+
+  it('tirar leva o miúdo tocado antes da mesa, e a mesa quando o toque é longe dele', () => {
+    const m = porObjeto(comMesa(), toque(2.25, 2.25), 'caneca')
+    expect(tirarObjeto(m, toque(2.3, 2.3)).objetos.map((o) => o.tipo)).toEqual(['mesa'])
+    expect(tirarObjeto(m, toque(3.5, 3.5)).objetos.map((o) => o.tipo)).toEqual(['caneca'])
+  })
+
+  it('não entra na rocha', () => {
+    const m = sala()
+    expect(porObjeto(m, toque(8.5, 8.5), 'caneca')).toBe(m)
+  })
+})
