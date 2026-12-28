@@ -38,3 +38,14 @@ export function guardarItens(inventario: ItemInventario[], uids: string[], dentr
     return { ...i, dentroDe, ...(dentroDe && eArma ? { guardado: true } : {}) }
   })
 }
+
+/** Marca ou desmarca "Vestindo". Vestir uma armadura tira a outra; o mesmo com o escudo. */
+export function vestir(inventario: ItemInventario[], uid: string, equipado: boolean): ItemInventario[] {
+  const tipoDe = (i: ItemInventario) => {
+    const def = i.itemId ? buscarItem(i.itemId) : undefined
+    return def?.tipo === 'armadura' ? (def.categoria === 'escudo' ? 'escudo' : 'corpo') : null
+  }
+  const alvo = inventario.find((i) => i.uid === uid)
+  const tipo = alvo && equipado ? tipoDe(alvo) : null
+  return inventario.map((i) => (i.uid === uid ? { ...i, equipado } : tipo && i.equipado && tipoDe(i) === tipo ? { ...i, equipado: false } : i))
+}

@@ -25,16 +25,22 @@ export interface DanoExtra {
   proficiente?: boolean
 }
 
-const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const semAcento = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
 
 /** O efeito vale neste ataque? `armas` olha a arma (Pesada, à distância, corpo a corpo); `tipos`, o tipo de dano. */
 export function efeitoServeAoAtaque(
-  a: Pick<Ataque, 'propriedades' | 'tipoDano' | 'aDistancia' | 'proficiente'>,
-  filtro: { armas?: ArmasDoEfeito; tipos?: string[]; proficiente?: boolean },
+  a: Pick<Ataque, 'propriedades' | 'tipoDano' | 'aDistancia' | 'proficiente' | 'arremessada'>,
+  filtro: { armas?: ArmasDoEfeito; tipos?: string[]; proficiente?: boolean; ataque?: number },
 ): boolean {
   if (filtro.proficiente && !a.proficiente) return false
   if (filtro.armas === 'pesada' && !a.propriedades.includes('pesada')) return false
-  if (filtro.armas === 'distancia' && !a.aDistancia) return false
+  if (filtro.armas === 'distancia' && (!a.aDistancia || a.arremessada)) return false
+  // Trocar ataque por dano com arma pesada (Mestre de Armas Grandes de 2014) é só no corpo a corpo.
+  if (filtro.armas === 'pesada' && (filtro.ataque ?? 0) < 0 && a.aDistancia) return false
   if (filtro.armas === 'corpo' && a.aDistancia) return false
   if (filtro.tipos?.length && !filtro.tipos.map(semAcento).includes(semAcento(a.tipoDano))) return false
   return true
@@ -94,12 +100,23 @@ export function danosExtrasDe(c: ContextoDeCombate): DanoExtra[] {
       detalhe: 'Uma vez por turno, ao acertar com arma: radiante.',
     })
   }
-  if (c.classeId === 'patrulheiro' && c.concentracao === 'marca-do-cacador') {
+  if (c.concentracao === 'marca-do-cacador') {
     lista.push({
       id: 'marca-do-cacador',
       nome: 'Marca do Caçador',
       expressao: '1d6',
       detalhe: 'Contra a criatura marcada: +1d6 do tipo da arma.',
+      marcado: true,
+    })
+  }
+  // Bruxaria (2014) e Danação (2024): como a Marca do Caçador, valem pela concentração.
+  const maldicao = c.concentracao === 'bruxaria' ? 'Bruxaria' : c.concentracao === 'danacao-24' ? 'Danação' : null
+  if (maldicao) {
+    lista.push({
+      id: c.concentracao!,
+      nome: maldicao,
+      expressao: '1d6',
+      detalhe: 'Contra o alvo amaldiçoado: +1d6 necrótico em cada acerto.',
       marcado: true,
     })
   }
