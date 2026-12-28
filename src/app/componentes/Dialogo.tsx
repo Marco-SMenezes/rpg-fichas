@@ -29,7 +29,8 @@ export function Dialogo({ aberto, titulo, aoFechar, children, rodape, larga = fa
       aria-label={titulo}
       // O evento sobe pela árvore do React: sem esta conferência, fechar uma janela aninhada fecharia a de fora.
       onClose={(e) => {
-        if (e.target === e.currentTarget) aoFechar()
+        // Ele também chega atrasado: se a janela já reabriu, é o aviso da anterior.
+        if (e.target === e.currentTarget && !e.currentTarget.open) aoFechar()
       }}
       onClick={(e) => {
         if (e.target === ref.current) aoFechar()

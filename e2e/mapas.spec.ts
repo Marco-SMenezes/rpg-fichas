@@ -554,3 +554,36 @@ test('a peça aparece transparente antes de entrar, e só entra ao soltar', asyn
   await expect(fantasma).toHaveCount(0)
   expect(erros).toEqual([])
 })
+
+test('no computador, a rodinha dá zoom no mapa e a ferramenta Mover arrasta', async ({ page }, info) => {
+  test.skip(info.project.name !== 'computador', 'é do mouse')
+  const erros = vigiarErros(page)
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  const svg = page.getByRole('group', { name: 'Mapa Mapa 1' })
+  await svg.scrollIntoViewIfNeeded()
+  const caixa = async () => (await svg.boundingBox())!
+  const antes = await caixa()
+  const meio = { x: antes.x + antes.width / 2, y: antes.y + 200 }
+  await page.mouse.move(meio.x, meio.y)
+  await page.mouse.wheel(0, -300)
+  await expect.poll(async () => (await caixa()).width).toBeGreaterThan(antes.width * 1.3)
+  // O ponto embaixo do mouse continua nele.
+  const perto = await caixa()
+  expect(Math.abs((meio.x - perto.x) / perto.width - 0.5)).toBeLessThan(0.02)
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 200)
+  await expect.poll(async () => (await caixa()).width).toBeLessThan(antes.width * 0.6)
+
+  // O mapa cabe inteiro no quadro e mesmo assim sai do lugar.
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  const parado = await caixa()
+  await page.mouse.move(parado.x + 100, parado.y + 50)
+  await page.mouse.down()
+  await page.mouse.move(parado.x + 220, parado.y + 110, { steps: 4 })
+  await page.mouse.up()
+  const andado = await caixa()
+  expect(andado.x - parado.x).toBeCloseTo(120, 0)
+  expect(andado.y - parado.y).toBeCloseTo(60, 0)
+  expect(erros).toEqual([])
+})

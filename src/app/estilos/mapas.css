@@ -141,6 +141,14 @@
   touch-action: none;
   cursor: crosshair;
 }
+.mapa__quadro--mao,
+.regiao__quadro--mao {
+  cursor: grab;
+}
+.mapa__quadro--arrastando,
+.mapa__quadro--arrastando * {
+  cursor: grabbing !important;
+}
 .mapa__nevoa {
   fill: #0b0b0d;
 }
