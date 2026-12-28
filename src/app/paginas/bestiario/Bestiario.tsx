@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMonstrosDeLivro } from '../../livros'
 import { meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
 import { entraNoCombate, PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { filtrarMonstros, TIPOS_DE_MONSTRO } from '../../../regras/dnd5e/dados/monstros/busca'
-import { monstrosDosLivros } from '../../../regras/dnd5e/dados/monstros/dosLivros'
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
-import { aoMudarOsLivros } from '../../../nuvem/livros'
 import { BlocoMonstro } from '../../componentes/BlocoMonstro'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -24,9 +23,6 @@ export function EtiquetaDePapel({ papel }: { papel: PapelDePersonagem }) {
   const nome = PAPEIS.find((p) => p.id === papel)?.nome ?? 'Inimigo'
   return <span className={papel === 'npc' ? 'etiqueta' : `etiqueta etiqueta--${papel}`}>{nome}</span>
 }
-
-/** Os monstros de livro que este aparelho já tem (mudam quando o download da nuvem chega). */
-const useMonstrosDeLivro = () => useSyncExternalStore(aoMudarOsLivros, monstrosDosLivros)
 
 /**
  * Lista pesquisável de monstros (meus, do SRD e do livro). Sem `aoEscolher`, é a página do bestiário;

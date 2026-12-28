@@ -3984,6 +3984,12 @@ html.na-aba-dados .resultado {
 .bloco-monstro__cabeca .suave {
   font-style: italic;
 }
+.bloco-monstro__imagens {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  justify-self: start;
+}
 .bloco-monstro__linhas {
   display: grid;
   gap: var(--e-4);

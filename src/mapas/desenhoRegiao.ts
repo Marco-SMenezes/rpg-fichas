@@ -2,6 +2,7 @@
  * Desenha o mapa de região num canvas, nos três estilos. Tudo sai dos dados e de um ruído fixo, então o mesmo
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
+import { LADOS, desenharPovoado, type Visao } from './casas'
 import { COLUNAS, LINHAS, distanciaAoTraco, type EstiloDeRegiao, type Lugar, type Ponto, type Regiao, type TipoDeLugar } from './regiao'
 
 /** Uma célula do terreno, em unidades do desenho. */
@@ -486,31 +487,8 @@ function espalhados(passo: number, semente: number, serve: (x: number, y: number
 }
 
 // ---- construções e letreiros ----
-/** A imagem de cada tipo e o lado dela no desenho. */
-export const SPRITES: Record<Exclude<TipoDeLugar, 'nome'>, { arquivo: string; lado: number }> = {
-  cidade: { arquivo: 'porto', lado: 270 },
-  vila: { arquivo: 'vila', lado: 170 },
-  aldeia: { arquivo: 'pedra', lado: 180 },
-  palafitas: { arquivo: 'brejo', lado: 150 },
-  forte: { arquivo: 'forte', lado: 180 },
-  ruina: { arquivo: 'ruina', lado: 160 },
-  navio: { arquivo: 'navio', lado: 90 },
-}
-export type Imagens = Partial<Record<Exclude<TipoDeLugar, 'nome'>, HTMLImageElement>>
-export function carregarImagens(): Promise<Imagens> {
-  return Promise.all(
-    Object.entries(SPRITES).map(
-      ([tipo, { arquivo }]) =>
-        new Promise<[string, HTMLImageElement | undefined]>((ok) => {
-          const i = new Image()
-          i.onload = () => ok([tipo, i])
-          i.onerror = () => ok([tipo, undefined])
-          i.src = `${import.meta.env.BASE_URL}mapas/regiao/${arquivo}.webp`
-        }),
-    ),
-  ).then(Object.fromEntries)
-}
-const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : SPRITES[t].lado * 0.3)
+const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * 0.3)
+export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? 'mao' : (r.casas ?? 'pintado'))
 
 function texto(g: Ctx, t: string, x: number, y: number, tam: number, { italico = false, cor = '#3a2a18', halo = '#e4d3ab', largura = 8 } = {}) {
   g.font = `${italico ? 'italic 400' : '700'} ${tam}px Alegreya, serif`
@@ -596,7 +574,7 @@ function fundo(r: Regiao) {
 const tracoEmPontos = (l: Ponto[]) => suave(l.map((p) => [p.x * CELULA, p.y * CELULA] as XY))
 
 /** `marcado`: o lugar escolhido, que ganha um anel. */
-export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, imagens: Imagens, marcado?: Lugar | null) {
+export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null) {
   canvas.width = LARGURA * ESCALA
   canvas.height = ALTURA * ESCALA
   const g = canvas.getContext('2d')
@@ -651,9 +629,8 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, imagens: Im
   const lugares = r.lugares.map((l) => ({ ...l, X: l.x * CELULA, Y: l.y * CELULA }))
   const caminhos = [...rios, ...estradas].map((l) => l.map(([x, y]) => ({ x, y })))
   const livre = (x: number, y: number, raio: number) =>
-    lugares.every(
-      (l) => l.tipo === 'navio' || Math.hypot(x - l.X, (y - l.Y) * 1.35) > raio + (l.tipo === 'nome' ? 40 : SPRITES[l.tipo].lado * 0.45),
-    ) && caminhos.every((l) => distanciaAoTraco({ x, y }, l) > raio)
+    lugares.every((l) => l.tipo === 'navio' || Math.hypot(x - l.X, (y - l.Y) * 1.35) > raio + (l.tipo === 'nome' ? 40 : LADOS[l.tipo] * 0.45)) &&
+    caminhos.every((l) => distanciaAoTraco({ x, y }, l) > raio)
   const terreno = (x: number, y: number) => {
     const [dx, dy] = torto(x, y)
     return celula(r, Math.floor((x + dx * 0.6) / CELULA), Math.floor((y + dy * 0.6) / CELULA))
@@ -690,7 +667,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, imagens: Im
     }
   } else {
     const perto = (x: number, y: number) =>
-      lugares.some((l) => l.tipo !== 'nome' && l.tipo !== 'navio' && Math.hypot(l.X - x, l.Y - y) < SPRITES[l.tipo].lado * 0.45)
+      lugares.some((l) => l.tipo !== 'nome' && l.tipo !== 'navio' && Math.hypot(l.X - x, l.Y - y) < LADOS[l.tipo] * 0.45)
     hexagonos(r).forEach((q, n) => {
       const { x, y, t } = q
       if (perto(x, y)) return
@@ -729,19 +706,11 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, imagens: Im
     })
   }
 
-  const filtro = pintado
-    ? 'brightness(1.14) saturate(1.05)'
-    : estilo === 'pergaminho'
-      ? 'sepia(.3) saturate(.92) brightness(1.12)'
-      : 'sepia(.18) brightness(1.1)'
+  const visao = visaoDe(r)
   for (const l of [...lugares].sort((a, b) => a.Y - b.Y)) {
     if (l.tipo === 'nome') continue
     terreiro(g, l, l.X, l.Y, pintado ? '164,134,88' : '140,104,62')
-    const imagem = imagens[l.tipo]
-    const lado = SPRITES[l.tipo].lado
-    g.filter = filtro
-    if (imagem) g.drawImage(imagem, l.X - lado / 2, l.Y - lado / 2 - 10, lado, lado)
-    g.filter = 'none'
+    desenharPovoado(g, l.tipo, visao, l.X, l.Y - 6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA)
   }
 
   const letra = pintado ? { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)' } : {}

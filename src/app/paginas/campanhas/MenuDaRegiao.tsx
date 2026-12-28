@@ -1,6 +1,6 @@
 /** No computador, as ferramentas do mapa de região: um menu de ícones sobre o mapa, como o do mapa de batalha. */
-import { useState, type ReactNode } from 'react'
-import { SPRITES } from '../../../mapas/desenhoRegiao'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { LADOS, desenharPovoado, type TipoDesenhado, type Visao } from '../../../mapas/casas'
 import { TERRENOS, TIPOS_DE_LUGAR, type EstiloDeRegiao, type Terreno, type TipoDeLugar } from '../../../mapas/regiao'
 import { Simbolo } from './IconesDoMapa'
 
@@ -12,6 +12,7 @@ interface Props {
   terreno: Terreno
   tipo: TipoDeLugar
   estilo: EstiloDeRegiao
+  visao: Visao
   aoEscolher: (f: FerramentaDeRegiao) => void
   aoEscolherTerreno: (t: Terreno) => void
   aoEscolherTipo: (t: TipoDeLugar) => void
@@ -19,12 +20,25 @@ interface Props {
 
 const mapas = `${import.meta.env.BASE_URL}mapas/regiao/`
 
+/** O próprio desenho do lugar, encolhido para caber no botão. */
+function AmostraDeLugar({ tipo, visao }: { tipo: TipoDesenhado; visao: Visao }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const g = ref.current?.getContext('2d')
+    if (!g) return
+    const escala = 84 / LADOS[tipo]
+    g.clearRect(0, 0, 84, 84)
+    g.setTransform(escala, 0, 0, escala, 0, 0)
+    desenharPovoado(g, tipo, visao, LADOS[tipo] / 2, LADOS[tipo] / 2, 4242, escala)
+  }, [tipo, visao])
+  return <canvas ref={ref} className="mapa__amostra" width={84} height={84} aria-hidden="true" />
+}
+
 export function MenuDaRegiao(p: Props) {
   const [lista, setLista] = useState<'terreno' | 'lugar' | null>(null)
   // Os recortes saem do próprio desenho: ferramentas/icones-regiao.mjs.
   const amostra = (nome: string) => <img className="mapa__amostra" src={`${mapas}icones/${p.estilo}-${nome}.webp`} alt="" />
-  const lugar = (t: TipoDeLugar) =>
-    t === 'nome' ? <span aria-hidden="true">Aa</span> : <img className="mapa__amostra" src={`${mapas}${SPRITES[t].arquivo}.webp`} alt="" />
+  const lugar = (t: TipoDeLugar) => (t === 'nome' ? <span aria-hidden="true">Aa</span> : <AmostraDeLugar tipo={t} visao={p.visao} />)
   const desenho = (f: FerramentaDeRegiao): ReactNode => {
     if (f === 'mover' || f === 'apagar') return <Simbolo tipo={f} />
     if (f === 'terreno') return amostra(p.terreno)

@@ -139,6 +139,9 @@ function Secao({
   )
 }
 
+/** O site não guarda a arte dos livros: o link abre a busca de imagens pelo nome em inglês, que é o que acha a criatura. */
+export const linkDeImagens = (nomeOriginal: string) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`D&D ${nomeOriginal}`)}`
+
 export function BlocoMonstro({
   m,
   aoRolar,
@@ -234,6 +237,11 @@ export function BlocoMonstro({
           ]}
         />
         <p className="bloco-monstro__nd">{`Nível de desafio ${m.nd} (${m.xp.toLocaleString('pt-BR')} XP${m.xpNoCovil ? `; ${m.xpNoCovil.toLocaleString('pt-BR')} no covil` : ''})`}</p>
+        {m.nomeOriginal && (
+          <a className="bloco-monstro__imagens" href={linkDeImagens(m.nomeOriginal)} target="_blank" rel="noreferrer">
+            Ver imagens
+          </a>
+        )}
       </div>
       <div className="bloco-monstro__textos">
         {m.tracos.length > 0 && (

@@ -1,6 +1,6 @@
 /** Aba Mapas do jogador: os mapas de região que o mestre liberou, só para olhar. */
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { ALTURA, LARGURA, carregarImagens, desenharRegiao, type Imagens } from '../../../mapas/desenhoRegiao'
+import { ALTURA, LARGURA, desenharRegiao } from '../../../mapas/desenhoRegiao'
 import { COLUNAS, LINHAS, lugarEm, type Lugar, type Regiao } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { listarRegioesLiberadas, ouvirRegioes } from '../../../nuvem/mapas'
@@ -49,7 +49,7 @@ export function RegioesLiberadas({ c }: { c: MinhaCampanha }) {
 }
 
 function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
-  const [imagens, setImagens] = useState<Imagens | null>(null)
+  const [pronto, setPronto] = useState(false)
   const [marcado, setMarcado] = useState<Lugar | null>(null)
   const [zoom, setZoom] = useState(1)
   const tela = useRef<HTMLCanvasElement>(null)
@@ -90,16 +90,14 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
 
   useEffect(() => {
     let vivo = true
-    void Promise.all([carregarImagens(), document.fonts.load('700 30px Alegreya'), document.fonts.load('italic 400 30px Alegreya')]).then(
-      ([i]) => vivo && setImagens(i),
-    )
+    void Promise.all([document.fonts.load('700 30px Alegreya'), document.fonts.load('italic 400 30px Alegreya')]).then(() => vivo && setPronto(true))
     return () => {
       vivo = false
     }
   }, [])
   useEffect(() => {
-    if (imagens) desenharRegiao(tela.current!, regiao, imagens, escolhido)
-  }, [regiao, imagens, escolhido])
+    if (pronto) desenharRegiao(tela.current!, regiao, escolhido)
+  }, [regiao, pronto, escolhido])
 
   // Um clique, e não um toque qualquer: arrastar para andar pelo mapa não marca nada.
   const tocar = (e: MouseEvent) => {
