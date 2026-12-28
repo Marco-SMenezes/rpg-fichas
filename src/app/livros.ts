@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { assinarMeusLivros, meusLivros } from '../armazenamento/meusLivros'
 import { aoMudarOsLivros, versaoDosLivros } from '../nuvem/livros'
+import { monstrosDosLivros } from '../regras/dnd5e/dados/monstros/dosLivros'
 import { comLivroDaEdicao, livrosAtivos, type LivroId } from '../regras/dnd5e/livros'
 import { edicaoDaFicha } from '../regras/dnd5e/edicoes'
 import type { Personagem } from '../regras/dnd5e/tipos'
@@ -19,3 +20,6 @@ export function useLivrosAtivos(opcoesDaCampanha?: Record<string, boolean>): Liv
 export function useLivrosDaFicha(p: Personagem, opcoesDaCampanha?: Record<string, boolean>): LivroId[] {
   return comLivroDaEdicao(useLivrosAtivos(opcoesDaCampanha), edicaoDaFicha(p))
 }
+
+/** Os monstros de livro que este aparelho já tem (mudam quando o download da nuvem chega). */
+export const useMonstrosDeLivro = () => useSyncExternalStore(aoMudarOsLivros, monstrosDosLivros)

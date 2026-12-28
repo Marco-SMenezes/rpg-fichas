@@ -11,6 +11,7 @@ const LIVRO = {
       {
         id: 'mm24-fera-de-teste',
         nome: 'Fera de Teste',
+        nomeOriginal: 'Test Beast',
         tipo: 'Corruptor',
         linhaDoTipo: 'Ínfero Médio (teste), neutro e mau',
         ca: 13,
@@ -85,5 +86,16 @@ test.describe('Bestiário com o livro da nuvem', () => {
     const busca = (await janela.locator('.compendio__filtros input').boundingBox())!
     const tipo = (await janela.locator('.compendio__filtros select').last().boundingBox())!
     expect(Math.abs(tipo.x + tipo.width - (busca.x + busca.width))).toBeLessThanOrEqual(1)
+  })
+
+  test('o Guia lista o monstro do livro, marcado, com o link de imagens', async ({ page }) => {
+    await abrir(page, '#/guia/monstros')
+    await page.getByRole('searchbox').fill('Fera de Teste')
+    const item = page.locator('details.compendio__item', { hasText: 'Fera de Teste' })
+    await expect(item.getByText('LdM 2024', { exact: true })).toBeVisible()
+    await item.locator('.compendio__titulo').click()
+    const link = item.getByRole('link', { name: 'Ver imagens' })
+    await expect(link).toHaveAttribute('href', 'https://www.google.com/search?tbm=isch&q=D%26D%20Test%20Beast')
+    expect(await semRolagemLateral(page)).toBe(true)
   })
 })
