@@ -54,3 +54,32 @@ test('Inventário: cargas e item guardado em recipiente', async ({ page }) => {
   await segunda.getByLabel('Guardado em').selectOption({ index: 1 })
   await expect(page.locator('.item--dentro')).toHaveCount(1)
 })
+
+test('Inventário: a mochila já guarda itens, também no modo de jogo', async ({ page }) => {
+  await ligarNuvem(page, { logado: false })
+  const f = guerreiro(1)
+  f.inventario = [
+    { uid: 'm', itemId: 'mochila', nome: 'Mochila', quantidade: 1, peso: 2.5, equipado: false, notas: '' },
+    { uid: 'c', itemId: 'cordaCanhamo', nome: 'Corda de cânhamo (15 m)', quantidade: 1, peso: 5, equipado: false, notas: '' },
+    { uid: 't', itemId: 'tocha', nome: 'Tocha', quantidade: 10, peso: 0.5, equipado: false, notas: '' },
+  ]
+  await guardarFichas(page, [f])
+  await page.goto(`#/p/${f.id}`)
+  await page.locator('.abas-ficha__aba', { hasText: 'Inventário' }).first().click()
+  await page.getByRole('button', { name: 'Modo de jogo' }).click()
+
+  const mochila = page.locator('.item').first()
+  await expect(mochila).toContainText('Guardado: 0 / 15 kg')
+  await mochila.getByRole('button', { name: 'Guardar item em Mochila' }).click()
+  const janela = page.getByRole('dialog', { name: 'Guardar em Mochila' })
+  await janela.getByRole('checkbox', { name: /Corda/ }).check()
+  await janela.getByRole('checkbox', { name: /Tocha/ }).check()
+  await expect(janela.getByRole('status')).toHaveText('10 / 15 kg')
+  await janela.getByRole('button', { name: 'Guardar', exact: true }).click()
+
+  await expect(mochila).toContainText('Guardado: 10 / 15 kg')
+  await expect(page.locator('.item--dentro')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Tirar Tocha de Mochila' }).click()
+  await expect(mochila).toContainText('Guardado: 5 / 15 kg')
+  await expect(page.locator('.item--dentro')).toHaveCount(1)
+})
