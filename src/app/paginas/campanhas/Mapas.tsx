@@ -67,6 +67,7 @@ import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
 import { MenuDoMapa, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
+import { usePainelAoLado } from './usarPainelAoLado'
 import '../../estilos/mapas.css'
 
 export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
@@ -145,6 +146,7 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
 const AREA: Ferramenta[] = ['sala', 'agua', 'apagar']
 
 function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
+  const { editor } = usePainelAoLado()
   const [mapa, setMapa] = useState(salvo.dados)
   const [nome, setNome] = useState(salvo.nome)
   const [ferramenta, setFerramenta] = useState<Ferramenta>('sala')
@@ -158,6 +160,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [arraste, setArraste] = useState<{ a: Ponto; b: Ponto } | null>(null)
   // Quanto o desenho já andou desde que o editor abriu (crescer por cima ou pela esquerda empurra tudo).
   const [origem, setOrigem] = useState({ x: 0, y: 0 })
+  const area = useRef<HTMLDivElement>(null)
   const [passado, setPassado] = useState<{ mapa: Mapa; origem: { x: number; y: number } }[]>([])
   const [ladoX, setLadoX] = useState<'esquerda' | 'direita'>('direita')
   const [ladoY, setLadoY] = useState<'cima' | 'baixo'>('baixo')
@@ -175,7 +178,6 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   const [apagando, setApagando] = useState(false)
 
   // Mudou o tamanho: o mapa inteiro cabe no quadro. Senão a parte à vista fica igual e parece que nada mudou.
-  const area = useRef<HTMLDivElement>(null)
   const medidas = useRef(`${mapa.largura}x${mapa.altura}`)
   useEffect(() => {
     const novas = `${mapa.largura}x${mapa.altura}`
@@ -370,179 +372,187 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   )
 
   return (
-    <section className="bloco mapas" aria-label={`Editor do mapa ${nome}`}>
-      <div className="mapas__cabeca">
+    <section ref={editor} className="bloco mapas editor-mapa" aria-label={`Editor do mapa ${nome}`}>
+      <div className="editor-mapa__topo">
         <a className="botao botao--fantasma" href={caminho.campanha(c.id, 'mapas')}>
           <Icone nome="voltar" />
           Mapas
         </a>
+        <label className="mapas__nome">
+          <span className="editor-mapa__rotulo">Nome</span>
+          <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
+        </label>
         <span className="suave" role="status">
           {estado}
         </span>
       </div>
-      <label className="mapas__nome">
-        Nome
-        <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
-      </label>
       {erro && (
         <p className="aviso" role="alert">
           {erro}
         </p>
       )}
-      <div className="mapa__area" ref={area}>
-        <DesenhoDoMapa
-          mapa={pega?.mapa ?? mapa}
-          marcada={peca}
-          zoom={zoom}
-          rotulo={`Mapa ${nome}`}
-          desenhando={ferramenta !== 'mover'}
-          previa={arraste}
-          mirar={mirar}
-          aoApontar={tocar}
-          aoArrastar={(p) => (pega ? arrastarPeca(p) : setArraste((a) => a && { a: a.a, b: p }))}
-          aoSoltar={soltar}
-          aoCancelar={() => {
-            setArraste(null)
-            setPega(null)
-          }}
-        />
-        {peca && (
-          <div className="mapa__ajuste" role="group" aria-label="Ajustar a peça">
-            {!aba && (
-              <>
-                {'objeto' in peca && (
-                  <button type="button" className="botao mapa__girar" onClick={girar}>
-                    Girar
-                  </button>
-                )}
-                {'chave' in peca && naBorda(mapa, peca.chave) === 'muro' && (
-                  <div className="segmentos" role="group" aria-label="Onde pintar">
-                    <button type="button" aria-pressed={!todas} onClick={() => setTodas(false)}>
-                      Este trecho
-                    </button>
-                    <button type="button" aria-pressed={todas} onClick={() => setTodas(true)}>
-                      Todas
-                    </button>
-                  </div>
-                )}
-                <button type="button" className="botao mapa__abrir-cores" onClick={() => setAba('cores')}>
-                  <span
-                    className={`mapa__cor${corDaPeca(mapa, peca) ? '' : ' mapa__cor--original'}`}
-                    style={corDaPeca(mapa, peca) ? { background: hexDaCor(corDaPeca(mapa, peca)!) } : undefined}
-                  />
-                  Cor
-                </button>
-              </>
-            )}
-            {aba && (
-              <button
-                type="button"
-                className="botao mapa__voltar"
-                aria-label={aba === 'outra' ? 'Voltar às cores' : 'Fechar as cores'}
-                onClick={() => setAba(aba === 'outra' ? 'cores' : '')}
-              >
-                <Icone nome="voltar" />
-              </button>
-            )}
-            {aba === 'outra' && (
-              <SeletorDeCor key={corDaPeca(mapa, peca) ?? ''} cor={hexDaCor(corDaPeca(mapa, peca) ?? '#2f6f73')} aoEscolher={pintar} />
-            )}
-            {aba === 'cores' && (
-              <div className="mapa__cores" role="group" aria-label="Cor">
-                <button
-                  type="button"
-                  className="mapa__cor mapa__cor--original"
-                  aria-label="Cor original"
-                  title="Cor original"
-                  aria-pressed={!corDaPeca(mapa, peca)}
-                  onClick={() => pintar(undefined)}
-                />
-                {CORES.map((k) => (
-                  <button
-                    key={k.tipo}
-                    type="button"
-                    className="mapa__cor"
-                    style={{ background: k.hex }}
-                    aria-label={k.nome}
-                    title={k.nome}
-                    aria-pressed={corDaPeca(mapa, peca) === k.tipo}
-                    onClick={() => pintar(k.tipo)}
-                  />
-                ))}
-                <button
-                  type="button"
-                  className={`mapa__cor mapa__cor--outra${corDaPeca(mapa, peca)?.startsWith('#') ? ' mapa__cor--marcada' : ''}`}
-                  style={corDaPeca(mapa, peca)?.startsWith('#') ? { background: corDaPeca(mapa, peca) } : undefined}
-                  aria-label="Outra cor"
-                  title="Outra cor"
-                  onClick={() => setAba('outra')}
-                >
-                  <Icone nome="mais" />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-        <MenuDoMapa
-          ferramenta={ferramenta}
-          objeto={objeto}
-          piso={piso}
-          liquido={liquido}
-          muro={muro}
-          porta={porta}
-          aoEscolherPorta={setPorta}
-          janela={janela}
-          aoEscolherJanela={setJanela}
-          aoEscolherPiso={setPiso}
-          aoEscolherLiquido={setLiquido}
-          aoEscolherMuro={setMuro}
-          fundo={mapa.fundo ?? 'rocha'}
-          estilo={mapa.estilo ?? 'pintado'}
-          aoEscolherEstilo={(estilo) => mudar({ ...mapa, estilo: estilo === 'pintado' ? undefined : estilo })}
-          aoEscolher={setFerramenta}
-          aoEscolherObjeto={setObjeto}
-          aoEscolherFundo={(fundo) => mudar({ ...mapa, fundo: fundo === 'rocha' ? undefined : fundo })}
-        />
-      </div>
-      <div className="mapa__controles">
-        <div className="mapa__linha">
-          <button
-            type="button"
-            className="botao"
-            disabled={!passado.length}
-            onClick={() => {
-              setMapa(passado[passado.length - 1]!.mapa)
-              setOrigem(passado[passado.length - 1]!.origem)
-              setPassado((p) => p.slice(0, -1))
+      <div className="editor-mapa__corpo">
+        <div className="mapa__area" ref={area}>
+          <DesenhoDoMapa
+            mapa={pega?.mapa ?? mapa}
+            marcada={peca}
+            zoom={zoom}
+            rotulo={`Mapa ${nome}`}
+            desenhando={ferramenta !== 'mover'}
+            previa={arraste}
+            mirar={mirar}
+            aoApontar={tocar}
+            aoArrastar={(p) => (pega ? arrastarPeca(p) : setArraste((a) => a && { a: a.a, b: p }))}
+            aoSoltar={soltar}
+            aoCancelar={() => {
+              setArraste(null)
+              setPega(null)
             }}
-          >
-            Desfazer
+          />
+          {peca && (
+            <div className="mapa__ajuste" role="group" aria-label="Ajustar a peça">
+              {!aba && (
+                <>
+                  {'objeto' in peca && (
+                    <button type="button" className="botao mapa__girar" onClick={girar}>
+                      Girar
+                    </button>
+                  )}
+                  {'chave' in peca && naBorda(mapa, peca.chave) === 'muro' && (
+                    <div className="segmentos" role="group" aria-label="Onde pintar">
+                      <button type="button" aria-pressed={!todas} onClick={() => setTodas(false)}>
+                        Este trecho
+                      </button>
+                      <button type="button" aria-pressed={todas} onClick={() => setTodas(true)}>
+                        Todas
+                      </button>
+                    </div>
+                  )}
+                  <button type="button" className="botao mapa__abrir-cores" onClick={() => setAba('cores')}>
+                    <span
+                      className={`mapa__cor${corDaPeca(mapa, peca) ? '' : ' mapa__cor--original'}`}
+                      style={corDaPeca(mapa, peca) ? { background: hexDaCor(corDaPeca(mapa, peca)!) } : undefined}
+                    />
+                    Cor
+                  </button>
+                </>
+              )}
+              {aba && (
+                <button
+                  type="button"
+                  className="botao mapa__voltar"
+                  aria-label={aba === 'outra' ? 'Voltar às cores' : 'Fechar as cores'}
+                  onClick={() => setAba(aba === 'outra' ? 'cores' : '')}
+                >
+                  <Icone nome="voltar" />
+                </button>
+              )}
+              {aba === 'outra' && (
+                <SeletorDeCor key={corDaPeca(mapa, peca) ?? ''} cor={hexDaCor(corDaPeca(mapa, peca) ?? '#2f6f73')} aoEscolher={pintar} />
+              )}
+              {aba === 'cores' && (
+                <div className="mapa__cores" role="group" aria-label="Cor">
+                  <button
+                    type="button"
+                    className="mapa__cor mapa__cor--original"
+                    aria-label="Cor original"
+                    title="Cor original"
+                    aria-pressed={!corDaPeca(mapa, peca)}
+                    onClick={() => pintar(undefined)}
+                  />
+                  {CORES.map((k) => (
+                    <button
+                      key={k.tipo}
+                      type="button"
+                      className="mapa__cor"
+                      style={{ background: k.hex }}
+                      aria-label={k.nome}
+                      title={k.nome}
+                      aria-pressed={corDaPeca(mapa, peca) === k.tipo}
+                      onClick={() => pintar(k.tipo)}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    className={`mapa__cor mapa__cor--outra${corDaPeca(mapa, peca)?.startsWith('#') ? ' mapa__cor--marcada' : ''}`}
+                    style={corDaPeca(mapa, peca)?.startsWith('#') ? { background: corDaPeca(mapa, peca) } : undefined}
+                    aria-label="Outra cor"
+                    title="Outra cor"
+                    onClick={() => setAba('outra')}
+                  >
+                    <Icone nome="mais" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          <MenuDoMapa
+            ferramenta={ferramenta}
+            objeto={objeto}
+            piso={piso}
+            liquido={liquido}
+            muro={muro}
+            porta={porta}
+            aoEscolherPorta={setPorta}
+            janela={janela}
+            aoEscolherJanela={setJanela}
+            aoEscolherPiso={setPiso}
+            aoEscolherLiquido={setLiquido}
+            aoEscolherMuro={setMuro}
+            fundo={mapa.fundo ?? 'rocha'}
+            estilo={mapa.estilo ?? 'pintado'}
+            aoEscolherEstilo={(estilo) => mudar({ ...mapa, estilo: estilo === 'pintado' ? undefined : estilo })}
+            aoEscolher={setFerramenta}
+            aoEscolherObjeto={setObjeto}
+            aoEscolherFundo={(fundo) => mudar({ ...mapa, fundo: fundo === 'rocha' ? undefined : fundo })}
+          />
+        </div>
+        <div className="mapa__controles">
+          <div className="mapa__linha">
+            <button
+              type="button"
+              className="botao"
+              disabled={!passado.length}
+              onClick={() => {
+                setMapa(passado[passado.length - 1]!.mapa)
+                setOrigem(passado[passado.length - 1]!.origem)
+                setPassado((p) => p.slice(0, -1))
+              }}
+            >
+              Desfazer
+            </button>
+            <button
+              type="button"
+              className="botao mapa__zoom"
+              aria-label="Diminuir o zoom"
+              disabled={zoom <= 15}
+              onClick={() => setZoom((z) => z - 5)}
+            >
+              <Icone nome="menos" />
+            </button>
+            <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 60} onClick={() => setZoom((z) => z + 5)}>
+              <Icone nome="mais" />
+            </button>
+          </div>
+          <SeletorDeDefinicao />
+          <div className="mapa__medidas">
+            <div className="mapa__medida">
+              {medida('Largura', mapa.largura, (n) => mudarTamanho(n, mapa.altura))}
+              {lados('Lado que muda na horizontal', ['esquerda', 'direita'], ladoX, setLadoX)}
+            </div>
+            <div className="mapa__medida">
+              {medida('Altura', mapa.altura, (n) => mudarTamanho(mapa.largura, n))}
+              {lados('Lado que muda na vertical', ['cima', 'baixo'], ladoY, setLadoY)}
+            </div>
+          </div>
+          <button type="button" className="botao botao--primario" onClick={() => void usarNoCombate()}>
+            Usar no combate
           </button>
-          <button type="button" className="botao mapa__zoom" aria-label="Diminuir o zoom" disabled={zoom <= 15} onClick={() => setZoom((z) => z - 5)}>
-            <Icone nome="menos" />
-          </button>
-          <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 60} onClick={() => setZoom((z) => z + 5)}>
-            <Icone nome="mais" />
+          <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
+            <Icone nome="lixo" />
+            Apagar mapa
           </button>
         </div>
-        <SeletorDeDefinicao />
-        <div className="mapa__medidas">
-          <div className="mapa__medida">
-            {medida('Largura', mapa.largura, (n) => mudarTamanho(n, mapa.altura))}
-            {lados('Lado que muda na horizontal', ['esquerda', 'direita'], ladoX, setLadoX)}
-          </div>
-          <div className="mapa__medida">
-            {medida('Altura', mapa.altura, (n) => mudarTamanho(mapa.largura, n))}
-            {lados('Lado que muda na vertical', ['cima', 'baixo'], ladoY, setLadoY)}
-          </div>
-        </div>
-        <button type="button" className="botao botao--primario" onClick={() => void usarNoCombate()}>
-          Usar no combate
-        </button>
-        <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
-          <Icone nome="lixo" />
-          Apagar mapa
-        </button>
       </div>
       <Dialogo
         aberto={!!corte}
