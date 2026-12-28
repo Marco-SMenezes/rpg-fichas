@@ -1377,6 +1377,55 @@
   border-bottom: 1px solid var(--linha);
 }
 
+/* Fora da criação em tela larga, o painel não existe para o layout: os controles seguem soltos, um embaixo do outro. */
+.magias__painel {
+  display: contents;
+}
+/* Criação em tela larga: controles num painel fixo à esquerda e a lista à direita. */
+@media (min-width: 900px) {
+  .criacao .formulario.formulario--magias {
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    column-gap: var(--e-48);
+  }
+  .formulario--magias > .magias__painel {
+    display: grid;
+    gap: var(--e-16);
+    position: sticky;
+    top: 72px;
+    /* Em tela baixa o painel rola sozinho, sem ir para baixo de Voltar e Próximo. */
+    max-height: calc(100dvh - 72px - var(--toque) - var(--e-48));
+    overflow-y: auto;
+  }
+  .magias__painel > p,
+  .magias__painel .campo__ajuda p {
+    margin: 0;
+  }
+  .criacao .magias__painel .magias__contagem {
+    position: static;
+  }
+  .magias__painel > .segmentos {
+    flex-wrap: wrap;
+    overflow: visible;
+    gap: var(--e-8);
+    border: 0;
+    background: none;
+  }
+  .magias__painel > .segmentos button {
+    flex: 0 0 auto;
+    min-width: 48px;
+    border: 1px solid var(--linha-forte);
+    border-radius: var(--raio);
+  }
+}
+@media (min-width: 1200px) {
+  .formulario--magias > .magias {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--e-32);
+    align-items: start;
+  }
+}
+
 /* Trilhas sonoras */
 .trilhas {
   display: grid;
