@@ -128,7 +128,10 @@ const RAIOS: Record<TipoDePeca, number> = {
   horta: 34,
   praca: 110,
 }
-export const raioDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) => RAIOS[p.tipo] * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
+/** Quanto o desenho de uma peça encolhe no mapa: as construções e as bancas, para as ruas aparecerem. */
+export const porteDaPeca = (tipo: TipoDePeca) => (tipo === 'banca' ? 0.65 : CONSTRUCOES.includes(tipo) ? 0.7 : 1)
+export const raioDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) =>
+  RAIOS[p.tipo] * porteDaPeca(p.tipo) * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
 
 const dentro = (p: unknown): p is Ponto => {
   const q = p as Ponto
@@ -264,7 +267,7 @@ const LOJAS = [
 const FORJAS = ['Forja Brasa Funda', 'Bigorna Velha', 'Ferraria do Lobo', 'Forja dos Irmãos', 'Martelo e Fole']
 const TEMPLOS = ['Capela da Aurora', 'Templo da Colheita', 'Santuário das Marés', 'Capela do Vigia', 'Templo da Chama', 'Casa dos Viajantes']
 
-const QUANTAS = { aldeia: 14, vila: 28, cidade: 52 }
+const QUANTAS = { aldeia: 22, vila: 44, cidade: 80 }
 
 export function gerarCidade(o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; visao: VisaoDaCidade }, semente: number): Cidade {
   let estado = (Math.abs(Math.round(semente)) % 2147483645) + 1
@@ -342,7 +345,7 @@ export function gerarCidade(o: { tamanho: TamanhoDeCidade; muralha: boolean; rio
       if (angulo < -90) angulo += 180
       for (let t = 20; t < d; t += 22)
         for (const lado of [-1, 1])
-          for (const afasta of [56, 68]) {
+          for (const afasta of [46, 60]) {
             const k = t / d
             lotes.push({
               x: a.x + (b.x - a.x) * k - ((b.y - a.y) / d) * afasta * lado,

@@ -1,7 +1,7 @@
 /** Desenha o mapa de cidade: chão, rio, ruas e, de cima para baixo, muralha e construções. */
 import { assentar, camadaDe, corDoChao, enterrar, granular, patio } from './assentar'
 import { desenharPeca, pincel } from './casas'
-import { ALTURA_DA_CIDADE, CONSTRUCOES, LARGURA_DA_CIDADE, raioDaPeca, type Cidade, type Peca, type VisaoDaCidade } from './cidade'
+import { ALTURA_DA_CIDADE, CONSTRUCOES, LARGURA_DA_CIDADE, porteDaPeca, raioDaPeca, type Cidade, type Peca, type VisaoDaCidade } from './cidade'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
@@ -127,7 +127,12 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     .map((p) => [
       p.y,
       () => {
-        desenharPeca(camada, p, c.visao, p.x, p.y, ESCALA_DA_CIDADE)
+        const porte = porteDaPeca(p.tipo)
+        camada.save()
+        camada.translate(p.x, p.y)
+        camada.scale(porte, porte)
+        desenharPeca(camada, p, c.visao, 0, 0, ESCALA_DA_CIDADE)
+        camada.restore()
         if (cor && (p.tipo === 'arvore' || p.tipo === 'poco' || p.tipo === 'banca'))
           enterrar(camada, cor, p.x, p.y + raioDaPeca(p) * 0.35, raioDaPeca(p) * 0.8, 9)
       },
