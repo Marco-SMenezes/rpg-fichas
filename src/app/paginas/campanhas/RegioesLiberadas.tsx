@@ -5,7 +5,7 @@ import { COLUNAS, LINHAS, lugarEm, type Lugar, type Regiao } from '../../../mapa
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { listarRegioesLiberadas, ouvirRegioes } from '../../../nuvem/mapas'
 import { Icone } from '../../componentes/Icone'
-import { useMouseNoMapa } from './gestosDoMapa'
+import { useMouseNoMapa, usePinca } from './gestosDoMapa'
 import { useCarga } from './usarCarga'
 import '../../estilos/mapas.css'
 
@@ -57,21 +57,22 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
   const quadro = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
   // Rodinha: o ponto embaixo do mouse continua embaixo dele.
-  const ancora = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null)
+  const ancora = useRef<{ fx: number; fy: number; x: number; y: number; dedo: boolean } | null>(null)
   const zoomDeAgora = useRef(zoom)
   zoomDeAgora.current = zoom
-  const mouse = useMouseNoMapa(quadro, folha, {
-    arrasta: true,
-    zoom: (vezes, x, y) => {
-      const novo = Math.min(3, Math.max(1, zoomDeAgora.current * vezes))
-      if (Math.abs(novo - zoomDeAgora.current) < 0.001) return false
-      const r = folha.current!.getBoundingClientRect()
-      ancora.current = { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y }
-      zoomDeAgora.current = novo
-      setZoom(novo)
-      return true
-    },
-  })
+  const aproximar = (vezes: number, x: number, y: number, dedo = false) => {
+    const novo = Math.min(3, Math.max(1, zoomDeAgora.current * vezes))
+    if (Math.abs(novo - zoomDeAgora.current) < 0.001) return false
+    const r = folha.current!.getBoundingClientRect()
+    ancora.current = { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y, dedo }
+    zoomDeAgora.current = novo
+    setZoom(novo)
+    return true
+  }
+  const mouse = useMouseNoMapa(quadro, folha, { arrasta: true, zoom: aproximar })
+  // Como no editor: dois dedos ou dois toques aproximam o mapa, não a página.
+  const toque = useRef<{ x: number; y: number; t: number } | null>(null)
+  usePinca(quadro, { aoComecar: () => (toque.current = null), zoom: (vezes, x, y) => aproximar(vezes, x, y, true) })
   useLayoutEffect(() => {
     const a = ancora.current
     ancora.current = null
@@ -79,7 +80,12 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
     if (zoom === 1) return mouse.centrar()
     if (!a) return
     const r = folha.current!.getBoundingClientRect()
-    mouse.deslocar(a.x - (r.left + a.fx * r.width), a.y - (r.top + a.fy * r.height))
+    const [dx, dy] = [a.x - (r.left + a.fx * r.width), a.y - (r.top + a.fy * r.height)]
+    if (!a.dedo) mouse.deslocar(dx, dy)
+    else {
+      quadro.current!.scrollLeft -= dx
+      quadro.current!.scrollTop -= dy
+    }
   }, [zoom])
 
   useEffect(() => {
@@ -97,6 +103,11 @@ function Folha({ nome, regiao }: { nome: string; regiao: Regiao }) {
 
   // Um clique, e não um toque qualquer: arrastar para andar pelo mapa não marca nada.
   const tocar = (e: MouseEvent) => {
+    const a = toque.current
+    if (a && e.timeStamp - a.t < 300 && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 48) {
+      toque.current = null
+      aproximar(zoom > 1 ? 1 / zoom : 2.5, e.clientX, e.clientY, true)
+    } else toque.current = { x: e.clientX, y: e.clientY, t: e.timeStamp }
     const q = tela.current!.getBoundingClientRect()
     setMarcado(lugarEm(regiao, { x: ((e.clientX - q.left) / q.width) * COLUNAS, y: ((e.clientY - q.top) / q.height) * LINHAS }))
   }
