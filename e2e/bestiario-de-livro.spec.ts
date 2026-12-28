@@ -94,7 +94,7 @@ test.describe('Bestiário com o livro da nuvem', () => {
     const item = page.locator('details.compendio__item', { hasText: 'Fera de Teste' })
     await expect(item.getByText('LdM 2024', { exact: true })).toBeVisible()
     await item.locator('.compendio__titulo').click()
-    const link = item.getByRole('link', { name: 'Ver imagens' })
+    const link = item.locator('.bloco-monstro__cabeca').getByRole('link', { name: 'Ver imagens' })
     await expect(link).toHaveAttribute('href', 'https://www.google.com/search?tbm=isch&q=D%26D%20Test%20Beast')
     expect(await semRolagemLateral(page)).toBe(true)
   })
