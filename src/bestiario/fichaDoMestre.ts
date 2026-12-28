@@ -349,7 +349,9 @@ export function refazerFicha(m: Monstro, pedido: PedidoDePersonagem, a: Aleatori
   }
   const escritos = (atuais: TextoDeMonstro[], doNovo: TextoDeMonstro[], doAntigo: TextoDeMonstro[] | undefined) => {
     if (!doAntigo) return []
-    const doMotor = new Set([...doNovo, ...doAntigo].map((t) => t.nome))
+    // Blocos antigos traziam todas as regras opcionais da classe: não são texto escrito à mão.
+    const opcionais = CLASSES.find((c) => c.id === m.geradoPor?.classeId)?.habilidades.filter((h) => h.opcional) ?? []
+    const doMotor = new Set([...doNovo, ...doAntigo, ...opcionais].map((t) => t.nome))
     return atuais.filter((t) => !HISTORIA.includes(t.nome) && !doMotor.has(t.nome))
   }
   return {
