@@ -3,7 +3,7 @@ import { obterClasse, obterRaca, obterSubraca } from '../regras/dnd5e/dados'
 import { MAGIA_POR_ID } from '../regras/dnd5e/dados/magias'
 import { xpDoNd } from '../regras/dnd5e/dados/monstros/busca'
 import type { Monstro, TextoDeMonstro } from '../regras/dnd5e/dados/monstros/tipos'
-import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import { calcularFicha, habilidadesEmUso } from '../regras/dnd5e/motor/ficha'
 import type { Atributo, Personagem } from '../regras/dnd5e/tipos'
 import { novoId } from '../universal/modelo'
 import type { PapelDePersonagem } from './papeis'
@@ -49,7 +49,7 @@ export function fichaParaBloco(p: Personagem, { papel, tendencia = '' }: OpcoesD
   const salvaguardas = Object.fromEntries(ATRIBUTOS.filter((a) => ficha.resistencias[a].proficiente).map((a) => [a, ficha.resistencias[a].bonus]))
   const pericias = ficha.pericias.filter((x) => x.grau > 0).map((x) => ({ nome: x.nome, bonus: x.bonus }))
 
-  const tracos: TextoDeMonstro[] = ficha.habilidades
+  const tracos: TextoDeMonstro[] = habilidadesEmUso(ficha.habilidades, p)
     .filter((h) => !(ficha.conjuracao && h.nome === 'Conjuração'))
     .map((h) => ({ nome: h.nome, texto: h.resumo }))
   if (ficha.conjuracao) tracos.unshift({ nome: 'Conjuração', texto: textoDeConjuracao(p, ficha.conjuracao) })
