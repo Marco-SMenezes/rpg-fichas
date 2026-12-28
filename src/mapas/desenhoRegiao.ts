@@ -3,6 +3,7 @@
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
 import { LADOS, desenharPovoado, type Visao } from './casas'
+import { plantar, type Planta } from './natureza'
 import { COLUNAS, LINHAS, distanciaAoTraco, type EstiloDeRegiao, type Lugar, type Ponto, type Regiao, type TipoDeLugar } from './regiao'
 
 /** Uma célula do terreno, em unidades do desenho. */
@@ -152,74 +153,137 @@ function fundoPergaminho(r: Regiao) {
   })
 }
 
+/** O relevo do estilo pintado: quanto cada ponto do chão sobe na tela e se continua à vista. */
+let relevo: { terreno: string; altura: Float32Array; visivel: Uint8Array } | null = null
+const RES_PINTADO = 0.9
+const noRelevo = (X: number, Y: number) =>
+  Math.max(0, Math.min(Math.round(ALTURA * RES_PINTADO) - 1, Math.round(Y * RES_PINTADO))) * Math.round(LARGURA * RES_PINTADO) +
+  Math.max(0, Math.min(Math.round(LARGURA * RES_PINTADO) - 1, Math.round(X * RES_PINTADO)))
+
 function fundoPintado(r: Regiao) {
-  const res = 0.9
+  const res = RES_PINTADO
   const w = Math.round(LARGURA * res)
   const h = Math.round(ALTURA * res)
   const n = w * h
   const terra = new Uint8Array(n)
-  const serra = new Float32Array(n)
+  const serra = new Uint8Array(n)
   const colina = new Float32Array(n)
   const brejo = new Float32Array(n)
-  const serraCheia = new Uint8Array(n)
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) {
       const X = x / res
       const Y = y / res
       const [dx, dy] = torto(X, Y)
       terra[i] = quanto(r, 'cmhsb', X, Y, dx, dy) > 0.5 ? 1 : 0
-      serra[i] = quanto(r, 's', X, Y, dx, dy)
-      serraCheia[i] = serra[i]! > 0.5 ? 1 : 0
+      serra[i] = quanto(r, 's', X, Y, dx, dy) > 0.5 ? 1 : 0
       colina[i] = quanto(r, 'h', X, Y, dx, dy)
       brejo[i] = quanto(r, 'b', X, Y, dx, dy)
     }
   const passo = 1 / res
   const ateTerra = distancias(w, h, passo, (i) => !!terra[i])
   const ateMar = distancias(w, h, passo, (i) => !terra[i])
-  const foraDaSerra = distancias(w, h, passo, (i) => !serraCheia[i])
+  const foraDaSerra = distancias(w, h, passo, (i) => !serra[i])
+  // As montanhas e os morros são o próprio chão que sobe: sem recorte nem contorno.
+  const altura = new Float32Array(n)
   const E = new Float32Array(n)
   const M = new Float32Array(n)
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) {
       const X = x / res
       const Y = y / res
-      // Quanto mais para dentro da mancha de montanha, mais alto.
-      const m = Math.min(1, serra[i]! * 0.55 + Math.min(foraDaSerra[i]!, 60) / 75)
+      const q = Math.min(1, foraDaSerra[i]! / 75)
+      const m = q * q * (3 - 2 * q)
       M[i] = m
-      let e = fbm(X / 150, Y / 150, 4) * 24
-      if (m > 0.02) {
-        const crista = 1 - Math.abs(fbm(X / 62 + 9, Y / 62, 4) * 2.06 - 1)
-        e += m * (crista * crista * 78 + fbm(X / 26, Y / 26, 3) * 12) + m * 62
+      let a = 0
+      if (m > 0) {
+        const crista = 1 - Math.abs(fbm(X / 74 + 9, Y / 58, 4) * 2.06 - 1)
+        const fina = 1 - Math.abs(fbm(X / 27, Y / 23 + 5, 3) * 2.2 - 1)
+        a = m * (10 + Math.max(0, crista) ** 3 * 100 + Math.max(0, fina) ** 2 * 9)
       }
-      if (colina[i]! > 0.02) e += colina[i]! * Math.max(0, fbm(X / 30, Y / 30, 3) - 0.28) * 90
-      E[i] = e
+      const c = Math.max(0, colina[i]! - 0.25) / 0.75
+      if (c > 0) a += c * Math.max(0, fbm(X / 38 + 3, Y / 30, 3) - 0.3) * 75
+      altura[i] = a
+      E[i] = a + fbm(X / 150, Y / 150, 4) * 20 + (m > 0 ? m * fbm(X / 9, Y / 9, 2) * 5 : 0)
     }
-  return porPixel(res, (X, Y, i, x, y) => {
-    const dx = E[i + (x < w - 2 ? 2 : 0)]! - E[i - (x > 1 ? 2 : 0)]!
-    const dy = E[i + (y < h - 2 ? 2 * w : 0)]! - E[i - (y > 1 ? 2 * w : 0)]!
-    const nx = -dx * 0.2
-    const ny = -dy * 0.2
-    const luz = (-0.55 * nx - 0.6 * ny + 0.58) / Math.hypot(nx, ny, 1)
-    const m = M[i]!
-    const grao = fbm(X / 6, Y / 6, 2) - 0.37
-    if (!terra[i]) {
-      const d = ateTerra[i]!
-      let a = mistura([44, 84, 100], [24, 50, 70], (d - 30) / 110)
-      a = mistura(a, [96, 146, 144], 1 - d / 40)
-      const onda = (fbm(X / 8, Y / 3.4, 2) - 0.37) * 15
-      a = [a[0]! + onda, a[1]! + onda, a[2]! + onda]
-      return d < 9 ? mistura(a, [198, 214, 204], (1 - d / 9) * 1.6 * fbm(X / 7, Y / 7, 2)) : a
+
+  const cor = new Uint8ClampedArray(n * 3)
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) {
+      const X = x / res
+      const Y = y / res
+      const dx = E[i + (x < w - 2 ? 2 : 0)]! - E[i - (x > 1 ? 2 : 0)]!
+      const dy = E[i + (y < h - 2 ? 2 * w : 0)]! - E[i - (y > 1 ? 2 * w : 0)]!
+      const nx = -dx * 0.15
+      const ny = -dy * 0.15
+      const luz = (-0.55 * nx - 0.45 * ny + 0.7) / Math.hypot(nx, ny, 1)
+      const grao = fbm(X / 6, Y / 6, 2) - 0.37
+      let c: number[]
+      if (!terra[i]) {
+        const d = ateTerra[i]!
+        let a = mistura([44, 84, 100], [24, 50, 70], (d - 30) / 110)
+        a = mistura(a, [96, 146, 144], 1 - d / 40)
+        const onda = (fbm(X / 8, Y / 3.4, 2) - 0.37) * 15
+        a = [a[0]! + onda, a[1]! + onda, a[2]! + onda]
+        c = d < 9 ? mistura(a, [198, 214, 204], (1 - d / 9) * 1.6 * fbm(X / 7, Y / 7, 2)) : a
+      } else {
+        const a = altura[i]!
+        c = mistura([92, 112, 62], [145, 142, 84], (fbm(X / 90 + 3, Y / 90 + 7) - 0.3) * 2.6)
+        c = mistura(c, [170, 148, 100], (fbm(X / 190 + 20, Y / 190) - 0.5) * 3.2)
+        // Do verde do pé ao capim seco, à terra, à pedra e à neve, sem degrau.
+        const sobe = a + (fbm(X / 21, Y / 21, 3) - 0.45) * 30
+        c = mistura(c, [128, 122, 78], (sobe - 14) / 22)
+        c = mistura(c, [130, 108, 80], (sobe - 34) / 24)
+        c = mistura(c, fbm(X / 19, Y / 17, 3) > 0.47 ? [138, 126, 110] : [118, 106, 94], (sobe - 54) / 24)
+        c = mistura(c, [232, 232, 226], ((sobe - 100 + (fbm(X / 13, Y / 15, 3) - 0.45) * 44) / 16) * M[i]!)
+        if (brejo[i]! > 0.05) c = mistura(c, fbm(X / 17, Y / 13, 3) > 0.53 ? [58, 88, 88] : [88, 98, 62], (brejo[i]! - 0.15) * 2.2)
+        c = mistura(c, [190, 170, 124], (1 - ateMar[i]! / 14) * (1 - M[i]!))
+        const s = 0.55 + Math.max(0, luz) * 0.66
+        // A sombra puxa para o azul; a luz, para o quente.
+        const frio = Math.max(0, 1 - s)
+        c = [c[0]! * s + grao * 24 - frio * 10, c[1]! * s + grao * 24 - frio * 4, c[2]! * s + grao * 18 + frio * 14]
+      }
+      cor[i * 3] = c[0]!
+      cor[i * 3 + 1] = c[1]!
+      cor[i * 3 + 2] = c[2]!
     }
-    let c = mistura([92, 112, 62], [145, 142, 84], (fbm(X / 90 + 3, Y / 90 + 7) - 0.3) * 2.6)
-    c = mistura(c, [170, 148, 100], (fbm(X / 190 + 20, Y / 190) - 0.5) * 3.2)
-    c = mistura(c, [112, 98, 78], (m - 0.22) * 2.4)
-    c = mistura(c, [140, 133, 122], (E[i]! - 62) / 40)
-    if (E[i]! > 90) c = mistura(c, [236, 239, 242], (E[i]! - 112 + fbm(X / 14, Y / 14, 3) * 36 - 17) / 16)
-    if (brejo[i]! > 0.05) c = mistura(c, fbm(X / 17, Y / 13, 3) > 0.53 ? [58, 88, 88] : [88, 98, 62], (brejo[i]! - 0.15) * 2.2)
-    c = mistura(c, [190, 170, 124], (1 - ateMar[i]! / 14) * (1 - m))
-    const s = 0.5 + luz * 0.88
-    return [c[0]! * s + grao * 26, c[1]! * s + grao * 26, c[2]! * s + grao * 20]
-  })
+
+  const tela = novaTela(w, h)
+  const g = tela.getContext('2d')!
+  const im = g.createImageData(w, h)
+  const visivel = new Uint8Array(n)
+  // De perto para longe, coluna por coluna: o que está atrás de um pico fica escondido por ele.
+  for (let x = 0; x < w; x++) {
+    let topo = h
+    let cresta = false
+    for (let y = h - 1; y >= 0; y--) {
+      const i = y * w + x
+      const sy = Math.max(0, Math.floor(y - altura[i]! * res))
+      if (sy >= topo) {
+        // Sumiu atrás: um fio mais escuro marca a crista da frente.
+        if (!cresta && topo > 0 && altura[i + w]! > 12)
+          for (let k = 0; k < 3; k++) im.data[(topo * w + x) * 4 + k] = im.data[(topo * w + x) * 4 + k]! * 0.76
+        cresta = true
+        continue
+      }
+      cresta = false
+      visivel[i] = 1
+      for (let q = sy; q < topo; q++) {
+        const p = (q * w + x) * 4
+        im.data[p] = cor[i * 3]!
+        im.data[p + 1] = cor[i * 3 + 1]!
+        im.data[p + 2] = cor[i * 3 + 2]!
+        im.data[p + 3] = 255
+      }
+      topo = sy
+    }
+    for (let q = 0; q < topo; q++) {
+      const p = (q * w + x) * 4
+      im.data.set([cor[x * 3]!, cor[x * 3 + 1]!, cor[x * 3 + 2]!, 255], p)
+    }
+  }
+  g.putImageData(im, 0, 0)
+  relevo = { terreno: r.terreno, altura, visivel }
+  return tela
 }
 
 // ---- hexágonos ----
@@ -336,144 +400,6 @@ export function suave(p: XY[], n = 10): XY[] {
   return out
 }
 
-function montanha(g: Ctx, x: number, y: number, w: number, h: number, neve: boolean) {
-  const px = x + (sorteio(x | 0, y | 0, 5) - 0.5) * w * 0.24
-  const topo = y - h
-  const esq = tremida(
-    [
-      [x - w, y],
-      [x - w * 0.45, y - h * 0.55],
-      [px, topo],
-    ],
-    0.09,
-  )
-  const dir = tremida(
-    [
-      [px, topo],
-      [x + w * 0.5, y - h * 0.45],
-      [x + w, y],
-    ],
-    0.09,
-  )
-  const crista = tremida(
-    [
-      [px, topo],
-      [px + w * 0.12, y - h * 0.55],
-      [px - w * 0.02, y - h * 0.3],
-      [px + w * 0.14, y],
-    ],
-    0.14,
-  )
-  linha(g, [...esq, ...dir], true)
-  g.fillStyle = '#dcc89c'
-  g.fill()
-  linha(g, [...crista, ...[...dir].reverse()], true)
-  g.fillStyle = neve ? '#a9906a' : '#b29a72'
-  g.fill()
-  g.save()
-  g.clip()
-  g.strokeStyle = 'rgba(63,45,27,.55)'
-  g.lineWidth = 1.3
-  for (let k = -w; k < w * 1.6; k += 6.5) {
-    linha(g, [
-      [px + k, topo],
-      [px + k - h * 0.5, y + 6],
-    ])
-    g.stroke()
-  }
-  g.restore()
-  if (neve) {
-    linha(
-      g,
-      [
-        [px, topo],
-        [x - w * 0.3, y - h * 0.62],
-        [px - w * 0.08, y - h * 0.68],
-        [px, y - h * 0.55],
-        [px + w * 0.14, y - h * 0.68],
-        [x + w * 0.3, y - h * 0.63],
-      ],
-      true,
-    )
-    g.fillStyle = '#f2e8cd'
-    g.fill()
-  }
-  g.strokeStyle = TINTA
-  g.lineWidth = 2.6
-  g.lineJoin = 'round'
-  linha(g, esq)
-  g.stroke()
-  linha(g, dir)
-  g.stroke()
-  g.lineWidth = 1.4
-  linha(g, crista)
-  g.stroke()
-}
-function colina(g: Ctx, x: number, y: number, w: number) {
-  g.strokeStyle = TINTA
-  g.lineWidth = 1.8
-  g.beginPath()
-  g.moveTo(x - w, y)
-  g.quadraticCurveTo(x, y - w * 1.25, x + w, y)
-  g.stroke()
-  g.lineWidth = 1
-  for (let i = 0; i < 4; i++) {
-    linha(g, [
-      [x + w * 0.15 + i * 4, y - w * 0.5 + i * 3.5],
-      [x + w * 0.1 + i * 4, y - 2],
-    ])
-    g.stroke()
-  }
-}
-function arvore(g: Ctx, x: number, y: number, raio: number, cor: string) {
-  g.strokeStyle = TINTA
-  g.lineWidth = 1.6
-  linha(g, [
-    [x, y],
-    [x, y + raio * 0.8],
-  ])
-  g.stroke()
-  g.beginPath()
-  const n = 8
-  for (let i = 0; i <= n; i++) {
-    const a = (i / n) * Math.PI * 2
-    const rr = raio * (0.85 + sorteio(x | 0, y | 0, i % n) * 0.3)
-    const ax = x + Math.cos(a) * rr
-    const ay = y - raio * 0.35 + Math.sin(a) * rr * 1.05
-    if (i) g.quadraticCurveTo(x + Math.cos(a - Math.PI / n) * rr * 1.25, y - raio * 0.35 + Math.sin(a - Math.PI / n) * rr * 1.3, ax, ay)
-    else g.moveTo(ax, ay)
-  }
-  g.fillStyle = cor
-  g.fill()
-  g.stroke()
-  g.fillStyle = 'rgba(63,45,27,.32)'
-  g.beginPath()
-  g.ellipse(x + raio * 0.33, y - raio * 0.1, raio * 0.45, raio * 0.62, -0.4, 0, 7)
-  g.fill()
-}
-function copa(g: Ctx, x: number, y: number, raio: number) {
-  const t = sorteio(x | 0, y | 0, 9) * 22 - 10
-  const gd = g.createRadialGradient(x - raio * 0.4, y - raio * 0.45, 1, x, y, raio * 1.1)
-  gd.addColorStop(0, `rgb(${108 + t},${134 + t},66)`)
-  gd.addColorStop(1, `rgb(${38 + t / 2},${62 + t / 2},36)`)
-  g.fillStyle = gd
-  g.beginPath()
-  g.arc(x, y, raio, 0, 7)
-  g.fill()
-}
-function tufo(g: Ctx, x: number, y: number) {
-  g.strokeStyle = TINTA
-  g.lineWidth = 1.3
-  g.beginPath()
-  g.moveTo(x - 13, y)
-  g.lineTo(x + 13, y)
-  for (let i = -2; i < 3; i++) {
-    g.moveTo(x + i * 3, y)
-    g.lineTo(x + i * 5, y - 7 - sorteio(x | 0, y | 0, i + 2) * 6)
-  }
-  g.stroke()
-}
-
 /** Pontos espalhados numa grade mexida, de cima para baixo. */
 function espalhados(passo: number, semente: number, serve: (x: number, y: number) => boolean): XY[] {
   const v: XY[] = []
@@ -490,7 +416,14 @@ function espalhados(passo: number, semente: number, serve: (x: number, y: number
 const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * 0.3)
 export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? 'mao' : (r.casas ?? 'pintado'))
 
-export function texto(g: Ctx, t: string, x: number, y: number, tam: number, { italico = false, cor = '#3a2a18', halo = '#e4d3ab', largura = 8 } = {}) {
+export function texto(
+  g: Ctx,
+  t: string,
+  x: number,
+  y: number,
+  tam: number,
+  { italico = false, cor = '#3a2a18', halo = '#e4d3ab', largura = 8 } = {},
+) {
   g.font = `${italico ? 'italic 400' : '700'} ${tam}px Alegreya, serif`
   g.textAlign = 'center'
   g.lineJoin = 'round'
@@ -566,7 +499,8 @@ function rosa(g: Ctx, x: number, y: number, raio: number, cor: string, claro: st
 let guardado: { chave: string; tela: HTMLCanvasElement } | null = null
 function fundo(r: Regiao) {
   const chave = `${r.estilo}:${r.terreno}`
-  if (guardado?.chave !== chave)
+  // O relevo acompanha o fundo pintado que está guardado.
+  if (guardado?.chave !== chave || (r.estilo === 'pintado' && relevo?.terreno !== r.terreno))
     guardado = { chave, tela: r.estilo === 'pintado' ? fundoPintado(r) : r.estilo === 'pergaminho' ? fundoPergaminho(r) : fundoHexagonos(r) }
   return guardado.tela
 }
@@ -586,8 +520,9 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   g.drawImage(fundo(r), 0, 0, LARGURA, ALTURA)
   g.lineCap = g.lineJoin = 'round'
 
-  const rios = r.rios.map((l) => tremida(tracoEmPontos(l), 0.14, 2))
-  const estradas = r.estradas.map((l) => tracoEmPontos(l))
+  const sobeCom = ([x, y]: XY): XY => (pintado && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
+  const rios = r.rios.map((l) => tremida(tracoEmPontos(l), 0.14, 2).map(sobeCom))
+  const estradas = r.estradas.map((l) => tracoEmPontos(l).map(sobeCom))
   for (const l of rios) {
     const camadas: [number, string][] = pintado
       ? [
@@ -638,62 +573,56 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const sobre = (letra: string, raio: number) => (x: number, y: number) =>
     x > 0 && y > 0 && x < LARGURA && y < ALTURA && terreno(x, y) === letra && emTerra(r, x, y) && livre(x, y, raio)
 
-  if (pintado) {
-    const arvores = espalhados(9, 3, sobre('m', 11))
-    for (const [x, y] of arvores) {
-      const raio = 5.5 + sorteio(x | 0, y | 0, 7) * 3.5
-      g.fillStyle = 'rgba(14,22,10,.45)'
-      g.beginPath()
-      g.arc(x + raio * 0.55, y + raio * 0.6, raio, 0, 7)
-      g.fill()
+  // A natureza toda vai numa fila só, de cima para baixo, para o que está na frente cobrir o que está atrás.
+  const fila: { planta: Planta; x: number; y: number; r: number }[] = []
+  const plantas = (passo: number, semente: number, letra: string, folga: number, qual: (s: number, x: number, y: number) => [Planta, number]) => {
+    for (const [x, y] of espalhados(passo, semente, sobre(letra, folga))) {
+      const [planta, raio] = qual(sorteio(x | 0, y | 0, 7), x, y)
+      fila.push({ planta, x, y, r: raio })
     }
-    for (const [x, y] of arvores) copa(g, x, y, 5.5 + sorteio(x | 0, y | 0, 7) * 3.5)
-  } else if (estilo === 'pergaminho') {
-    for (const [x, y] of espalhados(26, 11, sobre('b', 14))) {
-      tufo(g, x, y)
-      if (sorteio(x | 0, y | 0, 3) < 0.35) {
-        g.fillStyle = 'rgba(98,128,122,.6)'
-        g.beginPath()
-        g.ellipse(x, y + 8, 14, 4, 0, 0, 7)
-        g.fill()
-      }
-    }
-    for (const [x, y] of espalhados(42, 17, sobre('h', 20))) colina(g, x, y, 14 + sorteio(x | 0, y | 0, 2) * 9)
-    for (const [x, y] of espalhados(16, 3, sobre('m', 13)))
-      arvore(g, x, y, 8 + sorteio(x | 0, y | 0, 7) * 3.5, sorteio(x | 0, y | 0, 8) < 0.3 ? '#7f7d4e' : '#96915e')
-    for (const [x, y] of espalhados(36, 23, sobre('s', 14))) {
-      const grande = sorteio(x | 0, y | 0, 1)
-      montanha(g, x, y + 16, 24 + grande * 28, 36 + grande * 62, grande > 0.55)
+  }
+  if (estilo !== 'hexagonos') {
+    // Pinheiros e folhosas em manchas, não misturados um a um.
+    plantas(pintado ? 13 : 17, 3, 'm', 12, (s, x, y) => [fbm(x / 70 + 5, y / 70, 3) > 0.47 ? 'pinheiro' : 'folhosa', 6 + s * 5])
+    plantas(27, 31, 's', 10, (s) => [s < 0.55 ? 'pedra' : 'pinheiro', 3 + s * 4])
+    plantas(52, 19, 'h', 12, (s) => [s < 0.5 ? 'folhosa' : 'pedra', 4 + s * 4])
+    plantas(23, 11, 'b', 12, (s) => [s < 0.12 ? 'seca' : 'junco', 9 + s * 5])
+    // No pergaminho os montes são desenhados; no pintado eles já são o relevo do chão.
+    if (!pintado) {
+      plantas(46, 23, 's', 24, (s) => ['pico', 24 + s * 24])
+      plantas(40, 17, 'h', 18, (s) => ['colina', 17 + s * 13])
     }
   } else {
     const perto = (x: number, y: number) =>
       lugares.some((l) => l.tipo !== 'nome' && l.tipo !== 'navio' && Math.hypot(l.X - x, l.Y - y) < LADOS[l.tipo] * 0.45)
+    const por = (x: number, y: number, planta: Planta, raio: number) => fila.push({ planta, x, y, r: raio })
     hexagonos(r).forEach((q, n) => {
       const { x, y, t } = q
       if (perto(x, y)) return
       if (t === 's') {
-        montanha(g, x - 12, y + 20, 24, 40, true)
-        montanha(g, x + 17, y + 27, 20, 30, false)
+        por(x - 11, y + 17, 'pico', 24)
+        por(x + 16, y + 26, 'pico', 17)
       } else if (t === 'h') {
-        colina(g, x - 12, y + 4, 15)
-        colina(g, x + 13, y + 20, 13)
+        por(x - 9, y + 5, 'colina', 24)
+        por(x + 14, y + 24, 'colina', 19)
       } else if (t === 'm') {
+        const planta: Planta = sorteio(n, 0, 5) < 0.4 ? 'pinheiro' : 'folhosa'
         for (const [a, b] of [
-          [-17, -10],
-          [9, -16],
-          [-3, 4],
-          [21, 2],
-          [-22, 17],
-          [8, 21],
+          [-17, -8],
+          [9, -14],
+          [-3, 6],
+          [21, 5],
+          [-22, 19],
+          [8, 23],
         ] as const)
-          arvore(g, x + a, y + b, 11, '#77804a')
+          por(x + a, y + b, planta, 10)
       } else if (t === 'b') {
         for (const [a, b] of [
           [-14, -6],
           [14, 10],
           [-8, 20],
         ] as const)
-          tufo(g, x + a, y + b)
+          por(x + a, y + b, 'junco', 11)
       } else if (t === 'a' && sorteio(n, 0, 4) < 0.3) {
         g.strokeStyle = 'rgba(36,64,66,.55)'
         g.lineWidth = 1.8
@@ -704,6 +633,20 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
         g.stroke()
       }
     })
+  }
+  fila.sort((a, b) => a.y - b.y)
+  for (const p of fila) {
+    let y = p.y
+    if (pintado && relevo) {
+      const i = noRelevo(p.x, p.y)
+      const a = relevo.altura[i]!
+      // Nada atrás de um pico, e árvore não cresce no alto da serra.
+      if (!relevo.visivel[i] || (p.planta !== 'pedra' && a > 34)) continue
+      y -= a
+    }
+    // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
+    const visao = estilo === 'hexagonos' && (p.planta === 'pico' || p.planta === 'colina') ? 'mao' : visaoDe(r)
+    plantar(g, p.planta, visao, p.x, y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
   }
 
   const visao = visaoDe(r)
