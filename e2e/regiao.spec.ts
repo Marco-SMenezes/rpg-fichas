@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { EU, ligarNuvem, vigiarErros } from './nuvem-simulada'
+import { EU, ligarNuvem, OUTRO, vigiarErros } from './nuvem-simulada'
 
 type Regiao = { estilo: string; terreno: string; rios: unknown[]; lugares: { nome: string; tipo: string }[] }
 
@@ -48,5 +48,51 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   // Volta à lista: o de região aparece com o nome, e não vira mapa de batalha.
   await page.getByRole('link', { name: 'Mapas', exact: true }).first().click()
   await expect(page.getByRole('link', { name: /Região 1/ })).toContainText('Região')
+  expect(erros).toEqual([])
+})
+
+test('os jogadores veem só o que o mestre libera', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  for (const [y, nome, revelado] of [
+    [0.3, 'Pedravale', true],
+    [0.6, 'Cripta secreta', false],
+  ] as const) {
+    await arrastar(page, [0.4, y], [0.4, y])
+    await page.getByLabel('Nome do lugar').fill(nome)
+    if (revelado) await page.getByLabel('Revelado para os jogadores').check()
+    await page.getByRole('button', { name: 'Guardar' }).click()
+  }
+  const publicada = () => nuvem.tabela('regioes_dos_jogadores')[0] as { dados: { lugares: { nome: string }[] } } | undefined
+  const nomes = () => publicada()?.dados.lugares.map((l) => l.nome)
+
+  await page.getByLabel('Os jogadores podem ver este mapa').check()
+  await expect.poll(nomes).toEqual(['Pedravale'])
+  await page.getByLabel('Mostrar o mapa todo').check()
+  await expect.poll(nomes).toEqual(['Pedravale', 'Cripta secreta'])
+  await page.getByLabel('Os jogadores podem ver este mapa').uncheck()
+  await expect.poll(() => nuvem.tabela('regioes_dos_jogadores').length).toBe(0)
+  expect(erros).toEqual([])
+})
+
+test('o jogador abre a aba Mapas e toca num lugar', async ({ page }) => {
+  const erros = vigiarErros(page)
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: OUTRO }], membros: [{ campanha_id: 'c1', usuario: EU }] })
+  await page.route(/rest\/v1\/regioes_dos_jogadores/, (rota) =>
+    rota.fulfill({
+      json: [{ mapa_id: 'r1', campanha_id: 'c1', nome: 'Reino', dados: { regiao: 1, lugares: [{ x: 20, y: 26, tipo: 'vila', nome: 'Pedravale' }] } }],
+    }),
+  )
+  await page.goto('#/c/c1')
+  await page.getByRole('navigation', { name: 'Partes da campanha' }).getByRole('link', { name: 'Mapas' }).click()
+  // A vila está no meio do mapa; sem a posição, o clique iria no meio só do pedaço à vista.
+  const tela = page.getByRole('img', { name: 'Mapa Reino' })
+  const q = (await tela.boundingBox())!
+  await tela.click({ position: { x: q.width / 2, y: q.height / 2 } })
+  await expect(page.getByRole('region', { name: 'Pedravale' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Nova região' })).toHaveCount(0)
   expect(erros).toEqual([])
 })
