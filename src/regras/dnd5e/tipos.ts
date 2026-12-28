@@ -313,6 +313,10 @@ export interface TracosMecanicos {
   caNatural?: { base: number; atributo: Atributo }
   /** Conta como uma categoria de tamanho maior para carga, empurrar, arrastar e erguer (dobra a capacidade). */
   compleicaoPoderosa?: boolean
+  /** Arma natural do ataque desarmado (garras do Tabaxi): o dado, somado à Força, e o tipo de dano. */
+  desarmado?: { dado: string; tipo: string }
+  /** Tamanhos à escolha (Tabaxi de 2022). Sem escolha, vale o da espécie. */
+  tamanhos?: ('Pequeno' | 'Médio')[]
   /** Tromba: mostra quanto ela ergue (2,5 kg × Força, a mesma conta de 0,5 kg por libra da carga). */
   tromba?: boolean
   /** Escalada, natação ou voo da espécie (sem `metros`: igual ao deslocamento). */
@@ -343,6 +347,8 @@ export interface MagiaDeEspecie {
   apartirDe?: number
   /** Recurso de espécie que conta os usos da magia diária. */
   recursoId?: string
+  /** Gasto o uso grátis, também se conjura com espaço de magia (Firbolg e Tritão de 2022). */
+  comEspaco?: boolean
 }
 
 export interface RecursoDeEspecie {
@@ -837,6 +843,8 @@ export interface MagiaDoTalento {
   atributo: Atributo | null
   /** Recurso que conta o uso diário. */
   recursoId?: string
+  /** Gasto o uso grátis, também se conjura com espaço de magia. */
+  comEspaco?: boolean
 }
 
 /** Efeito temporário ligado (Bênção, Escudo da Fé, aura de um aliado…); `valor` só nos que pedem um número. */
@@ -919,6 +927,8 @@ export interface EscolhasRaciais {
   distribuicao?: number
   /** Atributo de conjuração das magias da espécie (Elfo, Gnomo, Tiferino de 2024). */
   conjuracao?: Atributo
+  /** Tamanho escolhido, nas espécies que deixam escolher. */
+  tamanho?: 'Pequeno' | 'Médio'
   /** Talento do humano variante. */
   talento?: TalentoEscolhido | null
 }

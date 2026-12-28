@@ -7,6 +7,7 @@ import type { Rolagem } from '../rolagem/rolagem'
 import { RoladorProvider } from './componentes/Rolador'
 import { PlayerDeTrilhas } from '../trilhas/PlayerDeTrilhas'
 import { Topo } from './componentes/Topo'
+import { SenhaNova } from './componentes/SenhaNova'
 import { listarPersonagens } from '../armazenamento/personagens'
 import { listarFichasLivres } from '../universal/armazenamento'
 import { Campanha } from './paginas/campanhas/Campanha'
@@ -106,6 +107,7 @@ export function App() {
         </>
       )}
       <PlayerDeTrilhas />
+      <SenhaNova />
     </RoladorProvider>
   )
 }

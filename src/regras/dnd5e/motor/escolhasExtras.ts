@@ -3,10 +3,11 @@
  * o talento das Lições dos Grandes Antigos e o que os talentos do Tasha mandam escolher. Elas aparecem na
  * ficha, em "Faltam escolhas", e ficam em `escolhasDeClasse` junto com as outras.
  */
-import { CLASSES, obterClasse } from '../dados'
+import { CLASSES, obterAntecedente, obterClasse } from '../dados'
 import { ARMAS } from '../dados/equipamento'
 import { MAGIAS } from '../dados/magias'
 import { TALENTOS } from '../dados/talentos'
+import { edicaoDaFicha } from '../edicoes'
 import type { EscolhaDeClasse, Personagem, RegrasDeClasse } from '../tipos'
 import type { TrocaPermitida } from './progressao'
 import { talentosDe } from './talentos'
@@ -69,11 +70,19 @@ function escolhasDoBruxo(p: Personagem): EscolhaDeClasse[] {
   return lista
 }
 
-/** As escolhas do próprio talento vindo das Lições (perícia, magias…), guardadas como `licoes.ID`. */
-function escolhasDoTalentoDasLicoes(p: Personagem): EscolhaDeClasse[] {
-  const daFicha = talentosDe(p).find((t) => t.origem === 'licoes')
+/** Antecedente de livro antigo em ficha de 2024: um talento de Origem à escolha (LdJ 2024 p. 38). */
+function talentoDoAntecedenteAntigo(p: Personagem): EscolhaDeClasse[] {
+  if (edicaoDaFicha(p) !== '2024' || obterAntecedente(p.antecedenteId).talento) return []
+  const opcoes = TALENTOS.filter((t) => t.categoria === 'origem').map((t) => ({ id: t.id, nome: t.nome, resumo: t.resumo }))
+  return opcoes.length ? [{ id: 'talentoDoAntigo', nivel: 1, rotulo: 'Talento de Origem do antecedente', pagina: null, opcoes }] : []
+}
+
+/** As escolhas do próprio talento vindo de uma escolha (perícia, magias…), guardadas como `licoes.ID` ou `antigo.ID`. */
+function escolhasDoTalentoEscolhido(p: Personagem, prefixo: 'licoes' | 'antigo'): EscolhaDeClasse[] {
+  const escolhido = p.escolhasDeClasse?.[prefixo === 'licoes' ? 'talentoDasLicoes' : 'talentoDoAntigo']
+  const daFicha = talentosDe(p).find((t) => t.talento.id === escolhido && t.origem === (prefixo === 'licoes' ? 'licoes' : 'antecedente'))
   return (daFicha?.talento.escolhas ?? []).map((e) => ({
-    id: `licoes.${e.id}`,
+    id: `${prefixo}.${e.id}`,
     nivel: 1,
     rotulo: `${daFicha!.talento.nome}: ${e.rotulo}`,
     pagina: null,
@@ -124,5 +133,13 @@ export function trocasDosTalentos(p: Personagem, temAumento: boolean): TrocaPerm
 }
 
 export function regrasDasEscolhasExtras(p: Personagem): RegrasDeClasse {
-  return { escolhas: [...escolhasDoBruxo(p), ...escolhasDoTalentoDasLicoes(p), ...escolhasDosTalentos(p)] }
+  return {
+    escolhas: [
+      ...escolhasDoBruxo(p),
+      ...talentoDoAntecedenteAntigo(p),
+      ...escolhasDoTalentoEscolhido(p, 'licoes'),
+      ...escolhasDoTalentoEscolhido(p, 'antigo'),
+      ...escolhasDosTalentos(p),
+    ],
+  }
 }

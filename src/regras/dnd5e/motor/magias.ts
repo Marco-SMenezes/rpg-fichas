@@ -195,6 +195,7 @@ export interface MagiaDeTalento {
   uso: 'truque' | 'diaria' | 'ritual'
   atributo: Atributo | null
   recursoId?: string
+  comEspaco?: boolean
 }
 
 /** Magias que vêm de talentos (Iniciado em Magia, Atirador de Magia, Conjurador de Ritual). */
@@ -210,6 +211,7 @@ export function magiasDeTalentos(p: Personagem): MagiaDeTalento[] {
         uso: m.uso,
         atributo: m.atributo === 'conjuracao' ? racial.conjuracao : m.atributo,
         ...(m.recursoId ? { recursoId: m.recursoId } : {}),
+        ...(m.comEspaco ? { comEspaco: true } : {}),
       },
     ]
   })
@@ -232,7 +234,7 @@ export function magiasDeTalentos(p: Personagem): MagiaDeTalento[] {
       (talento.magias?.(escolhas) ?? []).flatMap((x): MagiaDeTalento[] => {
         const magia = MAGIA_POR_ID[x.id]
         if (!magia) return []
-        return [{ magia, talento: talento.nome, uso: x.uso, atributo: x.atributo, ...(x.recursoId ? { recursoId: x.recursoId } : {}) }]
+        return [{ magia, talento: talento.nome, uso: x.uso, atributo: x.atributo, ...(x.recursoId ? { recursoId: x.recursoId } : {}), ...(x.comEspaco ? { comEspaco: true } : {}) }]
       }),
     ),
   ]

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ARMADURAS, ARMAS, ITENS, buscarItem, existeNaEdicao, itemDaEdicao } from '../../../../regras/dnd5e/dados/equipamento'
 import { itensDoCatalogo, novoId } from '../../../../regras/dnd5e/motor/criacao'
-import { guardarItens, pesoDentro, podeGuardarEm, recipienteDe } from '../../../../regras/dnd5e/motor/recipientes'
+import { guardarItens, pesoDentro, podeGuardarEm, recipienteDe, vestir } from '../../../../regras/dnd5e/motor/recipientes'
 import type { ItemInventario, ItemMagico, Personagem, Raridade } from '../../../../regras/dnd5e/tipos'
 import { Contador } from '../../../componentes/Contador'
 import { Dialogo } from '../../../componentes/Dialogo'
@@ -163,7 +163,11 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                 <div className="item__uso">
                   {equipavel && (
                     <label className="alternar">
-                      <input type="checkbox" checked={i.equipado} onChange={(e) => mudarItem(i.uid, { equipado: e.target.checked })} />
+                      <input
+                        type="checkbox"
+                        checked={i.equipado}
+                        onChange={(e) => atualizar({ ...p, inventario: vestir(p.inventario, i.uid, e.target.checked) })}
+                      />
                       Vestindo
                     </label>
                   )}

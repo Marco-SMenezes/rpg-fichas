@@ -1,7 +1,20 @@
 /** Talentos do personagem e a soma dos efeitos deles (sem depender da ficha calculada). */
 import { obterAntecedente, obterRaca } from '../dados'
 import { TALENTO_POR_ID } from '../dados/talentos'
-import type { ContextoClasse, DanoExtraDeLivro, Desarmado, DicaDeAtaque, EfeitosDeTalento, Personagem, PoderAtivavel, Talento, TalentoEscolhido, TipoMovimento, ValoresAtributos } from '../tipos'
+import { edicaoDaFicha } from '../edicoes'
+import type {
+  ContextoClasse,
+  DanoExtraDeLivro,
+  Desarmado,
+  DicaDeAtaque,
+  EfeitosDeTalento,
+  Personagem,
+  PoderAtivavel,
+  Talento,
+  TalentoEscolhido,
+  TipoMovimento,
+  ValoresAtributos,
+} from '../tipos'
 
 export interface TalentoDoPersonagem {
   talento: Talento
@@ -9,6 +22,9 @@ export interface TalentoDoPersonagem {
   /** 'raça' (humano variante), 'antecedente' (talento de Origem de 2024) ou o nível do incremento trocado. */
   origem: 'raça' | 'antecedente' | 'licoes' | number
 }
+
+const escolhasPrefixadas = (escolhas: Record<string, string>, prefixo: string): Record<string, string> =>
+  Object.fromEntries(Object.entries(escolhas).flatMap(([k, v]) => (k.startsWith(prefixo) ? [[k.slice(prefixo.length), v]] : [])))
 
 /** Talentos que valem no nível atual: o do antecedente (2024), o do humano variante e os trocados por incremento. */
 export function talentosDe(p: Personagem): TalentoDoPersonagem[] {
@@ -21,12 +37,17 @@ export function talentosDe(p: Personagem): TalentoDoPersonagem[] {
   if (racial && obterRaca(p.racaId).talento && TALENTO_POR_ID[racial.id]) {
     lista.push({ talento: TALENTO_POR_ID[racial.id]!, escolhas: racial.escolhas ?? {}, origem: 'raça' })
   }
+  // Antecedente de livro antigo em ficha de 2024 não traz talento: a pessoa escolhe um de Origem (LdJ 2024 p. 38).
+  const escolhidas = p.escolhasDeClasse ?? {}
+  const doAntigo = TALENTO_POR_ID[escolhidas.talentoDoAntigo ?? '']
+  if (doAntigo && edicaoDaFicha(p) === '2024' && !doAntecedente) {
+    lista.push({ talento: doAntigo, escolhas: escolhasPrefixadas(escolhidas, 'antigo.'), origem: 'antecedente' })
+  }
   // Lições dos Grandes Antigos (bruxo de 2024): um talento de origem, com as escolhas dele em `licoes.ID`.
   const escolhas = p.escolhasDeClasse ?? {}
   const licoes = TALENTO_POR_ID[escolhas.talentoDasLicoes ?? '']
   if (licoes && Object.values(escolhas).includes('licoes-grandes-antigos')) {
-    const proprias = Object.entries(escolhas).flatMap(([k, v]) => (k.startsWith('licoes.') ? [[k.slice(7), v]] : []))
-    lista.push({ talento: licoes, escolhas: Object.fromEntries(proprias), origem: 'licoes' })
+    lista.push({ talento: licoes, escolhas: escolhasPrefixadas(escolhas, 'licoes.'), origem: 'licoes' })
   }
   for (const i of p.incrementos) {
     if (i.nivel > p.nivel || !i.talento || !TALENTO_POR_ID[i.talento.id]) continue
