@@ -158,10 +158,15 @@
     max-width: 720px;
   }
 }
-/* Passo Atributos: o passo inteiro (número, título e formulário) numa coluna centralizada, com letra e linhas maiores. */
-.criacao--atributos > :is(.faixa-livros, .criacao__passo, .criacao__titulo, .criacao__corpo) {
-  max-inline-size: 58rem;
-  margin-inline: auto;
+/* Passo Atributos: letra e linhas maiores. Até 1099px o passo fica numa coluna centralizada. */
+@media (max-width: 1099px) {
+  .criacao--atributos > :is(.faixa-livros, .criacao__passo, .criacao__titulo, .criacao__corpo) {
+    max-inline-size: 58rem;
+    margin-inline: auto;
+  }
+}
+.pontos__rotulo {
+  display: none;
 }
 .criacao--atributos .tabela-atributos {
   max-width: none;
@@ -176,6 +181,58 @@
 }
 .criacao--atributos .nota {
   font-size: var(--t-16);
+}
+/* Tela larga: método e pontos num painel à esquerda, tabela no resto da largura. */
+@media (min-width: 1100px) {
+  .criacao.criacao--atributos .formulario {
+    grid-template-columns: 360px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: var(--e-48);
+  }
+  .criacao.criacao--atributos .formulario > :is(.segmentos, .nota, .rolagens) {
+    grid-column: 1;
+  }
+  .criacao.criacao--atributos .tabela-atributos {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    max-width: none;
+    font-size: var(--t-22);
+  }
+  .criacao--atributos .tabela-atributos th,
+  .criacao--atributos .tabela-atributos td {
+    padding-inline: var(--e-16);
+  }
+  .criacao--atributos .tabela-atributos thead th {
+    padding-top: 0;
+  }
+  .criacao--atributos .tabela-atributos tr > :nth-child(1) {
+    width: 34%;
+  }
+  .criacao--atributos .tabela-atributos tr > :nth-child(2) {
+    width: 28%;
+  }
+  .criacao--atributos .tabela-atributos tr > :nth-child(3) {
+    width: 14%;
+  }
+  /* Os pontos viram o número grande do painel, sem a caixa de nota. */
+  .criacao--atributos .pontos {
+    border: 0;
+    background: none;
+    padding: var(--e-8) 0 0;
+    color: var(--tinta-suave);
+  }
+  .criacao--atributos .pontos__rotulo {
+    display: block;
+  }
+  .criacao--atributos .pontos__numero {
+    display: block;
+    margin-block: var(--e-4);
+    font: 700 3.5rem/1 var(--fonte-titulo);
+    color: var(--tinta);
+  }
+  .criacao--atributos .pontos__palavras {
+    display: none;
+  }
 }
 .passos {
   list-style: none;
