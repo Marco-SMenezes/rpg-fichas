@@ -7,6 +7,15 @@ import type { Monstro, TextoDeMonstro } from './tipos'
 export const ATRIBUTOS_DE_MONSTRO: Atributo[] = ['for', 'des', 'con', 'int', 'sab', 'car']
 
 /** "1/8" → 0,125; "10" → 10; inválido → 0. */
+/** Acerto no formato de 2024: "Ataque corpo a corpo: +N" (o de 2014 é "+N para acertar"). */
+export const ACERTO_2024 = String.raw`(Ataque (?:corpo a corpo ou à distância|corpo a corpo|à distância):\s*)([+−-]\d+)`
+
+/** "−1" (menos tipográfico) → "-1", como o rolador lê. */
+export const comMenosComum = (t: string) => t.replace(/−/g, '-')
+
+/** Bônus de iniciativa do monstro: o impresso, ou o da Destreza. */
+export const iniciativaDoMonstro = (m: Monstro): number => m.iniciativa ?? Math.floor((m.atributos.des - 10) / 2)
+
 export function ndComoNumero(nd: string): number {
   const [a, b] = nd.split('/').map((x) => Number(x.trim()))
   if (b !== undefined) return a !== undefined && b ? a / b : 0
@@ -107,6 +116,10 @@ export function normalizarMonstro(x: unknown, origem: 'srd' | 'meu'): Monstro | 
     atualizadoEm: texto(d.atualizadoEm, agora),
   }
   if (typeof d.foto === 'string' && d.foto.startsWith('data:image/')) m.foto = d.foto
+  if (typeof d.iniciativa === 'number' && Number.isFinite(d.iniciativa)) m.iniciativa = d.iniciativa
+  if (typeof d.linhaDoTipo === 'string' && d.linhaDoTipo) m.linhaDoTipo = d.linhaDoTipo
+  if (typeof d.equipamento === 'string' && d.equipamento) m.equipamento = d.equipamento
+  if (typeof d.xpNoCovil === 'number' && Number.isFinite(d.xpNoCovil)) m.xpNoCovil = d.xpNoCovil
   if (origem === 'meu') m.papel = papelDe(d)
   if (origem === 'meu' && typeof d.classe === 'string' && d.classe.trim()) m.classe = d.classe.trim()
   const g = d.geradoPor as Record<string, unknown> | undefined

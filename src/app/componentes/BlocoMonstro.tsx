@@ -1,12 +1,13 @@
 /** Bloco de estatísticas de um monstro, no formato do Livro dos Monstros. */
 import type { ReactNode } from 'react'
 import { ATRIBUTOS } from '../../regras/dnd5e/dados/atributos'
+import { ACERTO_2024, comMenosComum } from '../../regras/dnd5e/dados/monstros/busca'
 import type { Monstro, TextoDeMonstro } from '../../regras/dnd5e/dados/monstros/tipos'
 import { Icone } from './Icone'
 
 type Trecho = { texto: string } | { mostrar: string; expressao: string; rotulo: string }
 
-const ROLAVEL = /([+-]\d+) para acertar|\((\d+d\d+)(?: ([+-]) (\d+))?\)/g
+const ROLAVEL = new RegExp(String.raw`${ACERTO_2024}|([+-]\d+) para acertar|\((\d+d\d+)(?: ?([+−-]) ?(\d+))?\)`, 'gi')
 
 /** Separa o texto em pedaços comuns e pedaços que viram botão de rolar (acerto e dano). */
 export function trechosRolaveis(texto: string, nome: string): Trecho[] {
@@ -14,15 +15,19 @@ export function trechosRolaveis(texto: string, nome: string): Trecho[] {
   let ultimo = 0
   for (const m of texto.matchAll(ROLAVEL)) {
     const i = m.index
-    if (m[1]) {
+    const [tudo, antes, acerto2024, acerto, dado, sinalDoDado, soma] = m
+    if (acerto2024) {
+      r.push({ texto: texto.slice(ultimo, i + antes!.length) })
+      r.push({ mostrar: acerto2024, expressao: `1d20${comMenosComum(acerto2024)}`, rotulo: nome })
+    } else if (acerto) {
       if (i > ultimo) r.push({ texto: texto.slice(ultimo, i) })
-      r.push({ mostrar: m[1], expressao: `1d20${m[1]}`, rotulo: nome })
+      r.push({ mostrar: acerto, expressao: `1d20${acerto}`, rotulo: nome })
       r.push({ texto: ' para acertar' })
     } else {
       if (i + 1 > ultimo) r.push({ texto: texto.slice(ultimo, i + 1) })
       r.push({
-        mostrar: m[0].slice(1, -1),
-        expressao: `${m[2]}${m[3] ? `${m[3]}${m[4]}` : ''}`,
+        mostrar: tudo.slice(1, -1),
+        expressao: `${dado}${sinalDoDado ? `${comMenosComum(sinalDoDado)}${soma}` : ''}`,
         rotulo: `${nome} (dano)`,
       })
       r.push({ texto: ')' })
@@ -149,7 +154,7 @@ export function BlocoMonstro({
     [m.tamanho, m.tipo.toLowerCase()].filter(Boolean).join(' ') +
     (m.subtipo ? ` (${m.subtipo})` : '') +
     (m.classe ? `, ${m.classe.toLowerCase()}` : '')
-  const linhaDoTipo = m.tendencia ? `${tipo}, ${m.tendencia}` : tipo
+  const linhaDoTipo = m.linhaDoTipo ?? (m.tendencia ? `${tipo}, ${m.tendencia}` : tipo)
   const salvaguardas = ATRIBUTOS.filter((a) => m.salvaguardas[a.id] !== undefined)
     .map((a) => `${a.nome.slice(0, 3)} ${sinal(m.salvaguardas[a.id]!)}`)
     .join(', ')
@@ -175,6 +180,24 @@ export function BlocoMonstro({
             ['Classe de Armadura', `${m.ca}${m.caDescricao ? ` (${m.caDescricao})` : ''}`],
             ['Pontos de Vida', `${m.pv}${m.dadosDeVida ? ` (${m.dadosDeVida})` : ''}`],
             ['Deslocamento', m.deslocamento],
+            [
+              'Iniciativa',
+              m.iniciativa === undefined ? (
+                ''
+              ) : aoRolar ? (
+                <button
+                  type="button"
+                  className="bloco-monstro__rolar numeros"
+                  data-rolar={`1d20${sinal(m.iniciativa)}`}
+                  onClick={() => aoRolar(`1d20${sinal(m.iniciativa!)}`, 'Iniciativa')}
+                  title={`Rolar 1d20${sinal(m.iniciativa)}`}
+                >
+                  {sinal(m.iniciativa)}
+                </button>
+              ) : (
+                sinal(m.iniciativa)
+              ),
+            ],
           ]}
         />
         <table className="bloco-monstro__atributos numeros">
@@ -205,11 +228,12 @@ export function BlocoMonstro({
             ['Resistências', m.resistencias],
             ['Imunidades', m.imunidades],
             ['Imune a condições', m.imunidadesACondicao],
+            ['Equipamento', m.equipamento ?? ''],
             ['Sentidos', m.sentidos],
             ['Idiomas', m.idiomas || '—'],
           ]}
         />
-        <p className="bloco-monstro__nd">{`Nível de desafio ${m.nd} (${m.xp.toLocaleString('pt-BR')} XP)`}</p>
+        <p className="bloco-monstro__nd">{`Nível de desafio ${m.nd} (${m.xp.toLocaleString('pt-BR')} XP${m.xpNoCovil ? `; ${m.xpNoCovil.toLocaleString('pt-BR')} no covil` : ''})`}</p>
       </div>
       <div className="bloco-monstro__textos">
         {m.tracos.length > 0 && (

@@ -6,7 +6,7 @@
  */
 import type { Pagina } from './tipos'
 
-export type LivroId = 'srd' | 'phb14' | 'xge' | 'tce' | 'phb24' | 'vgm' | 'ggr'
+export type LivroId = 'srd' | 'phb14' | 'xge' | 'tce' | 'phb24' | 'vgm' | 'ggr' | 'mm24'
 
 export interface Livro {
   id: LivroId
@@ -31,6 +31,8 @@ export const LIVROS: Livro[] = [
   { id: 'phb24', nome: 'Livro do Jogador (2024)', sigla: 'LdJ24', edicao: '2024', base: false, conteudo: true },
   { id: 'vgm', nome: 'Guia de Volo e Monstros do Multiverso', sigla: 'GVM', edicao: '2014', base: false, conteudo: true },
   { id: 'ggr', nome: 'Guia de Ravnica para Mestres de Guilda', sigla: 'GRMG', edicao: '2014', base: false, conteudo: true },
+  // Só monstros (Bestiário): não traz opção de ficha, por isso não aparece para ligar (`conteudo` falso).
+  { id: 'mm24', nome: 'Livro dos Monstros (2024)', sigla: 'LdM24', edicao: '2024', base: false, conteudo: false },
 ]
 
 export const LIVRO_BASE: LivroId = 'srd'

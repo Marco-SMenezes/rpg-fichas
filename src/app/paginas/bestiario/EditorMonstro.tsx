@@ -158,7 +158,14 @@ function Editor({ m }: { m: Monstro }) {
   const [excluindo, setExcluindo] = useState(false)
   const [refazendo, setRefazendo] = useState(false)
   const [aba, setAba] = useAbaLembrada('monstro:' + m.id, 'geral') as [AbaDoEditor, (a: AbaDoEditor) => void]
-  const mudar = (parte: Partial<Monstro>) => meusMonstros.salvar({ ...m, ...parte })
+  const mudar = (parte: Partial<Monstro>) => {
+    const novo = { ...m, ...parte }
+    // O que veio impresso no livro deixa de valer quando o mestre muda aquilo de que ele falava.
+    if (parte.atributos) delete novo.iniciativa
+    if (parte.nd !== undefined) delete novo.xpNoCovil
+    if (['tipo', 'subtipo', 'tamanho', 'tendencia'].some((k) => k in parte)) delete novo.linhaDoTipo
+    return meusMonstros.salvar(novo)
+  }
   const troca = pedidoDaTroca(m)
   const texto = (k: keyof Monstro, rotulo: string, dica = '') => (
     <label className="campo">

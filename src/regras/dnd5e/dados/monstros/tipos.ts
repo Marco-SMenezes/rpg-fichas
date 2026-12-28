@@ -41,6 +41,13 @@ export interface Monstro {
   lendarias: TextoDeMonstro[]
   descricaoLendaria: string
   foto?: string
+  /** Só em blocos de 2024: o bônus de iniciativa impresso (sem ele, vale a Destreza). */
+  iniciativa?: number
+  /** Linha do tipo como o livro imprime ("Fera Média (exemplo), sem tendência"), no lugar da montada. */
+  linhaDoTipo?: string
+  equipamento?: string
+  /** XP do monstro enfrentado no próprio covil, só para mostrar. */
+  xpNoCovil?: number
   /** Só nos personagens do mestre (origem 'meu'); os do SRD são sempre inimigos e não têm o campo. */
   papel?: PapelDePersonagem
   /** Só nos personagens do mestre: classe de um NPC ou aliado (Mago, Guerreiro...). */
