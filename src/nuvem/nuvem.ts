@@ -7,15 +7,16 @@
  * na hora e sobe para a nuvem logo depois, quando houver internet.
  */
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { listarPersonagens, pareceComPersonagem, salvarTodos } from '../armazenamento/personagens'
+import { duplicarPersonagem, listarPersonagens, pareceComPersonagem, salvarTodos } from '../armazenamento/personagens'
 import { normalizarPersonagem } from '../regras/dnd5e/motor/criacao'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import { nuvemConfigurada, SUPABASE_CHAVE, SUPABASE_URL } from './config'
 import { REGRA_DA_SENHA } from './senha'
-import { lerExclusoes, mesclar, type Entidade, type Exclusoes, type Linha } from './sincronizacao'
+import { lerExclusoes, linhaDe, mesclar, versoesPerdedoras, type Base, type Entidade, type Exclusoes, type Linha } from './sincronizacao'
 
 const CHAVE_EXCLUSOES = 'tomo:excluidos:v1'
 const CHAVE_CONTA = 'tomo:conta:v1'
+const CHAVE_BASE = 'tomo:sincronizado:v1'
 const ESPERA_PARA_SUBIR = 1500
 
 export type StatusNuvem = 'desligada' | 'iniciando' | 'deslogado' | 'logado'
@@ -87,6 +88,24 @@ function gravarChave(chave: string, valor: string | null) {
 
 const lerLapides = (): Exclusoes => lerExclusoes(lerChave(CHAVE_EXCLUSOES))
 const gravarLapides = (e: Exclusoes) => gravarChave(CHAVE_EXCLUSOES, Object.keys(e).length ? JSON.stringify(e) : null)
+
+function lerBase(): Base {
+  try {
+    const x: unknown = JSON.parse(lerChave(CHAVE_BASE) ?? '{}')
+    return x && typeof x === 'object' ? (x as Base) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Aparelho emprestado: as cópias dos livros privados saem junto (livros.ts importa este módulo, por isso fica aqui). */
+function esquecerCopiasDosLivros() {
+  try {
+    for (const chave of Object.keys(localStorage)) if (chave.startsWith('tomo:livro:')) localStorage.removeItem(chave)
+  } catch {
+    /* sem armazenamento */
+  }
+}
 
 /** Guarda a exclusão para os outros aparelhos também apagarem a ficha. */
 export function registrarExclusao(id: string) {
@@ -229,6 +248,8 @@ export async function sair(apagarDaqui: boolean) {
     salvarTodos([])
     gravarLapides({})
     gravarChave(CHAVE_CONTA, null)
+    gravarChave(CHAVE_BASE, null)
+    esquecerCopiasDosLivros()
     aoMudarLocal()
   }
 }
@@ -284,6 +305,7 @@ export async function resolverOutraConta(escolha: 'juntar' | 'trocar') {
   if (escolha === 'trocar') {
     salvarTodos([])
     gravarLapides({})
+    gravarChave(CHAVE_BASE, null)
     aoMudarLocal()
   }
   mudar({ fichasDeOutraConta: undefined })
@@ -315,6 +337,8 @@ export interface Colecao<T extends Entidade> {
   gravar: (lista: T[]) => void
   paraDados: (x: T) => unknown
   deDados: (dados: unknown) => T | null
+  /** Para guardar a versão que perderia num conflito. Sem isto, vale só a mais nova. */
+  copiar?: (x: T) => T
 }
 
 const colecoesExtras: Colecao<Entidade>[] = []
@@ -334,6 +358,7 @@ const colecaoDnd: Colecao<Personagem> = {
   },
   paraDados: (p) => p,
   deDados: (d) => (pareceComPersonagem(d) ? normalizarPersonagem(d) : null),
+  copiar: (p) => ({ ...duplicarPersonagem(p), nome: `${p.nome} (outra versão)` }),
 }
 
 function linhaRemota<T extends Entidade>(x: unknown, colecao: Colecao<T>): Linha<T> | null {
@@ -354,18 +379,33 @@ async function sincronizarColecao<T extends Entidade>(c: Cliente, brutos: unknow
   const minhas = Object.fromEntries(Object.entries(lapides).filter(([id]) => colecao.pertence(id)))
   const m = mesclar(locais, minhas, remotos)
 
+  const base = lerBase()
+  const { copiar } = colecao
+  const copias = copiar ? versoesPerdedoras(locais, remotos, base).map(copiar) : []
+  m.enviar.push(...copias.map((x) => linhaDe(x)))
+
   if (m.enviar.length) {
+    // Anota antes de enviar: se a resposta se perder, o que subiu continua reconhecido como nosso.
+    for (const l of m.enviar) base[l.id] = [...(base[l.id] ?? []), l.atualizado_em].slice(-20)
+    gravarChave(CHAVE_BASE, JSON.stringify(base))
     const linhas = m.enviar.map((l) => ({ ...l, dados: l.dados ? colecao.paraDados(l.dados) : {} }))
     const { error } = await c.from('personagens').upsert(linhas, { onConflict: 'id' })
     if (error) throw error
   }
 
-  if (m.alteradosAqui.length) {
+  // O que acabou de ficar igual dos dois lados.
+  const naNuvem = new Map(remotos.map((r) => [r.id, r.atualizado_em]))
+  for (const l of m.enviar) naNuvem.set(l.id, l.atualizado_em)
+  for (const [id, quando] of naNuvem) base[id] = [quando]
+  gravarChave(CHAVE_BASE, JSON.stringify(base))
+
+  if (m.alteradosAqui.length || copias.length) {
     // Respeita o que foi mexido aqui enquanto a nuvem respondia.
     const antes = new Map(locais.map((p) => [p.id, p.atualizadoEm]))
     const agora = colecao.listar()
     const agoraPorId = new Map(agora.map((p) => [p.id, p]))
     const final = [
+      ...copias,
       ...agora.filter((p) => !antes.has(p.id)),
       ...m.locais
         .filter((p) => !antes.has(p.id) || agoraPorId.has(p.id))

@@ -99,6 +99,42 @@ export function mesclar<T extends Entidade = Personagem>(locais: T[], exclusoes:
   return { locais: [...vindas, ...resultado], enviar, alteradosAqui }
 }
 
+/**
+ * O que já se sabe que está na nuvem, por id: a data da última sincronização confirmada, seguida das datas dos
+ * envios que ficaram sem resposta.
+ */
+export type Base = Record<string, string[]>
+
+/** Comparação sem depender da ordem dos campos (o banco reordena o jsonb) nem da data da mudança. */
+function conteudo(x: unknown): string {
+  return JSON.stringify(x, (chave, v: unknown) => {
+    if (chave === 'atualizadoEm') return undefined
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return v
+    return Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+  })
+}
+
+/**
+ * Itens que mudaram aqui e na nuvem desde a última sincronização (ex.: mexidos sem internet enquanto outro
+ * aparelho mexia na mesma ficha). `mesclar` fica com a versão mais nova; aqui voltam as que seriam perdidas.
+ */
+export function versoesPerdedoras<T extends Entidade>(locais: T[], remotos: Linha<T>[], base: Base): T[] {
+  const perdidas: T[] = []
+  for (const r of remotos) {
+    const local = locais.find((p) => p.id === r.id)
+    const sabidas = base[r.id]?.map(tempo)
+    if (!local || !sabidas?.length) continue
+    const daqui = tempo(local.atualizadoEm)
+    const deLa = tempo(r.atualizado_em)
+    if (daqui === sabidas[0] || sabidas.includes(deLa) || daqui === deLa) continue
+    const la = r.excluido ? null : r.dados
+    if (la && conteudo(la) === conteudo(local)) continue
+    if (deLa > daqui) perdidas.push(local)
+    else if (la) perdidas.push(la)
+  }
+  return perdidas
+}
+
 /** Lê as lápides salvas, ignorando lixo. */
 export function lerExclusoes(bruto: string | null): Exclusoes {
   try {
