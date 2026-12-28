@@ -7127,15 +7127,18 @@ span.termo {
   gap: var(--e-32);
   align-items: start;
 }
-.elenco-lado .bestiario__abrir[aria-current='true'] {
+.elenco-lado .pj {
+  padding-inline: var(--e-12);
+  border-radius: var(--raio);
+}
+/* A linha toda marcada, com o retrato e o botão Editar dentro. */
+.elenco-lado .pj:has([aria-current='true']) {
   background: var(--acento-fundo);
 }
+/* Sem rolagem própria: só a página rola. */
 .elenco-lado__ficha.bestiario__bloco {
   container-type: inline-size;
-  position: sticky;
-  top: calc(var(--topo-altura, 52px) + var(--e-16));
-  max-height: calc(100dvh - var(--topo-altura, 52px) - var(--e-32));
-  overflow: auto;
+  scroll-margin-top: calc(var(--topo-altura, 52px) + var(--e-16));
   padding: var(--e-24);
   border: 1px solid var(--linha);
   border-radius: var(--raio-g);

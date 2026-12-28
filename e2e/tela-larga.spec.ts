@@ -14,7 +14,12 @@ test('elenco: no computador a ficha fica ao lado da lista; no celular abre embai
     await expect(ficha).toBeVisible()
     expect((await ficha.boundingBox())!.x).toBeGreaterThan((await lista.boundingBox())!.x + (await lista.boundingBox())!.width)
     await orc.locator('.bestiario__abrir').click()
-    await expect(page.getByRole('region', { name: 'Ficha de Orc Chefe' })).toBeVisible()
+    const outra = page.getByRole('region', { name: 'Ficha de Orc Chefe' })
+    await expect(outra).toBeVisible()
+    // Só a página rola: o painel não tem rolagem própria.
+    expect(await outra.evaluate((el) => getComputedStyle(el).overflowY)).toBe('visible')
+    // A linha inteira do escolhido fica marcada, com o botão Editar dentro.
+    await expect(orc.locator('.pj')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   } else {
     await expect(page.locator('.bestiario__bloco')).toHaveCount(0)
     await orc.locator('.bestiario__abrir').click()
