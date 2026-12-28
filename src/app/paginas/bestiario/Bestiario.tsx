@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
 import { entraNoCombate, PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { filtrarMonstros, TIPOS_DE_MONSTRO } from '../../../regras/dnd5e/dados/monstros/busca'
@@ -59,6 +59,12 @@ export function SeletorDeMonstro({
   const lado = telaLarga && soMeus && !aoEscolher
   const aoLado = lado ? (achados.find((m) => m.id === aberto) ?? achados[0]) : undefined
   const colunas = !soMeus && !aoEscolher
+  const ficha = useRef<HTMLElement>(null)
+  // Escolheu alguém lá embaixo na lista: a página volta até o começo da ficha dele.
+  useEffect(() => {
+    const el = ficha.current
+    if (aberto && el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' })
+  }, [aberto])
 
   return (
     <div className="bestiario">
@@ -181,7 +187,7 @@ export function SeletorDeMonstro({
           ))}
         </ul>
         {aoLado && (
-          <section key={aoLado.id} className="elenco-lado__ficha bestiario__bloco" aria-label={`Ficha de ${aoLado.nome}`} tabIndex={0}>
+          <section key={aoLado.id} ref={ficha} className="elenco-lado__ficha bestiario__bloco" aria-label={`Ficha de ${aoLado.nome}`}>
             <BlocoMonstro m={aoLado} />
           </section>
         )}
