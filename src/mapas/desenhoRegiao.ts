@@ -288,30 +288,12 @@ function fundoPintado(r: Regiao) {
 
 // ---- hexágonos ----
 const RAIO = 45
-function hexagonos(r: Regiao) {
+function centros() {
   const dx = RAIO * Math.sqrt(3)
   const dy = RAIO * 1.5
-  const todos: { x: number; y: number; t: string }[] = []
+  const todos: XY[] = []
   for (let j = -1; j * dy < ALTURA + RAIO; j++)
-    for (let i = -1; i * dx < LARGURA + RAIO; i++) {
-      const x = i * dx + (j & 1 ? dx / 2 : 0)
-      const y = j * dy + 18
-      // O terreno do hexágono é o que mais aparece dentro dele.
-      const votos: Record<string, number> = {}
-      for (const [a, b] of [
-        [0, 0],
-        [0, -24],
-        [21, -12],
-        [21, 12],
-        [0, 24],
-        [-21, 12],
-        [-21, -12],
-      ] as const) {
-        const t = celula(r, Math.floor((x + a) / CELULA), Math.floor((y + b) / CELULA))
-        votos[t] = (votos[t] ?? 0) + (a || b ? 1 : 1.5)
-      }
-      todos.push({ x, y, t: Object.entries(votos).sort((a, b) => b[1] - a[1])[0]![0] })
-    }
+    for (let i = -1; i * dx < LARGURA + RAIO; i++) todos.push([i * dx + (j & 1 ? dx / 2 : 0), j * dy + 18])
   return todos
 }
 function hexagono(g: Ctx, x: number, y: number, raio = RAIO) {
@@ -322,41 +304,33 @@ function hexagono(g: Ctx, x: number, y: number, raio = RAIO) {
   }
   g.closePath()
 }
+/** O chão é um só, sem parar na beira das casas: a grade vai por cima, para contar a viagem. */
 function fundoHexagonos(r: Regiao) {
-  const tela = novaTela(LARGURA, ALTURA)
-  const g = tela.getContext('2d')!
-  g.drawImage(
-    porPixel(0.5, (X, Y) => papel(X, Y, [224, 210, 176])),
-    0,
-    0,
-    LARGURA,
-    ALTURA,
-  )
-  const cor: Record<string, string> = { c: '#cfc489', a: '#8fada8', s: '#bca882', h: '#c4b17a', m: '#98a06a', b: '#a8ab7c' }
-  const todos = hexagonos(r)
-  todos.forEach((q, n) => {
-    hexagono(g, q.x, q.y)
-    g.globalAlpha = 0.88
-    g.fillStyle = cor[q.t]!
-    g.fill()
-    g.globalAlpha = 1
-    g.save()
-    g.clip()
-    for (let k = 0; k < 35; k++) {
-      g.fillStyle = sorteio(n, k, 1) < 0.5 ? 'rgba(255,248,220,.14)' : 'rgba(70,52,28,.09)'
-      g.beginPath()
-      g.arc(q.x + (sorteio(n, k, 2) - 0.5) * 2 * RAIO, q.y + (sorteio(n, k, 3) - 0.5) * 2 * RAIO, 1 + sorteio(n, k, 4) * 3, 0, 7)
-      g.fill()
-    }
-    g.restore()
+  const tons: [string, number[]][] = [
+    ['s', [186, 164, 124]],
+    ['h', [196, 176, 119]],
+    ['m', [148, 156, 98]],
+    ['b', [160, 164, 116]],
+  ]
+  const tela = porPixel(1, (X, Y) => {
+    const [dx, dy] = torto(X, Y)
+    if (quanto(r, 'cmhsb', X, Y, dx, dy) <= 0.5) return papel(X, Y, [143, 173, 168])
+    let c = [209, 197, 140]
+    for (const [letra, tom] of tons) c = mistura(c, tom, (quanto(r, letra, X, Y, dx, dy) - 0.15) * 1.6)
+    return papel(X, Y, c)
   })
-  g.strokeStyle = 'rgba(63,45,27,.35)'
+  const g = tela.getContext('2d')!
+  grade(g, 0.42)
+  return tela
+}
+
+function grade(g: Ctx, forca: number) {
+  g.strokeStyle = `rgba(63,45,27,${forca})`
   g.lineWidth = 1.3
-  for (const q of todos) {
-    hexagono(g, q.x, q.y)
+  for (const [x, y] of centros()) {
+    hexagono(g, x, y)
     g.stroke()
   }
-  return tela
 }
 
 // ---- desenhos a tinta ----
@@ -581,59 +555,27 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       fila.push({ planta, x, y, r: raio })
     }
   }
-  if (estilo !== 'hexagonos') {
-    // Pinheiros e folhosas em manchas, não misturados um a um.
-    plantas(pintado ? 13 : 17, 3, 'm', 12, (s, x, y) => [fbm(x / 70 + 5, y / 70, 3) > 0.47 ? 'pinheiro' : 'folhosa', 6 + s * 5])
-    plantas(27, 31, 's', 10, (s) => [s < 0.55 ? 'pedra' : 'pinheiro', 3 + s * 4])
-    plantas(52, 19, 'h', 12, (s) => [s < 0.5 ? 'folhosa' : 'pedra', 4 + s * 4])
-    plantas(23, 11, 'b', 12, (s) => [s < 0.12 ? 'seca' : 'junco', 9 + s * 5])
-    // No pergaminho os montes são desenhados; no pintado eles já são o relevo do chão.
-    if (!pintado) {
-      plantas(46, 23, 's', 24, (s) => ['pico', 24 + s * 24])
-      plantas(40, 17, 'h', 18, (s) => ['colina', 17 + s * 13])
-    }
-  } else {
-    const perto = (x: number, y: number) =>
-      lugares.some((l) => l.tipo !== 'nome' && l.tipo !== 'navio' && Math.hypot(l.X - x, l.Y - y) < LADOS[l.tipo] * 0.45)
-    const por = (x: number, y: number, planta: Planta, raio: number) => fila.push({ planta, x, y, r: raio })
-    hexagonos(r).forEach((q, n) => {
-      const { x, y, t } = q
-      if (perto(x, y)) return
-      if (t === 's') {
-        por(x - 11, y + 17, 'pico', 24)
-        por(x + 16, y + 26, 'pico', 17)
-      } else if (t === 'h') {
-        por(x - 9, y + 5, 'colina', 24)
-        por(x + 14, y + 24, 'colina', 19)
-      } else if (t === 'm') {
-        const planta: Planta = sorteio(n, 0, 5) < 0.4 ? 'pinheiro' : 'folhosa'
-        for (const [a, b] of [
-          [-17, -8],
-          [9, -14],
-          [-3, 6],
-          [21, 5],
-          [-22, 19],
-          [8, 23],
-        ] as const)
-          por(x + a, y + b, planta, 10)
-      } else if (t === 'b') {
-        for (const [a, b] of [
-          [-14, -6],
-          [14, 10],
-          [-8, 20],
-        ] as const)
-          por(x + a, y + b, 'junco', 11)
-      } else if (t === 'a' && sorteio(n, 0, 4) < 0.3) {
-        g.strokeStyle = 'rgba(36,64,66,.55)'
-        g.lineWidth = 1.8
-        g.beginPath()
-        g.moveTo(x - 16, y)
-        g.quadraticCurveTo(x - 8, y - 9, x, y)
-        g.quadraticCurveTo(x + 8, y - 9, x + 16, y)
-        g.stroke()
-      }
-    })
+  // Pinheiros e folhosas em manchas, não misturados um a um.
+  plantas(pintado ? 13 : 17, 3, 'm', 12, (s, x, y) => [fbm(x / 70 + 5, y / 70, 3) > 0.47 ? 'pinheiro' : 'folhosa', 6 + s * 5])
+  plantas(27, 31, 's', 10, (s) => [s < 0.55 ? 'pedra' : 'pinheiro', 3 + s * 4])
+  plantas(52, 19, 'h', 12, (s) => [s < 0.5 ? 'folhosa' : 'pedra', 4 + s * 4])
+  plantas(23, 11, 'b', 12, (s) => [s < 0.12 ? 'seca' : 'junco', 9 + s * 5])
+  // No pergaminho os montes são desenhados; no pintado eles já são o relevo do chão.
+  if (!pintado) {
+    plantas(46, 23, 's', 24, (s) => ['pico', 24 + s * 24])
+    plantas(40, 17, 'h', 18, (s) => ['colina', 17 + s * 13])
   }
+  if (estilo === 'hexagonos')
+    for (const [x, y] of espalhados(58, 41, sobre('a', 14))) {
+      if (sorteio(x | 0, y | 0, 4) > 0.45) continue
+      g.strokeStyle = 'rgba(36,64,66,.5)'
+      g.lineWidth = 1.6
+      g.beginPath()
+      g.moveTo(x - 12, y)
+      g.quadraticCurveTo(x - 6, y - 7, x, y)
+      g.quadraticCurveTo(x + 6, y - 7, x + 12, y)
+      g.stroke()
+    }
   fila.sort((a, b) => a.y - b.y)
   for (const p of fila) {
     let y = p.y
@@ -648,6 +590,8 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     const visao = estilo === 'hexagonos' && (p.planta === 'pico' || p.planta === 'colina') ? 'mao' : visaoDe(r)
     plantar(g, p.planta, visao, p.x, y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
   }
+
+  if (estilo === 'hexagonos') grade(g, 0.2)
 
   const visao = visaoDe(r)
   for (const l of [...lugares].sort((a, b) => a.Y - b.Y)) {
