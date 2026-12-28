@@ -1380,3 +1380,78 @@ select pg_temp.esperar((select count(*) from mapas_na_mesa) + (select count(*) f
 select pg_temp.esperar((select count(*) from mapas) = 1, 'o mapa salvo continua');
 delete from campanhas where id = current_setting('tomo.mapas')::uuid;
 select pg_temp.esperar((select count(*) from mapas) = 0, 'apagar a campanha apaga os mapas');
+
+-- Senha esquecida (0042): quem pede fica de fora; só o dono do Tomo aprova.
+reset role;
+insert into auth.users (id, email, encrypted_password) values
+  ('00000000-0000-0000-0000-00000000000e', 'esquecida@x', extensions.crypt('Antiga123', extensions.gen_salt('bf')));
+insert into auth.sessions (user_id) values ('00000000-0000-0000-0000-00000000000e');
+select set_config('role', 'anon', false), set_config('request.jwt.claim.sub', '', false);
+select set_config('tomo.senha1', pedir_senha_nova(' Esquecida@X ', 'Primeira123'), false);
+select set_config('tomo.senha2', pedir_senha_nova('esquecida@x', 'Dragao4242'), false);
+select pg_temp.esperar(pedir_senha_nova('ninguem@x', 'Dragao4242') ~ '^[0-9]{4}$', 'e-mail sem conta recebe um código igual aos outros');
+select pg_temp.esperar(pedir_senha_nova('mestre@x', 'Invasor1234') ~ '^[0-9]{4}$', 'pedido para a conta do dono responde igual');
+do $$ begin
+  perform pedir_senha_nova('esquecida@x', 'fraca');
+  raise exception 'FALHOU: aceitou senha fraca';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: senha fraca recusada';
+end $$;
+do $$ begin
+  perform listar_pedidos_de_senha();
+  raise exception 'FALHOU: visitante viu os pedidos';
+exception when insufficient_privilege then raise notice 'ok: visitante não vê os pedidos';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform aprovar_senha('00000000-0000-0000-0000-00000000000e', current_setting('tomo.senha2'));
+  raise exception 'FALHOU: intruso aprovou';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: só o dono aprova senha';
+end $$;
+do $$ begin
+  perform listar_pedidos_de_senha();
+  raise exception 'FALHOU: intruso viu os pedidos';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: só o dono vê os pedidos';
+end $$;
+reset role;
+select pg_temp.esperar((select encrypted_password = extensions.crypt('Antiga123', encrypted_password) from auth.users where email = 'esquecida@x'), 'pedir não troca a senha');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) = 1 and min(codigo) = current_setting('tomo.senha2') from listar_pedidos_de_senha()), 'o dono vê um pedido por conta, com o código mais novo, e nenhum da própria conta');
+select pg_temp.esperar((select pendentes from minha_conta()) >= 1, 'o pedido de senha entra no aviso do dono');
+do $$ begin
+  perform aprovar_senha('00000000-0000-0000-0000-00000000000e', 'xxxx');
+  raise exception 'FALHOU: aprovou código velho';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: código que não é o atual não aprova';
+end $$;
+select aprovar_senha('00000000-0000-0000-0000-00000000000e', current_setting('tomo.senha2'));
+select pg_temp.esperar((select count(*) from listar_pedidos_de_senha()) = 0, 'aprovado sai da lista');
+reset role;
+select pg_temp.esperar((select encrypted_password = extensions.crypt('Dragao4242', encrypted_password) from auth.users where email = 'esquecida@x'), 'a senha nova passa a valer');
+select pg_temp.esperar((select count(*) from auth.sessions where user_id = '00000000-0000-0000-0000-00000000000e') = 0, 'os aparelhos abertos com a senha velha saem');
+select set_config('role', 'anon', false);
+select set_config('tomo.senha3', pedir_senha_nova('esquecida@x', 'Outra12345'), false);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select recusar_senha('00000000-0000-0000-0000-00000000000e');
+select pg_temp.esperar((select count(*) from listar_pedidos_de_senha()) = 0, 'recusado sai da lista');
+reset role;
+select set_config('role', 'anon', false);
+select set_config('tomo.senha4', pedir_senha_nova('esquecida@x', 'Velha123456'), false);
+reset role;
+update privado.pedidos_de_senha set criado_em = now() - interval '8 days';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select count(*) from listar_pedidos_de_senha()) = 0, 'pedido de mais de 7 dias vence');
+do $$ begin
+  perform aprovar_senha('00000000-0000-0000-0000-00000000000e', current_setting('tomo.senha4'));
+  raise exception 'FALHOU: aprovou pedido vencido';
+exception when raise_exception then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: pedido vencido não aprova';
+end $$;
+reset role;

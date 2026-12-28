@@ -108,10 +108,24 @@ export class NuvemSimulada {
     return (this.tabelas[nome] ??= [])
   }
 
+  /** Para a página Contas: a conta de teste é a do dono. */
+  admin = false
+  pedidosDeSenha: Linha[] = []
+
   private rpc(nome: string, args: Linha): { status: number; corpo: unknown } {
     switch (nome) {
       case 'minha_conta':
-        return { status: 200, corpo: [{ aprovado: this.aprovado, admin: false, pendentes: 0 }] }
+        return { status: 200, corpo: [{ aprovado: this.aprovado, admin: this.admin, pendentes: this.pedidosDeSenha.length }] }
+      case 'pedir_senha_nova':
+        return { status: 200, corpo: '4821' }
+      case 'listar_contas':
+        return { status: 200, corpo: [] }
+      case 'listar_pedidos_de_senha':
+        return { status: 200, corpo: this.pedidosDeSenha }
+      case 'aprovar_senha':
+      case 'recusar_senha':
+        this.pedidosDeSenha = this.pedidosDeSenha.filter((p) => p.usuario !== args.p_usuario)
+        return { status: 204, corpo: null }
       case 'entrar_na_campanha': {
         const c = this.tabela('campanhas').find((x) => x.codigo === args.p_codigo)
         if (!c) return { status: 400, corpo: { code: 'P0001', message: 'Código não encontrado' } }
@@ -338,9 +352,6 @@ export class NuvemSimulada {
     return []
   }
 
-  /** Faz o pedido de "esqueci minha senha" falhar, como o Supabase sem servidor de e-mail próprio. */
-  falhaNoEmail = ''
-
   async atender(route: Route) {
     const pedido = route.request()
     const url = new URL(pedido.url())
@@ -351,10 +362,8 @@ export class NuvemSimulada {
 
     if (caminho.startsWith('/auth/v1/')) {
       if (caminho.endsWith('/user')) return json(200, usuario)
-      if (caminho.endsWith('/token') || caminho.endsWith('/signup') || caminho.endsWith('/verify')) return json(200, sessao())
+      if (caminho.endsWith('/token') || caminho.endsWith('/signup')) return json(200, sessao())
       if (caminho.endsWith('/logout')) return route.fulfill({ status: 204 })
-      if (caminho.endsWith('/recover') && this.falhaNoEmail)
-        return json(400, { code: 400, error_code: 'email_address_not_authorized', msg: this.falhaNoEmail })
       return json(200, {})
     }
 

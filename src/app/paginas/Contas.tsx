@@ -1,5 +1,14 @@
 import { useState } from 'react'
-import { aprovarConta, listarContas, recusarConta, type ContaDoTomo } from '../../nuvem/nuvem'
+import {
+  aprovarConta,
+  aprovarSenha,
+  listarContas,
+  listarPedidosDeSenha,
+  recusarConta,
+  recusarSenha,
+  type ContaDoTomo,
+  type PedidoDeSenha,
+} from '../../nuvem/nuvem'
 import { Dialogo } from '../componentes/Dialogo'
 import { Topo } from '../componentes/Topo'
 import { useNuvem } from '../estado'
@@ -18,6 +27,12 @@ export function Contas() {
     () => (nuvem.status === 'logado' && nuvem.admin ? listarContas() : Promise.resolve(null)),
     [nuvem.status, nuvem.admin],
   )
+  const senhas = useCarga(
+    () => (nuvem.status === 'logado' && nuvem.admin ? listarPedidosDeSenha() : Promise.resolve(null)),
+    [nuvem.status, nuvem.admin],
+  )
+  const pedidosDeSenha = senhas.dados ?? []
+  const [trocando, setTrocando] = useState<PedidoDeSenha | null>(null)
   const [confirmando, setConfirmando] = useState<ContaDoTomo | null>(null)
   const [mensagem, setMensagem] = useState('')
 
@@ -29,7 +44,7 @@ export function Contas() {
     } catch (e) {
       setMensagem(e instanceof Error ? e.message : 'Algo deu errado.')
     }
-    await recarregar()
+    await Promise.all([recarregar(), senhas.recarregar()])
   }
 
   const pedidos = (dados ?? []).filter((c) => !c.aprovado)
@@ -44,18 +59,46 @@ export function Contas() {
             <h1>Pedidos de conta</h1>
             <p className="suave">Só contas aprovadas usam a nuvem e as campanhas.</p>
           </div>
-          <button type="button" className="botao" onClick={() => void recarregar()} disabled={carregando}>
+          <button type="button" className="botao" onClick={() => void Promise.all([recarregar(), senhas.recarregar()])} disabled={carregando}>
             {carregando ? 'Atualizando…' : 'Atualizar'}
           </button>
         </div>
         {!nuvem.admin && nuvem.status === 'logado' && <p className="aviso">Só o dono do Tomo vê esta página.</p>}
-        {erro && <p className="aviso">{erro}</p>}
+        {(erro || senhas.erro) && <p className="aviso">{erro || senhas.erro}</p>}
         <p className="lista__mensagem" role="status" aria-live="polite">
           {mensagem}
         </p>
 
         {nuvem.admin && (
           <>
+            {pedidosDeSenha.length > 0 && (
+              <section className="bloco">
+                <h2>Senhas esquecidas ({pedidosDeSenha.length})</h2>
+                <ul className="mesa">
+                  {pedidosDeSenha.map((p) => (
+                    <li key={p.usuario} className="mesa__membro">
+                      <span className="mesa__texto">
+                        <strong>{p.nome || 'Sem nome'}</strong>
+                        <span className="suave numeros">
+                          {p.email} · código {p.codigo} · pediu em {data(p.criado_em)}
+                        </span>
+                      </span>
+                      <button type="button" className="botao botao--primario" onClick={() => setTrocando(p)}>
+                        Aprovar
+                      </button>
+                      <button
+                        type="button"
+                        className="botao botao--perigo"
+                        onClick={() => void agir(() => recusarSenha(p.usuario), 'Pedido de senha recusado.')}
+                      >
+                        Recusar
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <section className="bloco">
               <h2>Esperando aprovação ({pedidos.length})</h2>
               {pedidos.length === 0 && <p className="suave">Nenhum pedido agora.</p>}
@@ -105,6 +148,35 @@ export function Contas() {
           </>
         )}
       </main>
+
+      <Dialogo
+        aberto={!!trocando}
+        titulo="Aprovar senha nova"
+        aoFechar={() => setTrocando(null)}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={() => setTrocando(null)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="botao botao--primario"
+              onClick={() => {
+                const p = trocando
+                setTrocando(null)
+                if (p) void agir(() => aprovarSenha(p.usuario, p.codigo), `Senha nova de ${p.nome || p.email} aprovada.`)
+              }}
+            >
+              O código confere
+            </button>
+          </>
+        }
+      >
+        <p>
+          {trocando?.nome || trocando?.email} precisa ter te passado o código <strong className="numeros">{trocando?.codigo}</strong>. Se não passou,
+          cancele: outra pessoa pode ter feito o pedido.
+        </p>
+      </Dialogo>
 
       <Dialogo
         aberto={!!confirmando}
