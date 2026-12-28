@@ -1,5 +1,5 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { ALTURA, CELULA, LARGURA, carregarImagens, desenharRegiao, type Imagens } from '../../../mapas/desenhoRegiao'
 import {
   COLUNAS,
@@ -24,6 +24,7 @@ import { apagarMapa, salvarMapa, type MapaSalvo, type RegiaoSalva } from '../../
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
+import { useMouseNoMapa } from './gestosDoMapa'
 import { useCarga } from './usarCarga'
 
 const FERRAMENTAS = [
@@ -62,6 +63,33 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   const [imagens, setImagens] = useState<Imagens | null>(null)
   const notas = useCarga(() => listarAnotacoes(c.id), [c.id])
   const tela = useRef<HTMLCanvasElement>(null)
+  const quadro = useRef<HTMLDivElement>(null)
+  const folha = useRef<HTMLDivElement>(null)
+  // Rodinha: o ponto embaixo do mouse continua embaixo dele.
+  const ancora = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null)
+  const zoomDeAgora = useRef(zoom)
+  zoomDeAgora.current = zoom
+  const mouse = useMouseNoMapa(quadro, folha, {
+    arrasta: ferramenta === 'mover',
+    zoom: (vezes, x, y) => {
+      const novo = Math.min(3, Math.max(1, zoomDeAgora.current * vezes))
+      if (Math.abs(novo - zoomDeAgora.current) < 0.001) return false
+      const r = folha.current!.getBoundingClientRect()
+      ancora.current = { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y }
+      zoomDeAgora.current = novo
+      setZoom(novo)
+      return true
+    },
+  })
+  useLayoutEffect(() => {
+    const a = ancora.current
+    ancora.current = null
+    // Afastado de todo, o mapa volta para o lugar.
+    if (zoom === 1) return mouse.centrar()
+    if (!a) return
+    const r = folha.current!.getBoundingClientRect()
+    mouse.deslocar(a.x - (r.left + a.fx * r.width), a.y - (r.top + a.fy * r.height))
+  }, [zoom])
   // O lugar que o dedo está levando, e se já saiu do lugar.
   const levando = useRef<{ lugar: Lugar; antes: Regiao; andou: boolean } | null>(null)
 
@@ -129,7 +157,7 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas'
 
   const baixou = (e: PointerEvent) => {
-    if (!e.isPrimary || ferramenta === 'mover') return
+    if (!e.isPrimary || e.button !== 0 || ferramenta === 'mover') return
     const p = ponto(e)
     e.currentTarget.setPointerCapture(e.pointerId)
     if (tracando) setTraco([p])
@@ -150,7 +178,8 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
     l.andou = true
   }
   const soltou = (e: PointerEvent) => {
-    if (!e.isPrimary) return
+    // Arrastar o mapa não escolhe lugar, e o botão do meio só arrasta.
+    if (!e.isPrimary || e.button !== 0 || mouse.arrastou()) return
     const p = ponto(e)
     if (ferramenta === 'mover') return setMarcado(lugarEm(regiao, p))
     if (tracando) {
@@ -256,8 +285,8 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
           tipo,
           setTipo,
         )}
-      <div className="regiao__quadro">
-        <div className="regiao__folha" style={{ width: `${zoom * 100}%` }}>
+      <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
+        <div className="regiao__folha" ref={folha} style={{ width: `${zoom * 100}%` }}>
           <canvas
             ref={tela}
             className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
@@ -320,11 +349,11 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
             className="botao mapa__zoom"
             aria-label="Diminuir o zoom"
             disabled={zoom <= 1}
-            onClick={() => setZoom((z) => z - 0.5)}
+            onClick={() => setZoom((z) => Math.max(1, z - 0.5))}
           >
             <Icone nome="menos" />
           </button>
-          <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 3} onClick={() => setZoom((z) => z + 0.5)}>
+          <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.5))}>
             <Icone nome="mais" />
           </button>
         </div>

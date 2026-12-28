@@ -351,6 +351,8 @@ export function DesenhoDoMapa({
   soltar.current = aoSoltar
   const { fator, eventos } = useZoomDoMapa(quadro, svg, {
     doisToques: !desenhando,
+    arrasta: !desenhando,
+    casa: zoom,
     tamanho: `${mapa.largura}x${mapa.altura}`,
     aoPincar: () => {
       espera.current = null
@@ -398,7 +400,7 @@ export function DesenhoDoMapa({
   }
 
   return (
-    <div className="mapa__quadro" ref={quadro} {...eventos}>
+    <div className={`mapa__quadro${desenhando ? '' : ' mapa__quadro--mao'}`} ref={quadro} {...eventos}>
       <svg
         ref={svg}
         className={`mapa__desenho${desenhando ? ' mapa__desenho--desenhando' : ''}`}
