@@ -5,7 +5,7 @@
 import { obterAntecedente, obterClasse, obterRaca, obterSubclasse, obterSubraca } from '../regras/dnd5e/dados'
 import { ATRIBUTOS } from '../regras/dnd5e/dados/atributos'
 import { MAGIA_POR_ID } from '../regras/dnd5e/dados/magias'
-import { calcularFicha } from '../regras/dnd5e/motor/ficha'
+import { calcularFicha, habilidadesEmUso } from '../regras/dnd5e/motor/ficha'
 import { magiasDeTalentos, magiasSempre } from '../regras/dnd5e/motor/magias'
 import { xpEfetivo } from '../regras/dnd5e/motor/xp'
 import type { Atributo, Personagem } from '../regras/dnd5e/tipos'
@@ -145,7 +145,7 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
       .filter(Boolean)
       .join('\n'),
   )
-  t('Características e Traços', f.habilidades.map((h) => `${h.nome}: ${h.resumo}`).join('\n'))
+  t('Características e Traços', habilidadesEmUso(f.habilidades, p).map((h) => `${h.nome}: ${h.resumo}`).join('\n'))
 
   t('Idade', p.historia.idade)
   t('Altura', p.historia.altura)
