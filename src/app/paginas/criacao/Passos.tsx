@@ -227,6 +227,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
   const qtdPericias = fontes.reduce((n, x) => n + (x.periciasEscolha ?? 0), 0)
   const escolhaFerramenta = fontes.find((x) => x.escolhaFerramenta)?.escolhaFerramenta
   const atributosDeConjuracao = Array.from(new Set(fontes.flatMap((x) => x.conjuracao ?? [])))
+  const tamanhos = fontes.flatMap((x) => x.tamanhos ?? [])
   const periciasDaRaca = fontes.flatMap((x) => x.pericias)
   const opcoesDePericia = fontes.find((x) => x.periciasEscolhaOpcoes)?.periciasEscolhaOpcoes
   const alternar = <T,>(lista: T[], item: T, limite: number) =>
@@ -391,6 +392,17 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
         </fieldset>
       )}
 
+      {tamanhos.length > 1 && (
+        <fieldset className="grupo">
+          <legend className="rotulo">Tamanho</legend>
+          <div className="lista-opcoes">
+            {tamanhos.map((t) => (
+              <Opcao key={t} nome="tamanho-racial" marcado={(esc.tamanho ?? raca.tamanho) === t} aoMudar={() => mudarEscolhas({ tamanho: t })} titulo={t} />
+            ))}
+          </div>
+        </fieldset>
+      )}
+
       {escolhaFerramenta && (
         <fieldset className="grupo">
           <legend className="rotulo">{escolhaFerramenta.rotulo}</legend>
@@ -413,7 +425,7 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
         <h3>Traços</h3>
         <ListaHabilidades itens={[...raca.tracos, ...(subraca?.tracos ?? [])]} />
         <p className="suave">
-          Tamanho {raca.tamanho.toLowerCase()} · idiomas: {[...raca.idiomas, ...(subraca?.idiomas ?? [])].join(', ')}
+          Tamanho {(tamanhos.length > 1 ? (esc.tamanho ?? raca.tamanho) : raca.tamanho).toLowerCase()} · idiomas: {[...raca.idiomas, ...(subraca?.idiomas ?? [])].join(', ')}
           {fontes.some((x) => x.idiomasExtras) ? ' e mais um à escolha (no passo Antecedente)' : ''}.
         </p>
       </section>

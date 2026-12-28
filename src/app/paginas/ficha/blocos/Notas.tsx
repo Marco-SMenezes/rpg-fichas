@@ -1,8 +1,11 @@
 import { SeletorGenero } from '../../../componentes/SeletorGenero'
 import { CamposAparencia, CamposObjetivo, CamposPersonalidade } from '../../../componentes/CamposHistoria'
+import { mecanicasRaciais } from '../../../../regras/dnd5e/motor/ficha'
 import type { PropsBloco } from '../contexto'
 
-export function BlocoProficiencias({ f }: PropsBloco) {
+export function BlocoProficiencias({ p, f, atualizar, jogando }: PropsBloco) {
+  const racial = mecanicasRaciais(p)
+  const tamanhos = [racial.raca, racial.subraca].flatMap((x) => x?.tamanhos ?? [])
   return (
     <dl className="definicoes">
       <dt>Armaduras</dt>
@@ -18,7 +21,21 @@ export function BlocoProficiencias({ f }: PropsBloco) {
         {f.visaoNoEscuro ? `Visão no escuro ${f.visaoNoEscuro} m · ` : ''}Percepção passiva {f.percepcaoPassiva}
       </dd>
       <dt>Tamanho</dt>
-      <dd>{f.tamanho}</dd>
+      <dd>
+        {tamanhos.length > 1 && !jogando ? (
+          <select
+            aria-label="Tamanho"
+            value={f.tamanho}
+            onChange={(e) => atualizar({ ...p, escolhasRaciais: { ...p.escolhasRaciais, tamanho: e.target.value as typeof f.tamanho } })}
+          >
+            {tamanhos.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        ) : (
+          f.tamanho
+        )}
+      </dd>
       {f.resistenciasDano.length > 0 && (
         <>
           <dt>Resistências</dt>
