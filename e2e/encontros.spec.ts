@@ -82,7 +82,7 @@ test.describe('montador de encontros', () => {
     await page.getByRole('button', { name: 'Levar ao combate' }).click()
     await expect(page.getByRole('dialog', { name: 'Levar ao combate' })).toContainText('2 monstros')
     await expect(page.getByRole('dialog', { name: 'Levar ao combate' })).toContainText('Lia, Thorin, Mira')
-    await page.getByRole('button', { name: 'Começar combate' }).click()
+    await page.getByRole('button', { name: 'Adicionar ao combate' }).click()
     const linhas = page.locator('li.combate__linha')
     await expect(linhas).toHaveCount(5)
     await expect(linhas.filter({ hasText: 'Goblin Teste 1' })).toHaveCount(1)

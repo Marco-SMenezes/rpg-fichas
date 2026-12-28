@@ -209,7 +209,7 @@ export function BlocoCA({ p, f, atualizar }: PropsBloco) {
   return (
     <div className="valor">
       <span className="valor__numero numeros">{f.ca.valor}</span>
-      <span className="valor__detalhe valor__detalhe--quebra">{f.ca.descricao}</span>
+      <span className="valor__detalhe">{f.ca.descricao}</span>
       {f.ambidestro && (
         <label className="alternar ca__duas-armas">
           <input
