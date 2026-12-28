@@ -5,7 +5,7 @@ import { gruposDeEscolhas } from '../../guia/escolhasDeClasse'
 import { mecanicasDeClasse } from '../../guia/mecanicasDeClasse'
 import { mecanicasDeRaca } from '../../guia/mecanicasDeRaca'
 import { filtrarPorLivroEscolhido, NOMES_DA_ORDEM, ordenarGuia, type OrdemDoGuia } from '../../guia/ordem'
-import { useLivrosAtivos } from '../livros'
+import { useLivrosAtivos, useMonstrosDeLivro } from '../livros'
 import { NOME_ATRIBUTO, NOME_PERICIA } from '../../regras/dnd5e/dados/atributos'
 import { CONDICOES, EXAUSTAO } from '../../regras/dnd5e/dados/condicoes'
 import { MAGIAS } from '../../regras/dnd5e/dados/magias'
@@ -762,6 +762,9 @@ function Condicoes({ termo, soFav, limite, aoVerTodas }: PropsDeLista) {
             ))}
           </ol>
           <p className="suave">Os efeitos se acumulam. Um descanso longo tira um nível.</p>
+          <p>
+            <strong>Na edição de 2024:</strong> cada nível dá −2 em todo Teste de d20 e reduz o deslocamento em 1,5 m. Com 6 níveis, morte.
+          </p>
         </Item>
       )}
     </Grupo>
@@ -820,6 +823,8 @@ export function useMonstrosSRD(): { lista: Monstro[] | null; erro: string } {
 }
 
 function ItemMonstro({ m, aberto }: { m: Monstro; aberto?: boolean }) {
+  // Vários nomes existem no SRD e no livro: a etiqueta diz qual é qual.
+  const deLivro = useMonstrosDeLivro().some((x) => x.id === m.id)
   const [visto, setVisto] = useState(false)
   const { favoritos, alternar } = useFavoritos()
   const chave = `monstros:${m.id}`
@@ -842,6 +847,7 @@ function ItemMonstro({ m, aberto }: { m: Monstro; aberto?: boolean }) {
         <span className="guia__resumo">
           <span className="compendio__titulo">
             {m.nome} {m.origem === 'meu' && <span className="etiqueta">Meu</span>}
+            {deLivro && <span className="etiqueta">LdM 2024</span>}
           </span>
           <span className="guia__detalhe">
             ND {m.nd} · {m.tipo}
@@ -892,8 +898,12 @@ function Monstros({
 }) {
   const { lista: srd, erro } = useMonstrosSRD()
   const meus = useMeusMonstros()
+  const deLivro = useMonstrosDeLivro()
   const fotos = useFotosDeMonstros()
-  const lista = useMemo(() => (srd ? [...meus, ...srd.map((m) => comFoto(m, fotos))] : null), [srd, meus, fotos])
+  const lista = useMemo(
+    () => (srd ? [...meus, ...[...srd, ...deLivro].map((m) => comFoto(m, fotos))] : null),
+    [srd, deLivro, meus, fotos],
+  )
   const achados = useMemo(
     () => (lista ? filtrarMonstros(lista, { termo: busca, tipo, ndMin, ndMax, ordem }) : []),
     [lista, busca, tipo, ndMin, ndMax, ordem],
