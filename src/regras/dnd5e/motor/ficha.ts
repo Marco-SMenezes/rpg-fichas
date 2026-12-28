@@ -341,6 +341,10 @@ export function opcionaisEmUso(p: Personagem): HabilidadeDeClasse[] {
   return obterClasse(p.classeId).habilidades.filter((h) => h.opcional && h.nivel <= p.nivel && ligadas.has(h.id))
 }
 
+/** As habilidades que o personagem tem de fato: a ficha calculada traz também as opcionais, para a tela oferecer. */
+export const habilidadesEmUso = <T extends { id: string; opcional?: boolean }>(habilidades: T[], p: Personagem): T[] =>
+  habilidades.filter((h) => !h.opcional || !!p.opcionaisEmUso?.includes(h.id))
+
 /** Ids de habilidades e escolhas da classe que uma regra opcional em uso substitui. */
 export function substituidasPorOpcionais(p: Personagem): Set<string> {
   return new Set(opcionaisEmUso(p).flatMap((h) => h.substitui ?? []))
