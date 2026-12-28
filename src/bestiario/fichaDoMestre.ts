@@ -7,6 +7,7 @@ import { ANTECEDENTES, CLASSES, obterAntecedente, obterClasse, obterRaca, obterS
 import { MAGIAS } from '../regras/dnd5e/dados/magias'
 import { PERICIAS, VALORES_PADRAO } from '../regras/dnd5e/dados/atributos'
 import { edicaoDoItem, type Edicao } from '../regras/dnd5e/edicoes'
+import type { LivroId } from '../regras/dnd5e/livros'
 import {
   opcoesDeEspecializacao,
   periciasFixas,
@@ -16,10 +17,10 @@ import {
 } from '../regras/dnd5e/motor/criacao'
 import { atributosDoAumento, calcularFicha, pesosDosAumentosLivres } from '../regras/dnd5e/motor/ficha'
 import { criarEmNivel, incrementoPassaDe20, primeiraOpcaoLivre, requisitosDoNivel, type EscolhasDeNivel } from '../regras/dnd5e/motor/progressao'
-import type { Monstro } from '../regras/dnd5e/dados/monstros/tipos'
+import type { Monstro, TextoDeMonstro } from '../regras/dnd5e/dados/monstros/tipos'
 import { fichaParaBloco } from './blocoDaFicha'
-import { ORIGENS_DE_NOME, sortearNome, sortearTendencia } from './gerador'
-import type { PapelDePersonagem } from './papeis'
+import { ORIGENS_DE_NOME, sortearNome, sortearTendencia, TIPOS_DE_TRACO } from './gerador'
+import { papelDe, type PapelDePersonagem } from './papeis'
 import type { Atributo, Classe, Especializavel, PericiaId, Personagem, ValoresAtributos } from '../regras/dnd5e/tipos'
 
 export type Aleatorio = () => number
@@ -270,6 +271,102 @@ export function gerarBloco(pedido: PedidoDePersonagem, papel: PapelDePersonagem,
       nivel: pedido.nivel,
       subclasseId: p.subclasseId,
     },
+  }
+}
+
+/** Acha "bruxo" ou "Humano" pelo nome, preferindo a edição em que o personagem foi gerado. */
+function porNome<T extends { nome: string; fonte?: LivroId }>(lista: readonly T[], nome: string, edicao: Edicao): T | undefined {
+  const iguais = lista.filter((x) => x.nome.toLowerCase() === nome.toLowerCase())
+  return iguais.find((x) => edicaoDoItem(x) === edicao) ?? iguais[0]
+}
+
+/**
+ * O que a raça e a classe escritas hoje no personagem pedem ao motor, quando isso já não bate com a ficha que ele
+ * gerou (o editor troca só os nomes). null quando nada mudou, ou quando o site não tem as regras da raça ou da classe.
+ */
+export function pedidoDaTroca(m: Monstro, a: Aleatorio = Math.random): PedidoDePersonagem | null {
+  const g = m.geradoPor
+  if (!g || !m.classe) return null
+
+  let raca = porNome(RACAS, m.subtipo, g.edicao)
+  let nomeDaSubraca = ''
+  if (!raca) {
+    const partes = m.subtipo.match(/^(.*?)\s*\((.+)\)$/)
+    raca = partes ? porNome(RACAS, partes[1]!, g.edicao) : undefined
+    nomeDaSubraca = partes?.[2] ?? ''
+  }
+  const texto = m.classe.toLowerCase()
+  const doTexto = CLASSES.filter((c) => texto === c.nome.toLowerCase() || texto.startsWith(`${c.nome.toLowerCase()} `)).sort(
+    (x, y) => y.nome.length - x.nome.length,
+  )
+  const classe = doTexto[0] && porNome(CLASSES, doTexto[0].nome, g.edicao)
+  if (!raca || !classe) return null
+
+  const resto = m.classe.slice(classe.nome.length).trim()
+  const nivel = Number(resto.match(/^\d+/)?.[0]) || g.nivel
+  const nomeDaSubclasse = resto.match(/\((.*)\)/)?.[1] ?? ''
+  const subclasse = porNome(classe.subclasses, nomeDaSubclasse, g.edicao)
+  const subraca = porNome(raca.subracas, nomeDaSubraca, g.edicao)
+
+  const mudou =
+    raca.id !== g.racaId ||
+    classe.id !== g.classeId ||
+    nivel !== g.nivel ||
+    (!!subraca && subraca.id !== g.subracaId) ||
+    (!!subclasse && subclasse.id !== g.subclasseId)
+  if (!mudou) return null
+
+  const edicao = edicaoDoItem(classe)
+  const antecedente = ANTECEDENTES.find((x) => x.id === g.antecedenteId && edicaoDoItem(x) === edicao)
+  return sortearPedido(
+    {
+      edicao,
+      racaId: raca.id,
+      subracaId: subraca?.id ?? (raca.id === g.racaId ? (g.subracaId ?? null) : undefined),
+      classeId: classe.id,
+      antecedenteId: antecedente?.id,
+      nivel,
+      subclasseId: subclasse?.id ?? (classe.id === g.classeId ? (g.subclasseId ?? null) : null),
+    },
+    a,
+  )
+}
+
+const HISTORIA: readonly string[] = TIPOS_DE_TRACO
+
+/**
+ * Gera de novo a ficha do personagem com o pedido. Fica o que é dele: nome, foto, papel, tendência, história,
+ * e os traços e ações que o motor não tinha posto (os escritos à mão).
+ */
+export function refazerFicha(m: Monstro, pedido: PedidoDePersonagem, a: Aleatorio = Math.random): Monstro {
+  const papel = papelDe(m)
+  const novo = gerarBloco({ ...pedido, nome: m.nome }, papel, a)
+  let antigo: Monstro | null = null
+  try {
+    antigo = m.geradoPor ? gerarBloco({ ...m.geradoPor, nome: m.nome }, papel, a) : null
+  } catch {
+    // Livro da ficha antiga desligado: sem como saber o que era do motor, então fica só o da ficha nova.
+  }
+  const escritos = (atuais: TextoDeMonstro[], doNovo: TextoDeMonstro[], doAntigo: TextoDeMonstro[] | undefined) => {
+    if (!doAntigo) return []
+    const doMotor = new Set([...doNovo, ...doAntigo].map((t) => t.nome))
+    return atuais.filter((t) => !HISTORIA.includes(t.nome) && !doMotor.has(t.nome))
+  }
+  return {
+    ...novo,
+    id: m.id,
+    nome: m.nome,
+    foto: m.foto,
+    tendencia: m.tendencia,
+    criadoEm: m.criadoEm,
+    vulnerabilidades: m.vulnerabilidades,
+    imunidadesACondicao: m.imunidadesACondicao,
+    tracos: [...m.tracos.filter((t) => HISTORIA.includes(t.nome)), ...novo.tracos, ...escritos(m.tracos, novo.tracos, antigo?.tracos)],
+    acoes: [...novo.acoes, ...escritos(m.acoes, novo.acoes, antigo?.acoes)],
+    acoesBonus: m.acoesBonus,
+    reacoes: m.reacoes,
+    lendarias: m.lendarias,
+    descricaoLendaria: m.descricaoLendaria,
   }
 }
 

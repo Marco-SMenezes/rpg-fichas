@@ -265,6 +265,15 @@ test('criar rápido por raça, classe e nível: ficha pelo motor, ND igual ao n�
   await page.getByRole('button', { name: 'Refazer pelo motor' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Refazer' }).click()
   await expect(page.getByLabel('Nome', { exact: true })).toHaveValue('Selene')
+
+  // Trocar a classe avisa que o resto ficou para trás; atualizar leva a ficha inteira junto.
+  await expect(page.getByRole('button', { name: 'Atualizar ficha' })).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Classe', exact: true }).selectOption('Bárbaro')
+  await expect(page.getByRole('combobox', { name: 'Nível', exact: true })).toHaveValue('5')
+  await page.getByRole('button', { name: 'Atualizar ficha' }).click()
+  await expect(page.getByRole('button', { name: 'Atualizar ficha' })).toHaveCount(0)
+  await aba(page, 'Traços e ações')
+  await expect(page.locator('summary', { hasText: /^Conjuração$/ })).toHaveCount(0)
 })
 
 test('criar rápido por raça, classe e nível: tudo aleatório gera um personagem completo', async ({ page }) => {
