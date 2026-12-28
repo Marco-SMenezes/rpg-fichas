@@ -139,6 +139,48 @@ function Cenas({ c, inicial }: { c: MinhaCampanha; inicial: ListaDeTrilhas }) {
     }
   }
 
+  const formulario = (
+    <>
+      {nomeNovo !== null && (
+        <form className="trilhas__nova" onSubmit={criar}>
+          <label className="campo">
+            <span className="rotulo">Nome da nova cena</span>
+            <input
+              value={nomeNovo}
+              onChange={(e) => setNomeNovo(e.target.value)}
+              placeholder="Taverna, Combate na ponte…"
+              autoComplete="off"
+              autoFocus
+            />
+          </label>
+          <button type="submit" className="botao botao--primario">
+            Criar
+          </button>
+          <button type="button" className="botao" onClick={() => setNomeNovo(null)}>
+            Cancelar
+          </button>
+        </form>
+      )}
+      {estado && (
+        <p className="aviso" role="alert">
+          {estado}
+        </p>
+      )}
+    </>
+  )
+
+  if (!trilhas.cenas.length)
+    return (
+      <div className="trilhas__sem-cena">
+        <button type="button" className="botao botao--primario" onClick={() => setNomeNovo('')}>
+          <Icone nome="mais" />
+          Nova cena
+        </button>
+        {formulario}
+        <p className="suave">Nenhuma cena ainda.</p>
+      </div>
+    )
+
   return (
     <div className={`anotacoes trilhas__cenas${aberta ? ' anotacoes--com-nota' : ''}`}>
       <section className="bloco" aria-labelledby="t-cenas">
@@ -151,31 +193,7 @@ function Cenas({ c, inicial }: { c: MinhaCampanha; inicial: ListaDeTrilhas }) {
             Nova cena
           </button>
         </div>
-        {nomeNovo !== null && (
-          <form className="trilhas__nova" onSubmit={criar}>
-            <label className="campo">
-              <span className="rotulo">Nome da nova cena</span>
-              <input
-                value={nomeNovo}
-                onChange={(e) => setNomeNovo(e.target.value)}
-                placeholder="Taverna, Combate na ponte…"
-                autoComplete="off"
-                autoFocus
-              />
-            </label>
-            <button type="submit" className="botao botao--primario">
-              Criar
-            </button>
-            <button type="button" className="botao" onClick={() => setNomeNovo(null)}>
-              Cancelar
-            </button>
-          </form>
-        )}
-        {estado && (
-          <p className="aviso" role="alert">
-            {estado}
-          </p>
-        )}
+        {formulario}
         <DndContext
           sensors={sensores}
           collisionDetection={colisao}
@@ -184,25 +202,21 @@ function Cenas({ c, inicial }: { c: MinhaCampanha; inicial: ListaDeTrilhas }) {
         >
           <div className="anotacoes__painel">
             <div className="anotacoes__lista">
-              {trilhas.cenas.length === 0 ? (
-                <p className="suave">Nenhuma cena ainda.</p>
-              ) : (
-                <nav className="anotacoes__arvore" aria-label="Cenas">
-                  <SortableContext items={idsDasCenas} strategy={verticalListSortingStrategy}>
-                    {trilhas.cenas.map((x) => (
-                      <LinhaDaCena
-                        key={x.id}
-                        cena={x}
-                        atual={x.id === cena?.id}
-                        aoAbrir={() => {
-                          setSelecionada(x.id)
-                          setAberta(true)
-                        }}
-                      />
-                    ))}
-                  </SortableContext>
-                </nav>
-              )}
+              <nav className="anotacoes__arvore" aria-label="Cenas">
+                <SortableContext items={idsDasCenas} strategy={verticalListSortingStrategy}>
+                  {trilhas.cenas.map((x) => (
+                    <LinhaDaCena
+                      key={x.id}
+                      cena={x}
+                      atual={x.id === cena?.id}
+                      aoAbrir={() => {
+                        setSelecionada(x.id)
+                        setAberta(true)
+                      }}
+                    />
+                  ))}
+                </SortableContext>
+              </nav>
             </div>
             <div className="anotacoes__detalhe">
               {cena && (

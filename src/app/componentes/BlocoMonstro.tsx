@@ -110,69 +110,76 @@ function Secao({ titulo, itens, intro, aoRolar }: { titulo: string; itens: Texto
 }
 
 export function BlocoMonstro({ m, aoRolar }: { m: Monstro; aoRolar?: Rolar }) {
-  const tipo = [m.tamanho, m.tipo.toLowerCase()].filter(Boolean).join(' ') + (m.subtipo ? ` (${m.subtipo})` : '') + (m.classe ? `, ${m.classe.toLowerCase()}` : '')
+  const tipo =
+    [m.tamanho, m.tipo.toLowerCase()].filter(Boolean).join(' ') +
+    (m.subtipo ? ` (${m.subtipo})` : '') +
+    (m.classe ? `, ${m.classe.toLowerCase()}` : '')
   const salvaguardas = ATRIBUTOS.filter((a) => m.salvaguardas[a.id] !== undefined)
     .map((a) => `${a.nome.slice(0, 3)} ${sinal(m.salvaguardas[a.id]!)}`)
     .join(', ')
   return (
     <article className="bloco-monstro">
-      <header className="bloco-monstro__cabeca">
-        <p className="suave">
-          {tipo}
-          {m.tendencia && `, ${m.tendencia}`}
-        </p>
-      </header>
-      <Linhas
-        itens={[
-          ['Classe de Armadura', `${m.ca}${m.caDescricao ? ` (${m.caDescricao})` : ''}`],
-          ['Pontos de Vida', `${m.pv}${m.dadosDeVida ? ` (${m.dadosDeVida})` : ''}`],
-          ['Deslocamento', m.deslocamento],
-        ]}
-      />
-      <table className="bloco-monstro__atributos numeros">
-        <thead>
-          <tr>
-            {ATRIBUTOS.map((a) => (
-              <th key={a.id} scope="col">
-                {a.abrev}
-              </th>
+      <div className="bloco-monstro__numeros">
+        <header className="bloco-monstro__cabeca">
+          <p className="suave">
+            {tipo}
+            {m.tendencia && `, ${m.tendencia}`}
+          </p>
+        </header>
+        <Linhas
+          itens={[
+            ['Classe de Armadura', `${m.ca}${m.caDescricao ? ` (${m.caDescricao})` : ''}`],
+            ['Pontos de Vida', `${m.pv}${m.dadosDeVida ? ` (${m.dadosDeVida})` : ''}`],
+            ['Deslocamento', m.deslocamento],
+          ]}
+        />
+        <table className="bloco-monstro__atributos numeros">
+          <thead>
+            <tr>
+              {ATRIBUTOS.map((a) => (
+                <th key={a.id} scope="col">
+                  {a.abrev}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              {ATRIBUTOS.map((a) => (
+                <td key={a.id}>
+                  {m.atributos[a.id]} ({sinal(mod(m.atributos[a.id]))})
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+        <Linhas
+          itens={[
+            ['Testes de resistência', salvaguardas],
+            ['Perícias', m.pericias.map((p) => `${p.nome} ${sinal(p.bonus)}`).join(', ')],
+            ['Vulnerabilidades', m.vulnerabilidades],
+            ['Resistências', m.resistencias],
+            ['Imunidades', m.imunidades],
+            ['Imune a condições', m.imunidadesACondicao],
+            ['Sentidos', m.sentidos],
+            ['Idiomas', m.idiomas || '—'],
+          ]}
+        />
+        <p className="bloco-monstro__nd">{`Nível de desafio ${m.nd} (${m.xp.toLocaleString('pt-BR')} XP)`}</p>
+      </div>
+      <div className="bloco-monstro__textos">
+        {m.tracos.length > 0 && (
+          <section className="bloco-monstro__secao">
+            {m.tracos.map((t, i) => (
+              <Texto key={i} t={t} aoRolar={aoRolar} />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            {ATRIBUTOS.map((a) => (
-              <td key={a.id}>
-                {m.atributos[a.id]} ({sinal(mod(m.atributos[a.id]))})
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
-      <Linhas
-        itens={[
-          ['Testes de resistência', salvaguardas],
-          ['Perícias', m.pericias.map((p) => `${p.nome} ${sinal(p.bonus)}`).join(', ')],
-          ['Vulnerabilidades', m.vulnerabilidades],
-          ['Resistências', m.resistencias],
-          ['Imunidades', m.imunidades],
-          ['Imune a condições', m.imunidadesACondicao],
-          ['Sentidos', m.sentidos],
-          ['Idiomas', m.idiomas || '—'],
-        ]}
-      />
-      <p className="bloco-monstro__nd">{`Nível de desafio ${m.nd} (${m.xp.toLocaleString('pt-BR')} XP)`}</p>
-      {m.tracos.length > 0 && (
-        <section className="bloco-monstro__secao">
-          {m.tracos.map((t, i) => (
-            <Texto key={i} t={t} aoRolar={aoRolar} />
-          ))}
-        </section>
-      )}
-      <Secao titulo="Ações" itens={m.acoes} aoRolar={aoRolar} />
-      <Secao titulo="Ações Bônus" itens={m.acoesBonus} aoRolar={aoRolar} />
-      <Secao titulo="Reações" itens={m.reacoes} aoRolar={aoRolar} />
-      <Secao titulo="Ações Lendárias" itens={m.lendarias} intro={m.descricaoLendaria} aoRolar={aoRolar} />
+          </section>
+        )}
+        <Secao titulo="Ações" itens={m.acoes} aoRolar={aoRolar} />
+        <Secao titulo="Ações Bônus" itens={m.acoesBonus} aoRolar={aoRolar} />
+        <Secao titulo="Reações" itens={m.reacoes} aoRolar={aoRolar} />
+        <Secao titulo="Ações Lendárias" itens={m.lendarias} intro={m.descricaoLendaria} aoRolar={aoRolar} />
+      </div>
     </article>
   )
 }

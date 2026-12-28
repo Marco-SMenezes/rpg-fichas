@@ -3647,6 +3647,11 @@ html.na-aba-dados .resultado {
     align-items: end;
   }
 }
+@media (min-width: 900px) {
+  .compendio__filtros.compendio__filtros--quatro {
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+  }
+}
 .compendio__lista {
   display: grid;
   border-top: 1px solid var(--linha);
@@ -7049,4 +7054,82 @@ span.termo {
     font-size: 10px;
     letter-spacing: 0.02em;
   }
+}
+
+/* ---------- Tela larga: listas em colunas e ficha ao lado ---------- */
+.bloco-monstro__numeros,
+.bloco-monstro__textos {
+  display: grid;
+  gap: var(--e-12);
+  align-content: start;
+  min-width: 0;
+}
+@media (min-width: 1100px) {
+  /* O item aberto cresce na própria coluna: nada sai de baixo do cursor. */
+  .lista__itens--colunas,
+  .compendio__lista {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--e-32);
+    align-content: start;
+    align-items: start;
+  }
+  .lista__itens--colunas {
+    display: grid;
+  }
+}
+.elenco-lado {
+  display: grid;
+  grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr);
+  gap: var(--e-32);
+  align-items: start;
+}
+.elenco-lado .bestiario__abrir[aria-current='true'] {
+  background: var(--acento-fundo);
+}
+.elenco-lado__ficha.bestiario__bloco {
+  container-type: inline-size;
+  position: sticky;
+  top: calc(var(--topo-altura, 52px) + var(--e-16));
+  max-height: calc(100dvh - var(--topo-altura, 52px) - var(--e-32));
+  overflow: auto;
+  padding: var(--e-24);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+}
+.elenco-lado__ficha .bloco-monstro {
+  max-inline-size: none;
+}
+@container (min-width: 48rem) {
+  .elenco-lado__ficha .bloco-monstro {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    column-gap: var(--e-32);
+    align-items: start;
+  }
+}
+
+/* Aba sem nada ainda: título, botão e frase no centro. */
+.painel-vazio,
+.trilhas:has(.trilhas__sem-cena),
+.bloco.mapas--vazio {
+  display: grid;
+  justify-items: center;
+  gap: var(--e-12);
+  text-align: center;
+  padding: var(--e-48) var(--e-24);
+  border: 1px dashed var(--linha-forte);
+  border-radius: var(--raio-g);
+}
+.trilhas:has(.trilhas__sem-cena) > .bloco {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.trilhas__sem-cena {
+  display: grid;
+  justify-items: center;
+  gap: var(--e-12);
+}
+.trilhas__sem-cena p {
+  margin: 0;
 }

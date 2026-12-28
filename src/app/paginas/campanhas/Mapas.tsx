@@ -83,7 +83,7 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
   }
 
   return (
-    <section className="bloco mapas" aria-labelledby="t-mapas">
+    <section className={`bloco mapas${mapas?.length === 0 ? ' mapas--vazio' : ''}`} aria-labelledby="t-mapas">
       <h2 id="t-mapas">Mapas</h2>
       {(erro || falha) && (
         <p className="aviso" role="alert">

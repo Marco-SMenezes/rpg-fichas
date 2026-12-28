@@ -11,6 +11,7 @@ import { comFoto, fotosDeMonstros, useFotosDeMonstros } from '../../../bestiario
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
 import { caminho, irPara } from '../../rotas'
+import { useTelaLarga } from '../../useTelaLarga'
 import { CREDITO_SRD, SeletorOrdem, useMonstrosSRD, type OrdemDeMonstros } from '../Guia'
 
 type Origem = 'meus' | 'srd'
@@ -46,6 +47,7 @@ export function SeletorDeMonstro({
   const [papel, setPapel] = useState<PapelDePersonagem | ''>('')
   const [ordem, setOrdem] = useState<OrdemDeMonstros>('nome')
   const [aberto, setAberto] = useState<string | null>(null)
+  const telaLarga = useTelaLarga()
   const fotos = useFotosDeMonstros()
   const [pondoFoto, setPondoFoto] = useState<Monstro | null>(null)
   const fonte = useMemo(() => (origem === 'meus' ? meus : (srd ?? []).map((m) => comFoto(m, fotos))), [origem, meus, srd, fotos])
@@ -53,6 +55,10 @@ export function SeletorDeMonstro({
     const filtrados = filtrarMonstros(fonte, { termo: busca, tipo, ndMin: null, ndMax: null, ordem })
     return origem === 'meus' && papel ? filtrados.filter((m) => papelDe(m) === papel) : filtrados
   }, [fonte, busca, tipo, ordem, origem, papel])
+  // No Elenco em tela larga a ficha fica ao lado da lista, sempre com alguém à mostra.
+  const lado = telaLarga && soMeus && !aoEscolher
+  const aoLado = lado ? (achados.find((m) => m.id === aberto) ?? achados[0]) : undefined
+  const colunas = !soMeus && !aoEscolher
 
   return (
     <div className="bestiario">
@@ -66,7 +72,7 @@ export function SeletorDeMonstro({
           </button>
         </div>
       )}
-      <div className={aoEscolher ? 'compendio__filtros compendio__filtros--escolher' : 'compendio__filtros'}>
+      <div className={`compendio__filtros${aoEscolher ? ' compendio__filtros--escolher' : origem === 'meus' ? ' compendio__filtros--quatro' : ''}`}>
         <label className="campo">
           <span className="rotulo">Buscar</span>
           <input
@@ -110,68 +116,76 @@ export function SeletorDeMonstro({
         <p className="suave">Você ainda não tem personagens próprios. Crie um, importe um arquivo ou copie um monstro do SRD.</p>
       )}
 
-      <ul className="lista__itens">
-        {achados.map((m) => (
-          <li key={m.id} className={'bestiario__item bestiario__item--na-linha'}>
-            <div className="pj">
-              <button
-                type="button"
-                className="pj__link bestiario__abrir"
-                aria-expanded={aberto === m.id}
-                onClick={() => setAberto(aberto === m.id ? null : m.id)}
-              >
-                <span className="bestiario__imagem" aria-hidden="true">
-                  <RetratoDeMonstro foto={m.foto} tipo={m.tipo} nome={m.nome} tamanho={48} />
-                </span>
-                <span className="pj__texto">
-                  <span className="pj__nome">{m.nome}</span>
-                  <span className="pj__resumo">
-                    {m.origem === 'meu' && <EtiquetaDePapel papel={papelDe(m)} />} ND {m.nd} · {m.tipo || 'Sem tipo'} · CA {m.ca} · PV {m.pv}
+      <div className={lado ? 'elenco-lado' : undefined}>
+        <ul className={`lista__itens${colunas ? ' lista__itens--colunas' : ''}`}>
+          {achados.map((m) => (
+            <li key={m.id} className="bestiario__item bestiario__item--na-linha">
+              <div className="pj">
+                <button
+                  type="button"
+                  className="pj__link bestiario__abrir"
+                  aria-expanded={lado ? undefined : aberto === m.id}
+                  aria-current={aoLado?.id === m.id ? 'true' : undefined}
+                  onClick={() => setAberto(!lado && aberto === m.id ? null : m.id)}
+                >
+                  <span className="bestiario__imagem" aria-hidden="true">
+                    <RetratoDeMonstro foto={m.foto} tipo={m.tipo} nome={m.nome} tamanho={48} />
                   </span>
-                </span>
-              </button>
-              <div className="pj__acoes">
-                {aoEscolher ? (
-                  <button type="button" className="botao botao--primario" onClick={() => aoEscolher(m)}>
-                    Escolher
-                  </button>
-                ) : m.origem === 'meu' ? (
-                  <a className="botao" href={caminho.monstro(m.id)}>
-                    <Icone nome="ajustes" />
-                    <span className="bestiario__editar">Editar</span>
-                  </a>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="botao botao--icone"
-                      onClick={() => setPondoFoto(m)}
-                      aria-label={`Foto de ${m.nome}`}
-                      title="Pôr foto"
-                    >
-                      <Icone nome="foto" />
+                  <span className="pj__texto">
+                    <span className="pj__nome">{m.nome}</span>
+                    <span className="pj__resumo">
+                      {m.origem === 'meu' && <EtiquetaDePapel papel={papelDe(m)} />} ND {m.nd} · {m.tipo || 'Sem tipo'} · CA {m.ca} · PV {m.pv}
+                    </span>
+                  </span>
+                </button>
+                <div className="pj__acoes">
+                  {aoEscolher ? (
+                    <button type="button" className="botao botao--primario" onClick={() => aoEscolher(m)}>
+                      Escolher
                     </button>
-                    <button
-                      type="button"
-                      className="botao botao--icone"
-                      title="Copiar para o elenco"
-                      onClick={() => irPara(caminho.monstro(meusMonstros.copiar(m).id))}
-                      aria-label={`Copiar ${m.nome} para o elenco`}
-                    >
-                      <Icone nome="copiar" />
-                    </button>
-                  </>
-                )}
+                  ) : m.origem === 'meu' ? (
+                    <a className="botao" href={caminho.monstro(m.id)}>
+                      <Icone nome="ajustes" />
+                      <span className="bestiario__editar">Editar</span>
+                    </a>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="botao botao--icone"
+                        onClick={() => setPondoFoto(m)}
+                        aria-label={`Foto de ${m.nome}`}
+                        title="Pôr foto"
+                      >
+                        <Icone nome="foto" />
+                      </button>
+                      <button
+                        type="button"
+                        className="botao botao--icone"
+                        title="Copiar para o elenco"
+                        onClick={() => irPara(caminho.monstro(meusMonstros.copiar(m).id))}
+                        aria-label={`Copiar ${m.nome} para o elenco`}
+                      >
+                        <Icone nome="copiar" />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-            {aberto === m.id && (
-              <div className="bestiario__bloco">
-                <BlocoMonstro m={m} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+              {!lado && aberto === m.id && (
+                <div className="bestiario__bloco">
+                  <BlocoMonstro m={m} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        {aoLado && (
+          <section key={aoLado.id} className="elenco-lado__ficha bestiario__bloco" aria-label={`Ficha de ${aoLado.nome}`} tabIndex={0}>
+            <BlocoMonstro m={aoLado} />
+          </section>
+        )}
+      </div>
       {origem === 'srd' && srd && <p className="suave compendio__credito">{CREDITO_SRD}</p>}
       <Dialogo aberto={!!pondoFoto} titulo={pondoFoto ? `Foto · ${pondoFoto.nome}` : 'Foto'} aoFechar={() => setPondoFoto(null)}>
         {pondoFoto && (

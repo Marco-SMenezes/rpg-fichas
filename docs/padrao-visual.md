@@ -74,7 +74,8 @@ Todos já existem em `componentes.css`; reuse antes de criar.
 - **Linha de magia**: nome com C/R pequenos (`.magia__etiquetas`); origem, uso e nível aprendido em texto pequeno sob o nome (`.magia__extra`), sem caixa.
 - **Aviso** `.aviso` (perigo/erro) e **nota** `.nota` (informação): barra de 3px à esquerda.
 - **Diálogo** `.dialogo`: cabeça e rodapé fixos, só o corpo rola; `--larga` em tela larga.
-- **Vazio** `.vazio`: título + uma frase + a ação que resolve.
+- **Vazio** `.vazio`: título + uma frase + a ação que resolve. Aba de campanha sem nada (Trilhas, Mapas): painel tracejado com título, botão e frase centralizados.
+- **Tela larga** (a partir de 1100px): nada de lista esticada numa coluna só. Guia e Bestiário usam três colunas (o item aberto cresce na própria coluna); o Elenco põe a lista à esquerda e a ficha escolhida ao lado.
 - **Ícones**: SVG de traço em `src/app/componentes/Icone.tsx`, sem emoji.
 - **Foco**: `:focus-visible` com anel de 2px em `--foco`, nunca removido.
 
