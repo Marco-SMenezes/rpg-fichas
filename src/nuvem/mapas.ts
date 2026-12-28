@@ -3,7 +3,7 @@
  * (`mapas_na_mesa`) e as posições das fichas em casas reveladas. Quem manda é o banco (RLS).
  */
 import { normalizarMapa, vistaDaMesa, type Casa, type Mapa, type VistaDaMesa } from '../mapas/mapa'
-import { ehRegiao, normalizarRegiao, type Regiao } from '../mapas/regiao'
+import { ehRegiao, normalizarRegiao, vistaDosJogadores, type Regiao } from '../mapas/regiao'
 import { erroLegivel } from './campanhas'
 import { obterCliente } from './nuvem'
 
@@ -116,6 +116,45 @@ export function ouvirMapa(combateId: string, aoMudar: () => void): () => void {
     for (const tabela of ['mapas_na_mesa', 'posicoes_no_mapa'])
       canal = canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => aoMudar())
     canal.subscribe()
+    parar = () => void c.removeChannel(canal)
+  })
+  return () => {
+    parado = true
+    parar()
+  }
+}
+
+/** As regiões que o mestre liberou para a mesa (migração 0043). */
+export async function listarRegioesLiberadas(campanhaId: string): Promise<RegiaoSalva[]> {
+  const linhas = (await chamar((c) =>
+    c.from('regioes_dos_jogadores').select('mapa_id, campanha_id, nome, dados').eq('campanha_id', campanhaId).order('nome'),
+  )) as { mapa_id: string; campanha_id: string; nome: string; dados: unknown }[]
+  return linhas.map((l) => ({ id: l.mapa_id, campanha_id: l.campanha_id, nome: l.nome, dados: normalizarRegiao(l.dados) }))
+}
+
+/** Leva aos jogadores o que o mapa deixa ver agora, ou tira deles. */
+export async function publicarRegiao(campanhaId: string, mapaId: string, nome: string, regiao: Regiao): Promise<void> {
+  if (!regiao.jogadores) {
+    await chamar((c) => c.from('regioes_dos_jogadores').delete().eq('mapa_id', mapaId))
+    return
+  }
+  const limpo = nome.trim().slice(0, 80) || 'Mapa sem nome'
+  await chamar((c) =>
+    c
+      .from('regioes_dos_jogadores')
+      .upsert({ mapa_id: mapaId, campanha_id: campanhaId, nome: limpo, dados: vistaDosJogadores(regiao) }, { onConflict: 'mapa_id' }),
+  )
+}
+
+export function ouvirRegioes(campanhaId: string, aoMudar: () => void): () => void {
+  let parar = () => {}
+  let parado = false
+  void obterCliente().then((c) => {
+    if (parado) return
+    const canal = c
+      .channel(`regioes:${campanhaId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'regioes_dos_jogadores' }, () => aoMudar())
+      .subscribe()
     parar = () => void c.removeChannel(canal)
   })
   return () => {

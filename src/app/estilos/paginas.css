@@ -7109,7 +7109,7 @@ span.termo {
   min-width: 0;
 }
 @media (min-width: 1100px) {
-  /* O item aberto cresce na própria coluna: nada sai de baixo do cursor. */
+  /* O item aberto cresce na própria coluna: nada sai de baixo do cursor. No Guia cada coluna é uma caixa à parte. */
   .lista__itens--colunas,
   .compendio__lista {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -7119,6 +7119,11 @@ span.termo {
   }
   .lista__itens--colunas {
     display: grid;
+  }
+  .compendio__coluna {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
 }
 .elenco-lado {
