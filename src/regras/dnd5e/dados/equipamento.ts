@@ -317,6 +317,19 @@ export function itemDaEdicao<T extends ItemCatalogo>(i: T, edicao: '2014' | '202
 
 export const armaDaEdicao = (arma: Arma, edicao: '2014' | '2024'): Arma => itemDaEdicao(arma, edicao)
 
+/**
+ * Recipientes do catálogo que levam equipamento, em kg (LdJ 2014, "Capacidade de Recipientes"; LdJ 2024, cap. 6).
+ * O Baú de 2024 só tem volume no livro: fica o peso de 2014. Barril, balde, aljava e estojos levam líquido ou munição.
+ */
+const CAPACIDADES: Record<string, Record<'2014' | '2024', number>> = {
+  mochila: { '2014': 15, '2024': 15 },
+  algibeira: { '2014': 3, '2024': 3 },
+  saca: { '2014': 13, '2024': 15 },
+  cesta: { '2014': 20, '2024': 20 },
+  bau: { '2014': 150, '2024': 150 },
+}
+export const capacidadeDoCatalogo = (id: string, edicao: '2014' | '2024'): number | undefined => CAPACIDADES[id]?.[edicao]
+
 /** Se o item existe nos livros da edição (mosquete só em 2024, por exemplo). */
 export const existeNaEdicao = (i: { so?: '2014' | '2024' }, edicao: '2014' | '2024'): boolean => !i.so || i.so === edicao
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ARMADURAS, ARMAS, ITENS, buscarItem, existeNaEdicao, itemDaEdicao } from '../../../../regras/dnd5e/dados/equipamento'
 import { itensDoCatalogo, novoId } from '../../../../regras/dnd5e/motor/criacao'
+import { guardarItens, pesoDentro, podeGuardarEm, recipienteDe } from '../../../../regras/dnd5e/motor/recipientes'
 import type { ItemInventario, ItemMagico, Personagem, Raridade } from '../../../../regras/dnd5e/tipos'
 import { Contador } from '../../../componentes/Contador'
 import { Dialogo } from '../../../componentes/Dialogo'
@@ -26,10 +27,6 @@ const RARIDADES: [Raridade, string][] = [
   ['lendario', 'Lendário'],
   ['artefato', 'Artefato'],
 ]
-function pesoDentro(inventario: ItemInventario[], uid: string): number {
-  return Math.round(inventario.filter((x) => x.dentroDe === uid).reduce((n, x) => n + x.peso * x.quantidade, 0) * 100) / 100
-}
-
 const MAGICO_PADRAO: ItemMagico = { raridade: 'incomum', sintonia: false, sintonizado: false, bonus: 0 }
 
 export function BlocoCarga({ f, p, atualizar }: PropsBloco) {
@@ -90,16 +87,19 @@ export function BlocoMoedas({ p, atualizar }: PropsBloco) {
 
 export function BlocoItens({ p, atualizar }: PropsBloco) {
   const [adicionando, setAdicionando] = useState(false)
+  const [guardandoEm, setGuardandoEm] = useState<string | null>(null)
+  const edicao = edicaoDaFicha(p)
   const mudarItem = (uid: string, parcial: Partial<ItemInventario>) =>
     atualizar({ ...p, inventario: p.inventario.map((i) => (i.uid === uid ? { ...i, ...parcial } : i)) })
   const remover = (uid: string) =>
     atualizar({ ...p, inventario: p.inventario.filter((i) => i.uid !== uid).map((i) => (i.dentroDe === uid ? { ...i, dentroDe: undefined } : i)) })
-  const recipientes = p.inventario.filter((i) => i.recipiente)
-  const ordenados = [
-    ...p.inventario
-      .filter((i) => !i.dentroDe || !recipientes.some((r) => r.uid === i.dentroDe))
-      .flatMap((i) => [i, ...p.inventario.filter((x) => x.dentroDe === i.uid)]),
-  ]
+  const guardar = (uid: string, dentroDe: string | undefined) => atualizar({ ...p, inventario: guardarItens(p.inventario, [uid], dentroDe) })
+  const recipientes = p.inventario.filter((i) => recipienteDe(p.inventario, i, edicao))
+  const eRecipiente = new Set(recipientes.map((r) => r.uid))
+  const ordenados = p.inventario
+    .filter((i) => !i.dentroDe || !eRecipiente.has(i.dentroDe))
+    .flatMap((i) => [i, ...(eRecipiente.has(i.uid) ? p.inventario.filter((x) => x.dentroDe === i.uid) : [])])
+  const destino = recipientes.find((r) => r.uid === guardandoEm)
 
   return (
     <>
@@ -112,14 +112,19 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
           const catalogo = i.itemId ? buscarItem(i.itemId) : undefined
           const equipavel = catalogo?.tipo === 'armadura'
           const eArma = catalogo?.tipo === 'arma' || !!i.arma
+          const recipiente = recipienteDe(p.inventario, i, edicao)
+          const guardadoEm = recipientes.find((r) => r.uid === i.dentroDe)
+          const cheio = !!recipiente && pesoDentro(p.inventario, i.uid) > recipiente.capacidade
+          const temConteudo = !!recipiente && p.inventario.some((x) => x.dentroDe === i.uid)
           return (
-            <li key={i.uid} className={`item${i.dentroDe ? ' item--dentro' : ''}`}>
+            <li key={i.uid} className={`item${guardadoEm ? ' item--dentro' : ''}`}>
               <div className="item__principal">
                 <span className="item__nome">{i.nome}</span>
-                {i.recipiente && (
+                {recipiente && (
                   <span className="suave numeros">
-                    Guardado: {formatarNumero(pesoDentro(p.inventario, i.uid))} / {formatarNumero(i.recipiente.capacidade)} kg
-                    {i.recipiente.semPeso ? ' · conteúdo sem peso' : ''}
+                    Guardado: {formatarNumero(pesoDentro(p.inventario, i.uid))} / {formatarNumero(recipiente.capacidade)} kg
+                    {recipiente.semPeso ? ' · conteúdo sem peso' : ''}
+                    {cheio && <strong className="item__cheio"> · acima da capacidade</strong>}
                   </span>
                 )}
                 {i.magico && (
@@ -170,7 +175,25 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                   )}
                 </div>
               )}
-              <details className="item__notas" open={!!i.notas || !!i.magico || !!i.recipiente}>
+              {(recipiente || guardadoEm) && (
+                <div className="item__guardar">
+                  {recipiente ? (
+                    <button type="button" className="botao" onClick={() => setGuardandoEm(i.uid)} aria-label={`Guardar item em ${i.nome}`}>
+                      Guardar item
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="botao"
+                      onClick={() => guardar(i.uid, undefined)}
+                      aria-label={`Tirar ${i.nome} de ${guardadoEm!.nome}`}
+                    >
+                      Tirar
+                    </button>
+                  )}
+                </div>
+              )}
+              <details className="item__notas" open={!!i.notas || !!i.magico}>
                 <summary>Descrição e mais</summary>
                 {i.itemId && (
                   <div className="item__descricao">
@@ -217,15 +240,30 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                       Recarregar
                     </button>
                   )}
-                  <label className="alternar so-edicao">
-                    <input
-                      type="checkbox"
-                      checked={!!i.recipiente}
-                      onChange={(e) => mudarItem(i.uid, { recipiente: e.target.checked ? { capacidade: 15, semPeso: false } : undefined })}
-                    />
-                    Guarda outros itens
-                  </label>
-                  {i.recipiente && (
+                  {!guardadoEm && (
+                    <label className="alternar so-edicao">
+                      <input
+                        type="checkbox"
+                        checked={!!recipiente}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            // Volta ao do catálogo quando há um; senão começa com os 15 kg de uma mochila.
+                            const doCatalogo = recipienteDe([], { ...i, recipiente: undefined }, edicao)
+                            mudarItem(i.uid, { recipiente: doCatalogo ? undefined : { capacidade: 15, semPeso: false } })
+                          } else {
+                            atualizar({
+                              ...p,
+                              inventario: p.inventario.map((x) =>
+                                x.uid === i.uid ? { ...x, recipiente: null } : x.dentroDe === i.uid ? { ...x, dentroDe: undefined } : x,
+                              ),
+                            })
+                          }
+                        }}
+                      />
+                      Guarda outros itens
+                    </label>
+                  )}
+                  {recipiente && (
                     <>
                       <label className="campo so-edicao">
                         <span className="rotulo">Capacidade (kg)</span>
@@ -233,33 +271,33 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                           type="number"
                           inputMode="decimal"
                           min={0}
-                          value={i.recipiente.capacidade}
-                          onChange={(e) =>
-                            mudarItem(i.uid, { recipiente: { ...i.recipiente!, capacidade: Math.max(0, Number(e.target.value) || 0) } })
-                          }
+                          value={recipiente.capacidade}
+                          onChange={(e) => mudarItem(i.uid, { recipiente: { ...recipiente, capacidade: Math.max(0, Number(e.target.value) || 0) } })}
                           className="numeros"
                         />
                       </label>
                       <label className="alternar so-edicao">
                         <input
                           type="checkbox"
-                          checked={i.recipiente.semPeso}
-                          onChange={(e) => mudarItem(i.uid, { recipiente: { ...i.recipiente!, semPeso: e.target.checked } })}
+                          checked={recipiente.semPeso}
+                          onChange={(e) => mudarItem(i.uid, { recipiente: { ...recipiente, semPeso: e.target.checked } })}
                         />
                         Conteúdo sem peso
                       </label>
                     </>
                   )}
-                  {!i.recipiente && recipientes.length > 0 && (
+                  {!temConteudo && recipientes.some((r) => r.uid !== i.uid) && (
                     <label className="campo">
                       <span className="rotulo">Guardado em</span>
-                      <select value={i.dentroDe ?? ''} onChange={(e) => mudarItem(i.uid, { dentroDe: e.target.value || undefined })}>
+                      <select value={guardadoEm?.uid ?? ''} onChange={(e) => guardar(i.uid, e.target.value || undefined)}>
                         <option value="">Comigo</option>
-                        {recipientes.map((r) => (
-                          <option key={r.uid} value={r.uid}>
-                            {r.nome}
-                          </option>
-                        ))}
+                        {recipientes
+                          .filter((r) => r.uid !== i.uid)
+                          .map((r) => (
+                            <option key={r.uid} value={r.uid}>
+                              {r.nome}
+                            </option>
+                          ))}
                       </select>
                     </label>
                   )}
@@ -328,7 +366,79 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
         })}
       </ul>
       <DialogoAdicionar aberto={adicionando} aoFechar={() => setAdicionando(false)} p={p} atualizar={atualizar} />
+      <DialogoGuardar destino={destino} aoFechar={() => setGuardandoEm(null)} p={p} atualizar={atualizar} />
     </>
+  )
+}
+
+function DialogoGuardar({
+  destino,
+  aoFechar,
+  p,
+  atualizar,
+}: {
+  destino: ItemInventario | undefined
+  aoFechar: () => void
+  p: Personagem
+  atualizar: (p: Personagem) => void
+}) {
+  const [marcados, setMarcados] = useState<string[]>([])
+  const edicao = edicaoDaFicha(p)
+  const opcoes = destino ? podeGuardarEm(p.inventario, destino, edicao) : []
+  const escolhidos = opcoes.filter((i) => marcados.includes(i.uid)).map((i) => i.uid)
+  const capacidade = destino ? (recipienteDe(p.inventario, destino, edicao)?.capacidade ?? 0) : 0
+  const peso = destino ? pesoDentro(guardarItens(p.inventario, escolhidos, destino.uid), destino.uid) : 0
+
+  const fechar = () => {
+    setMarcados([])
+    aoFechar()
+  }
+  const guardar = () => {
+    atualizar({ ...p, inventario: guardarItens(p.inventario, escolhidos, destino!.uid) })
+    fechar()
+  }
+
+  return (
+    <Dialogo
+      aberto={!!destino}
+      titulo={`Guardar em ${destino?.nome ?? ''}`}
+      aoFechar={fechar}
+      rodape={
+        <>
+          <p className="numeros guardar__peso" role="status">
+            {formatarNumero(peso)} / {formatarNumero(capacidade)} kg
+            {peso > capacidade && <strong className="item__cheio"> · acima da capacidade</strong>}
+          </p>
+          <button type="button" className="botao botao--primario" disabled={!escolhidos.length} onClick={guardar}>
+            Guardar
+          </button>
+        </>
+      }
+    >
+      <ul className="guardar__lista">
+        {opcoes.map((i) => {
+          const onde = p.inventario.find((r) => r.uid === i.dentroDe)
+          return (
+            <li key={i.uid}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={marcados.includes(i.uid)}
+                  onChange={(e) => setMarcados(e.target.checked ? [...marcados, i.uid] : marcados.filter((u) => u !== i.uid))}
+                />
+                <span className="guardar__nome">
+                  {i.nome}
+                  {i.quantidade !== 1 && ` (${i.quantidade})`}
+                  {onde && <span className="suave"> · em {onde.nome}</span>}
+                </span>
+                <span className="suave numeros">{i.peso ? `${formatarNumero(i.peso * i.quantidade)} kg` : '—'}</span>
+              </label>
+            </li>
+          )
+        })}
+        {opcoes.length === 0 && <li className="suave">Não há mais nada para guardar aqui.</li>}
+      </ul>
+    </Dialogo>
   )
 }
 

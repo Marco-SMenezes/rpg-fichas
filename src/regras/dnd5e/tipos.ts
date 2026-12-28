@@ -706,7 +706,8 @@ export interface ItemInventario {
   /** Cargas ou usos (varinha, poção, munição especial). */
   cargas?: { atual: number; maximo: number }
   /** Mochila, bolsa ou baú: guarda outros itens. `semPeso` = o conteúdo não pesa (bolsa de carga). */
-  recipiente?: { capacidade: number; semPeso: boolean }
+  /** Ausente = vale o do catálogo (mochila e bolsas, ver `recipienteDe`); `null` = o dono desmarcou. */
+  recipiente?: { capacidade: number; semPeso: boolean } | null
   /** uid do recipiente em que o item está guardado. */
   dentroDe?: string
   notas: string
