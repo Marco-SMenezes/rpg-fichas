@@ -164,6 +164,7 @@ registrarColecao<Modelo>({
 registrarColecao<FichaLivre>({
   nome: 'fichas livres',
   pertence: (id) => id.startsWith('livre-'),
+  copiar: (f) => ({ ...structuredClone(f), id: novoId('livre'), nome: `${f.nome} (outra versão)`, atualizadoEm: new Date().toISOString() }),
   listar: () => fichas,
   gravar: (lista) => {
     // Ficha cujo modelo não está aqui: usa a cópia que veio junto.

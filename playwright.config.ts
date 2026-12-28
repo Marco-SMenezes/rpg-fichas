@@ -14,6 +14,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173/rpg-fichas/',
     trace: 'off',
+    // O service worker passaria na frente da nuvem simulada; só o teste de usar sem internet o liga.
+    serviceWorkers: 'block',
     // As animações (janela subindo, itens entrando) mexem na posição dos elementos por uns 300 ms: os testes medem o layout parado.
     reducedMotion: 'reduce',
     screenshot: 'only-on-failure',

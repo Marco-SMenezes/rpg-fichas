@@ -24,6 +24,7 @@ import '../bestiario/fotos'
 import { listarPersonagens } from '../armazenamento/personagens'
 import { aplicarAjustesPendentes, aplicarRecadosDeNivel, configurarPonte, escutarAjustes, reenviarPendentes } from '../combate/ponte'
 import { personagens } from './estado'
+import { registrarServico } from '../pwa/registro'
 
 // Combate: a ficha conversa com a mesa (vida e ajustes do mestre).
 configurarPonte({
@@ -45,6 +46,7 @@ window.addEventListener('online', () => void reenviarPendentes())
 registrarCopiasGuardadas()
 iniciarTema()
 void iniciarNuvem()
+registrarServico()
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
