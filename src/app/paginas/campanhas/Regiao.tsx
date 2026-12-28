@@ -24,7 +24,7 @@ import { apagarMapa, publicarRegiao, salvarMapa, type MapaSalvo, type RegiaoSalv
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
-import { useMouseNoMapa } from './gestosDoMapa'
+import { useMouseNoMapa, usePinca } from './gestosDoMapa'
 import { useCarga } from './usarCarga'
 
 const FERRAMENTAS = [
@@ -65,21 +65,33 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   const tela = useRef<HTMLCanvasElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
-  // Rodinha: o ponto embaixo do mouse continua embaixo dele.
-  const ancora = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null)
+  // O lugar que o dedo está levando, e se já saiu do lugar.
+  const levando = useRef<{ lugar: Lugar; antes: Regiao; andou: boolean } | null>(null)
+  // Rodinha e dedos: o ponto embaixo deles continua embaixo deles.
+  const ancora = useRef<{ fx: number; fy: number; x: number; y: number; dedo: boolean } | null>(null)
   const zoomDeAgora = useRef(zoom)
   zoomDeAgora.current = zoom
-  const mouse = useMouseNoMapa(quadro, folha, {
-    arrasta: ferramenta === 'mover',
-    zoom: (vezes, x, y) => {
-      const novo = Math.min(3, Math.max(1, zoomDeAgora.current * vezes))
-      if (Math.abs(novo - zoomDeAgora.current) < 0.001) return false
-      const r = folha.current!.getBoundingClientRect()
-      ancora.current = { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y }
-      zoomDeAgora.current = novo
-      setZoom(novo)
-      return true
+  const aproximar = (vezes: number, x: number, y: number, dedo = false) => {
+    const novo = Math.min(3, Math.max(1, zoomDeAgora.current * vezes))
+    if (Math.abs(novo - zoomDeAgora.current) < 0.001) return false
+    const r = folha.current!.getBoundingClientRect()
+    ancora.current = { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y, dedo }
+    zoomDeAgora.current = novo
+    setZoom(novo)
+    return true
+  }
+  const mouse = useMouseNoMapa(quadro, folha, { arrasta: ferramenta === 'mover', zoom: aproximar })
+  // Depois de dois dedos, o que o primeiro soltar não vale.
+  const pincou = useRef(false)
+  const toque = useRef<{ x: number; y: number; t: number } | null>(null)
+  usePinca(quadro, {
+    aoComecar: () => {
+      pincou.current = true
+      toque.current = null
+      cancelou()
+      levando.current = null
     },
+    zoom: (vezes, x, y) => aproximar(vezes, x, y, true),
   })
   useLayoutEffect(() => {
     const a = ancora.current
@@ -88,10 +100,13 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
     if (zoom === 1) return mouse.centrar()
     if (!a) return
     const r = folha.current!.getBoundingClientRect()
-    mouse.deslocar(a.x - (r.left + a.fx * r.width), a.y - (r.top + a.fy * r.height))
+    const [dx, dy] = [a.x - (r.left + a.fx * r.width), a.y - (r.top + a.fy * r.height)]
+    if (!a.dedo) mouse.deslocar(dx, dy)
+    else {
+      quadro.current!.scrollLeft -= dx
+      quadro.current!.scrollTop -= dy
+    }
   }, [zoom])
-  // O lugar que o dedo está levando, e se já saiu do lugar.
-  const levando = useRef<{ lugar: Lugar; antes: Regiao; andou: boolean } | null>(null)
 
   useEffect(() => {
     let vivo = true
@@ -159,6 +174,7 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas'
 
   const baixou = (e: PointerEvent) => {
+    if (e.isPrimary) pincou.current = false
     if (!e.isPrimary || e.button !== 0 || ferramenta === 'mover') return
     const p = ponto(e)
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -181,9 +197,17 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   }
   const soltou = (e: PointerEvent) => {
     // Arrastar o mapa não escolhe lugar, e o botão do meio só arrasta.
-    if (!e.isPrimary || e.button !== 0 || mouse.arrastou()) return
+    if (!e.isPrimary || e.button !== 0 || mouse.arrastou() || pincou.current) return
     const p = ponto(e)
-    if (ferramenta === 'mover') return setMarcado(lugarEm(regiao, p))
+    if (ferramenta === 'mover') {
+      // Dois toques seguidos aproximam, e mais dois voltam.
+      const a = toque.current
+      if (a && e.timeStamp - a.t < 300 && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 48) {
+        toque.current = null
+        aproximar(zoom > 1 ? 1 / zoom : 2.5, e.clientX, e.clientY, e.pointerType === 'touch')
+      } else toque.current = { x: e.clientX, y: e.clientY, t: e.timeStamp }
+      return setMarcado(lugarEm(regiao, p))
+    }
     if (tracando) {
       if (!traco.length) return
       const caminhoDoDedo = [...traco, p]

@@ -2,6 +2,7 @@
  * Combate ao vivo no Supabase (migração 0010). As regras de quem vê o quê estão no banco:
  * jogadores nunca recebem vida, CA nem condições dos monstros (segredos_do_combate).
  */
+import { iniciativaDoMonstro } from '../regras/dnd5e/dados/monstros/busca'
 import { nomesNumerados, ordenarParticipantes, proximoTurno, rolarPV, turnoDepoisDeRemover } from '../combate/regras'
 import type { Monstro } from '../regras/dnd5e/dados/monstros/tipos'
 import { erroLegivel } from './campanhas'
@@ -117,7 +118,6 @@ export const LIMITE_HISTORICO = 200
 
 const COLUNAS_PARTICIPANTE =
   'id, combate_id, tipo, personagem_id, usuario, nome, resumo, foto, iniciativa, desempate, pv, pv_max, pv_temp, morte_sucessos, morte_falhas, condicoes, ca, morto'
-const mod = (v: number) => Math.floor((v - 10) / 2)
 
 /* ---------- Linhas (puras) ---------- */
 
@@ -143,7 +143,7 @@ export function linhasDeMonstros(
       // O banco aceita até 60 mil caracteres (a tela reduz a foto antes; aqui é a garantia).
       foto: m.foto && m.foto.length <= LIMITE_FOTO ? m.foto : null,
       iniciativa: null,
-      desempate: mod(m.atributos.des),
+      desempate: iniciativaDoMonstro(m),
     },
     segredo: linhaDeSegredo(m, rolar ? rolarPV(m.dadosDeVida, m.pv, rng) : m.pv),
   }))

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { meusMonstros, useMeusMonstros } from '../../../bestiario/meus'
 import { entraNoCombate, PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { filtrarMonstros, TIPOS_DE_MONSTRO } from '../../../regras/dnd5e/dados/monstros/busca'
+import { monstrosDosLivros } from '../../../regras/dnd5e/dados/monstros/dosLivros'
 import type { Monstro } from '../../../regras/dnd5e/dados/monstros/tipos'
+import { aoMudarOsLivros } from '../../../nuvem/livros'
 import { BlocoMonstro } from '../../componentes/BlocoMonstro'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Dialogo } from '../../componentes/Dialogo'
@@ -14,7 +16,8 @@ import { caminho, irPara } from '../../rotas'
 import { useTelaLarga } from '../../useTelaLarga'
 import { CREDITO_SRD, SeletorOrdem, useMonstrosSRD, type OrdemDeMonstros } from '../Guia'
 
-type Origem = 'meus' | 'srd'
+/** 'livro': o Livro dos Monstros 2024, que só existe para quem tem a conta com o livro na nuvem. */
+type Origem = 'meus' | 'srd' | 'livro'
 
 /** A etiqueta do papel de um personagem do mestre: Inimigo vermelha, Aliado verde, NPC cinza. */
 export function EtiquetaDePapel({ papel }: { papel: PapelDePersonagem }) {
@@ -22,8 +25,11 @@ export function EtiquetaDePapel({ papel }: { papel: PapelDePersonagem }) {
   return <span className={papel === 'npc' ? 'etiqueta' : `etiqueta etiqueta--${papel}`}>{nome}</span>
 }
 
+/** Os monstros de livro que este aparelho já tem (mudam quando o download da nuvem chega). */
+const useMonstrosDeLivro = () => useSyncExternalStore(aoMudarOsLivros, monstrosDosLivros)
+
 /**
- * Lista pesquisável de monstros (meus e do SRD). Sem `aoEscolher`, é a página do bestiário;
+ * Lista pesquisável de monstros (meus, do SRD e do livro). Sem `aoEscolher`, é a página do bestiário;
  * com ele, serve para escolher um monstro (o combate usa assim, dentro de um diálogo).
  */
 export function SeletorDeMonstro({
@@ -41,6 +47,7 @@ export function SeletorDeMonstro({
   const todos = useMeusMonstros()
   const meus = useMemo(() => (paraCombate ? todos.filter(entraNoCombate) : todos), [todos, paraCombate])
   const { lista: srd, erro } = useMonstrosSRD()
+  const deLivro = useMonstrosDeLivro()
   const [origem, setOrigem] = useState<Origem>(soSrd ? 'srd' : meus.length || soMeus ? 'meus' : 'srd')
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
@@ -50,7 +57,10 @@ export function SeletorDeMonstro({
   const telaLarga = useTelaLarga()
   const fotos = useFotosDeMonstros()
   const [pondoFoto, setPondoFoto] = useState<Monstro | null>(null)
-  const fonte = useMemo(() => (origem === 'meus' ? meus : (srd ?? []).map((m) => comFoto(m, fotos))), [origem, meus, srd, fotos])
+  const fonte = useMemo(
+    () => (origem === 'meus' ? meus : (origem === 'livro' ? deLivro : (srd ?? [])).map((m) => comFoto(m, fotos))),
+    [origem, meus, srd, deLivro, fotos],
+  )
   const achados = useMemo(() => {
     const filtrados = filtrarMonstros(fonte, { termo: busca, tipo, ndMin: null, ndMax: null, ordem })
     return origem === 'meus' && papel ? filtrados.filter((m) => papelDe(m) === papel) : filtrados
@@ -68,14 +78,21 @@ export function SeletorDeMonstro({
 
   return (
     <div className="bestiario">
-      {!soMeus && !soSrd && (
+      {!soMeus && (!soSrd || deLivro.length > 0) && (
         <div className="segmentos segmentos--cheio" role="group" aria-label="Origem">
-          <button type="button" aria-pressed={origem === 'meus'} onClick={() => setOrigem('meus')}>
-            Elenco ({meus.length})
-          </button>
+          {!soSrd && (
+            <button type="button" aria-pressed={origem === 'meus'} onClick={() => setOrigem('meus')}>
+              Elenco ({meus.length})
+            </button>
+          )}
           <button type="button" aria-pressed={origem === 'srd'} onClick={() => setOrigem('srd')}>
             SRD ({srd?.length ?? '…'})
           </button>
+          {deLivro.length > 0 && (
+            <button type="button" aria-pressed={origem === 'livro'} onClick={() => setOrigem('livro')}>
+              LdM 2024 ({deLivro.length})
+            </button>
+          )}
         </div>
       )}
       <div className={`compendio__filtros${aoEscolher ? ' compendio__filtros--escolher' : origem === 'meus' ? ' compendio__filtros--quatro' : ''}`}>
@@ -223,6 +240,7 @@ export function SeletorDeMonstro({
 }
 
 export function Bestiario() {
+  const temLivro = useMonstrosDeLivro().length > 0
   return (
     <>
       <Topo voltarPara={caminho.guia()} titulo="Bestiário" />
@@ -230,7 +248,10 @@ export function Bestiario() {
         <div className="lista__cabeca">
           <div>
             <h1>Bestiário</h1>
-            <p className="suave">Os monstros do SRD. Copie um para os seus personagens para ajustar e usar na campanha.</p>
+            <p className="suave">
+              {temLivro ? 'Os monstros do SRD e do Livro dos Monstros 2024.' : 'Os monstros do SRD.'} Copie um para os seus personagens para ajustar e
+              usar na campanha.
+            </p>
           </div>
           <div className="acoes">
             <a className="botao" href={caminho.meusPersonagens()}>

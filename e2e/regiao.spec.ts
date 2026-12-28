@@ -121,3 +121,45 @@ test('no computador, a rodinha dá zoom na região e a ferramenta Mover arrasta'
   await page.mouse.wheel(0, 200)
   await expect.poll(async () => Math.round((await caixa()).x)).toBe(Math.round(antes.x))
 })
+
+test('na região, dois dedos dão zoom sem pintar nem abrir lugar, e dois toques aproximam', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  const tela = page.getByRole('img', { name: /^Mapa / })
+  await tela.scrollIntoViewIfNeeded()
+  const largura = async () => (await tela.boundingBox())!.width
+  const antes = await largura()
+  // Um dedo encosta e o segundo entra: é pinça.
+  await tela.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const dedo = (n: number, x: number) => new Touch({ identifier: n, target: el, clientX: r.left + x, clientY: r.top + 100 })
+    const enviar = (tipo: string, dedos: Touch[]) => el.dispatchEvent(new TouchEvent(tipo, { touches: dedos, bubbles: true, cancelable: true }))
+    const ponteiro = (tipo: string) =>
+      el.dispatchEvent(new PointerEvent(tipo, { pointerId: 1, isPrimary: true, pointerType: 'touch', button: 0, clientX: r.left + 100, clientY: r.top + 100, bubbles: true }))
+    // Sem ponteiro de verdade, não há o que capturar.
+    el.setPointerCapture = () => {}
+    ponteiro('pointerdown')
+    enviar('touchstart', [dedo(1, 100), dedo(2, 160)])
+    enviar('touchmove', [dedo(1, 70), dedo(2, 190)])
+    enviar('touchend', [])
+    ponteiro('pointerup')
+  })
+  await expect.poll(largura).toBeGreaterThan(antes * 1.8)
+  await expect(page.getByRole('dialog', { name: 'Novo lugar' })).toBeHidden()
+  expect((nuvem.tabela('mapas')[0] as { dados: { lugares: unknown[] } }).dados.lugares).toHaveLength(0)
+
+  await page.getByRole('button', { name: 'Diminuir o zoom' }).click()
+  await page.getByRole('button', { name: 'Diminuir o zoom' }).click()
+  await expect.poll(largura).toBeCloseTo(antes, 0)
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await tela.scrollIntoViewIfNeeded()
+  const q = (await tela.boundingBox())!
+  await page.mouse.dblclick(q.x + 100, q.y + 100)
+  await expect.poll(largura).toBeGreaterThan(antes * 2.4)
+  await page.mouse.dblclick(q.x + 100, q.y + 100)
+  await expect.poll(largura).toBeCloseTo(antes, 0)
+  expect(erros).toEqual([])
+})

@@ -54,6 +54,18 @@ test.describe('escudo do mestre', () => {
     await expect(page.locator('.escudo__secretas li')).toHaveCount(5)
   })
 
+  test('rolagem feita antes de a campanha terminar de carregar também é secreta', async ({ page }) => {
+    await page.route(/rest\/v1\/campanhas/, async (r) => {
+      await new Promise((ok) => setTimeout(ok, 2000))
+      await r.fallback()
+    })
+    await page.reload()
+    await page.getByRole('button', { name: 'Dados', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Rolador de dados' }).getByRole('button', { name: 'd20', exact: true }).first().click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.escudo__secretas li')).toHaveCount(1)
+  })
+
   test('os cartões padrão incluem Ações em combate, Luz e visão e Viagem e ritmo', async ({ page }) => {
     await page.getByRole('button', { name: 'Consulta', exact: true }).click()
     for (const nome of ['Ações em combate', 'Luz e visão', 'Viagem e ritmo']) await expect(page.getByRole('button', { name: nome, exact: true })).toBeVisible()

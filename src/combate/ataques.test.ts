@@ -62,3 +62,35 @@ describe('resultado do ataque', () => {
     expect(resultadoDoAtaque(15, 10, null)).toBeNull()
   })
 })
+
+describe('ataques no formato de 2024', () => {
+  it('lê o bônus depois de "Ataque …:" e os dados com ou sem espaço', () => {
+    const l = ataquesDoMonstro(
+      m([
+        {
+          nome: 'Pinça',
+          texto: 'Ataque corpo a corpo: +11, teste. Acerto: 8 (1d12+1) de dano cortante mais 3 (1d6) de dano radiante. Depois, 2 (1d4) de dano ígneo.',
+        },
+        { nome: 'Pedrinha', texto: 'Ataque à distância: +1 (inventado), teste. Acerto: 9 (2d8 + 1) de dano contundente.' },
+        { nome: 'Faísca', texto: 'Ataque corpo a corpo ou à distância: +8, teste. Acerto: 13 (3d8) elétrico.' },
+        { nome: 'Tromba', texto: 'Ataque corpo a corpo: +2, teste. Acerto: 4 (1d8) de dano contundente — ou 9 (2d8) de dano contundente no escuro — mais 2 (1d4) de dano gélido.' },
+        { nome: 'Conjuração', texto: 'O bicho de teste sabe truques (+12 para acertar com ataques mágicos): nenhum' },
+        { nome: 'Jato', texto: 'Ataque à distância: +10, teste. Acerto: 11 (2d10) de dano do tipo escolhido.' },
+        { nome: 'Farpa', texto: 'Ataque à distância: +3, teste. Acerto: 2 de dano perfurante.' },
+      ]),
+    )
+    expect(l).toEqual([
+      { nome: 'Pinça', bonus: 11, dano: '1d12+1+1d6', tipo: 'cortante + radiante' },
+      { nome: 'Pedrinha', bonus: 1, dano: '2d8+1', tipo: 'contundente' },
+      { nome: 'Faísca', bonus: 8, dano: '3d8', tipo: 'elétrico' },
+      { nome: 'Tromba', bonus: 2, dano: '1d8+1d4', tipo: 'contundente + gélido' },
+      { nome: 'Jato', bonus: 10, dano: '2d10', tipo: 'do tipo escolhido' },
+      { nome: 'Farpa', bonus: 3, dano: '2', tipo: 'perfurante' },
+    ])
+  })
+
+  it('sem "Acerto:", só a conjuração deixa de ser ataque', () => {
+    const l = ataquesDoMonstro(m([{ nome: 'Coice', texto: 'Ataque: +6 para acertar, um alvo.' }]))
+    expect(l).toEqual([{ nome: 'Coice', bonus: 6, dano: '', tipo: '' }])
+  })
+})

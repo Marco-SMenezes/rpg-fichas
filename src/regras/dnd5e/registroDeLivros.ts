@@ -4,6 +4,8 @@
  * As telas escondem o que é de livro desligado (`filtrarPorLivros`).
  * Só entra dado simples (texto e números); regras que exigem cálculo próprio ficam como texto até terem código.
  */
+import { normalizarMonstro } from './dados/monstros/busca'
+import { definirMonstrosDoLivro } from './dados/monstros/dosLivros'
 import { efeitoValido } from './motor/efeitoDeMagia'
 import { invocacaoValida } from './motor/invocacaoDeMagia'
 import { ANTECEDENTES, CLASSES, RACAS } from './dados'
@@ -225,6 +227,8 @@ export interface OpcoesExtrasDeLivro {
 }
 
 export interface DadosDoLivro {
+  /** Blocos de estatísticas do Bestiário (formato de `Monstro`). */
+  monstros?: unknown[]
   classes?: ClasseDeLivro[]
   subclasses?: SubclasseDeLivro[]
   magias?: Magia[]
@@ -254,6 +258,7 @@ export interface RelatorioDoRegistro {
   subespecies: number
   antecedentes: number
   maestrias: number
+  monstros: number
   /** Itens recusados, com o motivo. */
   ignorados: string[]
 }
@@ -271,6 +276,7 @@ export const livrosCarregados = (): LivroId[] => [...carregados]
 
 /** Tira do site tudo o que veio deste livro. */
 export function descarregarLivro(livro: LivroId): void {
+  definirMonstrosDoLivro(livro, [])
   for (const arma of maestriasDoLivro.get(livro) ?? []) delete MAESTRIAS[arma]
   maestriasDoLivro.delete(livro)
   for (const classe of riquezasDoLivro.get(livro) ?? []) delete RIQUEZA_INICIAL[classe]
@@ -421,7 +427,16 @@ function comMagiasDe2024<T extends Classe['subclasses'][number]>(s: T): T {
 /** Registra (ou troca) o conteúdo do livro. Item inválido é recusado e listado no relatório; o resto entra. */
 export function registrarLivro(livro: LivroId, dados: DadosDoLivro): RelatorioDoRegistro {
   descarregarLivro(livro)
-  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, especies: 0, subespecies: 0, antecedentes: 0, maestrias: 0, ignorados: [] }
+  const relatorio: RelatorioDoRegistro = { classes: 0, subclasses: 0, magias: 0, talentos: 0, especies: 0, subespecies: 0, antecedentes: 0, maestrias: 0, monstros: 0, ignorados: [] }
+
+  const monstros = (dados.monstros ?? []).flatMap((x) => {
+    const id = (x as { id?: unknown } | null)?.id
+    const m = typeof id === 'string' && id ? normalizarMonstro(x, 'srd') : null
+    if (!m) relatorio.ignorados.push(`${typeof id === 'string' ? id : '?'}: monstro com dados incompletos`)
+    return m ? [m] : []
+  })
+  definirMonstrosDoLivro(livro, monstros)
+  relatorio.monstros = monstros.length
 
   // As magias entram primeiro: classes e subclasses conferem os ids delas.
   for (const m of dados.magias ?? []) {
