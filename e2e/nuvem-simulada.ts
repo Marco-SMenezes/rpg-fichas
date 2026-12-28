@@ -189,7 +189,16 @@ export class NuvemSimulada {
         const a = this.tabela('ajustes_de_vida').find((x) => x.id === args.a && !x.aplicado)
         if (!a) return { status: 200, corpo: null }
         a.aplicado = true
-        return { status: 200, corpo: { delta: a.delta ?? null, condicao: a.condicao ?? null, ligar: a.ligar ?? null, morte_sucessos: a.morte_sucessos ?? null, morte_falhas: a.morte_falhas ?? null } }
+        return {
+          status: 200,
+          corpo: {
+            delta: a.delta ?? null,
+            condicao: a.condicao ?? null,
+            ligar: a.ligar ?? null,
+            morte_sucessos: a.morte_sucessos ?? null,
+            morte_falhas: a.morte_falhas ?? null,
+          },
+        }
       }
       case 'trazer_de_volta': {
         // Igual ao banco: só para quem está morto (jogador, 3 falhas, 0 PV); devolve 1 PV na linha e deixa um ajuste de +1.
@@ -197,7 +206,8 @@ export class NuvemSimulada {
         if (!linha || linha.tipo !== 'jogador' || Number(linha.morte_falhas) < 3 || Number(linha.pv) !== 0)
           return { status: 400, corpo: { code: 'P0001', message: 'Essa pessoa já não está morta' } }
         Object.assign(linha, { pv: 1, morte_sucessos: 0, morte_falhas: 0 })
-        if (linha.usuario) this.tabela('ajustes_de_vida').push({ id: this.tabela('ajustes_de_vida').length + 1, participante_id: linha.id, delta: 1, aplicado: false })
+        if (linha.usuario)
+          this.tabela('ajustes_de_vida').push({ id: this.tabela('ajustes_de_vida').length + 1, participante_id: linha.id, delta: 1, aplicado: false })
         return { status: 200, corpo: null }
       }
       case 'marcar_morte': {
@@ -303,9 +313,9 @@ export class NuvemSimulada {
             ? campanha({ mestre: EU, ...nova })
             : nome === 'entregas_de_tesouro'
               ? { id: tabela.length + 1, aplicado: false, criado_em: new Date().toISOString(), ...nova }
-            : nome === 'ajustes_de_nivel'
-              ? { id: tabela.length + 1, xp: null, liberar: null, liberacao: null, aplicado: false, criado_em: new Date().toISOString(), ...nova }
-              : { id: `id-${tabela.length + 1}`, ...nova }
+              : nome === 'ajustes_de_nivel'
+                ? { id: tabela.length + 1, xp: null, liberar: null, liberacao: null, aplicado: false, criado_em: new Date().toISOString(), ...nova }
+                : { id: `id-${tabela.length + 1}`, ...nova }
         tabela.push(linha)
         return linha
       })
@@ -328,6 +338,9 @@ export class NuvemSimulada {
     return []
   }
 
+  /** Faz o pedido de "esqueci minha senha" falhar, como o Supabase sem servidor de e-mail próprio. */
+  falhaNoEmail = ''
+
   async atender(route: Route) {
     const pedido = route.request()
     const url = new URL(pedido.url())
@@ -338,8 +351,10 @@ export class NuvemSimulada {
 
     if (caminho.startsWith('/auth/v1/')) {
       if (caminho.endsWith('/user')) return json(200, usuario)
-      if (caminho.endsWith('/token') || caminho.endsWith('/signup')) return json(200, sessao())
+      if (caminho.endsWith('/token') || caminho.endsWith('/signup') || caminho.endsWith('/verify')) return json(200, sessao())
       if (caminho.endsWith('/logout')) return route.fulfill({ status: 204 })
+      if (caminho.endsWith('/recover') && this.falhaNoEmail)
+        return json(400, { code: 400, error_code: 'email_address_not_authorized', msg: this.falhaNoEmail })
       return json(200, {})
     }
 

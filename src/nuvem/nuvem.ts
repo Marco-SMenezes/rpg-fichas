@@ -31,6 +31,10 @@ export interface EstadoNuvem {
   /** O aparelho tem fichas de outra conta: espera a pessoa decidir. */
   fichasDeOutraConta?: number
   /** Conta aprovada pelo dono do Tomo (undefined = ainda verificando). */
+  /** Veio do link de "esqueci minha senha": falta escolher a senha nova. */
+  novaSenha?: boolean
+  /** O link do e-mail não abriu (venceu, já foi usado ou é de outro navegador). */
+  avisoDoLink?: string
   aprovado?: boolean
   /** Conta do dono: vê e aprova os pedidos. */
   admin?: boolean
@@ -112,20 +116,39 @@ function enderecoDoSite(): string {
   return window.location.origin + window.location.pathname
 }
 
-/** Tira o ?code=… do link mágico da barra de endereço, mantendo a rota (#/…). */
+const LINK_VENCIDO = 'Esse link venceu ou já foi usado. Peça um novo em "Esqueci minha senha".'
+const LINK_DE_OUTRO_NAVEGADOR = 'Não deu para abrir esse link aqui. Abra no mesmo navegador em que você fez o pedido, ou peça um novo.'
+
+/** O que um link de e-mail trouxe no endereço. */
+function lerLink() {
+  const u = new URL(window.location.href)
+  // Em erro, o Supabase também escreve depois do "#", onde ficam as rotas do site.
+  const noHash = new URLSearchParams(u.hash.startsWith('#error') ? u.hash.slice(1) : '')
+  return {
+    codigo: u.searchParams.get('code'),
+    recuperacao: u.searchParams.get('type') === 'recovery' ? u.searchParams.get('token_hash') : null,
+    erro: u.searchParams.has('error') || noHash.has('error'),
+  }
+}
+
+/** Tira do endereço o que o link do e-mail trouxe, mantendo a rota (#/…). */
 function limparEndereco() {
   const u = new URL(window.location.href)
-  if (!u.searchParams.has('code') && !u.searchParams.has('error')) return
-  window.history.replaceState(null, '', u.pathname + u.hash)
+  const erroNoHash = u.hash.startsWith('#error')
+  if (!erroNoHash && !['code', 'error', 'token_hash'].some((p) => u.searchParams.has(p))) return
+  window.history.replaceState(null, '', u.pathname + (erroNoHash ? '' : u.hash))
 }
 
 export async function iniciarNuvem() {
   if (!nuvemConfigurada) return
+  // Lido antes de criar o cliente, que mexe no endereço ao abrir.
+  const link = lerLink()
   try {
     const c = await obterCliente()
     c.auth.onAuthStateChange((evento, sessao) => {
       // Sem await aqui dentro: o Supabase pede para não chamar o cliente no callback.
       setTimeout(() => {
+        if (evento === 'PASSWORD_RECOVERY') mudar({ novaSenha: true })
         if (sessao?.user) {
           const trocou = usuarioId !== sessao.user.id
           usuarioId = sessao.user.id
@@ -141,11 +164,20 @@ export async function iniciarNuvem() {
             aprovado: undefined,
             admin: undefined,
             pendentes: undefined,
+            novaSenha: undefined,
           })
         }
       }, 0)
     })
+    // Só depois de o cliente ler o endereço é que dá para limpar.
+    const { data } = await c.auth.getSession()
     limparEndereco()
+    if (link.recuperacao) {
+      // Link com token_hash (modelo de e-mail em português): vale em qualquer navegador.
+      const { error } = await c.auth.verifyOtp({ token_hash: link.recuperacao, type: 'recovery' })
+      mudar(error ? { avisoDoLink: LINK_VENCIDO } : { novaSenha: true })
+    } else if (link.erro) mudar({ avisoDoLink: LINK_VENCIDO })
+    else if (link.codigo && !data.session) mudar({ avisoDoLink: LINK_DE_OUTRO_NAVEGADOR })
   } catch {
     mudar({ status: 'deslogado', erro: 'Não foi possível carregar o login. Verifique a internet.' })
   }
@@ -202,6 +234,38 @@ export async function entrarComSenha(email: string, senha: string): Promise<stri
   } catch (e) {
     return traduzirErro(e)
   }
+}
+
+/** Manda o e-mail com o link para escolher outra senha. */
+export async function pedirNovaSenha(email: string): Promise<string | null> {
+  const semEnvio = 'O Tomo não conseguiu mandar o e-mail. Peça ajuda ao dono do Tomo.'
+  try {
+    const c = await obterCliente()
+    const { error } = await c.auth.resetPasswordForEmail(email, { redirectTo: enderecoDoSite() })
+    if (!error) return null
+    return /not authorized|sending|smtp/i.test(`${error.code} ${error.message}`) ? semEnvio : traduzirErro(error)
+  } catch (e) {
+    return traduzirErro(e)
+  }
+}
+
+/** Grava a senha nova de quem chegou pelo link do e-mail (ou já está na conta). */
+export async function trocarSenha(senha: string): Promise<string | null> {
+  try {
+    const c = await obterCliente()
+    const { error } = await c.auth.updateUser({ password: senha })
+    if (!error) return null
+    if (error.code === 'same_password' || /different from the old/i.test(error.message))
+      return 'Essa já é a sua senha. Escolha outra ou use essa para entrar.'
+    return traduzirErro(error)
+  } catch (e) {
+    return traduzirErro(e)
+  }
+}
+
+/** Fecha a janela de senha nova ou o aviso do link. */
+export function fecharRecuperacao() {
+  mudar({ novaSenha: undefined, avisoDoLink: undefined })
 }
 
 /**
