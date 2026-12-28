@@ -2,7 +2,7 @@
  * Desenha o mapa de região num canvas, nos três estilos. Tudo sai dos dados e de um ruído fixo, então o mesmo
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
-import { assentar, camadaDe, corDoChao, enterrar, granular, mancha, patio } from './assentar'
+import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio } from './assentar'
 import { LADOS, desenharPovoado, type Visao } from './casas'
 import { plantar, type Planta } from './natureza'
 import {
@@ -248,7 +248,11 @@ function fundoPintado(r: Regiao) {
         c = mistura(c, [232, 232, 226], ((sobe - 84 + (fbm(X / 13, Y / 15, 3) - 0.45) * 44) / 16) * M[i]!)
         // Terra pedregosa no pé das montanhas desenhadas.
         if (planas) c = mistura(c, [132, 118, 94], M[i]! * 1.5 * (fbm(X / 40, Y / 36, 3) - 0.12))
-        if (brejo[i]! > 0.05) c = mistura(c, fbm(X / 17, Y / 13, 3) > 0.53 ? [58, 88, 88] : [88, 98, 62], (brejo[i]! - 0.15) * 2.2)
+        if (brejo[i]! > 0.05) {
+          const molhado = Math.max(0, Math.min(1, (brejo[i]! - 0.15) * 2.2))
+          c = mistura(c, [90, 104, 62], molhado * 0.85)
+          c = mistura(c, [70, 94, 76], molhado * (fbm(X / 19, Y / 13, 3) - 0.5) * 9)
+        }
         c = mistura(c, [190, 170, 124], (1 - ateMar[i]! / 14) * (1 - M[i]!))
         const s = 0.55 + Math.max(0, luz) * 0.66
         // A sombra puxa para o azul; a luz, para o quente.
@@ -330,6 +334,8 @@ function fundoHexagonos(r: Regiao) {
     if (quanto(r, 'cmhsb', X, Y, dx, dy) <= 0.5) return papel(X, Y, [143, 173, 168])
     let c = [209, 197, 140]
     for (const [letra, tom] of tons) c = mistura(c, tom, (quanto(r, letra, X, Y, dx, dy) - 0.15) * 1.6)
+    const molhado = Math.max(0, Math.min(1, (quanto(r, 'b', X, Y, dx, dy) - 0.2) * 2))
+    if (molhado) c = mistura(c, [126, 142, 112], molhado * Math.max(0, Math.min(1, (fbm(X / 19, Y / 13, 3) - 0.5) * 9)))
     return papel(X, Y, c)
   })
   const g = tela.getContext('2d')!
@@ -400,7 +406,9 @@ function espalhados(passo: number, semente: number, serve: (x: number, y: number
 }
 
 // ---- construções e letreiros ----
-const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * 0.3)
+/** Os povoados são desenhados menores que a peça original, para não dominarem a região. */
+const PORTE = 0.66
+const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * PORTE * 0.3)
 export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? 'mao' : (r.casas ?? 'pintado'))
 
 export function texto(
@@ -567,7 +575,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     lugares.every(
       (l) =>
         l.tipo === 'navio' ||
-        Math.hypot(x - l.X, (y - l.Y) * 1.35) > raio + (l.tipo === 'nome' ? 40 : LADOS[l.tipo] * (estilo === 'pergaminho' ? 0.45 : 0.36)),
+        Math.hypot(x - l.X, (y - l.Y) * 1.35) > raio + (l.tipo === 'nome' ? 40 : LADOS[l.tipo] * PORTE * (estilo === 'pergaminho' ? 0.45 : 0.36)),
     ) && caminhos.every((l) => distanciaAoTraco({ x, y }, l) > raio)
   const terreno = (x: number, y: number) => {
     const [dx, dy] = torto(x, y)
@@ -658,8 +666,8 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   if (chao)
     for (const l of povoados) {
       if (l.tipo === 'navio' || l.tipo === 'palafitas') continue
-      const raio = LADOS[l.tipo] * 0.46
-      for (let i = 0; i < 16; i++) {
+      const raio = LADOS[l.tipo] * PORTE * 0.46
+      for (let i = 0; i < 12; i++) {
         const a = sorteio(l.X | 0, l.Y | 0, i + 90) * 6.28
         const d = raio * (0.92 + sorteio(l.X | 0, l.Y | 0, i + 120) * 0.45)
         const [x, y] = [l.X + Math.cos(a) * d, l.Y + Math.sin(a) * d * 0.68]
@@ -671,9 +679,11 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
 
   // O chão de baixo de cada coisa vai todo antes, para uma mancha não cobrir a vizinha.
   for (const l of povoados) {
-    const rx = l.tipo === 'cidade' ? 118 : l.tipo === 'navio' || l.tipo === 'palafitas' ? 0 : LADOS[l.tipo] * 0.4
+    const rx = l.tipo === 'navio' || l.tipo === 'palafitas' ? 0 : (l.tipo === 'cidade' ? 118 : LADOS[l.tipo] * 0.4) * PORTE
     if (chao && rx) patio(g, chao, l.X, l.Y, rx, rx * 0.66)
-    else terreiro(g, l, l.X, l.Y, '140,104,62')
+    else if (!chao) terreiro(g, l, l.X, l.Y, '140,104,62')
+    // As palafitas ficam numa lagoa do próprio chão, e não num disco por cima dele.
+    else if (l.tipo === 'palafitas' && emTerra(r, l.X, l.Y)) lagoa(g, chao, l.X, l.Y, LADOS[l.tipo] * PORTE * 0.52)
   }
   if (chao)
     for (const p of naTela) {
@@ -690,14 +700,20 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       plantar(camada, p.planta, como, p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
       if (!chao) return
       if (p.planta === 'pico' || p.planta === 'colina') enterrar(camada, chao, p.x, p.y - 2, p.r * 1.1, Math.round(p.r * 0.7))
-      else if (p.planta !== 'junco' && p.planta !== 'pedra') enterrar(camada, chao, p.x, p.y, p.r * 0.8, 6)
+      else if (p.planta !== 'pedra') enterrar(camada, chao, p.x, p.y + (p.planta === 'junco' ? 2 : 0), p.r * 0.8, p.planta === 'junco' ? 4 : 6)
     },
   ])
   for (const l of povoados)
     desenhos.push([
       // No pergaminho o povoado segue por cima de tudo.
-      chao ? l.Y + LADOS[l.tipo] * 0.14 : ALTURA * 2 + l.Y,
-      () => desenharPovoado(camada, l.tipo, visao, l.X, l.Y - 6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA),
+      chao ? l.Y + LADOS[l.tipo] * PORTE * 0.14 : ALTURA * 2 + l.Y,
+      () => {
+        camada.save()
+        camada.translate(l.X, l.Y)
+        camada.scale(PORTE, PORTE)
+        desenharPovoado(camada, l.tipo, visao, 0, -6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA)
+        camada.restore()
+      },
     ])
   desenhos.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
 

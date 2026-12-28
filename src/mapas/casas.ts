@@ -715,10 +715,11 @@ export function pincel(g: Ctx, visao: Visao, semente: number) {
       emOrdem(coisas)
     },
     palafitas() {
-      elipse(0, 4, 165, 112, mistura(cor.agua, '#5d7048', 0.3))
+      // A lagoa só vai junto no desenho à mão; nos outros estilos o mapa a pinta no chão.
+      if (mao) elipse(0, 4, 165, 112, mistura(cor.agua, '#5d7048', 0.3))
       for (let i = 0; i < 26; i++) {
         const [x, y] = [R(-140, 140), R(-92, 100)]
-        linha([x - 7, y], [x + 7, y], 'rgba(230,240,220,.35)', 1.4)
+        if (mao) linha([x - 7, y], [x + 7, y], 'rgba(230,240,220,.35)', 1.4)
       }
       const casas: XY[] = [
         [-82, -40],

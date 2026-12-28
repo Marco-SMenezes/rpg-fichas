@@ -394,7 +394,9 @@ function pintor(g: Ctx, visao: Visao, semente: number) {
       }
     },
     junco(r) {
-      oval(R(-3, 3), 3, r * R(0.9, 1.3), r * R(0.3, 0.5), mao ? 'rgba(98,128,122,.6)' : 'rgba(58,92,96,.85)')
+      // À mão, cada moita leva a sua água; nos outros, a água já está pintada no chão.
+      const poca = [R(-3, 3), r * R(0.9, 1.3), r * R(0.3, 0.5)] as const
+      if (mao) oval(poca[0], 3, poca[1], poca[2], 'rgba(98,128,122,.6)')
       for (let i = 0; i < 9; i++) {
         const x = R(-r * 0.8, r * 0.8)
         const y = R(-1, 3)

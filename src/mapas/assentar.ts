@@ -143,3 +143,43 @@ export function patio(g: Ctx, chao: (x: number, y: number) => Cor, x: number, y:
     enterrar(g, chao, px, py, 3, 1)
   }
 }
+
+/** Água parada no meio do terreno: beira torta que passa de chão molhado a fundo, com capim entrando. */
+export function lagoa(g: Ctx, chao: (x: number, y: number) => Cor, x: number, y: number, rx: number) {
+  const ry = rx * 0.68
+  const [r, v, b] = chao(x, y)
+  const tons: [number, Cor, number][] = [
+    [1.22, [r * 0.66, v * 0.7, b * 0.66], 0.45],
+    [1.04, [r * 0.3 + 46, v * 0.3 + 66, b * 0.3 + 54], 0.75],
+    [0.9, [r * 0.12 + 50, v * 0.12 + 78, b * 0.12 + 76], 0.85],
+    [0.6, [44, 78, 82], 0.6],
+  ]
+  tons.forEach(([vezes, cor, alfa], k) => {
+    g.beginPath()
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2
+      const q = vezes * (0.82 + acaso(x + y + (i % 48) * 2.7 + k) * 0.32)
+      const [px, py] = [x + Math.cos(a) * rx * q, y + Math.sin(a) * ry * q]
+      if (i) g.lineTo(px, py)
+      else g.moveTo(px, py)
+    }
+    g.closePath()
+    g.fillStyle = rgb(cor, 1, alfa)
+    g.fill()
+  })
+  g.strokeStyle = 'rgba(220,232,214,.3)'
+  g.lineWidth = 1
+  for (let i = 0; i < 14; i++) {
+    const px = x + (acaso(x + i * 3.3) - 0.5) * rx * 1.3
+    const py = y + (acaso(y + i * 5.9) - 0.5) * ry * 1.2
+    g.beginPath()
+    g.moveTo(px - 5, py)
+    g.lineTo(px + 5, py)
+    g.stroke()
+  }
+  for (let i = 0; i < 46; i++) {
+    const a = acaso(x * 1.3 + i * 7.7) * Math.PI * 2
+    const d = 0.9 + acaso(y * 2.1 + i * 3.1) * 0.3
+    enterrar(g, chao, x + Math.cos(a) * rx * d, y + Math.sin(a) * ry * d, 4, 1)
+  }
+}
