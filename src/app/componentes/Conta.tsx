@@ -76,15 +76,16 @@ function EntrarComSenha({ criar, erroInicial }: { criar: boolean; erroInicial?: 
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [nome, setNome] = useState('')
+  const [confirmacao, setConfirmacao] = useState('')
   const [ver, setVer] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState(erroInicial ?? '')
 
   async function enviar(e: FormEvent) {
     e.preventDefault()
-    const fraca = criar ? problemaNaSenha(senha) : null
-    if (fraca) {
-      setErro(fraca)
+    const problema = criar ? (problemaNaSenha(senha) ?? (senha !== confirmacao ? 'As duas senhas estão diferentes.' : null)) : null
+    if (problema) {
+      setErro(problema)
       return
     }
     setOcupado(true)
@@ -151,6 +152,19 @@ function EntrarComSenha({ criar, erroInicial }: { criar: boolean; erroInicial?: 
         </span>
         {criar && <span className="campo__ajuda">{REGRA_DA_SENHA}</span>}
       </label>
+      {criar && (
+        <label className="campo">
+          <span className="rotulo">Confirmar senha</span>
+          <input
+            type={ver ? 'text' : 'password'}
+            name="confirmacao"
+            autoComplete="new-password"
+            required
+            value={confirmacao}
+            onChange={(e) => setConfirmacao(e.target.value)}
+          />
+        </label>
+      )}
       {erro && (
         <p className="aviso" role="alert">
           {erro}
