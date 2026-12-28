@@ -1,4 +1,4 @@
-# Mapa de cidade (esperando aprovação)
+# Mapa de cidade
 
 ## Para quê
 

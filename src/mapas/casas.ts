@@ -2,6 +2,8 @@
  * Os lugares do mapa de região, desenhados casa a casa: à mão (pergaminho), pintados com fachada ou vistos de
  * cima. O sorteio parte da posição do lugar, então cada povoado é único e sai sempre igual.
  */
+import { TELHADOS, PAREDES, raioDaPeca, type Peca } from './cidade'
+import { plantar } from './natureza'
 import type { TipoDeLugar } from './regiao'
 
 /** `mao` é o traço do pergaminho; as outras duas o mestre escolhe nos demais estilos. */
@@ -80,10 +82,12 @@ interface Casa {
   z?: number
   /** Sem anexo nem água-furtada. */
   lisa?: boolean
+  /** Com ou sem anexo; sem isso, o sorteio decide. */
+  puxado?: boolean
 }
 
-/** Desenha um povoado com o meio em (0, 0), em unidades próprias (o dobro das do mapa). */
-function pincel(g: Ctx, visao: Visao, semente: number) {
+/** Desenha um povoado ou uma peça com o meio em (0, 0). No mapa de região, em unidades próprias (o dobro das do mapa). */
+export function pincel(g: Ctx, visao: Visao, semente: number) {
   let estado = semente % 2147483646 || 1
   const rnd = () => (estado = (estado * 16807) % 2147483647) / 2147483647
   for (let i = 0; i < 4; i++) rnd()
@@ -393,9 +397,12 @@ function pincel(g: Ctx, visao: Visao, semente: number) {
       if (rnd() < 0.55) fumaca(q(0, 0, zb + alt + 3))
     }
 
-    if (o.lisa) return
+    if (!o.lisa) agua()
+    if (o.puxado ?? (!o.lisa && rnd() < 0.45)) puxado()
+
     // Água-furtada: a janelinha que sai do telhado.
-    if (rnd() < 0.6 && c > 0.4) {
+    function agua() {
+      if (rnd() >= 0.6 || c <= 0.4) return
       const u = R(-0.22, 0.22) * l
       const v = d * 0.3
       const z = h + r * (1 - v / (d / 2)) - 2
@@ -413,10 +420,11 @@ function pincel(g: Ctx, visao: Visao, semente: number) {
           1.3,
         )
     }
-    // Um puxado na frente, para a planta não ser sempre um retângulo.
-    if (rnd() < 0.45) {
+    // Um anexo na frente, para a planta não ser sempre um retângulo.
+    function puxado() {
       const u = (rnd() < 0.5 ? -1 : 1) * l * 0.28
-      const v = d * 0.55
+      // Sempre do lado de quem olha, mesmo com a casa virada.
+      const v = d * 0.55 * (c < 0 ? -1 : 1)
       predio({
         x: x + u * c - v * s,
         y: (y + u * s + v * c) * sen,
@@ -455,7 +463,7 @@ function pincel(g: Ctx, visao: Visao, semente: number) {
     }
   }
 
-  function torre(x: number, ty: number, raio: number, h: number, telha: string | null, pontas = 10) {
+  function torre(x: number, ty: number, raio: number, h: number, telha: string | null, pontas = 10, pedra = cor.pedra) {
     const y = ty / sen
     const ang = (i: number) => (i / pontas) * Math.PI * 2 + 0.3
     const roda = (z: number, rr = raio): XY[] =>
@@ -472,7 +480,7 @@ function pincel(g: Ctx, visao: Visao, semente: number) {
         const a = ang(i + 0.5)
         if (Math.sin(a) < 0) continue
         const q = [b[i]!, b[j]!, t[j]!, t[i]!]
-        poli(q, tom(cor.pedra, -Math.cos(a) * 0.35 - 0.05))
+        poli(q, tom(pedra, -Math.cos(a) * 0.35 - 0.05))
         for (let k = 0; k < h / 7; k++) {
           const s0 = entre(entre(q[0]!, q[1]!, R(0, 0.7)), entre(q[3]!, q[2]!, R(0, 0.7)), R(0, 0.95))
           linha(s0, [s0[0] + 6, s0[1] + 1], 'rgba(40,30,20,.35)', 1.2)
@@ -488,10 +496,10 @@ function pincel(g: Ctx, visao: Visao, semente: number) {
       }
     if (!telha) {
       // Sem telhado: o topo com ameias.
-      poli(t, tom(cor.pedra, 0.1), TINTA, 1.3)
-      poli(roda(h, raio * 0.65), tom(cor.pedra, -0.3), TINTA, 1)
+      poli(t, tom(pedra, 0.1), TINTA, 1.3)
+      poli(roda(h, raio * 0.65), tom(pedra, -0.3), TINTA, 1)
       for (const [mx, my] of t) {
-        g.fillStyle = tom(cor.pedra, 0.2)
+        g.fillStyle = tom(pedra, 0.2)
         g.fillRect(mx - 3, my - 5, 6, 6)
         g.strokeStyle = TINTA
         g.lineWidth = 1
@@ -827,8 +835,181 @@ function pincel(g: Ctx, visao: Visao, semente: number) {
       vela(30, 56, 82)
     },
   }
-  return povoados
+  function horta() {
+    const [l, d] = [62, 46]
+    poli(
+      [
+        [-l / 2, -d / 2],
+        [l / 2, -d / 2],
+        [l / 2, d / 2],
+        [-l / 2, d / 2],
+      ],
+      mao ? '#cdb182' : '#7a5a38',
+      mao ? TINTA : undefined,
+      1,
+    )
+    for (let v = -d / 2 + 7; v < d / 2; v += 11)
+      for (let u = -l / 2 + 7; u < l / 2; u += 10)
+        elipse(u + R(-2, 2), v, 4, 3, mao ? '#7f8248' : um(['#6f9a3a', '#86ad44', '#c7a43a']), mao ? TINTA : undefined)
+    cerca(-l / 2 - 4, d / 2 + 6, l / 2 + 4, d / 2 + 6)
+  }
+
+  function banca(telha?: string) {
+    const c = telha ?? um(['#a8443a', '#3f5f8a', '#56783a', '#c29340'])
+    const z = cima ? 0 : 22
+    const [l, d] = [36, 20]
+    const q = (u: number, v: number, zz: number): XY => [u - l / 2, v - d / 2 - zz * cos]
+    poli([q(0, 0, 0), q(l, 0, 0), q(l + 9, d + 4, 0), q(9, d + 4, 0)], 'rgba(30,20,10,.22)')
+    if (z) {
+      for (const [u, v] of [
+        [0, d],
+        [l, d],
+        [0, 0],
+        [l, 0],
+      ] as const)
+        linha(q(u, v, 0), q(u, v, z), tom(cor.madeira, -0.2), 2.4)
+      poli([q(0, 0, 10), q(l, 0, 10), q(l, d, 10), q(0, d, 10)], cor.madeira, TINTA, 1)
+    }
+    for (let i = 0; i < 10; i++) {
+      const [a, b] = q(R(4, l - 4), R(3, d * 0.6), z ? 11 : 0)
+      elipse(a, b, 3, 3, um(['#d8552f', '#e8b23c', '#7fa336', '#a34a6a']))
+    }
+    for (let i = 0; i < 6; i++)
+      poli(
+        [
+          q((i * l) / 6, -3, z),
+          q(((i + 1) * l) / 6, -3, z),
+          q(((i + 1) * l) / 6, z ? d : d * 0.55, z + (z ? 7 : 0)),
+          q((i * l) / 6, z ? d : d * 0.55, z + (z ? 7 : 0)),
+        ],
+        i % 2 ? '#efe3c4' : mao ? mistura(c, '#e3d0a6', 0.35) : c,
+        mao ? TINTA : 'rgba(30,14,10,.5)',
+        1,
+      )
+  }
+
+  function barril(x: number, y: number) {
+    const h = cima ? 0 : 11
+    if (h) {
+      g.fillStyle = cor.madeira
+      g.fillRect(x - 5, y - h, 10, h)
+      for (const k of [0.75, 0.25]) linha([x - 5, y - h * k], [x + 5, y - h * k], TINTA, 1)
+      g.strokeStyle = TINTA
+      g.strokeRect(x - 5, y - h, 10, h)
+    }
+    elipse(x, y - h, 5, h ? 2.6 : 5, tom(cor.madeira, 0.25), TINTA)
+  }
+
+  function peca(p: Peca) {
+    const v = TAMANHOS_DA_PECA[p.tamanho]
+    const rot = (p.giro * Math.PI) / 180
+    const escolhida = p.telhado === undefined ? undefined : TELHADOS[p.telhado]!.cor
+    const telha = escolhida && (mao ? mistura(escolhida, '#e3d0a6', 0.3) : escolhida)
+    const pintada = p.parede === undefined ? undefined : PAREDES[p.parede]!.cor
+    const parede = pintada && (mao ? mistura(pintada, '#efe1bd', 0.35) : pintada)
+    const pedra = p.parede === PAREDES.length - 1
+    const casa = (mais: Partial<Casa> & { l: number; d: number; h: number }, tel = telha, par = parede) =>
+      predio({
+        x: 0,
+        y: 0,
+        rot,
+        telha: tel,
+        parede: par,
+        pedra,
+        puxado: p.formato === 'puxado',
+        ...mais,
+        l: mais.l * v,
+        d: mais.d * v,
+        h: mais.h * v * (p.formato === 'sobrado' ? 1.55 : 1),
+      })
+    const redonda = (raio: number, alto: number) => torre(0, 0, raio * v, alto * v, telha ?? um(cor.telha), 10, parede ?? cor.pedra)
+    const l = R(64, 80)
+    const d = R(46, 56)
+    const h = R(32, 40)
+    switch (p.tipo) {
+      case 'casa':
+        return p.formato === 'redonda' ? redonda(25, h) : casa({ l, d, h })
+      case 'mansao':
+        return p.formato === 'redonda'
+          ? redonda(38, 66)
+          : casa({ l: 104, d: 62, h: 52, puxado: p.formato !== 'simples' && p.formato !== 'sobrado' ? true : undefined })
+      case 'taverna':
+        if (p.formato === 'redonda') redonda(36, 54)
+        else casa({ l: 96, d: 60, h: 46 })
+        barril(52 * v, 30 * v)
+        barril(62 * v, 36 * v)
+        return barril(58 * v, 24 * v)
+      case 'loja':
+        if (p.formato === 'redonda') redonda(27, 42)
+        else casa({ l: 68, d: 50, h: 36 })
+        g.save()
+        g.translate(-18 * v, 38 * v)
+        banca()
+        return g.restore()
+      case 'ferraria': {
+        if (p.formato === 'redonda') redonda(28, 40)
+        else casa({ l: 70, d: 50, h: 32, pedra: parede ? pedra : true }, telha ?? cor.ardosia, parede ?? cor.pedra)
+        const [fx, fy] = [-48 * v, 28 * v]
+        const gd = g.createRadialGradient(fx, fy, 1, fx, fy, 26)
+        gd.addColorStop(0, 'rgba(255,190,70,.95)')
+        gd.addColorStop(1, 'rgba(255,90,20,0)')
+        g.fillStyle = gd
+        g.fillRect(fx - 26, fy - 26, 52, 52)
+        g.fillStyle = '#3a3630'
+        g.fillRect(fx + 10, fy - 4, 18, 7)
+        return g.fillRect(fx + 16, fy, 6, 8)
+      }
+      case 'templo':
+        if (p.formato === 'redonda') return redonda(46, 66)
+        casa({ l: 100, d: 60, h: 46, pedra: parede ? pedra : true, lisa: true }, telha ?? cor.ardosia, parede ?? cor.pedra)
+        return torre(-Math.cos(rot) * 56 * v, (-Math.sin(rot) * 56 * v + 14) * sen, 22 * v, 96 * v, telha ?? cor.ardosia, 8, parede ?? cor.pedra)
+      case 'moinho': {
+        torre(0, 0, 28 * v, 68 * v, telha ?? um(cor.telha), 10, parede ?? cor.parede[0]!)
+        const [cx, cy] = [0, -62 * v * cos + 26 * v * sen]
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2 + 0.45
+          const em = (t: number, lado: number): XY => [
+            cx + Math.cos(a) * t * v - Math.sin(a) * lado * v,
+            cy + Math.sin(a) * t * v + Math.cos(a) * lado * v,
+          ]
+          linha([cx, cy], em(62, 0), tom(cor.madeira, -0.3), 3.5)
+          poli([em(16, 0), em(62, 0), em(62, 15), em(16, 15)], mao ? '#efe1bd' : '#e9dfc2', TINTA, 1.2)
+          for (let t = 26; t < 62; t += 10) linha(em(t, 0), em(t, 15), cor.madeira, 1.1)
+        }
+        return elipse(cx, cy, 6, 6, cor.madeira, TINTA)
+      }
+      case 'torre':
+        return redonda(23, 92)
+      case 'banca':
+        return banca(telha)
+      case 'poco':
+        return poco(0, 0)
+      case 'horta':
+        return horta()
+      case 'arvore':
+        return plantar(g, p.semente % 3 === 0 ? 'pinheiro' : 'folhosa', visao, 0, 0, 17 * v, p.semente, 2)
+      case 'praca': {
+        const raio = raioDaPeca(p)
+        elipse(0, 0, raio, raio * 0.8, mao ? '#d4bd8c' : '#bfa67a')
+        for (let i = 0; i < 520 * v * v; i++) {
+          const a = R(0, 6.3)
+          const q = Math.sqrt(rnd()) * 0.95
+          elipse(
+            Math.cos(a) * raio * q,
+            Math.sin(a) * raio * 0.8 * q,
+            R(2.5, 5),
+            R(1.8, 3.4),
+            um(['rgba(120,100,70,.35)', 'rgba(230,214,170,.5)', 'rgba(90,76,56,.25)']),
+          )
+        }
+      }
+    }
+  }
+
+  return { povoados, peca, muro, torre, tabuado }
 }
+
+const TAMANHOS_DA_PECA = { p: 0.78, m: 1, g: 1.32 }
 
 const guardados = new Map<string, HTMLCanvasElement>()
 /** Folga em volta do desenho (torres, fumaça, píer), em vezes o lado. */
@@ -850,8 +1031,28 @@ export function desenharPovoado(g: Ctx, tipo: TipoDesenhado, visao: Visao, x: nu
     t.scale(escala / 2, escala / 2)
     t.translate(lado, lado)
     t.lineCap = t.lineJoin = 'round'
-    pincel(t, visao, semente)[tipo]()
+    pincel(t, visao, semente).povoados[tipo]()
     if (guardados.size > 120) guardados.delete(guardados.keys().next().value!)
+    guardados.set(chave, tela)
+  }
+  g.drawImage(tela, x - lado / 2, y - lado / 2, lado, lado)
+}
+
+/** Uma construção ou enfeite do mapa de cidade, com o meio em (x, y). Também guardado depois de desenhado. */
+export function desenharPeca(g: Ctx, p: Peca, visao: Visao, x: number, y: number, escala: number) {
+  const lado = p.tipo === 'praca' ? raioDaPeca(p) * 2.2 : Math.max(160, raioDaPeca(p) * 8)
+  const chave = `peca:${visao}:${p.tipo}:${p.giro}:${p.formato}:${p.tamanho}:${p.telhado}:${p.parede}:${p.semente}:${escala}`
+  let tela = guardados.get(chave)
+  if (!tela) {
+    tela = document.createElement('canvas')
+    tela.width = tela.height = Math.ceil(lado * escala)
+    const t = tela.getContext('2d')
+    if (!t) return
+    t.scale(escala, escala)
+    t.translate(lado / 2, lado / 2)
+    t.lineCap = t.lineJoin = 'round'
+    pincel(t, visao, p.semente * 31 + 7).peca(p)
+    if (guardados.size > 700) guardados.clear()
     guardados.set(chave, tela)
   }
   g.drawImage(tela, x - lado / 2, y - lado / 2, lado, lado)

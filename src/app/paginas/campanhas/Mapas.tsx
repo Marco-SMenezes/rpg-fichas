@@ -53,6 +53,8 @@ import {
   criarMapa,
   listarMapas,
   listarRegioes,
+  listarCidades,
+  criarCidade,
   criarRegiao,
   porNaMesa,
   salvarMapa,
@@ -64,6 +66,8 @@ import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { regiaoVazia } from '../../../mapas/regiao'
 import { EditorDeRegiao } from './Regiao'
+import { EditorDeCidade } from './Cidade'
+import { NovaCidade } from './NovaCidade'
 import { SeletorDeCor } from './SeletorDeCor'
 import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
@@ -73,14 +77,17 @@ import { usePainelAoLado } from './usarPainelAoLado'
 import '../../estilos/mapas.css'
 
 export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
-  const { dados, erro, recarregar } = useCarga(() => Promise.all([listarMapas(c.id), listarRegioes(c.id)]), [c.id, abrir])
-  const [mapas, regioes] = dados ?? []
+  const { dados, erro, recarregar } = useCarga(() => Promise.all([listarMapas(c.id), listarRegioes(c.id), listarCidades(c.id)]), [c.id, abrir])
+  const [mapas, regioes, cidades] = dados ?? []
+  const [criandoCidade, setCriandoCidade] = useState(false)
   const [falha, setFalha] = useState('')
   const aberto = mapas?.find((m) => m.id === abrir)
   const regiao = regioes?.find((m) => m.id === abrir)
+  const cidade = cidades?.find((m) => m.id === abrir)
 
   if (aberto) return <Editor key={aberto.id} c={c} salvo={aberto} />
-  if (regiao) return <EditorDeRegiao key={regiao.id} c={c} salva={regiao} mapas={mapas!} />
+  if (regiao) return <EditorDeRegiao key={regiao.id} c={c} salva={regiao} mapas={mapas!} cidades={cidades!} />
+  if (cidade) return <EditorDeCidade key={cidade.id} c={c} salva={cidade} />
 
   const novo = async (criar: () => Promise<{ id: string }>) => {
     try {
@@ -91,9 +98,10 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
       setFalha(e instanceof Error ? e.message : 'Não foi possível criar o mapa.')
     }
   }
-  const total = (mapas?.length ?? 0) + (regioes?.length ?? 0)
+  const total = (mapas?.length ?? 0) + (regioes?.length ?? 0) + (cidades?.length ?? 0)
   const lista = [
     ...(regioes ?? []).map((m) => ({ id: m.id, nome: m.nome, sobre: 'Região' })),
+    ...(cidades ?? []).map((m) => ({ id: m.id, nome: m.nome, sobre: 'Cidade' })),
     ...(mapas ?? []).map((m) => ({ id: m.id, nome: m.nome, sobre: `${m.dados.largura} × ${m.dados.altura}` })),
   ]
 
@@ -124,6 +132,10 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
           <Icone nome="mais" />
           Nova região
         </button>
+        <button type="button" className="botao" disabled={!dados} onClick={() => setCriandoCidade(true)}>
+          <Icone nome="mais" />
+          Nova cidade
+        </button>
       </div>
       {!dados ? (
         !erro && <p className="suave">Carregando os mapas…</p>
@@ -141,6 +153,14 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
           ))}
         </ul>
       )}
+      <NovaCidade
+        aberto={criandoCidade}
+        aoFechar={() => setCriandoCidade(false)}
+        aoCriar={(d) => {
+          setCriandoCidade(false)
+          void novo(() => criarCidade(c.id, `Cidade ${(cidades?.length ?? 0) + 1}`, d))
+        }}
+      />
     </section>
   )
 }

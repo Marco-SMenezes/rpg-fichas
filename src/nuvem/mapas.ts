@@ -2,6 +2,7 @@
  * Mapas de batalha no Supabase (migração 0038). O mapa inteiro só o mestre lê; a mesa recebe a vista filtrada
  * (`mapas_na_mesa`) e as posições das fichas em casas reveladas. Quem manda é o banco (RLS).
  */
+import { ehCidade, normalizarCidade, type Cidade } from '../mapas/cidade'
 import { normalizarMapa, vistaDaMesa, type Casa, type Mapa, type VistaDaMesa } from '../mapas/mapa'
 import { ehRegiao, normalizarRegiao, vistaDosJogadores, type Regiao } from '../mapas/regiao'
 import { erroLegivel } from './campanhas'
@@ -19,6 +20,12 @@ export interface RegiaoSalva {
   campanha_id: string
   nome: string
   dados: Regiao
+}
+export interface CidadeSalva {
+  id: string
+  campanha_id: string
+  nome: string
+  dados: Cidade
 }
 export interface MapaNaMesa {
   mapa_id: string
@@ -45,11 +52,19 @@ const lerLinhas = (campanhaId: string) =>
 
 /** Os mapas de batalha. */
 export async function listarMapas(campanhaId: string): Promise<MapaSalvo[]> {
-  return ((await lerLinhas(campanhaId)).filter((m) => !ehRegiao(m.dados)) as MapaSalvo[]).map(lerMapa)
+  return ((await lerLinhas(campanhaId)).filter((m) => !ehRegiao(m.dados) && !ehCidade(m.dados)) as MapaSalvo[]).map(lerMapa)
 }
 
 export async function listarRegioes(campanhaId: string): Promise<RegiaoSalva[]> {
   return ((await lerLinhas(campanhaId)).filter((m) => ehRegiao(m.dados)) as RegiaoSalva[]).map((m) => ({ ...m, dados: normalizarRegiao(m.dados) }))
+}
+
+export async function listarCidades(campanhaId: string): Promise<CidadeSalva[]> {
+  return ((await lerLinhas(campanhaId)).filter((m) => ehCidade(m.dados)) as CidadeSalva[]).map((m) => ({ ...m, dados: normalizarCidade(m.dados) }))
+}
+
+export async function criarCidade(campanhaId: string, nome: string, dados: Cidade): Promise<CidadeSalva> {
+  return (await chamar((c) => c.from('mapas').insert({ campanha_id: campanhaId, nome, dados }).select(COLUNAS).single())) as CidadeSalva
 }
 
 export async function criarMapa(campanhaId: string, nome: string, dados: Mapa): Promise<MapaSalvo> {
@@ -60,7 +75,7 @@ export async function criarRegiao(campanhaId: string, nome: string, dados: Regia
   return (await chamar((c) => c.from('mapas').insert({ campanha_id: campanhaId, nome, dados }).select(COLUNAS).single())) as RegiaoSalva
 }
 
-export async function salvarMapa(id: string, nome: string, dados: Mapa | Regiao): Promise<void> {
+export async function salvarMapa(id: string, nome: string, dados: Mapa | Regiao | Cidade): Promise<void> {
   const limpo = nome.trim().slice(0, 80) || 'Mapa sem nome'
   await chamar((c) => c.from('mapas').update({ nome: limpo, dados, atualizado_em: new Date().toISOString() }).eq('id', id))
 }

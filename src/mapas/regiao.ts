@@ -47,6 +47,8 @@ export interface Lugar extends Ponto {
   anotacaoId?: string
   /** Mapa de batalha ligado ao lugar. */
   mapaId?: string
+  /** Mapa de cidade do lugar. */
+  cidadeId?: string
   /** Os jogadores veem este lugar. */
   revelado?: boolean
 }
@@ -107,6 +109,7 @@ export function normalizarRegiao(x: unknown): Regiao {
       const descricao = texto(l.descricao, 300)
       const anotacaoId = texto(l.anotacaoId, 40)
       const mapaId = texto(l.mapaId, 40)
+      const cidadeId = texto(l.cidadeId, 40)
       return {
         x: l.x,
         y: l.y,
@@ -115,6 +118,7 @@ export function normalizarRegiao(x: unknown): Regiao {
         ...(descricao && { descricao }),
         ...(anotacaoId && { anotacaoId }),
         ...(mapaId && { mapaId }),
+        ...(cidadeId && { cidadeId }),
         ...(l.revelado === true && { revelado: true }),
       }
     })

@@ -1,0 +1,70 @@
+import { expect, test, type Page } from '@playwright/test'
+import { EU, ligarNuvem, vigiarErros } from './nuvem-simulada'
+
+type Cidade = { visao: string; ruas: unknown[]; pecas: { tipo: string; telhado?: number; formato: string; giro: number; nome: string }[] }
+
+async function tocar(page: Page, x: number, y: number) {
+  const tela = page.getByRole('img', { name: /^Mapa / })
+  await tela.scrollIntoViewIfNeeded()
+  const q = (await tela.boundingBox())!
+  await tela.click({ position: { x: q.width * x, y: q.height * y } })
+}
+
+test('o mestre gera uma cidade, personaliza uma casa e desfaz', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Gerar', exact: true }).click()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: Cidade }).dados
+  await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
+  expect(dados().pecas.length).toBeGreaterThan(30)
+
+  await page.getByRole('button', { name: 'Gerar de novo' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+
+  // Numa cidade em branco, o toque sempre constrói (na gerada, pode cair sobre uma árvore sorteada).
+  await page.getByRole('link', { name: 'Mapas', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  await expect(page.getByRole('img', { name: 'Mapa Cidade 2' })).toBeVisible()
+  const dela = () => (nuvem.tabela('mapas')[1] as { dados: Cidade }).dados
+  await tocar(page, 0.5, 0.5)
+  await expect.poll(() => dela().pecas.length).toBe(1)
+
+  const ficha = page.getByRole('region', { name: 'Casa' })
+  await ficha.getByRole('button', { name: 'Azul' }).click()
+  await ficha.getByRole('button', { name: 'Sobrado' }).click()
+  await ficha.getByRole('button', { name: 'Girar ↻' }).click()
+  await ficha.getByLabel('Nome').fill('Casa do ferreiro')
+  await expect.poll(() => dela().pecas.at(-1)).toMatchObject({ telhado: 4, formato: 'sobrado', giro: 15, nome: 'Casa do ferreiro' })
+
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await page.getByRole('button', { name: 'Vista de cima', exact: true }).click()
+  await expect.poll(() => dela().visao).toBe('cima')
+  expect(erros).toEqual([])
+})
+
+test('a cidade nasce do lugar no mapa de região e abre por ele', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  await tocar(page, 0.5, 0.5)
+  await page.getByLabel('Nome do lugar').fill('Pedravale')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await tocar(page, 0.5, 0.5)
+  await page.getByRole('button', { name: 'Criar a cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  await expect(page.getByRole('img', { name: 'Mapa Pedravale' })).toBeVisible()
+  await expect.poll(() => (nuvem.tabela('mapas')[0] as { dados: { lugares: { cidadeId?: string }[] } }).dados.lugares[0]?.cidadeId).toBeTruthy()
+
+  await page.getByRole('link', { name: 'Mapas', exact: true }).first().click()
+  await page.getByRole('link', { name: /Região 1/ }).click()
+  await tocar(page, 0.5, 0.5)
+  await page.getByRole('link', { name: 'Abrir a cidade' }).click()
+  await expect(page.getByRole('img', { name: 'Mapa Pedravale' })).toBeVisible()
+  expect(erros).toEqual([])
+})

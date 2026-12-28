@@ -30,7 +30,7 @@ function ruido(x: number, y: number) {
   const v = (y - yi) * (y - yi) * (3 - 2 * (y - yi))
   return (no(xi, yi) * (1 - u) + no(xi + 1, yi) * u) * (1 - v) + (no(xi, yi + 1) * (1 - u) + no(xi + 1, yi + 1) * u) * v
 }
-function fbm(x: number, y: number, oitavas = 4) {
+export function fbm(x: number, y: number, oitavas = 4) {
   let s = 0
   for (let i = 0, a = 0.5, f = 1; i < oitavas; i++, a *= 0.5, f *= 2.03) s += a * ruido(x * f, y * f)
   return s
@@ -85,7 +85,7 @@ function distancias(w: number, h: number, passo: number, alvo: (i: number) => bo
   return d
 }
 
-const mistura = (a: number[], b: number[], t: number) => {
+export const mistura = (a: number[], b: number[], t: number) => {
   const k = t < 0 ? 0 : t > 1 ? 1 : t
   return [a[0]! + (b[0]! - a[0]!) * k, a[1]! + (b[1]! - a[1]!) * k, a[2]! + (b[2]! - a[2]!) * k]
 }
@@ -98,7 +98,7 @@ function novaTela(w: number, h: number) {
 }
 
 /** Preenche uma tela menor pixel a pixel e devolve-a; o desenho amplia. */
-function porPixel(res: number, cor: (X: number, Y: number, i: number, x: number, y: number) => number[]) {
+export function porPixel(res: number, cor: (X: number, Y: number, i: number, x: number, y: number) => number[]) {
   const w = Math.round(LARGURA * res)
   const h = Math.round(ALTURA * res)
   const tela = novaTela(w, h)
@@ -116,7 +116,7 @@ function porPixel(res: number, cor: (X: number, Y: number, i: number, x: number,
   return tela
 }
 
-function papel(X: number, Y: number, base: number[]) {
+export function papel(X: number, Y: number, base: number[]) {
   const m = fbm(X / 220, Y / 220) - 0.47
   const f = fbm(X / 4.5, Y / 4.5, 2) - 0.37
   const ex = X / LARGURA - 0.5
@@ -318,7 +318,7 @@ function tremida(p: XY[], forca: number, voltas = 3): XY[] {
   return atual
 }
 /** Curva suave que passa pelos pontos (Catmull-Rom). */
-function suave(p: XY[], n = 10): XY[] {
+export function suave(p: XY[], n = 10): XY[] {
   const out: XY[] = []
   for (let i = 0; i < p.length - 1; i++) {
     const a = p[i - 1] ?? p[i]!
@@ -490,7 +490,7 @@ function espalhados(passo: number, semente: number, serve: (x: number, y: number
 const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * 0.3)
 export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? 'mao' : (r.casas ?? 'pintado'))
 
-function texto(g: Ctx, t: string, x: number, y: number, tam: number, { italico = false, cor = '#3a2a18', halo = '#e4d3ab', largura = 8 } = {}) {
+export function texto(g: Ctx, t: string, x: number, y: number, tam: number, { italico = false, cor = '#3a2a18', halo = '#e4d3ab', largura = 8 } = {}) {
   g.font = `${italico ? 'italic 400' : '700'} ${tam}px Alegreya, serif`
   g.textAlign = 'center'
   g.lineJoin = 'round'

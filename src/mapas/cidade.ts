@@ -1,0 +1,395 @@
+/**
+ * Mapa de cidade: regras puras. O gerador escreve os mesmos dados que o mestre edita, então tudo o que sai
+ * dele pode ser mudado. As medidas são as do desenho (1000 × 1300).
+ */
+import { distancia, distanciaAoTraco, simplificar, type Ponto } from './regiao'
+
+export const LARGURA_DA_CIDADE = 1000
+export const ALTURA_DA_CIDADE = 1300
+
+export const TIPOS_DE_PECA = [
+  { tipo: 'casa', nome: 'Casa' },
+  { tipo: 'mansao', nome: 'Mansão' },
+  { tipo: 'taverna', nome: 'Taverna' },
+  { tipo: 'loja', nome: 'Loja' },
+  { tipo: 'ferraria', nome: 'Ferraria' },
+  { tipo: 'templo', nome: 'Templo' },
+  { tipo: 'moinho', nome: 'Moinho' },
+  { tipo: 'torre', nome: 'Torre' },
+  { tipo: 'banca', nome: 'Banca' },
+  { tipo: 'poco', nome: 'Poço' },
+  { tipo: 'arvore', nome: 'Árvore' },
+  { tipo: 'horta', nome: 'Horta' },
+  { tipo: 'praca', nome: 'Praça' },
+] as const
+export type TipoDePeca = (typeof TIPOS_DE_PECA)[number]['tipo']
+
+/** Os tipos em que dá para escolher cor, formato e nome. */
+export const CONSTRUCOES: readonly TipoDePeca[] = ['casa', 'mansao', 'taverna', 'loja', 'ferraria', 'templo', 'moinho', 'torre']
+
+export const FORMATOS = [
+  { tipo: 'simples', nome: 'Simples' },
+  { tipo: 'puxado', nome: 'Com anexo' },
+  { tipo: 'sobrado', nome: 'Sobrado' },
+  { tipo: 'redonda', nome: 'Redonda' },
+] as const
+export type Formato = (typeof FORMATOS)[number]['tipo']
+
+export const TAMANHOS = [
+  { tipo: 'p', nome: 'Pequena', vezes: 0.78 },
+  { tipo: 'm', nome: 'Média', vezes: 1 },
+  { tipo: 'g', nome: 'Grande', vezes: 1.32 },
+] as const
+export type Tamanho = (typeof TAMANHOS)[number]['tipo']
+
+export const TELHADOS = [
+  { cor: '#b4503a', nome: 'Vermelho' },
+  { cor: '#a8643a', nome: 'Terracota' },
+  { cor: '#c59a48', nome: 'Palha' },
+  { cor: '#66707c', nome: 'Ardósia' },
+  { cor: '#46688a', nome: 'Azul' },
+  { cor: '#6f7f4a', nome: 'Verde' },
+  { cor: '#7a5a86', nome: 'Roxo' },
+  { cor: '#5a4232', nome: 'Madeira escura' },
+] as const
+export const PAREDES = [
+  { cor: '#efdcb4', nome: 'Creme' },
+  { cor: '#f3ead2', nome: 'Cal' },
+  { cor: '#e2a98a', nome: 'Rosada' },
+  { cor: '#cdd0b8', nome: 'Esverdeada' },
+  { cor: '#c9a06a', nome: 'Madeira' },
+  { cor: '#a39c8e', nome: 'Pedra' },
+] as const
+
+export const VISOES = [
+  { tipo: 'mao', nome: 'À mão' },
+  { tipo: 'pintado', nome: 'Com fachada' },
+  { tipo: 'cima', nome: 'Vista de cima' },
+] as const
+export type VisaoDaCidade = (typeof VISOES)[number]['tipo']
+
+export const TAMANHOS_DE_CIDADE = [
+  { tipo: 'aldeia', nome: 'Aldeia' },
+  { tipo: 'vila', nome: 'Vila' },
+  { tipo: 'cidade', nome: 'Cidade' },
+] as const
+export type TamanhoDeCidade = (typeof TAMANHOS_DE_CIDADE)[number]['tipo']
+
+export interface Peca extends Ponto {
+  tipo: TipoDePeca
+  /** Em graus. */
+  giro: number
+  formato: Formato
+  tamanho: Tamanho
+  /** Índices em TELHADOS e PAREDES; sem eles a cor sai do sorteio. */
+  telhado?: number
+  parede?: number
+  nome: string
+  descricao?: string
+  /** O sorteio do desenho: cada uma única. */
+  semente: number
+}
+export interface Cidade {
+  cidade: 1
+  visao: VisaoDaCidade
+  ruas: Ponto[][]
+  rios: Ponto[][]
+  muralhas: Ponto[][]
+  pecas: Peca[]
+  /** O que o gerador usou, para o "Gerar de novo". */
+  gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean }
+}
+
+const MAX_PECAS = 400
+const MAX_TRACOS = 60
+const MAX_PONTOS = 80
+
+export const cidadeVazia = (visao: VisaoDaCidade): Cidade => ({ cidade: 1, visao, ruas: [], rios: [], muralhas: [], pecas: [] })
+export const ehCidade = (dados: unknown): boolean => !!dados && (dados as { cidade?: unknown }).cidade === 1
+
+const RAIOS: Record<TipoDePeca, number> = {
+  casa: 34,
+  mansao: 50,
+  taverna: 48,
+  loja: 34,
+  ferraria: 36,
+  templo: 62,
+  moinho: 40,
+  torre: 28,
+  banca: 20,
+  poco: 18,
+  arvore: 20,
+  horta: 34,
+  praca: 110,
+}
+export const raioDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) => RAIOS[p.tipo] * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
+
+const dentro = (p: unknown): p is Ponto => {
+  const q = p as Ponto
+  return !!q && Number.isFinite(q.x) && Number.isFinite(q.y) && q.x >= 0 && q.y >= 0 && q.x <= LARGURA_DA_CIDADE && q.y <= ALTURA_DA_CIDADE
+}
+const indice = (v: unknown, n: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < n ? (v as number) : undefined)
+
+function lerPeca(x: Partial<Peca>): Peca {
+  const telhado = indice(x.telhado, TELHADOS.length)
+  const parede = indice(x.parede, PAREDES.length)
+  const descricao = typeof x.descricao === 'string' && x.descricao ? x.descricao.slice(0, 300) : undefined
+  return {
+    x: Math.round(x.x!),
+    y: Math.round(x.y!),
+    tipo: x.tipo!,
+    giro: Number.isFinite(x.giro) ? Math.round(x.giro!) % 360 : 0,
+    formato: FORMATOS.find((f) => f.tipo === x.formato)?.tipo ?? 'simples',
+    tamanho: TAMANHOS.find((t) => t.tipo === x.tamanho)?.tipo ?? 'm',
+    ...(telhado !== undefined && { telhado }),
+    ...(parede !== undefined && { parede }),
+    nome: typeof x.nome === 'string' ? x.nome.slice(0, 40) : '',
+    ...(descricao && { descricao }),
+    semente: Number.isFinite(x.semente) ? Math.abs(Math.round(x.semente!)) % 1000000 : 1,
+  }
+}
+
+export function normalizarCidade(dados: unknown): Cidade {
+  const d = (dados ?? {}) as Partial<Cidade>
+  const tracos = (t: unknown): Ponto[][] =>
+    (Array.isArray(t) ? t : [])
+      .filter((l): l is Ponto[] => Array.isArray(l))
+      .map((l) => l.filter(dentro).slice(0, MAX_PONTOS))
+      .filter((l) => l.length > 1)
+      .slice(0, MAX_TRACOS)
+  const g = d.gerada
+  return {
+    cidade: 1,
+    visao: VISOES.find((v) => v.tipo === d.visao)?.tipo ?? 'pintado',
+    ruas: tracos(d.ruas),
+    rios: tracos(d.rios),
+    muralhas: tracos(d.muralhas),
+    pecas: (Array.isArray(d.pecas) ? d.pecas : [])
+      .filter((p) => dentro(p) && TIPOS_DE_PECA.some((t) => t.tipo === p.tipo))
+      .slice(0, MAX_PECAS)
+      .map(lerPeca),
+    ...(g && TAMANHOS_DE_CIDADE.some((t) => t.tipo === g.tamanho) && { gerada: { tamanho: g.tamanho, muralha: !!g.muralha, rio: !!g.rio } }),
+  }
+}
+
+// ---- edição ----
+export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<Peca>): Cidade {
+  if (c.pecas.length >= MAX_PECAS || !dentro(nova)) return c
+  const semente = nova.semente ?? (Math.round(nova.x) * 7919 + Math.round(nova.y) * 1291 + c.pecas.length * 53) % 1000000
+  return { ...c, pecas: [...c.pecas, lerPeca({ ...nova, semente })] }
+}
+
+/** A peça tocada: a de baixo da tela (a da frente) ganha. A praça só se não houver outra. */
+export function pecaEm(c: Cidade, p: Ponto): Peca | null {
+  const tocadas = c.pecas.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) <= Math.max(26, raioDaPeca(q)))
+  const perto = tocadas.filter((q) => q.tipo !== 'praca').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
+  return perto[0] ?? tocadas[0] ?? null
+}
+
+export function tracarNaCidade(c: Cidade, qual: 'ruas' | 'rios' | 'muralhas', caminho: Ponto[]): Cidade {
+  const limpo = simplificar(caminho.filter(dentro), 8)
+    .slice(0, MAX_PONTOS)
+    .map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+  const comprimento = limpo.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - limpo[i]!.x, p.y - limpo[i]!.y), 0)
+  if (comprimento < 30 || c[qual].length >= MAX_TRACOS) return c
+  return { ...c, [qual]: [...c[qual], limpo] }
+}
+
+export function apagarNaCidade(c: Cidade, p: Ponto): Cidade {
+  const peca = pecaEm(c, p)
+  const semPeca = () => ({ ...c, pecas: c.pecas.filter((q) => q !== peca) })
+  if (peca && peca.tipo !== 'praca') return semPeca()
+  for (const qual of ['muralhas', 'ruas', 'rios'] as const) {
+    const traco = c[qual].find((l) => distanciaAoTraco(p, l) <= 24)
+    if (traco) return { ...c, [qual]: c[qual].filter((l) => l !== traco) }
+  }
+  return peca ? semPeca() : c
+}
+
+// ---- gerador ----
+const TAVERNAS = [
+  'O Javali Caolho',
+  'A Caneca Furada',
+  'O Cervo Dourado',
+  'A Lanterna Torta',
+  'O Barril Cantante',
+  'A Sereia Seca',
+  'O Corvo Manso',
+  'O Caldeirão da Avó',
+  'O Ganso Bravo',
+  'A Roda Partida',
+  'O Gato no Telhado',
+  'O Último Gole',
+]
+const LOJAS = [
+  'Empório do Vale',
+  'Armazém da Ponte',
+  'Ervas e Raízes',
+  'Tecidos Malva',
+  'Secos e Molhados',
+  'O Baú Usado',
+  'Couros do Norte',
+  'Velas e Ceras',
+  'Padaria do Forno Alto',
+  'Mapas e Tintas',
+  'A Balança Justa',
+  'Cordas e Anzóis',
+]
+const FORJAS = ['Forja Brasa Funda', 'Bigorna Velha', 'Ferraria do Lobo', 'Forja dos Irmãos', 'Martelo e Fole']
+const TEMPLOS = ['Capela da Aurora', 'Templo da Colheita', 'Santuário das Marés', 'Capela do Vigia', 'Templo da Chama', 'Casa dos Viajantes']
+
+const QUANTAS = { aldeia: 14, vila: 28, cidade: 52 }
+
+export function gerarCidade(o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; visao: VisaoDaCidade }, semente: number): Cidade {
+  let estado = (Math.abs(Math.round(semente)) % 2147483645) + 1
+  const rnd = () => (estado = (estado * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 5; i++) rnd()
+  const R = (a: number, b: number) => a + rnd() * (b - a)
+  const um = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)]!
+  const tirar = (l: string[]) => l.splice(Math.floor(rnd() * l.length), 1)[0] ?? ''
+
+  const c = cidadeVazia(o.visao)
+  c.gerada = { tamanho: o.tamanho, muralha: o.muralha, rio: o.rio }
+  const meio = { x: 500 + R(-40, 40), y: (o.rio ? 590 : 650) + R(-40, 40) }
+  const alcance = { aldeia: { x: 330, y: 360 }, vila: { x: 400, y: 450 }, cidade: { x: 440, y: 540 } }[o.tamanho]
+
+  const preso = (p: Ponto): Ponto => ({
+    x: Math.round(Math.max(0, Math.min(LARGURA_DA_CIDADE, p.x))),
+    y: Math.round(Math.max(0, Math.min(ALTURA_DA_CIDADE, p.y))),
+  })
+  if (o.rio) {
+    const y = Math.min(1190, meio.y + alcance.y * (o.muralha ? 1.04 : 0.82) + 40)
+    const sobe = R(-50, 50)
+    c.rios = [[0, 0.25, 0.5, 0.75, 1].map((t) => preso({ x: t * LARGURA_DA_CIDADE, y: y + sobe * (t - 0.5) * 2 + R(-35, 35) }))]
+  }
+  const noRio = (p: Ponto, folga: number) => c.rios.some((l) => distanciaAoTraco(p, l) < folga)
+
+  // Ruas que saem da praça até a beira, com curvas; na vila e na cidade, voltas ligando umas às outras.
+  const saidas = o.tamanho === 'aldeia' ? 3 : 4
+  const giro = R(0, Math.PI * 2)
+  for (let i = 0; i < saidas; i++) {
+    const a = giro + (i / saidas) * Math.PI * 2 + R(-0.3, 0.3)
+    const rua = [preso(meio)]
+    for (let k = 1; k <= 5; k++) {
+      const d = (k / 5) * 760
+      const p = { x: meio.x + Math.cos(a) * d + R(-45, 45), y: meio.y + Math.sin(a) * d + R(-45, 45) }
+      rua.push(preso(p))
+      if (p.x < 0 || p.y < 0 || p.x > LARGURA_DA_CIDADE || p.y > ALTURA_DA_CIDADE) break
+    }
+    c.ruas.push(rua)
+  }
+  const voltas = { aldeia: [], vila: [0.62], cidade: [0.45, 0.76] }[o.tamanho]
+  for (const v of voltas) {
+    const n = 12
+    const anel = Array.from({ length: n }, (_, i) => {
+      const a = giro + (i / n) * Math.PI * 2
+      return preso({ x: meio.x + Math.cos(a) * alcance.x * v * R(0.9, 1.1), y: meio.y + Math.sin(a) * alcance.y * v * R(0.9, 1.1) })
+    })
+    c.ruas.push([...anel.filter((p) => !noRio(p, 70)), anel[0]!].filter((p) => !noRio(p, 70)))
+  }
+
+  const peca = (tipo: TipoDePeca, p: Ponto, mais: Partial<Peca> = {}): Peca =>
+    lerPeca({ ...p, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: Math.floor(rnd() * 999999), ...mais })
+  c.pecas.push(peca('praca', meio))
+
+  const naElipse = (p: Ponto, k: number) => ((p.x - meio.x) / (alcance.x * k)) ** 2 + ((p.y - meio.y) / (alcance.y * k)) ** 2 <= 1
+  const livre = (p: Ponto, raio: number, folgaDaRua: number) =>
+    p.x > raio + 10 &&
+    p.y > raio + 10 &&
+    p.x < LARGURA_DA_CIDADE - raio - 10 &&
+    p.y < ALTURA_DA_CIDADE - raio - 10 &&
+    !noRio(p, raio + 45) &&
+    c.pecas.every((q) => distancia(p, q, q) >= (raio + raioDaPeca(q)) * (q.tipo === 'praca' ? 0.9 : 1.02)) &&
+    c.ruas.every((l) => distanciaAoTraco(p, l) >= folgaDaRua)
+
+  // Os lotes na beira das ruas, do meio para fora.
+  const lotes: (Ponto & { giro: number })[] = []
+  for (const rua of c.ruas)
+    for (let i = 0; i < rua.length - 1; i++) {
+      const a = rua[i]!
+      const b = rua[i + 1]!
+      const d = Math.hypot(b.x - a.x, b.y - a.y)
+      if (!d) continue
+      let angulo = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+      // A fachada fica virada para quem olha o mapa, acompanhando a rua.
+      if (angulo > 90) angulo -= 180
+      if (angulo < -90) angulo += 180
+      for (let t = 20; t < d; t += 22)
+        for (const lado of [-1, 1])
+          for (const afasta of [56, 68]) {
+            const k = t / d
+            lotes.push({
+              x: a.x + (b.x - a.x) * k - ((b.y - a.y) / d) * afasta * lado,
+              y: a.y + (b.y - a.y) * k + ((b.x - a.x) / d) * afasta * lado,
+              giro: Math.abs(angulo) > 60 ? Math.sign(angulo) * (Math.abs(angulo) - 90) : angulo,
+            })
+          }
+    }
+  lotes.sort((a, b) => Math.hypot(a.x - meio.x, (a.y - meio.y) * 0.85) - Math.hypot(b.x - meio.x, (b.y - meio.y) * 0.85) + R(-30, 30))
+
+  const nomes = { tavernas: [...TAVERNAS], lojas: [...LOJAS], forjas: [...FORJAS], templos: [...TEMPLOS] }
+  const grande = o.tamanho === 'cidade'
+  const especiais: [TipoDePeca, Partial<Peca>][] = [
+    ['templo', { nome: tirar(nomes.templos), tamanho: grande ? 'g' : 'm' }],
+    ['taverna', { nome: tirar(nomes.tavernas), formato: 'puxado' }],
+    ['loja', { nome: tirar(nomes.lojas) }],
+    ['ferraria', { nome: tirar(nomes.forjas) }],
+  ]
+  if (o.tamanho !== 'aldeia')
+    especiais.push(['taverna', { nome: tirar(nomes.tavernas), formato: 'sobrado' }], ['loja', { nome: tirar(nomes.lojas) }], ['mansao', {}])
+  if (grande) especiais.push(['loja', { nome: tirar(nomes.lojas) }], ['loja', { nome: tirar(nomes.lojas) }], ['mansao', {}], ['torre', {}])
+
+  let postas = 0
+  for (const lote of lotes) {
+    if (postas >= QUANTAS[o.tamanho]) break
+    if (!naElipse(lote, o.muralha ? 0.9 : 1)) continue
+    const especial = especiais[0]
+    const tipo = especial?.[0] ?? 'casa'
+    const tamanho = especial?.[1].tamanho ?? (rnd() < 0.18 ? 'p' : rnd() < 0.12 ? 'g' : 'm')
+    if (!livre(lote, raioDaPeca({ tipo, tamanho }), 40)) continue
+    const formato = especial?.[1].formato ?? um(['simples', 'simples', 'puxado', 'sobrado'] as const)
+    c.pecas.push(peca(tipo, lote, { giro: Math.round(lote.giro + R(-8, 8)), formato, tamanho, ...especial?.[1] }))
+    if (especial) especiais.shift()
+    postas++
+  }
+
+  // Na praça: poço e bancas.
+  c.pecas.push(peca('poco', meio))
+  const bancas = o.tamanho === 'aldeia' ? 2 : 5
+  for (let i = 0; i < bancas; i++) {
+    const a = (i / bancas) * Math.PI * 2 + R(0, 0.5)
+    c.pecas.push(peca('banca', { x: meio.x + Math.cos(a) * 70, y: meio.y + Math.sin(a) * 58 }))
+  }
+
+  if (o.muralha) {
+    const n = 28
+    const muro = Array.from({ length: n + 1 }, (_, i) => {
+      const a = (i / n) * Math.PI * 2
+      return preso({ x: meio.x + Math.cos(a) * alcance.x * 1.04, y: meio.y + Math.sin(a) * alcance.y * 1.04 })
+    })
+    // A muralha se abre onde uma rua passa.
+    let pano: Ponto[] = []
+    for (const p of muro) {
+      if (c.ruas.some((l) => distanciaAoTraco(p, l) < 55) || noRio(p, 45)) {
+        if (pano.length > 1) c.muralhas.push(pano)
+        pano = []
+      } else pano.push(p)
+    }
+    if (pano.length > 1) c.muralhas.push(pano)
+  }
+
+  // Um moinho na beira, hortas e árvores no que sobrou.
+  const espalhar = (tipo: TipoDePeca, quantas: number, serve: (p: Ponto) => boolean, mais: Partial<Peca> = {}) => {
+    for (let k = 0, postas = 0; k < quantas * 40 && postas < quantas; k++) {
+      const p = { x: R(30, LARGURA_DA_CIDADE - 30), y: R(30, ALTURA_DA_CIDADE - 30) }
+      if (!serve(p) || !livre(p, raioDaPeca({ tipo, tamanho: 'm' }), 45) || c.muralhas.some((l) => distanciaAoTraco(p, l) < 34)) continue
+      c.pecas.push(peca(tipo, p, mais))
+      postas++
+    }
+  }
+  const fora = (p: Ponto) => !naElipse(p, 1.12)
+  espalhar('moinho', 1, (p) => fora(p) || !naElipse(p, 0.8))
+  espalhar('horta', o.tamanho === 'cidade' ? 5 : 7, (p) => !naElipse(p, 0.7))
+  espalhar('arvore', o.muralha ? 50 : 70, (p) => !naElipse(p, 0.75))
+  return c
+}

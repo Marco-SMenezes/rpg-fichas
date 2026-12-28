@@ -1,5 +1,5 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ALTURA, CELULA, LARGURA, desenharRegiao, visaoDe } from '../../../mapas/desenhoRegiao'
 import {
   COLUNAS,
@@ -20,13 +20,14 @@ import {
 } from '../../../mapas/regiao'
 import { listarAnotacoes } from '../../../nuvem/anotacoes'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
-import { apagarMapa, publicarRegiao, salvarMapa, type MapaSalvo, type RegiaoSalva } from '../../../nuvem/mapas'
+import { apagarMapa, criarCidade, publicarRegiao, salvarMapa, type CidadeSalva, type MapaSalvo, type RegiaoSalva } from '../../../nuvem/mapas'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
-import { useMouseNoMapa, usePinca } from './gestosDoMapa'
 import { MenuDaRegiao } from './MenuDaRegiao'
+import { NovaCidade } from './NovaCidade'
 import { useCarga } from './usarCarga'
+import { useZoomDaFolha } from './usarZoomDaFolha'
 import { usePainelAoLado } from './usarPainelAoLado'
 
 const FERRAMENTAS = [
@@ -47,7 +48,7 @@ const PINCEIS = [
 /** O lugar na janela; `antigo` é o que está sendo mudado. */
 type Edicao = { antigo: Lugar | null; lugar: Lugar }
 
-export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: RegiaoSalva; mapas: MapaSalvo[] }) {
+export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha; salva: RegiaoSalva; mapas: MapaSalvo[]; cidades: CidadeSalva[] }) {
   const { larga, editor } = usePainelAoLado()
   const [regiao, setRegiao] = useState(salva.dados)
   const [nome, setNome] = useState(salva.nome)
@@ -70,46 +71,10 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   const folha = useRef<HTMLDivElement>(null)
   // O lugar que o dedo está levando, e se já saiu do lugar.
   const levando = useRef<{ lugar: Lugar; antes: Regiao; andou: boolean } | null>(null)
-  // Rodinha e dedos: o ponto embaixo deles continua embaixo deles.
-  const ancora = useRef<{ fx: number; fy: number; x: number; y: number; dedo: boolean } | null>(null)
-  const zoomDeAgora = useRef(zoom)
-  zoomDeAgora.current = zoom
-  const aproximar = (vezes: number, x: number, y: number, dedo = false) => {
-    const novo = Math.min(3, Math.max(1, zoomDeAgora.current * vezes))
-    if (Math.abs(novo - zoomDeAgora.current) < 0.001) return false
-    const r = folha.current!.getBoundingClientRect()
-    ancora.current = { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y, dedo }
-    zoomDeAgora.current = novo
-    setZoom(novo)
-    return true
-  }
-  const mouse = useMouseNoMapa(quadro, folha, { arrasta: ferramenta === 'mover', zoom: aproximar })
-  // Depois de dois dedos, o que o primeiro soltar não vale.
-  const pincou = useRef(false)
-  const toque = useRef<{ x: number; y: number; t: number } | null>(null)
-  usePinca(quadro, {
-    aoComecar: () => {
-      pincou.current = true
-      toque.current = null
-      cancelou()
-      levando.current = null
-    },
-    zoom: (vezes, x, y) => aproximar(vezes, x, y, true),
+  const { mouse, pincou, toque, aproximar } = useZoomDaFolha(quadro, folha, zoom, setZoom, ferramenta === 'mover', () => {
+    cancelou()
+    levando.current = null
   })
-  useLayoutEffect(() => {
-    const a = ancora.current
-    ancora.current = null
-    // Afastado de todo, o mapa volta para o lugar.
-    if (zoom === 1) return mouse.centrar()
-    if (!a) return
-    const r = folha.current!.getBoundingClientRect()
-    const [dx, dy] = [a.x - (r.left + a.fx * r.width), a.y - (r.top + a.fy * r.height)]
-    if (!a.dedo) mouse.deslocar(dx, dy)
-    else {
-      quadro.current!.scrollLeft -= dx
-      quadro.current!.scrollTop -= dy
-    }
-  }, [zoom])
 
   useEffect(() => {
     let vivo = true
@@ -245,6 +210,23 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   }
   const campo = (mudanca: Partial<Lugar>) => setEdicao((e) => e && { ...e, lugar: { ...e.lugar, ...mudanca } })
   const escolhido = marcado && regiao.lugares.includes(marcado) ? marcado : null
+  const [criandoCidade, setCriandoCidade] = useState<Lugar | null>(null)
+  const dela = escolhido?.cidadeId && cidades.find((m) => m.id === escolhido.cidadeId)
+  const povoado = escolhido && (escolhido.tipo === 'cidade' || escolhido.tipo === 'vila' || escolhido.tipo === 'aldeia')
+
+  // A cidade nasce ligada ao lugar, e o mapa de região é guardado antes de sair dele.
+  const criarDoLugar = async (lugar: Lugar, dados: Parameters<typeof criarCidade>[2]) => {
+    try {
+      const nova = await criarCidade(c.id, lugar.nome || `Cidade ${cidades.length + 1}`, dados)
+      const ligada = { ...regiao, lugares: regiao.lugares.map((l) => (l === lugar ? { ...l, cidadeId: nova.id } : l)) }
+      atual.current = { nome, regiao: ligada }
+      setRegiao(ligada)
+      await gravar()
+      location.hash = caminho.campanha(c.id, 'mapas', nova.id)
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível criar a cidade.')
+    }
+  }
   const nota = escolhido?.anotacaoId && notas.dados?.find((n) => n.id === escolhido.anotacaoId)
   const batalha = escolhido?.mapaId && mapas.find((m) => m.id === escolhido.mapaId)
 
@@ -277,6 +259,17 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
           <a className="botao botao--primario" href={caminho.campanha(c.id, 'mapas', batalha.id)}>
             Abrir o mapa
           </a>
+        )}
+        {dela ? (
+          <a className="botao botao--primario" href={caminho.campanha(c.id, 'mapas', dela.id)}>
+            Abrir a cidade
+          </a>
+        ) : (
+          povoado && (
+            <button type="button" className="botao" onClick={() => setCriandoCidade(escolhido)}>
+              Criar a cidade
+            </button>
+          )
         )}
         <button type="button" className="botao" onClick={() => setEdicao({ antigo: escolhido, lugar: escolhido })}>
           Editar
@@ -544,6 +537,18 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
           </div>
         )}
       </Dialogo>
+      {criandoCidade && (
+        <NovaCidade
+          aberto
+          tamanhoInicial={criandoCidade.tipo === 'cidade' ? 'cidade' : criandoCidade.tipo === 'aldeia' ? 'aldeia' : 'vila'}
+          visaoInicial={visaoDe(regiao)}
+          aoFechar={() => setCriandoCidade(null)}
+          aoCriar={(d) => {
+            setCriandoCidade(null)
+            void criarDoLugar(criandoCidade, d)
+          }}
+        />
+      )}
       <Dialogo
         aberto={apagando}
         titulo={`Apagar ${nome}?`}
