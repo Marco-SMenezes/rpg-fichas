@@ -538,3 +538,98 @@
 .regiao .regiao__ficha {
   width: 100%;
 }
+
+/* ---------- Editor de mapa: no celular uma coisa embaixo da outra; no computador, painel ao lado ---------- */
+.editor-mapa__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-12) var(--e-8);
+}
+.editor-mapa__topo .mapas__nome {
+  order: 1;
+  flex-basis: 100%;
+}
+.editor-mapa__corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--e-12);
+}
+.editor-mapa__area {
+  position: relative;
+  min-width: 0;
+}
+
+/* O mesmo corte de `useTelaLarga`. */
+@media (min-width: 1100px) {
+  .editor-mapa {
+    /* Abaixo ficam a barra do site, a linha do nome e a barra de dados. */
+    --altura-do-mapa: max(580px, calc(100dvh - 236px));
+    scroll-margin-top: 64px;
+  }
+  .editor-mapa__topo {
+    justify-content: flex-start;
+    gap: var(--e-16);
+  }
+  .editor-mapa__topo .mapas__nome {
+    order: 0;
+    flex-basis: 260px;
+  }
+  .editor-mapa__rotulo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .editor-mapa__corpo {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: var(--e-16);
+    align-items: start;
+  }
+  .editor-mapa .mapa__area .mapa__quadro,
+  .editor-mapa .regiao__quadro {
+    width: 100%;
+    max-width: none;
+    height: var(--altura-do-mapa);
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+  }
+  .editor-mapa .regiao__folha {
+    margin-inline: auto;
+  }
+  .editor-mapa .mapa__item {
+    height: 46px;
+  }
+  .editor-mapa .mapa__controles {
+    height: var(--altura-do-mapa);
+    max-width: none;
+    margin: 0;
+    padding: var(--e-16);
+    overflow-y: auto;
+    border: 1px solid var(--linha);
+    border-radius: var(--raio-g);
+  }
+  .editor-mapa .mapa__controles > * {
+    flex: none;
+  }
+  .editor-mapa .mapas__apagar {
+    margin-top: auto;
+    align-self: center;
+  }
+  .editor-mapa .mapa__controles .regiao__ficha {
+    width: 100%;
+    margin: 0;
+  }
+  .editor-mapa .mapa__controles .regiao__opcoes {
+    margin: 0;
+    max-width: none;
+    justify-content: center;
+  }
+  .editor-mapa__campo {
+    display: grid;
+    gap: var(--e-4);
+  }
+}

@@ -25,7 +25,9 @@ import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { useMouseNoMapa, usePinca } from './gestosDoMapa'
+import { MenuDaRegiao } from './MenuDaRegiao'
 import { useCarga } from './usarCarga'
+import { usePainelAoLado } from './usarPainelAoLado'
 
 const FERRAMENTAS = [
   { id: 'mover', nome: 'Mover' },
@@ -46,6 +48,7 @@ const PINCEIS = [
 type Edicao = { antigo: Lugar | null; lugar: Lugar }
 
 export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: RegiaoSalva; mapas: MapaSalvo[] }) {
+  const { larga, editor } = usePainelAoLado()
   const [regiao, setRegiao] = useState(salva.dados)
   const [nome, setNome] = useState(salva.nome)
   const [ferramenta, setFerramenta] = useState<Ferramenta>(salva.dados.lugares.length ? 'mover' : 'terreno')
@@ -262,147 +265,191 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
     </div>
   )
 
+  const ficha = escolhido && (
+    <div className="regiao__ficha" role="region" aria-label={escolhido.nome || 'Lugar sem nome'}>
+      <h3>{escolhido.nome || 'Lugar sem nome'}</h3>
+      {escolhido.descricao && <p>{escolhido.descricao}</p>}
+      <div className="mapa__linha">
+        {nota && (
+          <a className="botao" href={caminho.campanha(c.id, 'anotacoes', nota.id)}>
+            Abrir anotação
+          </a>
+        )}
+        {batalha && (
+          <a className="botao botao--primario" href={caminho.campanha(c.id, 'mapas', batalha.id)}>
+            Abrir o mapa
+          </a>
+        )}
+        <button type="button" className="botao" onClick={() => setEdicao({ antigo: escolhido, lugar: escolhido })}>
+          Editar
+        </button>
+      </div>
+    </div>
+  )
+
   return (
-    <section className="bloco mapas regiao" aria-label={`Editor do mapa ${nome}`}>
-      <div className="mapas__cabeca">
+    <section ref={editor} className="bloco mapas regiao editor-mapa" aria-label={`Editor do mapa ${nome}`}>
+      <div className="editor-mapa__topo">
         <a className="botao botao--fantasma" href={caminho.campanha(c.id, 'mapas')}>
           <Icone nome="voltar" />
           Mapas
         </a>
+        <label className="mapas__nome">
+          <span className="editor-mapa__rotulo">Nome</span>
+          <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
+        </label>
         <span className="suave" role="status">
           {estado}
         </span>
       </div>
-      <label className="mapas__nome">
-        Nome
-        <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
-      </label>
       {erro && (
         <p className="aviso" role="alert">
           {erro}
         </p>
       )}
-      {segmentos(
-        'Ferramentas',
-        FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
-        ferramenta,
-        setFerramenta,
-      )}
-      {ferramenta === 'terreno' && (
+      {!larga && (
         <>
           {segmentos(
-            'Terreno',
-            TERRENOS.map((t) => ({ valor: t.letra, nome: t.nome })),
-            terreno,
-            setTerreno,
+            'Ferramentas',
+            FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
+            ferramenta,
+            setFerramenta,
           )}
-          {segmentos(
-            'Pincel',
-            PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
-            raio,
-            setRaio,
+          {ferramenta === 'terreno' && (
+            <>
+              {segmentos(
+                'Terreno',
+                TERRENOS.map((t) => ({ valor: t.letra, nome: t.nome })),
+                terreno,
+                setTerreno,
+              )}
+              {segmentos(
+                'Pincel',
+                PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
+                raio,
+                setRaio,
+              )}
+            </>
           )}
+          {ferramenta === 'lugar' &&
+            segmentos(
+              'Tipo de lugar',
+              TIPOS_DE_LUGAR.map((t) => ({ valor: t.tipo, nome: t.nome })),
+              tipo,
+              setTipo,
+            )}
         </>
       )}
-      {ferramenta === 'lugar' &&
-        segmentos(
-          'Tipo de lugar',
-          TIPOS_DE_LUGAR.map((t) => ({ valor: t.tipo, nome: t.nome })),
-          tipo,
-          setTipo,
-        )}
-      <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
-        <div className="regiao__folha" ref={folha} style={{ width: `${zoom * 100}%` }}>
-          <canvas
-            ref={tela}
-            className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
-            width={LARGURA}
-            height={ALTURA}
-            role="img"
-            aria-label={`Mapa ${nome}`}
-            onPointerDown={baixou}
-            onPointerMove={andou}
-            onPointerUp={soltou}
-            onPointerCancel={cancelou}
-          />
-          {traco.length > 0 && (
-            <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
-              <polyline
-                points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x * CELULA},${p.y * CELULA}`).join(' ')}
-                style={{ strokeWidth: ferramenta === 'terreno' ? raio * 2 * CELULA : 9 }}
+      <div className="editor-mapa__corpo">
+        <div className="editor-mapa__area">
+          <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
+            <div
+              className="regiao__folha"
+              ref={folha}
+              style={{ width: `calc(min(100%, var(--altura-do-mapa, 100000px) * ${LARGURA / ALTURA}) * ${zoom})` }}
+            >
+              <canvas
+                ref={tela}
+                className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
+                width={LARGURA}
+                height={ALTURA}
+                role="img"
+                aria-label={`Mapa ${nome}`}
+                onPointerDown={baixou}
+                onPointerMove={andou}
+                onPointerUp={soltou}
+                onPointerCancel={cancelou}
               />
-            </svg>
+              {traco.length > 0 && (
+                <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
+                  <polyline
+                    points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x * CELULA},${p.y * CELULA}`).join(' ')}
+                    style={{ strokeWidth: ferramenta === 'terreno' ? raio * 2 * CELULA : 9 }}
+                  />
+                </svg>
+              )}
+            </div>
+          </div>
+          {larga && (
+            <MenuDaRegiao
+              ferramentas={FERRAMENTAS}
+              ferramenta={ferramenta}
+              terreno={terreno}
+              tipo={tipo}
+              estilo={regiao.estilo}
+              aoEscolher={setFerramenta}
+              aoEscolherTerreno={setTerreno}
+              aoEscolherTipo={setTipo}
+            />
           )}
         </div>
-      </div>
-      {escolhido && (
-        <div className="regiao__ficha" role="region" aria-label={escolhido.nome || 'Lugar sem nome'}>
-          <h3>{escolhido.nome || 'Lugar sem nome'}</h3>
-          {escolhido.descricao && <p>{escolhido.descricao}</p>}
+        {!larga && ficha}
+        <div className="mapa__controles">
+          {larga && ficha}
+          {larga && ferramenta === 'terreno' && (
+            <div className="editor-mapa__campo">
+              <span aria-hidden="true">Traço</span>
+              {segmentos(
+                'Pincel',
+                PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
+                raio,
+                setRaio,
+              )}
+            </div>
+          )}
           <div className="mapa__linha">
-            {nota && (
-              <a className="botao" href={caminho.campanha(c.id, 'anotacoes', nota.id)}>
-                Abrir anotação
-              </a>
-            )}
-            {batalha && (
-              <a className="botao botao--primario" href={caminho.campanha(c.id, 'mapas', batalha.id)}>
-                Abrir o mapa
-              </a>
-            )}
-            <button type="button" className="botao" onClick={() => setEdicao({ antigo: escolhido, lugar: escolhido })}>
-              Editar
+            <button
+              type="button"
+              className="botao"
+              disabled={!passado.length}
+              onClick={() => {
+                setRegiao(passado[passado.length - 1]!)
+                setPassado((p) => p.slice(0, -1))
+                setMarcado(null)
+              }}
+            >
+              Desfazer
+            </button>
+            <button
+              type="button"
+              className="botao mapa__zoom"
+              aria-label="Diminuir o zoom"
+              disabled={zoom <= 1}
+              onClick={() => setZoom((z) => Math.max(1, z - 0.5))}
+            >
+              <Icone nome="menos" />
+            </button>
+            <button
+              type="button"
+              className="botao"
+              aria-label="Aumentar o zoom"
+              disabled={zoom >= 3}
+              onClick={() => setZoom((z) => Math.min(3, z + 0.5))}
+            >
+              <Icone nome="mais" />
             </button>
           </div>
-        </div>
-      )}
-      <div className="mapa__controles">
-        <div className="mapa__linha">
-          <button
-            type="button"
-            className="botao"
-            disabled={!passado.length}
-            onClick={() => {
-              setRegiao(passado[passado.length - 1]!)
-              setPassado((p) => p.slice(0, -1))
-              setMarcado(null)
-            }}
-          >
-            Desfazer
-          </button>
-          <button
-            type="button"
-            className="botao mapa__zoom"
-            aria-label="Diminuir o zoom"
-            disabled={zoom <= 1}
-            onClick={() => setZoom((z) => Math.max(1, z - 0.5))}
-          >
-            <Icone nome="menos" />
-          </button>
-          <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.5))}>
-            <Icone nome="mais" />
-          </button>
-        </div>
-        {segmentos(
-          'Estilo do mapa',
-          ESTILOS_DE_REGIAO.map((e) => ({ valor: e.tipo, nome: e.nome })),
-          regiao.estilo,
-          (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
-        )}
-        <label className="mapa__marca">
-          <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
-          Os jogadores podem ver este mapa
-        </label>
-        {regiao.jogadores && (
+          {segmentos(
+            'Estilo do mapa',
+            ESTILOS_DE_REGIAO.map((e) => ({ valor: e.tipo, nome: e.nome })),
+            regiao.estilo,
+            (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
+          )}
           <label className="mapa__marca">
-            <input type="checkbox" checked={!!regiao.mapaTodo} onChange={(e) => mudar({ ...regiao, mapaTodo: e.target.checked || undefined })} />
-            Mostrar o mapa todo
+            <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
+            Os jogadores podem ver este mapa
           </label>
-        )}
-        <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
-          <Icone nome="lixo" />
-          Apagar mapa
-        </button>
+          {regiao.jogadores && (
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!!regiao.mapaTodo} onChange={(e) => mudar({ ...regiao, mapaTodo: e.target.checked || undefined })} />
+              Mostrar o mapa todo
+            </label>
+          )}
+          <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
+            <Icone nome="lixo" />
+            Apagar mapa
+          </button>
+        </div>
       </div>
       <Dialogo
         aberto={!!edicao}

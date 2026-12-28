@@ -72,4 +72,18 @@ test.describe('Bestiário com o livro da nuvem', () => {
     await expect(ficha.locator('[data-rolar="1d20+4"]')).toBeVisible()
     await expect(ficha.locator('[data-rolar="1d10+2"]')).toBeVisible()
   })
+
+  test('na janela de escolher monstro, as abas ficam numa linha só e os filtros enchem a largura', async ({ page }) => {
+    await abrir(page, '#/c/c1/combate')
+    await acrescentar(page, 'Monstro')
+    const janela = page.getByRole('dialog')
+    await expect(janela.getByRole('button', { name: 'LdM 2024 (1)' })).toBeVisible()
+    const abas = janela.getByRole('group', { name: 'Origem' })
+    const caixas = await abas.getByRole('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().toJSON()))
+    expect(caixas).toHaveLength(3)
+    expect(new Set(caixas.map((c) => Math.round(c.y))).size).toBe(1)
+    const busca = (await janela.locator('.compendio__filtros input').boundingBox())!
+    const tipo = (await janela.locator('.compendio__filtros select').last().boundingBox())!
+    expect(Math.abs(tipo.x + tipo.width - (busca.x + busca.width))).toBeLessThanOrEqual(1)
+  })
 })
