@@ -49,7 +49,9 @@ test('trilhas e mapas vazios: a frase fica centralizada embaixo do botão', asyn
     // A página ainda pode se ajeitar enquanto carrega: mede as duas caixas juntas até assentar.
     await expect(async () => {
       const p = (await page.getByText(frase).boundingBox())!
-      const b = (await page.getByRole('button', { name: botao }).boundingBox())!
+      // Nos mapas são dois botões: o que fica centralizado é o par.
+      const alvo = page.getByRole('button', { name: botao })
+      const b = (await (aba === 'mapas' ? alvo.locator('..') : alvo).boundingBox())!
       expect(p.y).toBeGreaterThan(b.y + b.height)
       expect(Math.abs(p.x + p.width / 2 - (b.x + b.width / 2))).toBeLessThan(2)
     }).toPass()
