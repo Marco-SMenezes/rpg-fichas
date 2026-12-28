@@ -66,7 +66,10 @@ export function Ficha({ id }: { id: string }) {
         <Topo voltarPara={caminho.lista()} titulo={p.nome} />
         <main id="conteudo" tabIndex={-1} className="pagina vazio">
           <h1>Livro ainda não carregado</h1>
-          <p className="suave">Esta ficha usa um livro que ainda não terminou de baixar. Confira a internet e a conta, e a ficha abre sozinha quando o livro chegar. Nada foi alterado.</p>
+          <p className="suave">
+            Esta ficha usa um livro que ainda não terminou de baixar. Confira a internet e a conta, e a ficha abre sozinha quando o livro chegar. Nada
+            foi alterado.
+          </p>
           <a className="botao" href={caminho.lista()}>
             Ver personagens
           </a>
@@ -129,7 +132,7 @@ export function FichaPersonagem({ p, somenteLeitura = false, voltarPara = caminh
   const blocos = useMemo(() => blocosDisponiveis(f), [conjurador, f.magiasDeTalento > 0])
   const atualizar = (novo: Personagem) => (somenteLeitura ? novo : personagens.salvar(novo))
   const fechar = () => setDialogo(null)
-  const props = { p, f, atualizar, abrir: setDialogo, travadoPeloXp, esperaDaCampanha }
+  const props = { p, f, jogando: jogando && !somenteLeitura, atualizar, abrir: setDialogo, travadoPeloXp, esperaDaCampanha }
   const { layout, definir, restaurar, personalizado, minha, definirMinha, restaurarMinha, minhaAlterada } = useLayout(
     p,
     atualizar,

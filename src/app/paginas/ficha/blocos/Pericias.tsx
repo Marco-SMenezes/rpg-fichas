@@ -98,9 +98,10 @@ export function BlocoResistencias({ f }: PropsBloco) {
   )
 }
 
-export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
+export function BlocoPericias({ p, f, atualizar, jogando }: PropsBloco) {
   const { rolar, rolarTeste } = useRolador()
-  const [editando, setEditando] = useState(false)
+  const [marcando, setEditando] = useState(false)
+  const editando = marcando && !jogando
   const limite = especializacoesDaClasse(p)
   const usadas = p.especializacoes.length
   const deFora = especializacoesDe(p)
@@ -179,7 +180,7 @@ export function BlocoPericias({ p, f, atualizar }: PropsBloco) {
         </span>
       </p>
       {podeAjustar && (
-        <div className="pericias__ajuste">
+        <div className="pericias__ajuste so-edicao">
           <button type="button" className="botao botao--fantasma" aria-pressed={editando} onClick={() => setEditando(!editando)}>
             {editando ? 'Concluir especialização' : 'Marcar especialização'}
           </button>

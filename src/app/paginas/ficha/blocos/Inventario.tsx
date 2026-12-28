@@ -96,7 +96,9 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
     atualizar({ ...p, inventario: p.inventario.filter((i) => i.uid !== uid).map((i) => (i.dentroDe === uid ? { ...i, dentroDe: undefined } : i)) })
   const recipientes = p.inventario.filter((i) => i.recipiente)
   const ordenados = [
-    ...p.inventario.filter((i) => !i.dentroDe || !recipientes.some((r) => r.uid === i.dentroDe)).flatMap((i) => [i, ...p.inventario.filter((x) => x.dentroDe === i.uid)]),
+    ...p.inventario
+      .filter((i) => !i.dentroDe || !recipientes.some((r) => r.uid === i.dentroDe))
+      .flatMap((i) => [i, ...p.inventario.filter((x) => x.dentroDe === i.uid)]),
   ]
 
   return (
@@ -132,13 +134,24 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
               <div className="item__quantidade">
                 <Contador rotulo={`quantidade de ${i.nome}`} valor={i.quantidade} min={0} aoMudar={(v) => mudarItem(i.uid, { quantidade: v })} />
               </div>
-              <button type="button" className="botao botao--fantasma botao--icone item__remover so-edicao" onClick={() => remover(i.uid)} aria-label={`Remover ${i.nome}`}>
+              <button
+                type="button"
+                className="botao botao--fantasma botao--icone item__remover so-edicao"
+                onClick={() => remover(i.uid)}
+                aria-label={`Remover ${i.nome}`}
+              >
                 <Icone nome="lixo" />
               </button>
               {i.cargas && (
                 <div className="item__cargas">
                   <span className="suave">Cargas</span>
-                  <Contador rotulo={`cargas de ${i.nome}`} valor={i.cargas.atual} min={0} max={i.cargas.maximo} aoMudar={(v) => mudarItem(i.uid, { cargas: { ...i.cargas!, atual: v } })} />
+                  <Contador
+                    rotulo={`cargas de ${i.nome}`}
+                    valor={i.cargas.atual}
+                    min={0}
+                    max={i.cargas.maximo}
+                    aoMudar={(v) => mudarItem(i.uid, { cargas: { ...i.cargas!, atual: v } })}
+                  />
                 </div>
               )}
               {(equipavel || eArma) && (
@@ -166,7 +179,7 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                     ))}
                   </div>
                 )}
-                <label className="alternar">
+                <label className="alternar so-edicao">
                   <input
                     type="checkbox"
                     checked={!!i.magico}
@@ -175,7 +188,7 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                   Item mágico
                 </label>
                 <div className="item__magico">
-                  <label className="alternar">
+                  <label className="alternar so-edicao">
                     <input
                       type="checkbox"
                       checked={!!i.cargas}
@@ -184,7 +197,7 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                     Tem cargas
                   </label>
                   {i.cargas && (
-                    <label className="campo">
+                    <label className="campo so-edicao">
                       <span className="rotulo">Máximo de cargas</span>
                       <input
                         type="number"
@@ -204,7 +217,7 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                       Recarregar
                     </button>
                   )}
-                  <label className="alternar">
+                  <label className="alternar so-edicao">
                     <input
                       type="checkbox"
                       checked={!!i.recipiente}
@@ -214,18 +227,20 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                   </label>
                   {i.recipiente && (
                     <>
-                      <label className="campo">
+                      <label className="campo so-edicao">
                         <span className="rotulo">Capacidade (kg)</span>
                         <input
                           type="number"
                           inputMode="decimal"
                           min={0}
                           value={i.recipiente.capacidade}
-                          onChange={(e) => mudarItem(i.uid, { recipiente: { ...i.recipiente!, capacidade: Math.max(0, Number(e.target.value) || 0) } })}
+                          onChange={(e) =>
+                            mudarItem(i.uid, { recipiente: { ...i.recipiente!, capacidade: Math.max(0, Number(e.target.value) || 0) } })
+                          }
                           className="numeros"
                         />
                       </label>
-                      <label className="alternar">
+                      <label className="alternar so-edicao">
                         <input
                           type="checkbox"
                           checked={i.recipiente.semPeso}
@@ -251,9 +266,12 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                 </div>
                 {i.magico && (
                   <div className="item__magico">
-                    <label className="campo">
+                    <label className="campo so-edicao">
                       <span className="rotulo">Raridade</span>
-                      <select value={i.magico.raridade} onChange={(e) => mudarItem(i.uid, { magico: { ...i.magico!, raridade: e.target.value as Raridade } })}>
+                      <select
+                        value={i.magico.raridade}
+                        onChange={(e) => mudarItem(i.uid, { magico: { ...i.magico!, raridade: e.target.value as Raridade } })}
+                      >
                         {RARIDADES.map(([id, nome]) => (
                           <option key={id} value={id}>
                             {nome}
@@ -261,7 +279,7 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                         ))}
                       </select>
                     </label>
-                    <label className="campo">
+                    <label className="campo so-edicao">
                       <span className="rotulo">Bônus (+N)</span>
                       <input
                         type="number"
@@ -273,11 +291,15 @@ export function BlocoItens({ p, atualizar }: PropsBloco) {
                         className="numeros"
                       />
                     </label>
-                    <label className="alternar">
+                    <label className="alternar so-edicao">
                       <input
                         type="checkbox"
                         checked={i.magico.sintonia}
-                        onChange={(e) => mudarItem(i.uid, { magico: { ...i.magico!, sintonia: e.target.checked, sintonizado: e.target.checked && i.magico!.sintonizado } })}
+                        onChange={(e) =>
+                          mudarItem(i.uid, {
+                            magico: { ...i.magico!, sintonia: e.target.checked, sintonizado: e.target.checked && i.magico!.sintonizado },
+                          })
+                        }
                       />
                       Exige sintonia
                     </label>
@@ -424,7 +446,14 @@ function DialogoAdicionar({
         <>
           <label className="campo">
             <span className="rotulo">Buscar</span>
-            <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Espada, corda, tocha…" autoComplete="off" spellCheck={false} />
+            <input
+              type="search"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Espada, corda, tocha…"
+              autoComplete="off"
+              spellCheck={false}
+            />
           </label>
           <ul className="busca-item__lista">
             {resultados.map((c) => {

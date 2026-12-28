@@ -180,8 +180,9 @@ function ConjuracaoDaEspecie({ p, atualizar }: PropsBloco) {
         conjuracao: (a || undefined) as Atributo | undefined,
       },
     })
+  // Já escolhido é parte da montagem da ficha: some no modo de jogo.
   return (
-    <label className="campo">
+    <label className={racial.conjuracao ? 'campo so-edicao' : 'campo'}>
       <span className="rotulo">Atributo de conjuração da espécie</span>
       <select value={racial.conjuracao ?? ''} onChange={(e) => escolher(e.target.value)}>
         <option value="">Escolha um atributo</option>
