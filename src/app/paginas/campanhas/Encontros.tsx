@@ -41,11 +41,14 @@ export function DialogoDeEncontros({
   campanhaId,
   aoFechar,
   aoLevar,
+  emAndamento = false,
 }: {
   aberto: boolean
   campanhaId: string
   aoFechar: () => void
   aoLevar: (criaturas: CriaturaDoEncontro[], presentes: string[]) => void
+  /** Já há um combate aberto: o encontro entra nele, não começa outro. */
+  emAndamento?: boolean
 }) {
   const [encontros, setEncontros] = useState<Encontro[] | null>(null)
   const [mesa, setMesa] = useState<MembroDaMesa[]>([])
@@ -135,7 +138,7 @@ export function DialogoDeEncontros({
                 setRascunho(null)
               }}
             >
-              Começar combate
+              {emAndamento ? 'Adicionar ao combate' : 'Começar combate'}
             </button>
           </>
         ) : escolhendo ? (

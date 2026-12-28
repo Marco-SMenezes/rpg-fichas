@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test --trace off"
+    "e2e": "playwright test --trace off",
+    "robo": "playwright test -c robo/playwright.config.ts --trace off; node robo/relatorio.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

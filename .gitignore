@@ -6,3 +6,4 @@ dist
 scripts/bestiario/fonte/
 test-results/
 playwright-report/
+robo/saida/

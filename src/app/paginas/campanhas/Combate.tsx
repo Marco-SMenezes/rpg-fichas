@@ -648,6 +648,7 @@ function BarraDoMestre({
         aberto={montando}
         campanhaId={c.id}
         aoFechar={() => setMontando(false)}
+        emAndamento
         aoLevar={(criaturas, presentes) => {
           setMontando(false)
           acao(async () => setAviso(await levarEncontroAoCombate(c.id, cb.id, estado.participantes, criaturas, presentes)))

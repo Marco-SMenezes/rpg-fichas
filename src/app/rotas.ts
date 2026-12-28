@@ -22,8 +22,17 @@ export type Rota =
   | { nome: 'ficha-mesa'; campanhaId: string; personagemId: string }
   | { nome: 'nao-encontrada' }
 
+/** Um endereço com "%" solto não pode derrubar o site. */
+function decodificar(parte: string) {
+  try {
+    return decodeURIComponent(parte)
+  } catch {
+    return parte
+  }
+}
+
 export function lerRota(hash: string): Rota {
-  const partes = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent)
+  const partes = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodificar)
   if (partes.length === 0) return { nome: 'lista' }
   if (partes[0] === 'novo') return { nome: 'criacao' }
   if (partes[0] === 'p' && partes[1] && partes[2] === 'editar') return { nome: 'editar-ficha', id: partes[1] }

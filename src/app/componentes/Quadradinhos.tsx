@@ -3,6 +3,8 @@ import type { CSSProperties } from 'react'
 /** Até este total (vida máxima mais temporários), um quadradinho por ponto; acima dele, cada um vale vários. */
 const UM_POR_PONTO_ATE = 30
 const PONTOS_NA_VIDA_ALTA = 5
+/** Teto de quadradinhos: um número enorme digitado ou importado não pode travar a tela. */
+const MAXIMO_DE_QUADRADINHOS = 200
 
 /** Verde com a vida alta, amarelo abaixo da metade, vermelho abaixo de um quarto. */
 function nivel(atual: number, maximo: number) {
@@ -26,7 +28,7 @@ export function Quadradinhos({ atual, maximo, temporario = 0 }: { atual: number;
   const normais = Math.max(0, Math.floor(maximo))
   const extras = Math.max(0, Math.floor(temporario))
   const alta = normais + extras > UM_POR_PONTO_ATE
-  const valor = alta ? PONTOS_NA_VIDA_ALTA : 1
+  const valor = alta ? Math.max(PONTOS_NA_VIDA_ALTA, Math.ceil((normais + extras) / MAXIMO_DE_QUADRADINHOS)) : 1
   const vida = partes(normais, atual, valor)
   const temp = partes(Math.ceil(extras / valor) * valor, extras, valor)
   const porLinha = alta ? 14 : 20

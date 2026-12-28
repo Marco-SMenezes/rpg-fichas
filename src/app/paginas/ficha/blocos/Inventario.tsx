@@ -75,7 +75,7 @@ export function BlocoMoedas({ p, atualizar }: PropsBloco) {
             inputMode="numeric"
             min={0}
             value={p.moedas[id]}
-            onChange={(e) => atualizar({ ...p, moedas: { ...p.moedas, [id]: Math.max(0, Number(e.target.value) || 0) } })}
+            onChange={(e) => atualizar({ ...p, moedas: { ...p.moedas, [id]: Math.min(999_999_999, Math.max(0, Math.floor(Number(e.target.value) || 0))) } })}
             className="numeros"
             aria-label={`Peças de ${nome}`}
           />

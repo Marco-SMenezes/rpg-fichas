@@ -134,4 +134,8 @@ test.describe('Encerrar o combate dando XP', () => {
     await page.getByRole('button', { name: 'Encerrar combate', exact: true }).click()
     await expect(janela(page).getByLabel('XP total')).toHaveValue('450')
   })
+  test('as caixas de marcar têm o tamanho normal', async ({ page }) => {
+    await mesa(page, { xp: true, mortos: 3 })
+    expect((await janela(page).getByRole('checkbox').first().boundingBox())!.width).toBeLessThanOrEqual(32)
+  })
 })

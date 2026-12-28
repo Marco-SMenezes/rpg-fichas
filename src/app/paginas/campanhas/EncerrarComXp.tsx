@@ -130,10 +130,10 @@ export function EncerrarComXp({
         XP total
         <input type="number" inputMode="numeric" min={0} value={total} disabled={valorTravado !== null} onChange={(e) => setTotal(e.target.value)} />
       </label>
-      <ul className="lista-simples">
+      <ul className="encerrar-xp">
         {candidatos.map((c) => (
           <li key={c.id}>
-            <label>
+            <label className="alternar">
               <input
                 type="checkbox"
                 checked={marcado(c) && !c.semFicha}

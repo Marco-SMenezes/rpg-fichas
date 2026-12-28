@@ -37,6 +37,9 @@ h3 {
   line-height: 1.15;
   margin: 0;
   text-wrap: balance;
+  /* Um nome comprido sem espaços quebra em vez de passar da tela. */
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 h1 {

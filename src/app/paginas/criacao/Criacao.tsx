@@ -277,6 +277,12 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
     document.querySelector('.passos [aria-current="step"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   }, [passo])
 
+  // O aviso do que falta fica no fim do passo: no celular, sem rolar até ele, o "Próximo" parece não fazer nada.
+  const aviso = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    if (erro) aviso.current?.scrollIntoView({ block: 'nearest' })
+  }, [erro])
+
   const mudar = (parcial: Partial<Rascunho>) => {
     setErro('')
     setR((x) => ({ ...x, ...parcial }))
@@ -404,7 +410,7 @@ export function Criacao({ original }: { original?: Personagem } = {}) {
         >
           <Componente r={r} mudar={mudar} editando={editando} temRegistroDaCriacao={!!original?.daCriacao} />
 
-          <p className="aviso-campo" role="alert">
+          <p className="aviso-campo" role="alert" ref={aviso}>
             {erro}
           </p>
 
@@ -465,7 +471,8 @@ function PassoMagias({ r, mudar }: PropsPasso) {
   return (
     <div className="formulario formulario--magias">
       <p className="suave">
-        Marque os truques e as magias de {obterClasse(r.classeId).nome.toLowerCase()}. Os limites vêm da classe e do nível. Depois de criada, a ficha
+        Marque os truques e as magias
+        {obterClasse(r.classeId).conjuracao ? ` de ${obterClasse(r.classeId).nome.toLowerCase()}` : ''}. Os limites vêm da classe e do nível. Depois de criada, a ficha
         só troca magias quando a regra permite.
       </p>
       <SeletorDeMagias
@@ -475,7 +482,7 @@ function PassoMagias({ r, mudar }: PropsPasso) {
         travadas={magiasTravadas(r.classeId, r.subclasseId, r.nivel, r.escolhasDeClasse)}
       />
       <p className="campo__ajuda" role="status">
-        {partes.length > 0 ? `Ainda faltam ${partes.join(', ')}. Pode seguir e completar depois.` : 'Escolhas completas.'}
+        {partes.length > 0 ? `Ainda ${partes.length === 1 && partes[0]!.startsWith('1 ') ? 'falta' : 'faltam'} ${partes.join(', ')}. Pode seguir e completar depois.` : 'Escolhas completas.'}
       </p>
     </div>
   )

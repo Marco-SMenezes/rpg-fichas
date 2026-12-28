@@ -694,7 +694,9 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
             ))}
           </ul>
         )}
-        <p className="suave">Ferramentas: {[...antecedente.ferramentas, escolha?.rotulo].filter(Boolean).join(', ')}.</p>
+        {[...antecedente.ferramentas, escolha?.rotulo].some(Boolean) && (
+          <p className="suave">Ferramentas: {[...antecedente.ferramentas, escolha?.rotulo].filter(Boolean).join(', ')}.</p>
+        )}
       </section>
       {aumentaveis && <AumentosDoAntecedente key={aumentaveis.length} r={r} mudar={mudar} atributos={aumentaveis} />}
       {antecedente.talento && TALENTO_POR_ID[antecedente.talento] && (

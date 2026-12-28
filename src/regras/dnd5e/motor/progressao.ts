@@ -74,7 +74,8 @@ export function ajustarPV(p: Personagem, delta: number): Personagem {
 
 /** Vida mostrada (atuais + temporários) digitada direto: vira dano, cura ou temporários. */
 export function definirVidaTotal(p: Personagem, total: number): Personagem {
-  return ajustarPV(p, Math.max(0, Math.floor(total)) - (p.estado.pvAtual + p.estado.pvTemporario))
+  // Teto para um número digitado errado; nada no jogo chega perto disso.
+  return ajustarPV(p, Math.min(9999, Math.max(0, Math.floor(total))) - (p.estado.pvAtual + p.estado.pvTemporario))
 }
 
 /* ---------- Testes contra a morte (LdJ p. 199) ---------- */

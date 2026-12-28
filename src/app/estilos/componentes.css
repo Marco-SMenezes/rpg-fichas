@@ -822,6 +822,13 @@ html:has(dialog[open]) {
   margin: 0;
   padding-left: var(--e-16);
 }
+.encerrar-xp {
+  display: grid;
+  gap: var(--e-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .definicoes__item {
   display: block;
 }
