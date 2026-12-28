@@ -130,7 +130,9 @@ test.describe('guia', () => {
     await page.waitForTimeout(600)
     expect([await topo(0), await topo(2)]).toEqual(antes)
     // Favoritar outro item reordena as colunas sem fechar o que estava aberto.
-    await item(2, 1).getByRole('button', { name: /^Favoritar/ }).click()
+    await item(2, 1)
+      .getByRole('button', { name: /^Favoritar/ })
+      .click()
     await expect(page.locator('details.compendio__item[open] > summary .compendio__titulo', { hasText: nome })).toBeVisible()
   })
 })
