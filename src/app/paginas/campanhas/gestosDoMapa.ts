@@ -227,3 +227,54 @@ export function useZoomDoMapa(
     },
   }
 }
+
+/**
+ * Dois dedos num quadro rolável: afastar e juntar pede zoom (como a rodinha), e andar com eles rola.
+ * `aoComecar` desfaz o que o primeiro dedo tinha começado.
+ */
+export function usePinca(
+  quadro: RefObject<HTMLDivElement | null>,
+  acoes: { aoComecar: () => void; zoom: (vezes: number, x: number, y: number) => void },
+) {
+  const agora = useRef(acoes)
+  agora.current = acoes
+  useEffect(() => {
+    const q = quadro.current!
+    let antes: { x: number; y: number; distancia: number } | null = null
+    const medir = (e: TouchEvent) => {
+      const [a, b] = [e.touches[0]!, e.touches[1]!]
+      return {
+        x: (a.clientX + b.clientX) / 2,
+        y: (a.clientY + b.clientY) / 2,
+        distancia: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+      }
+    }
+    const comecar = (e: TouchEvent) => {
+      if (e.touches.length !== 2) return
+      antes = medir(e)
+      agora.current.aoComecar()
+    }
+    const mover = (e: TouchEvent) => {
+      if (!antes || e.touches.length < 2) return
+      e.preventDefault()
+      const m = medir(e)
+      q.scrollLeft -= m.x - antes.x
+      q.scrollTop -= m.y - antes.y
+      agora.current.zoom(m.distancia / antes.distancia, m.x, m.y)
+      antes = m
+    }
+    const terminar = (e: TouchEvent) => {
+      if (e.touches.length < 2) antes = null
+    }
+    q.addEventListener('touchstart', comecar, { passive: true })
+    q.addEventListener('touchmove', mover, { passive: false })
+    q.addEventListener('touchend', terminar)
+    q.addEventListener('touchcancel', terminar)
+    return () => {
+      q.removeEventListener('touchstart', comecar)
+      q.removeEventListener('touchmove', mover)
+      q.removeEventListener('touchend', terminar)
+      q.removeEventListener('touchcancel', terminar)
+    }
+  }, [])
+}
