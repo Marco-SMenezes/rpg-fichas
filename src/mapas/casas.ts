@@ -163,6 +163,17 @@ export function pincel(g: Ctx, visao: Visao, semente: number) {
     g.restore()
   }
 
+  /** Moitas e torrões ao longo de um pé de parede. Sorteio próprio, para não mudar o resto do desenho. */
+  const moitas = (a: XY, b: XY) => {
+    const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6))
+    for (let k = 0; k <= n; k++) {
+      const v = Math.abs(Math.sin((a[0] + k) * 12.9898 + a[1] * 4.13) * 43758.5453) % 1
+      const [x, y] = entre(a, b, k / n)
+      elipse(x, y + 0.5 + v * 2, 1.8 + v * 3, 1 + v * 1.4, ['#77803f', '#8d7b4c', '#5f6e30', '#9a8658'][Math.floor(v * 4)]!)
+      if (v > 0.55) linha([x - 1.5, y - 3 - v * 2], [x, y + 1], '#64732f', 1)
+    }
+  }
+
   /** Fecho convexo, para a sombra. */
   const fecho = (p: XY[]) => {
     p.sort((a, b) => a[0] - b[0] || a[1] - b[1])
@@ -397,6 +408,15 @@ export function pincel(g: Ctx, visao: Visao, semente: number) {
       if (rnd() < 0.55) fumaca(q(0, 0, zb + alt + 3))
     }
 
+    // Capim e terra no pé das paredes que dão para quem olha: a casa nasce do chão.
+    if (!mao && !cima)
+      for (const f of lados) {
+        if (f.n[0] * s + f.n[1] * c < 0.05) continue
+        const a = pj(T(f.a[0], f.a[1], 0))
+        const b = pj(T(f.b[0], f.b[1], 0))
+        moitas(a, b)
+      }
+
     if (!o.lisa) agua()
     if (o.puxado ?? (!o.lisa && rnd() < 0.45)) puxado()
 
@@ -553,6 +573,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number) {
     }
     const face = [base(0), base(1), ...[...topo].reverse()]
     poli(face, tom(cor.pedra, -0.08), TINTA, 1.3)
+    if (!mao) moitas(base(0), base(1))
     for (let k = 0; k < n * 4; k++) {
       const i = Math.floor(rnd() * n)
       const q = entre(entre(base(i / n), base((i + 1) / n), rnd()), entre(topo[i]!, topo[i + 1]!, rnd()), R(0.1, 0.85))

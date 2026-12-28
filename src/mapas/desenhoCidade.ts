@@ -1,4 +1,5 @@
 /** Desenha o mapa de cidade: chão, rio, ruas e, de cima para baixo, muralha e construções. */
+import { assentar, camadaDe, corDoChao, enterrar, granular, patio } from './assentar'
 import { desenharPeca, pincel } from './casas'
 import { ALTURA_DA_CIDADE, CONSTRUCOES, LARGURA_DA_CIDADE, raioDaPeca, type Cidade, type Peca, type VisaoDaCidade } from './cidade'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
@@ -108,23 +109,53 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
 
   for (const p of c.pecas) if (p.tipo === 'praca') desenharPeca(g, p, c.visao, p.x, p.y, ESCALA_DA_CIDADE)
 
+  // Fora do desenho à mão, o que fica em pé se assenta no chão: pátio embaixo e a cor dele por cima.
+  const base = chao(c.visao)
+  const cor = mao ? null : corDoChao(base, LARGURA_DA_CIDADE)
+  const camada = cor ? camadaDe(g) : g
+  const emPe = pincel(camada, c.visao, 99)
+  if (cor)
+    for (const p of c.pecas) {
+      if (p.tipo === 'praca' || p.tipo === 'horta') continue
+      const raio = raioDaPeca(p) * (p.tipo === 'arvore' ? 0.8 : 1.05)
+      patio(g, cor, p.x, p.y + raio * 0.3, raio, raio * 0.62)
+    }
+
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
     .filter((p) => p.tipo !== 'praca')
-    .map((p) => [p.y, () => desenharPeca(g, p, c.visao, p.x, p.y, ESCALA_DA_CIDADE)])
+    .map((p) => [
+      p.y,
+      () => {
+        desenharPeca(camada, p, c.visao, p.x, p.y, ESCALA_DA_CIDADE)
+        if (cor && (p.tipo === 'arvore' || p.tipo === 'poco' || p.tipo === 'banca'))
+          enterrar(camada, cor, p.x, p.y + raioDaPeca(p) * 0.35, raioDaPeca(p) * 0.8, 9)
+      },
+    ])
   const telhaDaTorre = mao ? '#8d8a7c' : '#66707c'
   for (const l of c.muralhas) {
     for (let i = 0; i < l.length - 1; i++) {
       const a = l[i]!
       const b = l[i + 1]!
-      fila.push([(a.y + b.y) / 2, () => obra.muro(a.x, a.y, b.x, b.y, 30)])
+      fila.push([(a.y + b.y) / 2, () => emPe.muro(a.x, a.y, b.x, b.y, 30)])
     }
     // Torres nas pontas (os portões) e a cada tantos panos.
     l.forEach((p, i) => {
-      if (i === 0 || i === l.length - 1 || i % 5 === 0) fila.push([p.y + 1, () => obra.torre(p.x, p.y, 17, 48, telhaDaTorre, 8)])
+      if (i === 0 || i === l.length - 1 || i % 5 === 0)
+        fila.push([
+          p.y + 1,
+          () => {
+            emPe.torre(p.x, p.y, 17, 48, telhaDaTorre, 8)
+            if (cor) enterrar(camada, cor, p.x, p.y + 9, 20, 14)
+          },
+        ])
     })
   }
   fila.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
+  if (cor) {
+    assentar(g, camada, base, 0.2)
+    granular(g, 0.14)
+  }
 
   // Nome que cairia em cima de outro desce uma linha.
   const escritos: XY[] = []

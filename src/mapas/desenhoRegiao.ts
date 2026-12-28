@@ -2,6 +2,7 @@
  * Desenha o mapa de região num canvas, nos três estilos. Tudo sai dos dados e de um ruído fixo, então o mesmo
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
+import { assentar, camadaDe, corDoChao, enterrar, granular, mancha, patio } from './assentar'
 import { LADOS, desenharPovoado, type Visao } from './casas'
 import { plantar, type Planta } from './natureza'
 import {
@@ -563,8 +564,11 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const lugares = r.lugares.map((l) => ({ ...l, X: l.x * CELULA, Y: l.y * CELULA }))
   const caminhos = [...rios, ...estradas].map((l) => l.map(([x, y]) => ({ x, y })))
   const livre = (x: number, y: number, raio: number) =>
-    lugares.every((l) => l.tipo === 'navio' || Math.hypot(x - l.X, (y - l.Y) * 1.35) > raio + (l.tipo === 'nome' ? 40 : LADOS[l.tipo] * 0.45)) &&
-    caminhos.every((l) => distanciaAoTraco({ x, y }, l) > raio)
+    lugares.every(
+      (l) =>
+        l.tipo === 'navio' ||
+        Math.hypot(x - l.X, (y - l.Y) * 1.35) > raio + (l.tipo === 'nome' ? 40 : LADOS[l.tipo] * (estilo === 'pergaminho' ? 0.45 : 0.36)),
+    ) && caminhos.every((l) => distanciaAoTraco({ x, y }, l) > raio)
   const terreno = (x: number, y: number) => {
     const [dx, dy] = torto(x, y)
     return celula(r, Math.floor((x + dx * 0.6) / CELULA), Math.floor((y + dy * 0.6) / CELULA))
@@ -631,6 +635,12 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     }
   }
   fila.sort((a, b) => a.y + (a.sobre ?? 0) - (b.y + (b.sobre ?? 0)))
+  // O pergaminho é tinta sobre papel e já é uma coisa só; nos outros, o que fica em pé se assenta no chão.
+  const assentado = estilo !== 'pergaminho'
+  const base = fundo(r)
+  const chao = assentado ? corDoChao(base, LARGURA) : null
+  const camada = assentado ? camadaDe(g) : g
+  const naTela: { planta: Planta; x: number; y: number; r: number }[] = []
   for (const p of fila) {
     let y = p.y
     if (pintado && relevo) {
@@ -640,19 +650,62 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       if (!relevo.visivel[i] || (!p.posto && p.planta !== 'pedra' && p.planta !== 'pico' && a > 42)) continue
       y -= a
     }
-    // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
-    const visao = estilo === 'hexagonos' && (p.planta === 'pico' || p.planta === 'colina') ? 'mao' : visaoDe(r)
-    plantar(g, p.planta, visao, p.x, y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
+    naTela.push({ planta: p.planta, x: p.x, y, r: p.r })
   }
-
-  if (estilo === 'hexagonos') grade(g, 0.2)
-
   const visao = visaoDe(r)
-  for (const l of [...lugares].sort((a, b) => a.Y - b.Y)) {
-    if (l.tipo === 'nome') continue
-    terreiro(g, l, l.X, l.Y, pintado ? '164,134,88' : '140,104,62')
-    desenharPovoado(g, l.tipo, visao, l.X, l.Y - 6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA)
+  const povoados = lugares.filter((l): l is typeof l & { tipo: Exclude<TipoDeLugar, 'nome'> } => l.tipo !== 'nome').sort((a, b) => a.Y - b.Y)
+  // Em volta de cada povoado, árvores soltas e pedras do próprio mapa, para ele não começar do nada.
+  if (chao)
+    for (const l of povoados) {
+      if (l.tipo === 'navio' || l.tipo === 'palafitas') continue
+      const raio = LADOS[l.tipo] * 0.46
+      for (let i = 0; i < 16; i++) {
+        const a = sorteio(l.X | 0, l.Y | 0, i + 90) * 6.28
+        const d = raio * (0.92 + sorteio(l.X | 0, l.Y | 0, i + 120) * 0.45)
+        const [x, y] = [l.X + Math.cos(a) * d, l.Y + Math.sin(a) * d * 0.68]
+        if (!emTerra(r, x, y) || !caminhos.every((c) => distanciaAoTraco({ x, y }, c) > 9)) continue
+        const s = sorteio(x | 0, y | 0, 7)
+        naTela.push({ planta: s < 0.55 ? 'folhosa' : s < 0.75 ? 'pinheiro' : 'pedra', x, y, r: 3.5 + s * 4 })
+      }
+    }
+
+  // O chão de baixo de cada coisa vai todo antes, para uma mancha não cobrir a vizinha.
+  for (const l of povoados) {
+    const rx = l.tipo === 'cidade' ? 118 : l.tipo === 'navio' || l.tipo === 'palafitas' ? 0 : LADOS[l.tipo] * 0.4
+    if (chao && rx) patio(g, chao, l.X, l.Y, rx, rx * 0.66)
+    else terreiro(g, l, l.X, l.Y, '140,104,62')
   }
+  if (chao)
+    for (const p of naTela) {
+      const monte = p.planta === 'pico' || p.planta === 'colina'
+      mancha(g, chao, p.x, p.y - (monte ? p.r * 0.25 : 0), p.r * (monte ? 1.9 : 2.1), monte ? 0.4 : 0.26)
+    }
+
+  // Natureza e povoados numa fila só: a árvore da frente cobre o pé da casa.
+  const desenhos: [number, () => void][] = naTela.map((p) => [
+    p.y,
+    () => {
+      // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
+      const como = estilo === 'hexagonos' && (p.planta === 'pico' || p.planta === 'colina') ? 'mao' : visao
+      plantar(camada, p.planta, como, p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
+      if (!chao) return
+      if (p.planta === 'pico' || p.planta === 'colina') enterrar(camada, chao, p.x, p.y - 2, p.r * 1.1, Math.round(p.r * 0.7))
+      else if (p.planta !== 'junco' && p.planta !== 'pedra') enterrar(camada, chao, p.x, p.y, p.r * 0.8, 6)
+    },
+  ])
+  for (const l of povoados)
+    desenhos.push([
+      // No pergaminho o povoado segue por cima de tudo.
+      chao ? l.Y + LADOS[l.tipo] * 0.14 : ALTURA * 2 + l.Y,
+      () => desenharPovoado(camada, l.tipo, visao, l.X, l.Y - 6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA),
+    ])
+  desenhos.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
+
+  if (chao) {
+    assentar(g, camada, base, pintado ? 0.2 : 0.15)
+    granular(g, pintado ? 0.15 : 0.1)
+  }
+  if (estilo === 'hexagonos') grade(g, 0.2)
 
   const letra = pintado ? { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)' } : {}
   for (const l of lugares) {
