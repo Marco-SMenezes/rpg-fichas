@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useRolador } from '../../componentes/Rolador'
 import {
   apagarCampanha,
   limparRolagens,
@@ -54,6 +55,15 @@ export function Campanha({ id, aba = null, nota = null }: { id: string; aba?: Ab
     erro,
     carregando,
   } = useCarga(() => (nuvem.status === 'logado' ? obterCampanha(id) : Promise.resolve(null)), [id, nuvem.status])
+
+  // O Escudo deixa as rolagens secretas quando abre; enquanto a campanha carrega, já valem como secretas.
+  const { definirSecretaPorPadrao } = useRolador()
+  const esperandoEscudo = aba === 'escudo' && !c
+  useEffect(() => {
+    if (!esperandoEscudo) return
+    definirSecretaPorPadrao(true)
+    return () => definirSecretaPorPadrao(false)
+  }, [esperandoEscudo, definirSecretaPorPadrao])
 
   useEffect(() => {
     if (c) document.title = `${c.nome} · Tomo`
