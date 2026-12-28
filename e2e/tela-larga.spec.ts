@@ -29,6 +29,9 @@ test('elenco: no computador a ficha fica ao lado da lista; no celular abre embai
     await expect(outra.getByText('Ataca com o machado.')).toBeVisible()
     // A linha inteira do escolhido fica marcada, com o botão Editar dentro.
     await expect(orc.locator('.pj')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    // Nenhuma risca encostada nos cantos do escolhido.
+    await expect(orc).toHaveCSS('border-bottom-width', '0px')
+    await expect(lista).toHaveCSS('border-top-width', '0px')
   } else {
     await expect(page.locator('.bestiario__bloco')).toHaveCount(0)
     await orc.locator('.bestiario__abrir').click()

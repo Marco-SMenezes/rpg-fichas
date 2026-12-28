@@ -302,6 +302,8 @@ export function mecanicasRaciais(p: Personagem) {
     pvPorNivel: fontes.reduce((n, x) => n + (x.pvPorNivel ?? 0), 0),
     caNatural: fontes.find((x) => x.caNatural)?.caNatural ?? null,
     compleicaoPoderosa: fontes.some((x) => x.compleicaoPoderosa),
+    desarmado: fontes.find((x) => x.desarmado)?.desarmado ?? null,
+    tamanho: fontes.some((x) => x.tamanhos?.includes(escolhas.tamanho!)) ? escolhas.tamanho! : raca.tamanho,
     tromba: fontes.some((x) => x.tromba),
     movimentos: fontes.flatMap((x) => x.movimentos ?? []),
     poderes: fontes.flatMap((x) => x.poderes ?? []).filter((x) => p.nivel >= (x.apartirDe ?? 1)),
@@ -726,7 +728,8 @@ export function calcularFicha(p: Personagem): FichaCalculada {
 
   // Armadura e CA
   const armadura = corpo?.def ?? null
-  const bonusDeArmadura = (corpo ? bonusMagico(corpo.item) : 0) + (escudoEmUso ? bonusMagico(escudoEmUso.item) : 0)
+  const bonusDoEscudo = escudoEmUso ? bonusMagico(escudoEmUso.item) : 0
+  const bonusDeArmadura = bonusDoEscudo + (corpo ? bonusMagico(corpo.item) : 0)
   const escudo = !!escudoEmUso
   if (vestidas.length > (corpo ? 1 : 0) + (escudo ? 1 : 0)) {
     avisos.push('Há mais de uma armadura ou escudo marcado como Vestindo: a ficha conta só um de cada.')
@@ -751,7 +754,9 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   if (racial.caNatural) {
     const n = racial.caNatural
     const valor = n.base + atributos[n.atributo].modificador + (escudo ? 2 : 0)
-    if (valor > ca) {
+    // Compara com o que a armadura dá de fato (mágica e Defesa); o bônus do escudo vale dos dois lados.
+    const daArmadura = ca + bonusDeArmadura - bonusDoEscudo + (armadura && (estilos.includes('defesa') || estilos2024.includes('defensivo')) ? 1 : 0)
+    if (valor > daArmadura) {
       ca = valor
       usouNatural = true
       descricaoCa = `Armadura natural (${n.base} + ${NOME_ABREV[n.atributo]})${escudo ? ' + escudo' : ''}`
@@ -761,9 +766,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ca += 1
     descricaoCa += ' + Defesa'
   }
-  if (bonusDeArmadura && !usouNatural) {
-    ca += bonusDeArmadura
-    descricaoCa += ` + item mágico (${bonusDeArmadura > 0 ? '+' : ''}${bonusDeArmadura})`
+  // Na armadura natural o bônus mágico da armadura vestida não entra; o do escudo, sim.
+  const magicoNaCa = usouNatural ? bonusDoEscudo : bonusDeArmadura
+  if (magicoNaCa) {
+    ca += magicoNaCa
+    descricaoCa += ` + item mágico (${magicoNaCa > 0 ? '+' : ''}${magicoNaCa})`
   }
   for (const b of regras.flatMap((r) => r.caExtra?.(ctx, { armadura: armadura?.categoria ?? null, escudo }) ?? [])) {
     if (!b.bonus) continue
@@ -939,7 +946,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     }
     // Arma Pesada: em 2014 atrapalha criatura Pequena; em 2024, quem tem For (corpo a corpo) ou Des (à distância) abaixo de 13.
     const atributoDaPesada = catalogo.alcance === 'distancia' ? 'des' : 'for'
-    if (catalogo.propriedades.includes('pesada') && (em2024 ? atributos[atributoDaPesada].valor < 13 : raca.tamanho === 'Pequeno')) {
+    if (catalogo.propriedades.includes('pesada') && (em2024 ? atributos[atributoDaPesada].valor < 13 : racial.tamanho === 'Pequeno')) {
       ataque.desvantagem = 'Arma Pesada'
     }
     // Crítico Brutal (bárbaro) e Ataques Selvagens (meio-orc): dados a mais, só no corpo a corpo com arma.
@@ -1022,6 +1029,16 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       propriedades: artes ? ['artes marciais'] : [],
       furtivo: false,
     })
+    // Armas naturais da espécie: o monge usa o maior dado entre o delas e o das Artes Marciais.
+    if (racial.desarmado) {
+      ataques.splice(1, 0, {
+        ...ataques[0]!,
+        uid: 'garras',
+        nome: 'Garras',
+        dano: formatarDano(artes ? maiorDado(artes, racial.desarmado.dado) : racial.desarmado.dado, mod),
+        tipoDano: racial.desarmado.tipo,
+      })
+    }
   } else {
     // Ataque desarmado (LdJ p. 195): 1 + Força. O estilo Combate Desarmado (2024) troca por 1d6, ou 1d8 de mãos livres.
     // Talento, subclasse ou estilo de livro podem trocar o dado (e a Destreza, na Dança): vale o maior.
@@ -1032,7 +1049,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       ...(talentos.desarmado ?? []),
     ].filter((d) => !d.semArmadura || (!armadura && !escudo))
     const faces = (dado: string) => Number(dado.split('d')[1]) || 0
-    const dado = fontes.map((d) => (maosLivres && d.dadoLivre ? d.dadoLivre : d.dado)).sort((a, b) => faces(b) - faces(a))[0]
+    const outroDado = fontes.map((d) => (maosLivres && d.dadoLivre ? d.dadoLivre : d.dado)).sort((a, b) => faces(b) - faces(a))[0]
+    // Armas naturais da espécie, quando o dado delas não perde para os outros.
+    const garras = racial.desarmado && faces(racial.desarmado.dado) >= faces(outroDado ?? '') ? racial.desarmado : null
+    const dado = garras?.dado ?? outroDado
     const atributo: Atributo = fontes.some((d) => d.atributo === 'des') && atributos.des.modificador > atributos.for.modificador ? 'des' : 'for'
     const mod = atributos[atributo].modificador
     const lutador = estilos2024.includes('combate-desarmado')
@@ -1042,13 +1062,18 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       bonusAtaque: mod + prof - penalidadeD20,
       dano: dado ? formatarDano(dado, mod) : String(Math.max(0, 1 + mod)),
       danoVersatil: null,
-      tipoDano: 'concussão',
+      tipoDano: garras?.tipo ?? 'concussão',
       proficiente: true,
       atributo,
       alcance: '1,5 m',
       propriedades: lutador ? ['combate desarmado'] : [],
       furtivo: false,
     })
+    // Um dado maior de outra fonte ganha no desarmado; as garras seguem à parte, pelo tipo de dano.
+    if (racial.desarmado && !garras) {
+      const forca = atributos.for.modificador
+      ataques.push({ ...ataques.at(-1)!, uid: 'garras', nome: 'Garras', atributo: 'for', bonusAtaque: forca + prof - penalidadeD20, dano: formatarDano(racial.desarmado.dado, forca), tipoDano: racial.desarmado.tipo, propriedades: [] })
+    }
   }
 
   for (const a of regras.flatMap((r) => r.ataquesExtras?.(ctx) ?? [])) {
@@ -1277,7 +1302,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
             cd: 8 + atributos.con.modificador + prof,
           }
         : null,
-    tamanho: raca.tamanho,
+    tamanho: racial.tamanho,
     carga: { peso, capacidade, arrastar, faixa, limites },
     sintonia: { usados: sintonizados, limite: limiteDeSintonia },
     avisos,

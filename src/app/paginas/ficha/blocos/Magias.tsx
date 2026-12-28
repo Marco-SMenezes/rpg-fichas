@@ -106,9 +106,16 @@ function LinhaDeTalento({
   const rola = x.uso === 'truque' && !!n && temEfeito(x.magia)
   const outroAtributo = comOrigem && n && n.atributo !== f.conjuracao?.atributo
 
+  // Uso grátis gasto: algumas magias de espécie ainda saem com o menor espaço livre que as comporta.
+  const espaco =
+    esgotado && x.comEspaco
+      ? (f.conjuracao?.espacos.findIndex((total, i) => i + 1 >= x.magia.nivel && total > (p.estado.espacosGastos[i] ?? 0)) ?? -1) + 1
+      : 0
+
   const conjurar = () => {
     let novo = p
-    if (x.uso === 'diaria' && x.recursoId) novo = usarRecurso(novo, x.recursoId, 1)
+    if (espaco) novo = gastarEspaco(p, espaco, 1)
+    else if (x.uso === 'diaria' && x.recursoId) novo = usarRecurso(novo, x.recursoId, 1)
     if (x.magia.concentracao) novo = iniciarConcentracao(novo, x.magia.id)
     atualizar(novo)
   }
@@ -122,7 +129,7 @@ function LinhaDeTalento({
           <span className="magia__extra">
             {comOrigem && <span>{x.talento}</span>}
             {(!comOrigem || x.uso !== 'truque') && (
-              <span>{x.uso === 'truque' ? 'à vontade' : x.uso === 'diaria' ? '1/descanso longo' : 'só ritual'}</span>
+              <span>{x.uso === 'truque' ? 'à vontade' : x.uso === 'diaria' ? `1/descanso ${recurso?.recarga === 'curto' ? 'curto ou longo' : 'longo'}` : 'só ritual'}</span>
             )}
             {outroAtributo && (
               <span>
@@ -146,9 +153,9 @@ function LinhaDeTalento({
               type="button"
               className="botao botao--fantasma magia__conjurar"
               onClick={conjurar}
-              disabled={esgotado || !!motivoParaNaoConjurar(p)}
+              disabled={(esgotado && !espaco) || !!motivoParaNaoConjurar(p)}
             >
-              {x.uso === 'ritual' ? 'Como ritual' : esgotado ? 'Usada' : 'Conjurar'}
+              {x.uso === 'ritual' ? 'Como ritual' : espaco ? `Gastar espaço de ${espaco}º` : esgotado ? 'Usada' : 'Conjurar'}
             </button>
           )
         )}
@@ -228,7 +235,7 @@ function MagiasDeTalento(props: PropsBloco) {
         )
       })}
       <p className="campo__ajuda">
-        A magia diária volta no descanso longo (veja em Recursos de classe). Ritual leva 10 minutos a mais e não gasta espaço.
+        A magia diária volta no descanso indicado nela (veja em Recursos de classe). Ritual leva 10 minutos a mais e não gasta espaço.
       </p>
     </section>
   )
