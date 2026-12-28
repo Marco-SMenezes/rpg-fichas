@@ -124,3 +124,12 @@ describe('mapa de região', () => {
     expect(normalizarRegiao(r)).toEqual(r)
   })
 })
+
+describe('casas vistas de cima', () => {
+  it('fica guardado no mapa e vai para os jogadores', () => {
+    const r = normalizarRegiao({ ...regiaoVazia(), casas: 'cima' })
+    expect(r.casas).toBe('cima')
+    expect(vistaDosJogadores(r).casas).toBe('cima')
+    expect(normalizarRegiao({ ...regiaoVazia(), casas: 'outra' }).casas).toBeUndefined()
+  })
+})

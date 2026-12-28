@@ -16,7 +16,7 @@ const imagens = await pagina.evaluate(async () => {
   for (const { tipo: estilo } of ESTILOS_DE_REGIAO) {
     const desenhar = (nome, letra, extra = {}) => {
       const r = { regiao: 1, estilo, terreno: letra.repeat(COLUNAS * LINHAS), rios: [], estradas: [], lugares: [], ...extra }
-      desenharRegiao(tela, r, {})
+      desenharRegiao(tela, r)
       const lado = (tela.width / COLUNAS) * 6
       // Longe da beira, da rosa dos ventos e dos letreiros.
       const [x, y] = [tela.width / 2 - lado / 2, tela.height / 2 - lado / 2]

@@ -40,6 +40,8 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
     await page.getByRole('button', { name: botao!, exact: true }).click()
     await expect.poll(() => dados().estilo).toBe(estilo)
   }
+  await page.getByRole('button', { name: 'Vistas de cima', exact: true }).click()
+  await expect.poll(() => (dados() as { casas?: string }).casas).toBe('cima')
 
   await page.getByRole('button', { name: 'Mover', exact: true }).click()
   await arrastar(page, [0.4, 0.5], [0.4, 0.5])
@@ -138,7 +140,17 @@ test('na região, dois dedos dão zoom sem pintar nem abrir lugar, e dois toques
     const dedo = (n: number, x: number) => new Touch({ identifier: n, target: el, clientX: r.left + x, clientY: r.top + 100 })
     const enviar = (tipo: string, dedos: Touch[]) => el.dispatchEvent(new TouchEvent(tipo, { touches: dedos, bubbles: true, cancelable: true }))
     const ponteiro = (tipo: string) =>
-      el.dispatchEvent(new PointerEvent(tipo, { pointerId: 1, isPrimary: true, pointerType: 'touch', button: 0, clientX: r.left + 100, clientY: r.top + 100, bubbles: true }))
+      el.dispatchEvent(
+        new PointerEvent(tipo, {
+          pointerId: 1,
+          isPrimary: true,
+          pointerType: 'touch',
+          button: 0,
+          clientX: r.left + 100,
+          clientY: r.top + 100,
+          bubbles: true,
+        }),
+      )
     // Sem ponteiro de verdade, não há o que capturar.
     el.setPointerCapture = () => {}
     ponteiro('pointerdown')

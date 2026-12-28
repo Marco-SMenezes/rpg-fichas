@@ -57,6 +57,8 @@ export interface Regiao {
   rios: Ponto[][]
   estradas: Ponto[][]
   lugares: Lugar[]
+  /** As casas vistas de cima, em vez de com fachada (o pergaminho é sempre desenhado à mão). */
+  casas?: 'cima'
   /** Os jogadores veem este mapa. */
   jogadores?: boolean
   /** Todos os lugares, não só os revelados. */
@@ -123,6 +125,7 @@ export function normalizarRegiao(x: unknown): Regiao {
     rios: tracos(d.rios),
     estradas: tracos(d.estradas),
     lugares,
+    ...(d.casas === 'cima' && { casas: 'cima' as const }),
     ...(d.jogadores === true && { jogadores: true }),
     ...(d.mapaTodo === true && { mapaTodo: true }),
   }
@@ -132,13 +135,14 @@ export function normalizarRegiao(x: unknown): Regiao {
  * O que sai do aparelho do mestre para os jogadores: o terreno, os caminhos e os lugares revelados
  * (ou todos, com o mapa todo). Anotação e mapa de batalha ligados ficam com o mestre.
  */
-export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, mapaTodo }: Regiao): Regiao {
+export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, casas, mapaTodo }: Regiao): Regiao {
   return {
     regiao: 1,
     estilo,
     terreno,
     rios,
     estradas,
+    ...(casas && { casas }),
     lugares: lugares
       .filter((l) => mapaTodo || l.revelado)
       .map(({ x, y, tipo, nome, descricao }) => ({ x, y, tipo, nome, ...(descricao && { descricao }) })),

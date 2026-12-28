@@ -1,6 +1,6 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { ALTURA, CELULA, LARGURA, carregarImagens, desenharRegiao, type Imagens } from '../../../mapas/desenhoRegiao'
+import { ALTURA, CELULA, LARGURA, desenharRegiao, visaoDe } from '../../../mapas/desenhoRegiao'
 import {
   COLUNAS,
   ESTILOS_DE_REGIAO,
@@ -63,7 +63,7 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
   const [apagando, setApagando] = useState(false)
-  const [imagens, setImagens] = useState<Imagens | null>(null)
+  const [pronto, setPronto] = useState(false)
   const notas = useCarga(() => listarAnotacoes(c.id), [c.id])
   const tela = useRef<HTMLCanvasElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
@@ -114,21 +114,19 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
   useEffect(() => {
     let vivo = true
     // Os nomes do mapa usam a letra do site: espera ela chegar antes de desenhar.
-    void Promise.all([carregarImagens(), document.fonts.load('700 30px Alegreya'), document.fonts.load('italic 400 30px Alegreya')]).then(
-      ([i]) => vivo && setImagens(i),
-    )
+    void Promise.all([document.fonts.load('700 30px Alegreya'), document.fonts.load('italic 400 30px Alegreya')]).then(() => vivo && setPronto(true))
     return () => {
       vivo = false
     }
   }, [])
   useEffect(() => {
-    if (!imagens) return
+    if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharRegiao(tela.current!, regiao, imagens, marcado)
+      desenharRegiao(tela.current!, regiao, marcado)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
-  }, [regiao, imagens, marcado])
+  }, [regiao, pronto, marcado])
 
   const mudar = (nova: Regiao) => {
     if (nova === regiao) return false
@@ -377,6 +375,7 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
               terreno={terreno}
               tipo={tipo}
               estilo={regiao.estilo}
+              visao={visaoDe(regiao)}
               aoEscolher={setFerramenta}
               aoEscolherTerreno={setTerreno}
               aoEscolherTipo={setTipo}
@@ -435,6 +434,16 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
             regiao.estilo,
             (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
           )}
+          {regiao.estilo !== 'pergaminho' &&
+            segmentos(
+              'Casas',
+              [
+                { valor: 'pintado', nome: 'Com fachada' },
+                { valor: 'cima', nome: 'Vistas de cima' },
+              ],
+              regiao.casas ?? 'pintado',
+              (v) => mudar(v === (regiao.casas ?? 'pintado') ? regiao : { ...regiao, casas: v === 'cima' ? 'cima' : undefined }),
+            )}
           <label className="mapa__marca">
             <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
             Os jogadores podem ver este mapa
