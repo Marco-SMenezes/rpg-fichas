@@ -104,3 +104,37 @@ test('o jogador vê a cidade liberada e toca numa casa revelada', async ({ page 
   await expect(page.getByRole('region', { name: 'O Javali' })).toBeVisible()
   expect(erros).toEqual([])
 })
+
+test('no quadriculado a construção e a rua se prendem aos quadrados, e o livre volta ao de antes', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  type Presa = { grade?: boolean; pecas: { x: number; y: number }[]; ruas: { x: number; y: number }[][] }
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: Presa }).dados
+  await page.getByRole('button', { name: 'Quadriculado', exact: true }).click()
+
+  await tocar(page, 0.31, 0.29)
+  await expect.poll(() => dados().pecas.map((p) => [p.x % 50, p.y % 50])).toEqual([[25, 25]])
+
+  await page.getByRole('button', { name: 'Rua', exact: true }).click()
+  const tela = page.getByRole('img', { name: /^Mapa / })
+  await tela.scrollIntoViewIfNeeded()
+  const q = (await tela.boundingBox())!
+  await page.mouse.move(q.x + q.width * 0.1, q.y + q.height * 0.6)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * 0.6, q.y + q.height * 0.62, { steps: 8 })
+  await page.mouse.move(q.x + q.width * 0.62, q.y + q.height * 0.8, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => dados().ruas.length).toBe(1)
+  expect(dados().ruas[0]!.every((p) => p.x % 50 === 25 && p.y % 50 === 25)).toBe(true)
+
+  await page.getByRole('button', { name: 'Livre', exact: true }).click()
+  await page.getByRole('button', { name: 'Construir', exact: true }).click()
+  await tocar(page, 0.713, 0.317)
+  await expect.poll(() => dados().pecas.length).toBe(2)
+  expect(dados().pecas[1]!.x % 50).not.toBe(25)
+  expect(dados().grade).toBeUndefined()
+  expect(erros).toEqual([])
+})
