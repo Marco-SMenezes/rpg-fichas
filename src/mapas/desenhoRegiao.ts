@@ -515,6 +515,14 @@ const ENFEITES: Record<
   picos: { passo: 52, semente: 67, qual: (s) => ['pico', 22 + s * 24] },
 }
 
+/** Onde o lugar aparece: nos hexágonos, o povoado vai para o meio da casa mais perto. */
+function noMapa(r: Regiao, l: Lugar): XY {
+  const X = l.x * CELULA
+  const Y = l.y * CELULA
+  if (r.estilo !== 'hexagonos' || l.tipo === 'nome' || l.tipo === 'navio') return [X, Y]
+  return centros().sort((a, b) => Math.hypot(a[0] - X, a[1] - Y) - Math.hypot(b[0] - X, b[1] - Y))[0]!
+}
+
 /** `marcado`: o lugar escolhido, que ganha um anel. */
 export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null) {
   canvas.width = LARGURA * ESCALA
@@ -569,7 +577,11 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   }
 
   // Árvores, serras e tufos não cobrem rio, estrada nem lugar.
-  const lugares = r.lugares.map((l) => ({ ...l, X: l.x * CELULA, Y: l.y * CELULA }))
+  // Nos hexágonos, o povoado ocupa a casa em que está.
+  const lugares = r.lugares.map((l) => {
+    const [X, Y] = noMapa(r, l)
+    return { ...l, X, Y }
+  })
   const caminhos = [...rios, ...estradas].map((l) => l.map(([x, y]) => ({ x, y })))
   const livre = (x: number, y: number, raio: number) =>
     lugares.every(
@@ -663,7 +675,8 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const visao = visaoDe(r)
   const povoados = lugares.filter((l): l is typeof l & { tipo: Exclude<TipoDeLugar, 'nome'> } => l.tipo !== 'nome').sort((a, b) => a.Y - b.Y)
   // Em volta de cada povoado, árvores soltas e pedras do próprio mapa, para ele não começar do nada.
-  if (chao)
+  const hex = estilo === 'hexagonos'
+  if (chao && !hex)
     for (const l of povoados) {
       if (l.tipo === 'navio' || l.tipo === 'palafitas') continue
       const raio = LADOS[l.tipo] * PORTE * 0.46
@@ -678,7 +691,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     }
 
   // O chão de baixo de cada coisa vai todo antes, para uma mancha não cobrir a vizinha.
-  for (const l of povoados) {
+  for (const l of hex ? [] : povoados) {
     const rx = l.tipo === 'navio' || l.tipo === 'palafitas' ? 0 : (l.tipo === 'cidade' ? 118 : LADOS[l.tipo] * 0.4) * PORTE
     if (chao && rx) patio(g, chao, l.X, l.Y, rx, rx * 0.66)
     else if (!chao) terreiro(g, l, l.X, l.Y, '140,104,62')
@@ -703,25 +716,41 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       else if (p.planta !== 'pedra') enterrar(camada, chao, p.x, p.y + (p.planta === 'junco' ? 2 : 0), p.r * 0.8, p.planta === 'junco' ? 4 : 6)
     },
   ])
-  for (const l of povoados)
-    desenhos.push([
+  const povoar = (em: Ctx, l: (typeof povoados)[number]) => {
+    // Nos hexágonos o povoado enche a casa, e pode passar um pouco da beira.
+    const porte = hex && l.tipo !== 'navio' ? (RAIO * 2.1) / LADOS[l.tipo] : PORTE
+    em.save()
+    em.translate(l.X, l.Y)
+    em.scale(porte, porte)
+    desenharPovoado(em, l.tipo, visao, 0, -6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA)
+    em.restore()
+  }
+  if (!hex)
+    for (const l of povoados)
       // No pergaminho o povoado segue por cima de tudo.
-      chao ? l.Y + LADOS[l.tipo] * PORTE * 0.14 : ALTURA * 2 + l.Y,
-      () => {
-        camada.save()
-        camada.translate(l.X, l.Y)
-        camada.scale(PORTE, PORTE)
-        desenharPovoado(camada, l.tipo, visao, 0, -6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA)
-        camada.restore()
-      },
-    ])
+      desenhos.push([chao ? l.Y + LADOS[l.tipo] * PORTE * 0.14 : ALTURA * 2 + l.Y, () => povoar(camada, l)])
   desenhos.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
 
   if (chao) {
     assentar(g, camada, base, pintado ? 0.2 : 0.15)
     granular(g, pintado ? 0.15 : 0.1)
   }
-  if (estilo === 'hexagonos') grade(g, 0.2)
+  if (hex && chao) {
+    grade(g, 0.2)
+    // A casa do povoado vira o chão dele. As linhas ficam todas por baixo das construções.
+    for (const l of povoados) {
+      if (l.tipo === 'navio') continue
+      hexagono(g, l.X, l.Y)
+      g.fillStyle = l.tipo === 'palafitas' ? 'rgba(122,152,140,.9)' : 'rgba(189,152,99,.82)'
+      g.fill()
+      g.strokeStyle = TINTA
+      g.lineWidth = 2.6
+      g.stroke()
+    }
+    const casario = camadaDe(g)
+    for (const l of povoados) povoar(casario, l)
+    assentar(g, casario, base, 0.12)
+  }
 
   const letra = pintado ? { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)' } : {}
   for (const l of lugares) {
@@ -734,7 +763,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     g.strokeStyle = '#d0783f'
     g.lineWidth = 6
     g.beginPath()
-    g.ellipse(marcado.x * CELULA, marcado.y * CELULA + 4, vao(marcado.tipo) + 14, (vao(marcado.tipo) + 14) * 0.65, 0, 0, 7)
+    g.ellipse(noMapa(r, marcado)[0], noMapa(r, marcado)[1] + 4, vao(marcado.tipo) + 14, (vao(marcado.tipo) + 14) * 0.65, 0, 0, 7)
     g.stroke()
   }
 
