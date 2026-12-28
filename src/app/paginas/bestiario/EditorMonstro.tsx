@@ -9,7 +9,7 @@ import { BarraDaAba } from '../../componentes/BarraDaAba'
 import { PAPEIS, papelDe, type PapelDePersonagem } from '../../../bestiario/papeis'
 import { CampoRetrato } from '../../componentes/CampoRetrato'
 import { Confirmar } from '../../componentes/Confirmar'
-import { gerarBloco } from '../../../bestiario/fichaDoMestre'
+import { pedidoDaTroca, refazerFicha } from '../../../bestiario/fichaDoMestre'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { Topo } from '../../componentes/Topo'
@@ -159,6 +159,7 @@ function Editor({ m }: { m: Monstro }) {
   const [refazendo, setRefazendo] = useState(false)
   const [aba, setAba] = useAbaLembrada('monstro:' + m.id, 'geral') as [AbaDoEditor, (a: AbaDoEditor) => void]
   const mudar = (parte: Partial<Monstro>) => meusMonstros.salvar({ ...m, ...parte })
+  const troca = pedidoDaTroca(m)
   const texto = (k: keyof Monstro, rotulo: string, dica = '') => (
     <label className="campo">
       <span className="rotulo">{rotulo}</span>
@@ -275,7 +276,7 @@ function Editor({ m }: { m: Monstro }) {
                       opcoes={classesDoSite()}
                       vazio="Sem classe"
                       sortear
-                      aoMudar={(v) => mudar({ classe: v || undefined })}
+                      aoMudar={(v) => mudar({ classe: v ? [v, nivelDaClasse(m.classe ?? '').nivel].filter(Boolean).join(' ') : undefined })}
                     />
                     {m.classe && (
                       <>
@@ -301,8 +302,29 @@ function Editor({ m }: { m: Monstro }) {
                   </>
                 )}
                 <Lista rotulo="Tendência" valor={m.tendencia} opcoes={TENDENCIAS} sortear aoMudar={(v) => mudar({ tendencia: v })} />
-                <Lista rotulo="Tamanho" valor={m.tamanho} opcoes={TAMANHOS} ajuda={ESPACO_DO_TAMANHO[m.tamanho]} semVazio sortear aoMudar={(v) => mudar({ tamanho: v })} />
+                <Lista
+                  rotulo="Tamanho"
+                  valor={m.tamanho}
+                  opcoes={TAMANHOS}
+                  ajuda={ESPACO_DO_TAMANHO[m.tamanho]}
+                  semVazio
+                  sortear
+                  aoMudar={(v) => mudar({ tamanho: v })}
+                />
               </div>
+              {troca && (
+                <div className="nota" role="status">
+                  <p>
+                    A raça ou a classe mudou, mas o resto da ficha ainda é da anterior. Atualizar recalcula atributos, CA, vida, perícias, idiomas,
+                    traços, ataques e magias, inclusive o que você ajustou à mão neles.
+                  </p>
+                  <div className="acoes">
+                    <button type="button" className="botao botao--primario" onClick={() => meusMonstros.salvar(refazerFicha(m, pedidoDaTroca(m)!))}>
+                      Atualizar ficha
+                    </button>
+                  </div>
+                </div>
+              )}
             </section>
             {m.origem === 'meu' && (
               <section className="bloco">
@@ -496,12 +518,10 @@ function Editor({ m }: { m: Monstro }) {
 
       <Confirmar
         aberto={refazendo}
-        titulo="Refazer pelo motor? O que você editou à mão será substituído."
+        titulo="Refazer pelo motor? Atributos, CA, vida, perícias, traços e magias serão substituídos."
         acao="Refazer"
         aoConfirmar={() => {
-          const g = m.geradoPor!
-          const novo = gerarBloco({ ...g, nome: m.nome }, papelDe(m), Math.random)
-          meusMonstros.salvar({ ...novo, id: m.id, foto: m.foto, criadoEm: m.criadoEm })
+          meusMonstros.salvar(refazerFicha(m, pedidoDaTroca(m) ?? { ...m.geradoPor!, nome: m.nome }))
           setRefazendo(false)
         }}
         aoFechar={() => setRefazendo(false)}

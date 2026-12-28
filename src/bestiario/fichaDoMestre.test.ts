@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { CLASSES, RACAS } from '../regras/dnd5e/dados'
 import { calcularFicha } from '../regras/dnd5e/motor/ficha'
-import { atributosPadrao, gerarBloco, gerarPersonagem, opcoesDaEdicao, prioridadeDe, sortearPedido } from './fichaDoMestre'
+import {
+  atributosPadrao,
+  gerarBloco,
+  gerarPersonagem,
+  opcoesDaEdicao,
+  pedidoDaTroca,
+  prioridadeDe,
+  refazerFicha,
+  sortearPedido,
+} from './fichaDoMestre'
 
 /** Aleatório repetível (LCG), para o teste não oscilar. */
 const semente = (n: number) => () => {
@@ -82,5 +91,39 @@ describe('bloco do personagem gerado', () => {
   it('cada edição só sorteia o que é dela', () => {
     const p = sortearPedido({ edicao: '2014' }, semente(9))
     expect(p.classeId.endsWith('-24')).toBe(false)
+  })
+})
+
+describe('trocar raça ou classe de quem foi gerado', () => {
+  const gerado = () => {
+    const pedido = sortearPedido({ edicao: '2014', racaId: 'humano', classeId: 'bruxo', nivel: 3 }, semente(7))
+    const m = gerarBloco({ ...pedido, nome: 'Rosa' }, 'npc', semente(8))
+    return {
+      ...m,
+      tracos: [{ nome: 'Objetivo', texto: 'Quer voltar.' }, ...m.tracos, { nome: 'Segredo', texto: 'Escrito à mão.' }],
+    }
+  }
+  const elfo = RACAS.find((r) => r.id === 'elfo')!
+
+  it('sem troca não há o que atualizar', () => {
+    expect(pedidoDaTroca(gerado(), semente(1))).toBeNull()
+  })
+
+  it('a ficha passa a ser da raça e da classe novas, mantendo o que é do personagem', () => {
+    const antes = gerado()
+    const m = { ...antes, subtipo: elfo.nome.toLowerCase(), classe: 'Patrulheiro' }
+    const pedido = pedidoDaTroca(m, semente(2))!
+    expect(pedido).toMatchObject({ racaId: 'elfo', classeId: 'patrulheiro', nivel: 3 })
+    const novo = refazerFicha(m, pedido, semente(3))
+    expect(novo.id).toBe(antes.id)
+    expect(novo.nome).toBe('Rosa')
+    expect(novo.tendencia).toBe(antes.tendencia)
+    expect(novo.classe).toMatch(/^Patrulheiro 3/)
+    expect(novo.geradoPor).toMatchObject({ racaId: 'elfo', classeId: 'patrulheiro' })
+    const nomes = novo.tracos.map((t) => t.nome)
+    expect(nomes).toContain('Objetivo')
+    expect(nomes).toContain('Segredo')
+    expect(nomes).not.toContain('Magia de Pacto')
+    expect(pedidoDaTroca(novo, semente(4))).toBeNull()
   })
 })

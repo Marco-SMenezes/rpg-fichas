@@ -306,6 +306,10 @@
   border-radius: 0 var(--raio) var(--raio) 0;
 }
 
+.nota .acoes {
+  margin-top: var(--e-8);
+}
+
 /* ---------- Diálogo ---------- */
 .dialogo {
   border: 1px solid var(--linha-forte);
