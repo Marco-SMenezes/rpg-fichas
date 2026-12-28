@@ -43,3 +43,12 @@ describe('equipamento por edição', () => {
     expect(motivoDeBloqueio(agonizante, 2, {}, ['raio-mistico-24'])).toBeNull()
   })
 })
+
+describe('2024: veneno básico, óleo e Resiliente', () => {
+  it('o texto de 2024 não é o de 2014', () => {
+    expect(descricaoDoItem('venenoBasico', '2024')[0]).toContain('Ação bônus')
+    expect(descricaoDoItem('venenoBasico', '2014')[0]).toContain('Constituição')
+    expect(descricaoDoItem('oleo', '2024')[0]).toContain('resistência de Destreza')
+    expect(descricaoDoItem('oleo', '2014')[0]).not.toContain('resistência de Destreza')
+  })
+})

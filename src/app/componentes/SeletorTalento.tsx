@@ -1,7 +1,7 @@
 import { TALENTOS, TALENTO_POR_ID } from '../../regras/dnd5e/dados/talentos'
 import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../regras/dnd5e/livros'
 import { semIdiomasConhecidos } from '../../regras/dnd5e/motor/idiomas'
-import type { CategoriaDeTalento, Talento, TalentoEscolhido } from '../../regras/dnd5e/tipos'
+import type { Atributo, CategoriaDeTalento, Talento, TalentoEscolhido } from '../../regras/dnd5e/tipos'
 import { useLivrosAtivos } from '../livros'
 import { SeloEdicao } from './SeloEdicao'
 import { EscolhaEmPainel } from './EscolhaEmPainel'
@@ -14,6 +14,8 @@ interface Props {
   rotulo?: string
   /** Idiomas que o personagem já fala: somem das escolhas de idioma do talento (Linguista). */
   idiomasConhecidos?: readonly string[]
+  /** Salvaguardas que o personagem já tem: o Resiliente de 2024 não as oferece. */
+  salvaguardas?: readonly Atributo[]
   /** Livros ligados (os da campanha, quando houver). Sem isto, valem os ligados neste aparelho. */
   ativos?: LivroId[]
   /** Regras de 2024: mostra só os talentos desta categoria (o já escolhido continua à vista). */
@@ -32,6 +34,7 @@ export function SeletorTalento({
   bloqueio = () => null,
   rotulo = 'Talento',
   idiomasConhecidos = [],
+  salvaguardas = [],
   ativos,
   categoria,
   fixo,
@@ -103,7 +106,8 @@ export function SeletorTalento({
               .filter(([k, v]) => k !== e.id && daSerie(k) === daSerie(e.id) && v)
               .map(([, v]) => v),
           )
-          const opcoes = e.idioma ? semIdiomasConhecidos(e.opcoes(escolhas), idiomasConhecidos, escolhas[e.id]) : e.opcoes(escolhas)
+          const todas = e.idioma ? semIdiomasConhecidos(e.opcoes(escolhas), idiomasConhecidos, escolhas[e.id]) : e.opcoes(escolhas)
+          const opcoes = t.id === 'resiliente-24' && e.id === 'atributo' ? todas.filter((o) => !salvaguardas.includes(o.id as Atributo)) : todas
           const atual = opcoes.find((o) => o.id === escolhas[e.id])
           return (
             <label key={e.id} className="campo">

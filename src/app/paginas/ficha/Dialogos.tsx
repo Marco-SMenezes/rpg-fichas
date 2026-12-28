@@ -12,6 +12,7 @@ import {
   requisitosDoNivel,
   escolhasDasLicoes,
   motivoDeBloqueio,
+  salvaguardasJaProficientes,
   magiasTravadas,
   requisitoDoTalento,
   type TrocaPermitida,
@@ -416,6 +417,7 @@ export function DialogoNivel({
             aoMudar={setTalento}
             bloqueio={(t) => requisitoDoTalento(p, t, req.novoNivel)}
             idiomasConhecidos={f.proficiencias.idiomas}
+            salvaguardas={salvaguardasJaProficientes(p)}
             ativos={ativos}
           />
         </>

@@ -1256,6 +1256,7 @@ export function PassoNiveis({ r, mudar }: PropsPasso) {
                       ? 'Já escolhido em outro nível.'
                       : faltaRacaDoTalento(t, r.racaId, r.subracaId)
                   }
+                  salvaguardas={obterClasse(r.classeId).resistencias}
                   idiomasConhecidos={idiomasDoRascunho(r)}
                 />
               ) : (

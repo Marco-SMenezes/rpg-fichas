@@ -605,10 +605,26 @@ export function requisitoDoTalento(p: Personagem, t: Talento, nivel = p.nivel): 
   return null
 }
 
-/** O que falta ou está errado nas escolhas do talento (ou null se está completo). */
-export function problemaNasEscolhasDoTalento(te: TalentoEscolhido, p?: Personagem): string | null {
+/** O Resiliente de 2024 só vale num atributo sem proficiência na salvaguarda (LdJ de 2024, p. 207); o de 2014, em qualquer um. */
+const PEDE_SALVAGUARDA_NOVA = new Set(['resiliente-24'])
+
+/** Atributos que o talento não pode pegar porque a ficha, sem ele, já tem a salvaguarda. */
+export function salvaguardasJaProficientes(p: Personagem): Atributo[] {
+  const semEle = { ...p, incrementos: p.incrementos.filter((i) => !PEDE_SALVAGUARDA_NOVA.has(i.talento?.id ?? '')) }
+  return Object.entries(calcularFicha(semEle).resistencias).flatMap(([a, r]) => (r.proficiente ? [a as Atributo] : []))
+}
+
+/**
+ * O que falta ou está errado nas escolhas do talento (ou null se está completo).
+ * `salvaguardas` são as que o personagem já tem; sem elas, saem da ficha `p`.
+ */
+export function problemaNasEscolhasDoTalento(te: TalentoEscolhido, p?: Personagem, salvaguardas?: readonly Atributo[]): string | null {
   const t = TALENTO_POR_ID[te.id]
   if (!t) return 'Escolha um talento.'
+  if (PEDE_SALVAGUARDA_NOVA.has(t.id) && te.escolhas?.atributo) {
+    const ja = salvaguardas ?? (p ? salvaguardasJaProficientes(p) : [])
+    if (ja.includes(te.escolhas.atributo as Atributo)) return `${t.nome}: escolha um atributo em que você ainda não tem proficiência na salvaguarda.`
+  }
   for (const e of t.escolhas ?? []) {
     const valor = te.escolhas?.[e.id]
     if (!valor || !e.opcoes(te.escolhas).some((o) => o.id === valor)) return `${t.nome}: escolha ${e.rotulo.toLowerCase()}.`

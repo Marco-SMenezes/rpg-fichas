@@ -121,6 +121,8 @@ const TEXTOS_DE_2024: Record<string, string> = {
   fogoAlquimico: 'No lugar de um ataque, arremessa a até 6 m: resistência de Destreza (CD 8 + Des + proficiência) ou 1d4 de fogo e o alvo pega fogo.',
   grilhoes: 'Prendem uma criatura Pequena ou Média Contida, Imobilizada ou Incapacitada (Prestidigitação CD 13). Escapar: Prestidigitação CD 20; arrebentar: Atletismo CD 25.',
   livro: 'Consultar um livro sobre o tema dá +5 no teste de Arcanismo, História, Natureza ou Religião.',
+  oleo: 'No lugar de um ataque, arremessa a até 6 m: resistência de Destreza (CD 8 + Des + proficiência) ou fica coberto e sofre 5 de fogo a mais se pegar fogo em 1 minuto. Derramado num quadrado de 1,5 m e aceso, queima 2 rodadas e causa 5 de fogo. Abastece lanterna ou lâmpada por 6 horas.',
+  venenoBasico: 'Ação bônus para passar numa arma ou em três munições: o próximo dano perfurante ou cortante soma 1d4 de veneno. Dura 1 minuto ou até causar o dano.',
   mapa: 'Consultar um mapa detalhado dá +5 em Sobrevivência para achar o caminho naquele lugar.',
   pocaoDeCura: 'Ação bônus para beber ou dar a alguém: devolve 2d4+2 pontos de vida.',
 }

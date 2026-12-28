@@ -1,4 +1,4 @@
-import { obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
+import { obterClasse, obterRaca, obterSubraca } from '../../../regras/dnd5e/dados'
 import { ATRIBUTOS } from '../../../regras/dnd5e/dados/atributos'
 import { aumentosDaEspecieValem, aumentosLivres, aumentoDoAntecedente, pesosDosAumentosLivres, somarAumentos } from '../../../regras/dnd5e/motor/ficha'
 import { aumentosDoTalento } from '../../../regras/dnd5e/motor/talentos'
@@ -39,7 +39,7 @@ export function pendenciaNiveis(r: Rascunho): string | null {
     if (req.escolherSubclasse && !r.subclasseId) return 'Escolha o arquétipo.'
     const talento = r.talentosDeNivel?.[req.novoNivel]
     if (req.incremento && talento) {
-      const erro = problemaNasEscolhasDoTalento(talento)
+      const erro = problemaNasEscolhasDoTalento(talento, undefined, obterClasse(r.classeId).resistencias)
       if (erro) return `${req.novoNivel}º nível: ${erro}`
     } else if (req.incremento) {
       const inc = r.incrementos[req.novoNivel] ?? {}
