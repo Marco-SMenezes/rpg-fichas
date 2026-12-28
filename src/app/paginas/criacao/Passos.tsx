@@ -786,8 +786,10 @@ export function PassoAtributos({ r, mudar }: PropsPasso) {
       </div>
 
       {r.metodoAtributos === 'compra' && (
-        <p className="nota numeros" aria-live="polite">
-          {PONTOS_DISPONIVEIS - gastos} de {PONTOS_DISPONIVEIS} pontos restantes. Valores de 8 a 15 (LdJ p. 13).
+        <p className="nota pontos numeros" aria-live="polite">
+          <span className="rotulo pontos__rotulo">Pontos restantes</span>
+          <span className="pontos__numero">{PONTOS_DISPONIVEIS - gastos}</span> de {PONTOS_DISPONIVEIS}
+          <span className="pontos__palavras"> pontos restantes</span>. Valores de 8 a 15 (LdJ p. 13).
         </p>
       )}
       {r.metodoAtributos === 'padrao' && <p className="nota">Distribua 15, 14, 13, 12, 10 e 8 entre os atributos (LdJ p. 13).</p>}
