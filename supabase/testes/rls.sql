@@ -1455,3 +1455,45 @@ exception when raise_exception then
   raise notice 'ok: pedido vencido não aprova';
 end $$;
 reset role;
+
+-- Mapa de região para os jogadores (0043): a mesa lê só a vista que o mestre liberou.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into campanhas (nome) values ('Vale');
+select set_config('tomo.vale', (select id::text from campanhas where nome = 'Vale'), false);
+select set_config('tomo.vale_codigo', (select codigo from campanhas where nome = 'Vale'), false);
+insert into mapas (campanha_id, nome, dados) values (current_setting('tomo.vale')::uuid, 'Reino', '{"regiao":1}');
+select set_config('tomo.reino', (select id::text from mapas where nome = 'Reino'), false);
+insert into regioes_dos_jogadores (mapa_id, campanha_id, nome, dados)
+  values (current_setting('tomo.reino')::uuid, current_setting('tomo.vale')::uuid, 'Reino', '{"regiao":1}');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select entrar_na_campanha(current_setting('tomo.vale_codigo'));
+select pg_temp.esperar((select count(*) from regioes_dos_jogadores) = 1, 'jogador lê a região liberada');
+select pg_temp.esperar((select count(*) from mapas) = 0, 'jogador continua sem ler o mapa inteiro');
+update regioes_dos_jogadores set nome = 'do jogador';
+delete from regioes_dos_jogadores;
+do $$ begin
+  insert into regioes_dos_jogadores (mapa_id, campanha_id, nome, dados)
+    values (current_setting('tomo.reino')::uuid, current_setting('tomo.vale')::uuid, 'x', '{}');
+  raise exception 'FALHOU: jogador publicou uma região';
+exception when others then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: jogador não publica região';
+end $$;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.esperar((select nome from regioes_dos_jogadores) = 'Reino', 'jogador não muda nem apaga a região');
+select pg_temp.como('00000000-0000-0000-0000-00000000000c');
+select pg_temp.esperar((select count(*) from regioes_dos_jogadores) = 0, 'quem não está na mesa não vê a região');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+-- O mapa precisa ser da campanha da linha: outra campanha do mestre não serve.
+insert into campanhas (nome) values ('Vale2');
+do $$ begin
+  update regioes_dos_jogadores set campanha_id = (select id from campanhas where nome = 'Vale2');
+  raise exception 'FALHOU: região em campanha alheia';
+exception when others then
+  if sqlerrm like 'FALHOU%' then raise; end if;
+  raise notice 'ok: a região fica na campanha do mapa';
+end $$;
+delete from mapas where id = current_setting('tomo.reino')::uuid;
+select pg_temp.esperar((select count(*) from regioes_dos_jogadores) = 0, 'apagar o mapa tira a vista dos jogadores');
+delete from campanhas where nome in ('Vale', 'Vale2');
+reset role;

@@ -14,6 +14,7 @@ import { filtrarMonstros, ndComoNumero, TIPOS_DE_MONSTRO, type FiltroDeMonstros 
 import { carregarSRD } from '../../regras/dnd5e/dados/monstros/srd'
 import type { Monstro } from '../../regras/dnd5e/dados/monstros/tipos'
 import { BlocoMonstro } from '../componentes/BlocoMonstro'
+import { Colunas, useItemAberto } from '../componentes/Colunas'
 import { RetratoDeMonstro } from '../componentes/IconeDeMonstro'
 import { comFoto, useFotosDeMonstros } from '../../bestiario/fotos'
 import { Icone, type NomeIcone } from '../componentes/Icone'
@@ -97,8 +98,9 @@ function Item({
 }) {
   const { favoritos, alternar } = useFavoritos()
   const fixo = favorito ? favoritos.has(favorito) : false
+  const estado = useItemAberto(favorito, aberto)
   return (
-    <details className="compendio__item" open={aberto || undefined}>
+    <details className="compendio__item" {...estado}>
       <summary>
         <span className="guia__seta" aria-hidden="true">
           <Icone nome="avancar" tamanho={18} />
@@ -426,7 +428,7 @@ function Grupo({
       ) : (
         <Contagem n={n} total={totalGeral} nome={nome} />
       )}
-      <div className="compendio__lista">{children}</div>
+      <Colunas>{children}</Colunas>
       {limite && n > limite && (
         <button type="button" className="botao botao--fantasma guia__ver-todas" onClick={aoVerTodas}>
           Ver todas ({n}) em {titulo}
@@ -822,8 +824,16 @@ function ItemMonstro({ m, aberto }: { m: Monstro; aberto?: boolean }) {
   const { favoritos, alternar } = useFavoritos()
   const chave = `monstros:${m.id}`
   const fixo = favoritos.has(chave)
+  const estado = useItemAberto(chave, aberto)
   return (
-    <details className="compendio__item" open={aberto || undefined} onToggle={(e) => setVisto(e.currentTarget.open)}>
+    <details
+      className="compendio__item"
+      open={estado.open}
+      onToggle={(e) => {
+        estado.onToggle(e)
+        setVisto(e.currentTarget.open)
+      }}
+    >
       <summary>
         <span className="guia__seta" aria-hidden="true">
           <Icone nome="avancar" tamanho={18} />
@@ -908,11 +918,11 @@ function Monstros({
           Elenco{meus.length ? ` (${meus.length})` : ''}
         </a>
       </div>
-      <div className="compendio__lista">
+      <Colunas>
         {mostrados.map((m) => (
           <ItemMonstro key={m.id} m={m} />
         ))}
-      </div>
+      </Colunas>
       <p className="suave compendio__credito">{CREDITO_SRD}</p>
     </>
   )

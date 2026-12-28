@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { COLUNAS, LINHAS, apagarEm, ehRegiao, normalizarRegiao, pintar, porLugar, regiaoVazia, simplificar, tracar } from './regiao'
+import {
+  COLUNAS,
+  LINHAS,
+  apagarEm,
+  ehRegiao,
+  normalizarRegiao,
+  pintar,
+  porLugar,
+  regiaoVazia,
+  simplificar,
+  tracar,
+  vistaDosJogadores,
+} from './regiao'
 
 const em = (t: string, x: number, y: number) => t[y * COLUNAS + x]
 
@@ -89,5 +101,26 @@ describe('mapa de região', () => {
     expect(r.estilo).toBe('pintado')
     expect(r.rios).toEqual([])
     expect(r.lugares).toEqual([])
+  })
+
+  it('aos jogadores vão só os lugares revelados, sem as ligações do mestre', () => {
+    let r = porLugar(regiaoVazia(), { x: 1, y: 1, tipo: 'vila', nome: 'Aberta', revelado: true, mapaId: 'm1', anotacaoId: 'n1' })
+    r = porLugar(r, { x: 9, y: 9, tipo: 'ruina', nome: 'Secreta' })
+    const vista = vistaDosJogadores({ ...r, jogadores: true })
+    expect(vista.lugares).toEqual([{ x: 1, y: 1, tipo: 'vila', nome: 'Aberta' }])
+    expect(JSON.stringify(vista)).not.toContain('Secreta')
+  })
+
+  it('com o mapa todo, vão todos os lugares, ainda sem as ligações', () => {
+    let r = porLugar(regiaoVazia(), { x: 1, y: 1, tipo: 'vila', nome: 'Aberta', descricao: 'feira', mapaId: 'm1' })
+    r = porLugar(r, { x: 9, y: 9, tipo: 'ruina', nome: 'Secreta' })
+    const vista = vistaDosJogadores({ ...r, jogadores: true, mapaTodo: true })
+    expect(vista.lugares.map((l) => l.nome)).toEqual(['Aberta', 'Secreta'])
+    expect(vista.lugares[0]).toEqual({ x: 1, y: 1, tipo: 'vila', nome: 'Aberta', descricao: 'feira' })
+  })
+
+  it('o banco guarda as escolhas de quem vê', () => {
+    const r = { ...porLugar(regiaoVazia(), { x: 1, y: 1, tipo: 'vila', nome: 'a', revelado: true }), jogadores: true, mapaTodo: true }
+    expect(normalizarRegiao(r)).toEqual(r)
   })
 })

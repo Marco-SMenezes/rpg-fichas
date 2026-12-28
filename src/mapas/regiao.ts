@@ -47,6 +47,8 @@ export interface Lugar extends Ponto {
   anotacaoId?: string
   /** Mapa de batalha ligado ao lugar. */
   mapaId?: string
+  /** Os jogadores veem este lugar. */
+  revelado?: boolean
 }
 export interface Regiao {
   regiao: 1
@@ -55,6 +57,10 @@ export interface Regiao {
   rios: Ponto[][]
   estradas: Ponto[][]
   lugares: Lugar[]
+  /** Os jogadores veem este mapa. */
+  jogadores?: boolean
+  /** Todos os lugares, não só os revelados. */
+  mapaTodo?: boolean
 }
 
 const MAX_TRACOS = 60
@@ -107,6 +113,7 @@ export function normalizarRegiao(x: unknown): Regiao {
         ...(descricao && { descricao }),
         ...(anotacaoId && { anotacaoId }),
         ...(mapaId && { mapaId }),
+        ...(l.revelado === true && { revelado: true }),
       }
     })
   return {
@@ -116,6 +123,25 @@ export function normalizarRegiao(x: unknown): Regiao {
     rios: tracos(d.rios),
     estradas: tracos(d.estradas),
     lugares,
+    ...(d.jogadores === true && { jogadores: true }),
+    ...(d.mapaTodo === true && { mapaTodo: true }),
+  }
+}
+
+/**
+ * O que sai do aparelho do mestre para os jogadores: o terreno, os caminhos e os lugares revelados
+ * (ou todos, com o mapa todo). Anotação e mapa de batalha ligados ficam com o mestre.
+ */
+export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, mapaTodo }: Regiao): Regiao {
+  return {
+    regiao: 1,
+    estilo,
+    terreno,
+    rios,
+    estradas,
+    lugares: lugares
+      .filter((l) => mapaTodo || l.revelado)
+      .map(({ x, y, tipo, nome, descricao }) => ({ x, y, tipo, nome, ...(descricao && { descricao }) })),
   }
 }
 

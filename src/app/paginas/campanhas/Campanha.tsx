@@ -33,6 +33,8 @@ import { caminho, irPara, type AbaDaCampanha } from '../../rotas'
 import { Anotacoes } from './Anotacoes'
 import { Combate } from './Combate'
 import { Mapas } from './Mapas'
+import { RegioesLiberadas } from './RegioesLiberadas'
+import { listarRegioesLiberadas } from '../../../nuvem/mapas'
 import { AcoesDoMembro } from './AcoesDoMembro'
 import { OpcoesDeRegra } from './OpcoesDeRegra'
 import { regrasDeCampanha } from '../../../regras/sistemas'
@@ -111,7 +113,10 @@ function ConteudoCampanha({
   const mesa = useCarga(() => mesaDaCampanha(c.id), [c.id, c.meuPersonagem])
   // O escudo só existe para o mestre; jogador que abrir o endereço vê a campanha.
   const temTesouro = c.souMestre && c.sistema === 'dnd5e'
-  const abaReal = ((aba === 'escudo' || aba === 'trilhas' || aba === 'mapas') && !c.souMestre) || (aba === 'tesouro' && !temTesouro) ? null : aba
+  // O jogador só tem a aba Mapas quando o mestre libera um mapa de região (ou quando abre o endereço dela).
+  const liberadas = useCarga(() => (c.souMestre ? Promise.resolve([]) : listarRegioesLiberadas(c.id)), [c.id, c.souMestre, aba])
+  const temMapas = c.souMestre || aba === 'mapas' || !!liberadas.dados?.length
+  const abaReal = ((aba === 'escudo' || aba === 'trilhas') && !c.souMestre) || (aba === 'tesouro' && !temTesouro) ? null : aba
   const [editando, setEditando] = useState(false)
   return (
     <>
@@ -157,7 +162,7 @@ function ConteudoCampanha({
           <Icone nome="espadas" />
           Combate
         </a>
-        {c.souMestre && (
+        {temMapas && (
           <a className="abas-ficha__aba" href={caminho.campanha(c.id, 'mapas')} aria-current={abaReal === 'mapas' ? 'page' : undefined}>
             <Icone nome="bussola" />
             Mapas
@@ -191,7 +196,11 @@ function ConteudoCampanha({
       {aba === 'combate' ? (
         <Combate c={c} />
       ) : abaReal === 'mapas' ? (
-        <Mapas c={c} abrir={nota} />
+        c.souMestre ? (
+          <Mapas c={c} abrir={nota} />
+        ) : (
+          <RegioesLiberadas c={c} />
+        )
       ) : aba === 'anotacoes' ? (
         <Anotacoes c={c} abrirNota={nota} />
       ) : abaReal === 'escudo' ? (

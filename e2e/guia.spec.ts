@@ -115,4 +115,24 @@ test.describe('guia', () => {
     expect(new Set(caixas).size).toBe(1)
     expect(await fileira.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true)
   })
+
+  test('abrir um item não mexe nas outras colunas, e o aberto continua aberto ao favoritar', async ({ page }, info) => {
+    test.skip(info.project.name !== 'computador', 'no celular é uma coluna só')
+    await page.getByRole('button', { name: 'Monstros', exact: true }).click()
+    const colunas = page.locator('.compendio__coluna')
+    await expect(colunas).toHaveCount(3)
+    const item = (coluna: number, linha: number) => colunas.nth(coluna).locator('details.compendio__item').nth(linha)
+    const topo = async (coluna: number) => (await item(coluna, 1).boundingBox())!.y
+    const nome = (await item(1, 0).locator('summary .compendio__titulo').innerText()).trim()
+    const antes = [await topo(0), await topo(2)]
+    await item(1, 0).locator('summary').click()
+    await expect(item(1, 0).locator('.compendio__corpo')).toBeVisible()
+    await page.waitForTimeout(600)
+    expect([await topo(0), await topo(2)]).toEqual(antes)
+    // Favoritar outro item reordena as colunas sem fechar o que estava aberto.
+    await item(2, 1)
+      .getByRole('button', { name: /^Favoritar/ })
+      .click()
+    await expect(page.locator('details.compendio__item[open] > summary .compendio__titulo', { hasText: nome })).toBeVisible()
+  })
 })

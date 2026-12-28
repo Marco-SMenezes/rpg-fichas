@@ -20,7 +20,7 @@ import {
 } from '../../../mapas/regiao'
 import { listarAnotacoes } from '../../../nuvem/anotacoes'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
-import { apagarMapa, salvarMapa, type MapaSalvo, type RegiaoSalva } from '../../../nuvem/mapas'
+import { apagarMapa, publicarRegiao, salvarMapa, type MapaSalvo, type RegiaoSalva } from '../../../nuvem/mapas'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
@@ -149,6 +149,8 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
       setEstado('Salvando…')
       try {
         await salvarMapa(salva.id, v.nome, v.regiao)
+        // Os jogadores recebem a mudança, ou perdem o mapa se o mestre desmarcou.
+        if (v.regiao.jogadores || gravado.current.regiao.jogadores) await publicarRegiao(c.id, salva.id, v.nome, v.regiao)
         gravado.current = v
         setEstado('Salvo')
         setErro('')
@@ -433,6 +435,16 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
             regiao.estilo,
             (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
           )}
+          <label className="mapa__marca">
+            <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
+            Os jogadores podem ver este mapa
+          </label>
+          {regiao.jogadores && (
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!!regiao.mapaTodo} onChange={(e) => mudar({ ...regiao, mapaTodo: e.target.checked || undefined })} />
+              Mostrar o mapa todo
+            </label>
+          )}
           <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
             <Icone nome="lixo" />
             Apagar mapa
@@ -493,6 +505,10 @@ export function EditorDeRegiao({ c, salva, mapas }: { c: MinhaCampanha; salva: R
                 value={edicao.lugar.descricao ?? ''}
                 onChange={(e) => campo({ descricao: e.target.value || undefined })}
               />
+            </label>
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!!edicao.lugar.revelado} onChange={(e) => campo({ revelado: e.target.checked || undefined })} />
+              Revelado para os jogadores
             </label>
             <label>
               Anotação ligada
