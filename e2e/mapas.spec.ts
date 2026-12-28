@@ -288,6 +288,8 @@ test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
     ],
     ['Poltrona', [[4, 6]]],
     ['Cadeira', [[7, 6]]],
+    ['Cadeira de nobre', [[7, 5]]],
+    ['Cadeira rústica', [[8, 6]]],
     ['Banco', [[8, 11]]],
     [
       'Barril',
@@ -302,7 +304,7 @@ test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
     for (const [x, y] of casas) await tocar(x, y)
   }
   const dados = () => (nuvem.tabela('mapas')[0] as { dados: { objetos: { tipo: string; giro?: number }[] } }).dados.objetos
-  await expect.poll(() => dados().length).toBe(20)
+  await expect.poll(() => dados().length).toBe(22)
   await escolher('Objeto', 'Canto do balcão')
   for (let i = 0; i < 3; i++) await tocar(9, 6)
   await expect.poll(() => dados().find((o) => o.tipo === 'balcao-canto')?.giro).toBe(3)
@@ -311,7 +313,7 @@ test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
   await page.screenshot({ path: `/tmp/fotos/lista-${test.info().project.name}.png` })
   await page.getByRole('group', { name: 'Objeto', exact: true }).getByRole('button', { name: 'Tirar objeto' }).click()
   await tocar(12, 3)
-  await expect.poll(() => dados().length).toBe(19)
+  await expect.poll(() => dados().length).toBe(21)
   expect(erros).toEqual([])
 })
 

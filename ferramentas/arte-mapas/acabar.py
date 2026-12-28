@@ -12,6 +12,9 @@ from fogo import FOGOS, acender
 ALTA = int(os.environ.get('ALTA') or 1)  # ALTA=3 gera as peças com o triplo de pixels por lado
 PX, LADO = 96, 4 * 96
 TINTA = np.array([.09, .055, .04], np.float32)
+# Peças soltas que fazem sombra no chão (as mesmas de OBJETOS em gerar.py).
+COM_SOMBRA = {'pilar', 'bau', 'escada', 'mesa', 'cama', 'barril', 'cadeira', 'cadeira-nobre', 'cadeira-rustica', 'banqueta',
+              'poltrona', 'banco', 'mesa-redonda', 'mesa-comprida', 'estante', 'vaso', 'arvore', 'arbusto'}
 # (limite das normais, espessura, força do traço)
 TRACO = {'pintado': (.28, .8, .8), 'semi': (.4, .5, .4), 'realista': None}
 # cor de base, das cristas e das partes fundas
@@ -61,6 +64,17 @@ def ruido(forma, sigma, semente):
     r = np.random.default_rng(semente).standard_normal(forma).astype(np.float32)
     r = ndimage.gaussian_filter(r, sigma, mode='wrap')
     return r / r.std()
+
+
+def desvanecer(imagem, casa):
+    """A sombra que chega à beirada da foto some aos poucos, em vez de terminar numa linha reta."""
+    alto, largo = imagem.shape[:2]
+    y, x = np.mgrid[0:alto, 0:largo]
+    beira = np.minimum(np.minimum(x, largo - 1 - x), np.minimum(y, alto - 1 - y))
+    rampa = np.clip(beira / (casa * .15), 0, 1)
+    alfa = imagem[..., 3]
+    imagem[..., 3] = np.where(alfa > .85, alfa, alfa * rampa)
+    return imagem
 
 
 def acabar(estilo, cor, normais, pedacos, emenda):
@@ -133,6 +147,8 @@ def main(bruto, saida):
             pronta = acabar(estilo, cor, normais, pedacos, emenda)
             if nome in FOGOS:
                 pronta = acender(nome, pronta)
+            elif nome in COM_SOMBRA:
+                pronta = desvanecer(pronta, PX * ALTA)
             gravar(pronta, saida / estilo / f'{nome}.webp', emenda)
         for nome, cores in LIQUIDOS.items():
             # Líquidos e neve são lisos: em alta, é a mesma imagem ampliada.
