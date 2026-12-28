@@ -243,6 +243,8 @@ test('criar rápido por raça, classe e nível: ficha pelo motor, ND igual ao n�
   const janela = page.getByRole('dialog', { name: 'Criar rápido' })
   await janela.getByRole('group', { name: 'Papel' }).getByRole('button', { name: 'Aliado' }).click()
   await janela.getByRole('button', { name: 'Raça, classe e nível' }).click()
+  // Raça fixa: a sorteada pode ser o alto elfo, que tem Conjuração mesmo depois de virar bárbaro.
+  await janela.getByLabel('Raça', { exact: true }).selectOption('humano')
   await janela.getByLabel('Classe', { exact: true }).selectOption('mago')
   await janela.getByLabel('Nível (1 a 20)').fill('5')
   await janela.getByLabel('Nome (deixe vazio para sortear)').fill('Selene')
