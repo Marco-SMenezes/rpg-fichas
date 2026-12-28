@@ -1,6 +1,16 @@
 import { useState, type FormEvent } from 'react'
 import { codigoPorEmail, nuvemConfigurada } from '../../nuvem/config'
-import { confirmarCodigo, criarConta, entrarComSenha, enviarCodigo, resolverOutraConta, sair, sincronizar, verificarConta } from '../../nuvem/nuvem'
+import {
+  confirmarCodigo,
+  criarConta,
+  entrarComSenha,
+  enviarCodigo,
+  pedirNovaSenha,
+  resolverOutraConta,
+  sair,
+  sincronizar,
+  verificarConta,
+} from '../../nuvem/nuvem'
 import { caminho } from '../rotas'
 import { useNuvem } from '../estado'
 import { Dialogo } from './Dialogo'
@@ -43,11 +53,12 @@ export function ConteudoConta() {
 }
 
 function Entrar({ erroInicial }: { erroInicial?: string }) {
-  const [modo, setModo] = useState<'entrar' | 'criar' | 'codigo'>('entrar')
+  const [modo, setModo] = useState<'entrar' | 'criar' | 'codigo' | 'esqueci'>('entrar')
+  const [email, setEmail] = useState('')
   return (
     <div className="conta">
       <p>Entre para guardar as fichas na nuvem, abrir em qualquer aparelho e jogar em campanhas.</p>
-      {modo !== 'codigo' && (
+      {(modo === 'entrar' || modo === 'criar') && (
         <div className="segmentos" role="group" aria-label="Entrar ou criar conta">
           <button type="button" aria-pressed={modo === 'entrar'} onClick={() => setModo('entrar')}>
             Entrar
@@ -59,10 +70,19 @@ function Entrar({ erroInicial }: { erroInicial?: string }) {
       )}
       {modo === 'codigo' ? (
         <EntrarComCodigo erroInicial={erroInicial} aoVoltar={() => setModo('entrar')} />
+      ) : modo === 'esqueci' ? (
+        <EsqueciASenha email={email} aoMudarEmail={setEmail} aoVoltar={() => setModo('entrar')} />
       ) : (
-        <EntrarComSenha key={modo} criar={modo === 'criar'} erroInicial={erroInicial} />
+        <EntrarComSenha
+          key={modo}
+          criar={modo === 'criar'}
+          erroInicial={erroInicial}
+          email={email}
+          aoMudarEmail={setEmail}
+          aoEsquecer={() => setModo('esqueci')}
+        />
       )}
-      {modo !== 'codigo' && codigoPorEmail && (
+      {(modo === 'entrar' || modo === 'criar') && codigoPorEmail && (
         <button type="button" className="botao botao--fantasma" onClick={() => setModo('codigo')}>
           Entrar com código por e-mail
         </button>
@@ -72,8 +92,15 @@ function Entrar({ erroInicial }: { erroInicial?: string }) {
   )
 }
 
-function EntrarComSenha({ criar, erroInicial }: { criar: boolean; erroInicial?: string }) {
-  const [email, setEmail] = useState('')
+interface EntrarComSenhaProps {
+  criar: boolean
+  erroInicial?: string
+  email: string
+  aoMudarEmail: (email: string) => void
+  aoEsquecer: () => void
+}
+
+function EntrarComSenha({ criar, erroInicial, email, aoMudarEmail, aoEsquecer }: EntrarComSenhaProps) {
   const [senha, setSenha] = useState('')
   const [nome, setNome] = useState('')
   const [confirmacao, setConfirmacao] = useState('')
@@ -125,7 +152,7 @@ function EntrarComSenha({ criar, erroInicial }: { criar: boolean; erroInicial?: 
           spellCheck={false}
           required
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => aoMudarEmail(e.target.value)}
           placeholder="voce@exemplo.com…"
         />
       </label>
@@ -173,6 +200,71 @@ function EntrarComSenha({ criar, erroInicial }: { criar: boolean; erroInicial?: 
       <button type="submit" className="botao botao--primario" disabled={ocupado}>
         {ocupado ? 'Aguarde…' : criar ? 'Pedir conta' : 'Entrar'}
       </button>
+      {!criar && (
+        <button type="button" className="botao botao--fantasma" onClick={aoEsquecer}>
+          Esqueci minha senha
+        </button>
+      )}
+    </form>
+  )
+}
+
+function EsqueciASenha({ email, aoMudarEmail, aoVoltar }: { email: string; aoMudarEmail: (email: string) => void; aoVoltar: () => void }) {
+  const [enviado, setEnviado] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    setOcupado(true)
+    setErro('')
+    const falha = await pedirNovaSenha(email.trim())
+    setOcupado(false)
+    if (falha) setErro(falha)
+    else setEnviado(true)
+  }
+
+  if (enviado)
+    return (
+      <div className="conta conta--form">
+        <p role="status">
+          Se houver uma conta com <strong>{email.trim()}</strong>, o link chega em alguns minutos. Olhe também a caixa de spam.
+        </p>
+        <button type="button" className="botao" onClick={aoVoltar}>
+          Voltar para entrar
+        </button>
+      </div>
+    )
+
+  return (
+    <form className="conta conta--form" onSubmit={enviar}>
+      <label className="campo">
+        <span className="rotulo">E-mail</span>
+        <input
+          type="email"
+          name="email"
+          autoComplete="email"
+          inputMode="email"
+          spellCheck={false}
+          required
+          value={email}
+          onChange={(e) => aoMudarEmail(e.target.value)}
+          placeholder="voce@exemplo.com…"
+        />
+      </label>
+      {erro && (
+        <p className="aviso" role="alert">
+          {erro}
+        </p>
+      )}
+      <div className="acoes">
+        <button type="submit" className="botao botao--primario" disabled={ocupado}>
+          {ocupado ? 'Enviando…' : 'Enviar link'}
+        </button>
+        <button type="button" className="botao botao--fantasma" onClick={aoVoltar}>
+          Voltar
+        </button>
+      </div>
     </form>
   )
 }
