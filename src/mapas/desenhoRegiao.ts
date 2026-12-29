@@ -31,6 +31,8 @@ export const ALTURA = LINHAS * CELULA
  * para os detalhes não borrarem no celular. Aparelho com pouca memória fica com 2000.
  */
 export const ESCALA = typeof navigator !== 'undefined' && ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4 ? 2 : 3
+/** Enquanto o dedo leva um lugar o mapa é redesenhado a cada passo: menor, para o arrasto continuar leve. */
+export const ESCALA_DO_RASCUNHO = 1.2
 
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
@@ -686,14 +688,14 @@ export function lugarNaTela(r: Regiao, l: Lugar): Ponto {
 }
 
 /** `marcado`: o lugar escolhido, que ganha um anel. */
-export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null) {
-  canvas.width = LARGURA * ESCALA
-  canvas.height = ALTURA * ESCALA
+export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA) {
+  canvas.width = LARGURA * escala
+  canvas.height = ALTURA * escala
   const g = canvas.getContext('2d')
   if (!g) return
   const estilo: EstiloDeRegiao = r.estilo
   const pintado = estilo === 'pintado'
-  g.setTransform(ESCALA, 0, 0, ESCALA, 0, 0)
+  g.setTransform(escala, 0, 0, escala, 0, 0)
   g.imageSmoothingQuality = 'high'
   g.drawImage(fundo(r), 0, 0, LARGURA, ALTURA)
   g.lineCap = g.lineJoin = 'round'
@@ -851,7 +853,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     () => {
       // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
       const como = estilo === 'hexagonos' && (p.planta === 'pico' || p.planta === 'colina') ? 'mao' : visao
-      plantar(camada, p.planta, como, p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
+      plantar(camada, p.planta, como, p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, escala)
       if (!chao) return
       if (p.planta === 'pico' || p.planta === 'colina') enterrar(camada, chao, p.x, p.y - 2, p.r * 1.1, Math.round(p.r * 0.7))
       else if (p.planta !== 'pedra') enterrar(camada, chao, p.x, p.y + (p.planta === 'junco' ? 2 : 0), p.r * 0.8, p.planta === 'junco' ? 4 : 6)
@@ -863,7 +865,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     em.save()
     em.translate(l.X, l.Y)
     em.scale(porte, porte)
-    desenharPovoado(em, l.tipo, visao, 0, -6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA)
+    desenharPovoado(em, l.tipo, visao, 0, -6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, escala)
     em.restore()
   }
   if (!hex)
