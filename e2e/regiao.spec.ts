@@ -32,6 +32,17 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect.poll(() => dados().lugares).toMatchObject([{ nome: 'Pedravale', tipo: 'vila' }])
 
+  // O canvas é grande para não borrar no zoom; levando um lugar ele desenha menor, e volta ao soltar.
+  const tela = page.locator('canvas.regiao__tela')
+  await expect(tela).toHaveJSProperty('width', 3000)
+  const q = (await tela.boundingBox())!
+  await page.mouse.move(q.x + q.width * 0.4, q.y + q.height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * 0.6, q.y + q.height * 0.6, { steps: 5 })
+  await expect(tela).toHaveJSProperty('width', 1200)
+  await page.mouse.up()
+  await expect(tela).toHaveJSProperty('width', 3000)
+
   await abrirAjustes(page)
   for (const [botao, estilo] of [
     ['Pergaminho', 'pergaminho'],

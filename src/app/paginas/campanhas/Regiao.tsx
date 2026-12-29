@@ -1,6 +1,6 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { ALTURA, CELULA, LARGURA, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
+import { ALTURA, CELULA, ESCALA_DO_RASCUNHO, LARGURA, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
 import {
   COLUNAS,
   ESTILOS_DE_REGIAO,
@@ -93,7 +93,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharRegiao(tela.current!, regiao, marcado)
+      desenharRegiao(tela.current!, regiao, marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
