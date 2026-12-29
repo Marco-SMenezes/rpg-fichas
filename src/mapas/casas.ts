@@ -2090,28 +2090,27 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         ]
         poli(aba, tom(cor.madeira, 0.05), TINTA, 1.4)
         for (let k = 1; k < 5; k++) linha(entre(aba[0]!, aba[1]!, k / 5), entre(aba[3]!, aba[2]!, k / 5), 'rgba(40,24,10,.45)', 1)
-        if (comChamine) chaminezona()
       }
-      /** A chaminé grossa da forja, que fura o telheiro e passa da casa: é o que se vê de longe. */
+      /** A chaminé grossa da forja: sobe do chão atrás do telheiro, sem passar por cima dele, e passa da casa. */
+      const [cu, cw] = [meio, -fundo - 10 * v]
       const chaminezona = () => {
-        const { em, vira } = forja
-        const atras = (u: number, w: number, z: number) => em(u, w - 7, z)
+        const em = (u: number, w: number, z: number) => no(cu + u * v, cw + w * v, cima ? 0 : z * v)
         if (!cima) {
-          bloco(atras, vira, 6.5, 5, 34, 70, tom(cor.pedra, -0.12))
-          for (let z = 40; z < 70; z += 6)
+          bloco(em, rot, 6.5 * v, 5 * v, 0, 70 * v, tom(cor.pedra, -0.12))
+          for (let z = 7; z < 70; z += 7)
             for (let i = 0; i < 4; i++) {
-              if (Math.sin(vira + (i * Math.PI) / 2 - Math.PI / 2) <= 0.02) continue
+              if (Math.sin(rot + (i * Math.PI) / 2 - Math.PI / 2) <= 0.02) continue
               const q = [
                 [-6.5, -5],
                 [6.5, -5],
                 [6.5, 5],
                 [-6.5, 5],
               ] as const
-              linha(atras(q[i]![0], q[i]![1], z), atras(q[(i + 1) % 4]![0], q[(i + 1) % 4]![1], z), 'rgba(40,30,20,.45)', 0.9)
+              linha(em(q[i]![0], q[i]![1], z), em(q[(i + 1) % 4]![0], q[(i + 1) % 4]![1], z), 'rgba(40,30,20,.45)', 0.9)
             }
         }
-        bloco(atras, vira, 8.5, 7, 70, 76, tom(cor.pedra, 0.1))
-        const [bx, by] = atras(0, 0, cima ? 0 : 76)
+        bloco(em, rot, 8.5 * v, 7 * v, cima ? 0 : 70 * v, cima ? 0 : 76 * v, tom(cor.pedra, 0.1))
+        const [bx, by] = em(0, 0, 76)
         elipse(bx, by, 4 * v, (cima ? 4 : 4 * sen) * v, '#231a14')
         fumaca([bx, by - 4])
       }
@@ -2120,6 +2119,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         [cima ? Infinity : no(meio, (beira - fundo) / 2, 0)[1], telheiro],
         [bigorna.fundura, bigornaNoCepo],
         [tina.fundura, tinaDAgua],
+        ...(comChamine ? [[cima ? -Infinity : no(cu, cw, 0)[1], chaminezona] as [number, () => void]] : []),
       ])
     }
     /** Torre da forja: porta comum (o fogo fica na oficina ao lado) e a chaminé de pedra subindo do chão, atrás do telhado. */
@@ -2408,13 +2408,25 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       case 'ferraria': {
         const eRedonda = p.formato === 'redonda'
         const meia = (eRedonda ? 26 : 35) * v
+        // A sombra da casa vai para o chão antes: por cima, escurecia a oficina e a chaminé.
+        if (!eRedonda) {
+          const canto = (u: number, w: number): XYZ => {
+            const [x, y] = no(u * v, w * v, 0)
+            return [x, y / sen, 0]
+          }
+          sombra([canto(-35, -25), canto(35, -25), canto(35, 25), canto(-35, 25)], 26 * v)
+        }
         return aoLado(
           -(meia + 21 * v),
           4 * v,
           () =>
             eRedonda
               ? forjaRedonda()
-              : casa({ l: 70, d: 50, h: 28, pedra: parede ? pedra : true, chamine: false, lisa: true }, telha ?? cor.ardosia, parede ?? cor.pedra),
+              : casa(
+                  { l: 70, d: 50, h: 28, pedra: parede ? pedra : true, chamine: false, lisa: true, semSombra: true },
+                  telha ?? cor.ardosia,
+                  parede ?? cor.pedra,
+                ),
           () => oficina(-1, meia, !eRedonda),
         )
       }
