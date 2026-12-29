@@ -1,6 +1,6 @@
 /** A estrada que liga dois lugares do mapa de região: reta, com curvas, seguindo o terreno ou riscada à mão. */
 import { suave } from './desenhoRegiao'
-import { COLUNAS, LINHAS, distancia, distanciaAoTraco, porCimaEm, simplificar, type Ponto, type Regiao } from './regiao'
+import { colunasDe, linhasDe, distancia, distanciaAoTraco, porCimaEm, simplificar, type Ponto, type Regiao } from './regiao'
 
 export const TRACADOS = [
   { tipo: 'reta', nome: 'Reta' },
@@ -13,16 +13,17 @@ export type Tracado = (typeof TRACADOS)[number]['tipo']
 /** O quanto custa passar por cada terreno. O mar só em último caso: a estrada vira uma ponte comprida. */
 const CUSTO: Record<string, number> = { c: 1, m: 2, h: 3, s: 10, b: 6, a: 40 }
 
-const casaDe = (p: Ponto) => Math.min(LINHAS - 1, Math.max(0, Math.floor(p.y))) * COLUNAS + Math.min(COLUNAS - 1, Math.max(0, Math.floor(p.x)))
-const meioDa = (i: number): Ponto => ({ x: (i % COLUNAS) + 0.5, y: Math.floor(i / COLUNAS) + 0.5 })
-const dentro = (p: Ponto): Ponto => ({ x: Math.min(COLUNAS, Math.max(0, p.x)), y: Math.min(LINHAS, Math.max(0, p.y)) })
-const noMar = (r: Regiao, p: Ponto) => r.terreno[casaDe(p)] === 'a'
+const casaDe = (r: Regiao, p: Ponto) =>
+  Math.min(linhasDe(r) - 1, Math.max(0, Math.floor(p.y))) * colunasDe(r) + Math.min(colunasDe(r) - 1, Math.max(0, Math.floor(p.x)))
+const meioDa = (r: Regiao, i: number): Ponto => ({ x: (i % colunasDe(r)) + 0.5, y: Math.floor(i / colunasDe(r)) + 0.5 })
+const dentro = (r: Regiao, p: Ponto): Ponto => ({ x: Math.min(colunasDe(r), Math.max(0, p.x)), y: Math.min(linhasDe(r), Math.max(0, p.y)) })
+const noMar = (r: Regiao, p: Ponto) => r.terreno[casaDe(r, p)] === 'a'
 
 /** O custo de cada casa: o terreno, os picos e morros postos por cima, os rios e as estradas que já existem. */
 function custos(r: Regiao): number[] {
-  return Array.from({ length: COLUNAS * LINHAS }, (_, i) => {
+  return Array.from({ length: colunasDe(r) * linhasDe(r) }, (_, i) => {
     const cima = r.porCima ? porCimaEm(r.porCima, i) : 0
-    const meio = meioDa(i)
+    const meio = meioDa(r, i)
     let c = CUSTO[r.terreno[i]!] ?? 1
     if (cima & 32) c += 8
     if (cima & 16) c += 2
@@ -34,16 +35,16 @@ function custos(r: Regiao): number[] {
 }
 
 /** O custo de ir em linha reta de um ponto a outro. */
-function custoDaReta(c: number[], a: Ponto, b: Ponto): number {
+function custoDaReta(r: Regiao, c: number[], a: Ponto, b: Ponto): number {
   const d = Math.hypot(b.x - a.x, b.y - a.y)
   const n = Math.max(1, Math.ceil(d * 4))
   let s = 0
-  for (let i = 0; i < n; i++) s += c[casaDe({ x: a.x + ((b.x - a.x) * (i + 0.5)) / n, y: a.y + ((b.y - a.y) * (i + 0.5)) / n })]!
+  for (let i = 0; i < n; i++) s += c[casaDe(r, { x: a.x + ((b.x - a.x) * (i + 0.5)) / n, y: a.y + ((b.y - a.y) * (i + 0.5)) / n })]!
   return (s / n) * d
 }
 
 /** O caminho mais barato entre duas casas (Dijkstra; o mapa é pequeno). */
-function maisBarato(c: number[], de: number, ate: number): number[] {
+function maisBarato(r: Regiao, c: number[], de: number, ate: number): number[] {
   const total = new Array<number>(c.length).fill(Infinity)
   const veio = new Array<number>(c.length).fill(-1)
   const abertas = new Set([de])
@@ -53,13 +54,13 @@ function maisBarato(c: number[], de: number, ate: number): number[] {
     for (const k of abertas) if (i < 0 || total[k]! < total[i]!) i = k
     if (i === ate) break
     abertas.delete(i)
-    const x = i % COLUNAS
-    const y = Math.floor(i / COLUNAS)
+    const x = i % colunasDe(r)
+    const y = Math.floor(i / colunasDe(r))
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) {
         const [nx, ny] = [x + dx, y + dy]
-        if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= COLUNAS || ny >= LINHAS) continue
-        const j = ny * COLUNAS + nx
+        if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= colunasDe(r) || ny >= linhasDe(r)) continue
+        const j = ny * colunasDe(r) + nx
         const novo = total[i]! + ((c[i]! + c[j]!) / 2) * Math.hypot(dx, dy)
         if (novo < total[j]!) {
           total[j] = novo
@@ -86,7 +87,7 @@ function serpentear(r: Regiao, linha: Ponto[], passo: number, folga: number, com
       const p = { x: a.x + ((b.x - a.x) * j) / n, y: a.y + ((b.y - a.y) * j) / n }
       // Curvas de tamanhos diferentes, sempre iguais para o mesmo trecho.
       const forca = folga * lado * (0.65 + 0.35 * Math.abs(Math.sin(p.x * 12.9 + p.y * 7.7)))
-      const q = dentro({ x: p.x - ((b.y - a.y) / d) * forca, y: p.y + ((b.x - a.x) / d) * forca })
+      const q = dentro(r, { x: p.x - ((b.y - a.y) / d) * forca, y: p.y + ((b.x - a.x) / d) * forca })
       saida.push(noMar(r, q) ? p : q)
       lado = -lado
     }
@@ -118,15 +119,15 @@ function emendar(r: Regiao, l: Ponto[]): Ponto[] {
 
 function peloTerreno(r: Regiao, a: Ponto, b: Ponto): Ponto[] {
   const c = custos(r)
-  const casas = maisBarato(c, casaDe(a), casaDe(b)).map(meioDa)
+  const casas = maisBarato(r, c, casaDe(r, a), casaDe(r, b)).map((i) => meioDa(r, i))
   const pontos = [a, ...casas.slice(1, -1), b]
   // Corta os degraus da grade: segue reto enquanto a reta não sair mais cara que o caminho achado.
   const acumulado = [0]
-  for (let i = 1; i < pontos.length; i++) acumulado.push(acumulado[i - 1]! + custoDaReta(c, pontos[i - 1]!, pontos[i]!))
+  for (let i = 1; i < pontos.length; i++) acumulado.push(acumulado[i - 1]! + custoDaReta(r, c, pontos[i - 1]!, pontos[i]!))
   const retas = [a]
   for (let i = 0; i < pontos.length - 1;) {
     let j = pontos.length - 1
-    while (j > i + 1 && custoDaReta(c, pontos[i]!, pontos[j]!) > (acumulado[j]! - acumulado[i]!) * 1.02) j--
+    while (j > i + 1 && custoDaReta(r, c, pontos[i]!, pontos[j]!) > (acumulado[j]! - acumulado[i]!) * 1.02) j--
     retas.push(pontos[j]!)
     i = j
   }

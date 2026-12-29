@@ -6,8 +6,17 @@ import { apagarMata, MAX_ARVORES_DA_MATA } from './floresta'
 import { normalizarMapa, vistaDaMesa, type Mapa } from './mapa'
 import { distancia, distanciaAoTraco, pelosQuadrados, simplificar, type Ponto } from './regiao'
 
+import { ALTURAS, LARGURAS, TAMANHO_DE_SEMPRE, esticar, prender, recortar, type LadoX, type LadoY, type Quadrados } from './tamanho'
+
 export const LARGURA_DA_CIDADE = 1000
 export const ALTURA_DA_CIDADE = 1300
+/** As medidas desta cidade: sem os campos, o tamanho de sempre. */
+export interface Medidas {
+  largura?: number
+  altura?: number
+}
+export const larguraDa = (c: Medidas) => c.largura ?? LARGURA_DA_CIDADE
+export const alturaDa = (c: Medidas) => c.altura ?? ALTURA_DA_CIDADE
 
 export const TIPOS_DE_PECA = [
   { tipo: 'casa', nome: 'Casa' },
@@ -205,17 +214,17 @@ const lerLado = (v: unknown) => LADOS_DO_MAR.find((l) => l.tipo === v)?.tipo
 const fundoDoMar = (t: number) => 215 + 34 * Math.sin(t / 137 + 1.3) + 17 * Math.sin(t / 53) + 6 * Math.sin(t / 19 + 2)
 
 /** Se o ponto está no mar; a folga alarga o mar terra adentro (negativa: só mais para dentro da água). */
-export function noMar(c: { mar?: LadoDoMar }, p: Ponto, folga = 0): boolean {
+export function noMar(c: { mar?: LadoDoMar } & Medidas, p: Ponto, folga = 0): boolean {
   if (!c.mar) return false
   const deitado = c.mar === 'cima' || c.mar === 'baixo'
-  const daBorda = c.mar === 'cima' ? p.y : c.mar === 'baixo' ? ALTURA_DA_CIDADE - p.y : c.mar === 'esquerda' ? p.x : LARGURA_DA_CIDADE - p.x
+  const daBorda = c.mar === 'cima' ? p.y : c.mar === 'baixo' ? alturaDa(c) - p.y : c.mar === 'esquerda' ? p.x : larguraDa(c) - p.x
   return daBorda < fundoDoMar(deitado ? p.x : p.y) + folga
 }
 
 /** A linha da costa, de uma ponta à outra; `adentro` a leva para dentro do mar. */
-export function costaDoMar(lado: LadoDoMar, adentro = 0): Ponto[] {
+export function costaDoMar(lado: LadoDoMar, adentro = 0, m: Medidas = {}): Ponto[] {
   const deitado = lado === 'cima' || lado === 'baixo'
-  const comprido = deitado ? LARGURA_DA_CIDADE : ALTURA_DA_CIDADE
+  const comprido = deitado ? larguraDa(m) : alturaDa(m)
   const pontos: Ponto[] = []
   // Passa um pouco das bordas, para a margem não acabar à vista.
   for (let t = -20; t <= comprido + 20; t += 10) {
@@ -224,16 +233,19 @@ export function costaDoMar(lado: LadoDoMar, adentro = 0): Ponto[] {
       lado === 'cima'
         ? { x: t, y: f }
         : lado === 'baixo'
-          ? { x: t, y: ALTURA_DA_CIDADE - f }
+          ? { x: t, y: alturaDa(m) - f }
           : lado === 'esquerda'
             ? { x: f, y: t }
-            : { x: LARGURA_DA_CIDADE - f, y: t },
+            : { x: larguraDa(m) - f, y: t },
     )
   }
   return pontos
 }
 
 export interface Cidade {
+  /** Tamanho em unidades do desenho, quando não é o de sempre. */
+  largura?: number
+  altura?: number
   /** Só na cidade que os jogadores recebem: os interiores das casas sem teto. */
   interiores?: Record<string, Mapa>
   cidade: 1
@@ -267,8 +279,8 @@ const MAX_PECAS = 400
 const MAX_TRACOS = 60
 const MAX_PONTOS = 80
 
-const lerTorres = (campo: 'torresPostas' | 'torresTiradas', t: unknown) => {
-  const boas = (Array.isArray(t) ? t : []).filter(dentro).slice(0, MAX_PECAS)
+const lerTorres = (campo: 'torresPostas' | 'torresTiradas', t: unknown, aqui: (p: unknown) => boolean) => {
+  const boas = (Array.isArray(t) ? t : []).filter(aqui).slice(0, MAX_PECAS)
   return boas.length ? { [campo]: boas.map(({ x, y }: Ponto) => ({ x, y })) } : {}
 }
 
@@ -299,9 +311,9 @@ export const porteDaPeca = (tipo: TipoDePeca) => PORTES[tipo] ?? (CONSTRUCOES.in
 export const raioDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) =>
   RAIOS[p.tipo] * porteDaPeca(p.tipo) * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
 
-const dentro = (p: unknown): p is Ponto => {
+const dentro = (p: unknown, m: Medidas): p is Ponto => {
   const q = p as Ponto
-  return !!q && Number.isFinite(q.x) && Number.isFinite(q.y) && q.x >= 0 && q.y >= 0 && q.x <= LARGURA_DA_CIDADE && q.y <= ALTURA_DA_CIDADE
+  return !!q && Number.isFinite(q.x) && Number.isFinite(q.y) && q.x >= 0 && q.y >= 0 && q.x <= larguraDa(m) && q.y <= alturaDa(m)
 }
 const lerCor = (v: unknown, n: number): CorDaPeca | undefined =>
   typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v)
@@ -335,33 +347,38 @@ function lerPeca(x: Partial<Peca>): Peca {
 
 export function normalizarCidade(dados: unknown): Cidade {
   const d = (dados ?? {}) as Partial<Cidade>
+  const largura = prender((d.largura ?? NaN) / QUADRADO, LARGURAS, TAMANHO_DE_SEMPRE.l) * QUADRADO
+  const altura = prender((d.altura ?? NaN) / QUADRADO, ALTURAS, TAMANHO_DE_SEMPRE.a) * QUADRADO
+  const m = { ...(largura !== LARGURA_DA_CIDADE && { largura }), ...(altura !== ALTURA_DA_CIDADE && { altura }) }
+  const aqui = (p: unknown) => dentro(p, m)
   const tracos = (t: unknown): PontoDoTraco[][] =>
     (Array.isArray(t) ? t : [])
       .filter((l): l is PontoDoTraco[] => Array.isArray(l))
-      .map((l) => l.filter(dentro).slice(0, MAX_PONTOS))
+      .map((l) => l.filter(aqui).slice(0, MAX_PONTOS))
       .filter((l) => l.length > 1)
       .slice(0, MAX_TRACOS)
   const g = d.gerada
   return {
+    ...m,
     cidade: 1,
     visao: VISOES.find((v) => v.tipo === d.visao)?.tipo ?? 'pintado',
     ...(d.deCima === true && { deCima: true }),
     ruas: tracos(d.ruas),
     rios: tracos(d.rios),
     muralhas: tracos(d.muralhas),
-    ...(Array.isArray(d.portoes) && d.portoes.some(dentro) && { portoes: d.portoes.filter(dentro).slice(0, MAX_TRACOS) }),
-    ...lerTorres('torresPostas', d.torresPostas),
-    ...lerTorres('torresTiradas', d.torresTiradas),
+    ...(Array.isArray(d.portoes) && d.portoes.some(aqui) && { portoes: d.portoes.filter(aqui).slice(0, MAX_TRACOS) }),
+    ...lerTorres('torresPostas', d.torresPostas, aqui),
+    ...lerTorres('torresTiradas', d.torresTiradas, aqui),
     pecas: (Array.isArray(d.pecas) ? d.pecas : [])
-      .filter((p) => dentro(p) && TIPOS_DE_PECA.some((t) => t.tipo === p.tipo))
+      .filter((p) => aqui(p) && TIPOS_DE_PECA.some((t) => t.tipo === p.tipo))
       .slice(0, MAX_PECAS)
       .map(lerPeca)
-      .map((p) => (d.grade === true ? tirarDaQuina(p) : p)),
+      .map((p) => (d.grade === true ? tirarDaQuina(p, m) : p)),
     ...(lerLado(d.mar) && { mar: lerLado(d.mar) }),
     ...(Array.isArray(d.mata) &&
-      d.mata.some(dentro) && {
+      d.mata.some(aqui) && {
         mata: d.mata
-          .filter(dentro)
+          .filter(aqui)
           .slice(0, MAX_ARVORES_DA_MATA)
           .map((a: ArvoreDaMata) => {
             const m = DA_ARVORE.find((t) => t.tipo === a.m && t.tipo !== 'simples')?.tipo
@@ -388,6 +405,8 @@ export function normalizarCidade(dados: unknown): Cidade {
 export function vistaDosJogadoresDaCidade(c: Cidade, interiores: Record<string, Mapa> = {}): Cidade {
   const { visao, deCima, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo } = c
   return {
+    ...(c.largura && { largura: c.largura }),
+    ...(c.altura && { altura: c.altura }),
     cidade: 1,
     visao,
     ...(deCima && { deCima }),
@@ -426,17 +445,17 @@ export const quadradosDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) =>
   p.tipo === 'arvore' ? 1 : Math.max(1, Math.ceil((2 * raioDaPeca(p) - 8) / QUADRADO))
 
 /** A árvore grande guardada na quina, de quando ocupava quatro quadrados, vai para o meio de um deles. */
-const tirarDaQuina = (p: Peca): Peca =>
-  p.tipo === 'arvore' && p.tamanho === 'g' && p.x % QUADRADO === 0 && p.y % QUADRADO === 0 ? { ...p, ...encaixar(p, p) } : p
+const tirarDaQuina = (p: Peca, m: Medidas): Peca =>
+  p.tipo === 'arvore' && p.tamanho === 'g' && p.x % QUADRADO === 0 && p.y % QUADRADO === 0 ? { ...p, ...encaixar(p, p, m) } : p
 
 /** Onde fica o centro de uma peça presa: no meio do quadrado, ou na quina quando ocupa um número par deles. */
-export function encaixar(p: Ponto, peca: Pick<Peca, 'tipo' | 'tamanho'>): Ponto {
+export function encaixar(p: Ponto, peca: Pick<Peca, 'tipo' | 'tamanho'>, m: Medidas = {}): Ponto {
   const n = quadradosDaPeca(peca)
   const eixo = (v: number, fim: number) => {
     const canto = Math.max(0, Math.min(fim / QUADRADO - n, Math.round(v / QUADRADO - n / 2)))
     return (canto + n / 2) * QUADRADO
   }
-  return { x: eixo(p.x, LARGURA_DA_CIDADE), y: eixo(p.y, ALTURA_DA_CIDADE) }
+  return { x: eixo(p.x, larguraDa(m)), y: eixo(p.y, alturaDa(m)) }
 }
 
 /** Se outra peça já ocupa os quadrados desta. A praça é chão: se constrói em cima. */
@@ -450,19 +469,25 @@ export function ocupado(c: Cidade, nova: Peca, fora?: Peca): boolean {
 }
 
 /** O traço do dedo virado em quadrados do mapa de cidade. */
-export const tracoNaGrade = (caminho: Ponto[]): Ponto[] => pelosQuadrados(caminho, QUADRADO, LARGURA_DA_CIDADE, ALTURA_DA_CIDADE)
+export const tracoNaGrade = (caminho: Ponto[], m: Medidas = {}): Ponto[] => pelosQuadrados(caminho, QUADRADO, larguraDa(m), alturaDa(m))
 
 // ---- pontes ----
 /**
  * Os trechos de uma rua (já curvada, com os pontos juntos) que precisam de ponte: onde o meio dela está na água,
  * e um pouco de cada margem. Debaixo da praça não há água à mostra, então não há ponte.
  */
-export function trechosSobreAgua(rua: Ponto[], rios: Ponto[][], pracas: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>[], mar?: LadoDoMar): Ponto[][] {
+export function trechosSobreAgua(
+  rua: Ponto[],
+  rios: Ponto[][],
+  pracas: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>[],
+  mar?: LadoDoMar,
+  m: Medidas = {},
+): Ponto[][] {
   const coberto = (p: Ponto) => pracas.some((q) => ((p.x - q.x) / raioDaPeca(q)) ** 2 + ((p.y - q.y) / (raioDaPeca(q) * 0.8)) ** 2 <= 1)
   // As folgas são as do rio médio: acompanham a grossura de cada um.
   // No mar a ponte vira trapiche, e começa na beira.
   const aAgua = (p: Ponto, folga: number) =>
-    !coberto(p) && (noMar({ mar }, p, folga - 36) || rios.some((r) => distanciaAoTraco(p, r) < (folga * larguraDoTraco('rios', r)) / 70))
+    !coberto(p) && (noMar({ ...m, mar }, p, folga - 36) || rios.some((r) => distanciaAoTraco(p, r) < (folga * larguraDoTraco('rios', r)) / 70))
   const trechos: [number, number][] = []
   for (let i = 0; i < rua.length; i++) {
     if (!aAgua(rua[i]!, 36)) continue
@@ -479,8 +504,8 @@ export function trechosSobreAgua(rua: Ponto[], rios: Ponto[][], pracas: Pick<Pec
 
 // ---- edição ----
 export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<Peca>): Cidade {
-  if (c.pecas.length >= MAX_PECAS || !dentro(nova)) return c
-  const onde = c.grade ? encaixar(nova, { tipo: nova.tipo, tamanho: nova.tamanho ?? 'm' }) : nova
+  if (c.pecas.length >= MAX_PECAS || !dentro(nova, c)) return c
+  const onde = c.grade ? encaixar(nova, { tipo: nova.tipo, tamanho: nova.tamanho ?? 'm' }, c) : nova
   const semente = nova.semente ?? (Math.round(onde.x) * 7919 + Math.round(onde.y) * 1291 + c.pecas.length * 53) % 1000000
   const peca = lerPeca({ ...nova, ...onde, semente })
   if (sobreAMuralha(c, peca) || dentroDoMar(c, peca) || (c.grade && ocupado(c, peca))) return c
@@ -499,7 +524,8 @@ export function sobreAMuralha(c: Cidade, p: Peca): boolean {
 }
 
 /** Se o pé da peça fica na água do mar. */
-export const dentroDoMar = (c: Pick<Cidade, 'mar'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) => noMar(c, p, raioDaPeca(p) * 0.6)
+export const dentroDoMar = (c: Pick<Cidade, 'mar' | 'largura' | 'altura'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) =>
+  noMar(c, p, raioDaPeca(p) * 0.6)
 
 /** O que continua guardado mas não é desenhado nem tocado. */
 export const escondida = (c: Pick<Cidade, 'muralhas' | 'mar'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) => naMuralha(c, p) || dentroDoMar(c, p)
@@ -530,7 +556,17 @@ export function pecaEm(c: Cidade, p: Ponto): Peca | null {
 
 export function tracarNaCidade(c: Cidade, qual: Traco, caminho: Ponto[], largura?: number): Cidade {
   // No quadriculado os pontos ficam um por quadrado: afinar o traço faria a curva do desenho sair deles.
-  const limpo = (c.grade ? tracoNaGrade(caminho.filter(dentro)) : simplificar(caminho.filter(dentro), 8))
+  const limpo = (
+    c.grade
+      ? tracoNaGrade(
+          caminho.filter((p) => dentro(p, c)),
+          c,
+        )
+      : simplificar(
+          caminho.filter((p) => dentro(p, c)),
+          8,
+        )
+  )
     .slice(0, MAX_PONTOS)
     .map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), ...(largura && largura !== PADRAO[qual] && { l: largura }) }))
   const comprimento = limpo.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - limpo[i]!.x, p.y - limpo[i]!.y), 0)
@@ -543,7 +579,7 @@ export function retanguloDeMuralha(c: Cidade, a: Ponto, b: Ponto): Cidade {
   const preso = (p: Ponto) => {
     if (!c.grade) return { x: Math.round(p.x), y: Math.round(p.y) }
     const eixo = (v: number, fim: number) => (Math.max(0, Math.min(fim / QUADRADO - 1, Math.floor(v / QUADRADO))) + 0.5) * QUADRADO
-    return { x: eixo(p.x, LARGURA_DA_CIDADE), y: eixo(p.y, ALTURA_DA_CIDADE) }
+    return { x: eixo(p.x, larguraDa(c)), y: eixo(p.y, alturaDa(c)) }
   }
   const [p, q] = [preso(a), preso(b)]
   if (Math.abs(p.x - q.x) < 60 || Math.abs(p.y - q.y) < 60 || c.muralhas.length >= MAX_TRACOS) return c
@@ -1087,4 +1123,54 @@ export function gerarCidade(
   espalhar('horta', o.tamanho === 'cidade' ? 5 : 7, (p) => !naElipse(p, 0.7))
   espalhar('arvore', o.muralha ? 50 : 70, (p) => !naElipse(p, 0.75))
   return c
+}
+
+// ---- tamanho ----
+export const tamanhoDaCidade = (c: Medidas): Quadrados => ({ l: larguraDa(c) / QUADRADO, a: alturaDa(c) / QUADRADO })
+
+/**
+ * Muda o tamanho pelo lado escolhido. O que já está construído fica onde está em relação ao outro lado; o que
+ * cai fora sai, e `perdeu` avisa se saiu algo. O mar acompanha a beira.
+ */
+export function redimensionarCidade(c: Cidade, para: Quadrados, ladoX: LadoX, ladoY: LadoY): { cidade: Cidade; perdeu: boolean } {
+  const antes = tamanhoDaCidade(c)
+  const l = prender(para.l, LARGURAS, antes.l)
+  const a = prender(para.a, ALTURAS, antes.a)
+  if (l === antes.l && a === antes.a) return { cidade: c, perdeu: false }
+  const [largura, altura] = [l * QUADRADO, a * QUADRADO]
+  const dx = ladoX === 'esquerda' ? largura - larguraDa(c) : 0
+  const dy = ladoY === 'cima' ? altura - alturaDa(c) : 0
+  const fica = (p: Ponto) => p.x + dx >= 0 && p.y + dy >= 0 && p.x + dx <= largura && p.y + dy <= altura
+  const andar = <T extends Ponto>(p: T): T => ({ ...p, x: p.x + dx, y: p.y + dy })
+  let perdeu = false
+  const soltos = <T extends Ponto>(lista: T[]): T[] => {
+    const ficam = lista.filter(fica)
+    if (ficam.length !== lista.length) perdeu = true
+    return ficam.map(andar)
+  }
+  const velho = { x0: dx, y0: dy, x1: dx + larguraDa(c), y1: dy + alturaDa(c) }
+  // Rua e rio que iam até a beira continuam; a muralha fica como estava.
+  const tracos = <T extends Ponto>(lista: T[][], continua = false): T[][] =>
+    lista.flatMap((t) => {
+      if (t.every(fica)) return [continua ? esticar(t.map(andar), velho, largura, altura, 25) : t.map(andar)]
+      perdeu = true
+      return recortar(t.map(andar), largura, altura).map((q) => q.map((p) => ({ ...p, x: Math.round(p.x), y: Math.round(p.y) })))
+    })
+  const { largura: _l, altura: _a, portoes, torresPostas, torresTiradas, mata, ...resto } = c
+  return {
+    cidade: {
+      ...resto,
+      ruas: tracos(c.ruas, true),
+      rios: tracos(c.rios, true),
+      muralhas: tracos(c.muralhas),
+      pecas: soltos(c.pecas),
+      ...(portoes && { portoes: soltos(portoes) }),
+      ...(torresPostas && { torresPostas: soltos(torresPostas) }),
+      ...(torresTiradas && { torresTiradas: soltos(torresTiradas) }),
+      ...(mata && { mata: soltos(mata) }),
+      ...(largura !== LARGURA_DA_CIDADE && { largura }),
+      ...(altura !== ALTURA_DA_CIDADE && { altura }),
+    },
+    perdeu,
+  }
 }
