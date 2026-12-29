@@ -27,7 +27,7 @@ import {
   portaDaTorre,
   pedacoDoMuro,
   casaDoPortao,
-  GIRO_DE_LADO,
+  giroNoMuro,
   chegadaNaTorre,
   cobertoDeCima,
   folhasNoPano,
@@ -362,8 +362,8 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     if (p.casa) {
       if (c.visao === 'cima') fila.push([vez, () => cobertoDeCima(camada, a, b, telhaDaTorre, c.visao)])
       else {
-        // A mesma casa em qualquer pano; no que desce, virada com a porta para fora da cidade.
-        const giro = desce(p) ? (p.x < LARGURA_DA_CIDADE / 2 ? 1 : -1) * GIRO_DE_LADO : 0
+        // A mesma casa em qualquer pano, virada no sentido do muro.
+        const giro = giroNoMuro(p, c.visao)
         const em = { x: p.x, y: desce(p) ? p.y : p.y + PE_DA_TORRE - 11 }
         fila.push([p.y + (desce(p) ? 70 : PE_DA_TORRE), () => casaDoPortao(camada, em, p.vao + 2, giro, telhaDaTorre, c.visao)])
       }

@@ -12,8 +12,6 @@ type XY = [number, number]
 export const ALTURA_DO_MURO = 38
 /** O quanto a torre fica à frente do eixo: o pé dela precisa descer até o pé do muro, senão ele sobra por baixo. */
 export const PE_DA_TORRE = 9
-/** O quanto o portão coberto vira no pano que desce: de lado por inteiro, a porta sumiria de perfil. */
-export const GIRO_DE_LADO = (55 * Math.PI) / 180
 /** Grossura no chão. */
 const GROSSO = 26
 const CORES = {
@@ -209,8 +207,17 @@ function portaDeMadeira(g: Ctx, na: (t: number, v: number) => XY, meia: number, 
 }
 
 /**
- * O portão coberto: uma construção só, montada em três dimensões e girada no chão. De frente, `giro` é 0; no pano
- * que desce o mapa é a mesma casa virada, com a porta para o lado de fora. `em` é o meio dela no chão.
+ * O giro que alinha o portão coberto ao pano: a casa vira junto com o muro, sempre sem dar as costas. No pano que
+ * desce o mapa a porta fica de perfil.
+ */
+export function giroNoMuro({ dx, dy }: { dx: number; dy: number }, visao: VisaoDaCidade) {
+  const giro = Math.atan2(dy / angulos(visao).sen, dx)
+  if (giro > Math.PI / 2 + 0.01) return giro - Math.PI
+  return giro < -Math.PI / 2 + 0.01 ? giro + Math.PI : giro
+}
+
+/**
+ * O portão coberto: uma construção só, montada em três dimensões e girada no chão com o muro. `em` é o meio dela.
  */
 export function casaDoPortao(g: Ctx, em: Ponto, meiaL: number, giro: number, telha: string, visao: VisaoDaCidade) {
   const tons = tonsDa(visao)
