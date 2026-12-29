@@ -45,6 +45,7 @@ const LINHAS_DOS_TRACADOS: Record<Tracado, string> = {
   reta: 'M8 32 32 8',
   curvas: 'M8 32c14 2 0-14 12-12s-2-14 12-12',
   terreno: 'M8 32C4 16 12 8 22 8s8 4 10 0',
+  livre: 'M8 32c-4-8 2-14 8-10s10 4 8-4-2-14 8-10',
 }
 
 /** O desenho do traçado: os dois lugares e a estrada entre eles. */

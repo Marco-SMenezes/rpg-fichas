@@ -263,8 +263,11 @@ test('a Estrada liga dois lugares tocados, no traçado escolhido', async ({ page
   await expect.poll(() => estradas().length).toBe(2)
   expect(estradas()[1]!.length).toBeGreaterThan(2)
 
-  // Riscar continua desenhando à mão.
-  await arrastar(page, [0.2, 0.8], [0.8, 0.8])
+  // À mão livre, o risco que começa e termina perto dos lugares gruda neles.
+  await estrada.click()
+  await page.getByRole('button', { name: 'À mão livre', exact: true }).click()
+  await arrastar(page, [0.28, 0.52], [0.72, 0.52])
   await expect.poll(() => estradas().length).toBe(3)
+  expect([estradas()[2]![0], estradas()[2]!.at(-1)]).toEqual([estradas()[0]![0], estradas()[0]![1]])
   expect(erros).toEqual([])
 })

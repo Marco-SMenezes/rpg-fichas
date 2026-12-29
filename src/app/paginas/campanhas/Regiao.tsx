@@ -1,7 +1,7 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ALTURA, CELULA, ESCALA_DO_RASCUNHO, LARGURA, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
-import { ligar, type Tracado } from '../../../mapas/ligar'
+import { aMao, ligar, type Tracado } from '../../../mapas/ligar'
 import {
   COLUNAS,
   ESTILOS_DE_REGIAO,
@@ -191,7 +191,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     if (tracando) {
       if (!traco.length) return
       // Um toque num lugar com a Estrada escolhe as pontas; riscar continua desenhando à mão.
-      if (ferramenta === 'estradas') {
+      if (ferramenta === 'estradas' && tracado !== 'livre') {
         const risco = [...traco, p]
         const parado = risco.every((q) => Math.hypot(q.x - risco[0]!.x, q.y - risco[0]!.y) < 1)
         const lugar = parado ? lugarEm(regiao, p) : null
@@ -205,6 +205,12 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
         setOrigem(null)
       }
       const caminhoDoDedo = [...traco, p]
+      // A estrada riscada perto de um lugar chega até ele.
+      const pontas = () =>
+        aMao(
+          caminhoDoDedo,
+          regiao.lugares.filter((l) => l.tipo !== 'nome' && l.tipo !== 'navio').map((l) => lugarNaTela(regiao, l)),
+        )
       const mudou = mudar(
         ferramenta === 'apagar'
           ? apagarCaminho(
@@ -215,7 +221,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               (l) => lugarNaTela(regiao, l),
             )
           : ferramenta !== 'terreno'
-            ? tracar(regiao, ferramenta, caminhoDoDedo)
+            ? tracar(regiao, ferramenta, ferramenta === 'estradas' ? pontas() : caminhoDoDedo)
             : ehPorCima(terreno)
               ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
               : pintar(regiao, caminhoDoDedo, terreno, raio),
@@ -278,7 +284,10 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     estilo: regiao.estilo,
     visao: visaoDe(regiao),
     tracado,
-    aoEscolherTracado: setTracado,
+    aoEscolherTracado: (t: Tracado) => {
+      setTracado(t)
+      setOrigem(null)
+    },
     aoEscolher: usar,
     aoEscolherTerreno: setTerreno,
     aoEscolherTipo: setTipo,

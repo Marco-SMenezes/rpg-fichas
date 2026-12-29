@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ligar } from './ligar'
+import { aMao, ligar } from './ligar'
 import { COLUNAS, distanciaAoTraco, pintar, regiaoVazia, type Ponto } from './regiao'
 
 const a = { x: 5, y: 20 }
@@ -57,6 +57,24 @@ describe('ligar dois lugares', () => {
     const nova = ligar(r, { x: 5, y: 21 }, b, 'terreno')
     const meio = nova.filter((p) => p.x > 12 && p.x < 30)
     expect(meio.every((p) => distanciaAoTraco(p, primeira) < 0.5)).toBe(true)
+  })
+  it('à mão, as pontas riscadas perto dos lugares chegam até eles', () => {
+    const risco = [
+      { x: 7, y: 21 },
+      { x: 7.5, y: 21 },
+      { x: 20, y: 30 },
+      { x: 33, y: 21 },
+    ]
+    const l = aMao(risco, [a, b])
+    expect([l[0], l.at(-1)]).toEqual([a, b])
+    expect(l).toContainEqual({ x: 20, y: 30 })
+  })
+  it('à mão, longe de qualquer lugar o risco fica como está', () => {
+    const risco = [
+      { x: 20, y: 40 },
+      { x: 25, y: 45 },
+    ]
+    expect(aMao(risco, [a, b])).toEqual(risco)
   })
   it('lugares colados não ganham estrada', () => expect(ligar(vazia, a, a, 'terreno')).toEqual([]))
 })

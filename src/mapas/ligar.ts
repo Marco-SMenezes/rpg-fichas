@@ -1,4 +1,4 @@
-/** A estrada que liga dois lugares do mapa de região: reta, com curvas ou seguindo o terreno. */
+/** A estrada que liga dois lugares do mapa de região: reta, com curvas, seguindo o terreno ou riscada à mão. */
 import { suave } from './desenhoRegiao'
 import { COLUNAS, LINHAS, distancia, distanciaAoTraco, porCimaEm, simplificar, type Ponto, type Regiao } from './regiao'
 
@@ -6,6 +6,7 @@ export const TRACADOS = [
   { tipo: 'reta', nome: 'Reta' },
   { tipo: 'curvas', nome: 'Com curvas' },
   { tipo: 'terreno', nome: 'Pelo terreno' },
+  { tipo: 'livre', nome: 'À mão livre' },
 ] as const
 export type Tracado = (typeof TRACADOS)[number]['tipo']
 
@@ -145,7 +146,21 @@ function comCurvas(r: Regiao, a: Ponto, b: Ponto): Ponto[] {
   return sobreOMar(r, outro) < sobreOMar(r, um) ? outro : um
 }
 
-export function ligar(r: Regiao, a: Ponto, b: Ponto, tracado: Tracado): Ponto[] {
+/** A ponta riscada perto de um lugar vai até ele, sem as voltinhas do dedo ali em volta. */
+function grudar(caminho: Ponto[], lugares: Ponto[]): Ponto[] {
+  const inicio = caminho[0]!
+  const longe = (p: Ponto, q: Ponto) => Math.hypot(p.x - q.x, p.y - q.y)
+  const lugar = lugares.filter((l) => longe(l, inicio) <= 3.5).sort((a, b) => longe(a, inicio) - longe(b, inicio))[0]
+  if (!lugar) return caminho
+  const perto = Math.max(1, longe(lugar, inicio))
+  const sai = caminho.findIndex((p) => longe(lugar, p) > perto)
+  return sai < 0 ? caminho : [lugar, ...caminho.slice(sai)]
+}
+
+/** O risco do dedo com as duas pontas presas aos lugares em que começa e termina. */
+export const aMao = (caminho: Ponto[], lugares: Ponto[]): Ponto[] => grudar(grudar(caminho, lugares).reverse(), lugares).reverse()
+
+export function ligar(r: Regiao, a: Ponto, b: Ponto, tracado: Exclude<Tracado, 'livre'>): Ponto[] {
   if (distancia(a, b, b) < 1) return []
   if (tracado === 'reta') return [a, b]
   if (tracado === 'curvas') return comCurvas(r, a, b)
