@@ -1761,50 +1761,147 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     function oficina(lado: number, meia: number) {
       // Do lado de dentro encosta na parede; o de fora fica nos dois esteios.
       const [dentro, fora, fundo] = [lado * meia, lado * (meia + 34 * v), 19 * v]
+      // O telheiro cobre só a forja: a bigorna e a tina ficam à vista em qualquer giro.
+      const beira = 4
       const em = (u: number, w: number, z: number) => no(u, w, cima ? 0 : z)
       const meio = (dentro + fora) / 2
       poli([em(dentro, -fundo, 0), em(fora, -fundo, 0), em(fora, fundo, 0), em(dentro, fundo, 0)], mao ? '#c9ae7c' : '#6d5a44', TINTA, 1.2)
-      const forja = () => {
-        const [fu, fw] = [meio, -fundo * 0.45]
-        bloco((u, w, z) => em(fu + u, fw + w, z), rot, 10, 6, 0, 13, tom(cor.pedra, -0.1))
-        const [fx, fy] = em(fu, fw, 13)
-        const gd = g.createRadialGradient(fx, fy, 1, fx, fy, 11)
-        gd.addColorStop(0, 'rgba(255,214,110,.7)')
-        gd.addColorStop(1, 'rgba(255,90,20,0)')
-        g.fillStyle = gd
-        g.fillRect(fx - 11, fy - 11, 22, 22)
-        elipse(fx, fy, 7, 2.6, '#e8702a', TINTA)
+      /** Uma coisa solta no chão, um pouco de lado, para sempre mostrar mais de uma face. */
+      const solta = (cu: number, cw: number) => {
+        const vira = rot + 0.55
+        const [co, si] = [Math.cos(vira), Math.sin(vira)]
+        const [px, py] = [cu * Math.cos(rot) - cw * Math.sin(rot), cu * Math.sin(rot) + cw * Math.cos(rot)]
+        const em = (u: number, w: number, z: number): XY => P([px + (u * co - w * si) * v, py + (u * si + w * co) * v, cima ? 0 : z * v])
+        return { em, vira, fundura: py }
       }
-      const bigorna = () => {
-        const [bu, bw] = [meio + lado * 4 * v, fundo * 0.7]
-        const [bx, by] = em(bu, bw, 0)
-        if (!cima) cilindro(bx, by, 4, 6, cor.madeira)
-        bloco((u, w, z) => em(bu + u, bw + w, z), rot, 7, 3, 6, 11, '#4a4640')
-        const [tx, ty] = em(dentro + lado * 8 * v, fundo * 0.85, 0)
-        const boca = cilindro(tx, ty, 6, 6, cor.madeira)
-        elipse(tx, boca, 4.2, cima ? 4.2 : 4.2 * sen, cor.agua)
+      const forja = solta(meio, -fundo * 0.45)
+      const bigorna = solta(meio + lado * 5 * v, fundo * 0.68)
+      const tina = solta(dentro + lado * 7 * v, fundo * 0.8)
+      const fogao = () => {
+        const { em, vira } = forja
+        // O fundo de pedra, mais alto, com a coifa; a mesa de alvenaria com as brasas na frente dele.
+        const atras = (u: number, w: number, z: number) => em(u, w - 7, z)
+        /** As juntas das pedras nas faces que se veem. */
+        const juntas = (em: (u: number, w: number, z: number) => XY, mu: number, mw: number, alturas: number[]) => {
+          if (cima) return
+          const canto = [
+            [-mu, -mw],
+            [mu, -mw],
+            [mu, mw],
+            [-mu, mw],
+          ] as const
+          canto.forEach(([u, w], i) => {
+            const [u2, w2] = canto[(i + 1) % 4]!
+            if (Math.sin(vira + (i * Math.PI) / 2 - Math.PI / 2) <= 0.02) return
+            for (const [k, z] of alturas.entries()) {
+              linha(em(u, w, z), em(u2, w2, z), 'rgba(40,30,20,.45)', 0.8)
+              const t = k % 2 ? 0.35 : 0.65
+              const meio = [u + (u2 - u) * t, w + (w2 - w) * t] as const
+              linha(em(meio[0], meio[1], z), em(meio[0], meio[1], z - 4), 'rgba(40,30,20,.45)', 0.8)
+            }
+          })
+        }
+        const mesa = () => {
+          bloco(em, vira, 11, 6, 0, 12, tom(cor.pedra, -0.08))
+          juntas(em, 11, 6, [4, 8])
+          poli([em(-8, -4, 12), em(8, -4, 12), em(8, 4, 12), em(-8, 4, 12)], '#2a1a14', TINTA, 1)
+          const [fx, fy] = em(0, 0, 13)
+          const gd = g.createRadialGradient(fx, fy, 1, fx, fy, 12 * v)
+          gd.addColorStop(0, 'rgba(255,214,110,.75)')
+          gd.addColorStop(1, 'rgba(255,90,20,0)')
+          g.fillStyle = gd
+          g.fillRect(fx - 12 * v, fy - 12 * v, 24 * v, 24 * v)
+          for (const [u, w, r] of [
+            [-4, 0, 2.6],
+            [0, -1, 3],
+            [4, 1, 2.4],
+            [1, 2, 1.8],
+          ] as const) {
+            const [bx, by] = em(u, w, 12.5)
+            elipse(bx, by, r * v, r * v * 0.6, r > 2.5 ? '#ffc24a' : '#e8702a')
+          }
+        }
+        const coifa = () => {
+          bloco(atras, vira, 8, 2.5, 0, 20, tom(cor.pedra, -0.16))
+          juntas(atras, 8, 2.5, [4, 8, 12, 16])
+          bloco(atras, vira, 3.5, 2, 20, 28, tom(cor.pedra, -0.02))
+        }
+        if (!cima && Math.cos(vira) >= 0) {
+          coifa()
+          mesa()
+        } else {
+          mesa()
+          coifa()
+        }
       }
-      forja()
-      bigorna()
-      if (cima) {
-        // De cima, o telheiro cobre só a forja e deixa a bigorna à vista.
-        poli([no(dentro, -fundo - 3, 0), no(fora, -fundo - 3, 0), no(fora, 4, 0), no(dentro, 4, 0)], tom(cor.madeira, 0.05), TINTA, 1.4)
-        for (let k = 1; k < 5; k++)
-          linha(no(dentro + ((fora - dentro) * k) / 5, -fundo - 3, 0), no(dentro + ((fora - dentro) * k) / 5, 4, 0), 'rgba(40,24,10,.45)', 1)
-        return
+      const bigornaNoCepo = () => {
+        const { em, vira } = bigorna
+        const [cx, cy] = em(0, 0, 0)
+        if (!cima) cilindro(cx, cy, 5 * v, 7 * v, cor.madeira)
+        bloco(em, vira, 5, 3.5, 7, 9, '#3d3a36')
+        bloco(em, vira, 2.5, 2, 9, 12, '#4a4640')
+        // A mesa da bigorna, com o chifre numa ponta.
+        const forma = [
+          [-7, -3.5],
+          [5, -3.5],
+          [12, 0],
+          [5, 3.5],
+          [-7, 3.5],
+        ] as const
+        if (!cima)
+          forma.forEach(([u, w], i) => {
+            const [u2, w2] = forma[(i + 1) % forma.length]!
+            const n = vira + Math.atan2(-(u2 - u), w2 - w)
+            if (Math.sin(n) > 0.02)
+              poli([em(u, w, 12), em(u2, w2, 12), em(u2, w2, 16), em(u, w, 16)], tom('#57524b', -Math.cos(n) * LUZ_DO_GIRO), TINTA, 1)
+          })
+        poli(
+          forma.map(([u, w]) => em(u, w, 16)),
+          '#8a847a',
+          TINTA,
+          1,
+        )
+        poli([em(-5, -1, 16), em(-3, -1, 16), em(-3, 1, 16), em(-5, 1, 16)], '#2b2926')
       }
-      for (const w of [-fundo, fundo]) {
-        linha(em(fora, w, 0), em(fora, w, 27 * v), TINTA, 5)
-        linha(em(fora, w, 0), em(fora, w, 27 * v), cor.madeira, 3.2)
+      const tinaDAgua = () => {
+        const [tx, ty] = tina.em(0, 0, 0)
+        const boca = cilindro(tx, ty, 7 * v, 9 * v, cor.madeira, 0.8)
+        if (!cima)
+          for (const z of [2.5, 6.5]) {
+            g.strokeStyle = '#3a3630'
+            g.lineWidth = 1.4
+            g.beginPath()
+            g.ellipse(tx, ty - z * v, 7.6 * v, 7.6 * v * sen, 0, 0, Math.PI)
+            g.stroke()
+          }
+        elipse(tx, boca, 5 * v, cima ? 5 * v : 5 * v * sen, cor.agua, TINTA)
       }
-      const aba = [
-        em(dentro, -fundo - 3, 36 * v),
-        em(fora + lado * 4, -fundo - 3, 27 * v),
-        em(fora + lado * 4, fundo + 3, 27 * v),
-        em(dentro, fundo + 3, 36 * v),
-      ]
-      poli(aba, tom(cor.madeira, 0.05), TINTA, 1.4)
-      for (let k = 1; k < 5; k++) linha(entre(aba[0]!, aba[3]!, k / 5), entre(aba[1]!, aba[2]!, k / 5), 'rgba(40,24,10,.45)', 1)
+      const telheiro = () => {
+        const esteios = [-fundo, beira - 2].map((w) => [no(fora, w, 0), no(fora, w, 29 * v)] as const).sort((a, b) => a[0][1] - b[0][1])
+        const esteio = ([pe, alto]: readonly [XY, XY]) => {
+          if (cima) return
+          linha(pe, alto, TINTA, 5)
+          linha(pe, alto, cor.madeira, 3.2)
+        }
+        const meioDoVao = no(fora, (beira - fundo) / 2, 0)[1]
+        for (const e of esteios) if (e[0][1] < meioDoVao) esteio(e)
+        fogao()
+        for (const e of esteios) if (e[0][1] >= meioDoVao) esteio(e)
+        const aba = [
+          em(dentro, -fundo - 3, 40 * v),
+          em(fora + lado * 4, -fundo - 3, 30 * v),
+          em(fora + lado * 4, beira, 30 * v),
+          em(dentro, beira, 40 * v),
+        ]
+        poli(aba, tom(cor.madeira, 0.05), TINTA, 1.4)
+        for (let k = 1; k < 5; k++) linha(entre(aba[0]!, aba[1]!, k / 5), entre(aba[3]!, aba[2]!, k / 5), 'rgba(40,24,10,.45)', 1)
+      }
+      emOrdem([
+        // De cima o telheiro fica acima de tudo; de frente, cada coisa entra pela distância.
+        [cima ? Infinity : no(meio, (beira - fundo) / 2, 0)[1], telheiro],
+        [bigorna.fundura, bigornaNoCepo],
+        [tina.fundura, tinaDAgua],
+      ])
     }
     /** Torre da forja: porta larga com o fogo dentro e a chaminé de pedra subindo do chão, atrás do telhado. */
     function forjaRedonda() {
