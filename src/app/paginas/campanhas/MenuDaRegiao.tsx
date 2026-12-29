@@ -80,7 +80,8 @@ export function MenuDaRegiao(p: Props) {
         {p.ferramentas.map((f) =>
           botao(f.id, f.nome, p.ferramenta === f.id, desenho(f.id), () => {
             p.aoEscolher(f.id)
-            setLista((f.id === 'terreno' || f.id === 'lugar') && lista !== f.id ? f.id : null)
+            // As opções só abrem no segundo toque, como nos outros mapas.
+            setLista((f.id === 'terreno' || f.id === 'lugar') && p.ferramenta === f.id && lista !== f.id ? f.id : null)
           }),
         )}
       </div>
