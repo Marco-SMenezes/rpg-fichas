@@ -137,7 +137,15 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const obra = pincel(g, c.visao, 99)
   // Onde a rua passa sobre a água, uma ponte que segue o caminho dela.
   const agua = rios.map((r) => r.map(([x, y]) => ({ x, y })))
-  const trechos = ruas.flatMap((rua) =>
+  // Pontos bem juntos, para a ponte começar e acabar na margem e ter tábuas por igual.
+  const juntar = (l: XY[]) =>
+    l.flatMap((p, i): XY[] => {
+      const q = l[i + 1]
+      if (!q) return [p]
+      const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6))
+      return Array.from({ length: n }, (_, k): XY => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n])
+    })
+  const trechos = ruas.map(juntar).flatMap((rua) =>
     trechosSobreAgua(
       rua.map(([x, y]) => ({ x, y })),
       agua,
