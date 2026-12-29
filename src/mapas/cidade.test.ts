@@ -8,8 +8,11 @@ import {
   gerarCidade,
   vistaDosJogadoresDaCidade,
   normalizarCidade,
+  naMuralha,
   pecaEm,
   porPeca,
+  formatosDe,
+  trechosSobreAgua,
   raioDaPeca,
   tracarNaCidade,
   apagarCaminho,
@@ -186,5 +189,79 @@ describe('quadriculado', () => {
     expect(porPeca(cidadeVazia('pintado'), { x: 112, y: 188, tipo: 'casa' }).pecas[0]).toMatchObject({ x: 112, y: 188 })
     expect(normalizarCidade(grade).grade).toBe(true)
     expect(vistaDosJogadoresDaCidade(grade)).not.toHaveProperty('grade')
+  })
+})
+
+describe('árvore e muralha', () => {
+  const comMuro = {
+    ...cidadeVazia('pintado'),
+    muralhas: [
+      [
+        { x: 100, y: 500 },
+        { x: 600, y: 500 },
+      ],
+    ],
+  }
+  const arvore = (y: number) => porPeca(cidadeVazia('pintado'), { x: 300, y, tipo: 'arvore' }).pecas[0]!
+
+  it('a muralha cobre a árvore que a atravessaria, no pé ou pela copa', () => {
+    expect(naMuralha(comMuro, arvore(500))).toBe(true)
+    expect(naMuralha(comMuro, arvore(480))).toBe(true)
+    expect(naMuralha(comMuro, arvore(540))).toBe(true)
+    expect(naMuralha(comMuro, arvore(450))).toBe(false)
+    expect(naMuralha(comMuro, arvore(580))).toBe(false)
+  })
+
+  it('árvore coberta não é tocada: apagar ali apaga a muralha, e ela volta a aparecer', () => {
+    const c = { ...comMuro, pecas: [arvore(505)] }
+    expect(pecaEm(c, { x: 300, y: 502 })).toBeNull()
+    const sem = apagarNaCidade(c, { x: 300, y: 502 }, true)
+    expect(sem.muralhas).toHaveLength(0)
+    expect(pecaEm(sem, { x: 300, y: 502 })).toBe(c.pecas[0])
+  })
+
+  it('não se planta árvore em cima da muralha', () => {
+    expect(porPeca(comMuro, { x: 300, y: 505, tipo: 'arvore' })).toBe(comMuro)
+  })
+})
+
+describe('pontes', () => {
+  const rio = [
+    { x: 500, y: 0 },
+    { x: 500, y: 1000 },
+  ]
+  const rua = Array.from({ length: 41 }, (_, i) => ({ x: 300 + i * 10, y: 400 }))
+
+  it('a ponte cobre a água e um pouco de cada margem, seguindo os pontos da rua', () => {
+    const [ponte, ...mais] = trechosSobreAgua(rua, [rio], [])
+    expect(mais).toHaveLength(0)
+    expect(ponte![0]).toEqual({ x: 460, y: 400 })
+    expect(ponte![ponte!.length - 1]).toEqual({ x: 540, y: 400 })
+  })
+
+  it('rua que só beira o rio não ganha ponte, nem a água escondida pela praça', () => {
+    expect(
+      trechosSobreAgua(
+        [
+          { x: 455, y: 100 },
+          { x: 455, y: 200 },
+        ],
+        [rio],
+        [],
+      ),
+    ).toHaveLength(0)
+    expect(trechosSobreAgua(rua, [rio], [{ tipo: 'praca', tamanho: 'm', x: 500, y: 400 }])).toHaveLength(0)
+  })
+})
+
+describe('formatos', () => {
+  it('cada tipo tem os seus, e o que não serve para ele vira o primeiro', () => {
+    expect(formatosDe('casa').map((f) => f.tipo)).toEqual(['simples', 'puxado', 'sobrado', 'redonda'])
+    expect(formatosDe('moinho').map((f) => f.tipo)).toEqual(['simples', 'madeira', 'agua'])
+    expect(formatosDe('torre').map((f) => f.tipo)).toEqual(['simples', 'quadrada', 'ameias', 'vigia'])
+    expect(formatosDe('arvore')).toEqual([])
+    const nova = (formato: 'redonda' | 'agua') => porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'moinho', formato }).pecas[0]!.formato
+    expect(nova('redonda')).toBe('simples')
+    expect(nova('agua')).toBe('agua')
   })
 })

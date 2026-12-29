@@ -70,6 +70,23 @@ const QUADRO: Partial<Record<TipoDePeca, [number, number]>> = {
 
 function DesenhoDaPeca({ tipo, visao }: { tipo: TipoDePeca; visao: VisaoDaCidade }) {
   const [meio, sobe] = QUADRO[tipo]!
+  // A praça é chão: quem a desenha é o mapa, não o pincel das construções.
+  if (tipo === 'praca')
+    return (
+      <Desenho
+        chave={`praca ${visao}`}
+        meio={meio}
+        desenhar={(g) => {
+          g.fillStyle = visao === 'mao' ? '#d4bd8c' : '#bfa67a'
+          g.strokeStyle = 'rgba(70,52,30,.6)'
+          g.lineWidth = 6
+          g.beginPath()
+          g.ellipse(0, 0, 100, 80, 0, 0, 7)
+          g.fill()
+          g.stroke()
+        }}
+      />
+    )
   return (
     <Desenho
       chave={`${tipo} ${visao}`}

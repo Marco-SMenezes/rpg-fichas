@@ -3,7 +3,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties, type Pointer
 import {
   ALTURA_DA_CIDADE,
   CONSTRUCOES,
-  FORMATOS,
+  formatosDe,
   LARGURA_DA_CIDADE,
   PAREDES,
   TAMANHOS,
@@ -516,7 +516,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
             {construcao &&
               segmentos(
                 'Formato',
-                FORMATOS.map((f) => ({ valor: f.tipo, nome: f.nome })),
+                formatosDe(escolhida.tipo).map((f) => ({ valor: f.tipo, nome: f.nome })),
                 escolhida.formato,
                 (formato) => trocar({ formato }),
               )}

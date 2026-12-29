@@ -7,18 +7,20 @@ import {
   cortarTraco,
   LARGURA_DA_CIDADE,
   larguraDoTraco,
+  naMuralha,
   naMuralhaMaisPerto,
   porteDaPeca,
   QUADRADO,
   raioDaPeca,
   torresDaMuralha,
+  trechosSobreAgua,
   VAO_DO_PORTAO,
   type Cidade,
   type Peca,
   type VisaoDaCidade,
 } from './cidade'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
-import { distanciaAoTraco, type Ponto } from './regiao'
+import { type Ponto } from './regiao'
 
 /** Pixels do canvas por unidade do desenho. */
 export const ESCALA_DA_CIDADE = 1.6
@@ -83,13 +85,13 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const ruas = c.ruas.map(curva)
   const rios = c.rios.map(curva)
   const largurasDosRios = c.rios.map((l) => larguraDoTraco('rios', l))
-  for (const [n, l] of rios.entries()) {
-    const largura = largurasDosRios[n]!
-    riscar(g, l, mao ? '#3b2a1a' : '#a99a6a', largura + 14)
-    riscar(g, l, mao ? '#a9bcae' : '#46798a', mao ? largura + 10 : largura)
+  // Primeiro todas as margens, depois toda a água: onde dois rios se encontram, viram um só.
+  rios.forEach((l, n) => riscar(g, l, mao ? '#3b2a1a' : '#a99a6a', largurasDosRios[n]! + 14))
+  rios.forEach((l, n) => riscar(g, l, mao ? '#a9bcae' : '#46798a', largurasDosRios[n]! + (mao ? 10 : 0)))
+  for (const [n, l] of rios.entries())
     for (let i = 2; i < l.length - 2; i += 2) {
       const [x, y] = l[i]!
-      const dy = (((i * 37) % 44) - 22) * (largura / 70)
+      const dy = (((i * 37) % 44) - 22) * (largurasDosRios[n]! / 70)
       g.strokeStyle = mao ? 'rgba(59,42,26,.5)' : 'rgba(220,240,235,.35)'
       g.lineWidth = 1.4
       g.beginPath()
@@ -97,37 +99,78 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       g.quadraticCurveTo(x, y + dy - 5, x + 9, y + dy)
       g.stroke()
     }
+  // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
+  const pracas = c.pecas.filter((p) => p.tipo === 'praca')
+  const largo = (p: Peca, sobra: number) => {
+    const r = raioDaPeca(p)
+    g.beginPath()
+    g.ellipse(p.x, p.y, r + sobra, r * 0.8 + sobra, 0, 0, 7)
+    g.fill()
   }
+  const pedrinha = (x: number, y: number, s: number) => {
+    g.fillStyle = s % 2 ? 'rgba(240,224,184,.6)' : 'rgba(96,76,48,.3)'
+    g.beginPath()
+    g.ellipse(x, y, 3.2, 2.2, s, 0, 7)
+    g.fill()
+  }
+  const borda = mao ? 'rgba(59,42,26,.55)' : 'rgba(70,52,30,.45)'
+  const calcada = mao ? '#d4bd8c' : '#bfa67a'
   const largurasDasRuas = c.ruas.map((l) => larguraDoTraco('ruas', l))
-  ruas.forEach((l, n) => riscar(g, l, mao ? 'rgba(59,42,26,.55)' : 'rgba(70,52,30,.45)', largurasDasRuas[n]! + 5))
-  ruas.forEach((l, n) => riscar(g, l, mao ? '#d4bd8c' : '#bfa67a', largurasDasRuas[n]!))
+  ruas.forEach((l, n) => riscar(g, l, borda, largurasDasRuas[n]! + 5))
+  g.fillStyle = borda
+  for (const p of pracas) largo(p, 2.5)
+  g.fillStyle = calcada
+  for (const p of pracas) largo(p, 0)
+  ruas.forEach((l, n) => riscar(g, l, calcada, largurasDasRuas[n]!))
   ruas.forEach((l, n) => {
     for (let i = 0; i < l.length; i++)
       for (let k = 0; k < 4; k++) {
         const s = (i * 53 + k * 97 + n * 31) % 101
-        g.fillStyle = s % 2 ? 'rgba(240,224,184,.6)' : 'rgba(96,76,48,.3)'
-        g.beginPath()
         const v = largurasDasRuas[n]! / 35
-        g.ellipse(l[i]![0] + (((s * 7) % 29) - 14) * v, l[i]![1] + (((s * 13) % 29) - 14) * v, 3.2, 2.2, s, 0, 7)
-        g.fill()
+        pedrinha(l[i]![0] + (((s * 7) % 29) - 14) * v, l[i]![1] + (((s * 13) % 29) - 14) * v, s)
       }
   })
-
-  const obra = pincel(g, c.visao, 99)
-  // Onde a rua passa sobre o rio, uma ponte.
-  for (const [n, rua] of ruas.entries()) {
-    let entrou: XY | null = null
-    for (const p of rua) {
-      const naAgua = c.rios.some((r, i) => distanciaAoTraco({ x: p[0], y: p[1] }, r) < largurasDosRios[i]! * 0.66)
-      if (naAgua && !entrou) entrou = p
-      else if (!naAgua && entrou) {
-        obra.tabuado(entrou[0], entrou[1], p[0], p[1], largurasDasRuas[n]! + 1)
-        entrou = null
-      }
+  for (const p of pracas) {
+    const r = raioDaPeca(p) * 0.94
+    const quantas = Math.round((r * r) / 34)
+    // Espalhadas em espiral, para não sobrar falha nem fazer desenho.
+    for (let i = 0; i < quantas; i++) {
+      const a = i * 2.39996 + p.semente
+      const d = Math.sqrt((i + 0.5) / quantas) * r
+      const s = (i * 53 + p.semente) % 101
+      pedrinha(p.x + Math.cos(a) * d + (s % 7) - 3, p.y + (Math.sin(a) * d + (s % 5) - 2) * 0.8, s)
     }
   }
 
-  for (const p of c.pecas) if (p.tipo === 'praca') desenharPeca(g, p, c.visao, p.x, p.y, ESCALA_DA_CIDADE)
+  const obra = pincel(g, c.visao, 99)
+  // Onde a rua passa sobre a água, uma ponte que segue o caminho dela.
+  // A grossura vai junto: a água de um rio largo começa mais longe do meio.
+  const agua = rios.map((r, n) => r.map(([x, y]) => ({ x, y, l: largurasDosRios[n]! })))
+  // Pontos bem juntos, para a ponte começar e acabar na margem e ter tábuas por igual.
+  const juntar = (l: XY[]) =>
+    l.flatMap((p, i): XY[] => {
+      const q = l[i + 1]
+      if (!q) return [p]
+      const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6))
+      return Array.from({ length: n }, (_, k): XY => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n])
+    })
+  // Uma leva por grossura de rua: a ponte tem a largura dela, e as iguais que se cruzam se emendam.
+  for (const largura of new Set(largurasDasRuas)) {
+    const trechos = ruas
+      .filter((_, n) => largurasDasRuas[n] === largura)
+      .map(juntar)
+      .flatMap((rua) =>
+        trechosSobreAgua(
+          rua.map(([x, y]) => ({ x, y })),
+          agua,
+          pracas,
+        ),
+      )
+    obra.pontes(
+      trechos.map((t) => t.map((p): XY => [p.x, p.y])),
+      largura + 1,
+    )
+  }
 
   // No chão, por baixo do que fica em pé.
   if (comGrade) {
@@ -157,7 +200,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const emPe = pincel(camada, c.visao, 99)
   if (cor)
     for (const p of c.pecas) {
-      if (p.tipo === 'praca' || p.tipo === 'horta') continue
+      if (p.tipo === 'praca' || p.tipo === 'horta' || naMuralha(c, p)) continue
       const raio = raioDaPeca(p) * (p.tipo === 'arvore' ? 0.8 : 1.05)
       patio(g, cor, p.x, p.y + raio * 0.3, raio, raio * 0.62)
     }
@@ -174,7 +217,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
 
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
-    .filter((p) => p.tipo !== 'praca')
+    .filter((p) => p.tipo !== 'praca' && !naMuralha(c, p))
     .map((p) => [
       p.y,
       () => {

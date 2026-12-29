@@ -27,13 +27,29 @@ export type TipoDePeca = (typeof TIPOS_DE_PECA)[number]['tipo']
 /** Os tipos em que dá para escolher cor, formato e nome. */
 export const CONSTRUCOES: readonly TipoDePeca[] = ['casa', 'mansao', 'taverna', 'loja', 'ferraria', 'templo', 'moinho', 'torre']
 
-export const FORMATOS = [
+/** Cada tipo só tem os formatos que mudam mesmo o desenho dele. */
+const COMUNS = [
   { tipo: 'simples', nome: 'Simples' },
   { tipo: 'puxado', nome: 'Com anexo' },
   { tipo: 'sobrado', nome: 'Sobrado' },
   { tipo: 'redonda', nome: 'Redonda' },
 ] as const
-export type Formato = (typeof FORMATOS)[number]['tipo']
+const DO_MOINHO = [
+  { tipo: 'simples', nome: 'De vento' },
+  { tipo: 'madeira', nome: 'De madeira' },
+  { tipo: 'agua', nome: 'De água' },
+] as const
+const DA_TORRE = [
+  { tipo: 'simples', nome: 'Redonda' },
+  { tipo: 'quadrada', nome: 'Quadrada' },
+  { tipo: 'ameias', nome: 'Com ameias' },
+  { tipo: 'vigia', nome: 'De vigia' },
+] as const
+export type Formato = (typeof COMUNS | typeof DO_MOINHO | typeof DA_TORRE)[number]['tipo']
+export function formatosDe(tipo: TipoDePeca): readonly { tipo: Formato; nome: string }[] {
+  if (!CONSTRUCOES.includes(tipo)) return []
+  return tipo === 'moinho' ? DO_MOINHO : tipo === 'torre' ? DA_TORRE : COMUNS
+}
 
 export const TAMANHOS = [
   { tipo: 'p', nome: 'Pequena', vezes: 0.78 },
@@ -201,7 +217,7 @@ function lerPeca(x: Partial<Peca>): Peca {
     y: Math.round(x.y!),
     tipo: x.tipo!,
     giro: Number.isFinite(x.giro) ? Math.round(x.giro!) % 360 : 0,
-    formato: FORMATOS.find((f) => f.tipo === x.formato)?.tipo ?? 'simples',
+    formato: formatosDe(x.tipo!).find((f) => f.tipo === x.formato)?.tipo ?? 'simples',
     tamanho: TAMANHOS.find((t) => t.tipo === x.tamanho)?.tipo ?? 'm',
     ...(telhado !== undefined && { telhado }),
     ...(parede !== undefined && { parede }),
@@ -320,6 +336,29 @@ export function tracoNaGrade(caminho: Ponto[]): Ponto[] {
   return feito
 }
 
+// ---- pontes ----
+/**
+ * Os trechos de uma rua (já curvada, com os pontos juntos) que precisam de ponte: onde o meio dela está na água,
+ * e um pouco de cada margem. Debaixo da praça não há água à mostra, então não há ponte.
+ */
+export function trechosSobreAgua(rua: Ponto[], rios: Ponto[][], pracas: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>[]): Ponto[][] {
+  const coberto = (p: Ponto) => pracas.some((q) => ((p.x - q.x) / raioDaPeca(q)) ** 2 + ((p.y - q.y) / (raioDaPeca(q) * 0.8)) ** 2 <= 1)
+  // As folgas são as do rio médio: acompanham a grossura de cada um.
+  const aAgua = (p: Ponto, folga: number) => !coberto(p) && rios.some((r) => distanciaAoTraco(p, r) < (folga * larguraDoTraco('rios', r)) / 70)
+  const trechos: [number, number][] = []
+  for (let i = 0; i < rua.length; i++) {
+    if (!aAgua(rua[i]!, 36)) continue
+    let [de, ate] = [i, i]
+    while (de > 0 && aAgua(rua[de - 1]!, 50)) de--
+    while (ate < rua.length - 1 && aAgua(rua[ate + 1]!, 50)) ate++
+    const antes = trechos[trechos.length - 1]
+    if (antes && de <= antes[1]) antes[1] = Math.max(antes[1], ate)
+    else trechos.push([de, ate])
+    i = ate
+  }
+  return trechos.filter(([de, ate]) => ate > de).map(([de, ate]) => rua.slice(de, ate + 1))
+}
+
 // ---- edição ----
 export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<Peca>): Cidade {
   if (c.pecas.length >= MAX_PECAS || !dentro(nova)) return c
@@ -330,15 +369,27 @@ export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<
   return { ...c, pecas: [...c.pecas, peca] }
 }
 
-/** Se a construção ficaria em cima de uma muralha. */
+/** Se a peça ficaria em cima de uma muralha: construção pelo pé, árvore também pela copa. */
 export function sobreAMuralha(c: Cidade, p: Peca): boolean {
-  return CONSTRUCOES.includes(p.tipo) && (naMuralhaMaisPerto(c.muralhas, p)?.d ?? Infinity) < raioDaPeca(p) * 0.8 + 6
+  return naMuralha(c, p) || (CONSTRUCOES.includes(p.tipo) && (naMuralhaMaisPerto(c.muralhas, p)?.d ?? Infinity) < raioDaPeca(p) * 0.8 + 6)
+}
+
+/**
+ * A árvore que atravessaria a muralha, no pé ou pela copa: não é desenhada nem tocada. Continua guardada e volta
+ * se a muralha sair.
+ */
+export function naMuralha(c: Pick<Cidade, 'muralhas'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>): boolean {
+  if (p.tipo !== 'arvore') return false
+  const raio = raioDaPeca(p)
+  // Do pé até o alto da copa.
+  return [0, 1, 1.8].some((k) => c.muralhas.some((l) => distanciaAoTraco({ x: p.x, y: p.y - raio * k }, l) < raio + 9))
 }
 
 /** A peça tocada: a de baixo da tela (a da frente) ganha. A praça só se não houver outra. */
 export function pecaEm(c: Cidade, p: Ponto): Peca | null {
   // O desenho sobe a partir do pé: tocar no telhado também pega a construção.
   const tocadas = c.pecas.filter((q) => {
+    if (naMuralha(c, q)) return false
     const r = raioDaPeca(q)
     const acima = CONSTRUCOES.includes(q.tipo) ? r * 0.4 : 0
     return Math.hypot(q.x - p.x, q.y - acima - p.y) <= Math.max(26, r + acima)
