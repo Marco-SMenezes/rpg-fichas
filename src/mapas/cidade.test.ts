@@ -174,6 +174,15 @@ describe('quadriculado', () => {
     expect(porPeca(grade, { x: 999, y: 1, tipo: 'templo' }).pecas[0]).toMatchObject({ x: 950, y: 50 })
   })
 
+  it('a árvore grande ocupa um quadrado só', () => {
+    const uma = porPeca(grade, { x: 112, y: 188, tipo: 'arvore', tamanho: 'g' })
+    expect(uma.pecas[0]).toMatchObject({ x: 125, y: 175 })
+    expect(porPeca(uma, { x: 175, y: 175, tipo: 'arvore', tamanho: 'g' }).pecas).toHaveLength(2)
+    // A que foi guardada na quina vai para o meio de um dos quatro quadrados que ocupava.
+    const antiga = { ...uma, pecas: [{ ...uma.pecas[0]!, x: 100, y: 200 }] }
+    expect(normalizarCidade(antiga).pecas[0]).toMatchObject({ x: 125, y: 225 })
+  })
+
   it('não constrói em quadrado ocupado, mas a praça é chão', () => {
     const casa = porPeca(grade, { x: 125, y: 175, tipo: 'casa' })
     expect(porPeca(casa, { x: 130, y: 180, tipo: 'loja' })).toBe(casa)
