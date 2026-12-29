@@ -1962,7 +1962,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       // Do lado de dentro encosta na parede; o de fora fica nos dois esteios.
       const [dentro, fora, fundo] = [lado * meia, lado * (meia + (comChamine ? 50 : 42) * v), 21 * v]
       // O telheiro cobre só a forja (na torre) ou o canto da bigorna (ao lado da fornalha, que fica a céu aberto).
-      const beira = comChamine ? 6 : 4
+      const beira = comChamine ? -3 : 4
       const comeco = comChamine ? lado * (meia + 26 * v) : dentro
       const em = (u: number, w: number, z: number) => no(u, w, cima ? 0 : z)
       const meio = (dentro + fora) / 2
@@ -1976,7 +1976,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         return { em, vira, fundura: py }
       }
       const forja = solta(meio, -fundo * 0.45)
-      const bigorna = comChamine ? solta(lado * (meia + 36 * v), fundo * 0.2) : solta(meio + lado * 5 * v, fundo * 0.68)
+      const bigorna = comChamine ? solta(lado * (meia + 36 * v), fundo * 0.3) : solta(meio + lado * 5 * v, fundo * 0.68)
       const tina = comChamine ? solta(lado * (meia + 34 * v), fundo * 0.85) : solta(dentro + lado * 7 * v, fundo * 0.8)
       const fogao = () => {
         const { em, vira } = forja
@@ -2090,6 +2090,20 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         const meioDoVao = no((comeco + fora) / 2, (beira - fundo) / 2, 0)[1]
         for (const e of esteios) if (e[0][1] < meioDoVao) esteio(e)
         if (!comChamine) fogao()
+        else {
+          // Debaixo do telheiro, a lenha da fornalha, em toras empilhadas.
+          const toras = [31, 36.5, 42, 47, 34, 39.5, 45, 37, 42].map((u, i) => ({ u: lado * (meia + u * v), z: (i < 4 ? 3 : i < 7 ? 7.5 : 12) * v }))
+          const [de, ate] = [-fundo + 2 * v, -6 * v]
+          // Primeiro as de baixo e, em cada fileira, as do lado de lá.
+          for (const { u, z } of toras.sort((a, b) => a.z - b.z || no(a.u, 0, 0)[1] - no(b.u, 0, 0)[1])) {
+            const [p, q] = [em(u, de, z), em(u, ate, z)]
+            linha(p, q, TINTA, 6 * v)
+            linha(p, q, tom(cor.madeira, -0.12), 4.4 * v)
+            const [x, y] = Math.cos(rot) < 0 ? p : q
+            elipse(x, y, 2.6 * v, 2.6 * v, '#d9b077', TINTA)
+            elipse(x, y, 0.9 * v, 0.9 * v, tom(cor.madeira, -0.1))
+          }
+        }
         for (const e of esteios) if (e[0][1] >= meioDoVao) esteio(e)
         const aba = [
           em(comeco, -fundo - 3, alto * v),
