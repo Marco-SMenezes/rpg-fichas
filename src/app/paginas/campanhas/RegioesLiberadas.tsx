@@ -13,6 +13,7 @@ import { useCarga } from './usarCarga'
 import { RosaDosVentos } from './RosaDosVentos'
 import { ListaDeNumeros } from './ListaDeNumeros'
 import { caminho } from '../../rotas'
+import { InterioresDaCidade, semTeto } from './InterioresDaCidade'
 import '../../estilos/mapas.css'
 
 export function RegioesLiberadas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
@@ -67,7 +68,7 @@ function marcadoEm(mapa: Regiao | Cidade, fx: number, fy: number): Marcado | nul
 }
 
 function desenhar(tela: HTMLCanvasElement, mapa: Regiao | Cidade, marcado: Marcado | null, perto: boolean) {
-  if ('cidade' in mapa) desenharCidade(tela, mapa, mapa.pecas.find((p) => p === marcado) ?? null)
+  if ('cidade' in mapa) desenharCidade(tela, mapa, mapa.pecas.find((p) => p === marcado) ?? null, false, semTeto(mapa.interiores ?? {}))
   else desenharRegiao(tela, mapa, mapa.lugares.find((l) => l === marcado) ?? null, undefined, false, perto)
 }
 
@@ -151,6 +152,7 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
           <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
             <div className="regiao__folha" ref={folha} style={{ '--proporcao': largura / altura, '--zoom': zoom } as CSSProperties}>
               <canvas ref={tela} className="regiao__tela" width={LARGURA} height={ALTURA} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
+              {'cidade' in mapa && <InterioresDaCidade cidade={mapa} interiores={mapa.interiores ?? {}} />}
               {!('cidade' in mapa) && <RosaDosVentos estilo={mapa.estilo} pronto={pronto} />}
             </div>
           </div>

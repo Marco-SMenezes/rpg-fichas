@@ -953,7 +953,6 @@ html:has(.editor-mapa) {
   }
   .cidade__acoes {
     left: var(--e-8);
-    flex-wrap: nowrap;
   }
   .cidade__acoes .botao {
     padding-inline: var(--e-8);
@@ -1167,4 +1166,21 @@ html:has(.editor-mapa) {
 }
 .regiao__numeros span {
   font-variant-numeric: tabular-nums;
+}
+
+/* O interior de uma casa sem teto: o toque passa para o mapa da cidade, embaixo. */
+.cidade__interior {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 45%);
+}
+.cidade__interior svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cidade__acoes .botao[aria-pressed='true'] {
+  background: var(--acento-fundo);
+  border-color: var(--acento);
+  color: var(--acento-forte);
 }

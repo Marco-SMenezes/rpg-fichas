@@ -143,7 +143,14 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean)
 }
 
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
-export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: Peca | null, comGrade = false) {
+export function desenharCidade(
+  canvas: HTMLCanvasElement,
+  c: Cidade,
+  marcada?: Peca | null,
+  comGrade = false,
+  /** As construções sem teto: quem desenha o interior delas é a tela, por cima. */
+  semDesenho?: (p: Peca) => boolean,
+) {
   canvas.width = LARGURA_DA_CIDADE * ESCALA_DA_CIDADE
   canvas.height = ALTURA_DA_CIDADE * ESCALA_DA_CIDADE
   const g = canvas.getContext('2d')
@@ -308,7 +315,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
 
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
-    .filter((p) => p.tipo !== 'praca' && !escondida(c, p))
+    .filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !semDesenho?.(p))
     .map((p) => [
       p.y,
       () => {
