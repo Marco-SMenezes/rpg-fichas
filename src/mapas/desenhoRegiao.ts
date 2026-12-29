@@ -74,6 +74,41 @@ function quanto(r: Regiao, letras: string, X: number, Y: number, dx: number, dy:
 const torto = (X: number, Y: number): XY => [(fbm(X / 55 + 11, Y / 55, 4) - 0.47) * 56, (fbm(X / 55, Y / 55 + 29, 4) - 0.47) * 56]
 const emTerra = (r: Regiao, X: number, Y: number) => quanto(r, 'cmhsb', X, Y, ...torto(X, Y)) > 0.5
 
+/** Largura do rio em cada trecho: cresce da nascente até a foz. */
+const larguraDoRio = (i: number, n: number) => 8 + 14 * (i / n)
+
+/** O curso de cada rio no chão. Riscado do mar para a terra, ele é virado: a foz larga fica na água. */
+function cursos(r: Regiao): XY[][] {
+  return r.rios.map((l) => {
+    const p = tracoEmPontos(l)
+    if (!emTerra(r, ...p[0]!) && emTerra(r, ...p[p.length - 1]!)) p.reverse()
+    return tremida(p, 0.14, 2)
+  })
+}
+
+/**
+ * Onde há água de rio. O fundo de cada estilo soma isto ao mar, e os dois ganham a mesma beira, sem contorno
+ * entre um e outro nem onde dois rios se cruzam.
+ */
+function leitos(r: Regiao): (X: number, Y: number) => boolean {
+  if (!r.rios.length) return () => false
+  const g = novaTela(LARGURA, ALTURA).getContext('2d')!
+  g.lineCap = g.lineJoin = 'round'
+  for (const l of cursos(r))
+    for (let i = 0; i < l.length - 1; i++) {
+      g.lineWidth = larguraDoRio(i, l.length)
+      linha(g, [l[i]!, l[i + 1]!])
+      g.stroke()
+    }
+  const d = g.getImageData(0, 0, LARGURA, ALTURA).data
+  return (X, Y) => {
+    // A mesma beira irregular da costa, mais miúda.
+    const x = Math.round(X + (fbm(X / 17 + 11, Y / 17, 3) - 0.44) * 9)
+    const y = Math.round(Y + (fbm(X / 17, Y / 17 + 29, 3) - 0.44) * 9)
+    return x >= 0 && y >= 0 && x < LARGURA && y < ALTURA && d[(y * LARGURA + x) * 4 + 3]! > 110
+  }
+}
+
 /** Distância (em unidades) de cada ponto de uma grade até onde `alvo` vale. */
 function distancias(w: number, h: number, passo: number, alvo: (i: number) => boolean) {
   const d = new Float32Array(w * h)
@@ -148,7 +183,8 @@ function fundoPergaminho(r: Regiao) {
   const w = LARGURA
   const h = ALTURA
   const terra = new Uint8Array(w * h)
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) terra[i] = emTerra(r, x, y) ? 1 : 0
+  const rio = leitos(r)
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) terra[i] = emTerra(r, x, y) && !rio(x, y) ? 1 : 0
   const ateTerra = distancias(w, h, 1, (i) => !!terra[i])
   const ateMar = distancias(w, h, 1, (i) => !terra[i])
   return porPixel(res, (X, Y, i) => {
@@ -186,12 +222,16 @@ function fundoPintado(r: Regiao) {
   const serra = new Uint8Array(n)
   const colina = new Float32Array(n)
   const brejo = new Float32Array(n)
+  const rio = leitos(r)
+  const doRio = new Uint8Array(n)
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) {
       const X = x / res
       const Y = y / res
       const [dx, dy] = torto(X, Y)
-      terra[i] = quanto(r, 'cmhsb', X, Y, dx, dy) > 0.5 ? 1 : 0
+      const chao = quanto(r, 'cmhsb', X, Y, dx, dy) > 0.5
+      doRio[i] = chao && rio(X, Y) ? 1 : 0
+      terra[i] = chao && !doRio[i] ? 1 : 0
       serra[i] = quanto(r, 's', X, Y, dx, dy) > 0.5 ? 1 : 0
       colina[i] = quanto(r, 'h', X, Y, dx, dy)
       brejo[i] = quanto(r, 'b', X, Y, dx, dy)
@@ -199,6 +239,7 @@ function fundoPintado(r: Regiao) {
   const passo = 1 / res
   const ateTerra = distancias(w, h, passo, (i) => !!terra[i])
   const ateMar = distancias(w, h, passo, (i) => !terra[i])
+  const ateMarAberto = r.rios.length ? distancias(w, h, passo, (i) => !terra[i] && !doRio[i]) : null
   const foraDaSerra = distancias(w, h, passo, (i) => !serra[i])
   // As montanhas e os morros são o próprio chão que sobe: sem recorte nem contorno.
   const altura = new Float32Array(n)
@@ -232,7 +273,9 @@ function fundoPintado(r: Regiao) {
       const grao = fbm(X / 6, Y / 6, 2) - 0.37
       let c: number[]
       if (!terra[i]) {
-        const d = ateTerra[i]!
+        // O rio é estreito: passa pelos mesmos tons da costa em menos espaço, para não ficar só espuma.
+        // Na foz ele tem os tons do mar; rio acima, escurece.
+        const d = doRio[i] ? ateTerra[i]! * (1 + 2 * Math.min(1, ateMarAberto![i]! / 60)) : ateTerra[i]!
         let a = mistura([44, 84, 100], [24, 50, 70], (d - 30) / 110)
         a = mistura(a, [96, 146, 144], 1 - d / 40)
         const onda = (fbm(X / 8, Y / 3.4, 2) - 0.37) * 15
@@ -331,9 +374,10 @@ function fundoHexagonos(r: Regiao) {
     ['m', [148, 156, 98]],
     ['b', [160, 164, 116]],
   ]
+  const rio = leitos(r)
   const tela = porPixel(1, (X, Y) => {
     const [dx, dy] = torto(X, Y)
-    if (quanto(r, 'cmhsb', X, Y, dx, dy) <= 0.5) return papel(X, Y, [143, 173, 168])
+    if (quanto(r, 'cmhsb', X, Y, dx, dy) <= 0.5 || rio(X, Y)) return papel(X, Y, [143, 173, 168])
     let c = [209, 197, 140]
     for (const [letra, tom] of tons) c = mistura(c, tom, (quanto(r, letra, X, Y, dx, dy) - 0.15) * 1.6)
     const molhado = Math.max(0, Math.min(1, (quanto(r, 'b', X, Y, dx, dy) - 0.2) * 2))
@@ -495,7 +539,7 @@ function rosa(g: Ctx, x: number, y: number, raio: number, cor: string, claro: st
 
 let guardado: { chave: string; tela: HTMLCanvasElement } | null = null
 function fundo(r: Regiao) {
-  const chave = `${r.estilo}:${r.montanhas ?? ''}:${r.terreno}`
+  const chave = `${r.estilo}:${r.montanhas ?? ''}:${r.terreno}:${JSON.stringify(r.rios)}`
   // O relevo acompanha o fundo pintado que está guardado.
   if (guardado?.chave !== chave || (r.estilo === 'pintado' && relevo?.terreno !== r.terreno))
     guardado = { chave, tela: r.estilo === 'pintado' ? fundoPintado(r) : r.estilo === 'pergaminho' ? fundoPergaminho(r) : fundoHexagonos(r) }
@@ -503,66 +547,6 @@ function fundo(r: Regiao) {
 }
 
 const tracoEmPontos = (l: Ponto[]) => suave(l.map((p) => [p.x * CELULA, p.y * CELULA] as XY))
-
-/** Largura do rio em cada trecho: cresce da nascente até a foz. */
-const larguraDoRio = (i: number, n: number) => 3 + 11 * (i / n)
-
-/**
- * Onde o rio aparece, conforme a terra debaixo dele: a beira de areia para na costa, e a água entra um pouco
- * no mar, sumindo, para os dois serem uma água só.
- */
-let fozes: { terreno: string; beira: HTMLCanvasElement; agua: HTMLCanvasElement } | null = null
-function mascaras(r: Regiao) {
-  if (fozes?.terreno === r.terreno) return fozes
-  const res = 0.5
-  const w = Math.round(LARGURA * res)
-  const h = Math.round(ALTURA * res)
-  const telas = [novaTela(w, h), novaTela(w, h)] as const
-  const imagens = telas.map((t) => t.getContext('2d')!.createImageData(w, h)) as [ImageData, ImageData]
-  for (let y = 0, i = 0; y < h; y++)
-    for (let x = 0; x < w; x++, i++) {
-      const q = quanto(r, 'cmhsb', x / res, y / res, ...torto(x / res, y / res))
-      imagens[0].data[i * 4 + 3] = ((q - 0.45) / 0.15) * 255
-      imagens[1].data[i * 4 + 3] = ((q - 0.15) / 0.35) * 255
-    }
-  telas.forEach((t, i) => t.getContext('2d')!.putImageData(imagens[i]!, 0, 0))
-  return (fozes = { terreno: r.terreno, beira: telas[0], agua: telas[1] })
-}
-
-/**
- * Os rios todos de uma vez: primeiro as beiras e depois as águas, cada uma numa camada só, para os que se
- * cruzam virarem um rio só.
- */
-function desenharRios(g: Ctx, r: Regiao, rios: XY[][]) {
-  if (!rios.length) return
-  const { beira, agua } = mascaras(r)
-  const pergaminho = r.estilo === 'pergaminho'
-  const camadas =
-    r.estilo === 'pintado'
-      ? ([
-          [6, '#b2a070', 0.75, beira],
-          [0, '#3f7180', 1, agua],
-        ] as const)
-      : ([
-          [3.4, pergaminho ? TINTA : '#3d656b', 1, beira],
-          [0, pergaminho ? '#93a9a0' : '#5c8d93', 1, agua],
-        ] as const)
-  for (const [extra, cor, forca, mascara] of camadas) {
-    const c = camadaDe(g)
-    c.strokeStyle = cor
-    for (const l of rios)
-      for (let i = 0; i < l.length - 1; i++) {
-        c.lineWidth = larguraDoRio(i, l.length) + extra
-        linha(c, [l[i]!, l[i + 1]!])
-        c.stroke()
-      }
-    c.globalCompositeOperation = 'destination-in'
-    c.drawImage(mascara, 0, 0, LARGURA, ALTURA)
-    g.globalAlpha = forca
-    g.drawImage(c.canvas, 0, 0, LARGURA, ALTURA)
-    g.globalAlpha = 1
-  }
-}
 
 /** As estradas também vão juntas: o contorno de todas antes do miolo, para os cruzamentos se emendarem. */
 function desenharEstradas(g: Ctx, estilo: EstiloDeRegiao, estradas: XY[][]) {
@@ -688,14 +672,8 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   g.lineCap = g.lineJoin = 'round'
 
   const sobeCom = ([x, y]: XY): XY => (pintado && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
-  const rios = r.rios.map((l) => {
-    const p = tracoEmPontos(l)
-    // Riscado do mar para a terra, o rio é virado: a foz larga fica sempre na água.
-    if (!emTerra(r, ...p[0]!) && emTerra(r, ...p[p.length - 1]!)) p.reverse()
-    return tremida(p, 0.14, 2).map(sobeCom)
-  })
+  const rios = cursos(r).map((l) => l.map(sobeCom))
   const estradas = r.estradas.map((l) => tracoEmPontos(l).map(sobeCom))
-  desenharRios(g, r, rios)
   desenharEstradas(g, estilo, estradas)
   desenharPontes(g, r, estradas, rios)
 
