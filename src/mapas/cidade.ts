@@ -3,6 +3,7 @@
  * dele pode ser mudado. As medidas são as do desenho (1000 × 1300).
  */
 import { apagarMata, MAX_ARVORES_DA_MATA } from './floresta'
+import { normalizarMapa, vistaDaMesa, type Mapa } from './mapa'
 import { distancia, distanciaAoTraco, simplificar, type Ponto } from './regiao'
 
 export const LARGURA_DA_CIDADE = 1000
@@ -163,6 +164,10 @@ export interface Peca extends Ponto {
   semente: number
   /** Os jogadores só recebem o nome e a descrição do que foi revelado. */
   revelado?: boolean
+  /** O mapa de combate do interior (a linha em `mapas`). Sem ele, a construção não tem interior. */
+  interior?: string
+  /** Sem o teto, o interior aparece no mapa da cidade. */
+  semTeto?: boolean
 }
 /** Ponto de um traço. A grossura vai em cada ponto, para o pedaço cortado continuar igual; sem ela, é a média. */
 export type PontoDoTraco = Ponto & { l?: number }
@@ -229,6 +234,8 @@ export function costaDoMar(lado: LadoDoMar, adentro = 0): Ponto[] {
 }
 
 export interface Cidade {
+  /** Só na cidade que os jogadores recebem: os interiores das casas sem teto. */
+  interiores?: Record<string, Mapa>
   cidade: 1
   visao: VisaoDaCidade
   /** Só na vista escura: olhar de cima em vez de frente. */
@@ -320,6 +327,8 @@ function lerPeca(x: Partial<Peca>): Peca {
     ...(x.semNome === true && { semNome: true }),
     ...(descricao && { descricao }),
     ...(x.revelado === true && { revelado: true }),
+    ...(typeof x.interior === 'string' && CONSTRUCOES.includes(x.tipo!) && { interior: x.interior.slice(0, 40) }),
+    ...(x.semTeto === true && { semTeto: true }),
     semente: Number.isFinite(x.semente) ? Math.abs(Math.round(x.semente!)) % 1000000 : 1,
   }
 }
@@ -364,6 +373,9 @@ export function normalizarCidade(dados: unknown): Cidade {
         gerada: { tamanho: g.tamanho, muralha: !!g.muralha, rio: !!g.rio, ...(lerLado(g.mar) && { mar: lerLado(g.mar) }) },
       }),
     ...(d.jogadores === true && { jogadores: true }),
+    ...(d.interiores && {
+      interiores: Object.fromEntries(Object.entries(d.interiores).map(([id, m]) => [id, normalizarMapa(m)])),
+    }),
     ...(d.mapaTodo === true && { mapaTodo: true }),
     ...(d.grade === true && { grade: true }),
   }
@@ -373,7 +385,7 @@ export function normalizarCidade(dados: unknown): Cidade {
  * O que sai do aparelho do mestre para os jogadores: a cidade desenhada inteira, mas nome e descrição só do
  * que foi revelado (ou de tudo, com o mapa todo). O nome que não foi revelado não sai daqui.
  */
-export function vistaDosJogadoresDaCidade(c: Cidade): Cidade {
+export function vistaDosJogadoresDaCidade(c: Cidade, interiores: Record<string, Mapa> = {}): Cidade {
   const { visao, deCima, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo } = c
   return {
     cidade: 1,
@@ -387,9 +399,21 @@ export function vistaDosJogadoresDaCidade(c: Cidade): Cidade {
     ...(torresPostas && { torresPostas }),
     ...(torresTiradas && { torresTiradas }),
     ...(mar && { mar }),
-    pecas: pecas.map(({ nome, semNome, descricao, revelado, ...p }) =>
-      mapaTodo || revelado ? { ...p, nome: semNome ? '' : nome, ...(descricao && { descricao }) } : { ...p, nome: '' },
-    ),
+    // Do interior, só o das casas sem teto, e sem o que é segredo (armadilha, porta secreta).
+    ...(pecas.some((p) => p.semTeto && interiores[p.interior!]) && {
+      interiores: Object.fromEntries(
+        pecas
+          .filter((p) => p.semTeto && interiores[p.interior!])
+          .map((p) => {
+            const v = vistaDaMesa(interiores[p.interior!]!, null)
+            return [p.interior!, { ...v, objetos: v.objetos.filter((o) => o.tipo !== 'armadilha') }]
+          }),
+      ),
+    }),
+    pecas: pecas.map(({ nome, semNome, descricao, revelado, interior, semTeto, ...p }) => {
+      const dentro = semTeto && interior && interiores[interior] ? { interior, semTeto } : {}
+      return mapaTodo || revelado ? { ...p, ...dentro, nome: semNome ? '' : nome, ...(descricao && { descricao }) } : { ...p, ...dentro, nome: '' }
+    }),
   }
 }
 

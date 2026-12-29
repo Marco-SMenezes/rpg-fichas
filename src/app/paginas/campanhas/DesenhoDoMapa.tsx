@@ -303,6 +303,18 @@ function Marca({ peca, mapa }: { peca: Peca; mapa: Mapa }) {
   )
 }
 
+/** Só o desenho das salas, sem toque nem fichas: o interior de uma casa visto no mapa da cidade. */
+export function PlantaDoMapa({ mapa }: { mapa: Mapa }) {
+  const id = useId()
+  // Uma beirada em volta das salas, onde passam os muros.
+  const sobra = U * 0.8
+  return (
+    <svg className="mapa__desenho" viewBox={`${sobra} ${sobra} ${mapa.largura * U - 2 * sobra} ${mapa.altura * U - 2 * sobra}`} aria-hidden="true">
+      <Cenario mapa={mapa} id={id} />
+    </svg>
+  )
+}
+
 export function DesenhoDoMapa({
   mapa,
   zoom,

@@ -160,13 +160,20 @@ export async function listarRegioesLiberadas(campanhaId: string): Promise<MapaLi
 }
 
 /** Manda aos jogadores a vista de um mapa de região ou de cidade, ou tira se o mestre desmarcou. */
-export async function publicarRegiao(campanhaId: string, mapaId: string, nome: string, mapa: Regiao | Cidade): Promise<void> {
+export async function publicarRegiao(
+  campanhaId: string,
+  mapaId: string,
+  nome: string,
+  mapa: Regiao | Cidade,
+  /** Numa cidade, os mapas de interior das construções. */
+  interiores?: Record<string, Mapa>,
+): Promise<void> {
   if (!mapa.jogadores) {
     await chamar((c) => c.from('regioes_dos_jogadores').delete().eq('mapa_id', mapaId))
     return
   }
   const limpo = nome.trim().slice(0, 80) || 'Mapa sem nome'
-  const dados = 'cidade' in mapa ? vistaDosJogadoresDaCidade(mapa) : vistaDosJogadores(mapa)
+  const dados = 'cidade' in mapa ? vistaDosJogadoresDaCidade(mapa, interiores) : vistaDosJogadores(mapa)
   await chamar((c) =>
     c.from('regioes_dos_jogadores').upsert({ mapa_id: mapaId, campanha_id: campanhaId, nome: limpo, dados }, { onConflict: 'mapa_id' }),
   )

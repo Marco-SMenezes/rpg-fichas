@@ -60,6 +60,8 @@ import {
   salvarMapa,
   tirarDaMesa,
   type MapaSalvo,
+  publicarRegiao,
+  type CidadeSalva,
 } from '../../../nuvem/mapas'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
@@ -73,21 +75,35 @@ import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
 import { MenuDoMapa, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
+import { gravacao } from './gravacao'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import '../../estilos/mapas.css'
 
 export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
-  const { dados, erro, recarregar } = useCarga(() => Promise.all([listarMapas(c.id), listarRegioes(c.id), listarCidades(c.id)]), [c.id, abrir])
-  const [mapas, regioes, cidades] = dados ?? []
+  const { dados, erro, recarregar } = useCarga(async () => {
+    // Saindo de um editor, o que ele acabou de gravar já tem de vir.
+    await gravacao.ultima
+    const listas = await Promise.all([listarMapas(c.id), listarRegioes(c.id), listarCidades(c.id)])
+    return { de: abrir, listas }
+  }, [c.id, abrir])
+  // O que foi lido para outro endereço está velho: um editor não pode abrir com ele.
+  const [mapas, regioes, cidades] = dados?.de === abrir ? dados.listas : []
   const [criandoCidade, setCriandoCidade] = useState(false)
   const [falha, setFalha] = useState('')
   const aberto = mapas?.find((m) => m.id === abrir)
   const regiao = regioes?.find((m) => m.id === abrir)
   const cidade = cidades?.find((m) => m.id === abrir)
 
-  if (aberto) return <Editor key={aberto.id} c={c} salvo={aberto} />
+  const interiores = Object.fromEntries((mapas ?? []).map((m) => [m.id, m.dados]))
+  // Os interiores de casa não entram na lista: chega-se a eles pela casa, no mapa da cidade.
+  const deCasa = new Set((cidades ?? []).flatMap((m) => m.dados.pecas.flatMap((p) => (p.interior ? [p.interior] : []))))
+
+  if (aberto) {
+    const dona = cidades?.find((m) => m.dados.pecas.some((p) => p.interior === aberto.id))
+    return <Editor key={aberto.id} c={c} salvo={aberto} dona={dona} interiores={interiores} />
+  }
   if (regiao) return <EditorDeRegiao key={regiao.id} c={c} salva={regiao} mapas={mapas!} cidades={cidades!} />
-  if (cidade) return <EditorDeCidade key={cidade.id} c={c} salva={cidade} />
+  if (cidade) return <EditorDeCidade key={cidade.id} c={c} salva={cidade} mapas={interiores} />
 
   const novo = async (criar: () => Promise<{ id: string }>) => {
     try {
@@ -98,11 +114,12 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
       setFalha(e instanceof Error ? e.message : 'Não foi possível criar o mapa.')
     }
   }
-  const total = (mapas?.length ?? 0) + (regioes?.length ?? 0) + (cidades?.length ?? 0)
+  const soltos = (mapas ?? []).filter((m) => !deCasa.has(m.id))
+  const total = soltos.length + (regioes?.length ?? 0) + (cidades?.length ?? 0)
   const lista = [
     ...(regioes ?? []).map((m) => ({ id: m.id, nome: m.nome, sobre: 'Região' })),
     ...(cidades ?? []).map((m) => ({ id: m.id, nome: m.nome, sobre: 'Cidade' })),
-    ...(mapas ?? []).map((m) => ({ id: m.id, nome: m.nome, sobre: `${m.dados.largura} × ${m.dados.altura}` })),
+    ...soltos.map((m) => ({ id: m.id, nome: m.nome, sobre: `${m.dados.largura} × ${m.dados.altura}` })),
   ]
 
   return (
@@ -117,7 +134,7 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
         <button
           type="button"
           className="botao botao--primario"
-          disabled={!dados}
+          disabled={!mapas}
           onClick={() => void novo(() => criarMapa(c.id, `Mapa ${(mapas?.length ?? 0) + 1}`, mapaVazio(20, 20)))}
         >
           <Icone nome="mais" />
@@ -126,18 +143,18 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
         <button
           type="button"
           className="botao"
-          disabled={!dados}
+          disabled={!mapas}
           onClick={() => void novo(() => criarRegiao(c.id, `Região ${(regioes?.length ?? 0) + 1}`, regiaoVazia()))}
         >
           <Icone nome="mais" />
           Nova região
         </button>
-        <button type="button" className="botao" disabled={!dados} onClick={() => setCriandoCidade(true)}>
+        <button type="button" className="botao" disabled={!mapas} onClick={() => setCriandoCidade(true)}>
           <Icone nome="mais" />
           Nova cidade
         </button>
       </div>
-      {!dados ? (
+      {!mapas ? (
         !erro && <p className="suave">Carregando os mapas…</p>
       ) : !total ? (
         <p className="suave">Nenhum mapa salvo.</p>
@@ -167,7 +184,18 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
 
 const AREA: Ferramenta[] = ['sala', 'agua', 'apagar']
 
-function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
+function Editor({
+  c,
+  salvo,
+  dona,
+  interiores,
+}: {
+  c: MinhaCampanha
+  salvo: MapaSalvo
+  /** A cidade, quando este mapa é o interior de uma casa dela. */
+  dona?: CidadeSalva
+  interiores: Record<string, Mapa>
+}) {
   const [ajustes, setAjustes] = useState(false)
   const [mapa, setMapa] = useState(salvo.dados)
   const [nome, setNome] = useState(salvo.nome)
@@ -243,6 +271,9 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
       setEstado('Salvando…')
       try {
         await salvarMapa(salvo.id, v.nome, v.mapa)
+        // Casa sem teto: os jogadores veem o interior no mapa da cidade.
+        if (dona?.dados.jogadores && dona.dados.pecas.some((p) => p.interior === salvo.id && p.semTeto))
+          await publicarRegiao(c.id, dona.id, dona.nome, dona.dados, { ...interiores, [salvo.id]: v.mapa })
         gravado.current = v
         // Se este mapa está na mesa, a mesa recebe a mudança.
         const combate = (await carregarCombate(c.id)).combate
@@ -264,6 +295,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
         setErro(e instanceof Error ? e.message : 'Não foi possível salvar o mapa.')
       }
     })
+    gravacao.ultima = fila.current
     return fila.current
   }).current
   useEffect(() => {
@@ -401,7 +433,7 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   return (
     <section data-ajustes={ajustes || undefined} className="bloco mapas editor-mapa" aria-label={`Editor do mapa ${nome}`}>
       <TopoDoMapa
-        voltar={caminho.campanha(c.id, 'mapas')}
+        voltar={dona ? caminho.campanha(c.id, 'mapas', dona.id) : caminho.campanha(c.id, 'mapas')}
         nome={nome}
         aoRenomear={setNome}
         estado={estado}

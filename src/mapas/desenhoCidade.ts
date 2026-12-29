@@ -159,10 +159,17 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean,
 const pedidos = new WeakMap<HTMLCanvasElement, () => void>()
 
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
-export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: Peca | null, comGrade = false) {
+export function desenharCidade(
+  canvas: HTMLCanvasElement,
+  c: Cidade,
+  marcada?: Peca | null,
+  comGrade = false,
+  /** As construções sem teto: quem desenha o interior delas é a tela, por cima. */
+  semDesenho?: (p: Peca) => boolean,
+) {
   // Enquanto as texturas não chegam (ou se não chegarem), a vista escura aparece sem elas.
   const escuro = c.visao === 'escuro' && texturasProntas()
-  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade))
+  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho))
   if (c.visao === 'escuro' && !escuro)
     carregarTexturas().then(
       () => pedidos.get(canvas)?.(),
@@ -346,17 +353,25 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
 
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   if (marcada) {
-    const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
     g.strokeStyle = destaque(canvas)
     g.lineWidth = 5
     g.beginPath()
-    g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+    if (semDesenho?.(marcada)) {
+      // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
+      g.arc(marcada.x, marcada.y, raioDaPeca(marcada) * 1.6 + 8, 0, 7)
+    } else if (CONSTRUCOES.includes(marcada.tipo)) {
+      const r = raioDaPeca(marcada) * 1.9 + 10
+      g.ellipse(marcada.x, marcada.y + r * 0.1, r, r * 0.72, 0, 0, 7)
+    } else {
+      const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
+      g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+    }
     g.stroke()
   }
 
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
-    .filter((p) => p.tipo !== 'praca' && !escondida(c, p))
+    .filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !semDesenho?.(p))
     .map((p) => [
       p.y,
       () => {
