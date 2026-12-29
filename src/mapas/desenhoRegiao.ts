@@ -25,8 +25,11 @@ import {
 export const CELULA = 25
 export const LARGURA = COLUNAS * CELULA
 export const ALTURA = LINHAS * CELULA
-/** Pixels do canvas por unidade do desenho. */
-export const ESCALA = 1.2
+/**
+ * Pixels do canvas por unidade do desenho. O editor aproxima até 3 vezes: o canvas precisa de 3000 px de largura
+ * para os detalhes não borrarem no celular. Aparelho com pouca memória fica com 2000.
+ */
+export const ESCALA = typeof navigator !== 'undefined' && ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4 ? 2 : 3
 
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
@@ -148,6 +151,11 @@ function novaTela(w: number, h: number) {
   return t
 }
 
+/** Devolve a memória de uma camada já usada: num canvas deste tamanho, são dezenas de MB cada. */
+const soltar = (c: Ctx) => {
+  c.canvas.width = c.canvas.height = 0
+}
+
 /** Preenche uma tela menor pixel a pixel e devolve-a; o desenho amplia. */
 export function porPixel(res: number, cor: (X: number, Y: number, i: number, x: number, y: number) => number[]) {
   const w = Math.round(LARGURA * res)
@@ -189,9 +197,11 @@ function fundoPergaminho(r: Regiao) {
   const ateMar = distancias(w, h, 1, (i) => !terra[i])
   return porPixel(res, (X, Y, i) => {
     const c = papel(X, Y, [222, 203, 161])
-    if (terra[i]) return ateMar[i]! < 2.2 ? [63, 45, 27] : c
+    // A beira da tinta passa em meio-tom para o papel e para a água: ampliada, a costa não vira escada.
+    if (terra[i]) return ateMar[i]! < 2.2 ? [63, 45, 27] : ateMar[i]! < 3.3 ? mistura(c, [63, 45, 27], 0.45) : c
     let mar = mistura(c, [98, 128, 122], 0.34)
     const d = ateTerra[i]!
+    if (d < 1.5) mar = mistura(mar, [63, 45, 27], 0.45)
     // Linhas d'água, mais fracas quanto mais longe da costa.
     for (const [linha, forca] of [
       [9, 0.65],
@@ -576,6 +586,7 @@ function desenharEstradas(g: Ctx, estilo: EstiloDeRegiao, estradas: XY[][]) {
     g.globalAlpha = forca
     g.drawImage(c.canvas, 0, 0, LARGURA, ALTURA)
     g.globalAlpha = 1
+    soltar(c)
   }
 }
 
@@ -847,6 +858,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
 
   if (chao) {
     assentar(g, camada, base, pintado ? 0.2 : 0.15)
+    soltar(camada)
     granular(g, pintado ? 0.15 : 0.1)
   }
   if (hex && chao) {
@@ -865,6 +877,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     const casario = camadaDe(g)
     for (const l of povoados) povoar(casario, l)
     assentar(g, casario, base, 0.12)
+    soltar(casario)
   }
 
   const letra = pintado ? { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)' } : {}
