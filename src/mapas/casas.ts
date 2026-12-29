@@ -80,6 +80,8 @@ interface Casa {
   pedra?: boolean
   /** Parede toda de tábuas em pé, sem alicerce de pedra nem mato no pé: a casa das palafitas. */
   tabuas?: boolean
+  /** Telhado de palha, em feixes que descem da cumeeira, no lugar das fiadas de telha. */
+  colmo?: boolean
   chamine?: boolean
   /** É o anexo de outra casa. */
   anexo?: boolean
@@ -331,6 +333,18 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           const janela = (t: number, z: number, w: number, alt: number) => {
             anota(`janela${o.parte ?? ''} ${i}${o.anexo ? ' do anexo' : ''}`, t, z)
             const j = [W(t - w / 2, z), W(t + w / 2, z), W(t + w / 2, z + alt), W(t - w / 2, z + alt)]
+            // Casa de tábuas não tem vidro nem caixilho: um vão escuro e duas folhas de madeira abertas.
+            if (o.tabuas) {
+              poli(j, mao ? '#5a4128' : '#241a14')
+              for (const lado of [-1, 1]) {
+                const de = t + lado * (w / 2)
+                const ate = t + lado * w
+                const folha = [W(de, z), W(ate, z), W(ate, z + alt), W(de, z + alt)]
+                poli(folha, tom(parede, luz - 0.22), TINTA, 0.9)
+                linha(W(de, z + alt / 2), W(ate, z + alt / 2), 'rgba(36,20,8,.6)', 0.9)
+              }
+              return
+            }
             const acesa = rnd() < 0.6
             poli(j, mao ? cor.janela : acesa ? cor.janela : '#2b2a3a')
             const caixilho = mao ? '#efe1bd' : cor.viga
@@ -368,7 +382,15 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             }
           }
           if (f.empena && r > 18 && rnd() < 0.75) janela(0.5, h + r * 0.2, wj * 0.75, r * 0.24)
-          if (porta && (!f.empena || o.portaNa !== undefined)) {
+          if (porta && o.tabuas) {
+            // Porta de tábuas, reta, sem moldura nem degrau de pedra.
+            const alt = Math.min(h * 0.7, 20)
+            const meia = Math.min(5.5 / L, 0.14)
+            const folha = [W(0.5 - meia, 0), W(0.5 + meia, 0), W(0.5 + meia, alt), W(0.5 - meia, alt)]
+            poli(folha, tom(parede, luz - 0.34), TINTA, 1.2)
+            for (const k of [-1 / 3, 1 / 3]) linha(W(0.5 + meia * k, 0), W(0.5 + meia * k, alt), 'rgba(24,12,4,.6)', 0.8)
+            for (const z of [0.25, 0.75]) linha(W(0.5 - meia, alt * z), W(0.5 + meia, alt * z), tom(parede, luz + 0.1), 1.2)
+          } else if (porta && (!f.empena || o.portaNa !== undefined)) {
             const alt = Math.min(h * 0.6, 19)
             const meia = Math.min(0.15 * L, 5)
             const pintura = um(['#6e452a', '#8a3d32', '#3f5a5a', '#5a4a2e'])
@@ -412,7 +434,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         g.save()
         caminho(pts)
         g.clip()
-        for (let j = 0; j < fiadas; j++) {
+        if (o.colmo) palha(beira.map(pj), cume.map(pj))
+        for (let j = 0; j < (o.colmo ? 0 : fiadas); j++) {
           const nivel = (t: number) => beira.map((q, i) => pj([0, 1, 2].map((k) => q[k]! + (cume[i]![k]! - q[k]!) * t) as XYZ))
           const fiada = nivel(j / fiadas)
           const acima = nivel((j + 1) / fiadas)
@@ -459,6 +482,34 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       }
       faces.push({ ordem: lado * c > 0 ? 2 : 0, p: ny, desenhar })
     }
+    /** Os feixes de palha de uma água: fios compridos da cumeeira à beira, em três camadas. */
+    function palha(beira: XY[], cume: XY[]) {
+      const em = (lista: XY[], u: number) => {
+        const i = Math.min(N - 1, Math.floor(u * N))
+        return entre(lista[i]!, lista[i + 1]!, u * N - i)
+      }
+      // Pelo comprimento da casa, e não pelo que se vê: os fios são os mesmos em qualquer giro.
+      const n = Math.round((l + 6) / 1.6)
+      for (const [de, ate] of [
+        [0.6, 1],
+        [0.28, 0.72],
+        [-0.08, 0.4],
+      ] as const)
+        for (let k = 0; k <= n; k++) {
+          const u = Math.max(0, Math.min(1, (k + R(-0.5, 0.5)) / n))
+          const v = Math.max(0, Math.min(1, u + R(-0.012, 0.012)))
+          const [baixo, alto] = [de + R(-0.07, 0.07), ate + R(-0.07, 0.07)]
+          const a = entre(em(beira, u), em(cume, u), baixo)
+          const b = entre(em(beira, v), em(cume, v), alto)
+          const claro = rnd() < 0.5
+          if (mao) linha(a, b, 'rgba(59,42,26,.45)', 0.6)
+          else linha(a, b, claro ? `rgba(255,232,170,${R(0.2, 0.55)})` : `rgba(80,50,14,${R(0.2, 0.55)})`, R(0.7, 1.2))
+        }
+      // As amarras de vara que prendem a palha.
+      for (const t of [0.36, 0.7])
+        for (let i = 0; i < N; i++) linha(entre(beira[i]!, cume[i]!, t), entre(beira[i + 1]!, cume[i + 1]!, t), 'rgba(84,52,22,.6)', 1.2)
+    }
+
     // O anexo, a chaminé e a água-furtada moram num lado da casa: virados para trás, o que está na frente cobre.
     function porAnexo() {
       semear(12)
@@ -1418,6 +1469,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
               telha: cor.palha,
               parede: um(['#a57c4e', '#94714a', '#b08a58']),
               tabuas: true,
+              colmo: true,
               chamine: false,
               lisa: true,
             }),
