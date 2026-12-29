@@ -1,10 +1,12 @@
 /**
- * Prévia de um estilo realista para o mapa de cidade: visto bem de cima, com textura (Poly Haven, CC0),
- * cores apagadas e sombra comprida. É só teste: o site não importa este arquivo.
+ * Prévia de um estilo escuro e com textura para o mapa de cidade. Os desenhos das construções, da muralha, das
+ * bancas e das pontes são os do site (casas.ts e muralhaEmPe.ts); aqui mudam o chão, as texturas (Poly Haven,
+ * CC0), a cor e a sombra. É só teste: o site não importa este arquivo.
  */
 import { desenharCidade } from '../../src/mapas/desenhoCidade'
-import { gerarCidade, porteDaPeca, trechosSobreAgua, raioDaPeca, TAMANHOS, TELHADOS, hexDaPeca, type Cidade, type Peca } from '../../src/mapas/cidade'
-
+import { desenharPeca, pincel, veu } from '../../src/mapas/casas'
+import { muralhaEmPe } from '../../src/mapas/muralhaEmPe'
+import { gerarCidade, porteDaPeca, portoesDa, raioDaPeca, trechosSobreAgua, CONSTRUCOES, type Cidade } from '../../src/mapas/cidade'
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
 
@@ -12,7 +14,6 @@ const L = 1000
 const A = 1300
 /** Para onde a sombra cai, por unidade de altura. */
 const SOMBRA: XY = [0.62, 0.8]
-const SOL: XY = [-0.6, -0.8]
 
 const sorteio = (s: number) => () => (s = (s * 16807) % 2147483647) / 2147483647
 
@@ -112,340 +113,6 @@ function caixa(cx: number, cy: number, w: number, h: number, graus: number): XY[
 const redondo = (cx: number, cy: number, r: number, n: number): XY[] =>
   Array.from({ length: n }, (_, i) => [cx + Math.cos((i / n) * Math.PI * 2 + 0.3) * r, cy + Math.sin((i / n) * Math.PI * 2 + 0.3) * r])
 
-let sombras: Ctx
-const sombra = (base: XY[], altura: number) => {
-  poligono(sombras, casco([...base, ...base.map(([x, y]): XY => [x + SOMBRA[0] * altura, y + SOMBRA[1] * altura])]))
-  sombras.fillStyle = '#05070a'
-  sombras.fill()
-}
-
-/** Um pano de telhado: textura, a luz conforme a virada dele e a sujeira. */
-function pano(g: Ctx, p: XY[], t: HTMLCanvasElement, giroTex: number, normal: XY, girado: number, semente: number) {
-  const a = (girado * Math.PI) / 180
-  const n: XY = [normal[0] * Math.cos(a) - normal[1] * Math.sin(a), normal[0] * Math.sin(a) + normal[1] * Math.cos(a)]
-  const luz = n[0] * SOL[0] + n[1] * SOL[1]
-  poligono(g, p)
-  g.fillStyle = azulejo(g, t, 46, giroTex, semente % 46, semente % 31)
-  g.fill()
-  g.fillStyle = luz > 0 ? `rgba(255,236,200,${luz * 0.17})` : `rgba(4,8,16,${-luz * 0.45})`
-  g.fill()
-  // Beiral mais escuro que a cumeeira.
-  g.save()
-  g.clip()
-  const xs = p.map((q) => q[0])
-  const ys = p.map((q) => q[1])
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-  const d = g.createLinearGradient(
-    (x0 + x1) / 2 - (normal[0] * (x1 - x0)) / 2,
-    (y0 + y1) / 2 - (normal[1] * (y1 - y0)) / 2,
-    (x0 + x1) / 2 + (normal[0] * (x1 - x0)) / 2,
-    (y0 + y1) / 2 + (normal[1] * (y1 - y0)) / 2,
-  )
-  d.addColorStop(0, 'rgba(255,240,210,.07)')
-  d.addColorStop(1, 'rgba(0,0,0,.3)')
-  g.fillStyle = d
-  g.fillRect(x0, y0, x1 - x0, y1 - y0)
-  const r = sorteio(semente + 11)
-  for (let i = 0; i < 5; i++) {
-    const [x, y, raio] = [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0), 4 + r() * 11]
-    const m = g.createRadialGradient(x, y, 0, x, y, raio)
-    m.addColorStop(0, i % 3 ? 'rgba(12,14,8,.34)' : 'rgba(104,112,62,.28)')
-    m.addColorStop(1, 'rgba(0,0,0,0)')
-    g.fillStyle = m
-    g.fillRect(x - raio, y - raio, raio * 2, raio * 2)
-  }
-  g.restore()
-}
-
-/** Telhado de duas águas (`empena`) ou de quatro, comprido no eixo x. */
-function telhado(g: Ctx, cx: number, cy: number, w: number, h: number, graus: number, t: HTMLCanvasElement, empena: boolean, semente: number) {
-  g.save()
-  g.translate(cx, cy)
-  g.rotate((graus * Math.PI) / 180)
-  const [a, b] = [w / 2, h / 2]
-  const c = empena ? a : Math.max(0, a - b)
-  const [e, d]: XY[] = [
-    [-c, 0],
-    [c, 0],
-  ]
-  pano(g, [[-a, -b], [a, -b], d!, e!], t, 0, [0, -1], graus, semente)
-  pano(g, [e!, d!, [a, b], [-a, b]], t, 180, [0, 1], graus, semente + 5)
-  if (!empena) {
-    pano(g, [[-a, -b], e!, [-a, b]], t, -90, [-1, 0], graus, semente + 9)
-    pano(g, [[a, -b], [a, b], d!], t, 90, [1, 0], graus, semente + 13)
-    for (const [x, y] of [
-      [-a, -b],
-      [-a, b],
-    ] as XY[])
-      linha(g, [x, y], e!, 'rgba(0,0,0,.45)', 1.3)
-    for (const [x, y] of [
-      [a, -b],
-      [a, b],
-    ] as XY[])
-      linha(g, [x, y], d!, 'rgba(0,0,0,.45)', 1.3)
-  }
-  // Cumeeira.
-  linha(g, [e![0], 0.9], [d![0], 0.9], 'rgba(0,0,0,.55)', 2)
-  linha(g, [e![0], -0.3], [d![0], -0.3], 'rgba(214,206,190,.5)', 1.4)
-  poligono(g, [[-a, -b], [a, -b], [a, b], [-a, b]])
-  g.strokeStyle = 'rgba(8,8,8,.75)'
-  g.lineWidth = 1.2
-  g.stroke()
-  g.restore()
-}
-
-function pontudo(g: Ctx, cx: number, cy: number, r: number, n: number, t: HTMLCanvasElement, semente: number) {
-  const p = redondo(cx, cy, r, n)
-  p.forEach((q, i) => {
-    const s = p[(i + 1) % n]!
-    const meio = Math.atan2((q[1] + s[1]) / 2 - cy, (q[0] + s[0]) / 2 - cx)
-    g.save()
-    g.translate(cx, cy)
-    g.rotate(meio - Math.PI / 2)
-    const gira = (v: XY): XY => {
-      const a = -(meio - Math.PI / 2)
-      const [x, y] = [v[0] - cx, v[1] - cy]
-      return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]
-    }
-    pano(g, [[0, 0], gira(q), gira(s)], t, 180, [0, 1], (meio * 180) / Math.PI - 90, semente + i)
-    linha(g, [0, 0], gira(q), 'rgba(0,0,0,.5)', 1)
-    g.restore()
-  })
-  g.fillStyle = '#1a1916'
-  g.beginPath()
-  g.arc(cx, cy, 2.4, 0, 7)
-  g.fill()
-}
-
-function chamine(g: Ctx, x: number, y: number, graus: number, fumaca: boolean, semente: number) {
-  const p = caixa(x, y, 9, 8, graus)
-  g.save()
-  g.fillStyle = 'rgba(0,0,0,.45)'
-  poligono(g, casco([...p, ...p.map(([a, b]): XY => [a + 5, b + 7])]))
-  g.fill()
-  poligono(g, p)
-  g.fillStyle = azulejo(g, tingir('muro', '#7b7368'), 26)
-  g.fill()
-  g.strokeStyle = '#191714'
-  g.lineWidth = 1
-  g.stroke()
-  poligono(g, caixa(x, y, 4, 3.5, graus))
-  g.fillStyle = '#0c0b0a'
-  g.fill()
-  g.restore()
-  if (!fumaca) return
-  const r = sorteio(semente + 3)
-  for (let i = 0; i < 16; i++) {
-    const [fx, fy, raio] = [x - i * 2.1 + r() * 4, y - i * 4 + r() * 4, 3 + i * 0.75]
-    const m = g.createRadialGradient(fx, fy, 0, fx, fy, raio)
-    m.addColorStop(0, `rgba(226,224,218,${0.34 - i * 0.018})`)
-    m.addColorStop(1, 'rgba(226,224,218,0)')
-    g.fillStyle = m
-    g.fillRect(fx - raio, fy - raio, raio * 2, raio * 2)
-  }
-}
-
-/** A cor escolhida no editor, mais apagada e escura; sem escolha, um dos telhados da imagem. */
-function cobertura(p: Peca, r: () => number): HTMLCanvasElement {
-  const escolhida = hexDaPeca(TELHADOS, p.telhado)
-  if (escolhida) {
-    const [R, G, B] = rgb(escolhida)
-    const cinza = R * 0.3 + G * 0.59 + B * 0.11
-    const hex = '#' + [R, G, B].map((v) => Math.round((v * 0.55 + cinza * 0.45) * 0.72).toString(16).padStart(2, '0')).join('')
-    return tingir('ardosia', hex)
-  }
-  const opcoes: [string, string, number][] = [
-    ['ardosia', '#4b4f55', 0.2],
-    ['ardosia', '#3c3b3a', 0.2],
-    ['escama', '#5a5550', 0.2],
-    ['telha', '#4a5243', 0.45],
-    ['telha', '#5e4a3c', 0.55],
-    ['barro', '#5d3d30', 0.5],
-    ['ardosia', '#4a3b30', 0.3],
-    ['palha', '#77674a', 0.15],
-  ]
-  const [n, c, resto] = opcoes[Math.floor(r() * opcoes.length)]!
-  return tingir(n, c, resto)
-}
-
-/** Cada construção: primeiro a sombra, e devolve como desenhar o resto. */
-function construcao(p: Peca): (g: Ctx) => void {
-  const r = sorteio((p.semente % 100000) + 7)
-  const k = porteDaPeca(p.tipo) * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
-  const R = raioDaPeca(p)
-  const t = cobertura(p, r)
-  const { x, y, giro } = p
-  const local = (dx: number, dy: number): XY => {
-    const a = (giro * Math.PI) / 180
-    return [x + dx * Math.cos(a) - dy * Math.sin(a), y + dx * Math.sin(a) + dy * Math.cos(a)]
-  }
-  const s = p.semente % 9973
-
-  if (p.tipo === 'poco') {
-    sombra(redondo(x, y, R, 14), 9)
-    return (g) => {
-      for (const [raio, cor] of [
-        [R * 1.15, azulejo(g, tingir('muro', '#8a857a'), 40)],
-        [R * 0.68, '#0d1a1c'],
-      ] as const) {
-        poligono(g, redondo(x, y, raio, 16))
-        g.fillStyle = cor
-        g.fill()
-        g.strokeStyle = 'rgba(0,0,0,.6)'
-        g.lineWidth = 1
-        g.stroke()
-      }
-    }
-  }
-  if (p.tipo === 'arvore') {
-    const raio = R * 1.05
-    sombra(redondo(x, y, raio * 0.85, 10), 22)
-    return (g) => folhagem(g, x, y, raio, s)
-  }
-  if (p.tipo === 'horta') {
-    const chao = caixa(x, y, R * 2.3, R * 1.7, giro)
-    return (g) => {
-      poligono(g, chao)
-      g.fillStyle = azulejo(g, tingir('terra', '#4c3a28'), 90)
-      g.fill()
-      g.strokeStyle = '#54432d'
-      g.lineWidth = 2
-      g.stroke()
-      for (let j = -2; j <= 2; j++)
-        for (let i = -6; i <= 6; i++) {
-          const q = local(i * R * 0.16 + r() * 2, j * R * 0.3 + r() * 2)
-          folhagem(g, q[0], q[1], 2.6 + r() * 1.4, s + i * 7 + j)
-        }
-    }
-  }
-  if (p.tipo === 'banca') {
-    const [w, h] = [R * 2.4, R * 1.7]
-    const lona = ['#6e2f26', '#2f4a5c', '#57602f', '#7a5b24', '#4d3550'][s % 5]!
-    sombra(caixa(x, y, w, h, giro), 10)
-    return (g) => {
-      const balcao = caixa(...local(0, h / 2 + 4), w, 9, giro)
-      poligono(g, balcao)
-      g.fillStyle = azulejo(g, tingir('tabua', '#6b5036', 0.3), 30, giro)
-      g.fill()
-      g.strokeStyle = '#170f08'
-      g.lineWidth = 1
-      g.stroke()
-      const cores: Record<string, string[]> = {
-        simples: ['#a8402c', '#c78a2c', '#6f8a34'],
-        paes: ['#c59456', '#a9713a', '#d8b074'],
-        peixes: ['#8fa6b0', '#5f7884', '#b9c6c8'],
-        tecidos: ['#7a2f4e', '#2f5e7a', '#c0a24a'],
-        pocoes: ['#48a86a', '#7a52b0', '#4a8ac0'],
-        armas: ['#aab0b6', '#6a6e74', '#7a5a3a'],
-      }
-      for (let i = 0; i < 9; i++) {
-        const [mx, my] = local(-w / 2 + (w / 9) * (i + 0.5), h / 2 + 4 + ((i % 2) * 2 - 1) * 1.6)
-        g.fillStyle = cores[p.formato]![i % 3]!
-        g.beginPath()
-        if (p.formato === 'peixes' || p.formato === 'armas') g.ellipse(mx, my, 1.3, 4, (giro * Math.PI) / 180 + 0.5, 0, 7)
-        else if (p.formato === 'tecidos') g.rect(mx - 2, my - 3, 4, 6)
-        else g.arc(mx, my, 2.2, 0, 7)
-        g.fill()
-      }
-      for (let i = 0; i < 6; i++) {
-        const faixa = caixa(...local(-w / 2 + (w / 6) * (i + 0.5), 0), w / 6 + 0.3, h, giro)
-        poligono(g, faixa)
-        g.fillStyle = i % 2 ? '#8d8470' : lona
-        g.fill()
-      }
-      poligono(g, caixa(...local(0, h / 4), w, h / 2, giro))
-      g.fillStyle = 'rgba(0,0,0,.28)'
-      g.fill()
-      poligono(g, caixa(x, y, w, h, giro))
-      g.strokeStyle = 'rgba(0,0,0,.7)'
-      g.lineWidth = 1
-      g.stroke()
-    }
-  }
-  if (p.tipo === 'templo') {
-    const [w, h] = [R * 1.95, R * 0.95]
-    const nave = caixa(x, y, w, h, giro)
-    const braco = caixa(...local(w * 0.12, 0), h * 0.85, R * 1.5, giro)
-    const [ax, ay] = local(w / 2 - 2, 0)
-    sombra(nave, 34)
-    sombra(braco, 30)
-    sombra(redondo(ax, ay, h * 0.52, 12), 46)
-    const pedra = tingir('ardosia', '#565b5a', 0.25)
-    return (g) => {
-      telhado(g, ...local(w * 0.12, 0), R * 1.5, h * 0.85, giro + 90, pedra, true, s + 2)
-      telhado(g, x, y, w, h, giro, pedra, true, s)
-      pontudo(g, ax, ay, h * 0.58, 8, tingir('ardosia', '#3f4a4c'), s)
-    }
-  }
-  if (p.tipo === 'torre' || p.formato === 'redonda' || p.tipo === 'moinho') {
-    const raio = R * (p.tipo === 'torre' ? 1.25 : 1.1)
-    const alto = p.tipo === 'torre' ? 55 : 24
-    sombra(redondo(x, y, raio, 8), alto)
-    return (g) => {
-      poligono(g, redondo(x, y, raio + 2.5, 8))
-      g.fillStyle = azulejo(g, tingir('muro', '#6f6a60'), 46)
-      g.fill()
-      pontudo(g, x, y, raio, 8, t, s)
-      if (p.tipo !== 'moinho') return
-      for (let i = 0; i < 4; i++) {
-        const a = giro + 40 + i * 90
-        const c = (a * Math.PI) / 180
-        const pa = caixa(x + Math.cos(c) * raio * 0.85, y + Math.sin(c) * raio * 0.85, raio * 1.5, 7, a)
-        poligono(g, pa)
-        g.fillStyle = azulejo(g, tingir('tabua', '#8c7a5c'), 40, a)
-        g.fill()
-        g.strokeStyle = '#1c160f'
-        g.lineWidth = 0.8
-        g.stroke()
-      }
-    }
-  }
-
-  // Casas, lojas, tavernas, ferrarias e mansões: um corpo e, conforme o formato, um anexo.
-  const grande = p.tipo === 'mansao' || p.tipo === 'taverna'
-  const w = R * (p.tipo === 'mansao' ? 1.95 : grande ? 2.25 : 2.5) * (0.92 + r() * 0.2)
-  const h = R * (p.tipo === 'mansao' ? 1.3 : grande ? 1.55 : 1.66) * (0.9 + r() * 0.2)
-  const alto = (p.formato === 'sobrado' ? 34 : grande ? 30 : 20) * Math.max(0.8, k / 0.7)
-  const corpo = caixa(x, y, w, h, giro)
-  const temAnexo = p.formato === 'puxado' || p.tipo === 'mansao'
-  const lado = r() < 0.5 ? -1 : 1
-  const [aw, ah] = [w * 0.42, h * 0.75]
-  const anexo = local((lado * (w - aw)) / 2, h * 0.62)
-  sombra(corpo, alto)
-  if (temAnexo) sombra(caixa(...anexo, aw, ah, giro), alto * 0.7)
-  const empena = p.tipo !== 'mansao' && r() < 0.65
-  const forja = p.tipo === 'ferraria'
-  const telheiro = local((-lado * (w + R)) / 2 - 1, h * 0.1)
-  if (forja) sombra(caixa(...telheiro, R, h * 0.8, giro), 10)
-  const fumaca = p.tipo === 'taverna' || forja || r() < 0.22
-  return (g) => {
-    if (forja) {
-      const q = caixa(...telheiro, R, h * 0.8, giro)
-      poligono(g, q)
-      g.fillStyle = azulejo(g, tingir('tabua', '#3d3023', 0.3), 50, giro + 90)
-      g.fill()
-      g.strokeStyle = '#150f0a'
-      g.lineWidth = 2.5
-      g.stroke()
-      const [fx, fy] = telheiro
-      const luz = g.createRadialGradient(fx, fy, 0, fx, fy, R * 0.6)
-      luz.addColorStop(0, 'rgba(255,196,90,.95)')
-      luz.addColorStop(0.18, 'rgba(240,110,30,.6)')
-      luz.addColorStop(1, 'rgba(230,100,30,0)')
-      g.fillStyle = luz
-      g.fillRect(fx - R, fy - R, R * 2, R * 2)
-      poligono(g, caixa(fx + 6, fy + 5, 9, 4, giro + 20))
-      g.fillStyle = '#17191c'
-      g.fill()
-    }
-    if (temAnexo) telhado(g, ...anexo, ah * 1.25, aw, giro + 90, t, true, s + 3)
-    telhado(g, x, y, w, h, giro, t, empena, s)
-    // Água-furtada em alguns, para não ficarem todos iguais.
-    if (!forja && r() < 0.4) telhado(g, ...local(-lado * w * 0.2, h * 0.26), h * 0.34, w * 0.2, giro + 90, t, true, s + 21)
-    chamine(g, ...local(lado * w * 0.3, -h * 0.14), giro, fumaca, s)
-  }
-}
-
 /** Pedrinhas, palha e folhas soltas pelo chão. */
 function cisco(g: Ctx, c: Cidade) {
   const r = sorteio(97)
@@ -494,15 +161,14 @@ function tralha(c: Cidade): { y: number; desenhar: (g: Ctx) => void }[] {
     const R = raioDaPeca(p)
     for (let t = 0, feitas = 0; t < 14 && feitas < 3; t++) {
       const a = r() * Math.PI * 2
-      const [x, y] = [p.x + Math.cos(a) * R * 1.65, p.y + Math.sin(a) * R * 1.45]
+      const [x, y] = [p.x + Math.cos(a) * R * 1.8, p.y + Math.sin(a) * R * 1.6]
       const naRua = c.ruas.some((l) => l.some((q, i) => i && distancia({ x, y }, l[i - 1]!, q) < (l[0]!.l ?? 35) / 2 + 7))
-      const naCasa = c.pecas.some((q) => q !== p && Math.hypot(x - q.x, y - q.y) < raioDaPeca(q) * (q.tipo === 'praca' ? 1 : 1.45))
+      const naCasa = c.pecas.some((q) => Math.hypot(x - q.x, y - q.y) < raioDaPeca(q) * (q === p ? 1.5 : q.tipo === 'praca' ? 1 : 1.75))
       if (naRua || naCasa || postas.some(([ox, oy]) => Math.hypot(x - ox, y - oy) < 20)) continue
       postas.push([x, y])
       feitas++
       const tipo = Math.floor(r() * 4)
       const giro = p.giro + r() * 20 - 10
-      sombra(redondo(x, y, 7, 8), 9)
       lista.push({
         y,
         desenhar: (g) => {
@@ -547,21 +213,6 @@ function distancia(p: { x: number; y: number }, a: { x: number; y: number }, b: 
   return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t)
 }
 
-function folhagem(g: Ctx, x: number, y: number, raio: number, semente: number) {
-  const r = sorteio((semente % 9999) + 17)
-  const n = raio > 6 ? 130 : 14
-  for (let i = 0; i < n; i++) {
-    const [a, d] = [r() * 7, Math.sqrt(r()) * raio]
-    const [fx, fy] = [x + Math.cos(a) * d, y + Math.sin(a) * d]
-    const luz = (-(fx - x) * 0.6 - (fy - y) * 0.8) / raio
-    const tom = 44 + luz * 26 + r() * 20 - (i < n / 3 ? 18 : 0)
-    g.fillStyle = `rgb(${tom * 0.82},${tom},${tom * 0.62})`
-    g.beginPath()
-    g.ellipse(fx, fy, raio > 6 ? 3 + r() * 2.6 : 1.4, raio > 6 ? 2 + r() * 1.8 : 1, r() * 3, 0, 7)
-    g.fill()
-  }
-}
-
 const trilha = (g: Ctx, l: { x: number; y: number }[]) => {
   g.beginPath()
   g.moveTo(l[0]!.x, l[0]!.y)
@@ -603,7 +254,7 @@ function desenharRealista(canvas: HTMLCanvasElement, c: Cidade, escala: number) 
   manchas(g, 90, '120,104,72,.3', 20, 80, 8)
 
   // Dentro da muralha o chão é todo calçado, como na imagem.
-  const praca = c.pecas.find((p) => p.tipo === 'praca')!
+  const praca = c.pecas.find((p) => p.tipo === 'praca') ?? { x: -999, y: -999, tipo: 'praca' as const, tamanho: 'm' as const }
   const pontos = c.muralhas.flat()
   const entorno = casco(pontos.map((p): XY => [p.x, p.y]))
   g.save()
@@ -616,11 +267,10 @@ function desenharRealista(canvas: HTMLCanvasElement, c: Cidade, escala: number) 
   manchas(g, 120, '70,78,40,.3', 8, 30, 41)
   g.restore()
 
-  for (const l of c.rios) {
-    riscar(g, l, 'rgba(30,24,14,.8)', (l[0]!.l ?? 70) + 16)
-    riscar(g, l, '#26383a', l[0]!.l ?? 70)
-    riscar(g, l, 'rgba(8,16,20,.45)', (l[0]!.l ?? 70) * 0.55)
-  }
+  const largura = (l: Cidade['rios'][number]) => l[0]!.l ?? 70
+  for (const l of c.rios) riscar(g, l, '#1d1810', largura(l) + 16)
+  for (const l of c.rios) riscar(g, l, '#24383a', largura(l))
+  for (const l of c.rios) riscar(g, l, '#1a292e', largura(l) * 0.55)
   // A rua se mistura com o chão: várias passadas, cada uma mais estreita e mais forte, sem contorno.
   const pedraDaRua = azulejo(g, tingir('calcada', '#8d857a', 0.3, 0.9), 62)
   for (const [vezes, forca] of [
@@ -651,8 +301,41 @@ function desenharRealista(canvas: HTMLCanvasElement, c: Cidade, escala: number) 
   manchas(g, 420, '46,36,22,.3', 6, 28, 57)
   cisco(g, c)
 
-  // Pontes de tábua onde a rua passa sobre o rio.
-  const leitos = c.rios.map((l) => l.map((q) => ({ x: q.x, y: q.y, l: l[0]!.l ?? 70 })))
+
+  // O que fica em pé: os mesmos desenhos do site, numa camada só deles.
+  const camada = tela(canvas.width, canvas.height)
+  const gc = camada.getContext('2d')!
+  gc.scale(escala, escala)
+  gc.lineCap = gc.lineJoin = 'round'
+  const grao = cinza('terra')
+  veu.telhado = (t, pts, a, b) => {
+    const giro = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
+    t.save()
+    t.globalCompositeOperation = 'multiply'
+    poligono(t, pts)
+    t.fillStyle = azulejo(t, cinza('ardosia'), 80, giro, a[0], a[1])
+    t.fill()
+    t.globalCompositeOperation = 'source-over'
+    // Cada água pega a luz de um jeito: é o que dá volume ao telhado visto de cima.
+    const meio: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+    const centro = pts.reduce<XY>((s, q) => [s[0] + q[0] / pts.length, s[1] + q[1] / pts.length], [0, 0])
+    const d = Math.hypot(meio[0] - centro[0], meio[1] - centro[1]) || 1
+    const luz = (-0.6 * (meio[0] - centro[0]) - 0.8 * (meio[1] - centro[1])) / d
+    t.fillStyle = luz > 0 ? `rgba(255,236,196,${luz * 0.2})` : `rgba(3,6,14,${-luz * 0.45})`
+    t.fill()
+    // Do beiral para a cumeeira vai clareando.
+    const cume: XY = [2 * centro[0] - meio[0], 2 * centro[1] - meio[1]]
+    const grad = t.createLinearGradient(meio[0], meio[1], cume[0], cume[1])
+    grad.addColorStop(0, 'rgba(0,0,0,.32)')
+    grad.addColorStop(1, 'rgba(255,240,210,.14)')
+    t.fillStyle = grad
+    t.fill()
+    t.restore()
+  }
+  const obra = pincel(gc, 'cima', 99, 'pintado')
+
+  // As pontes do site, onde a rua passa sobre a água.
+  const leitos = c.rios.map((l) => l.map((q) => ({ x: q.x, y: q.y, l: largura(l) })))
   for (const rua of c.ruas) {
     const juntos = rua.flatMap((q, i) => {
       const s = rua[i + 1]
@@ -660,73 +343,41 @@ function desenharRealista(canvas: HTMLCanvasElement, c: Cidade, escala: number) 
       const n = Math.max(1, Math.ceil(Math.hypot(s.x - q.x, s.y - q.y) / 6))
       return Array.from({ length: n }, (_, k) => ({ x: q.x + ((s.x - q.x) * k) / n, y: q.y + ((s.y - q.y) * k) / n }))
     })
-    for (const t of trechosSobreAgua(juntos, leitos, [], c.mar)) {
-      const larga = (rua[0]!.l ?? 35) + 4
-      riscar(g, t, 'rgba(0,0,0,.5)', larga + 10)
-      riscar(g, t, '#1a120a', larga + 3)
-      riscar(g, t, azulejo(g, tingir('tabua', '#6e5436', 0.3), 60, 90), larga)
-      g.setLineDash([1, 6])
-      g.lineCap = 'butt'
-      riscar(g, t, 'rgba(15,9,4,.55)', larga)
-      g.setLineDash([])
-      g.lineCap = 'round'
-    }
+    obra.pontes(
+      trechosSobreAgua(juntos, leitos, [], c.mar).map((t) => t.map((q): XY => [q.x, q.y])),
+      (rua[0]!.l ?? 35) + 1,
+    )
   }
 
-  const somb = tela(canvas.width, canvas.height)
-  sombras = somb.getContext('2d')!
-  sombras.scale(escala, escala)
+  const fila: [number, () => void][] = c.pecas
+    .filter((p) => p.tipo !== 'praca')
+    .map((p) => [
+      p.y,
+      () => {
+        const porte = porteDaPeca(p.tipo)
+        gc.save()
+        gc.translate(p.x, p.y)
+        gc.scale(porte, porte)
+        desenharPeca(gc, p, 'cima', 0, 0, escala)
+        gc.restore()
+      },
+    ])
+  for (const t of tralha(c)) fila.push([t.y, () => t.desenhar(gc)])
+  muralhaEmPe(
+    g,
+    gc,
+    obra.torre,
+    fila,
+    c,
+    portoesDa(c),
+    c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
+  )
+  fila.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
+  veu.telhado = undefined
 
-  const fila = c.pecas.filter((p) => p.tipo !== 'praca').map((p) => ({ y: p.y, desenhar: construcao(p) }))
-  fila.push(...tralha(c))
-
-  // A muralha: pano de pedra com ameias e torres redondas.
-  const muro = tingir('muro', '#807a6e', 0.25, 1.1)
-  for (const l of c.muralhas) {
-    l.forEach((p, i) => {
-      const q = l[i + 1]
-      if (!q) return
-      const a = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI
-      sombra(caixa((p.x + q.x) / 2, (p.y + q.y) / 2, Math.hypot(q.x - p.x, q.y - p.y), 16, a), 20)
-    })
-    for (const t of [l[0]!, l[l.length - 1]!]) sombra(redondo(t.x, t.y, 17, 12), 34)
-  }
-
-  g.save()
-  g.setTransform(1, 0, 0, 1, 0, 0)
-  g.filter = `blur(${2.2 * escala}px)`
-  g.globalAlpha = 0.58
-  g.drawImage(somb, 0, 0)
-  g.restore()
-
-  for (const l of c.muralhas) {
-    const reta = (cor: string | CanvasPattern, largura: number, traco: number[] = []) => {
-      g.beginPath()
-      l.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x, p.y))
-      g.setLineDash(traco)
-      g.lineCap = 'butt'
-      g.strokeStyle = cor
-      g.lineWidth = largura
-      g.stroke()
-      g.setLineDash([])
-      g.lineCap = 'round'
-    }
-    reta('#12110e', 19)
-    reta(azulejo(g, muro, 56), 17)
-    reta('rgba(0,0,0,.45)', 17, [5, 6])
-    reta(azulejo(g, muro, 44), 9)
-    reta('rgba(0,0,0,.25)', 9)
-    for (const t of [l[0]!, l[l.length - 1]!]) {
-      poligono(g, redondo(t.x, t.y, 17, 20))
-      g.fillStyle = azulejo(g, muro, 56)
-      g.fill()
-      g.strokeStyle = '#12110e'
-      g.lineWidth = 1.5
-      g.stroke()
-      pontudo(g, t.x, t.y, 12, 8, tingir('ardosia', '#3c3b3a'), Math.round(t.x))
-    }
-  }
-  fila.sort((a, b) => a.y - b.y).forEach((f) => f.desenhar(g))
+  sombraLonga(g, camada, escala)
+  escurecer(camada, grao, escala)
+  g.drawImage(camada, 0, 0, L, A)
 
   // A luz do conjunto: um pouco mais fria, com as bordas escuras.
   g.globalCompositeOperation = 'multiply'
@@ -740,7 +391,74 @@ function desenharRealista(canvas: HTMLCanvasElement, c: Cidade, escala: number) 
   g.fillRect(0, 0, L, A)
 }
 
-export async function previa(semente: number) {
+/** A textura em cinza quase branco, para multiplicar sem mudar a cor. */
+const cinzas = new Map<string, HTMLCanvasElement>()
+function cinza(nome: string) {
+  let c = cinzas.get(nome)
+  if (c) return c
+  const base = tex[nome]!
+  c = tela(base.width, base.height)
+  const g = c.getContext('2d')!
+  g.drawImage(base, 0, 0)
+  const d = g.getImageData(0, 0, c.width, c.height)
+  let media = 0
+  for (let i = 0; i < d.data.length; i += 4) media += d.data[i]! * 0.3 + d.data[i + 1]! * 0.59 + d.data[i + 2]! * 0.11
+  media /= d.data.length / 4
+  for (let i = 0; i < d.data.length; i += 4) {
+    const l = d.data[i]! * 0.3 + d.data[i + 1]! * 0.59 + d.data[i + 2]! * 0.11
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 226 * (1 + (l / media - 1) * 1.5)
+  }
+  g.putImageData(d, 0, 0)
+  cinzas.set(nome, c)
+  return c
+}
+
+/** Sombra comprida e macia, tirada da silhueta do que está em pé (a fumaça e as sombras curtas não contam). */
+function sombraLonga(g: Ctx, camada: HTMLCanvasElement, escala: number) {
+  const forma = tela(camada.width, camada.height)
+  const f = forma.getContext('2d')!
+  f.drawImage(camada, 0, 0)
+  const d = f.getImageData(0, 0, forma.width, forma.height)
+  for (let i = 0; i < d.data.length; i += 4) {
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 4
+    d.data[i + 3] = d.data[i + 3]! > 200 ? 255 : 0
+  }
+  f.putImageData(d, 0, 0)
+  const soma = tela(camada.width, camada.height)
+  const s = soma.getContext('2d')!
+  for (let k = 2; k <= 22; k += 2) s.drawImage(forma, SOMBRA[0] * k * escala, SOMBRA[1] * k * escala)
+  g.save()
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.filter = `blur(${2.6 * escala}px)`
+  g.globalAlpha = 0.55
+  g.drawImage(soma, 0, 0)
+  g.restore()
+}
+
+/** Cores apagadas e escuras, com manchas de tempo. O fogo continua aceso. */
+function escurecer(camada: HTMLCanvasElement, grao: HTMLCanvasElement, escala: number) {
+  const g = camada.getContext('2d')!
+  const d = g.getImageData(0, 0, camada.width, camada.height)
+  const t = grao.getContext('2d')!.getImageData(0, 0, grao.width, grao.height).data
+  const passo = grao.width / (90 * escala)
+  const px = d.data
+  for (let y = 0; y < camada.height; y++)
+    for (let x = 0; x < camada.width; x++) {
+      const i = (y * camada.width + x) * 4
+      if (!px[i + 3]) continue
+      const [r, v, b] = [px[i]!, px[i + 1]!, px[i + 2]!]
+      if (r > 225 && v > 120 && v < 225 && b < 110) continue
+      const j = ((Math.floor(y * passo) % grao.width) * grao.width + (Math.floor(x * passo) % grao.width)) * 4
+      const sujo = 0.72 + 0.28 * (t[j]! / 226)
+      const l = r * 0.3 + v * 0.59 + b * 0.11
+      px[i] = (r * 0.66 + l * 0.34) * 0.8 * sujo
+      px[i + 1] = (v * 0.66 + l * 0.34) * 0.78 * sujo
+      px[i + 2] = (b * 0.66 + l * 0.34) * 0.78 * sujo
+    }
+  g.putImageData(d, 0, 0)
+}
+
+export async function previa(semente: number, ajustar: (c: Cidade) => Cidade = (c) => c) {
   await Promise.all(
     Object.entries({
       ardosia: 'grey_roof_01',
@@ -755,7 +473,7 @@ export async function previa(semente: number) {
       tabua: 'wood_planks_dirt',
     }).map(([n, a]) => carregar(n, a)),
   )
-  const c = gerarCidade({ tamanho: 'vila', muralha: true, rio: true, visao: 'cima' }, semente)
+  const c = ajustar(gerarCidade({ tamanho: 'vila', muralha: true, rio: true, visao: 'cima' }, semente))
   const [atual, novo] = [tela(1, 1), tela(1, 1)]
   desenharCidade(atual, { ...c, pecas: c.pecas.map((p) => ({ ...p, semNome: true })) })
   const inicio = performance.now()

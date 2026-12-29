@@ -105,6 +105,9 @@ const emVolta = (f: number): [number, number][] => [0.62, -0.62, Math.PI + 0.62,
 /** Recebe cada parte sorteada (chaminé, anexo, janela…): o teste compara entre os modos e os giros. */
 export type Anota = (parte: string, ...valores: (number | string)[]) => void
 
+/** Só a prévia do estilo escuro usa: passa uma textura por cima de cada água do telhado, já recortada nela. */
+export const veu: { telhado?: (g: Ctx, pts: XY[], a: XY, b: XY) => void } = {}
+
 export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = visao, anota: Anota = () => {}) {
   let estado = semente % 2147483646 || 1
   const rnd = () => (estado = (estado * 16807) % 2147483647) / 2147483647
@@ -430,6 +433,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             }
           }
         }
+        veu.telhado?.(g, pts, pj(beira[0]!), pj(beira[N]!))
         g.restore()
         if (mao) {
           contorno([pts[0]!, ...pts.slice(1, N + 1), ...pts.slice(N + 1)], 1.8)
