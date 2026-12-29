@@ -973,3 +973,57 @@ html:has(.editor-mapa) {
 .cidade__teclas dd {
   margin: 0;
 }
+
+/* Ajustes da cidade: cada opção com o desenho em cima do nome, como no menu do mapa. */
+.cidade__opcoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+}
+.cidade__opcoes > span {
+  grid-column: 1 / -1;
+}
+.cidade__opcoes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--e-4);
+  min-width: 0;
+  min-height: var(--toque);
+  padding: 6px 2px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.cidade__opcoes button[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+.cidade__opcoes canvas.mapa__amostra {
+  background: #77894a;
+}
+.cidade__opcoes--mao canvas.mapa__amostra {
+  background: #e0ce9f;
+}
+.editor-mapa .cidade__abas button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding-block: 6px;
+}
+.editor-mapa .regiao__ficha .botao,
+.editor-mapa__ajustes .botao {
+  gap: 6px;
+}
+/* O ícone fica entre a caixa de marcar e o texto. */
+.editor-mapa .mapa__marca svg {
+  flex: none;
+}
