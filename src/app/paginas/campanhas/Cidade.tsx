@@ -47,7 +47,7 @@ import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 
 const ATALHOS = [
-  ['1 a 7', 'Trocar de ferramenta, na ordem do menu'],
+  ['1 a 6', 'Trocar de ferramenta, na ordem do menu'],
   ['G', 'Ligar ou desligar o quadriculado'],
   ['R', 'Girar a construção escolhida'],
   ['Shift + R', 'Girar para o outro lado'],
@@ -175,7 +175,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
       y: Math.max(0, Math.min(ALTURA_DA_CIDADE, ((e.clientY - q.top) / q.height) * ALTURA_DA_CIDADE)),
     }
   }
-  const tracando = ferramenta === 'ruas' || ferramenta === 'rios' || ferramenta === 'muralhas'
+  const noPortao = ferramenta === 'muralhas' && formaDaMuralha === 'portao'
+  const tracando = ferramenta === 'ruas' || ferramenta === 'rios' || (ferramenta === 'muralhas' && !noPortao)
 
   /** A peça que o dedo levaria, na ferramenta Mover. A praça é o chão: só sai do lugar depois de escolhida. */
   function pegavel(x: number, y: number) {
@@ -274,7 +275,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
           ? retanguloDeMuralha(cidade, traco[0]!, p)
           : tracarNaCidade(cidade, ferramenta, [...traco, p], ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : undefined)
       if (!mudar(nova)) setTraco([])
-    } else if (ferramenta === 'portao') {
+    } else if (noPortao) {
       if (!mudar(porPortao(cidade, p))) setAviso('Toque em cima de uma muralha.')
     } else if (ferramenta === 'apagar') {
       if (b?.andou) {

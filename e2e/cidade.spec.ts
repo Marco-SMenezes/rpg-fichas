@@ -224,10 +224,11 @@ for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
 
       // Muralha em retângulo e portão no pano de baixo.
       await ferramenta(page, 'Muralha')
-      await page.getByRole('group', { name: 'Forma da muralha' }).getByRole('button', { name: 'Retângulo' }).click()
+      await page.getByRole('group', { name: 'Muralha e portão' }).getByRole('button', { name: 'Retângulo' }).click()
       await arrastar(page, [0.25, 0.15], [0.8, 0.8])
       await expect.poll(() => dados().muralhas.length).toBe(1)
-      await ferramenta(page, 'Portão')
+      await ferramenta(page, 'Muralha')
+      await page.getByRole('group', { name: 'Muralha e portão' }).getByRole('button', { name: 'Portão' }).click()
       await tocar(page, 0.5, 0.8)
       await expect.poll(() => dados().portoes?.length).toBe(1)
 
@@ -270,7 +271,7 @@ test('atalhos do teclado na cidade, sem disparar ao escrever o nome', async ({ p
   await expect.poll(() => dados().pecas.length).toBe(1)
   await page.keyboard.press('g')
   await expect.poll(() => dados().grade).toBe(true)
-  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Portão', 'Apagar'].entries()) {
+  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Apagar'].entries()) {
     await page.keyboard.press(String(tecla + 1))
     await expect(page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true })).toHaveAttribute(
       'aria-pressed',
