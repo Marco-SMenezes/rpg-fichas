@@ -23,6 +23,7 @@ import {
   sobreAMuralha,
   dentroDoMar,
   LADOS_DO_MAR,
+  type LadoDoMar,
   QUADRADO,
   quadradosDaPeca,
   raioDaPeca,
@@ -341,6 +342,24 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
         </button>
       ))}
     </div>
+  )
+  /** O mapa em miniatura, com a água do lado escolhido. */
+  const desenhoDoMar = (lado: LadoDoMar | '') => (
+    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true">
+      {lado && (
+        <path
+          d={
+            {
+              cima: 'M0 0H30V9Q22 13 15 10T0 11Z',
+              baixo: 'M0 30H30V21Q22 17 15 20T0 19Z',
+              esquerda: 'M0 0H9Q13 8 10 15T11 30H0Z',
+              direita: 'M30 0H21Q17 8 20 15T19 30H30Z',
+            }[lado]
+          }
+          fill={cidade.visao === 'mao' ? '#a9bcae' : '#46798a'}
+        />
+      )}
+    </svg>
   )
   /** A construção escolhida como ficaria com essa mudança. */
   const comoFica = (mudanca: Partial<Peca>) => <DesenhoDaPeca {...escolhida!} {...mudanca} visao={cidade.visao} />
@@ -708,9 +727,12 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
               cidade.visao,
               (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
             )}
-            {segmentos(
+            {opcoes(
               'Mar',
-              [{ valor: '', nome: 'Sem mar' }, ...LADOS_DO_MAR.map((l) => ({ valor: l.tipo, nome: l.nome }))],
+              [{ valor: '' as const, nome: 'Sem mar' }, ...LADOS_DO_MAR.map((l) => ({ valor: l.tipo, nome: l.nome }))].map((o) => ({
+                ...o,
+                desenho: desenhoDoMar(o.valor),
+              })),
               cidade.mar ?? '',
               (lado) => {
                 const mar = lado || undefined

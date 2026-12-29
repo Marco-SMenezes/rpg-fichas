@@ -1027,3 +1027,9 @@ html:has(.editor-mapa) {
 .editor-mapa .mapa__marca svg {
   flex: none;
 }
+.cidade__opcoes svg.mapa__amostra {
+  background: #77894a;
+}
+.cidade__opcoes--mao svg.mapa__amostra {
+  background: #e0ce9f;
+}
