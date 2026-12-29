@@ -152,9 +152,18 @@
 .mapa__nevoa {
   fill: #0b0b0d;
 }
+/* Um fio escuro e outro claro ao lado, como no mapa de cidade: aparece na pedra e no chão escuro. */
 .mapa__grade {
   fill: none;
-  stroke: rgb(0 0 0 / 0.16);
+  stroke: rgb(0 0 0 / 0.75);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.mapa__grade--luz {
+  stroke: rgb(255 246 220 / 0.55);
+  stroke-width: 1px;
+  transform: translate(1.5px, 1.5px);
 }
 .mapa__area {
   position: relative;
@@ -997,7 +1006,12 @@ html:has(.editor-mapa) {
   padding-inline: var(--e-4);
   font-size: var(--t-14);
 }
-.regiao__ferramentas,
+.regiao__ferramentas {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
 .regiao__grade {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

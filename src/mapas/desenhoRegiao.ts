@@ -20,6 +20,8 @@ import {
   type PorCima,
   type Regiao,
   type TipoDeLugar,
+  QUADRADO,
+  temQuadriculado,
 } from './regiao'
 
 /** Uma célula do terreno, em unidades do desenho. */
@@ -692,6 +694,28 @@ function noMapa(r: Regiao, l: Lugar): XY {
   return centros().sort((a, b) => Math.hypot(a[0] - X, a[1] - Y) - Math.hypot(b[0] - X, b[1] - Y))[0]!
 }
 
+/** As mesmas linhas do mapa de cidade: um fio escuro e outro claro ao lado, para aparecer em qualquer chão. */
+function quadriculado(g: Ctx) {
+  const lado = QUADRADO * CELULA
+  for (const [cor, desvio] of [
+    ['rgba(28,20,12,.4)', 0],
+    ['rgba(255,246,220,.22)', 1.4],
+  ] as const) {
+    g.beginPath()
+    for (let x = lado; x < LARGURA; x += lado) {
+      g.moveTo(x + desvio, 0)
+      g.lineTo(x + desvio, ALTURA)
+    }
+    for (let y = lado; y < ALTURA; y += lado) {
+      g.moveTo(0, y + desvio)
+      g.lineTo(LARGURA, y + desvio)
+    }
+    g.strokeStyle = cor
+    g.lineWidth = 1.4
+    g.stroke()
+  }
+}
+
 /** Quanto o relevo do pintado ergue um ponto do chão. */
 const erguer = (r: Regiao, [x, y]: XY): XY => (r.estilo === 'pintado' && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
 
@@ -707,8 +731,8 @@ export function lugarNaTela(r: Regiao, l: Lugar): Ponto {
   return { x: x / CELULA, y: y / CELULA }
 }
 
-/** `marcado`: o lugar escolhido, que ganha um anel. */
-export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA) {
+/** `marcado`: o lugar escolhido, que ganha um anel. O quadriculado é de quem constrói: só o editor pede. */
+export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA, comGrade = false) {
   canvas.width = LARGURA * escala
   canvas.height = ALTURA * escala
   const g = canvas.getContext('2d')
@@ -873,6 +897,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     g.ellipse(x, y + 8, raio, raio * 0.65, 0, 0, 7)
     g.stroke()
   }
+  if (comGrade && temQuadriculado(r)) quadriculado(g)
   if (!(hex && chao)) marcar()
 
   // Natureza e povoados numa fila só: a árvore da frente cobre o pé da casa.
