@@ -42,6 +42,8 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   await expect(tela).toHaveJSProperty('width', 1200)
   await page.mouse.up()
   await expect(tela).toHaveJSProperty('width', 3000)
+  // O lugar fica onde o dedo soltou (60% da largura do mapa de 40 casas).
+  await expect.poll(() => (dados().lugares[0] as unknown as { x: number }).x).toBeCloseTo(24, 0)
 
   await abrirAjustes(page)
   for (const [botao, estilo] of [
@@ -70,7 +72,7 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   expect(dados().terreno).toBe(antes)
 
   await page.getByRole('button', { name: 'Mover', exact: true }).click()
-  await arrastar(page, [0.4, 0.5], [0.4, 0.5])
+  await arrastar(page, [0.6, 0.6], [0.6, 0.6])
   await expect(page.getByRole('region', { name: 'Pedravale' })).toBeVisible()
 
   // Volta à lista: o de região aparece com o nome, e não vira mapa de batalha.

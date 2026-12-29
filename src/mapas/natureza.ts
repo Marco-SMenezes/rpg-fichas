@@ -5,7 +5,7 @@
  */
 import type { Visao } from './casas'
 
-export type Planta = 'folhosa' | 'pinheiro' | 'pico' | 'colina' | 'junco' | 'seca' | 'pedra'
+export type Planta = 'folhosa' | 'pinheiro' | 'pico' | 'colina' | 'junco' | 'seca' | 'pedra' | 'carvalho' | 'outono' | 'florida' | 'palmeira'
 
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
@@ -35,6 +35,10 @@ const CORES = {
     neve: '#f4ead0',
     relva: '#b9ad74',
     junco: '#77733f',
+    carvalho: ['#8f9060', '#7f8250'],
+    outono: ['#c29a58', '#b98458', '#c8a866'],
+    florida: ['#c9a092', '#d2b0a0'],
+    palma: ['#8a9058', '#7d8450'],
   },
   pintado: {
     folha: ['#4d7a35', '#5f8838', '#3e6d37', '#718c36', '#9a8a34'],
@@ -44,6 +48,10 @@ const CORES = {
     neve: '#eef0ee',
     relva: '#7f9148',
     junco: '#8d8a3a',
+    carvalho: ['#4d7a35', '#5f8838', '#3e6d37'],
+    outono: ['#c8742c', '#b5532f', '#cf9a32'],
+    florida: ['#d4809c', '#c96f93', '#e09ab0'],
+    palma: ['#3f7d3c', '#528a39'],
   },
 }
 const coresDe = (visao: Visao) => (visao === 'mao' ? CORES.mao : CORES.pintado)
@@ -138,9 +146,9 @@ function pintor(g: Ctx, visao: Visao, semente: number) {
     poli([p[2]!, p[3]!, [x + r * 0.1, y]], escura(rocha, 0.3))
   }
 
-  const pecas = {
-    folhosa(r) {
-      const base = um(cor.folha)
+  /** Árvore de copa redonda, numa das cores dadas. */
+  const copa = (r: number, tons: readonly string[]) => {
+      const base = um(tons)
       const alto = cima ? 0 : r * R(0.8, 1.15)
       sombra(r * 0.6, r * (cima ? 0.55 : 0.15), r * 1.05, r * (cima ? 0.9 : 0.42))
       if (alto) {
@@ -172,6 +180,54 @@ function pintor(g: Ctx, visao: Visao, semente: number) {
       ])
       tufos.push([0, -alto - r * 0.15, r * 0.7])
       tufos.sort((a, b) => a[1] - b[1]).forEach(([x, y, q]) => folhagem(x, y, q, base))
+    }
+  const pecas = {
+    folhosa: (r) => copa(r, cor.folha),
+    carvalho: (r) => copa(r, cor.carvalho),
+    outono: (r) => copa(r, cor.outono),
+    florida: (r) => copa(r, cor.florida),
+    palmeira(r) {
+      const base = um(cor.palma)
+      const alto = cima ? 0 : r * R(1.45, 1.85)
+      const torto = cima ? 0 : r * R(-0.5, 0.5)
+      sombra(torto + r * 0.7, r * (cima ? 0.4 : 0.1), r * 0.9, r * (cima ? 0.7 : 0.3))
+      if (alto) {
+        // O tronco sobe curvado, em anéis que afinam.
+        for (let k = 0; k < 9; k++) {
+          const t = k / 8
+          oval(torto * t * t, -alto * t, r * (0.17 - t * 0.06), r * 0.17, k % 2 ? cor.tronco : clara(cor.tronco, 0.14))
+        }
+      }
+      const giro = R(0, 1)
+      const folhas = Array.from({ length: 7 }, (_, i) => giro + (i / 7) * Math.PI * 2).sort((a, b) => Math.sin(a) - Math.sin(b))
+      for (const a of folhas) {
+        const comp = r * R(1.25, 1.55)
+        const cai = cima ? 0 : r * R(0.35, 0.6)
+        const fim: XY = [torto + Math.cos(a) * comp, -alto + Math.sin(a) * comp * (cima ? 1 : 0.55) + cai]
+        const meio: XY = [(torto + fim[0]) / 2, (-alto + fim[1]) / 2 - (cima ? 0 : r * 0.55)]
+        const lado = (s: number): XY => [meio[0] - Math.sin(a) * r * 0.26 * s, meio[1] + Math.cos(a) * r * 0.2 * s]
+        g.beginPath()
+        g.moveTo(torto, -alto)
+        g.quadraticCurveTo(...lado(1), ...fim)
+        g.quadraticCurveTo(...lado(-1), torto, -alto)
+        g.fillStyle = Math.sin(a) > 0 ? base : escura(base, 0.22)
+        g.fill()
+        g.strokeStyle = mao ? TINTA : 'rgba(12,30,16,.55)'
+        g.lineWidth = 0.7
+        g.stroke()
+        g.beginPath()
+        g.moveTo(torto, -alto)
+        g.quadraticCurveTo(...meio, ...fim)
+        g.strokeStyle = clara(base, 0.28)
+        g.lineWidth = 0.9
+        g.stroke()
+      }
+      for (const [x, y] of [
+        [-0.14, 0.08],
+        [0.14, 0.1],
+        [0, -0.06],
+      ] as const)
+        oval(torto + x * r, -alto + y * r, r * 0.13, r * 0.13, '#6a4a26')
     },
     pinheiro(r) {
       const base = um(cor.pinho)

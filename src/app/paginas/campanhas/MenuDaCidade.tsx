@@ -1,17 +1,27 @@
 /** Menu vertical do mapa de cidade, como o do mapa de batalha: ícones desenhados do próprio mapa. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desenharPeca, pincel } from '../../../mapas/casas'
-import { GROSSURAS, TAMANHOS, TIPOS_DE_PECA, type Peca, type TipoDePeca, type VisaoDaCidade } from '../../../mapas/cidade'
+import {
+  DA_ARVORE,
+  GROSSURAS,
+  TAMANHOS,
+  TIPOS_DE_PECA,
+  type ModeloDeArvore,
+  type Peca,
+  type TipoDePeca,
+  type VisaoDaCidade,
+} from '../../../mapas/cidade'
+import { QUANTIDADES, type Quantidade } from '../../../mapas/floresta'
 import { folhasDoPortao } from '../../../mapas/muralhaEmPe'
 import { casaDoPortao, cobertoDeCima, pedacoDoMuro } from '../../../mapas/muralha'
 import { Icone } from '../../componentes/Icone'
 import { Simbolo } from './IconesDoMapa'
 
-export type FerramentaDeCidade = 'mover' | 'peca' | 'ruas' | 'rios' | 'muralhas' | 'apagar'
-export type FormaDeMuralha = 'tracar' | 'retangulo' | 'portao' | 'coberto'
+export type FerramentaDeCidade = 'mover' | 'peca' | 'ruas' | 'rios' | 'muralhas' | 'mata' | 'apagar'
+export type FormaDeMuralha = 'tracar' | 'retangulo' | 'torre' | 'portao' | 'coberto'
 export type FormaDeApagar = 'pedaco' | 'inteiro'
-/** Na ordem dos botões: as teclas 1 a 6. */
-export const ORDEM_DAS_FERRAMENTAS: FerramentaDeCidade[] = ['mover', 'peca', 'ruas', 'rios', 'muralhas', 'apagar']
+/** As teclas 1 a 7. A floresta veio depois: ficou com a 7, para as outras não mudarem. */
+export const ORDEM_DAS_FERRAMENTAS: FerramentaDeCidade[] = ['mover', 'peca', 'ruas', 'rios', 'muralhas', 'apagar', 'mata']
 
 const FERRAMENTAS: { id: FerramentaDeCidade; nome: string }[] = [
   { id: 'mover', nome: 'Mover' },
@@ -19,9 +29,17 @@ const FERRAMENTAS: { id: FerramentaDeCidade; nome: string }[] = [
   { id: 'ruas', nome: 'Rua' },
   { id: 'rios', nome: 'Rio' },
   { id: 'muralhas', nome: 'Muralha' },
+  { id: 'mata', nome: 'Árvores' },
   { id: 'apagar', nome: 'Apagar' },
 ]
-const LISTAS = { peca: 'O que construir', ruas: 'Grossura da rua', rios: 'Grossura do rio', muralhas: 'Muralha e portão', apagar: 'O que apagar' }
+const LISTAS = {
+  peca: 'O que construir',
+  ruas: 'Grossura da rua',
+  rios: 'Grossura do rio',
+  muralhas: 'Muralha, torre e portão',
+  mata: 'Quantas árvores e de que modelo',
+  apagar: 'O que apagar',
+}
 type Lista = keyof typeof LISTAS
 
 const LADO = 80
@@ -128,6 +146,8 @@ interface Props {
   larguraDoRio: number
   muralha: FormaDeMuralha
   apagar: FormaDeApagar
+  quantidade: Quantidade
+  modelo: ModeloDeArvore
   grade: boolean
   aoEscolher: (f: FerramentaDeCidade) => void
   aoEscolherTipo: (t: TipoDePeca) => void
@@ -135,6 +155,8 @@ interface Props {
   aoEscolherRio: (l: number) => void
   aoEscolherMuralha: (f: FormaDeMuralha) => void
   aoEscolherApagar: (f: FormaDeApagar) => void
+  aoEscolherQuantidade: (q: Quantidade) => void
+  aoEscolherModelo: (m: ModeloDeArvore) => void
   aoQuadricular: () => void
 }
 
@@ -171,6 +193,14 @@ export function MenuDaCidade(p: Props) {
       }}
     />
   )
+  const torre = (
+    <Desenho
+      chave={`torre ${p.visao}`}
+      meio={36}
+      sobe={24}
+      desenhar={(g) => pincel(g, p.visao, 99).torre(0, 0, 20, 50, mao ? '#8d8a7c' : '#66707c', 8)}
+    />
+  )
   const portao = (
     <Desenho
       chave={`portao ${p.visao}`}
@@ -194,6 +224,39 @@ export function MenuDaCidade(p: Props) {
         const telha = mao ? '#8d8a7c' : '#66707c'
         if (p.visao === 'cima') cobertoDeCima(g, { x: -26, y: 0 }, { x: 26, y: 0 }, telha, p.visao)
         else casaDoPortao(g, { x: 0, y: -4 }, 26, 0, telha, p.visao)
+      }}
+    />
+  )
+  /** Árvores do modelo escolhido: uma sozinha, um punhado ou um monte. */
+  const bosque = (modelo: ModeloDeArvore, quantas: 1 | 3 | 6) => (
+    <Desenho
+      chave={`mata ${p.visao} ${modelo} ${quantas}`}
+      meio={50}
+      desenhar={(g) => {
+        const lugares = {
+          1: [[0, modelo === 'palmeira' ? 30 : 16]],
+          3: [
+            [-22, -4],
+            [22, 2],
+            [0, 30],
+          ],
+          6: [
+            [-28, -10],
+            [2, -16],
+            [30, -6],
+            [-18, 22],
+            [14, 18],
+            [36, 32],
+          ],
+        }[quantas]
+        lugares.forEach(([x, y], i) => {
+          g.save()
+          g.translate(x!, y!)
+          const porte = quantas === 1 ? (modelo === 'palmeira' ? 1.6 : 2) : quantas === 3 ? 1.4 : 1.1
+          g.scale(porte, porte)
+          desenharPeca(g, { x: 0, y: 0, tipo: 'arvore', giro: 0, formato: modelo, tamanho: 'm', nome: '', semente: i + 1 }, p.visao, 0, 0, 2)
+          g.restore()
+        })
       }}
     />
   )
@@ -226,7 +289,8 @@ export function MenuDaCidade(p: Props) {
     if (f === 'peca') return <DesenhoDaPeca tipo={p.tipo} visao={p.visao} />
     if (f === 'ruas') return rua(p.larguraDaRua / 1.6)
     if (f === 'rios') return rio(p.larguraDoRio / 1.6)
-    return p.muralha === 'portao' ? portao : p.muralha === 'coberto' ? coberto : muro
+    if (f === 'mata') return bosque(p.modelo, p.quantidade === 'muitas' ? 6 : 3)
+    return p.muralha === 'torre' ? torre : p.muralha === 'portao' ? portao : p.muralha === 'coberto' ? coberto : muro
   }
   const item = (chave: string, nome: string, marcado: boolean | undefined, desenho: ReactNode, tocar: () => void, extra: object = {}) => (
     <button key={chave} type="button" className="mapa__item" aria-label={nome} title={nome} aria-pressed={marcado} onClick={tocar} {...extra}>
@@ -257,8 +321,22 @@ export function MenuDaCidade(p: Props) {
         return [
           escolha('tracar', 'Traçar', p.muralha === 'tracar', muro, () => p.aoEscolherMuralha('tracar')),
           escolha('retangulo', 'Retângulo', p.muralha === 'retangulo', retangulo, () => p.aoEscolherMuralha('retangulo')),
+          escolha('torre', 'Torre', p.muralha === 'torre', torre, () => p.aoEscolherMuralha('torre')),
           escolha('portao', 'Portão de torres', p.muralha === 'portao', portao, () => p.aoEscolherMuralha('portao')),
           escolha('coberto', 'Portão coberto', p.muralha === 'coberto', coberto, () => p.aoEscolherMuralha('coberto')),
+        ]
+      case 'mata':
+        return [
+          <span key="quantas" className="mapa__titulo">
+            Quantas
+          </span>,
+          ...QUANTIDADES.map((q) =>
+            escolha(q.tipo, q.nome, p.quantidade === q.tipo, bosque(p.modelo, q.tipo === 'muitas' ? 6 : 3), () => p.aoEscolherQuantidade(q.tipo)),
+          ),
+          <span key="modelo" className="mapa__titulo">
+            Modelo
+          </span>,
+          ...DA_ARVORE.map((m) => escolha(m.tipo, m.nome, p.modelo === m.tipo, bosque(m.tipo, 1), () => p.aoEscolherModelo(m.tipo))),
         ]
       case 'apagar':
         return [
@@ -287,7 +365,7 @@ export function MenuDaCidade(p: Props) {
         </button>
         {aberto ? (
           <>
-            {FERRAMENTAS.map((f, i) =>
+            {FERRAMENTAS.map((f) =>
               item(
                 f.id,
                 f.nome,
@@ -298,7 +376,7 @@ export function MenuDaCidade(p: Props) {
                   setLista(p.ferramenta === f.id && f.id in LISTAS && lista !== f.id ? (f.id as Lista) : null)
                   p.aoEscolher(f.id)
                 },
-                { title: `${f.nome} (${i + 1})` },
+                { title: `${f.nome} (${ORDEM_DAS_FERRAMENTAS.indexOf(f.id) + 1})` },
               ),
             )}
             {item(
@@ -317,7 +395,7 @@ export function MenuDaCidade(p: Props) {
         )}
       </div>
       {aberto && lista && lista === p.ferramenta && (
-        <div className={`mapa__coluna${lista === 'peca' ? ' mapa__coluna--grade' : ''}`} role="group" aria-label={LISTAS[lista]}>
+        <div className={`mapa__coluna${lista === 'peca' || lista === 'mata' ? ' mapa__coluna--grade' : ''}`} role="group" aria-label={LISTAS[lista]}>
           {opcoes(lista)}
         </div>
       )}
