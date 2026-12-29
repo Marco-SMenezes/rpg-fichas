@@ -973,3 +973,15 @@ html:has(.editor-mapa) {
 .cidade__teclas dd {
   margin: 0;
 }
+
+/* RASCUNHO prévia B */
+.previa { display: grid; gap: 6px; }
+.previa__gaveta { display: grid; gap: 6px; padding: var(--e-8); border: 1px solid var(--linha-forte); border-radius: var(--raio-g); background: var(--superficie); max-height: 52dvh; overflow-y: auto; }
+.previa__gaveta p { margin: 0; font-size: var(--t-14); }
+.previa__grade { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+.previa__barra { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+.previa__pinceis { display: flex; justify-content: center; gap: var(--e-12); }
+.previa__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 48px; min-width: 48px; padding: 4px 0; border: 2px solid transparent; border-radius: var(--raio); background: none; color: var(--tinta); font: inherit; font-size: 0.75rem; line-height: 1.15; text-align: center; }
+.previa__item[aria-pressed='true'] { border-color: var(--acento); background: var(--acento-fundo); color: var(--acento-forte); }
+.previa__item i { border-radius: 50%; background: currentColor; }
+.previa__aa { display: grid; place-items: center; }

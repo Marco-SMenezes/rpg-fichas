@@ -92,3 +92,55 @@ export function MenuDaRegiao(p: Props) {
     </div>
   )
 }
+
+/** RASCUNHO (prévia B): barra de ícones embaixo, opções em grade. */
+export function MenuEmbaixo(p: Props & { aberta: boolean; raio: number; aoEscolherRaio: (r: number) => void }) {
+  const img = (n: string) => <img className="mapa__amostra" src={`${mapas}icones/${p.estilo}-${n}.webp`} alt="" />
+  const lugar = (t: TipoDeLugar) => (t === 'nome' ? <span className="mapa__amostra mapa__amostra--simbolo previa__aa">Aa</span> : <AmostraDeLugar tipo={t} visao={p.visao} />)
+  const item = (chave: string, nome: string, marcado: boolean, desenho: ReactNode, tocar: () => void) => (
+    <button key={chave} type="button" className="previa__item" aria-pressed={marcado} onClick={tocar}>
+      {desenho}
+      <span>{nome}</span>
+    </button>
+  )
+  const comPincel = p.ferramenta === 'terreno' || p.ferramenta === 'apagar'
+  const temGaveta = p.aberta && (comPincel || p.ferramenta === 'lugar')
+  return (
+    <div className="previa">
+      {temGaveta && (
+        <div className="previa__gaveta">
+          {p.ferramenta === 'terreno' && (
+            <>
+              <div className="previa__grade">{TERRENOS.map((t) => item(t.letra, t.nome, p.terreno === t.letra, img(t.letra), () => p.aoEscolherTerreno(t.letra)))}</div>
+              <p>Por cima do terreno</p>
+              <div className="previa__grade">
+                {POR_CIMA.map((t) => item(t.tipo, t.tipo === 'limpar' ? 'Tirar' : t.nome, p.terreno === t.tipo, t.tipo === 'limpar' ? <Simbolo tipo="apagar" /> : img(t.tipo), () => p.aoEscolherTerreno(t.tipo)))}
+              </div>
+            </>
+          )}
+          {p.ferramenta === 'lugar' && <div className="previa__grade">{TIPOS_DE_LUGAR.map((t) => item(t.tipo, t.nome, p.tipo === t.tipo, lugar(t.tipo), () => p.aoEscolherTipo(t.tipo)))}</div>}
+          {comPincel && (
+            <div className="previa__pinceis">
+              {[[1, 'Fino', 8], [2.2, 'Médio', 16], [4.5, 'Largo', 28]].map(([r, n, d]) => (
+                <button key={n} type="button" className="previa__item" aria-label={String(n)} aria-pressed={p.raio === r} onClick={() => p.aoEscolherRaio(r as number)}>
+                  <i style={{ width: d as number, height: d as number }} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="previa__barra">
+        {p.ferramentas.map((f) =>
+          item(
+            f.id,
+            f.nome,
+            p.ferramenta === f.id,
+            f.id === 'mover' || f.id === 'apagar' ? <Simbolo tipo={f.id} /> : f.id === 'terreno' ? (p.terreno.length === 1 ? img(p.terreno) : img('arvores')) : f.id === 'lugar' ? lugar(p.tipo) : img(f.id),
+            () => p.aoEscolher(f.id),
+          ),
+        )}
+      </div>
+    </div>
+  )
+}

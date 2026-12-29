@@ -28,7 +28,7 @@ import { apagarMapa, criarCidade, publicarRegiao, salvarMapa, type CidadeSalva, 
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
-import { MenuDaRegiao } from './MenuDaRegiao'
+import { MenuDaRegiao, MenuEmbaixo } from './MenuDaRegiao'
 import { NovaCidade } from './NovaCidade'
 import { useCarga } from './usarCarga'
 import { useZoomDaFolha } from './usarZoomDaFolha'
@@ -55,6 +55,8 @@ type Edicao = { antigo: Lugar | null; lugar: Lugar }
 
 export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha; salva: RegiaoSalva; mapas: MapaSalvo[]; cidades: CidadeSalva[] }) {
   const larga = useTelaLarga()
+  const previa = localStorage.getItem('previa')
+  const [aberta, setAberta] = useState(false)
   const [ajustes, setAjustes] = useState(false)
   const [regiao, setRegiao] = useState(salva.dados)
   const [nome, setNome] = useState(salva.nome)
@@ -336,7 +338,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
           {erro}
         </p>
       )}
-      {!larga && (
+      {!larga && !previa && (
         <div className="editor-mapa__ferramentas">
           {segmentos(
             'Ferramentas',
@@ -372,7 +374,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               )}
             </div>
           </div>
-          {larga && (
+          {(larga || previa === 'a') && (
             <MenuDaRegiao
               ferramentas={FERRAMENTAS}
               ferramenta={ferramenta}
@@ -388,7 +390,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
         </div>
         <div className="mapa__controles">
           {ficha}
-          {!larga && (
+          {!larga && !previa && (
             <>
               {ferramenta === 'terreno' && (
                 <>
@@ -424,6 +426,15 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                   setTipo,
                 )}
             </>
+          )}
+          {previa === 'a' && comPincel && (
+            <div className="previa__pinceis">
+              {PINCEIS.map((q, i) => (
+                <button key={q.nome} type="button" className="previa__item" aria-label={q.nome} aria-pressed={raio === q.raio} onClick={() => setRaio(q.raio)}>
+                  <i style={{ width: [8, 16, 28][i], height: [8, 16, 28][i] }} />
+                </button>
+              ))}
+            </div>
           )}
           {larga && comPincel && (
             <div className="editor-mapa__campo">
@@ -480,6 +491,25 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
           </div>
         </div>
       </div>
+      {!larga && previa === 'b' && (
+        <MenuEmbaixo
+          ferramentas={FERRAMENTAS}
+          ferramenta={ferramenta}
+          terreno={terreno}
+          tipo={tipo}
+          estilo={regiao.estilo}
+          visao={visaoDe(regiao)}
+          aoEscolher={(f) => {
+            setAberta(f === ferramenta && !aberta)
+            usar(f)
+          }}
+          aoEscolherTerreno={setTerreno}
+          aoEscolherTipo={setTipo}
+          aberta={aberta}
+          raio={raio}
+          aoEscolherRaio={setRaio}
+        />
+      )}
       <Dialogo
         aberto={!!edicao}
         titulo={edicao?.antigo ? 'Editar lugar' : 'Novo lugar'}
