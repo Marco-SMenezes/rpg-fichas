@@ -75,6 +75,8 @@ interface Corpo {
   pontas: [boolean, boolean]
   /** Onde este pedaço começa dentro do pano, para as ameias manterem o passo. */
   desde: number
+  /** Uma porta fechada no lado que aparece. */
+  porta?: boolean
 }
 
 /** Um bloco de parede de `a` até `b` (no chão do mapa). */
@@ -120,10 +122,16 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
     linha(g, canto(p, -1, 0), canto(p, -1, 1), o.tons.tinta, 1.2)
     linha(g, canto(p, 1, 0), canto(p, 1, 1), o.tons.tinta, 1.2)
   }
-  for (const s of [-1, 1]) if (aparece(nx * s, ny * s)) face(canto(a, s, 0), canto(b, s, 0), canto(a, s, 1), canto(b, s, 1), tom(nx * s))
+  for (const s of [-1, 1]) {
+    if (!aparece(nx * s, ny * s)) continue
+    face(canto(a, s, 0), canto(b, s, 0), canto(a, s, 1), canto(b, s, 1), tom(nx * s))
+    if (o.porta) porta(g, (t, z) => meio(meio(canto(a, s, 0), canto(b, s, 0), t), meio(canto(a, s, 1), canto(b, s, 1), t), z), o.tons)
+  }
   // O caminho em cima.
   poligono(g, [canto(a, -1, 1), canto(b, -1, 1), canto(b, 1, 1), canto(a, 1, 1)], o.tons.topo)
   for (const s of [-1, 1]) linha(g, canto(a, s, 1), canto(b, s, 1), o.tons.tinta, 1.3)
+  // A beira onde o caminho chega numa torre.
+  if (o.pontas[0]) linha(g, canto(a, -1, 1), canto(a, 1, 1), o.tons.tinta, 1.6)
 
   if (o.ameias) {
     const total = Math.hypot(b.x - a.x, b.y - a.y)
@@ -142,6 +150,22 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
     }
   }
   g.restore()
+}
+
+/** A porta fechada no plano de uma face: `t` anda pelo comprimento do pano e `z` sobe. */
+function porta(g: Ctx, em: (t: number, z: number) => XY, tons: Tons) {
+  const quadro = (de: number, ate: number, alto: number): XY[] => [em(de, 0), em(ate, 0), em(ate, alto), em(de, alto)]
+  const contornar = (p: XY[], largura: number) => p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, largura))
+  // O batente de pedra em volta, e as duas folhas lá dentro.
+  const batente = quadro(0.25, 0.75, 0.9)
+  poligono(g, batente, tons.topo)
+  contornar(batente, 1.4)
+  const folhas = quadro(0.29, 0.71, 0.76)
+  poligono(g, folhas, CORES.madeira.pedra)
+  for (let t = 0.325; t < 0.71; t += 0.035) linha(g, em(t, 0), em(t, 0.76), CORES.madeira.fiada, 1)
+  for (const z of [0.2, 0.56]) linha(g, em(0.29, z), em(0.71, z), '#3c3a36', 2.6)
+  linha(g, em(0.5, 0), em(0.5, 0.76), CORES.madeira.tinta, 2)
+  contornar(folhas, 1.8)
 }
 
 const tonsDa = (visao: VisaoDaCidade) => CORES[visao === 'mao' ? 'mao' : 'pintado']
@@ -169,76 +193,26 @@ export function pedacoDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, p
 }
 
 /**
- * Uma folha de portão aberta, vista de frente, presa em `em` e virada para a direita. É o portão do pano que
- * desce o mapa: fechado, ele ficaria de lado e não se leria.
+ * O portão num pano que desce o mapa: fecha na própria linha da muralha. É um trecho mais alto e mais grosso,
+ * com o caminho de cima passando por ele e a porta no lado que aparece.
  */
-export function folhaAberta(g: Ctx, em: Ponto, visao: VisaoDaCidade) {
-  const alto = ALTURA_DO_MURO * angulos(visao).cos + 4
-  const largura = 34
-  const tons = CORES.madeira
-  g.save()
-  g.lineCap = 'butt'
-  g.lineJoin = 'round'
-  poligono(
-    g,
-    [
-      [em.x, em.y],
-      [em.x + largura, em.y],
-      [em.x + largura + 16, em.y + 4],
-      [em.x + 16, em.y + 4],
-    ],
-    CORES.pintado.chao,
-  )
-  // O batente de pedra, com o alto e o lado: a folha se prende nele, e não na torre.
-  const pedra = CORES[visao === 'mao' ? 'mao' : 'pintado']
-  const [px, py, pl] = [em.x - 4, em.y + 2, 9]
-  const h = alto + 8
-  const faces: [XY[], string][] = [
-    [
-      [
-        [px, py],
-        [px + pl, py],
-        [px + pl, py - h],
-        [px, py - h],
-      ],
-      pedra.pedra,
-    ],
-    [
-      [
-        [px + pl, py],
-        [px + pl + 5, py - 4],
-        [px + pl + 5, py - h - 4],
-        [px + pl, py - h],
-      ],
-      pedra.sombra,
-    ],
-    [
-      [
-        [px, py - h],
-        [px + pl, py - h],
-        [px + pl + 5, py - h - 4],
-        [px + 5, py - h - 4],
-      ],
-      pedra.topo,
-    ],
-  ]
-  for (const [pontos, cor] of faces) {
-    poligono(g, pontos, cor)
-    pontos.forEach((q, i) => linha(g, q, pontos[(i + 1) % pontos.length]!, pedra.tinta, 1.3))
-  }
-  em = { x: px + pl + 3, y: em.y }
-  const folha: XY[] = [
-    [em.x, em.y],
-    [em.x + largura, em.y],
-    [em.x + largura, em.y - alto],
-    [em.x, em.y - alto],
-  ]
-  poligono(g, folha, tons.pedra)
-  for (let x = 7; x < largura; x += 7) linha(g, [em.x + x, em.y], [em.x + x, em.y - alto + 3], tons.fiada, 1.2)
-  for (const z of [0.22, 0.68]) linha(g, [em.x, em.y - alto * z], [em.x + largura, em.y - alto * z], '#3c3a36', 3)
-  folha.forEach((q, i) => linha(g, q, folha[(i + 1) % folha.length]!, tons.tinta, 1.6))
-  g.restore()
+export function portaoNoPano(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade) {
+  bloco(g, a, b, visao, { alto: 48, grosso: 30, tons: tonsDa(visao), ameias: true, pontas: [false, true], desde: 0, porta: true })
 }
+
+/**
+ * O pano que sai de uma torre para baixo do mapa vem para a frente dela: começa na face da torre, e não no eixo,
+ * e é desenhado por cima. Escondido atrás, a torre parecia pousada sobre a muralha.
+ */
+export function saiDaTorre(a: Ponto, b: Ponto, raio: number, visao: VisaoDaCidade): Ponto {
+  const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  const [ux, uy] = [(b.x - a.x) / d, (b.y - a.y) / d]
+  const anda = Math.min(d / 2, 0.8 / Math.hypot(ux / raio, uy / (raio * angulos(visao).sen)))
+  return { x: a.x + ux * anda, y: a.y + uy * anda }
+}
+
+/** Se o pano de `a` para `b` vem para a frente de quem olha. */
+export const desceDe = (a: Ponto, b: Ponto) => b.y - a.y > Math.abs(b.x - a.x) * 0.35
 
 /** A sombra de uma torre, no chão e antes da muralha: desenhada junto com a torre, ela manchava os panos. */
 export function sombraDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: VisaoDaCidade) {

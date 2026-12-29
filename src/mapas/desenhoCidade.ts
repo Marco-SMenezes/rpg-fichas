@@ -19,7 +19,7 @@ import {
   type Peca,
   type VisaoDaCidade,
 } from './cidade'
-import { contornoDaTorre, encaixeNoCanto, folhaAberta, pedacoDoMuro, sombraDaTorre, sombraDoMuro } from './muralha'
+import { contornoDaTorre, desceDe, encaixeNoCanto, pedacoDoMuro, portaoNoPano, saiDaTorre, sombraDaTorre, sombraDoMuro } from './muralha'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { type Ponto } from './regiao'
 
@@ -245,10 +245,10 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const telhaDaTorre = mao ? '#8d8a7c' : '#66707c'
   // O portão abre um vão no muro, com uma torre de cada lado; o muro também para nas laterais de uma construção.
   const portoes = portoesDa(c)
-  // No pano que desce, o portão visto de frente sumiria: ali ele fica aberto, com um vão maior.
+  // No pano que desce, o portão fecha na própria linha da muralha, com as torres mais afastadas.
   const desce = (p: { dx: number; dy: number }) => c.visao !== 'cima' && Math.abs(p.dy) > Math.abs(p.dx)
   // De frente, o vão leva também a porta de pedra entre as torres.
-  const vaoDe = (p: Portao) => (desce(p) ? p.vao * 2.2 : c.visao === 'cima' ? p.vao : p.vao + 9)
+  const vaoDe = (p: Portao) => (desce(p) ? p.vao * 2.9 : c.visao === 'cima' ? p.vao : p.vao + 9)
   const vaos = [
     ...portoes.map((p) => ({ x: p.x, y: p.y, raio: vaoDe(p) })),
     ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
@@ -265,6 +265,19 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       },
     ])
   }
+  const torresDe = (l: Ponto[]) => torresDaMuralha(l).filter((p) => !vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20))
+  const pontasDoPortao = (p: Portao) => {
+    const vao = vaoDe(p)
+    return [
+      { x: p.x - p.dx * vao, y: p.y - p.dy * vao },
+      { x: p.x + p.dx * vao, y: p.y + p.dy * vao },
+    ] as const
+  }
+  const torresTodas = [
+    ...c.muralhas.flatMap(torresDe).map((p) => ({ ...p, raio: 28 })),
+    ...portoes.flatMap((p) => pontasDoPortao(p).map((q) => ({ ...q, raio: desce(p) ? 22 : 18 }))),
+  ]
+  const torreEm = (p: Ponto) => (c.visao === 'cima' ? undefined : torresTodas.find((t) => Math.hypot(t.x - p.x, t.y - p.y) < 3))
   for (const l of c.muralhas) {
     let panos = [l]
     for (const v of vaos) panos = panos.flatMap((t) => cortarTraco(t, v, v.raio))
@@ -277,7 +290,17 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       }
       let desde = 0
       for (let i = 0; i < t.length - 1; i++) {
-        const [a, b] = encaixeNoCanto(t[i]!, t[i + 1]!, c.muralhas, c.visao)
+        let [a, b] = encaixeNoCanto(t[i]!, t[i + 1]!, c.muralhas, c.visao)
+        // Saindo de uma torre para baixo, o pano vem na frente dela.
+        let naFrenteDe = 0
+        const [norte, sul] = t[i]!.y <= t[i + 1]!.y ? [t[i]!, t[i + 1]!] : [t[i + 1]!, t[i]!]
+        const torreDeCima = desceDe(norte, sul) && torreEm(norte)
+        if (torreDeCima) {
+          const q = saiDaTorre(norte, sul, torreDeCima.raio, c.visao)
+          if (norte === t[i]) a = q
+          else b = q
+          naFrenteDe = torreDeCima.y + 31
+        }
         const comprimento = Math.hypot(b.x - a.x, b.y - a.y)
         // O trecho que desce vai em pedaços, para cada casa ao lado ficar na frente ou atrás dele no lugar certo.
         const partes = Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * 0.4 ? Math.max(1, Math.ceil(Math.abs(b.y - a.y) / 40)) : 1
@@ -291,27 +314,27 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
           // Numa dobra o pano continua: a tampa da ponta apareceria como uma lasca no meio do muro.
           const pontas: [boolean, boolean] = [k === 0 && i === 0, k === partes - 1 && i === t.length - 2]
           const passo = desde + (comprimento * k) / partes
-          fila.push([(de.y + ate.y) / 2, () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo)])
+          const naTorre = norte === t[i] ? k === 0 : k === partes - 1
+          fila.push([Math.max((de.y + ate.y) / 2, naTorre ? naFrenteDe : 0), () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo)])
         }
         desde += comprimento
       }
     }
-    for (const p of torresDaMuralha(l)) if (!vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20)) torre(p, 28, 64, sementeDa(p))
+    for (const p of torresDe(l)) torre(p, 28, 86, sementeDa(p))
   }
   for (const p of portoes) {
-    const vao = vaoDe(p)
-    const a = { x: p.x - p.dx * vao, y: p.y - p.dy * vao }
-    const b = { x: p.x + p.dx * vao, y: p.y + p.dy * vao }
+    const [a, b] = pontasDoPortao(p)
     if (desce(p)) {
-      for (const q of [a, b]) {
-        torre(q, 25, 40, p.semente + (q === a ? 1 : 4))
-        fila.push([q.y + 31, () => folhaAberta(camada, { x: q.x + 30, y: q.y + 4 }, c.visao)])
-      }
+      const [alto, baixo] = a.y < b.y ? [a, b] : [b, a]
+      torre(alto, 22, 82, p.semente + 1)
+      torre(baixo, 22, 82, p.semente + 4)
+      sombraDoMuro(g, alto, baixo, c.visao)
+      fila.push([alto.y + 31, () => portaoNoPano(camada, saiDaTorre(alto, baixo, 22, c.visao), baixo, c.visao)])
       continue
     }
     // As duas do portão têm a mesma altura; as janelas é que mudam.
-    torre(a, 18, 66, p.semente * 8)
-    torre(b, 18, 66, p.semente * 8 + 3)
+    torre(a, 18, 72, p.semente * 8)
+    torre(b, 18, 72, p.semente * 8 + 3)
     // De cima, a porta vai por baixo dos dois telhados, também no pano que desce o mapa.
     fila.push([
       c.visao === 'cima' ? Math.min(a.y, b.y) + 29 : p.y + 29,
@@ -340,19 +363,19 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
 const sementeDa = (p: Ponto) => ((Math.round(p.x / 4) * 73856093) ^ (Math.round(p.y / 4) * 19349663)) >>> 3
 
 const FRENTE = Math.PI / 2
-/** Onde ficam as janelas: nenhuma, uma no meio ou de um lado, ou duas. */
+/** Onde ficam as janelas, sempre acima do caminho da muralha: nenhuma, uma no meio ou de um lado, ou duas. */
 const JANELAS: [number, number][][] = [
   [],
-  [[FRENTE, 0.55]],
-  [[FRENTE + 0.62, 0.62]],
-  [[FRENTE - 0.62, 0.4]],
+  [[FRENTE, 0.66]],
+  [[FRENTE + 0.62, 0.68]],
+  [[FRENTE - 0.62, 0.62]],
   [
-    [FRENTE + 0.62, 0.62],
-    [FRENTE - 0.62, 0.36],
+    [FRENTE + 0.62, 0.68],
+    [FRENTE - 0.62, 0.6],
   ],
   [
-    [FRENTE - 0.66, 0.62],
-    [FRENTE + 0.66, 0.62],
+    [FRENTE - 0.66, 0.66],
+    [FRENTE + 0.66, 0.66],
   ],
 ]
 const janelasDaTorre = (s: number) => ({ janelas: JANELAS[s % JANELAS.length]!, semBandeira: s % 3 === 0 })
