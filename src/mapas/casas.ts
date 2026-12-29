@@ -78,6 +78,8 @@ interface Casa {
   parede?: string
   pedra?: boolean
   chamine?: boolean
+  /** É o anexo de outra casa. */
+  anexo?: boolean
   /** Altura do chão, para as palafitas. */
   z?: number
   /** Sem anexo nem água-furtada. */
@@ -95,7 +97,10 @@ const LUZ_DO_GIRO = 0.16
 /** Quatro janelas em volta, na altura `f`: para paredes baixas, em que o beiral cobriria as altas. */
 const emVolta = (f: number): [number, number][] => [0.62, -0.62, Math.PI + 0.62, Math.PI - 0.62].map((a) => [Math.PI / 2 + a, f])
 
-export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = visao) {
+/** Recebe cada parte sorteada (chaminé, anexo, janela…): o teste compara entre os modos e os giros. */
+export type Anota = (parte: string, ...valores: (number | string)[]) => void
+
+export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = visao, anota: Anota = () => {}) {
   let estado = semente % 2147483646 || 1
   const rnd = () => (estado = (estado * 16807) % 2147483647) / 2147483647
   for (let i = 0; i < 4; i++) rnd()
@@ -148,6 +153,9 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       g.stroke()
     }
   }
+  // O tremido da pena tem sorteio próprio: só o "À mão" o usa, e não pode mudar janela nem enfeite.
+  let pena = estado
+  const treme = (d: number) => ((pena = (pena * 16807) % 2147483647) / 2147483647) * 2 * d - d
   /** Traço de pena, levemente tremido. */
   const traco = (a: XY, b: XY, largura = 1.2, c = TINTA) => {
     const m = entre(a, b, 0.5)
@@ -156,7 +164,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     g.lineWidth = largura
     g.beginPath()
     g.moveTo(a[0], a[1])
-    g.quadraticCurveTo(m[0] + R(-d, d), m[1] + R(-d, d), b[0], b[1])
+    g.quadraticCurveTo(m[0] + treme(d), m[1] + treme(d), b[0], b[1])
     g.stroke()
   }
   const contorno = (p: XY[], largura = 1.5) => p.forEach((a, i) => traco(a, p[(i + 1) % p.length]!, largura))
@@ -221,7 +229,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     const parede = o.parede ?? um(cor.parede)
     const r = d * R(0.36, 0.56)
     const beiral = 3.5
-    const caida = cima ? 0 : R(0.04, 0.16) * r
+    const caida = R(0.04, 0.16) * r * (cima ? 0 : 1)
     // Cada parte sorteia da sua própria semente: girar muda o que aparece, mas não as cores nem os enfeites.
     const base = estado
     const semear = (parte: number) => {
@@ -239,6 +247,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       const largura = l * 0.36
       const v = d / 2 + compr / 2 - 1
       const alto = h * 0.52
+      anota('anexo', u, v)
       const [ax, ay] = [x + u * c - v * s, y + u * s + v * c]
       const canto = (a: number, b: number): XYZ => [ax - a * s + b * c, ay + a * c + b * s, z0]
       sombra(
@@ -284,8 +293,9 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
               const z = R(h * 0.2, h * 0.85)
               const larg = R(0.04, 0.1)
               const bloco = [W(t, z), W(t + larg, z), W(t + larg, z + 3.5), W(t, z + 3.5)]
+              const claro = R(-0.3, 0.25)
               if (mao) traco(bloco[0]!, bloco[1]!, 0.7)
-              else poli(bloco, tom(cor.pedra, R(-0.3, 0.25)))
+              else poli(bloco, tom(cor.pedra, claro))
             }
           } else {
             const viga = (a: XY, b: XY, largura = 2.2) => (mao ? traco(a, b, largura * 0.8) : linha(a, b, tom(cor.viga, luz * 0.5), largura))
@@ -297,6 +307,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             if (f.empena) viga(W(0.5, h), W(0.5, h + r * 0.9), 1.8)
           }
           const janela = (t: number, z: number, w: number, alt: number) => {
+            anota(`janela ${i}${o.anexo ? ' do anexo' : ''}`, t, z)
             const j = [W(t - w / 2, z), W(t + w / 2, z), W(t + w / 2, z + alt), W(t - w / 2, z + alt)]
             const acesa = rnd() < 0.6
             poli(j, mao ? cor.janela : acesa ? cor.janela : '#2b2a3a')
@@ -338,7 +349,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             const w = Math.min(0.3, 10 / L)
             const alt = Math.min(h * 0.6, 19)
             const p = [W(0.5 - w / 2, 0), W(0.5 + w / 2, 0), W(0.5 + w / 2, alt * 0.82), W(0.5, alt), W(0.5 - w / 2, alt * 0.82)]
-            poli(p, mao ? '#8b6842' : um(['#6e452a', '#8a3d32', '#3f5a5a', '#5a4a2e']))
+            const pintura = um(['#6e452a', '#8a3d32', '#3f5a5a', '#5a4a2e'])
+            poli(p, mao ? '#8b6842' : pintura)
             if (mao) contorno(p, 1.4)
             else poli(p, null, cor.viga, 1.8)
           }
@@ -424,7 +436,19 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     function porAnexo() {
       semear(12)
       if (anexo)
-        predio({ ...anexo, rot: rot + Math.PI / 2, telha, parede, pedra: o.pedra, z: z0, chamine: false, lisa: true, puxado: false, semSombra: true })
+        predio({
+          ...anexo,
+          rot: rot + Math.PI / 2,
+          telha,
+          parede,
+          pedra: o.pedra,
+          z: z0,
+          chamine: false,
+          lisa: true,
+          puxado: false,
+          semSombra: true,
+          anexo: true,
+        })
     }
     // Na vista de cima o beiral da casa cobre a emenda; de frente, o anexo fica por cima da parede.
     const anexoNaFrente = !cima && c > 0.15
@@ -456,6 +480,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
 
     function chamine() {
       const { u, v } = lugar
+      anota('chaminé', u, v)
       const afunda = Math.sin(((u + l / 2 + 3) / (l + 6)) * Math.PI) * caida
       const beira = h - ((beiral * r) / (d / 2)) * 0.55 - afunda * 0.35
       const telhado = (dv: number) => beira + (h + r - afunda - beira) * (1 - Math.abs(v + dv) / (d / 2 + beiral))
@@ -494,6 +519,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       // Longe da chaminé, para uma não entrar na outra.
       if (Math.abs(u - lugar.u) < 18) u = -Math.sign(lugar.u) * R(0.08, 0.22) * l
       const v = d * 0.27
+      anota('água-furtada', u, v)
       /** A altura da água do telhado a `b` da janela. */
       const telhado = (b: number) => h + r * (1 - (v + b) / (d / 2))
       const z = telhado(0) - 2
@@ -1362,7 +1388,10 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
 
   function planta(especie: string, x: number, y: number, v: number) {
     const sobe = cima ? 0 : 1
-    const verde = (a: string, b: string) => (mao ? mistura(a, '#c2b47a', 0.55) : rnd() < 0.5 ? a : b)
+    const verde = (a: string, b: string) => {
+      const primeiro = rnd() < 0.5
+      return mao ? mistura(a, '#c2b47a', 0.55) : primeiro ? a : b
+    }
     const traço = mao ? TINTA : 'rgba(20,30,10,.55)'
     if (especie === 'trigo') {
       for (const [dx, a] of [
@@ -1635,8 +1664,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     }
     /** Torre de vigia: pé de pedra, corpo de tábuas, o posto com guarda-corpo e o telhado apoiado nos quatro esteios. */
     function torreDeVigia() {
-      // Um pouco de lado, como a banca: de frente só apareceria uma face. De cima, fica reta.
-      const vira = rot + (cima ? 0 : 0.45)
+      // Um pouco de lado, como a banca: de frente só apareceria uma face. De cima, o mesmo ângulo.
+      const vira = rot + 0.45
       const no = (u: number, w: number, z: number): XY => P([u * Math.cos(vira) - w * Math.sin(vira), u * Math.sin(vira) + w * Math.cos(vira), z])
       const [pedraZ, piso, mureta, beiral] = [18 * v, 62 * v, 76 * v, 96 * v]
       const [embaixo, emcima, posto] = [23 * v, 19 * v, 23 * v]
@@ -1785,7 +1814,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       const [raio, alto] = [28 * v, 40 * v]
       const t = telha ?? cor.ardosia
       const chamine = () => {
-        const [cu, cw] = cima ? [raio * 0.55, -raio * 0.55] : [raio * 0.82, -raio * 0.6]
+        const [cu, cw] = [raio * 0.82, -raio * 0.6]
         const em = (u: number, w: number, z: number) => no(cu + u, cw + w, z)
         const alto2 = alto + raio * 1.6
         if (!cima) {
@@ -1928,7 +1957,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         )
       case 'loja':
         return aoLado(
-          (p.formato === 'redonda' ? -46 : -56) * v,
+          (p.formato === 'redonda' ? -62 : -70) * v,
           12 * v,
           () => (p.formato === 'redonda' ? redonda(27, 42) : casa({ l: 68, d: 50, h: 36 })),
           (x, y) => {
@@ -1951,8 +1980,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       case 'templo': {
         if (p.formato === 'redonda')
           return torre(0, 0, 44 * v, 48 * v, null, 14, parede ?? cor.pedra, { rot, porta: true, cupula: telha ?? '#66707c', janelas: emVolta(0.3) })
-        // O campanário fica sempre na mesma ponta da nave.
-        const [tx, ty] = [(-68 * Math.cos(rot) - 8 * Math.sin(rot)) * v, (-68 * Math.sin(rot) + 8 * Math.cos(rot)) * v]
+        // O campanário fica sempre na mesma ponta da nave, afastado para o telhado terminar antes dele.
+        const [tx, ty] = [(-80 * Math.cos(rot) - 8 * Math.sin(rot)) * v, (-80 * Math.sin(rot) + 8 * Math.cos(rot)) * v]
         const inicio = estado
         const nave = () => {
           estado = inicio
@@ -1989,8 +2018,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         if (p.formato === 'ameias') return torre(0, 0, 26 * v, 80 * v, null, 12, parede ?? cor.pedra, { rot, porta: true })
         if (p.formato === 'quadrada')
           return torre(0, 0, 30 * v, 84 * v, telha ?? um(cor.telha), 4, parede ?? cor.pedra, {
-            rot: rot + (cima ? 0 : 0.45),
-            giro: rot + Math.PI / 4 + (cima ? 0 : 0.45),
+            rot: rot + 0.45,
+            giro: rot + Math.PI / 4 + 0.45,
             porta: true,
           })
         return redonda(23, 92)
