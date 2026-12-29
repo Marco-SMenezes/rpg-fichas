@@ -238,6 +238,14 @@ for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
       expect(erros).toEqual([])
     })
 
+test('o botão Atalhos lista as teclas, e só existe no computador', async ({ page, isMobile }) => {
+  await cidadeNova(page)
+  const botao = page.getByRole('button', { name: 'Atalhos', exact: true })
+  if (isMobile) return expect(botao).toBeHidden()
+  await botao.click()
+  await expect(page.getByRole('dialog', { name: 'Atalhos do teclado' })).toContainText('Shift + R')
+})
+
 test('atalhos do teclado na cidade, sem disparar ao escrever o nome', async ({ page, isMobile }) => {
   test.skip(isMobile, 'atalhos são do computador')
   const erros = vigiarErros(page)

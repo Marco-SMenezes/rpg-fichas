@@ -872,10 +872,18 @@ html:has(.editor-mapa) {
 .mapa__menu--nomes canvas.mapa__amostra {
   background: #77894a;
 }
+/* O risco fica no meio do vão, fora do botão: o contorno de escolhido continua inteiro, como nos outros. */
 .mapa__menu--nomes .mapa__item[data-separado] {
-  margin-top: var(--e-4);
-  border-top-color: var(--linha-forte);
-  border-radius: 0;
+  position: relative;
+  margin-top: 11px;
+}
+.mapa__menu--nomes .mapa__item[data-separado]::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--linha-forte);
 }
 /* O que fazer com a construção escolhida, no pé do mapa. */
 .cidade__acoes {
@@ -927,4 +935,24 @@ html:has(.editor-mapa) {
   border-color: var(--linha-forte);
   background: var(--superficie-2);
   color: inherit;
+}
+
+/* Os atalhos são do teclado: em tela de toque, o botão não aparece. */
+@media (hover: none), (pointer: coarse) {
+  .editor-mapa .cidade__atalhos {
+    display: none;
+  }
+}
+.cidade__teclas {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--e-8) var(--e-16);
+  margin: 0;
+}
+.cidade__teclas dt {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cidade__teclas dd {
+  margin: 0;
 }

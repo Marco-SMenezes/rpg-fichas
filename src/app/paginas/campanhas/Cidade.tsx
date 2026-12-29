@@ -1,5 +1,5 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import {
   ALTURA_DA_CIDADE,
   CONSTRUCOES,
@@ -46,6 +46,20 @@ import { useTelaLarga } from '../../useTelaLarga'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 
+const ATALHOS = [
+  ['1 a 7', 'Trocar de ferramenta, na ordem do menu'],
+  ['G', 'Ligar ou desligar o quadriculado'],
+  ['R', 'Girar a construção escolhida'],
+  ['Shift + R', 'Girar para o outro lado'],
+  ['Setas', 'Mover a construção escolhida'],
+  ['Ctrl + D', 'Duplicar a construção escolhida'],
+  ['Delete', 'Tirar a construção do mapa'],
+  ['Esc', 'Soltar a construção'],
+  ['Ctrl + Z', 'Desfazer'],
+  ['Ctrl + Y', 'Refazer'],
+  ['Espaço + arrastar', 'Mover o mapa com qualquer ferramenta'],
+] as const
+
 const OCUPADO = 'Não cabe aí: já tem algo nesses quadrados.'
 const NA_MURALHA = 'Não cabe aí: tem muralha.'
 
@@ -64,6 +78,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   // No celular a ficha só abre quando pedida: o mapa fica livre para mover e girar.
   const [editando, setEditando] = useState(false)
   const [aba, setAba] = useState<'forma' | 'cores' | 'sobre'>('forma')
+  const [verAtalhos, setVerAtalhos] = useState(false)
   const [montando, setMontando] = useState<'telhado' | 'parede' | null>(null)
   const [passado, setPassado] = useState<Cidade[]>([])
   const [futuro, setFuturo] = useState<Cidade[]>([])
@@ -576,6 +591,9 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
           podeAumentar={zoom < 3}
           aoAumentar={() => setZoom((z) => Math.min(3, z + 0.5))}
         />
+        <button type="button" className="botao cidade__atalhos" onClick={() => setVerAtalhos(true)}>
+          Atalhos
+        </button>
       </TopoDoMapa>
       {erro && (
         <p className="aviso" role="alert">
@@ -699,6 +717,16 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
           </div>
         </div>
       </div>
+      <Dialogo aberto={verAtalhos} titulo="Atalhos do teclado" aoFechar={() => setVerAtalhos(false)}>
+        <dl className="cidade__teclas">
+          {ATALHOS.map(([tecla, faz]) => (
+            <Fragment key={tecla}>
+              <dt>{tecla}</dt>
+              <dd>{faz}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </Dialogo>
       <Dialogo
         aberto={apagando}
         titulo={`Apagar ${nome}?`}
