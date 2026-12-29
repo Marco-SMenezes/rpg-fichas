@@ -515,6 +515,18 @@
   height: 100%;
   pointer-events: none;
 }
+.regiao__rosa {
+  /* Grudada no canto de baixo do pedaço do mapa que está à vista; não pega o toque. */
+  position: sticky;
+  right: var(--e-8);
+  bottom: var(--e-8);
+  display: block;
+  width: var(--rosa);
+  height: var(--rosa);
+  margin: calc(-1 * var(--rosa) - var(--e-8)) var(--e-8) var(--e-8) auto;
+  pointer-events: none;
+  --rosa: clamp(96px, 28cqw, 144px);
+}
 .regiao__risco polyline {
   fill: none;
   stroke: var(--acento);
@@ -709,11 +721,6 @@ html:has(.editor-mapa) {
   width: 100%;
   min-width: 0;
 }
-/* As ferramentas em cima do mapa, no celular. */
-.editor-mapa__ferramentas {
-  display: grid;
-  gap: 6px;
-}
 .editor-mapa__aviso {
   margin: 0;
 }
@@ -737,10 +744,6 @@ html:has(.editor-mapa) {
 }
 .editor-mapa .regiao__opcoes button[aria-pressed='true'] {
   border-color: var(--acento);
-}
-/* Seis ferramentas: duas fileiras de três no celular e no painel. */
-.editor-mapa .regiao__opcoes[aria-label='Ferramentas'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .editor-mapa__campo {
   display: grid;
@@ -981,4 +984,143 @@ html:has(.editor-mapa) {
 }
 .cidade__teclas dd {
   margin: 0;
+}
+
+/* Mapa de região no celular: as ferramentas numa barra embaixo, as opções em grade numa gaveta. */
+.regiao__barra {
+  display: grid;
+  gap: 6px;
+}
+.regiao__gaveta {
+  display: grid;
+  gap: 6px;
+  max-height: 52dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--e-8) var(--e-4);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+}
+.regiao__gaveta > span {
+  padding-inline: var(--e-4);
+  font-size: var(--t-14);
+}
+.regiao__ferramentas {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+}
+.regiao__grade {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: stretch;
+}
+.regiao__grade--lugares {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.regiao__pinceis {
+  display: flex;
+  justify-content: center;
+  gap: var(--e-12);
+}
+.regiao__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: var(--e-4) 0;
+  border: 2px solid transparent;
+  border-radius: var(--raio);
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+.regiao__item[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+.regiao__item i {
+  border-radius: 50%;
+  background: currentColor;
+}
+.regiao__letras {
+  display: grid;
+  place-items: center;
+}
+/* Telas estreitas: seis por fileira ainda cabem. */
+@media (max-width: 359px) {
+  .regiao__item {
+    min-width: 0;
+    font-size: 0.6875rem;
+  }
+}
+
+/* Ajustes da cidade: cada opção com o desenho em cima do nome, como no menu do mapa. */
+.cidade__opcoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+}
+.cidade__opcoes > span {
+  grid-column: 1 / -1;
+}
+.cidade__opcoes button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--e-4);
+  min-width: 0;
+  min-height: var(--toque);
+  padding: 6px 2px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.cidade__opcoes button[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+.cidade__opcoes canvas.mapa__amostra {
+  background: #77894a;
+}
+.cidade__opcoes--mao canvas.mapa__amostra {
+  background: #e0ce9f;
+}
+.editor-mapa .cidade__abas button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding-block: 6px;
+}
+.editor-mapa .regiao__ficha .botao,
+.editor-mapa__ajustes .botao {
+  gap: 6px;
+}
+/* O ícone fica entre a caixa de marcar e o texto. */
+.editor-mapa .mapa__marca svg {
+  flex: none;
+}
+.cidade__opcoes svg.mapa__amostra {
+  background: #77894a;
+}
+.cidade__opcoes--mao svg.mapa__amostra {
+  background: #e0ce9f;
 }

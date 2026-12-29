@@ -204,8 +204,9 @@ export function MenuDoMapa(p: Props) {
           <>
             {FERRAMENTAS.map((f) =>
               botao(f, () => {
+                // O primeiro toque só escolhe; as opções abrem (e fecham) no toque sobre a que já está escolhida.
+                setLista(p.ferramenta === f.id && f.id in LISTAS && lista !== f.id ? (f.id as Lista) : null)
                 p.aoEscolher(f.id)
-                setLista(f.id in LISTAS && lista !== f.id ? (f.id as Lista) : null)
               }),
             )}
             <button

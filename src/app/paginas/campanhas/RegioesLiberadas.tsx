@@ -10,6 +10,7 @@ import { Icone } from '../../componentes/Icone'
 import { useMouseNoMapa, usePinca } from './gestosDoMapa'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import { useCarga } from './usarCarga'
+import { RosaDosVentos } from './RosaDosVentos'
 import { caminho } from '../../rotas'
 import '../../estilos/mapas.css'
 
@@ -148,6 +149,7 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
           <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
             <div className="regiao__folha" ref={folha} style={{ '--proporcao': largura / altura, '--zoom': zoom } as CSSProperties}>
               <canvas ref={tela} className="regiao__tela" width={LARGURA} height={ALTURA} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
+              {!('cidade' in mapa) && <RosaDosVentos estilo={mapa.estilo} pronto={pronto} />}
             </div>
           </div>
         </div>
