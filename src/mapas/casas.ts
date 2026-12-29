@@ -1007,6 +1007,37 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     }
   }
 
+  /**
+   * Passarelas que saem de um estrado no meio, desenhadas como uma peça só: o contorno de todas vai antes
+   * da madeira de todas, para nenhuma riscar a outra no encontro.
+   */
+  function passarelas(meio: XY, pontas: XY[], estrado: XY[], largura: number, alto: number) {
+    g.save()
+    g.lineCap = 'butt'
+    // As estacas ficam por baixo de tudo, sob o meio de cada passarela e os cantos do estrado.
+    if (alto)
+      for (const [x, y] of [...pontas.map((p) => entre(meio, p, 0.55)), estrado[2]!, estrado[3]!])
+        linha([x, y], [x, y + alto * 0.8], tom(cor.madeira, -0.3), 4)
+    for (const p of pontas) linha(meio, p, TINTA, largura + 3)
+    poli(estrado, cor.madeira, TINTA, 3)
+    for (const p of pontas) linha(meio, p, cor.madeira, largura)
+    poli(estrado, cor.madeira)
+    const tabua = 'rgba(30,18,8,.5)'
+    for (const p of pontas) {
+      const d = Math.hypot(p[0] - meio[0], p[1] - meio[1]) || 1
+      const [px, py] = [(-(p[1] - meio[1]) / d) * (largura / 2), ((p[0] - meio[0]) / d) * (largura / 2)]
+      for (let t = 4; t < d; t += 9) {
+        const [x, y] = entre(meio, p, t / d)
+        // Dentro do estrado valem as tábuas dele.
+        if (Math.abs(x - meio[0]) < 20 && Math.abs(y - meio[1]) < 16) continue
+        linha([x - px, y - py], [x + px, y + py], tabua, 1)
+      }
+    }
+    const [a, b] = [estrado[0]!, estrado[2]!]
+    for (let x = a[0] + 7; x < b[0] - 3; x += 7) linha([x, a[1] + 1.5], [x, b[1] - 1.5], tabua, 1)
+    g.restore()
+  }
+
   /** Pontes de tábuas que acompanham a rua, com as duas guardas. Onde duas se cruzam, a guarda abre. */
   function pontes(trechos: XY[][], largura: number) {
     g.save()
@@ -1296,19 +1327,47 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         const [x, y] = [R(-140, 140), R(-92, 100)]
         if (mao) linha([x - 7, y], [x + 7, y], 'rgba(230,240,220,.35)', 1.4)
       }
-      const casas: XY[] = [
-        [-82, -40],
-        [66, -54],
-        [-52, 52],
-        [86, 36],
+      // Tudo na mesma altura: as passarelas saem de um estrado no meio e acabam na beira de cada casa.
+      const z = cima ? 0 : 20
+      const alto = z * cos
+      // Onde cada casa fica e em que ponto da beira do estrado dela a passarela encosta.
+      const casas: [XY, XY][] = [
+        [
+          [-88, -44],
+          [28, 19],
+        ],
+        [
+          [82, -52],
+          [-28, 19],
+        ],
+        [
+          [-82, 50],
+          [35, -4],
+        ],
+        [
+          [90, 40],
+          [-35, -4],
+        ],
       ]
-      for (const [x, y] of casas) tabuado(0, 0, x, y, 13)
-      tabuado(0, 0, R(-20, 20), 130, 13)
+      const meio: XY = [0, -2 - alto]
+      const [mx, my] = meio
+      const margem: XY = [R(-8, 8), 128]
+      passarelas(
+        meio,
+        [...casas.map(([[x, y], [dx, dy]]): XY => [x + dx, y + dy - alto]), margem],
+        [
+          [mx - 15, my - 11],
+          [mx + 15, my - 11],
+          [mx + 15, my + 11],
+          [mx - 15, my + 11],
+        ],
+        13,
+        alto,
+      )
       emOrdem(
-        casas.map(([x, y]): [number, () => void] => [
+        casas.map(([[x, y]]): [number, () => void] => [
           y,
           () => {
-            const z = cima ? 0 : 20
             const q = (dx: number, dy: number, zz: number): XY => [x + dx, y + dy - zz * cos]
             if (z)
               for (const [dx, dy] of [
@@ -2603,8 +2662,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         else if (p.tipo === 'poco') poco(0, 0, rot)
         else horta(rot)
         return g.restore()
-      case 'arvore':
-        {
+      case 'arvore': {
         const planta = p.formato === 'simples' ? (p.semente % 3 === 0 ? 'pinheiro' : 'folhosa') : (p.formato as Planta)
         return plantar(g, planta, visao, 0, 0, (planta === 'seca' ? 21 : 17) * v, p.semente, 2)
       }
