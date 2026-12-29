@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desenharPeca, pincel } from '../../../mapas/casas'
 import { GROSSURAS, TIPOS_DE_PECA, type TipoDePeca, type VisaoDaCidade } from '../../../mapas/cidade'
 import { folhasDoPortao } from '../../../mapas/desenhoCidade'
+import { pedacoDoMuro } from '../../../mapas/muralha'
 import { Icone } from '../../componentes/Icone'
 import { Simbolo } from './IconesDoMapa'
 
@@ -155,7 +156,8 @@ export function MenuDaCidade(p: Props) {
       sobe={14}
       desenhar={(g) => {
         const obra = pincel(g, p.visao, 99)
-        obra.muro(-38, 0, 10, 0, 28)
+        if (p.visao === 'cima') obra.muro(-38, 0, 10, 0, 28)
+        else pedacoDoMuro(g, { x: -36, y: 0 }, { x: 14, y: 0 }, p.visao)
         obra.torre(18, 2, 16, 44, mao ? '#8d8a7c' : '#66707c', 8)
       }}
     />

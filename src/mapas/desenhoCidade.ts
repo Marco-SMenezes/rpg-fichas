@@ -19,6 +19,7 @@ import {
   type Peca,
   type VisaoDaCidade,
 } from './cidade'
+import { folhaAberta, pedacoDoMuro, sombraDoMuro } from './muralha'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { type Ponto } from './regiao'
 
@@ -237,51 +238,58 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     const no = naMuralhaMaisPerto(c.muralhas, p)
     return no ? [no] : []
   })
+  // No pano que desce, o portão visto de frente sumiria: ali ele fica aberto, com um vão maior.
+  const desce = (p: { dx: number; dy: number }) => c.visao !== 'cima' && Math.abs(p.dy) > Math.abs(p.dx)
+  const vaoDe = (p: { dx: number; dy: number }) => (desce(p) ? VAO_DO_PORTAO * 1.7 : VAO_DO_PORTAO)
   const vaos = [
-    ...portoes.map((p) => ({ x: p.x, y: p.y, raio: VAO_DO_PORTAO })),
+    ...portoes.map((p) => ({ x: p.x, y: p.y, raio: vaoDe(p) })),
     ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
   ]
-  // A torre vem depois dos panos que encostam nela.
-  const torre = (p: Ponto, raio: number, alto: number) =>
-    fila.push([
-      p.y + 30,
-      () => {
-        emPe.torre(p.x, p.y, raio, alto, telhaDaTorre, 8)
-        // Vista de cima, o capim nasceria em cima do telhado.
-        if (cor && c.visao !== 'cima') enterrar(camada, cor, p.x, p.y + raio * 0.55, raio + 3, raio - 3)
-      },
-    ])
+  // A torre vem depois dos panos que encostam nela. Nada de capim em volta: ele comia o começo do pano.
+  const torre = (p: Ponto, raio: number, alto: number) => fila.push([p.y + 30, () => emPe.torre(p.x, p.y, raio, alto, telhaDaTorre, 8)])
   for (const l of c.muralhas) {
     let panos = [l]
     for (const v of vaos) panos = panos.flatMap((t) => cortarTraco(t, v, v.raio))
     for (const t of panos) {
+      for (let i = 0; i < t.length - 1; i++) sombraDoMuro(g, t[i]!, t[i + 1]!, c.visao)
       // De cima, o pano é um traço só: pedaço a pedaço, a ponta de um passava por cima do vizinho.
       if (c.visao === 'cima') {
         fila.push([Math.min(...t.map((p) => p.y)) - 1, () => muroDeCima(camada, t)])
         continue
       }
+      let desde = 0
       for (let i = 0; i < t.length - 1; i++) {
         const a = t[i]!
         const b = t[i + 1]!
+        const comprimento = Math.hypot(b.x - a.x, b.y - a.y)
         // O trecho que desce vai em pedaços, para cada casa ao lado ficar na frente ou atrás dele no lugar certo.
         const partes = Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * 0.4 ? Math.max(1, Math.ceil(Math.abs(b.y - a.y) / 40)) : 1
         for (let k = 0; k < partes; k++) {
           const em = (n: number) => ({ x: a.x + ((b.x - a.x) * n) / partes, y: a.y + ((b.y - a.y) * n) / partes })
           const [de, ate] = [em(k), em(k + 1)]
-          const desce = Math.abs(ate.y - de.y) > Math.abs(ate.x - de.x) * 1.5
-          fila.push([(de.y + ate.y) / 2, () => (desce ? muroQueDesce(camada, de, ate) : emPe.muro(de.x, de.y, ate.x, ate.y, 30))])
+          const pontas: [boolean, boolean] = [k === 0, k === partes - 1]
+          const passo = desde + (comprimento * k) / partes
+          fila.push([(de.y + ate.y) / 2, () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo)])
         }
+        desde += comprimento
       }
     }
-    for (const p of torresDaMuralha(l)) if (!vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20)) torre(p, 18, 50)
+    for (const p of torresDaMuralha(l)) if (!vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20)) torre(p, 23, 62)
   }
   for (const p of portoes) {
-    const a = { x: p.x - p.dx * VAO_DO_PORTAO, y: p.y - p.dy * VAO_DO_PORTAO }
-    const b = { x: p.x + p.dx * VAO_DO_PORTAO, y: p.y + p.dy * VAO_DO_PORTAO }
-    torre(a, 15, 56)
-    torre(b, 15, 56)
-    // No pano que desce, o portão visto de frente sumiria: vai como de cima.
-    fila.push([p.y + 29, () => folhasDoPortao(camada, a, b, mao, c.visao === 'cima' || Math.abs(p.dy) > Math.abs(p.dx))])
+    const vao = vaoDe(p)
+    const a = { x: p.x - p.dx * vao, y: p.y - p.dy * vao }
+    const b = { x: p.x + p.dx * vao, y: p.y + p.dy * vao }
+    if (desce(p)) {
+      for (const q of [a, b]) {
+        torre(q, 14, 40)
+        fila.push([q.y + 31, () => folhaAberta(camada, { x: q.x + 11, y: q.y + 4 }, c.visao)])
+      }
+      continue
+    }
+    torre(a, 18, 66)
+    torre(b, 18, 66)
+    fila.push([p.y + 29, () => folhasDoPortao(camada, a, b, mao, c.visao === 'cima')])
   }
   fila.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
   if (cor) {
@@ -301,41 +309,39 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   }
 }
 
-/** O pano que desce o mapa, fora da vista de cima: de frente ele viraria um risco, então ganha espessura e topo. */
-function muroQueDesce(g: Ctx, a: Ponto, b: Ponto) {
-  g.save()
-  g.lineCap = 'butt'
-  for (let z = 0; z <= 20; z += 4)
-    riscar(
-      g,
-      [
-        [a.x, a.y - z],
-        [b.x, b.y - z],
-      ],
-      '#6f6a5e',
-      16,
-    )
-  g.restore()
-  muroDeCima(g, [
-    { x: a.x, y: a.y - 22 },
-    { x: b.x, y: b.y - 22 },
-  ])
-}
-
-/** O pano visto de cima: a faixa de pedra com as ameias, contínua de uma ponta à outra. */
+/**
+ * O pano visto de cima, contínuo de uma ponta à outra: o caminho largo em cima, o parapeito com as ameias nas
+ * duas beiras e o lado sem luz aparecendo à direita, para se ler a altura.
+ */
 function muroDeCima(g: Ctx, t: Ponto[]) {
   const linha = t.map((p): XY => [p.x, p.y])
   g.save()
   g.lineCap = 'butt'
   g.lineJoin = 'miter'
-  riscar(g, linha, '#241810', 14)
-  riscar(g, linha, '#a7a294', 11)
-  g.fillStyle = '#7f7a6e'
-  let falta = 7
+  const lado = linha.map(([x, y]): XY => [x + 5, y + 3])
+  riscar(g, lado, '#241810', 24)
+  riscar(g, lado, '#69665e', 21)
+  riscar(g, linha, '#241810', 24)
+  riscar(g, linha, '#a7a294', 21)
+  riscar(g, linha, '#cbc6b6', 11)
+  let falta = 6
   for (let i = 1; i < t.length; i++) {
     const [a, b] = [t[i - 1]!, t[i]!]
     const d = Math.hypot(b.x - a.x, b.y - a.y)
-    for (; falta < d; falta += 14) g.fillRect(a.x + ((b.x - a.x) * falta) / d - 3, a.y + ((b.y - a.y) * falta) / d - 3, 6, 6)
+    const [ux, uy] = [(b.x - a.x) / (d || 1), (b.y - a.y) / (d || 1)]
+    for (; falta < d; falta += 13) {
+      for (const s of [-1, 1]) {
+        g.save()
+        g.translate(a.x + ux * falta - uy * s * 8, a.y + uy * falta + ux * s * 8)
+        g.rotate(Math.atan2(uy, ux))
+        g.fillStyle = '#c3beaf'
+        g.fillRect(-3.5, -3, 7, 6)
+        g.strokeStyle = '#241810'
+        g.lineWidth = 1
+        g.strokeRect(-3.5, -3, 7, 6)
+        g.restore()
+      }
+    }
     falta -= d
   }
   g.restore()

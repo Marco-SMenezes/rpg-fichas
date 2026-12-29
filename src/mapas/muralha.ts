@@ -1,0 +1,187 @@
+/**
+ * A muralha com volume, na perspectiva das torres e das casas: parede com altura, o caminho por onde se anda em
+ * cima e as ameias nas duas beiras. A luz vem da esquerda, e a sombra cai para a direita.
+ */
+import type { VisaoDaCidade } from './cidade'
+import type { Ponto } from './regiao'
+
+type Ctx = CanvasRenderingContext2D
+type XY = [number, number]
+
+export const ALTURA_DO_MURO = 38
+/** Grossura no chão. */
+const GROSSO = 26
+/** O quanto o alto se inclina para a esquerda: é o que deixa ver o lado dos panos que descem o mapa. */
+const INCLINA = 0.5
+
+const CORES = {
+  pintado: { pedra: '#a7a294', topo: '#cbc6b6', sombra: '#69665e', tinta: '#241810', fiada: 'rgba(40,30,20,.34)', chao: 'rgba(16,20,30,.27)' },
+  mao: { pedra: '#cdbb92', topo: '#e2d3ab', sombra: '#8f7a52', tinta: '#3b2a1a', fiada: 'rgba(70,50,26,.4)', chao: 'rgba(90,64,32,.18)' },
+  madeira: { pedra: '#7a5232', topo: '#96693f', sombra: '#4a3019', tinta: '#241810', fiada: 'rgba(30,18,8,.55)', chao: 'rgba(16,20,30,.27)' },
+}
+type Tons = (typeof CORES)['pintado']
+
+function angulos(visao: VisaoDaCidade) {
+  const elev = ((visao === 'mao' ? 33 : 37) * Math.PI) / 180
+  return { sen: Math.sin(elev), cos: Math.cos(elev) }
+}
+
+function poligono(g: Ctx, p: XY[], fundo: string) {
+  g.beginPath()
+  p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]))
+  g.closePath()
+  g.fillStyle = fundo
+  g.fill()
+}
+function linha(g: Ctx, a: XY, b: XY, cor: string, largura: number) {
+  g.beginPath()
+  g.moveTo(a[0], a[1])
+  g.lineTo(b[0], b[1])
+  g.strokeStyle = cor
+  g.lineWidth = largura
+  g.stroke()
+}
+const meio = (a: XY, b: XY, t: number): XY => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+
+/** O rumo do pano no chão (onde o mapa está achatado) e a normal dele. */
+function rumo(a: Ponto, b: Ponto, sen: number) {
+  const [dx, dy] = [b.x - a.x, (b.y - a.y) / sen]
+  const n = Math.hypot(dx, dy) || 1
+  return { ux: dx / n, uy: dy / n }
+}
+
+/** A sombra de um pano inteiro, antes de tudo o que fica em pé: pedaço a pedaço, as emendas escureciam. */
+export function sombraDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade) {
+  const tons = CORES[visao === 'mao' ? 'mao' : 'pintado']
+  const [dx, dy] = visao === 'cima' ? [13, 7] : [ALTURA_DO_MURO * 0.8, 5]
+  poligono(
+    g,
+    [
+      [a.x, a.y],
+      [b.x, b.y],
+      [b.x + dx, b.y + dy],
+      [a.x + dx, a.y + dy],
+    ],
+    tons.chao,
+  )
+}
+
+interface Corpo {
+  alto: number
+  grosso: number
+  tons: Tons
+  ameias: boolean
+  /** Quais pontas ficam à mostra (as emendas entre pedaços não). */
+  pontas: [boolean, boolean]
+  /** Onde este pedaço começa dentro do pano, para as ameias manterem o passo. */
+  desde: number
+}
+
+/** Um bloco de parede de `a` até `b` (no chão do mapa). */
+function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
+  const { sen, cos } = angulos(visao)
+  const { ux, uy } = rumo(a, b, sen)
+  const [nx, ny] = [-uy, ux]
+  const inclina = o.alto * INCLINA
+  /** Um canto: a ponta `p`, do lado `s` da parede, na altura `z` (0 a 1). */
+  const canto = (p: Ponto, s: number, z: number): XY => [
+    p.x + (nx * s * o.grosso) / 2 + inclina * (0.6 - z),
+    p.y + ((ny * s * o.grosso) / 2) * sen - o.alto * cos * z,
+  ]
+  /** Se a face com essa normal no chão aparece para quem olha. */
+  const aparece = (x: number, y: number) => x * INCLINA + (y * cos) / sen > 0.02
+  const tom = (x: number) => (x > 0.55 ? o.tons.sombra : o.tons.pedra)
+
+  g.save()
+  g.lineCap = 'butt'
+  g.lineJoin = 'round'
+  const face = (de: XY, ate: XY, altoDe: XY, altoAte: XY, fundo: string) => {
+    poligono(g, [de, ate, altoAte, altoDe], fundo)
+    // Fiadas de pedra, com as juntas desencontradas.
+    const comprimento = Math.hypot(ate[0] - de[0], ate[1] - de[1])
+    for (let f = 1; f < 4; f++) linha(g, meio(de, altoDe, f / 4), meio(ate, altoAte, f / 4), o.tons.fiada, 1)
+    for (let f = 0; f < 4; f++)
+      for (let d = 6 + (f % 2) * 7; d < comprimento; d += 15) {
+        const t = d / comprimento
+        linha(
+          g,
+          meio(meio(de, ate, t), meio(altoDe, altoAte, t), f / 4),
+          meio(meio(de, ate, t), meio(altoDe, altoAte, t), (f + 1) / 4),
+          o.tons.fiada,
+          1,
+        )
+      }
+    linha(g, de, ate, o.tons.tinta, 1.4)
+  }
+  for (const [i, p] of [a, b].entries()) {
+    const s = i ? 1 : -1
+    if (!o.pontas[i] || !aparece(ux * s, uy * s)) continue
+    face(canto(p, -1, 0), canto(p, 1, 0), canto(p, -1, 1), canto(p, 1, 1), tom(ux * s))
+    linha(g, canto(p, -1, 0), canto(p, -1, 1), o.tons.tinta, 1.2)
+    linha(g, canto(p, 1, 0), canto(p, 1, 1), o.tons.tinta, 1.2)
+  }
+  for (const s of [-1, 1]) if (aparece(nx * s, ny * s)) face(canto(a, s, 0), canto(b, s, 0), canto(a, s, 1), canto(b, s, 1), tom(nx * s))
+  // O caminho em cima.
+  poligono(g, [canto(a, -1, 1), canto(b, -1, 1), canto(b, 1, 1), canto(a, 1, 1)], o.tons.topo)
+  for (const s of [-1, 1]) linha(g, canto(a, s, 1), canto(b, s, 1), o.tons.tinta, 1.3)
+
+  if (o.ameias) {
+    const total = Math.hypot(b.x - a.x, b.y - a.y)
+    // Primeiro a beira de trás.
+    for (const s of [-1, 1].sort((p, q) => canto(a, p, 1)[1] - canto(a, q, 1)[1])) {
+      for (let d = 14 - (o.desde % 14); d < total; d += 14) {
+        const [x, y] = meio(canto(a, s * 0.84, 1), canto(b, s * 0.84, 1), d / total)
+        g.fillStyle = o.tons.pedra
+        g.fillRect(x - 3, y - 5, 6, 6)
+        g.fillStyle = o.tons.topo
+        g.fillRect(x - 3, y - 7, 6, 3)
+        g.strokeStyle = o.tons.tinta
+        g.lineWidth = 0.9
+        g.strokeRect(x - 3, y - 7, 6, 8)
+      }
+    }
+  }
+  g.restore()
+}
+
+const tonsDa = (visao: VisaoDaCidade) => CORES[visao === 'mao' ? 'mao' : 'pintado']
+
+/** O pedaço de um pano, fora da vista de cima. `pontas` diz se o começo e o fim são pontas de verdade. */
+export function pedacoDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, pontas: [boolean, boolean] = [true, true], desde = 0) {
+  bloco(g, a, b, visao, { alto: ALTURA_DO_MURO, grosso: GROSSO, tons: tonsDa(visao), ameias: true, pontas, desde })
+}
+
+/**
+ * Uma folha de portão aberta, vista de frente, presa em `em` e virada para a direita. É o portão do pano que
+ * desce o mapa: fechado, ele ficaria de lado e não se leria.
+ */
+export function folhaAberta(g: Ctx, em: Ponto, visao: VisaoDaCidade) {
+  const alto = ALTURA_DO_MURO * angulos(visao).cos + 4
+  const largura = 34
+  const tons = CORES.madeira
+  g.save()
+  g.lineCap = 'butt'
+  g.lineJoin = 'round'
+  poligono(
+    g,
+    [
+      [em.x, em.y],
+      [em.x + largura, em.y],
+      [em.x + largura + 16, em.y + 4],
+      [em.x + 16, em.y + 4],
+    ],
+    CORES.pintado.chao,
+  )
+  const folha: XY[] = [
+    [em.x, em.y],
+    [em.x + largura, em.y],
+    [em.x + largura, em.y - alto + 7],
+    [em.x + largura / 2, em.y - alto - 1],
+    [em.x, em.y - alto],
+  ]
+  poligono(g, folha, tons.pedra)
+  for (let x = 7; x < largura; x += 7) linha(g, [em.x + x, em.y], [em.x + x, em.y - alto + 3], tons.fiada, 1.2)
+  for (const z of [0.22, 0.68]) linha(g, [em.x, em.y - alto * z], [em.x + largura, em.y - alto * z], '#3c3a36', 3)
+  folha.forEach((q, i) => linha(g, q, folha[(i + 1) % folha.length]!, tons.tinta, 1.6))
+  g.restore()
+}
