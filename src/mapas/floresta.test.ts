@@ -70,6 +70,17 @@ describe('floresta no mapa de cidade', () => {
     expect(mataVisivel(casa).every((a) => Math.hypot(a.x - 500, a.y - 600) > 24)).toBe(true)
     expect(mataVisivel({ ...rua, ruas: [] }).length).toBe(todas)
   })
+  it('não nasce no mar, e aparece se o mar sair', () => {
+    const c = porMata(
+      cidadeVazia('pintado'),
+      [
+        { x: 200, y: 1150 },
+        { x: 600, y: 1150 },
+      ],
+      80,
+    )
+    expect(mataVisivel({ ...c, mar: 'baixo' }).length).toBeLessThan(mataVisivel(c).length / 2)
+  })
   it('a borracha tira só o pedaço tocado, arrastada ou não', () => {
     const c = floresta()
     const tocado = apagarNaCidade(c, { x: 400, y: 600 })

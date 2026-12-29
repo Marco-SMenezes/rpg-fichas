@@ -2,7 +2,7 @@
  * Floresta do mapa de cidade: muitas árvores plantadas de uma vez, por onde o dedo passa. Elas são chão: não se
  * escolhem uma a uma, não contam no limite de peças e só aparecem onde não há outra coisa.
  */
-import { ALTURA_DA_CIDADE, CONSTRUCOES, LARGURA_DA_CIDADE, larguraDoTraco, naMuralha, raioDaPeca, type Cidade } from './cidade'
+import { ALTURA_DA_CIDADE, CONSTRUCOES, LARGURA_DA_CIDADE, larguraDoTraco, naMuralha, noMar, raioDaPeca, type Cidade } from './cidade'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 export const PINCEIS_DA_MATA = [
@@ -45,11 +45,11 @@ export function porMata(c: Cidade, caminho: Ponto[], raio: number): Cidade {
 }
 
 /**
- * As árvores que aparecem: nenhuma em cima de rua, rio, praça, muralha ou construção, nem na frente de uma,
+ * As árvores que aparecem: nenhuma em cima de rua, rio, mar, praça, muralha ou construção, nem na frente de uma,
  * tapando. O desenho passa os traços já curvados.
  */
 export function mataVisivel(
-  c: Pick<Cidade, 'mata' | 'ruas' | 'rios' | 'muralhas' | 'pecas'>,
+  c: Pick<Cidade, 'mata' | 'ruas' | 'rios' | 'muralhas' | 'pecas' | 'mar'>,
   ruas: Ponto[][] = c.ruas,
   rios: Ponto[][] = c.rios,
 ): Ponto[] {
@@ -67,6 +67,7 @@ export function mataVisivel(
   }))
   return c.mata.filter(
     (a) =>
+      !noMar(c, a, 18) &&
       !aguas.some((t) => distanciaAoTraco(a, t.l) < t.folga) &&
       !naMuralha(c, { ...a, tipo: 'arvore', tamanho: 'm' }) &&
       !pecas.some((p) => {

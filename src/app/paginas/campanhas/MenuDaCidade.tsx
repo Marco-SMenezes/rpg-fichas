@@ -1,7 +1,7 @@
 /** Menu vertical do mapa de cidade, como o do mapa de batalha: ícones desenhados do próprio mapa. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desenharPeca, pincel } from '../../../mapas/casas'
-import { GROSSURAS, TIPOS_DE_PECA, type TipoDePeca, type VisaoDaCidade } from '../../../mapas/cidade'
+import { GROSSURAS, TAMANHOS, TIPOS_DE_PECA, type Peca, type TipoDePeca, type VisaoDaCidade } from '../../../mapas/cidade'
 import { PINCEIS_DA_MATA } from '../../../mapas/floresta'
 import { folhasDoPortao } from '../../../mapas/muralhaEmPe'
 import { casaDoPortao, cobertoDeCima, pedacoDoMuro } from '../../../mapas/muralha'
@@ -61,15 +61,21 @@ function Desenho({
 }
 
 const FOLHA = 1000
+// Uma folha só para todos os quadrinhos: medir a peça lê os pontos dela.
+let folha: HTMLCanvasElement | null = null
+const MAIOR = Math.max(...TAMANHOS.map((t) => t.vezes))
+/** O que muda o desenho de um quadrinho; o resto é o de sempre. */
+export type Amostra = Pick<Peca, 'tipo'> & Partial<Pick<Peca, 'formato' | 'tamanho' | 'telhado' | 'parede' | 'semente'>>
 /** Desenha a peça numa folha grande, mede o que foi pintado e enquadra: nada fica cortado. */
-function enquadrar(g: CanvasRenderingContext2D, tipo: TipoDePeca, visao: VisaoDaCidade) {
-  const folha = document.createElement('canvas')
-  folha.width = folha.height = FOLHA
-  const f = folha.getContext('2d')
+function enquadrar(g: CanvasRenderingContext2D, amostra: Amostra, visao: VisaoDaCidade, vezes: number) {
+  folha ??= Object.assign(document.createElement('canvas'), { width: FOLHA, height: FOLHA })
+  const f = folha.getContext('2d', { willReadFrequently: true })
   if (!f) return
+  f.setTransform(1, 0, 0, 1, 0, 0)
+  f.clearRect(0, 0, FOLHA, FOLHA)
   // A folha tem 500 unidades do mapa, a 2 pontos cada, com a peça no meio.
   f.setTransform(2, 0, 0, 2, FOLHA / 2, FOLHA / 2)
-  desenharPeca(f, { x: 0, y: 0, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 4242 }, visao, 0, 0, 2)
+  desenharPeca(f, { x: 0, y: 0, giro: 0, formato: 'simples', semente: 4242, nome: '', ...amostra, tamanho: 'm' }, visao, 0, 0, 2)
   const pontos = f.getImageData(0, 0, FOLHA, FOLHA).data
   let [x0, y0, x1, y1] = [FOLHA, FOLHA, -1, -1]
   for (let y = 0; y < FOLHA; y++)
@@ -79,12 +85,15 @@ function enquadrar(g: CanvasRenderingContext2D, tipo: TipoDePeca, visao: VisaoDa
       }
   if (x1 < 0) return
   const [l, a] = [x1 - x0 + 1, y1 - y0 + 1]
-  const k = (LADO - 6) / Math.max(l, a)
+  const k = ((LADO - 6) / Math.max(l, a)) * vezes
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.drawImage(folha, x0, y0, l, a, (LADO - l * k) / 2, (LADO - a * k) / 2, l * k, a * k)
 }
 
-function DesenhoDaPeca({ tipo, visao }: { tipo: TipoDePeca; visao: VisaoDaCidade }) {
+/** A peça desenhada como no mapa. Com `tamanho`, o quadrinho encolhe junto, para comparar um com o outro. */
+export function DesenhoDaPeca({ visao, tamanho, ...amostra }: Amostra & { visao: VisaoDaCidade }) {
+  const { tipo, formato, telhado, parede, semente } = amostra
+  const vezes = tamanho ? TAMANHOS.find((t) => t.tipo === tamanho)!.vezes / MAIOR : 1
   // A praça é chão: quem a desenha é o mapa, não o pincel das construções.
   if (tipo === 'praca')
     return (
@@ -102,7 +111,8 @@ function DesenhoDaPeca({ tipo, visao }: { tipo: TipoDePeca; visao: VisaoDaCidade
         }}
       />
     )
-  return <Desenho chave={`${tipo} ${visao}`} meio={LADO / 2} desenhar={(g) => enquadrar(g, tipo, visao)} />
+  const chave = [tipo, visao, formato, telhado, parede, semente, vezes].join(' ')
+  return <Desenho chave={chave} meio={LADO / 2} desenhar={(g) => enquadrar(g, amostra, visao, vezes)} />
 }
 
 function faixa(g: CanvasRenderingContext2D, beira: string, fundo: string, largura: number) {

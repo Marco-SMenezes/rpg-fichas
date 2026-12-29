@@ -7,7 +7,9 @@ import {
   CONSTRUCOES,
   LARGURA_DA_CIDADE,
   larguraDoTraco,
-  naMuralha,
+  costaDoMar,
+  escondida,
+  noMar,
   porteDaPeca,
   QUADRADO,
   raioDaPeca,
@@ -55,6 +57,91 @@ function riscar(g: Ctx, p: XY[], cor: string, largura: number) {
   g.stroke()
 }
 
+/**
+ * Rios e mar são uma água só: primeiro todas as margens, depois toda a água, e as ondas saem de uma única malha.
+ * Assim dois rios que se encontram viram um, repassar por cima não muda nada e a foz não tem emenda.
+ */
+function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean) {
+  const margem = mao ? '#3b2a1a' : '#a99a6a'
+  const cor = mao ? '#a9bcae' : '#46798a'
+  const sobra = mao ? 10 : 0
+  const costa = c.mar ? costaDoMar(c.mar).map((p): XY => [p.x, p.y]) : null
+  rios.forEach((l, n) => riscar(g, l, margem, larguras[n]! + 14))
+  if (costa) riscar(g, costa, margem, 14 - sobra)
+
+  // O mar: da costa para fora do mapa.
+  const paraFora = (): XY[] => {
+    const [a, b] = [costa![0]!, costa![costa!.length - 1]!]
+    const [L, A] = [LARGURA_DA_CIDADE + 40, ALTURA_DA_CIDADE + 40]
+    if (c.mar === 'cima')
+      return [
+        [b[0], -40],
+        [a[0], -40],
+      ]
+    if (c.mar === 'baixo')
+      return [
+        [b[0], A],
+        [a[0], A],
+      ]
+    if (c.mar === 'esquerda')
+      return [
+        [-40, b[1]],
+        [-40, a[1]],
+      ]
+    return [
+      [L, b[1]],
+      [L, a[1]],
+    ]
+  }
+  if (costa) {
+    caminho(g, [...costa, ...paraFora()])
+    g.fillStyle = cor
+    g.fill()
+  }
+
+  g.save()
+  if (costa) {
+    // O rio só é pintado em terra: ele abre a margem da costa e o mar continua igual.
+    g.beginPath()
+    g.rect(-40, -40, LARGURA_DA_CIDADE + 80, ALTURA_DA_CIDADE + 80)
+    ;[...costaDoMar(c.mar!, 1).map((p): XY => [p.x, p.y]), ...paraFora()].forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]))
+    g.closePath()
+    g.clip('evenodd')
+  }
+  rios.forEach((l, n) => riscar(g, l, cor, larguras[n]! + sobra))
+  g.restore()
+
+  // Longe da costa a água escurece (no desenho à mão, ganha linhas acompanhando a praia).
+  if (c.mar && costa) {
+    for (const [adentro, forca] of [
+      [22, 0.5],
+      [46, 0.32],
+      [74, 0.18],
+    ] as const)
+      riscar(
+        g,
+        costaDoMar(c.mar, adentro).map((p): XY => [p.x, p.y]),
+        mao ? `rgba(59,42,26,${forca * 0.7})` : `rgba(20,52,72,${forca * 0.45})`,
+        mao ? 1.6 : 26,
+      )
+  }
+
+  const perto = rios.map((r) => r.map(([x, y]) => ({ x, y })))
+  const naAgua = (p: Ponto) => noMar(c, p, -16) || perto.some((r, n) => distanciaAoTraco(p, r) < larguras[n]! / 2 - 11)
+  g.strokeStyle = mao ? 'rgba(59,42,26,.5)' : 'rgba(220,240,235,.35)'
+  g.lineWidth = 1.4
+  for (let j = 0; j * 26 < ALTURA_DA_CIDADE; j++)
+    for (let i = 0; i * 62 < LARGURA_DA_CIDADE; i++) {
+      const s = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 997
+      const p = { x: i * 62 + (j % 2) * 31 + (s % 23) - 11, y: j * 26 + 10 + (s % 11) - 5 }
+      if (s % 4 === 0 || !naAgua(p)) continue
+      g.beginPath()
+      g.moveTo(p.x - 9, p.y)
+      g.quadraticCurveTo(p.x, p.y - 5, p.x + 9, p.y)
+      g.stroke()
+    }
+}
+
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
 export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: Peca | null, comGrade = false) {
   canvas.width = LARGURA_DA_CIDADE * ESCALA_DA_CIDADE
@@ -85,26 +172,9 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const ruas = c.ruas.map(curva)
   const rios = c.rios.map(curva)
   const largurasDosRios = c.rios.map((l) => larguraDoTraco('rios', l))
-  // Primeiro todas as margens, depois toda a água: onde dois rios se encontram, viram um só.
-  rios.forEach((l, n) => riscar(g, l, mao ? '#3b2a1a' : '#a99a6a', largurasDosRios[n]! + 14))
-  rios.forEach((l, n) => riscar(g, l, mao ? '#a9bcae' : '#46798a', largurasDosRios[n]! + (mao ? 10 : 0)))
-  // As ondas saem de uma única malha, como as pedras das ruas: repassar um rio por cima do outro não as acumula.
-  const perto = rios.map((r) => r.map(([x, y]) => ({ x, y })))
-  const naAgua = (p: Ponto) => perto.some((r, n) => distanciaAoTraco(p, r) < largurasDosRios[n]! / 2 - 11)
-  g.strokeStyle = mao ? 'rgba(59,42,26,.5)' : 'rgba(220,240,235,.35)'
-  g.lineWidth = 1.4
-  for (let j = 0; rios.length && j * 26 < ALTURA_DA_CIDADE; j++)
-    for (let i = 0; i * 62 < LARGURA_DA_CIDADE; i++) {
-      const s = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 997
-      const p = { x: i * 62 + (j % 2) * 31 + (s % 23) - 11, y: j * 26 + 10 + (s % 11) - 5 }
-      if (s % 4 === 0 || !naAgua(p)) continue
-      g.beginPath()
-      g.moveTo(p.x - 9, p.y)
-      g.quadraticCurveTo(p.x, p.y - 5, p.x + 9, p.y)
-      g.stroke()
-    }
+  agua(g, c, rios, largurasDosRios, mao)
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
-  const pracas = c.pecas.filter((p) => p.tipo === 'praca')
+  const pracas = c.pecas.filter((p) => p.tipo === 'praca' && !escondida(c, p))
   const largo = (p: Peca, sobra: number) => {
     const r = raioDaPeca(p)
     g.beginPath()
@@ -159,7 +229,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const obra = pincel(g, c.visao, 99)
   // Onde a rua passa sobre a água, uma ponte que segue o caminho dela.
   // A grossura vai junto: a água de um rio largo começa mais longe do meio.
-  const agua = rios.map((r, n) => r.map(([x, y]) => ({ x, y, l: largurasDosRios[n]! })))
+  const leitos = rios.map((r, n) => r.map(([x, y]) => ({ x, y, l: largurasDosRios[n]! })))
   // Pontos bem juntos, para a ponte começar e acabar na margem e ter tábuas por igual.
   const juntar = (l: XY[]) =>
     l.flatMap((p, i): XY[] => {
@@ -176,8 +246,9 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       .flatMap((rua) =>
         trechosSobreAgua(
           rua.map(([x, y]) => ({ x, y })),
-          agua,
+          leitos,
           pracas,
+          c.mar,
         ),
       )
     obra.pontes(
@@ -214,17 +285,14 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const emPe = pincel(camada, c.visao, 99)
   if (cor)
     for (const p of c.pecas) {
-      if (p.tipo === 'praca' || p.tipo === 'horta' || naMuralha(c, p)) continue
+      if (p.tipo === 'praca' || p.tipo === 'horta' || escondida(c, p)) continue
       const raio = raioDaPeca(p) * (p.tipo === 'arvore' ? 0.8 : 1.05)
       patio(g, cor, p.x, p.y + raio * 0.3, raio, raio * 0.62)
     }
 
   // A floresta: chão sombreado embaixo e árvores de poucos feitios, desenhados uma vez e repetidos.
-  const mata = mataVisivel(
-    c,
-    ruas.map((r) => r.map(([x, y]) => ({ x, y }))),
-    perto,
-  )
+  const emPontos = (l: XY[][]) => l.map((r) => r.map(([x, y]) => ({ x, y })))
+  const mata = mataVisivel(c, emPontos(ruas), emPontos(rios))
   const feitio = (a: Ponto) => (a.x * 7 + a.y * 13) % 18
   if (cor) for (const a of mata) mancha(g, cor, a.x, a.y + 3, 24, 0.3)
 
@@ -240,7 +308,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
 
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
-    .filter((p) => p.tipo !== 'praca' && !naMuralha(c, p))
+    .filter((p) => p.tipo !== 'praca' && !escondida(c, p))
     .map((p) => [
       p.y,
       () => {
@@ -293,7 +361,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   // Nome que cairia em cima de outro desce uma linha.
   const escritos: XY[] = []
   for (const p of [...c.pecas].sort((a, b) => a.y - b.y)) {
-    if (!p.nome || !CONSTRUCOES.includes(p.tipo)) continue
+    if (!p.nome || !CONSTRUCOES.includes(p.tipo) || escondida(c, p)) continue
     let y = p.y + raioDaPeca(p) * 0.75 + 20
     while (escritos.some(([ox, oy]) => Math.abs(ox - p.x) < 170 && Math.abs(oy - y) < 24)) y += 24
     y = Math.min(ALTURA_DA_CIDADE - 8, y)
