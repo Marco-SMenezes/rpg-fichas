@@ -21,6 +21,8 @@ import {
   porPeca,
   porPortao,
   sobreAMuralha,
+  dentroDoMar,
+  LADOS_DO_MAR,
   QUADRADO,
   quadradosDaPeca,
   raioDaPeca,
@@ -63,6 +65,7 @@ const ATALHOS = [
 
 const OCUPADO = 'Não cabe aí: já tem algo nesses quadrados.'
 const NA_MURALHA = 'Não cabe aí: tem muralha.'
+const NO_MAR = 'Não cabe aí: é mar.'
 
 export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSalva }) {
   const larga = useTelaLarga()
@@ -245,10 +248,11 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   /** Depois de arrastar uma peça: guarda, ou devolve ao lugar se caiu em cima de outra. */
   const largar = (l: NonNullable<typeof levando.current>) => {
     const muro = sobreAMuralha(cidade, l.peca)
-    if (muro || (cidade.grade && ocupado(cidade, l.peca, l.peca))) {
+    const mar = dentroDoMar(cidade, l.peca)
+    if (muro || mar || (cidade.grade && ocupado(cidade, l.peca, l.peca))) {
       setCidade(l.antes)
       setMarcada(null)
-      setAviso(muro ? NA_MURALHA : OCUPADO)
+      setAviso(muro ? NA_MURALHA : mar ? NO_MAR : OCUPADO)
     } else guardar(l.antes)
   }
   const soltou = (e: PointerEvent) => {
@@ -290,7 +294,10 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
       const vende = tipo === 'banca' ? formatosDe(tipo)[cidade.pecas.filter((x) => x.tipo === tipo).length % formatosDe(tipo).length] : undefined
       const nova = porPeca(cidade, { ...p, tipo, semente: sortear(), ...(vende && { formato: vende.tipo }) })
       if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
-      else setAviso(sobreAMuralha(cidade, { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p))) }) ? NA_MURALHA : cidade.grade ? OCUPADO : '')
+      else {
+        const tentada = { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p))) }
+        setAviso(sobreAMuralha(cidade, tentada) ? NA_MURALHA : dentroDoMar(cidade, tentada) ? NO_MAR : cidade.grade ? OCUPADO : '')
+      }
     }
   }
   /** A peça que se tentou pôr, para saber por que não coube. */
@@ -419,6 +426,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     if (nova.x < 0 || nova.y < 0 || nova.x > LARGURA_DA_CIDADE || nova.y > ALTURA_DA_CIDADE) return
     if (nova.x === escolhida.x && nova.y === escolhida.y) return
     if (sobreAMuralha(cidade, nova)) return setAviso(NA_MURALHA)
+    if (dentroDoMar(cidade, nova)) return setAviso(NO_MAR)
     if (cidade.grade && ocupado(cidade, nova, escolhida)) return setAviso(OCUPADO)
     mudar({ ...cidade, pecas: cidade.pecas.map((x) => (x === escolhida ? nova : x)) })
     setMarcada(nova)
@@ -699,6 +707,15 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
               VISOES.map((v) => ({ valor: v.tipo, nome: v.nome, desenho: <DesenhoDaPeca tipo="casa" visao={v.tipo} /> })),
               cidade.visao,
               (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
+            )}
+            {segmentos(
+              'Mar',
+              [{ valor: '', nome: 'Sem mar' }, ...LADOS_DO_MAR.map((l) => ({ valor: l.tipo, nome: l.nome }))],
+              cidade.mar ?? '',
+              (lado) => {
+                const mar = lado || undefined
+                if (mar !== cidade.mar) mudar({ ...cidade, mar, ...(cidade.gerada && { gerada: { ...cidade.gerada, mar } }) })
+              },
             )}
             {cidade.gerada && (
               <button
