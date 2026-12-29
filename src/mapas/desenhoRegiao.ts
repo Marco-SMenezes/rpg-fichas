@@ -673,6 +673,38 @@ function desenharPontes(g: Ctx, r: Regiao, estradas: XY[][], rios: XY[][]) {
   g.restore()
 }
 
+/**
+ * Afasta círculos que se cobrem, sem tirar nenhum do lugar mais que o preciso, e devolve onde e com que raio
+ * cada um fica. `pode` recusa o destino (água, rio, estrada, povoado); o que mesmo assim não couber encolhe, do
+ * maior para o menor, e quem ficaria com menos de `minimo` sai.
+ */
+export function separados<T extends { x: number; y: number; r: number }>(
+  montes: T[],
+  pode: (x: number, y: number) => boolean = () => true,
+  minimo = 16,
+): Map<T, { x: number; y: number; r: number }> {
+  // A folga de 5% cobre as pontas da beira, que passam um pouco do raio.
+  const folga = 1.05
+  const postos = montes.map((m) => ({ m, x: m.x, y: m.y, r: m.r }))
+  for (let volta = 0; volta < 40; volta++)
+    for (const [i, a] of postos.entries())
+      for (const b of postos.slice(i + 1)) {
+        const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
+        const falta = (a.r + b.r) * folga - d
+        if (falta <= 0) continue
+        const [dx, dy] = [((b.x - a.x) / d) * (falta / 2), ((b.y - a.y) / d) * (falta / 2)]
+        if (pode(a.x - dx, a.y - dy)) [a.x, a.y] = [a.x - dx, a.y - dy]
+        if (pode(b.x + dx, b.y + dy)) [b.x, b.y] = [b.x + dx, b.y + dy]
+      }
+  const cabem = new Map<T, { x: number; y: number; r: number }>()
+  for (const { m, x, y, r } of postos.sort((a, b) => b.r - a.r)) {
+    let raio = r
+    for (const o of cabem.values()) raio = Math.min(raio, Math.hypot(x - o.x, y - o.y) / folga - o.r)
+    if (raio >= minimo) cabem.set(m, { x, y, r: raio })
+  }
+  return cabem
+}
+
 /** Como cada enfeite posto por cima se espalha. */
 const ENFEITES: Record<
   Exclude<PorCima, 'limpar'>,
@@ -841,7 +873,17 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && visaoDaPlanta(planta) === 'cima'
   // `ordem` é a altura em que a peça entra na fila do desenho: quem vem depois cobre.
   const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number }[] = []
-  for (const p of fila) {
+  // Vistas de cima, as montanhas são mais largas que de frente: ficam menores e se afastam até não se montar.
+  const cabem = monteDeCima('pico')
+    ? separados(
+        fila.filter((p) => p.planta === 'pico').map((p) => Object.assign(p, { r: p.r * 0.75 })),
+        (x, y) => emTerra(r, x, y) && livre(x, y, 12),
+      )
+    : null
+  for (const q of fila) {
+    const lugar = q.planta === 'pico' && cabem ? cabem.get(q) : q
+    if (!lugar) continue
+    const p = { ...q, x: lugar.x, y: lugar.y, r: lugar.r }
     let y = p.y
     if (pintado && relevo) {
       const i = noRelevo(p.x, p.y)

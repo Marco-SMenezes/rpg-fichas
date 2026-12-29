@@ -293,7 +293,9 @@ function pintor(g: Ctx, visao: Visao, semente: number) {
       const rocha = um(cor.rocha)
       const alto = r * R(1.15, 1.75)
       const nevado = alto > r * 1.42
-      if (mao || cima) sombra(r * 0.45, r * (cima ? 0.2 : 0), r * 1.25, r * (cima ? 0.95 : 0.3))
+      // De cima, a sombra é curta, para não cair sobre a montanha vizinha.
+      if (cima) sombra(r * 0.2, r * 0.18, r * 1.05, r * 0.95)
+      else if (mao) sombra(r * 0.45, 0, r * 1.25, r * 0.3)
       // O pé some no chão, para a montanha não parecer colada por cima.
       const pe = (y0: number, y1: number, c: string) => {
         const gd = g.createLinearGradient(0, y0, 0, y1)
