@@ -2611,7 +2611,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     }
   }
 
-  return { povoados, peca, muro, torre, tabuado, pontes }
+  return { povoados, peca, muro, torre, tabuado, pontes, barril }
 }
 
 const TAMANHOS_DA_PECA = { p: 0.78, m: 1, g: 1.32 }

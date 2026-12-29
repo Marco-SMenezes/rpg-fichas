@@ -5,16 +5,25 @@
  */
 import calcada from './texturas/calcada.jpg'
 import praca from './texturas/praca.jpg'
-import tabua from './texturas/tabua.jpg'
 import telhado from './texturas/telhado.jpg'
 import terra from './texturas/terra.jpg'
-import { ALTURA_DA_CIDADE as A, CONSTRUCOES, LARGURA_DA_CIDADE as L, larguraDoTraco, noMar, raioDaPeca, type Cidade, type Peca } from './cidade'
+import {
+  ALTURA_DA_CIDADE as A,
+  anguloDa,
+  CONSTRUCOES,
+  LARGURA_DA_CIDADE as L,
+  larguraDoTraco,
+  noMar,
+  raioDaPeca,
+  type Cidade,
+  type Peca,
+} from './cidade'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
 
-const ARQUIVOS = { calcada, praca, tabua, telhado, terra }
+const ARQUIVOS = { calcada, praca, telhado, terra }
 type Textura = keyof typeof ARQUIVOS
 
 const imagens = new Map<Textura, HTMLImageElement>()
@@ -277,38 +286,136 @@ export function noite(g: Ctx) {
 
 const COM_TRALHA = ['casa', 'loja', 'taverna', 'ferraria', 'mansao']
 
+const MADEIRA = '#7a5332'
+const CONTORNO = '#2c1c10'
+
+function chapa(g: Ctx, p: XY[], tinta: string) {
+  poligono(g, p)
+  g.fillStyle = tinta
+  g.fill()
+  g.strokeStyle = CONTORNO
+  g.lineWidth = 1
+  g.stroke()
+}
+function bola(g: Ctx, x: number, y: number, rx: number, ry: number, tinta: string) {
+  g.beginPath()
+  g.ellipse(x, y, rx, ry, 0, 0, 7)
+  g.fillStyle = tinta
+  g.fill()
+  g.strokeStyle = CONTORNO
+  g.lineWidth = 1
+  g.stroke()
+}
+
+/**
+ * Caixote, lenha e saco, na mesma perspectiva das construções: de frente mostram a face e o topo; de cima, só o topo.
+ * (x, y) é onde encostam no chão. O barril é o do site, que já faz as duas.
+ */
+function caixote(g: Ctx, x: number, y: number, l: number, deCima: boolean) {
+  const [m, alto, fundo] = [l / 2, deCima ? 0 : l * 0.8, deCima ? l : l * 0.6]
+  const topo = y - alto - fundo
+  chapa(
+    g,
+    [
+      [x - m, topo],
+      [x + m, topo],
+      [x + m, y - alto],
+      [x - m, y - alto],
+    ],
+    '#9a7048',
+  )
+  g.beginPath()
+  g.moveTo(x - m, topo)
+  g.lineTo(x + m, y - alto)
+  g.stroke()
+  if (deCima) return
+  chapa(
+    g,
+    [
+      [x - m, y - alto],
+      [x + m, y - alto],
+      [x + m, y],
+      [x - m, y],
+    ],
+    MADEIRA,
+  )
+  g.beginPath()
+  g.moveTo(x - m, y)
+  g.lineTo(x + m, y - alto)
+  g.stroke()
+}
+
+/** Toras deitadas com o corte para a frente, em pirâmide; de cima, lado a lado. */
+function lenha(g: Ctx, x: number, y: number, deCima: boolean) {
+  if (deCima) {
+    for (let i = 0; i < 4; i++) {
+      const u = x - 9 + i * 5
+      chapa(
+        g,
+        [
+          [u, y - 15],
+          [u + 5, y - 15],
+          [u + 5, y],
+          [u, y],
+        ],
+        i % 2 ? '#5d4028' : MADEIRA,
+      )
+    }
+    return
+  }
+  for (const [fila, quantas] of [3, 2, 1].entries())
+    for (let i = 0; i < quantas; i++) {
+      const [u, v] = [x - (quantas - 1) * 3.5 + i * 7, y - 3.5 - fila * 5.6]
+      chapa(
+        g,
+        [
+          [u - 3.5, v - 9],
+          [u + 3.5, v - 9],
+          [u + 3.5, v],
+          [u - 3.5, v],
+        ],
+        '#5d4028',
+      )
+      bola(g, u, v - 9, 3.5, 2, '#5d4028')
+      bola(g, u, v, 3.5, 3.5, '#b08a5c')
+      bola(g, u, v, 1.4, 1.4, '#8a6840')
+    }
+}
+
+/** Saco em pé, com a boca amarrada. */
+function saco(g: Ctx, x: number, y: number, deCima: boolean) {
+  if (deCima) {
+    bola(g, x, y - 5, 5.5, 5, '#a08c62')
+    bola(g, x, y - 5, 1.8, 1.6, '#7a6844')
+    return
+  }
+  g.beginPath()
+  g.moveTo(x - 4, y)
+  g.bezierCurveTo(x - 8, y - 3, x - 5, y - 9, x - 2, y - 10)
+  g.lineTo(x - 3, y - 14)
+  g.lineTo(x + 3, y - 14)
+  g.lineTo(x + 2, y - 10)
+  g.bezierCurveTo(x + 5, y - 9, x + 8, y - 3, x + 4, y)
+  g.closePath()
+  g.fillStyle = '#a08c62'
+  g.fill()
+  g.strokeStyle = CONTORNO
+  g.lineWidth = 1
+  g.stroke()
+  g.beginPath()
+  g.moveTo(x - 2.5, y - 10)
+  g.lineTo(x + 2.5, y - 10)
+  g.stroke()
+}
+
 /**
  * Barris, caixotes, lenha e sacos ao pé das casas, onde não há rua, água, muro nem outra peça. Cada casa sorteia
  * pela própria semente: mexer numa não muda a tralha das outras.
  */
-export function tralha(c: Cidade): { y: number; desenhar: (g: Ctx) => void }[] {
+export function tralha(c: Cidade, barril: (x: number, y: number) => void): { y: number; desenhar: (g: Ctx) => void }[] {
   const lista: { y: number; desenhar: (g: Ctx) => void }[] = []
   const postas: Ponto[] = []
-  const tabuas = tingir('tabua', '#7a5a3a', 0.9)
-  const barril = (g: Ctx, x: number, y: number, raio: number) => {
-    g.beginPath()
-    g.arc(x, y, raio, 0, 7)
-    g.fillStyle = azulejo(g, tabuas, 22)
-    g.fill()
-    g.strokeStyle = '#161008'
-    g.lineWidth = 1.3
-    g.stroke()
-    g.beginPath()
-    g.arc(x, y, raio * 0.6, 0, 7)
-    g.lineWidth = 0.7
-    g.stroke()
-  }
-  const caixa = (g: Ctx, x: number, y: number, l: number, a: number, giro: number, tinta: string | CanvasPattern) => {
-    g.save()
-    g.translate(x, y)
-    g.rotate((giro * Math.PI) / 180)
-    g.fillStyle = tinta
-    g.fillRect(-l / 2, -a / 2, l, a)
-    g.strokeStyle = '#1c140b'
-    g.lineWidth = 1
-    g.strokeRect(-l / 2, -a / 2, l, a)
-    g.restore()
-  }
+  const deCima = anguloDa(c) === 'cima'
   const semLugar = (p: Ponto) =>
     p.x < 12 ||
     p.y < 12 ||
@@ -326,7 +433,6 @@ export function tralha(c: Cidade): { y: number; desenhar: (g: Ctx) => void }[] {
     for (let t = 0, feitas = 0; t < 14 && feitas < 3; t++) {
       const a = R() * Math.PI * 2
       const [x, y] = [p.x + Math.cos(a) * raio * 1.8, p.y + Math.sin(a) * raio * 1.6]
-      const giro = p.giro + R() * 20 - 10
       const tipo = Math.floor(R() * 4)
       const emCima = c.pecas.some((q) => Math.hypot(x - q.x, y - q.y) < raioDaPeca(q) * (q === p ? 1.5 : q.tipo === 'praca' ? 1 : 1.75))
       if (emCima || semLugar({ x, y })) continue
@@ -336,28 +442,18 @@ export function tralha(c: Cidade): { y: number; desenhar: (g: Ctx) => void }[] {
         y,
         desenhar: (g) => {
           if (tipo === 0) {
-            barril(g, x - 5, y - 2, 5)
-            barril(g, x + 5, y + 1, 5)
-            barril(g, x - 1, y + 8, 5)
+            // Do fundo para a frente, para um cobrir o outro.
+            barril(x - 1, y - 3)
+            barril(x - 6, y + 4)
+            barril(x + 5, y + 5)
           } else if (tipo === 1) {
-            caixa(g, x - 4, y, 10, 10, giro, azulejo(g, tabuas, 30))
-            caixa(g, x + 7, y + 2, 8, 8, giro + 25, azulejo(g, tabuas, 30))
-          } else if (tipo === 2) {
-            for (let i = 0; i < 6; i++) caixa(g, x - 10 + i * 4, y, 3.4, 15, giro, i % 2 ? '#4f3a24' : '#665033')
-          } else {
-            barril(g, x - 5, y, 5.5)
-            for (const [dx, dy] of [
-              [5, -2],
-              [7, 6],
-            ] as XY[]) {
-              g.fillStyle = '#8a7a58'
-              g.beginPath()
-              g.ellipse(x + dx, y + dy, 5.5, 4, dx, 0, 7)
-              g.fill()
-              g.strokeStyle = '#2a2214'
-              g.lineWidth = 0.9
-              g.stroke()
-            }
+            caixote(g, x + 6, y - 2, 9, deCima)
+            caixote(g, x - 4, y + 4, 11, deCima)
+          } else if (tipo === 2) lenha(g, x, y + 6, deCima)
+          else {
+            barril(x - 6, y + 1)
+            saco(g, x + 4, y + 2, deCima)
+            saco(g, x + 11, y + 7, deCima)
           }
         },
       })

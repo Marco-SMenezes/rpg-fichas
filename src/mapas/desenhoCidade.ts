@@ -406,7 +406,7 @@ export function desenharCidade(
         if (cor) enterrar(camada, cor, a.x, a.y + 7, 12, 4)
       },
     ])
-  if (escuro) for (const t of tralha(c)) fila.push([t.y, () => t.desenhar(camada)])
+  if (escuro) for (const t of tralha(c, emPe.barril)) fila.push([t.y, () => t.desenhar(camada)])
   muralhaEmPe(
     g,
     camada,
