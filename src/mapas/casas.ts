@@ -1962,11 +1962,12 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       // Do lado de dentro encosta na parede; o de fora fica nos dois esteios.
       const [dentro, fora, fundo] = [lado * meia, lado * (meia + (comChamine ? 34 : 42) * v), 21 * v]
       // Na torre, o telheiro cobre só a forja. Na casa, cobre a lenha, a bigorna e a tina, e a fornalha fica fora.
-      const beira = comChamine ? 10 * v : 4
+      const beira = comChamine ? 6 * v : 4
       const em = (u: number, w: number, z: number) => no(u, w, cima ? 0 : z)
       const meio = (dentro + fora) / 2
       const patio = comChamine ? lado * (meia + 62 * v) : fora
-      poli([em(dentro, -fundo, 0), em(patio, -fundo, 0), em(patio, fundo, 0), em(dentro, fundo, 0)], mao ? '#c9ae7c' : '#6d5a44', TINTA, 1.2)
+      const chao = comChamine ? beira + 6 * v : fundo
+      poli([em(dentro, -fundo, 0), em(patio, -fundo, 0), em(patio, chao, 0), em(dentro, chao, 0)], mao ? '#c9ae7c' : '#6d5a44', TINTA, 1.2)
       /** Uma coisa solta no chão, um pouco de lado, para sempre mostrar mais de uma face. */
       const solta = (cu: number, cw: number) => {
         const vira = rot + 0.55
@@ -1976,8 +1977,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         return { em, vira, fundura: py }
       }
       const forja = solta(meio, -fundo * 0.45)
-      const bigorna = comChamine ? solta(lado * (meia + 23 * v), 0) : solta(meio + lado * 5 * v, fundo * 0.68)
-      const tina = comChamine ? solta(lado * (meia + 9 * v), fundo * 0.22) : solta(dentro + lado * 7 * v, fundo * 0.8)
+      const bigorna = comChamine ? solta(lado * (meia + 23 * v), -2 * v) : solta(meio + lado * 5 * v, fundo * 0.68)
+      const tina = comChamine ? solta(lado * (meia + 9 * v), -v) : solta(dentro + lado * 7 * v, fundo * 0.8)
       const fogao = () => {
         const { em, vira } = forja
         // O fundo de pedra, mais alto, com a coifa; a mesa de alvenaria com as brasas na frente dele.
@@ -2078,8 +2079,11 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         elipse(tx, boca, 5 * v, cima ? 5 * v : 5 * v * sen, cor.agua, TINTA)
       }
       const telheiro = () => {
-        const [alto, baixo] = [40, 30]
-        const esteios = [-fundo, beira - 2].map((w) => [no(fora, w, 0), no(fora, w, (baixo - 1) * v)] as const).sort((a, b) => a[0][1] - b[0][1])
+        // Na casa, encosta na empena logo abaixo do beiral; na torre, mais alto, por causa da coifa.
+        const [alto, baixo] = comChamine ? [26, 21] : [40, 30]
+        const esteios = [-fundo + 3 * v, beira - 3 * v]
+          .map((w) => [no(fora - lado * v, w, 0), no(fora - lado * v, w, (baixo - 3) * v)] as const)
+          .sort((a, b) => a[0][1] - b[0][1])
         const esteio = ([pe, topo]: readonly [XY, XY]) => {
           if (cima) return
           linha(pe, topo, TINTA, 5)
@@ -2091,7 +2095,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         else {
           // Debaixo do telheiro, a lenha da fornalha, em toras empilhadas.
           const toras = [5, 10.5, 16, 21, 8, 13.5, 19, 11, 16].map((u, i) => ({ u: lado * (meia + u * v), z: (i < 4 ? 3 : i < 7 ? 7.5 : 12) * v }))
-          const [de, ate] = [-fundo + 2 * v, -8 * v]
+          const [de, ate] = [-fundo + 4 * v, -8 * v]
           // Primeiro as de baixo e, em cada fileira, as do lado de lá.
           for (const { u, z } of toras.sort((a, b) => a.z - b.z || no(a.u, 0, 0)[1] - no(b.u, 0, 0)[1])) {
             const [p, q] = [em(u, de, z), em(u, ate, z)]
@@ -2109,8 +2113,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           ])
         for (const e of esteios) if (e[0][1] >= meioDoVao) esteio(e)
         const aba = [
-          em(dentro, -fundo - 3, alto * v),
-          em(fora + lado * 4, -fundo - 3, baixo * v),
+          em(dentro, -fundo, alto * v),
+          em(fora + lado * 4, -fundo, baixo * v),
           em(fora + lado * 4, beira, baixo * v),
           em(dentro, beira, alto * v),
         ]
@@ -2135,8 +2139,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             for (const f of [1 / 3, 2 / 3]) linha(entre(q[0]!, q[3]!, f), entre(q[1]!, q[2]!, f), junta, 0.9)
           }
         }
-        faces(quinas(10, 9, 0), quinas(10, 9, 21), tom(cor.pedra, -0.1))
-        poli(quinas(11, 10, 21), tom(cor.pedra, 0.14), TINTA, 1.2)
+        faces(quinas(10, 9, 0), quinas(10, 9, 21), tom(cor.pedra, -0.06))
         // A boca, em arco, na frente: o fogo fica dentro da pedra.
         if (!cima && Math.cos(rot) > 0.05) {
           const arco = (l: number, topo: number): XY[] =>
@@ -2155,10 +2158,10 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           poli(arco(2.5, 7), '#ffc24a')
         }
         // A coifa afina até a chaminé.
-        const [pe, topo] = [quinas(9, 8, 22), quinas(4, 3.5, 36)]
-        faces(pe, topo, tom(cor.pedra, -0.02))
-        if (cima) poli(pe, tom(cor.pedra, -0.02), TINTA, 1.2)
-        if (!cima) faces(quinas(4, 3.5, 36), quinas(4, 3.5, 54), tom(cor.pedra, -0.14))
+        const [pe, topo] = [quinas(10, 9, 21), quinas(4, 3.5, 38)]
+        faces(pe, topo, tom(cor.pedra, -0.06))
+        if (cima) poli(pe, tom(cor.pedra, -0.06), TINTA, 1.2)
+        if (!cima) faces(quinas(4, 3.5, 38), quinas(4, 3.5, 54), tom(cor.pedra, -0.1))
         faces(quinas(5.5, 5, 54), quinas(5.5, 5, 59), tom(cor.pedra, 0.1))
         poli(quinas(5.5, 5, 59), tom(cor.pedra, 0.22), TINTA, 1.2)
         const [bx, by] = em(0, 0, 59)
