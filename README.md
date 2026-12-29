@@ -26,7 +26,8 @@ npm run e2e      # testes no navegador (Playwright), no computador e no celular
 
 `npm run e2e` constrói o site, sobe o `vite preview` na porta 4173 e usa o site como uma pessoa: cria personagem do
 começo ao fim, cria campanha, entra com código, confere a regra da senha e abre cada tela procurando erros e rolagem
-para o lado. Cada teste roda duas vezes: tela de computador e de celular (Pixel 7).
+para o lado. Cada teste roda duas vezes: tela de computador e de celular (Pixel 7). Se já houver algo na porta 4173,
+os testes param e avisam, para não testar um build velho: feche o `vite preview` esquecido e rode de novo.
 
 - **Nada chega ao Supabase de verdade.** `e2e/nuvem-simulada.ts` responde às chamadas de login, tabelas e `rpc` em
   memória. `ligarNuvem(page, { logado, aprovado, campanhas, membros })` monta o cenário de cada teste.
