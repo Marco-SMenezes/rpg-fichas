@@ -1,5 +1,5 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   ALTURA_DA_CIDADE,
   CONSTRUCOES,
@@ -24,6 +24,7 @@ import {
   sobreAMuralha,
   dentroDoMar,
   LADOS_DO_MAR,
+  type LadoDoMar,
   QUADRADO,
   quadradosDaPeca,
   raioDaPeca,
@@ -43,7 +44,7 @@ import { apagarMapa, publicarRegiao, salvarMapa, type CidadeSalva } from '../../
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
-import { MenuDaCidade, ORDEM_DAS_FERRAMENTAS, type FerramentaDeCidade, type FormaDeApagar, type FormaDeMuralha } from './MenuDaCidade'
+import { DesenhoDaPeca, MenuDaCidade, ORDEM_DAS_FERRAMENTAS, type FerramentaDeCidade, type FormaDeApagar, type FormaDeMuralha } from './MenuDaCidade'
 import { sortear } from './NovaCidade'
 import { SeletorDeCor } from './SeletorDeCor'
 import { useTelaLarga } from '../../useTelaLarga'
@@ -329,15 +330,43 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     setMarcada(nova)
   }
 
-  const segmentos = <T extends string>(rotulo: string, opcoes: readonly { valor: T; nome: string }[], atual: T, escolher: (v: T) => void) => (
-    <div className="segmentos regiao__opcoes" role="group" aria-label={rotulo}>
-      {opcoes.map((o) => (
+  /** Opções em grade, cada uma com o desenho em cima do nome. */
+  const opcoes = <T extends string>(
+    rotulo: string,
+    lista: readonly { valor: T; nome: string; desenho: ReactNode }[],
+    atual: T,
+    escolher: (v: T) => void,
+  ) => (
+    <div className={`cidade__opcoes${cidade.visao === 'mao' ? ' cidade__opcoes--mao' : ''}`} role="group" aria-label={rotulo}>
+      <span aria-hidden="true">{rotulo}</span>
+      {lista.map((o) => (
         <button key={o.valor} type="button" aria-pressed={atual === o.valor} onClick={() => escolher(o.valor)}>
+          {o.desenho}
           {o.nome}
         </button>
       ))}
     </div>
   )
+  /** O mapa em miniatura, com a água do lado escolhido. */
+  const desenhoDoMar = (lado: LadoDoMar | '') => (
+    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true">
+      {lado && (
+        <path
+          d={
+            {
+              cima: 'M0 0H30V9Q22 13 15 10T0 11Z',
+              baixo: 'M0 30H30V21Q22 17 15 20T0 19Z',
+              esquerda: 'M0 0H9Q13 8 10 15T11 30H0Z',
+              direita: 'M30 0H21Q17 8 20 15T19 30H30Z',
+            }[lado]
+          }
+          fill={cidade.visao === 'mao' ? '#a9bcae' : '#46798a'}
+        />
+      )}
+    </svg>
+  )
+  /** A construção escolhida como ficaria com essa mudança. */
+  const comoFica = (mudanca: Partial<Peca>) => <DesenhoDaPeca {...escolhida!} {...mudanca} visao={cidade.visao} />
 
   const cores = (parte: 'telhado' | 'parede', rotulo: string, lista: readonly { cor: string; nome: string }[]) => {
     const atual = escolhida![parte]
@@ -503,12 +532,13 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
         <div className="segmentos segmentos--iguais cidade__abas" role="group" aria-label="O que editar">
           {(
             [
-              ['forma', 'Forma'],
-              ['cores', 'Cores'],
-              ['sobre', 'Nome e texto'],
+              ['forma', 'Forma', 'casa'],
+              ['cores', 'Cores', 'paleta'],
+              ['sobre', 'Nome e texto', 'editar'],
             ] as const
-          ).map(([v, n]) => (
+          ).map(([v, n, i]) => (
             <button key={v} type="button" aria-pressed={aba === v} onClick={() => setAba(v)}>
+              <Icone nome={i} />
               {n}
             </button>
           ))}
@@ -517,33 +547,33 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
       <div className="regiao__campos">
         {(!construcao || aba === 'forma') && (
           <>
-            {construcao && (
-              <label>
-                O que é
-                <select value={escolhida.tipo} onChange={(e) => trocar({ tipo: e.target.value as TipoDePeca })}>
-                  {TIPOS_DE_PECA.filter((t) => CONSTRUCOES.includes(t.tipo)).map((t) => (
-                    <option key={t.tipo} value={t.tipo}>
-                      {t.nome}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            {construcao &&
+              opcoes(
+                'O que é',
+                TIPOS_DE_PECA.filter((t) => CONSTRUCOES.includes(t.tipo)).map((t) => ({
+                  valor: t.tipo,
+                  nome: t.nome,
+                  desenho: <DesenhoDaPeca tipo={t.tipo} visao={cidade.visao} />,
+                })),
+                escolhida.tipo,
+                (tipo) => trocar({ tipo }),
+              )}
             {formatosDe(escolhida.tipo).length > 0 &&
-              segmentos(
+              opcoes(
                 escolhida.tipo === 'banca' ? 'Mercadoria' : 'Formato',
-                formatosDe(escolhida.tipo).map((f) => ({ valor: f.tipo, nome: f.nome })),
+                formatosDe(escolhida.tipo).map((f) => ({ valor: f.tipo, nome: f.nome, desenho: comoFica({ formato: f.tipo, tamanho: undefined }) })),
                 escolhida.formato,
                 (formato) => trocar({ formato }),
               )}
-            {segmentos(
+            {opcoes(
               'Tamanho',
-              TAMANHOS.map((t) => ({ valor: t.tipo, nome: t.nome })),
+              TAMANHOS.map((t) => ({ valor: t.tipo, nome: t.nome, desenho: comoFica({ tamanho: t.tipo }) })),
               escolhida.tamanho,
               (tamanho) => trocar({ tamanho }),
             )}
             {escolhida.tipo === 'banca' && cores('telhado', 'Toldo', TELHADOS)}
             <button type="button" className="botao" onClick={() => trocar({ semente: sortear() })}>
+              <Icone nome="dados" />
               Outro desenho
             </button>
           </>
@@ -571,6 +601,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
             </label>
             <label className="mapa__marca">
               <input type="checkbox" checked={!!escolhida.revelado} onChange={(e) => trocar({ revelado: e.target.checked || undefined })} />
+              <Icone nome="olho" />
               Nome e descrição revelados aos jogadores
             </label>
           </>
@@ -694,15 +725,18 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
         <div className="mapa__controles">
           {ficha}
           <div className="editor-mapa__ajustes">
-            {segmentos(
+            {opcoes(
               'Visual',
-              VISOES.map((v) => ({ valor: v.tipo, nome: v.nome })),
+              VISOES.map((v) => ({ valor: v.tipo, nome: v.nome, desenho: <DesenhoDaPeca tipo="casa" visao={v.tipo} /> })),
               cidade.visao,
               (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
             )}
-            {segmentos(
+            {opcoes(
               'Mar',
-              [{ valor: '', nome: 'Sem mar' }, ...LADOS_DO_MAR.map((l) => ({ valor: l.tipo, nome: l.nome }))],
+              [{ valor: '' as const, nome: 'Sem mar' }, ...LADOS_DO_MAR.map((l) => ({ valor: l.tipo, nome: l.nome }))].map((o) => ({
+                ...o,
+                desenho: desenhoDoMar(o.valor),
+              })),
               cidade.mar ?? '',
               (lado) => {
                 const mar = lado || undefined
@@ -723,16 +757,19 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
                   escolher(null)
                 }}
               >
+                <Icone nome="dados" />
                 Gerar de novo
               </button>
             )}
             <label className="mapa__marca">
               <input type="checkbox" checked={!!cidade.jogadores} onChange={(e) => mudar({ ...cidade, jogadores: e.target.checked || undefined })} />
+              <Icone nome="olho" />
               Os jogadores podem ver este mapa
             </label>
             {cidade.jogadores && (
               <label className="mapa__marca">
                 <input type="checkbox" checked={!!cidade.mapaTodo} onChange={(e) => mudar({ ...cidade, mapaTodo: e.target.checked || undefined })} />
+                <Icone nome="mapa" />
                 Mostrar o mapa todo, com todos os nomes
               </label>
             )}
