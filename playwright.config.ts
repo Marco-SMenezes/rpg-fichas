@@ -32,7 +32,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173/rpg-fichas/',
-    reuseExistingServer: !process.env.CI,
+    // Um `vite preview` esquecido na porta 4173 faria os testes rodarem no build velho: com a porta ocupada, o Playwright para e avisa.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 })
