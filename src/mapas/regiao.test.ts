@@ -4,6 +4,7 @@ import {
   LINHAS,
   apagarEm,
   ehRegiao,
+  encaixarLugar,
   normalizarRegiao,
   pintar,
   porLugar,
@@ -157,5 +158,20 @@ describe('pontes', () => {
 
   it('não faz ponte em terra firme', () => {
     expect(sobreAgua(reta, () => false, 5)).toEqual([])
+  })
+})
+
+describe('quadriculado', () => {
+  it('prende o lugar no meio do quadrado, menos o letreiro e os hexágonos', () => {
+    const r = { ...regiaoVazia(), grade: true }
+    expect(encaixarLugar(r, { x: 4.3, y: 7.9 }, 'vila')).toEqual({ x: 5, y: 7 })
+    expect(encaixarLugar(r, { x: COLUNAS, y: LINHAS }, 'forte')).toEqual({ x: COLUNAS - 1, y: LINHAS - 1 })
+    expect(encaixarLugar(r, { x: 4.34, y: 7.91 }, 'nome')).toEqual({ x: 4.3, y: 7.9 })
+    expect(encaixarLugar({ ...r, estilo: 'hexagonos' }, { x: 4.3, y: 7.9 }, 'vila')).toEqual({ x: 4.3, y: 7.9 })
+  })
+  it('fica guardado no mapa e não vai para os jogadores', () => {
+    const r = normalizarRegiao({ ...regiaoVazia(), grade: true })
+    expect(r.grade).toBe(true)
+    expect(vistaDosJogadores(r).grade).toBeUndefined()
   })
 })

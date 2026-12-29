@@ -16,6 +16,8 @@ interface Props {
   aoEscolher: (f: FerramentaDeRegiao) => void
   aoEscolherTerreno: (t: Terreno | PorCima) => void
   aoEscolherTipo: (t: TipoDeLugar) => void
+  grade: boolean
+  aoQuadricular: () => void
 }
 
 const mapas = `${import.meta.env.BASE_URL}mapas/regiao/`
@@ -60,6 +62,21 @@ export function MenuDaRegiao(p: Props) {
             p.aoEscolher(f.id)
             setLista((f.id === 'terreno' || f.id === 'lugar') && lista !== f.id ? f.id : null)
           }),
+        )}
+        {p.estilo !== 'hexagonos' && (
+          <button
+            type="button"
+            className="mapa__item"
+            data-separado
+            aria-label="Quadriculado"
+            title="Quadriculado"
+            aria-pressed={p.grade}
+            onClick={p.aoQuadricular}
+          >
+            <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
+              <path d="M11 4v22M19 4v22M4 11h22M4 19h22" stroke="currentColor" strokeWidth={2} />
+            </svg>
+          </button>
         )}
       </div>
       {lista && lista === p.ferramenta && (
