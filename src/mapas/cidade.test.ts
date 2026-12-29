@@ -12,6 +12,7 @@ import {
   pecaEm,
   porPeca,
   formatosDe,
+  girarPeca,
   trechosSobreAgua,
   raioDaPeca,
   tracarNaCidade,
@@ -260,8 +261,28 @@ describe('formatos', () => {
     expect(formatosDe('moinho').map((f) => f.tipo)).toEqual(['simples', 'madeira', 'agua'])
     expect(formatosDe('torre').map((f) => f.tipo)).toEqual(['simples', 'quadrada', 'ameias', 'vigia'])
     expect(formatosDe('arvore')).toEqual([])
+    expect(formatosDe('banca').map((f) => f.nome)).toEqual(['Frutas', 'Pães', 'Peixes', 'Tecidos', 'Poções', 'Armas'])
+    expect(formatosDe('poco')).toEqual([])
     const nova = (formato: 'redonda' | 'agua') => porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'moinho', formato }).pecas[0]!.formato
     expect(nova('redonda')).toBe('simples')
     expect(nova('agua')).toBe('agua')
+  })
+})
+
+describe('girar', () => {
+  it('sempre passa pela frente, mesmo partindo de um ângulo quebrado', () => {
+    expect(girarPeca(0, 1, 90)).toBe(90)
+    expect(girarPeca(0, -1, 90)).toBe(270)
+    expect(girarPeca(24, 1, 90)).toBe(90)
+    expect(girarPeca(24, -1, 90)).toBe(0)
+    expect(girarPeca(-7, 1, 15)).toBe(0)
+    expect(girarPeca(37, -1, 15)).toBe(30)
+    expect(girarPeca(345, 1, 15)).toBe(0)
+  })
+  it('as bancas de uma cidade sorteada não vendem todas a mesma coisa', () => {
+    const vendas = gerarCidade({ ...opcoes, tamanho: 'vila' }, 3)
+      .pecas.filter((p) => p.tipo === 'banca')
+      .map((p) => p.formato)
+    expect(new Set(vendas).size).toBe(vendas.length)
   })
 })

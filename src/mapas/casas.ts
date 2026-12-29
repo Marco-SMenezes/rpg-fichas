@@ -1489,9 +1489,9 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
   }
 
   /** Banca de feira em volume, um pouco de lado: balcão, caixotes de mercadoria, quatro esteios e o toldo caído. */
-  function banca(telha?: string, rot = 0) {
+  function banca(telha?: string, rot = 0, vende = 'simples') {
     const c = telha ?? um(['#a8443a', '#3f5f8a', '#56783a', '#c29340'])
-    const vira = rot + 0.42
+    const vira = rot
     const [co, si] = [Math.cos(vira), Math.sin(vira)]
     const em = (u: number, w: number, z: number): XY => [u * co - w * si, (u * si + w * co) * sen - z * cos]
     const [l, d, mesa] = [20, 11, cima ? 0 : 15]
@@ -1507,7 +1507,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     }
     const frutas = ['#d8552f', '#e8b23c', '#7fa336', '#a34a6a'].sort(() => rnd() - 0.5)
     // Os esteios do lado de lá saem antes do balcão; os de cá, depois das mercadorias.
-    const esteios = [-d, d].flatMap((w) => [-l, l].map((u) => ({ u, w, z: w < 0 ? 45 : 36 })))
+    const esteios = [-d, d].flatMap((w) => [-l, l].map((u) => ({ u, w, z: w < 0 ? 53 : 43 })))
     const longe = ({ u, w }: { u: number; w: number }) => em(u, w, 0)[1] < 0
     // O caixote no chão, ao lado: do lado de lá, a banca passa na frente dele.
     const porTras = em(l + 7, d - 2, 0)[1] < 0
@@ -1525,36 +1525,152 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       })
     }
     poli(cantos(l, d, mesa), tom(cor.madeira, 0.22), TINTA, 1.2)
-    // Três caixotes com frutas e legumes empilhados.
+    // Três tabuleiros com o que a banca vende.
+    const tinta = (c: string) => (mao ? mistura(c, '#e3d0a6', 0.35) : c)
+    const fundo3 = { paes: '#c9a46a', peixes: '#9fb7bd', pocoes: '#4a3327', armas: '#5b4a3c' }[vende]
     ;[-13, 0, 13].forEach((u, i) => {
       poli(
         [em(u - 5.5, -3, mesa + 1), em(u + 5.5, -3, mesa + 1), em(u + 5.5, 9, mesa + 1), em(u - 5.5, 9, mesa + 1)],
-        tom(cor.madeira, -0.3),
+        fundo3 ? tinta(fundo3) : tom(cor.madeira, -0.3),
         TINTA,
         1,
       )
+      mercadoria(u, i)
+    })
+    /** Um risco grosso com contorno, de um ponto a outro do balcão. */
+    function vara(a: XY, b: XY, cheio: string, larg: number) {
+      linha(a, b, TINTA, larg + 1.6)
+      linha(a, b, cheio, larg)
+    }
+    function mercadoria(u: number, i: number) {
+      const z = mesa + 2
+      const no = (du: number, w: number, sobe = 0) => em(u + du, w, z + sobe)
+      if (vende === 'paes') {
+        if (i === 1) {
+          // Os compridos, deitados lado a lado, com os cortes.
+          for (const du of [-3, 0.2, 3.4]) {
+            vara(no(du, -1.5), no(du, 7.5), tinta('#c98b3c'), 2.4)
+            for (const w of [0.5, 3, 5.5]) linha(no(du - 1, w, 0.8), no(du + 1, w + 1, 0.8), tinta('#f0cf8a'), 0.8)
+          }
+        } else
+          for (const [du, w] of [
+            [-2.4, 0],
+            [2.4, 0.6],
+            [-2.2, 4.6],
+            [2.6, 5.2],
+          ]) {
+            const [px, py] = no(du!, w!, 1)
+            elipse(px, py, 2.8, 2.1, tinta(i ? '#a8692f' : '#d09a4a'), TINTA)
+            linha([px - 1.4, py - 0.3], [px + 1.4, py - 0.9], tinta('#f0cf8a'), 0.8)
+          }
+        return
+      }
+      if (vende === 'peixes') {
+        const escama = tinta(['#7d93a6', '#c9d2d6', '#d98a6a'][i]!)
+        for (const [du, lado] of [
+          [-3, 1],
+          [0.2, -1],
+          [3.4, 1],
+        ] as const) {
+          const [cab, cau] = lado > 0 ? [7, -0.5] : [-1, 6.5]
+          vara(no(du, cab), no(du, cau), escama, 2.6)
+          poli([no(du, cau), no(du - 1.8, cau - lado * 2.6), no(du + 1.8, cau - lado * 2.6)], escama, TINTA, 0.9)
+          const [ox, oy] = no(du, cab - lado, 0.6)
+          elipse(ox, oy, 0.6, 0.6, '#14222a')
+        }
+        return
+      }
+      if (vende === 'tecidos') {
+        // Rolos de pano deitados, um em cima de dois.
+        const panos = ['#a8443a', '#3f5f8a', '#c29340', '#56783a', '#7a5a86', '#d8d0bc']
+        for (const [du, sobe, k] of [
+          [-2.6, 0.6, 0],
+          [2.6, 0.6, 1],
+          [0, 4.6, 2],
+        ] as const) {
+          const pano = tinta(panos[(i * 2 + k) % panos.length]!)
+          vara(no(du, -1.5, sobe), no(du, 7, sobe), pano, 4)
+          const [px, py] = no(du, co < 0 ? -1.5 : 7, sobe)
+          elipse(px, py, 2, 2, tom(pano, 0.2), TINTA)
+          elipse(px, py, 0.7, 0.7, tom(pano, -0.3))
+        }
+        return
+      }
+      if (vende === 'pocoes') {
+        const vidros = ['#c8402f', '#3f7fb8', '#4f9a4a', '#8a52b0', '#e0a33a', '#3aa6a0']
+        const lugares = [
+          [-2.6, 0],
+          [2.6, 0.4],
+          [0, 3.4],
+          [-2.6, 6.6],
+          [2.6, 7],
+        ].map(([du, w], k) => ({ p: no(du!, w!), k }))
+        // Os de trás primeiro, para os da frente passarem por cima.
+        for (const { p, k } of lugares.sort((a, b) => a.p[1] - b.p[1])) {
+          const vidro = tinta(vidros[(i * 2 + k) % vidros.length]!)
+          const [px, py] = p
+          linha([px, py - 3], [px, py - 7], TINTA, 3)
+          linha([px, py - 3], [px, py - 6.4], vidro, 1.6)
+          elipse(px, py - 2, 2.3, 2.5, vidro, TINTA)
+          elipse(px - 0.8, py - 2.8, 0.7, 0.9, 'rgba(255,255,255,.75)')
+          linha([px, py - 7], [px, py - 8.2], tinta('#b98a55'), 1.8)
+        }
+        return
+      }
+      if (vende === 'armas') {
+        if (i === 1) {
+          for (const w of [0.5, 5.5]) {
+            const [px, py] = no(0, w, 0.5)
+            elipse(px, py, 4.4, cima ? 4.4 : 3, tinta(w < 3 ? '#8f3b32' : '#3f5f8a'), TINTA)
+            elipse(px, py, 1.4, cima ? 1.4 : 1, tinta('#d8d0bc'), TINTA)
+          }
+          return
+        }
+        for (const du of [-2.8, 2.8]) {
+          vara(no(du, 0.5), no(du, 9), tinta('#c3cad0'), 1.6)
+          vara(no(du, -2), no(du, 0.5), tinta('#6b4a2c'), 1.4)
+          vara(no(du - 2, 0.5, 0.4), no(du + 2, 0.5, 0.4), tinta('#c29340'), 1)
+        }
+        return
+      }
       for (let k = 0; k < 9; k++) {
         const [px, py] = em(u + ((k % 3) - 1) * 3.2 + R(-0.6, 0.6), -0.5 + Math.floor(k / 3) * 3.6, mesa + 2.5 + (k === 4 ? 2.5 : 0))
-        elipse(px, py, 2.3, 2.3, mao ? mistura(frutas[i]!, '#e3d0a6', 0.35) : frutas[i]!, 'rgba(30,14,10,.45)')
+        elipse(px, py, 2.3, 2.3, tinta(frutas[i]!), 'rgba(30,14,10,.45)')
       }
-    })
+    }
     if (!cima) for (const e of esteios) if (!longe(e)) esteio(e.u, e.w, e.z)
     // O toldo listrado, mais alto atrás, com a franja caída na frente. De cima, deixa a frente à mostra.
     const [ax, ay] = [l + 3, d + 4]
-    const [fundo, frente, atras] = [cima ? 0 : 46, cima ? 0 : 37, cima ? 2 : ay]
-    for (let i = 0; i < 6; i++) {
+    const [fundo, frente, atras] = [cima ? 0 : 54, cima ? 0 : 44, cima ? 2 : ay]
+    const panos = Array.from({ length: 6 }, (_, i) => {
       const [u0, u1] = [-ax + (i * ax) / 3, -ax + ((i + 1) * ax) / 3]
-      const pano = i % 2 ? '#efe3c4' : mao ? mistura(c, '#e3d0a6', 0.35) : c
-      poli([em(u0, -ay, fundo), em(u1, -ay, fundo), em(u1, atras, frente), em(u0, atras, frente)], pano, 'rgba(30,14,10,.55)', 1)
-      if (cima) continue
-      const [p0, p1] = [em(u0, ay, frente), em(u1, ay, frente)]
-      poli(
-        [p0, p1, [p1[0], p1[1] + 3], entre([p0[0], p0[1] + 6], [p1[0], p1[1] + 6], 0.5), [p0[0], p0[1] + 3]],
-        tom(pano, -0.12),
-        'rgba(30,14,10,.55)',
-        1,
-      )
+      return { u0, u1, pano: i % 2 ? '#efe3c4' : mao ? mistura(c, '#e3d0a6', 0.35) : c }
+    })
+    const franja = () => {
+      if (cima) return
+      for (const { u0, u1, pano } of panos) {
+        const [p0, p1] = [em(u0, ay, frente), em(u1, ay, frente)]
+        poli(
+          [p0, p1, [p1[0], p1[1] + 3], entre([p0[0], p0[1] + 6], [p1[0], p1[1] + 6], 0.5), [p0[0], p0[1] + 3]],
+          tom(pano, -0.12),
+          'rgba(30,14,10,.55)',
+          1,
+        )
+      }
     }
+    // A franja fica na beira da frente: virada para o outro lado, o toldo passa por cima dela.
+    const deCostas = co < -0.01
+    if (deCostas) franja()
+    for (const { u0, u1, pano } of panos)
+      poli([em(u0, -ay, fundo), em(u1, -ay, fundo), em(u1, atras, frente), em(u0, atras, frente)], pano, 'rgba(30,14,10,.55)', 1)
+    if (!deCostas) franja()
+    // A barra do lado que se vê acompanha o caimento e dá corpo ao toldo.
+    if (!cima)
+      for (const l of [-1, 1]) {
+        if (l * si <= 0.05) continue
+        const [alto, baixo] = [em(l * ax, -ay, fundo), em(l * ax, ay, frente)]
+        poli([alto, baixo, [baixo[0], baixo[1] + 4], [alto[0], alto[1] + 4]], tom(panos[l < 0 ? 0 : 5]!.pano, -0.22), 'rgba(30,14,10,.55)', 1)
+      }
     if (!cima && !porTras) caixote()
     function caixote() {
       const [cu, cw, alto] = [l + 7, d - 2, 8]
@@ -2159,7 +2275,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       case 'horta':
         g.save()
         g.scale(v, v)
-        if (p.tipo === 'banca') banca(telha, rot)
+        if (p.tipo === 'banca') banca(telha, rot, p.formato)
         else if (p.tipo === 'poco') poco(0, 0, rot)
         else horta(rot)
         return g.restore()

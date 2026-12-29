@@ -45,8 +45,18 @@ const DA_TORRE = [
   { tipo: 'ameias', nome: 'Com ameias' },
   { tipo: 'vigia', nome: 'De vigia' },
 ] as const
-export type Formato = (typeof COMUNS | typeof DO_MOINHO | typeof DA_TORRE)[number]['tipo']
+/** O que cada banca vende. */
+const DA_BANCA = [
+  { tipo: 'simples', nome: 'Frutas' },
+  { tipo: 'paes', nome: 'Pães' },
+  { tipo: 'peixes', nome: 'Peixes' },
+  { tipo: 'tecidos', nome: 'Tecidos' },
+  { tipo: 'pocoes', nome: 'Poções' },
+  { tipo: 'armas', nome: 'Armas' },
+] as const
+export type Formato = (typeof COMUNS | typeof DO_MOINHO | typeof DA_TORRE | typeof DA_BANCA)[number]['tipo']
 export function formatosDe(tipo: TipoDePeca): readonly { tipo: Formato; nome: string }[] {
+  if (tipo === 'banca') return DA_BANCA
   if (!CONSTRUCOES.includes(tipo)) return []
   return tipo === 'moinho' ? DO_MOINHO : tipo === 'torre' ? DA_TORRE : COMUNS
 }
@@ -371,6 +381,12 @@ export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<
   const peca = lerPeca({ ...nova, ...onde, semente })
   if (sobreAMuralha(c, peca) || (c.grade && ocupado(c, peca))) return c
   return { ...c, pecas: [...c.pecas, peca] }
+}
+
+/** O próximo ângulo, em graus, que é múltiplo do passo: assim a frente (0) sempre volta, venha de onde vier. */
+export function girarPeca(giro: number, sentido: 1 | -1, passo: number): number {
+  const proximo = sentido > 0 ? (Math.floor(giro / passo) + 1) * passo : (Math.ceil(giro / passo) - 1) * passo
+  return ((proximo % 360) + 360) % 360
 }
 
 /** Se a peça ficaria em cima de uma muralha: construção pelo pé, árvore também pela copa. */
@@ -745,9 +761,11 @@ export function gerarCidade(o: { tamanho: TamanhoDeCidade; muralha: boolean; rio
   // Na praça: poço e bancas.
   c.pecas.push(peca('poco', meio))
   const bancas = o.tamanho === 'aldeia' ? 2 : 5
+  const primeira = Math.floor(rnd() * DA_BANCA.length)
   for (let i = 0; i < bancas; i++) {
     const a = (i / bancas) * Math.PI * 2 + R(0, 0.5)
-    c.pecas.push(peca('banca', { x: meio.x + Math.cos(a) * 70, y: meio.y + Math.sin(a) * 58 }))
+    const formato = DA_BANCA[(primeira + i) % DA_BANCA.length]!.tipo
+    c.pecas.push(peca('banca', { x: meio.x + Math.cos(a) * 70, y: meio.y + Math.sin(a) * 58 }, { formato }))
   }
 
   if (o.muralha) {

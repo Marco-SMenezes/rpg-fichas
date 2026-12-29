@@ -50,31 +50,37 @@ function Desenho({
   return <canvas ref={ref} className="mapa__amostra" width={LADO} height={LADO} aria-hidden="true" />
 }
 
-/** Meio lado do quadrinho e quanto descer o centro, por tipo. */
-const QUADRO: Partial<Record<TipoDePeca, [number, number]>> = {
-  casa: [50, 14],
-  mansao: [72, 20],
-  taverna: [70, 18],
-  loja: [52, 8],
-  ferraria: [60, 14],
-  templo: [96, 34],
-  moinho: [72, 30],
-  torre: [66, 44],
-  banca: [30, 6],
-  poco: [24, 4],
-  arvore: [30, 8],
-  horta: [42, 0],
-  praca: [116, 0],
+const FOLHA = 1000
+/** Desenha a peça numa folha grande, mede o que foi pintado e enquadra: nada fica cortado. */
+function enquadrar(g: CanvasRenderingContext2D, tipo: TipoDePeca, visao: VisaoDaCidade) {
+  const folha = document.createElement('canvas')
+  folha.width = folha.height = FOLHA
+  const f = folha.getContext('2d')
+  if (!f) return
+  // A folha tem 500 unidades do mapa, a 2 pontos cada, com a peça no meio.
+  f.setTransform(2, 0, 0, 2, FOLHA / 2, FOLHA / 2)
+  desenharPeca(f, { x: 0, y: 0, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 4242 }, visao, 0, 0, 2)
+  const pontos = f.getImageData(0, 0, FOLHA, FOLHA).data
+  let [x0, y0, x1, y1] = [FOLHA, FOLHA, -1, -1]
+  for (let y = 0; y < FOLHA; y++)
+    for (let x = 0; x < FOLHA; x++)
+      if (pontos[(y * FOLHA + x) * 4 + 3]! > 40) {
+        ;[x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)]
+      }
+  if (x1 < 0) return
+  const [l, a] = [x1 - x0 + 1, y1 - y0 + 1]
+  const k = (LADO - 6) / Math.max(l, a)
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.drawImage(folha, x0, y0, l, a, (LADO - l * k) / 2, (LADO - a * k) / 2, l * k, a * k)
 }
 
 function DesenhoDaPeca({ tipo, visao }: { tipo: TipoDePeca; visao: VisaoDaCidade }) {
-  const [meio, sobe] = QUADRO[tipo]!
   // A praça é chão: quem a desenha é o mapa, não o pincel das construções.
   if (tipo === 'praca')
     return (
       <Desenho
         chave={`praca ${visao}`}
-        meio={meio}
+        meio={116}
         desenhar={(g) => {
           g.fillStyle = visao === 'mao' ? '#d4bd8c' : '#bfa67a'
           g.strokeStyle = 'rgba(70,52,30,.6)'
@@ -86,16 +92,7 @@ function DesenhoDaPeca({ tipo, visao }: { tipo: TipoDePeca; visao: VisaoDaCidade
         }}
       />
     )
-  return (
-    <Desenho
-      chave={`${tipo} ${visao}`}
-      meio={meio}
-      sobe={sobe}
-      desenhar={(g) =>
-        desenharPeca(g, { x: 0, y: 0, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 4242 }, visao, 0, 0, LADO / (meio * 2))
-      }
-    />
-  )
+  return <Desenho chave={`${tipo} ${visao}`} meio={LADO / 2} desenhar={(g) => enquadrar(g, tipo, visao)} />
 }
 
 function faixa(g: CanvasRenderingContext2D, beira: string, fundo: string, largura: number) {

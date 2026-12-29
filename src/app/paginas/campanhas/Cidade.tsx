@@ -4,6 +4,7 @@ import {
   ALTURA_DA_CIDADE,
   CONSTRUCOES,
   formatosDe,
+  girarPeca,
   LARGURA_DA_CIDADE,
   PAREDES,
   TAMANHOS,
@@ -285,7 +286,9 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     } else if (l?.andou) largar(l)
     else if (l) escolher(l.peca)
     else {
-      const nova = porPeca(cidade, { ...p, tipo, semente: sortear() })
+      // Cada banca nova vende uma coisa, na ordem da lista.
+      const vende = tipo === 'banca' ? formatosDe(tipo)[cidade.pecas.filter((x) => x.tipo === tipo).length % formatosDe(tipo).length] : undefined
+      const nova = porPeca(cidade, { ...p, tipo, semente: sortear(), ...(vende && { formato: vende.tipo }) })
       if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
       else setAviso(sobreAMuralha(cidade, { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p))) }) ? NA_MURALHA : cidade.grade ? OCUPADO : '')
     }
@@ -369,7 +372,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   }
 
   const passoDoGiro = cidade.grade ? 90 : 15
-  const girar = (sentido: 1 | -1) => escolhida && trocar({ giro: (escolhida.giro + 360 + sentido * passoDoGiro) % 360 })
+  const girar = (sentido: 1 | -1) => escolhida && trocar({ giro: girarPeca(escolhida.giro, sentido, passoDoGiro) })
   const tirar = () => {
     mudar({ ...cidade, pecas: cidade.pecas.filter((x) => x !== escolhida) })
     escolher(null)
@@ -514,9 +517,9 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
                 </select>
               </label>
             )}
-            {construcao &&
+            {formatosDe(escolhida.tipo).length > 0 &&
               segmentos(
-                'Formato',
+                escolhida.tipo === 'banca' ? 'Mercadoria' : 'Formato',
                 formatosDe(escolhida.tipo).map((f) => ({ valor: f.tipo, nome: f.nome })),
                 escolhida.formato,
                 (formato) => trocar({ formato }),

@@ -17,9 +17,9 @@ function partes(peca: Peca, visao: Visao) {
   return lista
 }
 
-const TIPOS: TipoDePeca[] = ['casa', 'mansao', 'taverna', 'loja', 'ferraria', 'templo', 'moinho', 'torre', 'horta']
+const TIPOS: TipoDePeca[] = ['casa', 'mansao', 'taverna', 'loja', 'ferraria', 'templo', 'moinho', 'torre', 'horta', 'banca', 'poco']
 const PECAS = TIPOS.flatMap((tipo) =>
-  formatosDe(tipo).flatMap(({ tipo: formato }) =>
+  (formatosDe(tipo).length ? formatosDe(tipo) : [{ tipo: 'simples' as const }]).flatMap(({ tipo: formato }) =>
     [1, 2, 3, 41, 977].map((semente) => ({ tipo, formato, tamanho: 'm', giro: 0, x: 0, y: 0, nome: '', semente }) as Peca),
   ),
 )
