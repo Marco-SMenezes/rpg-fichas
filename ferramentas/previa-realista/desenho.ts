@@ -332,7 +332,7 @@ function desenharRealista(canvas: HTMLCanvasElement, c: Cidade, escala: number) 
     t.fill()
     t.restore()
   }
-  const obra = pincel(gc, 'cima', 99, 'pintado')
+  const obra = pincel(gc, c.visao, 99, 'pintado')
 
   // As pontes do site, onde a rua passa sobre a água.
   const leitos = c.rios.map((l) => l.map((q) => ({ x: q.x, y: q.y, l: largura(l) })))
@@ -358,7 +358,7 @@ function desenharRealista(canvas: HTMLCanvasElement, c: Cidade, escala: number) 
         gc.save()
         gc.translate(p.x, p.y)
         gc.scale(porte, porte)
-        desenharPeca(gc, p, 'cima', 0, 0, escala)
+        desenharPeca(gc, p, c.visao, 0, 0, escala)
         gc.restore()
       },
     ])
@@ -458,7 +458,7 @@ function escurecer(camada: HTMLCanvasElement, grao: HTMLCanvasElement, escala: n
   g.putImageData(d, 0, 0)
 }
 
-export async function previa(semente: number, ajustar: (c: Cidade) => Cidade = (c) => c) {
+export async function previa(semente: number, ajustar: (c: Cidade) => Cidade = (c) => c, visao: 'cima' | 'pintado' = 'cima') {
   await Promise.all(
     Object.entries({
       ardosia: 'grey_roof_01',
@@ -473,7 +473,7 @@ export async function previa(semente: number, ajustar: (c: Cidade) => Cidade = (
       tabua: 'wood_planks_dirt',
     }).map(([n, a]) => carregar(n, a)),
   )
-  const c = ajustar(gerarCidade({ tamanho: 'vila', muralha: true, rio: true, visao: 'cima' }, semente))
+  const c = ajustar(gerarCidade({ tamanho: 'vila', muralha: true, rio: true, visao }, semente))
   const [atual, novo] = [tela(1, 1), tela(1, 1)]
   desenharCidade(atual, { ...c, pecas: c.pecas.map((p) => ({ ...p, semNome: true })) })
   const inicio = performance.now()

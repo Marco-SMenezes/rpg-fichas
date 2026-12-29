@@ -4,15 +4,15 @@ const { chromium } = require('playwright')
 const fs = require('fs')
 
 ;(async () => {
-  const [pasta, semente = '12'] = process.argv.slice(2)
+  const [pasta, semente = '12', visao = 'cima'] = process.argv.slice(2)
   fs.mkdirSync(pasta, { recursive: true })
   const navegador = await chromium.launch()
   const pagina = await navegador.newPage()
   pagina.on('pageerror', (e) => console.log(String(e)))
   await pagina.goto('http://localhost:5199/rpg-fichas/')
-  const saida = await pagina.evaluate(async (semente) => {
+  const saida = await pagina.evaluate(async ([semente, visao]) => {
     const m = await import('/rpg-fichas/ferramentas/previa-realista/desenho.ts')
-    const { atual, novo, ms } = await m.previa(semente)
+    const { atual, novo, ms } = await m.previa(semente, undefined, visao)
     const recorte = (origem, x, y, l, a, largura) => {
       const c = document.createElement('canvas')
       c.width = largura
@@ -48,7 +48,7 @@ const fs = require('fs')
         'lado-a-lado.jpg': lado(190, 300, 620, 760).toDataURL('image/jpeg', 0.92),
       },
     }
-  }, Number(semente))
+  }, [Number(semente), visao])
   console.log('ms', saida.ms)
   for (const [n, d] of Object.entries(saida.fotos)) fs.writeFileSync(`${pasta}/${n}`, Buffer.from(d.split(',')[1], 'base64'))
   await navegador.close()
