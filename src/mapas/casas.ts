@@ -1008,10 +1008,10 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
   }
 
   /**
-   * Passarelas que saem de um estrado no meio, desenhadas como uma peça só: o contorno de todas vai antes
-   * da madeira de todas, para nenhuma riscar a outra no encontro.
+   * Passarelas que saem de um estrado no meio até os estrados das casas, desenhadas como uma peça só: os
+   * contornos vão todos antes da madeira, para não sobrar risco em nenhum encontro.
    */
-  function passarelas(meio: XY, pontas: XY[], estrado: XY[], largura: number, alto: number) {
+  function passarelas(meio: XY, pontas: XY[], estrado: XY[], casas: XY[][], largura: number, alto: number) {
     g.save()
     g.lineCap = 'butt'
     // As estacas ficam por baixo de tudo, sob o meio de cada passarela e os cantos do estrado.
@@ -1019,7 +1019,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       for (const [x, y] of [...pontas.map((p) => entre(meio, p, 0.55)), estrado[2]!, estrado[3]!])
         linha([x, y], [x, y + alto * 0.8], tom(cor.madeira, -0.3), 4)
     for (const p of pontas) linha(meio, p, TINTA, largura + 3)
-    poli(estrado, cor.madeira, TINTA, 3)
+    for (const c of [estrado, ...casas]) poli(c, cor.madeira, TINTA, 3)
     for (const p of pontas) linha(meio, p, cor.madeira, largura)
     poli(estrado, cor.madeira)
     const tabua = 'rgba(30,18,8,.5)'
@@ -1035,6 +1035,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     }
     const [a, b] = [estrado[0]!, estrado[2]!]
     for (let x = a[0] + 7; x < b[0] - 3; x += 7) linha([x, a[1] + 1.5], [x, b[1] - 1.5], tabua, 1)
+    // Por último o piso das casas, que cobre a ponta de cada passarela.
+    for (const c of casas) poli(c, cor.madeira)
     g.restore()
   }
 
@@ -1352,6 +1354,21 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       const meio: XY = [0, -2 - alto]
       const [mx, my] = meio
       const margem: XY = [R(-8, 8), 128]
+      const estrados = casas.map(([[x, y]]): XY[] => [
+        [x - 42, y - 18 - alto],
+        [x + 42, y - 18 - alto],
+        [x + 42, y + 26 - alto],
+        [x - 42, y + 26 - alto],
+      ])
+      if (z)
+        for (const [[x, y]] of casas)
+          for (const [dx, dy] of [
+            [-38, -14],
+            [38, -14],
+            [-38, 22],
+            [38, 22],
+          ] as const)
+            linha([x + dx, y + dy - alto], [x + dx, y + dy], tom(cor.madeira, -0.3), 4)
       passarelas(
         meio,
         [...casas.map(([[x, y], [dx, dy]]): XY => [x + dx, y + dy - alto]), margem],
@@ -1361,25 +1378,14 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           [mx + 15, my + 11],
           [mx - 15, my + 11],
         ],
+        estrados,
         13,
         alto,
       )
       emOrdem(
         casas.map(([[x, y]]): [number, () => void] => [
           y,
-          () => {
-            const q = (dx: number, dy: number, zz: number): XY => [x + dx, y + dy - zz * cos]
-            if (z)
-              for (const [dx, dy] of [
-                [-38, -14],
-                [38, -14],
-                [-38, 22],
-                [38, 22],
-              ] as const)
-                linha(q(dx, dy, 0), q(dx, dy, z), tom(cor.madeira, -0.3), 4)
-            poli([q(-42, -18, z), q(42, -18, z), q(42, 26, z), q(-42, 26, z)], cor.madeira, TINTA, 1.3)
-            predio({ x, y, l: R(52, 62), d: R(36, 44), h: R(24, 30), rot: R(-0.3, 0.3), z, telha: cor.palha, chamine: false, lisa: true })
-          },
+          () => predio({ x, y, l: R(52, 62), d: R(36, 44), h: R(24, 30), rot: R(-0.3, 0.3), z, telha: cor.palha, chamine: false, lisa: true }),
         ]),
       )
     },
