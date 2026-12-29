@@ -10,6 +10,7 @@ import {
   TIPOS_DE_LUGAR,
   apagarCaminho,
   encaixarLugar,
+  riscar,
   lugarEm,
   pintar,
   porPorCima,
@@ -215,11 +216,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       }
       const caminhoDoDedo = [...traco, p]
       // A estrada riscada perto de um lugar chega até ele.
-      const pontas = () =>
-        aMao(
-          caminhoDoDedo,
-          regiao.lugares.filter((l) => l.tipo !== 'nome' && l.tipo !== 'navio').map((l) => lugarNaTela(regiao, l)),
-        )
+      const povoados = () => regiao.lugares.filter((l) => l.tipo !== 'nome' && l.tipo !== 'navio').map((l) => lugarNaTela(regiao, l))
       const mudou = mudar(
         ferramenta === 'apagar'
           ? apagarCaminho(
@@ -229,11 +226,13 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               (q) => caminhoNaTela(regiao, q),
               (l) => lugarNaTela(regiao, l),
             )
-          : ferramenta !== 'terreno'
-            ? tracar(regiao, ferramenta, ferramenta === 'estradas' ? pontas() : caminhoDoDedo)
-            : ehPorCima(terreno)
-              ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
-              : pintar(regiao, caminhoDoDedo, terreno, raio),
+          : ferramenta === 'rios'
+            ? riscar(regiao, 'rios', caminhoDoDedo)
+            : ferramenta === 'estradas'
+              ? riscar(regiao, 'estradas', aMao(caminhoDoDedo, povoados()), povoados())
+              : ehPorCima(terreno)
+                ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
+                : pintar(regiao, caminhoDoDedo, terreno, raio),
       )
       if (ferramenta === 'apagar') setMarcado(null)
       // O risco do dedo fica na tela até o mapa novo ser desenhado.
@@ -467,7 +466,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 { valor: 'zoom', nome: 'Ao aproximar' },
               ],
               regiao.nomes ?? 'arrumados',
-              (v) => mudar(v === (regiao.nomes ?? 'arrumados') ? regiao : { ...regiao, nomes: v === 'arrumados' ? undefined : (v as 'numeros' | 'zoom') }),
+              (v) =>
+                mudar(v === (regiao.nomes ?? 'arrumados') ? regiao : { ...regiao, nomes: v === 'arrumados' ? undefined : (v as 'numeros' | 'zoom') }),
             )}
             <label className="mapa__marca">
               <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />

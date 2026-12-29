@@ -292,6 +292,20 @@ test('com o quadriculado ligado, o lugar fica no meio do quadrado', async ({ pag
   await page.getByRole('button', { name: 'Guardar' }).click()
   // Quadrados de 2 células: o centro cai sempre num número ímpar.
   await expect.poll(() => dados().lugares.map((l) => [l.x % 2, l.y % 2])).toEqual([[1, 1]])
+
+  // A estrada e o rio riscados também andam pelo meio dos quadrados.
+  const tracos = () => dados() as unknown as { estradas: { x: number; y: number }[][]; rios: { x: number; y: number }[][] }
+  // O segundo clique na ferramenta abre as opções dela.
+  const estrada = page.getByRole('button', { name: 'Estrada', exact: true })
+  await estrada.click()
+  await estrada.click()
+  await page.getByRole('button', { name: 'À mão livre', exact: true }).click()
+  await arrastar(page, [0.2, 0.2], [0.7, 0.35])
+  await page.getByRole('button', { name: 'Rio', exact: true }).click()
+  await arrastar(page, [0.2, 0.7], [0.8, 0.85])
+  await expect.poll(() => [tracos().estradas.length, tracos().rios.length]).toEqual([1, 1])
+  for (const p of [...tracos().estradas[0]!, ...tracos().rios[0]!]) expect([p.x % 2, p.y % 2]).toEqual([1, 1])
+  await page.screenshot({ path: `/tmp/fotos/grade-travada-${test.info().project.name}.png` })
   expect(erros).toEqual([])
 })
 

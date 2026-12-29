@@ -51,12 +51,12 @@ export const OBJETOS = [
 export type TipoDeObjeto = (typeof OBJETOS)[number]['tipo']
 
 /**
- * Objeto miúdo: vai em cima da mesa (ou no chão), onde o dedo tocar. `x` e `y` andam de quarto em quarto de casa,
- * e a casa dele é a que tem o centro do objeto.
+ * Objeto miúdo: vai em cima da mesa (ou no chão), no meio do quadrado tocado. Mapas antigos podem ter `x` e `y`
+ * de quarto em quarto de casa; a casa dele é a que tem o centro do objeto.
  */
 export const miudo = (tipo: TipoDeObjeto) => 'miudo' in tamanhoDoObjeto(tipo)
-/** O lugar do miúdo cujo centro fica no ponto dado, em casas. */
-export const lugarDoMiudo = (fx: number, fy: number): Casa => ({ x: Math.round((fx - 0.5) * 4) / 4, y: Math.round((fy - 0.5) * 4) / 4 })
+/** O lugar do miúdo tocado no ponto dado, em casas. */
+export const lugarDoMiudo = (fx: number, fy: number): Casa => ({ x: Math.floor(fx), y: Math.floor(fy) })
 
 /** Estilo da arte do mapa inteiro. Sem valor no mapa, é o pintado. */
 export const ESTILOS = [
@@ -546,7 +546,7 @@ export function porObjeto(m: Mapa, c: Toque, tipo: TipoDeObjeto): Mapa {
   return { ...m, objetos: [...m.objetos.filter((o) => !vizinhos.includes(o) || !casas.some((k) => ocupa(o, k))), novo] }
 }
 
-/** O miúdo entra onde o toque foi; em cima de outro, troca; num igual, gira um quarto de volta. */
+/** O miúdo entra no quadrado tocado; em cima de outro, troca; num igual, gira um quarto de volta. */
 function porMiudo(m: Mapa, c: Toque, tipo: TipoDeObjeto): Mapa {
   if (!andavel(m, c)) return m
   const lugar = lugarDoMiudo(c.fx ?? c.x + 0.5, c.fy ?? c.y + 0.5)
