@@ -377,19 +377,33 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             const n = Math.max(1, Math.floor(L / 22))
             for (let k = 0; k < n; k++) {
               const t = (k + 0.5) / n + R(-0.04, 0.04)
-              if (porta && andar === 0 && Math.abs(t - 0.5) < 0.22) continue
-              janela(t, z, wj, andar ? aj * 0.8 : aj)
+              if (porta && andar === 0 && Math.abs(t - 0.5) < 0.22 && !o.tabuas) continue
+              // Na casa de tábuas as duas janelas vão para os cantos, longe da porta.
+              janela(porta && o.tabuas ? 0.17 + (0.66 * k) / Math.max(1, n - 1) : t, z, wj, andar ? aj * 0.8 : aj)
             }
           }
           if (f.empena && r > 18 && rnd() < 0.75) janela(0.5, h + r * 0.2, wj * 0.75, r * 0.24)
           if (porta && o.tabuas) {
-            // Porta de tábuas, reta, sem moldura nem degrau de pedra.
-            const alt = Math.min(h * 0.7, 20)
-            const meia = Math.min(5.5 / L, 0.14)
-            const folha = [W(0.5 - meia, 0), W(0.5 + meia, 0), W(0.5 + meia, alt), W(0.5 - meia, alt)]
-            poli(folha, tom(parede, luz - 0.34), TINTA, 1.2)
-            for (const k of [-1 / 3, 1 / 3]) linha(W(0.5 + meia * k, 0), W(0.5 + meia * k, alt), 'rgba(24,12,4,.6)', 0.8)
-            for (const z of [0.25, 0.75]) linha(W(0.5 - meia, alt * z), W(0.5 + meia, alt * z), tom(parede, luz + 0.1), 1.2)
+            // Porta quadrada e mal acabada: tábuas de alturas diferentes, meio tortas, e uma travessa atravessada.
+            const alt = Math.min(h * 0.72, 19)
+            const meia = Math.min(6.5 / L, 0.16)
+            const larg = (meia * 2) / 4
+            poli([W(0.5 - meia, 0), W(0.5 + meia, 0), W(0.5 + meia, alt * 0.92), W(0.5 - meia, alt * 0.92)], '#1f150e')
+            for (let k = 0; k < 4; k++) {
+              const t = 0.5 - meia + k * larg
+              const topo = alt * R(0.88, 1.08)
+              const torto = larg * R(-0.12, 0.12)
+              const tabua = [
+                W(t + larg * 0.08, R(0, 1.2)),
+                W(t + larg * 0.92, R(0, 1.2)),
+                W(t + larg * 0.94 + torto, topo + R(-1, 1)),
+                W(t + larg * 0.06 + torto, topo + R(-1, 1)),
+              ]
+              poli(tabua, tom(parede, luz - R(0.3, 0.55)), TINTA, 0.8)
+            }
+            const travessa = tom(parede, luz - 0.05)
+            linha(W(0.5 - meia * 0.9, alt * 0.22), W(0.5 + meia * 0.92, alt * 0.27), travessa, 1.6)
+            linha(W(0.5 - meia * 0.92, alt * 0.66), W(0.5 + meia * 0.9, alt * 0.75), travessa, 1.6)
           } else if (porta && (!f.empena || o.portaNa !== undefined)) {
             const alt = Math.min(h * 0.6, 19)
             const meia = Math.min(0.15 * L, 5)
