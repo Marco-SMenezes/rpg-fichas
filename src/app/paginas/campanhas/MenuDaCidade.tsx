@@ -3,12 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desenharPeca, pincel } from '../../../mapas/casas'
 import { GROSSURAS, TIPOS_DE_PECA, type TipoDePeca, type VisaoDaCidade } from '../../../mapas/cidade'
 import { folhasDoPortao } from '../../../mapas/desenhoCidade'
-import { pedacoDoMuro } from '../../../mapas/muralha'
+import { casaDeFrente, cobertoDeCima, pedacoDoMuro } from '../../../mapas/muralha'
 import { Icone } from '../../componentes/Icone'
 import { Simbolo } from './IconesDoMapa'
 
 export type FerramentaDeCidade = 'mover' | 'peca' | 'ruas' | 'rios' | 'muralhas' | 'apagar'
-export type FormaDeMuralha = 'tracar' | 'retangulo' | 'portao'
+export type FormaDeMuralha = 'tracar' | 'retangulo' | 'portao' | 'coberto'
 export type FormaDeApagar = 'pedaco' | 'inteiro'
 /** Na ordem dos botões: as teclas 1 a 6. */
 export const ORDEM_DAS_FERRAMENTAS: FerramentaDeCidade[] = ['mover', 'peca', 'ruas', 'rios', 'muralhas', 'apagar']
@@ -176,6 +176,18 @@ export function MenuDaCidade(p: Props) {
       }}
     />
   )
+  const coberto = (
+    <Desenho
+      chave={`coberto ${p.visao}`}
+      meio={44}
+      sobe={24}
+      desenhar={(g) => {
+        const telha = mao ? '#8d8a7c' : '#66707c'
+        if (p.visao === 'cima') cobertoDeCima(g, { x: -26, y: 0 }, { x: 26, y: 0 }, telha, p.visao)
+        else casaDeFrente(g, { x: -26, y: 2 }, { x: 26, y: 2 }, telha, p.visao)
+      }}
+    />
+  )
   const retangulo = (
     <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
       <path d="M6 8h18v14H6z" fill="none" stroke="currentColor" strokeWidth={2.4} />
@@ -205,7 +217,7 @@ export function MenuDaCidade(p: Props) {
     if (f === 'peca') return <DesenhoDaPeca tipo={p.tipo} visao={p.visao} />
     if (f === 'ruas') return rua(p.larguraDaRua / 1.6)
     if (f === 'rios') return rio(p.larguraDoRio / 1.6)
-    return p.muralha === 'portao' ? portao : muro
+    return p.muralha === 'portao' ? portao : p.muralha === 'coberto' ? coberto : muro
   }
   const item = (chave: string, nome: string, marcado: boolean | undefined, desenho: ReactNode, tocar: () => void, extra: object = {}) => (
     <button key={chave} type="button" className="mapa__item" aria-label={nome} title={nome} aria-pressed={marcado} onClick={tocar} {...extra}>
@@ -236,7 +248,8 @@ export function MenuDaCidade(p: Props) {
         return [
           escolha('tracar', 'Traçar', p.muralha === 'tracar', muro, () => p.aoEscolherMuralha('tracar')),
           escolha('retangulo', 'Retângulo', p.muralha === 'retangulo', retangulo, () => p.aoEscolherMuralha('retangulo')),
-          escolha('portao', 'Portão', p.muralha === 'portao', portao, () => p.aoEscolherMuralha('portao')),
+          escolha('portao', 'Portão de torres', p.muralha === 'portao', portao, () => p.aoEscolherMuralha('portao')),
+          escolha('coberto', 'Portão coberto', p.muralha === 'coberto', coberto, () => p.aoEscolherMuralha('coberto')),
         ]
       case 'apagar':
         return [

@@ -228,7 +228,7 @@ for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
       await arrastar(page, [0.25, 0.15], [0.8, 0.8])
       await expect.poll(() => dados().muralhas.length).toBe(1)
       await ferramenta(page, 'Muralha')
-      await page.getByRole('group', { name: 'Muralha e portão' }).getByRole('button', { name: 'Portão' }).click()
+      await page.getByRole('group', { name: 'Muralha e portão' }).getByRole('button', { name: 'Portão de torres' }).click()
       await tocar(page, 0.5, 0.8)
       await expect.poll(() => dados().portoes?.length).toBe(1)
 

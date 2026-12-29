@@ -26,7 +26,10 @@ import {
   PE_DA_TORRE,
   portaDaTorre,
   pedacoDoMuro,
+  casaDeFrente,
   casaDoPortao,
+  cobertoDeCima,
+  folhasNoPano,
   saiDaTorre,
   sombraDaTorre,
   sombraDoMuro,
@@ -256,10 +259,14 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const telhaDaTorre = mao ? '#8d8a7c' : '#66707c'
   // O portão abre um vão no muro, com uma torre de cada lado; o muro também para nas laterais de uma construção.
   const portoes = portoesDa(c)
-  // No pano que desce, o portão é uma casa de portão com o caminho passando por baixo.
+  // No pano que desce, o portão fica de lado para quem olha.
   const desce = (p: { dx: number; dy: number }) => c.visao !== 'cima' && Math.abs(p.dy) > Math.abs(p.dx)
-  // De frente, o vão leva também a porta de pedra entre as torres.
-  const vaoDe = (p: Portao) => (desce(p) ? p.vao + 8 : c.visao === 'cima' ? p.vao : p.vao + 9)
+  // O de torres leva também elas; de lado, o vão é comprido para a de baixo não tapar a rua.
+  const vaoDe = (p: Portao) => {
+    if (c.visao === 'cima') return p.vao
+    if (p.casa) return desce(p) ? p.vao + 8 : p.vao + 2
+    return desce(p) ? p.vao + 56 : p.vao + 9
+  }
   const vaos = [
     ...portoes.map((p) => ({ x: p.x, y: p.y, raio: vaoDe(p) })),
     ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
@@ -287,7 +294,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   }
   const torresTodas = [
     ...c.muralhas.flatMap(torresDe).map((p) => ({ ...p, raio: 28 })),
-    ...portoes.filter((p) => !desce(p)).flatMap((p) => pontasDoPortao(p).map((q) => ({ ...q, raio: 18 }))),
+    ...portoes.filter((p) => !p.casa).flatMap((p) => pontasDoPortao(p).map((q) => ({ ...q, raio: 18 }))),
   ]
   const torreEm = (p: Ponto) => (c.visao === 'cima' ? undefined : torresTodas.find((t) => Math.hypot(t.x - p.x, t.y - p.y) < 3))
   for (const l of c.muralhas) {
@@ -308,9 +315,9 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
         const [norte, sul] = t[i]!.y <= t[i + 1]!.y ? [t[i]!, t[i + 1]!] : [t[i + 1]!, t[i]!]
         const torreDeCima = desceDe(norte, sul) && torreEm(norte)
         if (torreDeCima) {
-          const q = saiDaTorre(norte, sul, torreDeCima.raio, c.visao)
+          // Todos saem do meio da frente da torre, onde fica a porta, mesmo os que seguem na diagonal.
+          const q = saiDaTorre(norte, { x: norte.x, y: norte.y + 200 }, torreDeCima.raio, c.visao)
           q.y += PE_DA_TORRE
-          fila.push([torreDeCima.y + 30.5, () => portaDaTorre(camada, q, c.visao)])
           if (norte === t[i]) a = q
           else b = q
           naFrenteDe = torreDeCima.y + 31
@@ -329,7 +336,12 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
           const pontas: [boolean, boolean] = [k === 0 && i === 0, k === partes - 1 && i === t.length - 2]
           const passo = desde + (comprimento * k) / partes
           const naTorre = norte === t[i] ? k === 0 : k === partes - 1
-          fila.push([Math.max((de.y + ate.y) / 2, naTorre ? naFrenteDe : 0), () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo)])
+          const vez = Math.max((de.y + ate.y) / 2, naTorre ? naFrenteDe : 0)
+          fila.push([vez, () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo)])
+          if (torreDeCima && naTorre) {
+            const porta = norte === t[i] ? a : b
+            fila.push([vez + 0.1, () => portaDaTorre(camada, porta, c.visao)])
+          }
         }
         desde += comprimento
       }
@@ -338,20 +350,28 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   }
   for (const p of portoes) {
     const [a, b] = pontasDoPortao(p)
-    if (desce(p)) {
-      const [norte, sul] = a.y < b.y ? [a, b] : [b, a]
-      sombraDoMuro(g, norte, sul, c.visao)
-      fila.push([sul.y, () => casaDoPortao(camada, norte, sul, telhaDaTorre, c.visao)])
+    const vez = c.visao === 'cima' ? Math.min(a.y, b.y) + 29 : p.y + 29
+    if (p.casa) {
+      if (c.visao === 'cima') fila.push([vez, () => cobertoDeCima(camada, a, b, telhaDaTorre, c.visao)])
+      else if (desce(p)) {
+        const [norte, sul] = a.y < b.y ? [a, b] : [b, a]
+        sombraDoMuro(g, norte, sul, c.visao)
+        fila.push([sul.y, () => casaDoPortao(camada, norte, sul, telhaDaTorre, c.visao)])
+      } else fila.push([Math.max(a.y, b.y) + PE_DA_TORRE, () => casaDeFrente(camada, a, b, telhaDaTorre, c.visao)])
       continue
     }
     // As duas do portão têm a mesma altura; as janelas é que mudam.
-    torre(a, 18, 72, p.semente * 8)
-    torre(b, 18, 72, p.semente * 8 + 3)
+    const altura = desce(p) ? 58 : 72
+    torre(a, 18, altura, desce(p) ? p.semente * 24 : p.semente * 8)
+    torre(b, 18, altura, desce(p) ? p.semente * 24 + 3 : p.semente * 8 + 3)
+    if (desce(p)) {
+      const [norte, sul] = a.y < b.y ? [a, b] : [b, a]
+      sombraDoMuro(g, norte, sul, c.visao)
+      fila.push([norte.y + 31, () => folhasNoPano(camada, saiDaTorre(norte, sul, 18, c.visao), sul, c.visao)])
+      continue
+    }
     // De cima, a porta vai por baixo dos dois telhados, também no pano que desce o mapa.
-    fila.push([
-      c.visao === 'cima' ? Math.min(a.y, b.y) + 29 : p.y + 29,
-      () => folhasDoPortao(camada, a, b, mao, c.visao === 'cima', c.visao === 'cima' ? 0 : 17),
-    ])
+    fila.push([vez, () => folhasDoPortao(camada, a, b, mao, c.visao === 'cima', c.visao === 'cima' ? 0 : 17)])
   }
   fila.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
   if (cor) {

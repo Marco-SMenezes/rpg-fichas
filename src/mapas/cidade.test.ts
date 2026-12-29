@@ -341,3 +341,19 @@ describe('portão alinhado com a rua', () => {
     expect(porPortao(c, { x: 415, y: 625 }).portoes).toBeUndefined()
   })
 })
+
+describe('portão coberto', () => {
+  it('guarda o estilo de cada portão', () => {
+    const muro = {
+      ...cidadeVazia('pintado'),
+      muralhas: [
+        [
+          { x: 100, y: 100 },
+          { x: 600, y: 100 },
+        ],
+      ],
+    }
+    const c = porPortao(porPortao(muro, { x: 200, y: 100 }, true), { x: 450, y: 100 })
+    expect(portoesDa(normalizarCidade(c)).map((p) => p.casa)).toEqual([true, false])
+  })
+})

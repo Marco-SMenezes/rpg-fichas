@@ -233,6 +233,90 @@ export function casaDoPortao(g: Ctx, norte: Ponto, sul: Ponto, telha: string, vi
   g.restore()
 }
 
+/** O portão coberto num pano deitado: casa de pedra com a porta de madeira em arco e o telhado por cima. */
+export function casaDeFrente(g: Ctx, a: Ponto, b: Ponto, telha: string, visao: VisaoDaCidade) {
+  const tons = tonsDa(visao)
+  const { cos } = angulos(visao)
+  const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)]
+  const x = (x0 + x1) / 2
+  const chao = (a.y + b.y) / 2 + PE_DA_TORRE
+  const meiaL = (x1 - x0) / 2
+  const [alto, cume, fundo] = [46 * cos, 46 * cos + meiaL * 0.4, 22]
+  g.save()
+  g.lineJoin = 'round'
+  const forma = (p: XY[], cor: string) => {
+    poligono(g, p, cor)
+    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.4))
+  }
+  forma(
+    [
+      [x0, chao],
+      [x1, chao],
+      [x1, chao - alto],
+      [x, chao - cume],
+      [x0, chao - alto],
+    ],
+    tons.pedra,
+  )
+  for (let f = 1; f < 4; f++) linha(g, [x0, chao - (alto * f) / 4], [x1, chao - (alto * f) / 4], tons.fiada, 1)
+  // A porta: o arco de pedra clara, as tábuas e a junta das duas folhas.
+  const meia = meiaL - 9
+  const arco = (m: number, ombro: number, topo: number): XY[] => [
+    [x - m, chao],
+    ...Array.from({ length: 11 }, (_, i): XY => {
+      const r = Math.PI * (1 - i / 10)
+      return [x + Math.cos(r) * m, chao - ombro - Math.sin(r) * (topo - ombro)]
+    }),
+    [x + m, chao],
+  ]
+  forma(arco(meia + 4, alto * 0.5, alto + 3), tons.topo)
+  forma(arco(meia, alto * 0.5, alto - 2), CORES.madeira.pedra)
+  for (let d = -meia + 7; d < meia - 3; d += 7) linha(g, [x + d, chao - 1], [x + d, chao - alto * 0.62], CORES.madeira.fiada, 1)
+  linha(g, [x, chao], [x, chao - alto + 3], tons.tinta, 1.8)
+  for (const z of [0.22, 0.52]) linha(g, [x - meia + 1, chao - alto * z], [x + meia - 1, chao - alto * z], '#3c3a36', 2.4)
+  for (const [beira, cor, sombra] of [
+    [x0 - 4, telha, 'rgba(255,248,224,.14)'],
+    [x1 + 4, telha, 'rgba(20,14,8,.28)'],
+  ] as const) {
+    const agua: XY[] = [
+      [beira, chao - alto - fundo],
+      [x, chao - cume - fundo],
+      [x, chao - cume],
+      [beira, chao - alto + 2],
+    ]
+    forma(agua, cor)
+    poligono(g, agua, sombra)
+    for (let k = 1; k < 4; k++) linha(g, meio(agua[0]!, agua[3]!, k / 4), meio(agua[1]!, agua[2]!, k / 4), 'rgba(30,20,12,.4)', 1)
+  }
+  g.restore()
+}
+
+/** O portão coberto na vista de cima: o telhado sobre o vão, com a cumeeira no sentido da passagem. */
+export function cobertoDeCima(g: Ctx, a: Ponto, b: Ponto, telha: string, visao: VisaoDaCidade) {
+  const tons = tonsDa(visao)
+  const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
+  const [nx, ny] = [(-(b.y - a.y) / d) * 20, ((b.x - a.x) / d) * 20]
+  const m: XY = [(a.x + b.x) / 2, (a.y + b.y) / 2]
+  g.save()
+  g.lineJoin = 'round'
+  for (const [p, sombra] of [
+    [a, 'rgba(255,248,224,.14)'],
+    [b, 'rgba(20,14,8,.28)'],
+  ] as const) {
+    const agua: XY[] = [
+      [p.x - nx, p.y - ny],
+      [m[0] - nx, m[1] - ny],
+      [m[0] + nx, m[1] + ny],
+      [p.x + nx, p.y + ny],
+    ]
+    poligono(g, agua, telha)
+    poligono(g, agua, sombra)
+    agua.forEach((q, i) => linha(g, q, agua[(i + 1) % 4]!, tons.tinta, 1.4))
+    for (let k = 1; k < 4; k++) linha(g, meio(agua[0]!, agua[3]!, k / 4), meio(agua[1]!, agua[2]!, k / 4), 'rgba(30,20,12,.4)', 1)
+  }
+  g.restore()
+}
+
 /**
  * O pano que sai de uma torre para baixo do mapa vem para a frente dela: começa na face da torre, e não no eixo,
  * e é desenhado por cima. Escondido atrás, a torre parecia pousada sobre a muralha.
@@ -258,9 +342,18 @@ export function portaDaTorre(g: Ctx, em: Ponto, visao: VisaoDaCidade) {
   ]
   g.save()
   g.lineJoin = 'round'
+  // O patamar na soleira, onde os caminhos se encontram.
+  const patamar: XY[] = [
+    [em.x - 11, chao - 1],
+    [em.x + 11, chao - 1],
+    [em.x + 11, chao + 6],
+    [em.x - 11, chao + 6],
+  ]
+  poligono(g, patamar, tons.topo)
+  patamar.forEach((q, i) => linha(g, q, patamar[(i + 1) % 4]!, tons.tinta, 1.2))
   for (const [p, cor] of [
-    [arco(10, 22), tons.topo],
-    [arco(7, 19), '#1c130b'],
+    [arco(8, 17), tons.topo],
+    [arco(5.5, 14.5), '#1c130b'],
   ] as const) {
     poligono(g, [...p], cor)
     p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.2))
