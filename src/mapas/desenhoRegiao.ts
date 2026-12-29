@@ -674,35 +674,18 @@ function desenharPontes(g: Ctx, r: Regiao, estradas: XY[][], rios: XY[][]) {
 }
 
 /**
- * Afasta círculos que se cobrem, sem tirar nenhum do lugar mais que o preciso, e devolve onde e com que raio
- * cada um fica. `pode` recusa o destino (água, rio, estrada, povoado); o que mesmo assim não couber encolhe, do
- * maior para o menor, e quem ficaria com menos de `minimo` sai.
+ * O raio de cada círculo para que nenhum cubra outro, sem tirar nenhum do lugar: um par que se cobre encolhe
+ * na mesma proporção. Ninguém some nem fica com menos de `minimo`.
  */
-export function separados<T extends { x: number; y: number; r: number }>(
-  montes: T[],
-  pode: (x: number, y: number) => boolean = () => true,
-  minimo = 16,
-): Map<T, { x: number; y: number; r: number }> {
-  // A folga de 5% cobre as pontas da beira, que passam um pouco do raio.
-  const folga = 1.05
-  const postos = montes.map((m) => ({ m, x: m.x, y: m.y, r: m.r }))
-  for (let volta = 0; volta < 40; volta++)
-    for (const [i, a] of postos.entries())
-      for (const b of postos.slice(i + 1)) {
-        const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
-        const falta = (a.r + b.r) * folga - d
-        if (falta <= 0) continue
-        const [dx, dy] = [((b.x - a.x) / d) * (falta / 2), ((b.y - a.y) / d) * (falta / 2)]
-        if (pode(a.x - dx, a.y - dy)) [a.x, a.y] = [a.x - dx, a.y - dy]
-        if (pode(b.x + dx, b.y + dy)) [b.x, b.y] = [b.x + dx, b.y + dy]
-      }
-  const cabem = new Map<T, { x: number; y: number; r: number }>()
-  for (const { m, x, y, r } of postos.sort((a, b) => b.r - a.r)) {
-    let raio = r
-    for (const o of cabem.values()) raio = Math.min(raio, Math.hypot(x - o.x, y - o.y) / folga - o.r)
-    if (raio >= minimo) cabem.set(m, { x, y, r: raio })
-  }
-  return cabem
+export function semCobrir(montes: { x: number; y: number; r: number }[], minimo = 14): number[] {
+  // As beiras podem se encostar, como os pés das montanhas vistas de frente, mas nenhuma entra na outra.
+  return montes.map((a) =>
+    montes.reduce((raio, b) => {
+      if (a === b) return raio
+      const cabe = (Math.hypot(a.x - b.x, a.y - b.y) / 0.9) * (a.r / (a.r + b.r))
+      return Math.max(Math.min(minimo, a.r), Math.min(raio, cabe))
+    }, a.r),
+  )
 }
 
 /** Como cada enfeite posto por cima se espalha. */
@@ -872,18 +855,9 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const visaoDaPlanta = (planta: Planta): Visao => (estilo === 'hexagonos' && (planta === 'pico' || planta === 'colina') ? 'mao' : visao)
   const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && visaoDaPlanta(planta) === 'cima'
   // `ordem` é a altura em que a peça entra na fila do desenho: quem vem depois cobre.
-  const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number }[] = []
-  // Vistas de cima, as montanhas são mais largas que de frente: ficam menores e se afastam até não se montar.
-  const cabem = monteDeCima('pico')
-    ? separados(
-        fila.filter((p) => p.planta === 'pico').map((p) => Object.assign(p, { r: p.r * 0.75 })),
-        (x, y) => emTerra(r, x, y) && livre(x, y, 12),
-      )
-    : null
-  for (const q of fila) {
-    const lugar = q.planta === 'pico' && cabem ? cabem.get(q) : q
-    if (!lugar) continue
-    const p = { ...q, x: lugar.x, y: lugar.y, r: lugar.r }
+  const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number; sorte?: number }[] = []
+  const sorteDe = (x: number, y: number) => (sorteio(x | 0, y | 0, 13) * 997) | 0
+  for (const p of fila) {
     let y = p.y
     if (pintado && relevo) {
       const i = noRelevo(p.x, p.y)
@@ -892,11 +866,22 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       if (!relevo.visivel[i] || (!p.posto && p.planta !== 'pedra' && p.planta !== 'pico' && a > 42)) continue
       y -= a
     }
-    // Visto de cima, o monte fica em volta do próprio centro: entra na fila pela beira de baixo, para
-    // as árvores e pedras que caem dentro dele não aparecerem por cima.
-    const ordem = monteDeCima(p.planta) ? y + p.r : y
-    naTela.push({ planta: p.planta, x: p.x, y, r: p.r, ordem })
+    naTela.push({ planta: p.planta, x: p.x, y, r: p.r })
   }
+  // Visto de cima, cada monte fica no mesmo lugar do de frente: o centro no meio do corpo dele, com o mesmo
+  // desenho sorteado (e a mesma neve). Entra na fila pela beira de baixo, para as árvores e pedras que caem
+  // dentro dele não aparecerem por cima.
+  const montes = naTela.filter((p) => monteDeCima(p.planta))
+  for (const p of montes) {
+    p.sorte = sorteDe(p.x, p.y)
+    p.y -= p.r * 0.45
+    p.r *= 1.1
+  }
+  semCobrir(montes).forEach((raio, i) => {
+    const p = montes[i]!
+    p.r = raio
+    p.ordem = p.y + raio
+  })
   const povoados = lugares.filter((l): l is typeof l & { tipo: Exclude<TipoDeLugar, 'nome'> } => l.tipo !== 'nome').sort((a, b) => a.Y - b.Y)
   // Em volta de cada povoado, árvores soltas e pedras do próprio mapa, para ele não começar do nada.
   const hex = estilo === 'hexagonos'
@@ -946,7 +931,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const desenhos: [number, () => void][] = naTela.map((p) => [
     p.ordem ?? p.y,
     () => {
-      plantar(camada, p.planta, visaoDaPlanta(p.planta), p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, escala)
+      plantar(camada, p.planta, visaoDaPlanta(p.planta), p.x, p.y, p.r, p.sorte ?? sorteDe(p.x, p.y), escala)
       // De cima não há pé para enterrar: o capim cairia no meio do monte.
       if (!chao || monteDeCima(p.planta)) return
       if (p.planta === 'pico' || p.planta === 'colina') enterrar(camada, chao, p.x, p.y - 2, p.r * 1.1, Math.round(p.r * 0.7))
