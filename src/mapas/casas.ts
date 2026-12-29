@@ -88,6 +88,10 @@ interface Casa {
   puxado?: boolean
   /** A sombra já foi desenhada antes, por quem chamou. */
   semSombra?: boolean
+  /** A parede da porta (0 fundo, 1 empena direita, 2 frente, 3 empena esquerda); -1, nenhuma. */
+  portaNa?: number
+  /** Nome deste corpo, quando a construção tem mais de um: vai junto das janelas anotadas. */
+  parte?: string
 }
 
 /** Quanto o giro clareia ou escurece uma face: pouco, para a peça não parecer de outra cor. */
@@ -307,7 +311,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             if (f.empena) viga(W(0.5, h), W(0.5, h + r * 0.9), 1.8)
           }
           const janela = (t: number, z: number, w: number, alt: number) => {
-            anota(`janela ${i}${o.anexo ? ' do anexo' : ''}`, t, z)
+            anota(`janela${o.parte ?? ''} ${i}${o.anexo ? ' do anexo' : ''}`, t, z)
             const j = [W(t - w / 2, z), W(t + w / 2, z), W(t + w / 2, z + alt), W(t - w / 2, z + alt)]
             const acesa = rnd() < 0.6
             poli(j, mao ? cor.janela : acesa ? cor.janela : '#2b2a3a')
@@ -334,7 +338,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             }
           }
           // Uma porta só, na frente: a parede do fundo fica com janelas.
-          const porta = i === 2 && !o.anexo
+          const porta = i === (o.portaNa ?? 2) && !o.anexo
           const wj = Math.min(0.34, 9 / L)
           const aj = h * 0.24
           for (const [andar, z] of (h > 40 ? [h * 0.3, h * 0.68] : [h * 0.36]).entries()) {
@@ -346,7 +350,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             }
           }
           if (f.empena && r > 18 && rnd() < 0.75) janela(0.5, h + r * 0.2, wj * 0.75, r * 0.24)
-          if (porta && !f.empena) {
+          if (porta && (!f.empena || o.portaNa !== undefined)) {
             const alt = Math.min(h * 0.6, 19)
             const meia = Math.min(0.15 * L, 5)
             const pintura = um(['#6e452a', '#8a3d32', '#3f5a5a', '#5a4a2e'])
@@ -1941,9 +1945,9 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       linha(em(12, f, 21), em(14.5, f, 19), TINTA, 1.4)
     }
     /** A oficina encostada na parede: telheiro com a forja acesa, a bigorna no cepo e a tina d'água. */
-    function oficina(lado: number, meia: number) {
+    function oficina(lado: number, meia: number, comChamine: boolean) {
       // Do lado de dentro encosta na parede; o de fora fica nos dois esteios.
-      const [dentro, fora, fundo] = [lado * meia, lado * (meia + 34 * v), 19 * v]
+      const [dentro, fora, fundo] = [lado * meia, lado * (meia + 42 * v), 21 * v]
       // O telheiro cobre só a forja: a bigorna e a tina ficam à vista em qualquer giro.
       const beira = 4
       const em = (u: number, w: number, z: number) => no(u, w, cima ? 0 : z)
@@ -2078,6 +2082,30 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         ]
         poli(aba, tom(cor.madeira, 0.05), TINTA, 1.4)
         for (let k = 1; k < 5; k++) linha(entre(aba[0]!, aba[1]!, k / 5), entre(aba[3]!, aba[2]!, k / 5), 'rgba(40,24,10,.45)', 1)
+        if (comChamine) chaminezona()
+      }
+      /** A chaminé grossa da forja, que fura o telheiro e passa da casa: é o que se vê de longe. */
+      const chaminezona = () => {
+        const { em, vira } = forja
+        const atras = (u: number, w: number, z: number) => em(u, w - 7, z)
+        if (!cima) {
+          bloco(atras, vira, 6.5, 5, 34, 70, tom(cor.pedra, -0.12))
+          for (let z = 40; z < 70; z += 6)
+            for (let i = 0; i < 4; i++) {
+              if (Math.sin(vira + (i * Math.PI) / 2 - Math.PI / 2) <= 0.02) continue
+              const q = [
+                [-6.5, -5],
+                [6.5, -5],
+                [6.5, 5],
+                [-6.5, 5],
+              ] as const
+              linha(atras(q[i]![0], q[i]![1], z), atras(q[(i + 1) % 4]![0], q[(i + 1) % 4]![1], z), 'rgba(40,30,20,.45)', 0.9)
+            }
+        }
+        bloco(atras, vira, 8.5, 7, 70, 76, tom(cor.pedra, 0.1))
+        const [bx, by] = atras(0, 0, cima ? 0 : 76)
+        elipse(bx, by, 4 * v, (cima ? 4 : 4 * sen) * v, '#231a14')
+        fumaca([bx, by - 4])
       }
       emOrdem([
         // De cima o telheiro fica acima de tudo; de frente, cada coisa entra pela distância.
@@ -2140,6 +2168,128 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         chamine: p.tipo !== 'torre',
         semBandeira: p.tipo !== 'torre',
       })
+    /** A construção e um enfeite da fachada: de costas, o enfeite sai antes e a parede o cobre. */
+    const comFachada = (construir: () => void, enfeite: () => void) => {
+      const inicio = estado
+      const depois = () => {
+        estado = inicio + 1
+        enfeite()
+      }
+      const atras = !cima && Math.cos(rot) < -0.01
+      if (atras) depois()
+      estado = inicio
+      construir()
+      if (!atras) depois()
+    }
+    const PANO = 'rgba(30,14,10,.55)'
+    /** A vitrine da loja: toldo listrado sobre a porta, as mesas com mercadoria e a placa redonda na empena. */
+    const vitrine = (frente: number, meia: number, altura: number) => {
+      const mesas = () => {
+        for (const lado of [-1, 1]) {
+          const em = (u: number, w: number, z: number) => no(lado * (meia - 8) * v + u * v, frente + 8 * v + w * v, z * v)
+          bloco(em, rot, 8 * v, 5 * v, 0, 8 * v, cor.madeira)
+          ;[-5, 0, 5].forEach((u, k) => {
+            const [px, py] = em(u, 0, 9.5)
+            elipse(px, py, 2.6 * v, 2.3 * v, ['#c8402f', '#e0a33a', '#4f9a4a', '#3f7fb8'][(k + (lado > 0 ? 1 : 0)) % 4]!, TINTA)
+          })
+        }
+      }
+      const toldo = () => {
+        const n = 7
+        for (let k = 0; k < n; k++) {
+          const [u0, u1] = [(-meia + (2 * meia * k) / n) * v, (-meia + (2 * meia * (k + 1)) / n) * v]
+          const pano = k % 2 ? '#efe3c4' : mao ? mistura('#a8443a', '#e3d0a6', 0.35) : '#a8443a'
+          const [a, b] = [no(u0, frente + 11 * v, 30 * v), no(u1, frente + 11 * v, 30 * v)]
+          poli([no(u0, frente, 38 * v), no(u1, frente, 38 * v), b, a], pano, PANO, 1)
+          if (!cima && Math.cos(rot) > -0.01) poli([a, b, entre([a[0], a[1] + 6], [b[0], b[1] + 6], 0.5)], tom(pano, -0.14), PANO, 1)
+        }
+      }
+      if (Math.cos(rot) < 0) {
+        toldo()
+        mesas()
+      } else {
+        mesas()
+        toldo()
+      }
+      if (cima || Math.cos(rot) < 0.12 || !altura) return
+      const disco = (r: number, fundo: string) =>
+        poli(
+          Array.from({ length: 16 }, (_, k): XY =>
+            no(r * v * Math.cos((k / 16) * 2 * Math.PI), frente + 2, altura + r * v * Math.sin((k / 16) * 2 * Math.PI)),
+          ),
+          fundo,
+          TINTA,
+          1.3,
+        )
+      disco(10, tom(cor.madeira, -0.1))
+      disco(6.5, '#e0bb4c')
+      disco(2.2, tom(cor.madeira, -0.1))
+    }
+    /** O alpendre da taverna: telhadinho em esteios sobre a metade da frente, com a mesa e as canecas. */
+    const alpendre = (frente: number) => {
+      const [u0, u1, w1] = [-50 * v, -10 * v, frente + 22 * v]
+      const esteio = (u: number) => {
+        if (cima) return
+        linha(no(u, w1, 0), no(u, w1, 24 * v), TINTA, 4.6)
+        linha(no(u, w1, 0), no(u, w1, 24 * v), cor.madeira, 3)
+      }
+      const mesa = () => {
+        const em = (u: number, w: number, z: number) => no(-30 * v + u * v, frente + 13 * v + w * v, z * v)
+        for (const du of [-13, 13]) bloco((u, w, z) => em(du + u / v, w / v, z / v), rot, 3 * v, 3 * v, 0, 5 * v, tom(cor.madeira, -0.15))
+        bloco(em, rot, 8 * v, 5 * v, 6 * v, 9 * v, cor.madeira)
+        for (const u of [-4, 3]) {
+          const [px, py] = em(u, 0, 11)
+          elipse(px, py, 1.8 * v, 2.4 * v, '#d9b46a', TINTA)
+        }
+      }
+      const telha_ = () => {
+        const aba = [no(u0, frente, 34 * v), no(u1, frente, 34 * v), no(u1, w1 + 4 * v, 24 * v), no(u0, w1 + 4 * v, 24 * v)]
+        poli(aba, tom(cor.madeira, 0.08), TINTA, 1.4)
+        for (let k = 1; k < 6; k++) linha(entre(aba[0]!, aba[1]!, k / 6), entre(aba[3]!, aba[2]!, k / 6), 'rgba(40,24,10,.45)', 1)
+      }
+      mesa()
+      esteio(u0)
+      esteio(u1)
+      telha_()
+    }
+    /** O pórtico da mansão: duas colunas e um frontão em volta da porta. */
+    const portico = (frente: number) => {
+      const w1 = frente + 13 * v
+      const claro = tom(cor.pedra, 0.3)
+      for (const u of [-13 * v, 13 * v]) {
+        if (cima) break
+        linha(no(u, w1, 0), no(u, w1, 28 * v), TINTA, 6.4)
+        linha(no(u, w1, 0), no(u, w1, 28 * v), claro, 4.6)
+      }
+      const [e, d_, c] = [-17 * v, 17 * v, 0]
+      const aguas = [
+        { q: [no(e, frente, 29 * v), no(e, w1 + 2, 29 * v), no(c, w1 + 2, 41 * v), no(c, frente, 41 * v)], lado: -1 },
+        { q: [no(d_, frente, 29 * v), no(d_, w1 + 2, 29 * v), no(c, w1 + 2, 41 * v), no(c, frente, 41 * v)], lado: 1 },
+      ]
+      // A água do lado de lá primeiro.
+      for (const a of aguas.sort((a, b) => a.lado * Math.sin(rot) - b.lado * Math.sin(rot))) poli(a.q, tom(cor.ardosia, -a.lado * 0.12), TINTA, 1.2)
+      if (!cima && Math.cos(rot) > 0.05) poli([no(e, w1 + 2, 29 * v), no(d_, w1 + 2, 29 * v), no(c, w1 + 2, 41 * v)], claro, TINTA, 1.3)
+    }
+    /** A escadaria e o óculo colorido da fachada do templo. */
+    const degraus = (frente: number) => {
+      for (const [k, largo] of [20, 17, 14].entries()) {
+        const em = (u: number, w: number, z: number) => no(u, frente + (13 - k * 4) * v + w, z)
+        bloco(em, rot, largo * v, 3 * v, 0, (2 + k * 2) * v, tom(cor.pedra, 0.1 + k * 0.06))
+      }
+    }
+    const oculo = (frente: number, altura: number) => {
+      if (cima || Math.cos(rot) < 0.12) return
+      const roda = (r: number): XY[] =>
+        Array.from({ length: 16 }, (_, k): XY =>
+          no(r * v * Math.cos((k / 16) * 2 * Math.PI), frente + 1.5, altura + r * v * Math.sin((k / 16) * 2 * Math.PI)),
+        )
+      poli(roda(11), tom(cor.pedra, 0.3), TINTA, 1.3)
+      const q = roda(8)
+      const cores_ = ['#c8402f', '#e0a33a', '#3f7fb8', '#4f9a4a']
+      const meio = no(0, frente + 1.5, altura)
+      q.forEach((a, k) => poli([meio, a, q[(k + 1) % q.length]!], cores_[(k >> 1) % 4]!, TINTA, 0.8))
+      elipse(meio[0], meio[1], 2 * v, 2 * v, '#efe3c4', TINTA)
+    }
     const l = R(64, 80)
     const d = R(46, 56)
     const h = R(32, 40)
@@ -2156,7 +2306,47 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             })
           : casa({ l, d, h })
       case 'mansao': {
-        if (p.formato !== 'redonda') return casa({ l: 104, d: 62, h: 52 })
+        if (p.formato !== 'redonda') {
+          // Um corpo alto no meio e duas alas com a empena para a frente, em volta do pórtico.
+          const tel = telha ?? um(cor.telha)
+          const par = parede ?? um(cor.parede)
+          const alt = p.formato === 'sobrado' ? 1.55 : 1
+          const inicio = estado
+          const corpo = (cu: number, cw: number, k: number, mais: Partial<Casa> & { l: number; d: number; h: number }) => {
+            estado = inicio + k
+            const [x, y] = [cu * v * Math.cos(rot) - cw * v * Math.sin(rot), (cu * v * Math.sin(rot) + cw * v * Math.cos(rot)) * sen]
+            casa({ x, y, puxado: false, semSombra: true, ...mais }, tel, par)
+          }
+          const ponto = (u: number, w: number): XYZ => [no(u * v, w * v, 0)[0], no(u * v, w * v, 0)[1] / sen, 0]
+          sombra([ponto(-60, -28), ponto(60, -28), ponto(60, 45), ponto(-60, 45)], 62 * v * alt)
+          const fundura = (u: number, w: number) => no(u * v, w * v, 0)[1]
+          const ala = (lado: number) => () =>
+            corpo(lado * 43, 8, lado + 3, {
+              l: 74,
+              d: 34,
+              h: 48,
+              rot: rot + Math.PI / 2,
+              portaNa: -1,
+              chamine: false,
+              lisa: true,
+              parte: ` da ala ${lado}`,
+            })
+          const meio = () => {
+            // De costas, o pórtico sai antes e o corpo o cobre.
+            const atras = !cima && Math.cos(rot) < -0.01
+            if (atras) portico(27 * v)
+            corpo(0, 0, 1, { l: 66, d: 54, h: 60 })
+            if (!atras) portico(27 * v)
+          }
+          const coisas: [number, () => void][] = [
+            [cima ? 1 : fundura(0, 0), meio],
+            [cima ? 0 : fundura(-43, 8), ala(-1)],
+            [cima ? 0 : fundura(43, 8), ala(1)],
+          ]
+          if (p.formato === 'puxado')
+            coisas.push([cima ? -1 : fundura(72, 0), () => corpo(72, 0, 9, { l: 28, d: 34, h: 26, lisa: true, chamine: false, parte: ' do puxado' })])
+          return emOrdem(coisas)
+        }
         // Redonda, é um solar em roda: dois andares de janelas, cinta de pedra e a porta no meio.
         return torre(0, 0, 40 * v, 60 * v, telha ?? um(cor.telha), 16, parede ?? cor.parede[0]!, {
           rot,
@@ -2182,7 +2372,21 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           (p.formato === 'redonda' ? 50 : 62) * v,
           16 * v,
           () => {
-            if (p.formato !== 'redonda') return casa({ l: 96, d: 60, h: 46 })
+            if (p.formato !== 'redonda') {
+              // Alta, com o alpendre das mesas e a placa grande no poste, na beira da rua.
+              return comFachada(
+                () => casa({ l: 100, d: 58, h: 52 }),
+                () => {
+                  alpendre(29 * v)
+                  const [px, py] = no(24 * v, 44 * v, 0)
+                  g.save()
+                  g.translate(px, py)
+                  g.scale(1.5 * v, 1.5 * v)
+                  placa(0, 0)
+                  g.restore()
+                },
+              )
+            }
             // A redonda ganha a placa com a caneca ao lado da porta.
             const [px, py] = no(-28 * v, 34 * v, 0)
             const inicio = estado
@@ -2204,53 +2408,74 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             for (const [bx, by] of lugares.sort((a, b) => a[1] - b[1])) barril(bx, by)
           },
         )
-      case 'loja':
-        return aoLado(
-          (p.formato === 'redonda' ? -62 : -70) * v,
-          12 * v,
-          () => (p.formato === 'redonda' ? redonda(27, 42) : casa({ l: 68, d: 50, h: 36 })),
-          (x, y) => {
-            g.save()
-            g.translate(x, y + 6)
-            banca(undefined, rot)
-            g.restore()
-          },
+      case 'loja': {
+        // Estreita, de empena para a rua, com vitrine e toldo: não se confunde com casa.
+        if (p.formato === 'redonda')
+          return comFachada(
+            () => redonda(29, 46),
+            () => vitrine(29 * v, 21, 0),
+          )
+        const alt = p.formato === 'sobrado' ? 1.55 : 1
+        return comFachada(
+          () => casa({ l: 58, d: 58, h: 40, rot: rot + Math.PI / 2, portaNa: 1, chamine: false, lisa: true }),
+          () => vitrine(29 * v, 27, 40 * v * alt + 7 * v),
         )
+      }
       case 'ferraria': {
         const eRedonda = p.formato === 'redonda'
         const meia = (eRedonda ? 26 : 35) * v
         return aoLado(
-          -(meia + 17 * v),
+          -(meia + 21 * v),
           4 * v,
-          () => (eRedonda ? forjaRedonda() : casa({ l: 70, d: 50, h: 32, pedra: parede ? pedra : true }, telha ?? cor.ardosia, parede ?? cor.pedra)),
-          () => oficina(-1, meia),
+          () =>
+            eRedonda
+              ? forjaRedonda()
+              : casa({ l: 70, d: 50, h: 28, pedra: parede ? pedra : true, chamine: false, lisa: true }, telha ?? cor.ardosia, parede ?? cor.pedra),
+          () => oficina(-1, meia, !eRedonda),
         )
       }
       case 'templo': {
         if (p.formato === 'redonda')
           return torre(0, 0, 44 * v, 48 * v, null, 14, parede ?? cor.pedra, { rot, porta: true, cupula: telha ?? '#66707c', janelas: emVolta(0.3) })
-        // O campanário fica sempre na mesma ponta da nave, afastado para o telhado terminar antes dele.
-        const [tx, ty] = [(-80 * Math.cos(rot) - 8 * Math.sin(rot)) * v, (-80 * Math.sin(rot) + 8 * Math.cos(rot)) * v]
+        // Nave de empena para a frente, com o óculo, a escadaria e uma torre de cada lado da entrada.
         const inicio = estado
+        const tel = telha ?? cor.ardosia
+        const par = parede ?? cor.pedra
+        const alt = p.formato === 'sobrado' ? 1.55 : 1
         const nave = () => {
           estado = inicio
-          casa({ l: 100, d: 60, h: 46, pedra: parede ? pedra : true, lisa: true }, telha ?? cor.ardosia, parede ?? cor.pedra)
+          casa(
+            { l: 96, d: 54, h: 46, rot: rot + Math.PI / 2, portaNa: 1, chamine: false, lisa: true, semSombra: true, pedra: parede ? pedra : true },
+            tel,
+            par,
+          )
         }
-        const campanario = () => {
-          estado = inicio + 1
-          torre(tx, ty * sen, 22 * v, 96 * v, telha ?? cor.ardosia, 8, parede ?? cor.pedra, { rot, semSombra: true })
+        const fachada = () => {
+          estado = inicio + 5
+          degraus(48 * v)
+          oculo(48 * v, 46 * v * alt + 9 * v)
         }
-        // A sombra do campanário vai para o chão antes de tudo: por cima, escurecia a parede da nave.
-        sombra(
-          Array.from({ length: 8 }, (_, i): XYZ => [tx + 22 * v * Math.cos((i / 8) * Math.PI * 2), ty + 22 * v * Math.sin((i / 8) * Math.PI * 2), 0]),
-          (96 + 22) * v * 0.55,
-        )
-        if (ty < 0) {
-          campanario()
-          return nave()
+        const onde = (u: number, w: number): XY => [u * v * Math.cos(rot) - w * v * Math.sin(rot), u * v * Math.sin(rot) + w * v * Math.cos(rot)]
+        const torreDe = (lado: number) => () => {
+          estado = inicio + 2 + lado
+          const [tx, ty] = onde(lado * 35, 40)
+          torre(tx, ty * sen, 13 * v, 80 * v * alt, tel, 8, par, { rot, semSombra: true })
         }
-        nave()
-        return campanario()
+        const ponto = (u: number, w: number): XYZ => [...onde(u, w), 0]
+        sombra([ponto(-48, -48), ponto(48, -48), ponto(48, 52), ponto(-48, 52)], 62 * v * alt)
+        const frenteAtras = !cima && Math.cos(rot) < -0.01
+        return emOrdem([
+          [
+            0,
+            () => {
+              if (frenteAtras) fachada()
+              nave()
+              if (!frenteAtras) fachada()
+            },
+          ],
+          [cima ? 1 : onde(-35, 40)[1], torreDe(-1)],
+          [cima ? 1 : onde(35, 40)[1], torreDe(1)],
+        ])
       }
       case 'moinho': {
         if (p.formato === 'agua') return moinhoDeAgua()
