@@ -27,13 +27,29 @@ export type TipoDePeca = (typeof TIPOS_DE_PECA)[number]['tipo']
 /** Os tipos em que dá para escolher cor, formato e nome. */
 export const CONSTRUCOES: readonly TipoDePeca[] = ['casa', 'mansao', 'taverna', 'loja', 'ferraria', 'templo', 'moinho', 'torre']
 
-export const FORMATOS = [
+/** Cada tipo só tem os formatos que mudam mesmo o desenho dele. */
+const COMUNS = [
   { tipo: 'simples', nome: 'Simples' },
   { tipo: 'puxado', nome: 'Com anexo' },
   { tipo: 'sobrado', nome: 'Sobrado' },
   { tipo: 'redonda', nome: 'Redonda' },
 ] as const
-export type Formato = (typeof FORMATOS)[number]['tipo']
+const DO_MOINHO = [
+  { tipo: 'simples', nome: 'De vento' },
+  { tipo: 'madeira', nome: 'De madeira' },
+  { tipo: 'agua', nome: 'De água' },
+] as const
+const DA_TORRE = [
+  { tipo: 'simples', nome: 'Redonda' },
+  { tipo: 'quadrada', nome: 'Quadrada' },
+  { tipo: 'ameias', nome: 'Com ameias' },
+  { tipo: 'vigia', nome: 'De vigia' },
+] as const
+export type Formato = (typeof COMUNS | typeof DO_MOINHO | typeof DA_TORRE)[number]['tipo']
+export function formatosDe(tipo: TipoDePeca): readonly { tipo: Formato; nome: string }[] {
+  if (!CONSTRUCOES.includes(tipo)) return []
+  return tipo === 'moinho' ? DO_MOINHO : tipo === 'torre' ? DA_TORRE : COMUNS
+}
 
 export const TAMANHOS = [
   { tipo: 'p', nome: 'Pequena', vezes: 0.78 },
@@ -150,7 +166,7 @@ function lerPeca(x: Partial<Peca>): Peca {
     y: Math.round(x.y!),
     tipo: x.tipo!,
     giro: Number.isFinite(x.giro) ? Math.round(x.giro!) % 360 : 0,
-    formato: FORMATOS.find((f) => f.tipo === x.formato)?.tipo ?? 'simples',
+    formato: formatosDe(x.tipo!).find((f) => f.tipo === x.formato)?.tipo ?? 'simples',
     tamanho: TAMANHOS.find((t) => t.tipo === x.tamanho)?.tipo ?? 'm',
     ...(telhado !== undefined && { telhado }),
     ...(parede !== undefined && { parede }),
@@ -267,19 +283,52 @@ export function tracoNaGrade(caminho: Ponto[]): Ponto[] {
   return feito
 }
 
+// ---- pontes ----
+/**
+ * Os trechos de uma rua (já curvada, com os pontos juntos) que precisam de ponte: onde o meio dela está na água,
+ * e um pouco de cada margem. Debaixo da praça não há água à mostra, então não há ponte.
+ */
+export function trechosSobreAgua(rua: Ponto[], rios: Ponto[][], pracas: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>[]): Ponto[][] {
+  const coberto = (p: Ponto) => pracas.some((q) => ((p.x - q.x) / raioDaPeca(q)) ** 2 + ((p.y - q.y) / (raioDaPeca(q) * 0.8)) ** 2 <= 1)
+  const aAgua = (p: Ponto, folga: number) => !coberto(p) && rios.some((r) => distanciaAoTraco(p, r) < folga)
+  const trechos: [number, number][] = []
+  for (let i = 0; i < rua.length; i++) {
+    if (!aAgua(rua[i]!, 36)) continue
+    let [de, ate] = [i, i]
+    while (de > 0 && aAgua(rua[de - 1]!, 50)) de--
+    while (ate < rua.length - 1 && aAgua(rua[ate + 1]!, 50)) ate++
+    const antes = trechos[trechos.length - 1]
+    if (antes && de <= antes[1]) antes[1] = Math.max(antes[1], ate)
+    else trechos.push([de, ate])
+    i = ate
+  }
+  return trechos.filter(([de, ate]) => ate > de).map(([de, ate]) => rua.slice(de, ate + 1))
+}
+
 // ---- edição ----
 export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<Peca>): Cidade {
   if (c.pecas.length >= MAX_PECAS || !dentro(nova)) return c
   const onde = c.grade ? encaixar(nova, { tipo: nova.tipo, tamanho: nova.tamanho ?? 'm' }) : nova
   const semente = nova.semente ?? (Math.round(onde.x) * 7919 + Math.round(onde.y) * 1291 + c.pecas.length * 53) % 1000000
   const peca = lerPeca({ ...nova, ...onde, semente })
-  if (c.grade && ocupado(c, peca)) return c
+  if ((c.grade && ocupado(c, peca)) || naMuralha(c, peca)) return c
   return { ...c, pecas: [...c.pecas, peca] }
+}
+
+/**
+ * A árvore que atravessaria a muralha, no pé ou pela copa: não é desenhada nem tocada. Continua guardada e volta
+ * se a muralha sair.
+ */
+export function naMuralha(c: Pick<Cidade, 'muralhas'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>): boolean {
+  if (p.tipo !== 'arvore') return false
+  const raio = raioDaPeca(p)
+  // Do pé até o alto da copa.
+  return [0, 1, 1.8].some((k) => c.muralhas.some((l) => distanciaAoTraco({ x: p.x, y: p.y - raio * k }, l) < raio + 9))
 }
 
 /** A peça tocada: a de baixo da tela (a da frente) ganha. A praça só se não houver outra. */
 export function pecaEm(c: Cidade, p: Ponto): Peca | null {
-  const tocadas = c.pecas.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) <= Math.max(26, raioDaPeca(q)))
+  const tocadas = c.pecas.filter((q) => !naMuralha(c, q) && Math.hypot(q.x - p.x, q.y - p.y) <= Math.max(26, raioDaPeca(q)))
   const perto = tocadas.filter((q) => q.tipo !== 'praca').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
   return perto[0] ?? tocadas[0] ?? null
 }
