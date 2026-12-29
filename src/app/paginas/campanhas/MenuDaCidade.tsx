@@ -137,6 +137,8 @@ interface Props {
 export function MenuDaCidade(p: Props) {
   const [aberto, setAberto] = useState(true)
   const [lista, setLista] = useState<Lista | null>(null)
+  // Trocando pelo teclado, a lista aberta antes não volta junto depois.
+  useEffect(() => setLista(null), [p.ferramenta])
   const mao = p.visao === 'mao'
   const rua = (largura: number) => (
     <Desenho
@@ -297,8 +299,9 @@ export function MenuDaCidade(p: Props) {
                 p.ferramenta === f.id,
                 marca(f.id),
                 () => {
+                  // O primeiro toque só escolhe; as opções abrem (e fecham) no toque sobre a que já está escolhida.
+                  setLista(p.ferramenta === f.id && f.id in LISTAS && lista !== f.id ? (f.id as Lista) : null)
                   p.aoEscolher(f.id)
-                  setLista(f.id in LISTAS && lista !== f.id ? (f.id as Lista) : null)
                 },
                 { title: `${f.nome} (${i + 1})` },
               ),

@@ -152,7 +152,7 @@ test('no quadriculado a construção e a rua se prendem aos quadrados, e o livre
   expect(dados().ruas[0]!.every((p) => p.x % 50 === 25 && p.y % 50 === 25)).toBe(true)
 
   await page.getByRole('button', { name: 'Quadriculado', exact: true }).click()
-  await page.getByRole('button', { name: 'Construir', exact: true }).click()
+  await abrirOpcoes(page, 'Construir')
   await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Casa', exact: true }).click()
   await tocar(page, 0.713, 0.317)
   await expect.poll(() => dados().pecas.length).toBe(2)
@@ -193,6 +193,31 @@ async function cidadeNova(page: Page) {
 const ferramenta = (page: Page, nome: string) =>
   page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true }).click()
 
+/** O primeiro toque só escolhe a ferramenta; as opções abrem no toque sobre a que já está escolhida. */
+async function abrirOpcoes(page: Page, nome: string) {
+  const botao = page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true })
+  if ((await botao.getAttribute('aria-pressed')) !== 'true') await botao.click()
+  await botao.click()
+}
+
+test('as opções da ferramenta só abrem ao tocar na que já está escolhida', async ({ page }) => {
+  await cidadeNova(page)
+  const opcoes = page.getByRole('group', { name: 'Muralha, torre e portão' })
+  await ferramenta(page, 'Muralha')
+  await expect(opcoes).toBeHidden()
+  await ferramenta(page, 'Muralha')
+  await opcoes.getByRole('button', { name: 'Retângulo' }).click()
+  await expect(opcoes).toBeHidden()
+  // De outra ferramenta de volta: só escolhe, com a última opção usada.
+  await ferramenta(page, 'Rua')
+  await ferramenta(page, 'Muralha')
+  await expect(opcoes).toBeHidden()
+  await ferramenta(page, 'Muralha')
+  await expect(opcoes.getByRole('button', { name: 'Retângulo' })).toHaveAttribute('aria-pressed', 'true')
+  await ferramenta(page, 'Muralha')
+  await expect(opcoes).toBeHidden()
+})
+
 for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
   for (const grade of [false, true])
     test(`ferramentas no visual ${visao}, ${grade ? 'quadriculado' : 'livre'}`, async ({ page }) => {
@@ -203,7 +228,7 @@ for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
       if (grade) await ferramenta(page, 'Quadriculado')
 
       // Constrói, gira nos dois sentidos e arrasta com o Mover.
-      await ferramenta(page, 'Construir')
+      await abrirOpcoes(page, 'Construir')
       await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Templo' }).click()
       await tocar(page, 0.5, 0.4)
       await expect.poll(() => dados().pecas.length).toBe(1)
@@ -220,35 +245,35 @@ for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
       expect(dados().pecas[0]!.y).toBeLessThan(antes.y - 100)
 
       // Rua larga, e um pedaço do meio apagado.
-      await ferramenta(page, 'Rua')
+      await abrirOpcoes(page, 'Rua')
       await page.getByRole('group', { name: 'Grossura da rua' }).getByRole('button', { name: 'Larga' }).click()
       await arrastar(page, [0.3, 0.6], [0.85, 0.6])
       await expect.poll(() => dados().ruas.length).toBe(1)
       expect(dados().ruas[0]![0]!.l).toBe(52)
-      await ferramenta(page, 'Apagar')
+      await abrirOpcoes(page, 'Apagar')
       await page.getByRole('group', { name: 'O que apagar' }).getByRole('button', { name: 'Um pedaço' }).click()
       await arrastar(page, [0.45, 0.6], [0.55, 0.6])
       await expect.poll(() => dados().ruas.length).toBe(2)
 
       // Muralha em retângulo e portão no pano de baixo.
-      await ferramenta(page, 'Muralha')
+      await abrirOpcoes(page, 'Muralha')
       await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Retângulo' }).click()
       await arrastar(page, [0.25, 0.15], [0.8, 0.8])
       await expect.poll(() => dados().muralhas.length).toBe(1)
-      await ferramenta(page, 'Muralha')
+      await abrirOpcoes(page, 'Muralha')
       await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Portão de torres' }).click()
       await tocar(page, 0.5, 0.8)
       await expect.poll(() => dados().portoes?.length).toBe(1)
 
       // Um toque na torre do canto tira; outro no mesmo lugar põe de volta.
-      await ferramenta(page, 'Muralha')
+      await abrirOpcoes(page, 'Muralha')
       await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Torre', exact: true }).click()
       await tocar(page, 0.25, 0.15)
       await expect.poll(() => dados().torresTiradas?.length).toBe(1)
       await tocar(page, 0.25, 0.15)
       await expect.poll(() => dados().torresPostas?.length).toBe(1)
 
-      await ferramenta(page, 'Rio')
+      await abrirOpcoes(page, 'Rio')
       await page.getByRole('group', { name: 'Grossura do rio' }).getByRole('button', { name: 'Largo' }).click()
       await arrastar(page, [0.3, 0.9], [0.9, 0.9])
       await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()

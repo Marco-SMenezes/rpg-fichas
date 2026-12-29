@@ -845,10 +845,27 @@ html:has(.editor-mapa) {
   flex-direction: row;
   justify-content: flex-start;
 }
-/* Três botões não cabem numa linha no celular. */
+/* Os três botões de criar sempre lado a lado: no celular o ícone vai em cima do nome. */
 .mapas > .mapa__linha {
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-self: stretch;
+}
+.mapas > .mapa__linha .botao {
+  flex-direction: column;
+  gap: var(--e-4);
+  padding: var(--e-8) var(--e-4);
+}
+@media (min-width: 40rem) {
+  .mapas > .mapa__linha {
+    display: flex;
+    justify-content: center;
+  }
+  .mapas > .mapa__linha .botao {
+    flex-direction: row;
+    gap: var(--e-8);
+    padding-inline: var(--e-16);
+  }
 }
 .regiao__ficha .mapa__linha {
   flex-wrap: wrap;
