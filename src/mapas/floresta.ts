@@ -18,6 +18,8 @@ import { distanciaAoTraco, type Ponto } from './regiao'
 
 /** Quantas árvores o dedo deixa: `uma` é o lado da quadra da malha em que nasce uma só. */
 export const QUANTIDADES = [
+  // Uma é árvore avulsa, posta como peça (dá para mover); as outras entram na floresta.
+  { tipo: 'uma', nome: 'Uma', uma: 1 },
   { tipo: 'algumas', nome: 'Algumas', uma: 2 },
   { tipo: 'muitas', nome: 'Muitas', uma: 1 },
 ] as const

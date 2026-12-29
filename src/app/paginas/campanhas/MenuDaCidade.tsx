@@ -43,6 +43,7 @@ const LISTAS = {
 type Lista = keyof typeof LISTAS
 
 const LADO = 80
+const ARVORES_NO_ICONE = { uma: 1, algumas: 3, muitas: 6 } as const
 /** Um quadrinho desenhado em unidades do mapa: `meio` é meio lado, `sobe` leva o centro para baixo. */
 function Desenho({
   chave,
@@ -289,7 +290,7 @@ export function MenuDaCidade(p: Props) {
     if (f === 'peca') return <DesenhoDaPeca tipo={p.tipo} visao={p.visao} />
     if (f === 'ruas') return rua(p.larguraDaRua / 1.6)
     if (f === 'rios') return rio(p.larguraDoRio / 1.6)
-    if (f === 'mata') return bosque(p.modelo, p.quantidade === 'muitas' ? 6 : 3)
+    if (f === 'mata') return bosque(p.modelo, ARVORES_NO_ICONE[p.quantidade])
     return p.muralha === 'torre' ? torre : p.muralha === 'portao' ? portao : p.muralha === 'coberto' ? coberto : muro
   }
   const item = (chave: string, nome: string, marcado: boolean | undefined, desenho: ReactNode, tocar: () => void, extra: object = {}) => (
@@ -331,7 +332,7 @@ export function MenuDaCidade(p: Props) {
             Quantas
           </span>,
           ...QUANTIDADES.map((q) =>
-            escolha(q.tipo, q.nome, p.quantidade === q.tipo, bosque(p.modelo, q.tipo === 'muitas' ? 6 : 3), () => p.aoEscolherQuantidade(q.tipo)),
+            escolha(q.tipo, q.nome, p.quantidade === q.tipo, bosque(p.modelo, ARVORES_NO_ICONE[q.tipo]), () => p.aoEscolherQuantidade(q.tipo)),
           ),
           <span key="modelo" className="mapa__titulo">
             Modelo

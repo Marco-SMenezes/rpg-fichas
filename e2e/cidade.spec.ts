@@ -383,6 +383,16 @@ test('as árvores enchem a área por onde o dedo passa e a borracha tira um peda
   await expect.poll(arvores).toBeGreaterThan(40)
   const cheia = arvores()
 
+  // Uma: a árvore avulsa, que depois dá para mover.
+  await arvoresNoMenu.click()
+  await page.getByRole('button', { name: 'Uma', exact: true }).click()
+  await tocar(page, 0.6, 0.8)
+  const pecas = () => (nuvem.tabela('mapas')[0] as { dados: Cidade }).dados.pecas
+  await expect.poll(() => pecas().map((x) => `${x.tipo} ${x.formato}`)).toEqual(['arvore outono'])
+  expect(arvores()).toBe(cheia)
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect.poll(() => pecas().length).toBe(0)
+
   await page.getByRole('button', { name: 'Apagar', exact: true }).click()
   await tocar(page, 0.6, 0.45)
   await expect.poll(arvores).toBeLessThan(cheia)

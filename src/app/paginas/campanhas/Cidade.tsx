@@ -282,6 +282,14 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     }
     if (tracando) {
       if (!traco.length) return
+      if (ferramenta === 'mata' && quantidade === 'uma') {
+        const nova = porPeca(cidade, { ...p, tipo: 'arvore', formato: modelo, semente: sortear() })
+        if (!mudar(nova)) {
+          setTraco([])
+          setAviso('Não cabe aí.')
+        }
+        return
+      }
       if (ferramenta === 'mata') {
         if (!mudar(porMata(cidade, [...traco, p], quantidade, modelo))) setTraco([])
         return
@@ -686,7 +694,15 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
                     points={[...riscado, ...riscado.slice(-1)].map((p) => `${p.x},${p.y}`).join(' ')}
                     style={{
                       strokeWidth:
-                        ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : ferramenta === 'mata' ? RAIO_DO_PINCEL * 2 : 12,
+                        ferramenta === 'ruas'
+                          ? larguraDaRua
+                          : ferramenta === 'rios'
+                            ? larguraDoRio
+                            : ferramenta === 'mata'
+                              ? quantidade === 'uma'
+                                ? 24
+                                : RAIO_DO_PINCEL * 2
+                              : 12,
                     }}
                   />
                 </svg>
