@@ -2,6 +2,7 @@
  * Desenha o mapa de região num canvas, nos três estilos. Tudo sai dos dados e de um ruído fixo, então o mesmo
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
+import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio } from './assentar'
 import { LADOS, desenharPovoado, type Visao } from './casas'
 import { plantar, type Planta } from './natureza'
@@ -810,7 +811,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     if (!marcado) return
     const [x, y] = noMapa(r, marcado)
     const raio = Math.max(vao(marcado.tipo) + 14, marcado.tipo === 'nome' ? 0 : LADOS[marcado.tipo] * PORTE * 0.52)
-    g.strokeStyle = '#d0783f'
+    g.strokeStyle = destaque(canvas)
     g.lineWidth = 6
     g.beginPath()
     g.ellipse(x, y + 8, raio, raio * 0.65, 0, 0, 7)
