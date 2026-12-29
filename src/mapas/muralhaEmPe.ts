@@ -6,6 +6,10 @@ import type { pincel } from './casas'
 import { cortarTraco, torresDa, type Cidade, type Portao } from './cidade'
 import {
   altoDoCanto,
+  ameiasDoLado,
+  inicioDaBeira,
+  NO_CANTO,
+  type Ameia,
   cantoDoMuro,
   contornoDaTorre,
   desceDe,
@@ -250,11 +254,15 @@ export function muralhaEmPe(
             !(rumos.length === 2 && emLinha(rumos[0]!, rumos[1]!)) &&
             !torresTodas.some((t) => Math.hypot(t.x - em.x, t.y - em.y) < 20),
         )
-  const semAmeia = cantos.map((d) => d.em)
+  const cantoEm = new Map(cantos.map((d) => [chaveDa(d.em), d]))
+  /** As ameias de cada canto, juntadas pelos panos que chegam nele. */
+  const ameiasDoCanto = new Map<string, Ameia[]>()
   for (const { em, rumos } of cantos) {
     fila.push([em.y + 0.5, () => cantoDoMuro(camada, em, rumos, c.visao)])
     // Depois do primeiro pedaço que desce do canto, que entra na fila pela metade dele (até 28 abaixo).
-    fila.push([em.y + 32, () => altoDoCanto(camada, em, rumos, c.visao)])
+    const prontas: Ameia[] = []
+    ameiasDoCanto.set(chaveDa(em), prontas)
+    fila.push([em.y + 32, () => altoDoCanto(camada, em, rumos, prontas, c.visao)])
   }
   for (const panos of panosDa) {
     for (const t of panos) {
@@ -278,6 +286,34 @@ export function muralhaEmPe(
           naFrenteDe = torreDeCima.y + 31
         }
         const comprimento = Math.hypot(b.x - a.x, b.y - a.y)
+        // Chegando num canto sem torre, as ameias se repartem por igual de uma ponta à outra do pano.
+        const [de0, ate0] = [t[i]!, t[i + 1]!]
+        const dobraNo = [cantoEm.get(chaveDa(de0)), cantoEm.get(chaveDa(ate0))]
+        const inteiro = Math.hypot(ate0.x - de0.x, ate0.y - de0.y) || 1
+        /** Quanto do pano, a partir do começo, vai até `p`. */
+        const andou = (p: Ponto) => ((p.x - de0.x) * (ate0.x - de0.x) + (p.y - de0.y) * (ate0.y - de0.y)) / inteiro
+        const prontas: (Ameia & { d: number })[] = []
+        if (dobraNo[0] || dobraNo[1])
+          for (const lado of [-1, 1]) {
+            // Visto da outra ponta, o lado se inverte: parte-se sempre de um canto.
+            const doFim = !dobraNo[0]
+            const [daqui, dali] = doFim ? [ate0, de0] : [de0, ate0]
+            const [aqui, ali] = doFim ? [dobraNo[1]!, dobraNo[0]] : [dobraNo[0]!, dobraNo[1]]
+            const r = Math.atan2(dali.y - daqui.y, dali.x - daqui.x)
+            const s = doFim ? -lado : lado
+            const comeco = inicioDaBeira(daqui, r, s, aqui.rumos, c.visao)
+            // Na outra ponta: outro canto, a porta da torre ou o fim do pano.
+            const fim = ali
+              ? inteiro - inicioDaBeira(dali, r + Math.PI, -s, ali.rumos, c.visao)
+              : porta
+                ? Math.abs(doFim ? inteiro - andou(porta.pe) : andou(porta.pe)) - 6
+                : inteiro - 7
+            for (const m of ameiasDoLado(daqui, r, s, comeco, fim, c.visao)) {
+              const perto = m.d < NO_CANTO + 4 ? aqui : ali && m.d > inteiro - NO_CANTO - 4 ? ali : null
+              if (perto) ameiasDoCanto.get(chaveDa(perto.em))!.push(m)
+              else prontas.push({ ...m, d: doFim ? inteiro - m.d : m.d })
+            }
+          }
         // O trecho que desce vai em pedaços, para cada casa ao lado ficar na frente ou atrás dele no lugar certo.
         const partes = Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * 0.4 ? Math.max(1, Math.ceil(Math.abs(b.y - a.y) / 40)) : 1
         for (let k = 0; k < partes; k++) {
@@ -292,7 +328,11 @@ export function muralhaEmPe(
           const passo = desde + (comprimento * k) / partes
           const naTorre = norte === t[i] ? k === 0 : k === partes - 1
           const vez = Math.max((de.y + ate.y) / 2, naTorre ? naFrenteDe : -Infinity)
-          fila.push([vez, () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo, porta?.pe, semAmeia)])
+          // Cada pedaço leva as ameias do seu trecho.
+          const [aqui, adiante] = [andou(em(k)), andou(em(k + 1))]
+          const doPedaco =
+            dobraNo[0] || dobraNo[1] ? prontas.filter((m) => (k === 0 || m.d >= aqui) && (k === partes - 1 || m.d < adiante)) : undefined
+          fila.push([vez, () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo, porta?.pe, doPedaco)])
           const chegada = porta
           if (chegada && naTorre) fila.push([vez + 0.1, () => portaDaTorre(camada, chegada, c.visao)])
         }

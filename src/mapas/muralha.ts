@@ -77,8 +77,8 @@ interface Corpo {
   desde: number
   /** A porta da torre onde o pano chega: ali não vai ameia. */
   porta?: Ponto
-  /** Cantos sem torre: perto deles quem faz o alto é `altoDoCanto`, e o pano não põe ameia. */
-  cantos?: Ponto[]
+  /** No pano que chega num canto sem torre as ameias já vêm prontas, de `ameiasDoLado`. */
+  prontas?: Ameia[]
 }
 
 /** Um bloco pequeno virado como o muro: comprido no sentido dele, com o alto e as faces que se veem. */
@@ -149,7 +149,10 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
   // A beira onde o caminho chega numa torre.
   if (o.pontas[0]) linha(g, canto(a, -1, 1), canto(a, 1, 1), o.tons.tinta, 1.6)
 
-  if (o.ameias) {
+  if (o.ameias && o.prontas) {
+    const z = o.alto * cos
+    for (const m of [...o.prontas].sort((p, q) => p.y - q.y)) ameia(g, [m.x, m.y - z], m, visao, o.tons)
+  } else if (o.ameias) {
     const total = Math.hypot(b.x - a.x, b.y - a.y)
     // O passo conta da porta, para a última ameia ficar rente a ela dos dois lados.
     const doFim = o.porta && Math.hypot(o.porta.x - b.x, o.porta.y - b.y) < 1
@@ -160,11 +163,7 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
     marcas.sort((p, q) => (uy < 0 ? q - p : p - q))
     // Primeiro a beira de trás.
     for (const s of [-1, 1].sort((p, q) => canto(a, p, 1)[1] - canto(a, q, 1)[1])) {
-      for (const d of marcas) {
-        const [x, y] = [a.x + ((b.x - a.x) * d) / total, a.y + ((b.y - a.y) * d) / total]
-        if (o.cantos?.some((c) => Math.hypot(c.x - x, c.y - y) < NO_CANTO + 3)) continue
-        ameia(g, meio(canto(a, s * 0.8, 1), canto(b, s * 0.8, 1), d / total), { ux, uy }, visao, o.tons)
-      }
+      for (const d of marcas) ameia(g, meio(canto(a, s * 0.8, 1), canto(b, s * 0.8, 1), d / total), { ux, uy }, visao, o.tons)
     }
   }
   g.restore()
@@ -198,13 +197,59 @@ export function pedacoDoMuro(
   pontas: [boolean, boolean] = [true, true],
   desde = 0,
   porta?: Ponto,
-  cantos?: Ponto[],
+  prontas?: Ameia[],
 ) {
-  bloco(g, a, b, visao, { alto: ALTURA_DO_MURO, grosso: GROSSO, tons: tonsDa(visao), ameias: true, pontas, desde, porta, cantos })
+  bloco(g, a, b, visao, { alto: ALTURA_DO_MURO, grosso: GROSSO, tons: tonsDa(visao), ameias: true, pontas, desde, porta, prontas })
 }
 
 /** Até onde, a partir da dobra, o canto refaz o alto dos panos. */
-const NO_CANTO = 20
+export const NO_CANTO = 20
+
+/** Uma ameia no chão do mapa: onde fica e o rumo do pano ali. */
+export interface Ameia {
+  x: number
+  y: number
+  ux: number
+  uy: number
+}
+
+const PASSO = 14
+
+/** A beira das ameias de um pano que sai de `p` no rumo `r`, do lado `s`: um ponto dela, o rumo no mapa e no chão. */
+function beira(p: Ponto, r: number, s: number, visao: VisaoDaCidade) {
+  const { sen } = angulos(visao)
+  const [dx, dy] = [Math.cos(r), Math.sin(r)]
+  const { ux, uy } = rumo(p, { x: p.x + dx, y: p.y + dy }, sen)
+  const fora = (GROSSO / 2) * 0.8 * s
+  return { x: p.x - uy * fora, y: p.y + ux * fora * sen, dx, dy, ux, uy }
+}
+
+/**
+ * Onde começa a beira do lado `s` do pano que sai do canto `p`: no encontro com a beira do vizinho daquele
+ * lado. Por fora da dobra isso passa do canto (negativo); por dentro, fica antes dele.
+ */
+export function inicioDaBeira(p: Ponto, r: number, s: number, rumos: number[], visao: VisaoDaCidade): number {
+  const volta = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+  const vizinhos = rumos.filter((q) => volta(q - r) > 0.01 && volta(r - q) > 0.01)
+  if (!vizinhos.length) return 0
+  const q = vizinhos.sort((a, b) => volta((a - r) * s) - volta((b - r) * s))[0]!
+  const [meu, dele] = [beira(p, r, s, visao), beira(p, q, -s, visao)]
+  const den = meu.dx * dele.dy - meu.dy * dele.dx
+  return Math.abs(den) < 0.1 ? 0 : ((dele.x - meu.x) * dele.dy - (dele.y - meu.y) * dele.dx) / den
+}
+
+/**
+ * As ameias de um lado do pano, de `p` para o rumo `r`, a passos iguais entre `de` e `ate` (medidos no eixo),
+ * com uma em cada ponta: assim cada quina ganha a sua.
+ */
+export function ameiasDoLado(p: Ponto, r: number, s: number, de: number, ate: number, visao: VisaoDaCidade): (Ameia & { d: number })[] {
+  const b = beira(p, r, s, visao)
+  const n = Math.max(1, Math.round((ate - de) / PASSO))
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const d = de + ((ate - de) * i) / n
+    return { x: b.x + b.dx * d, y: b.y + b.dy * d, ux: b.ux, uy: b.uy, d }
+  })
+}
 
 /** A parede do canto sem torre, que fecha o dente entre os dois panos. O alto é de `altoDoCanto`. */
 export function cantoDoMuro(g: Ctx, p: Ponto, rumos: number[], visao: VisaoDaCidade) {
@@ -231,7 +276,7 @@ export function cantoDoMuro(g: Ctx, p: Ponto, rumos: number[], visao: VisaoDaCid
  * O caminho do canto, numa peça só: passa por cima das pontas dos panos, para as beiras seguirem de um no outro
  * e as ameias contornarem a dobra. Vai depois dos panos que se encontram ali.
  */
-export function altoDoCanto(g: Ctx, p: Ponto, rumos: number[], visao: VisaoDaCidade) {
+export function altoDoCanto(g: Ctx, p: Ponto, rumos: number[], prontas: Ameia[], visao: VisaoDaCidade) {
   const tons = tonsDa(visao)
   const { sen, cos } = angulos(visao)
   const m = GROSSO / 2
@@ -254,22 +299,22 @@ export function altoDoCanto(g: Ctx, p: Ponto, rumos: number[], visao: VisaoDaCid
   ).filter(([x, y]) => !bracos.some((b) => b.dx * x + b.dy * y > 0.7))
 
   g.save()
-  g.lineCap = 'round'
+  g.lineCap = 'butt'
   g.lineJoin = 'round'
   // A tinta primeiro e a pedra por cima: o que fica dentro do caminho some, e sobra só a beira de fora.
   for (const b of bracos) for (const s of [-1, 1]) linha(g, ponta(b, 0, s), ponta(b, NO_CANTO, s), tons.tinta, 2.6)
+  g.lineCap = 'square'
   for (const [x, y] of livres) linha(g, na((x || -1) * m, (y || -1) * m * sen), na((x || 1) * m, (y || 1) * m * sen), tons.tinta, 2.6)
   poligono(g, [na(-m, -m * sen), na(m, -m * sen), na(m, m * sen), na(-m, m * sen)], tons.topo)
   for (const b of bracos) poligono(g, [ponta(b, 0, -1), ponta(b, NO_CANTO, -1), ponta(b, NO_CANTO, 1), ponta(b, 0, 1)], tons.topo)
 
-  const ameias: { em: XY; ux: number; uy: number }[] = []
-  for (const b of bracos) for (const s of [-1, 1]) ameias.push({ em: ponta(b, NO_CANTO - 4, s * 0.8), ux: b.ux, uy: b.uy })
-  for (const [x, y] of livres) ameias.push({ em: na(x * m * 0.8, y * m * sen * 0.8), ux: Math.abs(y), uy: Math.abs(x) })
-  // Onde duas beiras livres se encontram, a ameia da quina.
-  for (const [x] of livres)
-    if (x) for (const [, outro] of livres.filter(([ox]) => !ox)) ameias.push({ em: na(x * m * 0.8, outro * m * sen * 0.8), ux: 1, uy: 0 })
-  // As de trás primeiro.
-  for (const a of ameias.sort((a, b) => a.em[1] - b.em[1])) ameia(g, a.em, a, visao, tons)
+  // A quina é de dois lados: fica uma ameia só. As de trás primeiro.
+  const postas: Ameia[] = []
+  for (const a of [...prontas].sort((a, b) => a.y - b.y))
+    if (!postas.some((q) => Math.hypot(q.x - a.x, q.y - a.y) < 6)) {
+      postas.push(a)
+      ameia(g, [a.x, a.y - alto], a, visao, tons)
+    }
   g.restore()
 }
 
