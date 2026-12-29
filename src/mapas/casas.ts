@@ -375,7 +375,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           const aj = h * 0.24
           for (const [andar, z] of (h > 40 ? [h * 0.3, h * 0.68] : [h * 0.36]).entries()) {
             const n = Math.max(1, Math.floor(L / 22))
-            for (let k = 0; k < n; k++) {
+            // A empena com porta é estreita: fica sem janela embaixo.
+            for (let k = 0; k < (porta && o.tabuas && n < 2 ? 0 : n); k++) {
               const t = (k + 0.5) / n + R(-0.04, 0.04)
               if (porta && andar === 0 && Math.abs(t - 0.5) < 0.22 && !o.tabuas) continue
               // Na casa de tábuas as duas janelas vão para os cantos, longe da porta.
@@ -1414,29 +1415,21 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       // Tudo na mesma altura: as passarelas saem de um estrado no meio e acabam na beira de cada casa.
       const z = cima ? 0 : 20
       const alto = z * cos
-      // Onde cada casa fica e em que ponto da beira do estrado dela a passarela encosta: sempre na frente,
-      // do lado da porta.
-      const casas: [XY, XY][] = [
+      // Onde cada casa fica, em que ponto da beira do estrado dela a passarela encosta e, nas de baixo, a
+      // parede da porta: elas viram de lado para a porta dar na passarela.
+      const casas: [XY, XY, (1 | 3)?][] = [
         [
-          [-88, -44],
+          [-88, -48],
           [28, 19],
         ],
         [
-          [82, -52],
+          [82, -54],
           [-28, 19],
         ],
-        [
-          [-80, 40],
-          [20, 19],
-        ],
-        [
-          [84, 34],
-          [-20, 19],
-        ],
+        [[-88, 40], [35, 2], 1],
+        [[90, 34], [-35, 2], 3],
       ]
-      // Um encontro para as casas de cima e outro, mais perto da margem, para as de baixo.
-      const meio: XY = [0, -2 - alto]
-      const frente: XY = [0, 96 - alto]
+      const meio: XY = [0, 14 - alto]
       const margem: XY = [R(-8, 8), 130]
       const estrados = casas.map(([[x, y]]): XY[] => [
         [x - 42, y - 18 - alto],
@@ -1453,23 +1446,16 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             [38, 22],
           ] as const)
             linha([x + dx, y + dy - alto], [x + dx, y + dy], tom(cor.madeira, -0.3), 4)
-      const portas = casas.map(([[x, y], [dx, dy]]): XY => [x + dx, y + dy - alto])
+      const pontas = casas.map(([[x, y], [dx, dy]]): XY => [x + dx, y + dy - alto])
       passarelas(
-        [
-          [meio, portas[0]!],
-          [meio, portas[1]!],
-          [meio, frente],
-          [frente, portas[2]!],
-          [frente, portas[3]!],
-          [frente, margem],
-        ],
-        [meio, frente],
+        [...pontas, margem].map((p): [XY, XY] => [meio, p]),
+        [meio],
         estrados,
         13,
         alto,
       )
       emOrdem(
-        casas.map(([[x, y]]): [number, () => void] => [
+        casas.map(([[x, y], , porta]): [number, () => void] => [
           y,
           () =>
             predio({
@@ -1478,7 +1464,9 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
               l: R(52, 62),
               d: R(36, 44),
               h: R(24, 30),
-              rot: R(-0.3, 0.3),
+              // De porta no lado, gira o bastante para a empena dela aparecer.
+              rot: porta ? (porta === 1 ? 1 : -1) * R(0.45, 0.6) : R(-0.3, 0.3),
+              portaNa: porta,
               z,
               telha: cor.palha,
               parede: um(['#a57c4e', '#94714a', '#b08a58']),
