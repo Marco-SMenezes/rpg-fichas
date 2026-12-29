@@ -251,14 +251,16 @@ export function casaDoPortao(g: Ctx, em: Ponto, meiaL: number, giro: number, tel
     // A porta nas duas faces da passagem.
     if (f.empena) portaDeMadeira(g, f.em, meiaL - 9, alto, tons)
   }
-  // As duas águas, a de trás primeiro.
+  // As duas águas, a de trás primeiro. Virada de perfil, a cumeeira fica no meio: erguida, a água de trás sumia e o
+  // telhado parecia escorregado para cima do muro.
+  const cumeeira = alto + (cume - alto) * Math.abs(c)
   const aguas = [-1, 1].sort((p, q) => na(p * meiaL, 0, 0)[1] - na(q * meiaL, 0, 0)[1])
   for (const lado of aguas) {
     const u = lado * (meiaL + beiral)
     const agua: XY[] = [
       na(u, -meioFundo - beiral, alto - 2),
-      na(0, -meioFundo - beiral, cume),
-      na(0, meioFundo + 1, cume),
+      na(0, -meioFundo - beiral, cumeeira),
+      na(0, meioFundo + 1, cumeeira),
       na(u, meioFundo + 1, alto - 2),
     ]
     forma(agua, telha)

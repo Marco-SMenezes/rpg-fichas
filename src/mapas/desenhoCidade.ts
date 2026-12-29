@@ -268,9 +268,11 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     if (p.casa) return p.vao + 2
     return desce(p) ? p.vao + 66 : p.vao + 9
   }
+  /** Meio comprimento do portão coberto no chão do mapa, onde o sul e o norte aparecem achatados. */
+  const fundoDaCasa = (p: Portao) => Math.round((p.vao + 2) * 0.6)
   const vaos = [
-    // No coberto de lado, o muro segue até dentro da casa, que tapa as duas pontas.
-    ...portoes.map((p) => (p.casa && desce(p) ? { x: p.x, y: p.y + 14, raio: 28 } : { x: p.x, y: p.y, raio: vaoDe(p) })),
+    // No coberto de lado, o vão é o comprimento da casa no chão: o muro encosta nas duas paredes dela.
+    ...portoes.map((p) => (p.casa && desce(p) ? { x: p.x, y: p.y, raio: fundoDaCasa(p) } : { x: p.x, y: p.y, raio: vaoDe(p) })),
     ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
   ]
   // Onde há porta para o caminho, não há janela: as duas se atropelavam.
@@ -365,7 +367,8 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
         // A mesma casa em qualquer pano, virada no sentido do muro.
         const giro = giroNoMuro(p, c.visao)
         const em = { x: p.x, y: desce(p) ? p.y : p.y + PE_DA_TORRE - 11 }
-        fila.push([p.y + (desce(p) ? 70 : PE_DA_TORRE), () => casaDoPortao(camada, em, p.vao + 2, giro, telhaDaTorre, c.visao)])
+        // De lado, o muro de baixo vem depois e entra na casa; o de cima fica por baixo dela.
+        fila.push([p.y + (desce(p) ? fundoDaCasa(p) : PE_DA_TORRE), () => casaDoPortao(camada, em, p.vao + 2, giro, telhaDaTorre, c.visao)])
       }
       continue
     }
