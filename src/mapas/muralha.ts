@@ -12,6 +12,8 @@ type XY = [number, number]
 export const ALTURA_DO_MURO = 38
 /** O quanto a torre fica à frente do eixo: o pé dela precisa descer até o pé do muro, senão ele sobra por baixo. */
 export const PE_DA_TORRE = 9
+/** O quanto o portão coberto vira no pano que desce: de lado por inteiro, a porta sumiria de perfil. */
+export const GIRO_DE_LADO = (55 * Math.PI) / 180
 /** Grossura no chão. */
 const GROSSO = 26
 const CORES = {
@@ -125,22 +127,37 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
   // A beira onde o caminho chega numa torre.
   if (o.pontas[0]) linha(g, canto(a, -1, 1), canto(a, 1, 1), o.tons.tinta, 1.6)
 
+  /** Um bloco pequeno virado como o muro: comprido no sentido dele, com o alto e as faces que se veem. */
+  const ameia = ([x, y]: XY) => {
+    const [meioC, meiaG, h] = [3.2, 2.7, 6 * cos]
+    const na = (l: number, t: number, z: number): XY => [x + ux * l * meioC + nx * t * meiaG, y + (uy * l * meioC + ny * t * meiaG) * sen - z]
+    const forma = (p: XY[], cor: string) => {
+      poligono(g, p, cor)
+      p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, o.tons.tinta, 0.9))
+    }
+    for (const [fx, fy, de, ate] of [
+      [ux, uy, [1, -1], [1, 1]],
+      [-ux, -uy, [-1, 1], [-1, -1]],
+      [nx, ny, [1, 1], [-1, 1]],
+      [-nx, -ny, [-1, -1], [1, -1]],
+    ] as const) {
+      if (fy > 0.02) forma([na(de[0], de[1], 0), na(ate[0], ate[1], 0), na(ate[0], ate[1], h), na(de[0], de[1], h)], tom(fx))
+    }
+    forma([na(-1, -1, h), na(1, -1, h), na(1, 1, h), na(-1, 1, h)], o.tons.topo)
+  }
+
   if (o.ameias) {
     const total = Math.hypot(b.x - a.x, b.y - a.y)
+    // O passo conta da porta, para a última ameia ficar rente a ela dos dois lados.
+    const doFim = o.porta && Math.hypot(o.porta.x - b.x, o.porta.y - b.y) < 1
+    const marcas: number[] = []
+    if (o.porta && Math.hypot(o.porta.x - a.x, o.porta.y - a.y) < 1) for (let d = 6; d < total; d += 14) marcas.push(d)
+    else if (doFim) for (let d = total - 6; d > 0; d -= 14) marcas.push(d)
+    else for (let d = 14 - (o.desde % 14); d < total; d += 14) marcas.push(d)
+    marcas.sort((p, q) => (uy < 0 ? q - p : p - q))
     // Primeiro a beira de trás.
     for (const s of [-1, 1].sort((p, q) => canto(a, p, 1)[1] - canto(a, q, 1)[1])) {
-      for (let d = 14 - (o.desde % 14); d < total; d += 14) {
-        const chao = { x: a.x + ((b.x - a.x) * d) / total, y: a.y + ((b.y - a.y) * d) / total }
-        if (o.porta && Math.hypot(chao.x - o.porta.x, chao.y - o.porta.y) < 17) continue
-        const [x, y] = meio(canto(a, s * 0.84, 1), canto(b, s * 0.84, 1), d / total)
-        g.fillStyle = o.tons.pedra
-        g.fillRect(x - 3, y - 5, 6, 6)
-        g.fillStyle = o.tons.topo
-        g.fillRect(x - 3, y - 7, 6, 3)
-        g.strokeStyle = o.tons.tinta
-        g.lineWidth = 0.9
-        g.strokeRect(x - 3, y - 7, 6, 8)
-      }
+      for (const d of marcas) ameia(meio(canto(a, s * 0.8, 1), canto(b, s * 0.8, 1), d / total))
     }
   }
   g.restore()
@@ -191,45 +208,54 @@ function portaDeMadeira(g: Ctx, na: (t: number, v: number) => XY, meia: number, 
   for (const z of [0.22, 0.52]) linha(g, na(-meia + 1, alto * z), na(meia - 1, alto * z), '#3c3a36', 2.4)
 }
 
-/** O portão coberto, o mesmo em qualquer pano: casa de pedra com a porta de madeira em arco e o telhado por cima. */
-export function casaDeFrente(g: Ctx, a: Ponto, b: Ponto, telha: string, visao: VisaoDaCidade) {
+/**
+ * O portão coberto: uma construção só, montada em três dimensões e girada no chão. De frente, `giro` é 0; no pano
+ * que desce o mapa é a mesma casa virada, com a porta para o lado de fora. `em` é o meio dela no chão.
+ */
+export function casaDoPortao(g: Ctx, em: Ponto, meiaL: number, giro: number, telha: string, visao: VisaoDaCidade) {
   const tons = tonsDa(visao)
-  const { cos } = angulos(visao)
-  const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)]
-  const x = (x0 + x1) / 2
-  const chao = (a.y + b.y) / 2 + PE_DA_TORRE
-  const meiaL = (x1 - x0) / 2
-  const [alto, cume, fundo] = [46 * cos, 46 * cos + meiaL * 0.4, 22]
+  const { sen, cos } = angulos(visao)
+  const [c, s] = [Math.cos(giro), Math.sin(giro)]
+  const [alto, cume, meioFundo, beiral] = [46, 46 + meiaL * 0.5, 18, 4]
+  /** Um ponto da casa: `u` ao longo da porta, `w` para a frente dela, `z` para cima. */
+  const na = (u: number, w: number, z: number): XY => [em.x + u * c - w * s, em.y + (u * s + w * c) * sen - z * cos]
   g.save()
   g.lineJoin = 'round'
   const forma = (p: XY[], cor: string) => {
     poligono(g, p, cor)
     p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.4))
   }
-  forma(
+  // As quatro paredes: só as viradas para quem olha, a mais de trás primeiro.
+  const paredes = (
     [
-      [x0, chao],
-      [x1, chao],
-      [x1, chao - alto],
-      [x, chao - cume],
-      [x0, chao - alto],
-    ],
-    tons.pedra,
+      { n: [-s, c], em: (t: number, z: number) => na(t, meioFundo, z), meia: meiaL, empena: true },
+      { n: [s, -c], em: (t: number, z: number) => na(-t, -meioFundo, z), meia: meiaL, empena: true },
+      { n: [c, s], em: (t: number, z: number) => na(meiaL, -t, z), meia: meioFundo, empena: false },
+      { n: [-c, -s], em: (t: number, z: number) => na(-meiaL, t, z), meia: meioFundo, empena: false },
+    ] as const
   )
-  for (let f = 1; f < 4; f++) linha(g, [x0, chao - (alto * f) / 4], [x1, chao - (alto * f) / 4], tons.fiada, 1)
-  portaDeMadeira(g, (t, v) => [x + t, chao - v], meiaL - 9, alto, tons)
-  for (const [beira, cor, sombra] of [
-    [x0 - 4, telha, 'rgba(255,248,224,.14)'],
-    [x1 + 4, telha, 'rgba(20,14,8,.28)'],
-  ] as const) {
+    .filter((f) => f.n[1] > 0.02)
+    .sort((p, q) => p.em(0, 0)[1] - q.em(0, 0)[1])
+  for (const f of paredes) {
+    const sombra = f.n[0] > 0.45
+    const topo: XY[] = f.empena ? [f.em(f.meia, alto), f.em(0, cume), f.em(-f.meia, alto)] : [f.em(f.meia, alto), f.em(-f.meia, alto)]
+    forma([f.em(-f.meia, 0), f.em(f.meia, 0), ...topo], sombra ? tons.sombra : tons.pedra)
+    for (let k = 1; k < 4; k++) linha(g, f.em(-f.meia, (alto * k) / 4), f.em(f.meia, (alto * k) / 4), tons.fiada, 1)
+    // A porta nas duas faces da passagem.
+    if (f.empena) portaDeMadeira(g, f.em, meiaL - 9, alto, tons)
+  }
+  // As duas águas, a de trás primeiro.
+  const aguas = [-1, 1].sort((p, q) => na(p * meiaL, 0, 0)[1] - na(q * meiaL, 0, 0)[1])
+  for (const lado of aguas) {
+    const u = lado * (meiaL + beiral)
     const agua: XY[] = [
-      [beira, chao - alto - fundo],
-      [x, chao - cume - fundo],
-      [x, chao - cume],
-      [beira, chao - alto + 2],
+      na(u, -meioFundo - beiral, alto - 2),
+      na(0, -meioFundo - beiral, cume),
+      na(0, meioFundo + 1, cume),
+      na(u, meioFundo + 1, alto - 2),
     ]
-    forma(agua, cor)
-    poligono(g, agua, sombra)
+    forma(agua, telha)
+    poligono(g, agua, lado * c > 0.45 || lado * s < -0.45 ? 'rgba(20,14,8,.28)' : 'rgba(255,248,224,.14)')
     for (let k = 1; k < 4; k++) linha(g, meio(agua[0]!, agua[3]!, k / 4), meio(agua[1]!, agua[2]!, k / 4), 'rgba(30,20,12,.4)', 1)
   }
   g.restore()

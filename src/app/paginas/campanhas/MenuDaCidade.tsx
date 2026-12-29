@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desenharPeca, pincel } from '../../../mapas/casas'
 import { GROSSURAS, TIPOS_DE_PECA, type TipoDePeca, type VisaoDaCidade } from '../../../mapas/cidade'
 import { folhasDoPortao } from '../../../mapas/desenhoCidade'
-import { casaDeFrente, cobertoDeCima, pedacoDoMuro } from '../../../mapas/muralha'
+import { casaDoPortao, cobertoDeCima, pedacoDoMuro } from '../../../mapas/muralha'
 import { Icone } from '../../componentes/Icone'
 import { Simbolo } from './IconesDoMapa'
 
@@ -184,7 +184,7 @@ export function MenuDaCidade(p: Props) {
       desenhar={(g) => {
         const telha = mao ? '#8d8a7c' : '#66707c'
         if (p.visao === 'cima') cobertoDeCima(g, { x: -26, y: 0 }, { x: 26, y: 0 }, telha, p.visao)
-        else casaDeFrente(g, { x: -26, y: 2 }, { x: 26, y: 2 }, telha, p.visao)
+        else casaDoPortao(g, { x: 0, y: -4 }, 26, 0, telha, p.visao)
       }}
     />
   )

@@ -26,7 +26,8 @@ import {
   PE_DA_TORRE,
   portaDaTorre,
   pedacoDoMuro,
-  casaDeFrente,
+  casaDoPortao,
+  GIRO_DE_LADO,
   chegadaNaTorre,
   cobertoDeCima,
   folhasNoPano,
@@ -268,7 +269,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     return desce(p) ? p.vao + 66 : p.vao + 9
   }
   const vaos = [
-    // No coberto de lado, o muro de cima segue por trás da casa e o de baixo começa depois da porta.
+    // No coberto de lado, o muro segue até dentro da casa, que tapa as duas pontas.
     ...portoes.map((p) => (p.casa && desce(p) ? { x: p.x, y: p.y + 14, raio: 28 } : { x: p.x, y: p.y, raio: vaoDe(p) })),
     ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
   ]
@@ -361,13 +362,10 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     if (p.casa) {
       if (c.visao === 'cima') fila.push([vez, () => cobertoDeCima(camada, a, b, telhaDaTorre, c.visao)])
       else {
-        // A mesma casa em qualquer pano, sempre de frente.
-        const meia = vaoDe(p)
-        const [de, ate] = [
-          { x: p.x - meia, y: p.y },
-          { x: p.x + meia, y: p.y },
-        ]
-        fila.push([p.y + PE_DA_TORRE, () => casaDeFrente(camada, de, ate, telhaDaTorre, c.visao)])
+        // A mesma casa em qualquer pano; no que desce, virada com a porta para fora da cidade.
+        const giro = desce(p) ? (p.x < LARGURA_DA_CIDADE / 2 ? 1 : -1) * GIRO_DE_LADO : 0
+        const em = { x: p.x, y: desce(p) ? p.y : p.y + PE_DA_TORRE - 11 }
+        fila.push([p.y + (desce(p) ? 70 : PE_DA_TORRE), () => casaDoPortao(camada, em, p.vao + 2, giro, telhaDaTorre, c.visao)])
       }
       continue
     }
