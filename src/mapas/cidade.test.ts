@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   ALTURA_DA_CIDADE,
+  LADOS_DO_MAR,
+  dentroDoMar,
+  noMar,
+  type Cidade,
+  type LadoDoMar,
   LARGURA_DA_CIDADE,
   apagarNaCidade,
   cidadeVazia,
@@ -376,5 +381,29 @@ describe('portão coberto', () => {
     }
     const c = porPortao(porPortao(muro, { x: 200, y: 100 }, true), { x: 450, y: 100 })
     expect(portoesDa(normalizarCidade(c)).map((p) => p.casa)).toEqual([true, false])
+  })
+})
+
+describe('cidade costeira', () => {
+  const costeira = (mar: LadoDoMar, semente: number) => gerarCidade({ tamanho: 'cidade', muralha: true, rio: true, mar, visao: 'pintado' }, semente)
+
+  it('o gerador não põe construção no mar, e o rio deságua nele', () => {
+    for (const { tipo: mar } of LADOS_DO_MAR)
+      for (const semente of [1, 7, 99]) {
+        const c = costeira(mar, semente)
+        expect(c.mar).toBe(mar)
+        expect(c.pecas.filter((p) => dentroDoMar(c, p))).toEqual([])
+        expect(c.rios[0]!.some((p) => noMar(c, p))).toBe(true)
+        expect(c.pecas.length).toBeGreaterThan(30)
+      }
+  })
+
+  it('não deixa construir no mar, e o mar vai para os jogadores e sobrevive à leitura', () => {
+    const c: Cidade = { ...cidadeVazia('pintado'), mar: 'baixo' }
+    expect(porPeca(c, { x: 500, y: 1280, tipo: 'casa' })).toBe(c)
+    expect(porPeca(c, { x: 500, y: 600, tipo: 'casa' }).pecas).toHaveLength(1)
+    expect(normalizarCidade(c).mar).toBe('baixo')
+    expect(vistaDosJogadoresDaCidade(c).mar).toBe('baixo')
+    expect(normalizarCidade({ ...c, mar: 'lua' }).mar).toBeUndefined()
   })
 })
