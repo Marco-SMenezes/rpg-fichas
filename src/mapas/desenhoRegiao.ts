@@ -504,16 +504,11 @@ const RUMOS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO']
 export function desenharRosaDosVentos(tela: HTMLCanvasElement, estilo: Regiao['estilo']) {
   const g = tela.getContext('2d')!
   const pintado = estilo === 'pintado'
-  const [cor, claro, fundo] = pintado ? ['#efe6cc', '#5d6a66', 'rgba(14,16,12,.62)'] : [TINTA, '#e4d3ab', 'rgba(228,211,171,.82)']
+  const [cor, claro, halo] = pintado ? ['#f6f0de', '#5d6a66', 'rgba(14,16,12,.85)'] : [TINTA, '#e4d3ab', '#e4d3ab']
   const raio = 84
   g.clearRect(0, 0, LADO_DA_ROSA, LADO_DA_ROSA)
   g.save()
   g.translate(LADO_DA_ROSA / 2, LADO_DA_ROSA / 2)
-  // Um disco por trás, para as letras se lerem em cima de qualquer terreno.
-  g.fillStyle = fundo
-  g.beginPath()
-  g.arc(0, 0, LADO_DA_ROSA / 2 - 2, 0, 7)
-  g.fill()
   g.strokeStyle = cor
   g.lineWidth = 2
   for (const k of [0.68, 0.6]) {
@@ -544,6 +539,10 @@ export function desenharRosaDosVentos(tela: HTMLCanvasElement, estilo: Regiao['e
     }
     g.restore()
   }
+  // Só um contorno nas letras, para se lerem em cima de qualquer terreno.
+  g.strokeStyle = halo
+  g.lineWidth = 7
+  g.lineJoin = 'round'
   g.fillStyle = cor
   g.textAlign = 'center'
   g.textBaseline = 'middle'
@@ -551,7 +550,9 @@ export function desenharRosaDosVentos(tela: HTMLCanvasElement, estilo: Regiao['e
     const a = (i * Math.PI) / 4
     const longe = i % 2 ? 112 : 117
     g.font = `700 ${i % 2 ? 32 : 44}px Alegreya, serif`
-    g.fillText(letra, Math.sin(a) * longe, -Math.cos(a) * longe + 2)
+    const [x, y] = [Math.sin(a) * longe, -Math.cos(a) * longe + 2]
+    g.strokeText(letra, x, y)
+    g.fillText(letra, x, y)
   })
   g.restore()
 }
