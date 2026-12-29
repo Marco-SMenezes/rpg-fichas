@@ -254,19 +254,23 @@ function pintor(g: Ctx, visao: Visao, semente: number) {
           const k = r * R(0.85, 1.25)
           return [Math.cos(a) * k, Math.sin(a) * k * 0.92]
         })
+        // Cada aresta é sorteada uma vez só: as duas faces encostam nela, sem vão entre os gomos.
+        const arestas = borda.map((p) => rasgada([cume, p], 0.14, 2))
         for (let i = 0; i < n; i++) {
           const a = borda[i]!
           const b = borda[(i + 1) % n]!
+          const aresta = arestas[i]!
           const meio = Math.atan2((a[1] + b[1]) / 2, (a[0] + b[0]) / 2)
           const luz = Math.cos(meio + (3 * Math.PI) / 4)
-          const face = [...rasgada([cume, a], 0.14, 2), ...rasgada([a, b], 0.2, 2), ...rasgada([b, cume], 0.14, 2)]
+          const face = [...aresta, ...rasgada([a, b], 0.2, 2), ...[...arestas[(i + 1) % n]!].reverse()]
           poli(face, luz > 0 ? clara(rocha, luz * 0.35) : escura(rocha, -luz * 0.5))
-          linha(rasgada([cume, a], 0.14, 2), 'rgba(40,28,16,.5)', 1)
           if (nevado) {
             const ate = (p: XY): XY => [cume[0] + (p[0] - cume[0]) * 0.34, cume[1] + (p[1] - cume[1]) * 0.34]
             poli([cume, ...rasgada([ate(a), ate(b)], 0.4, 2)], luz > 0 ? cor.neve : mistura(cor.neve, '#8c96a8', 0.45))
           }
         }
+        // Os riscos vão depois de todas as faces, por cima das emendas.
+        for (const aresta of arestas) linha(aresta, 'rgba(40,28,16,.5)', 1)
         return
       }
       const topo: XY = [R(-0.22, 0.22) * r, -alto]
