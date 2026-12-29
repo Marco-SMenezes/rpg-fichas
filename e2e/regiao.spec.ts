@@ -42,6 +42,8 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   await expect(tela).toHaveJSProperty('width', 1200)
   await page.mouse.up()
   await expect(tela).toHaveJSProperty('width', 3000)
+  // O lugar fica onde o dedo soltou (60% da largura do mapa de 40 casas).
+  await expect.poll(() => (dados().lugares[0] as unknown as { x: number }).x).toBeCloseTo(24, 0)
 
   await abrirAjustes(page)
   for (const [botao, estilo] of [
@@ -70,7 +72,7 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   expect(dados().terreno).toBe(antes)
 
   await page.getByRole('button', { name: 'Mover', exact: true }).click()
-  await arrastar(page, [0.4, 0.5], [0.4, 0.5])
+  await arrastar(page, [0.6, 0.6], [0.6, 0.6])
   await expect(page.getByRole('region', { name: 'Pedravale' })).toBeVisible()
 
   // Volta à lista: o de região aparece com o nome, e não vira mapa de batalha.
@@ -228,6 +230,47 @@ test('apagar risca em cor e corta o rio só por onde passa', async ({ page }) =>
 
   await expect.poll(() => dados().rios.length).toBe(2)
   await expect(page.locator('.regiao__risco polyline')).toHaveCount(0)
+  expect(erros).toEqual([])
+})
+
+test('a Estrada liga dois lugares tocados, no traçado escolhido', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  const estradas = () => (nuvem.tabela('mapas')[0] as { dados: { estradas: unknown[][] } }).dados.estradas
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  for (const [x, nome] of [
+    [0.25, 'Pedravale'],
+    [0.75, 'Portoalto'],
+  ] as const) {
+    await arrastar(page, [x, 0.5], [x, 0.5])
+    await page.getByLabel('Nome do lugar').fill(nome)
+    await page.getByRole('button', { name: 'Guardar' }).click()
+  }
+
+  const estrada = page.getByRole('button', { name: 'Estrada', exact: true })
+  await estrada.click()
+  await estrada.click()
+  await page.getByRole('button', { name: 'Reta', exact: true }).click()
+  await arrastar(page, [0.25, 0.5], [0.25, 0.5])
+  await arrastar(page, [0.75, 0.5], [0.75, 0.5])
+  await expect.poll(() => estradas().length).toBe(1)
+  expect(estradas()[0]).toHaveLength(2)
+
+  await estrada.click()
+  await page.getByRole('button', { name: 'Com curvas', exact: true }).click()
+  await arrastar(page, [0.25, 0.5], [0.25, 0.5])
+  await arrastar(page, [0.75, 0.5], [0.75, 0.5])
+  await expect.poll(() => estradas().length).toBe(2)
+  expect(estradas()[1]!.length).toBeGreaterThan(2)
+
+  // À mão livre, o risco que começa e termina perto dos lugares gruda neles.
+  await estrada.click()
+  await page.getByRole('button', { name: 'À mão livre', exact: true }).click()
+  await arrastar(page, [0.28, 0.52], [0.72, 0.52])
+  await expect.poll(() => estradas().length).toBe(3)
+  expect([estradas()[2]![0], estradas()[2]!.at(-1)]).toEqual([estradas()[0]![0], estradas()[0]![1]])
   expect(erros).toEqual([])
 })
 

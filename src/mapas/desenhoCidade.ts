@@ -1,6 +1,6 @@
 /** Desenha o mapa de cidade: chão, rio, ruas e, de cima para baixo, muralha e construções. */
 import { destaque } from './cor'
-import { assentar, camadaDe, corDoChao, enterrar, granular, patio } from './assentar'
+import { assentar, camadaDe, corDoChao, enterrar, granular, mancha, patio } from './assentar'
 import { desenharPeca, pincel } from './casas'
 import {
   ALTURA_DA_CIDADE,
@@ -19,6 +19,7 @@ import {
   type Peca,
   type VisaoDaCidade,
 } from './cidade'
+import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
@@ -72,10 +73,25 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean)
   const paraFora = (): XY[] => {
     const [a, b] = [costa![0]!, costa![costa!.length - 1]!]
     const [L, A] = [LARGURA_DA_CIDADE + 40, ALTURA_DA_CIDADE + 40]
-    if (c.mar === 'cima') return [[b[0], -40], [a[0], -40]]
-    if (c.mar === 'baixo') return [[b[0], A], [a[0], A]]
-    if (c.mar === 'esquerda') return [[-40, b[1]], [-40, a[1]]]
-    return [[L, b[1]], [L, a[1]]]
+    if (c.mar === 'cima')
+      return [
+        [b[0], -40],
+        [a[0], -40],
+      ]
+    if (c.mar === 'baixo')
+      return [
+        [b[0], A],
+        [a[0], A],
+      ]
+    if (c.mar === 'esquerda')
+      return [
+        [-40, b[1]],
+        [-40, a[1]],
+      ]
+    return [
+      [L, b[1]],
+      [L, a[1]],
+    ]
   }
   if (costa) {
     caminho(g, [...costa, ...paraFora()])
@@ -274,6 +290,12 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       patio(g, cor, p.x, p.y + raio * 0.3, raio, raio * 0.62)
     }
 
+  // A floresta: chão sombreado embaixo e árvores de poucos feitios, desenhados uma vez e repetidos.
+  const emPontos = (l: XY[][]) => l.map((r) => r.map(([x, y]) => ({ x, y })))
+  const mata = mataVisivel(c, emPontos(ruas), emPontos(rios))
+  const feitio = (a: Ponto) => (a.x * 7 + a.y * 13) % 18
+  if (cor) for (const a of mata) mancha(g, cor, a.x, a.y + 3, 24, 0.3)
+
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   if (marcada) {
     const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
@@ -298,6 +320,27 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
         camada.restore()
         if (cor && (p.tipo === 'arvore' || p.tipo === 'poco' || p.tipo === 'banca'))
           enterrar(camada, cor, p.x, p.y + raioDaPeca(p) * 0.35, raioDaPeca(p) * 0.8, 9)
+      },
+    ])
+  for (const a of mata)
+    fila.push([
+      a.y,
+      () => {
+        const n = feitio(a)
+        const porte = porteDaPeca('arvore') * (0.82 + ((a.x + a.y * 3) % 7) * 0.06)
+        camada.save()
+        camada.translate(a.x, a.y)
+        camada.scale(porte, porte)
+        desenharPeca(
+          camada,
+          { x: 0, y: 0, tipo: 'arvore', giro: 0, formato: a.m ?? 'simples', tamanho: 'm', nome: '', semente: n },
+          c.visao,
+          0,
+          0,
+          ESCALA_DA_CIDADE,
+        )
+        camada.restore()
+        if (cor) enterrar(camada, cor, a.x, a.y + 7, 12, 4)
       },
     ])
   muralhaEmPe(

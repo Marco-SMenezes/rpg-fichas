@@ -7,7 +7,13 @@ async function editar(page: Page) {
   if (await botao.isVisible()) await botao.click()
 }
 
-type Cidade = { visao: string; ruas: unknown[]; pecas: { tipo: string; telhado?: number; formato: string; giro: number; nome: string }[] }
+type Cidade = {
+  visao: string
+  torresPostas?: unknown[]
+  torresTiradas?: unknown[]
+  ruas: unknown[]
+  pecas: { tipo: string; telhado?: number; formato: string; giro: number; nome: string }[]
+}
 
 async function tocar(page: Page, x: number, y: number) {
   const tela = page.getByRole('img', { name: /^Mapa / })
@@ -161,6 +167,8 @@ type Toda = {
   ruas: { x: number; y: number; l?: number }[][]
   muralhas: unknown[]
   portoes?: unknown[]
+  torresPostas?: unknown[]
+  torresTiradas?: unknown[]
 }
 
 /** Arrasta de um ponto a outro do mapa, em frações dele. */
@@ -194,7 +202,7 @@ async function abrirOpcoes(page: Page, nome: string) {
 
 test('as opções da ferramenta só abrem ao tocar na que já está escolhida', async ({ page }) => {
   await cidadeNova(page)
-  const opcoes = page.getByRole('group', { name: 'Muralha e portão' })
+  const opcoes = page.getByRole('group', { name: 'Muralha, torre e portão' })
   await ferramenta(page, 'Muralha')
   await expect(opcoes).toBeHidden()
   await ferramenta(page, 'Muralha')
@@ -249,13 +257,21 @@ for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
 
       // Muralha em retângulo e portão no pano de baixo.
       await abrirOpcoes(page, 'Muralha')
-      await page.getByRole('group', { name: 'Muralha e portão' }).getByRole('button', { name: 'Retângulo' }).click()
+      await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Retângulo' }).click()
       await arrastar(page, [0.25, 0.15], [0.8, 0.8])
       await expect.poll(() => dados().muralhas.length).toBe(1)
       await abrirOpcoes(page, 'Muralha')
-      await page.getByRole('group', { name: 'Muralha e portão' }).getByRole('button', { name: 'Portão de torres' }).click()
+      await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Portão de torres' }).click()
       await tocar(page, 0.5, 0.8)
       await expect.poll(() => dados().portoes?.length).toBe(1)
+
+      // Um toque na torre do canto tira; outro no mesmo lugar põe de volta.
+      await abrirOpcoes(page, 'Muralha')
+      await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Torre', exact: true }).click()
+      await tocar(page, 0.25, 0.15)
+      await expect.poll(() => dados().torresTiradas?.length).toBe(1)
+      await tocar(page, 0.25, 0.15)
+      await expect.poll(() => dados().torresPostas?.length).toBe(1)
 
       await abrirOpcoes(page, 'Rio')
       await page.getByRole('group', { name: 'Grossura do rio' }).getByRole('button', { name: 'Largo' }).click()
@@ -296,7 +312,7 @@ test('atalhos do teclado na cidade, sem disparar ao escrever o nome', async ({ p
   await expect.poll(() => dados().pecas.length).toBe(1)
   await page.keyboard.press('g')
   await expect.poll(() => dados().grade).toBe(true)
-  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Apagar'].entries()) {
+  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Apagar', 'Árvores'].entries()) {
     await page.keyboard.press(String(tecla + 1))
     await expect(page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -338,5 +354,51 @@ test('cidade costeira: o mestre escolhe o lado do mar e não constrói na água'
   await page.getByRole('group', { name: 'Mar' }).getByRole('button', { name: 'Em cima' }).click()
   await expect.poll(() => dados().mar).toBe('cima')
   await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+  expect(erros).toEqual([])
+})
+
+test('as árvores enchem a área por onde o dedo passa e a borracha tira um pedaço', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  const tela = page.getByRole('img', { name: 'Mapa Cidade 1' })
+  await expect(tela).toBeVisible()
+  const arvores = () => (nuvem.tabela('mapas')[0] as { dados: { mata?: unknown[] } }).dados.mata?.length ?? 0
+
+  const arvoresNoMenu = page.getByRole('button', { name: 'Árvores', exact: true })
+  await arvoresNoMenu.click()
+  await arvoresNoMenu.click()
+  await page.getByRole('button', { name: 'Outono', exact: true }).click()
+  await tela.scrollIntoViewIfNeeded()
+  const q = (await tela.boundingBox())!
+  const riscar = async (y: number) => {
+    await page.mouse.move(q.x + q.width * 0.4, q.y + q.height * y)
+    await page.mouse.down()
+    await page.mouse.move(q.x + q.width * 0.8, q.y + q.height * y, { steps: 8 })
+    await page.mouse.up()
+  }
+  await riscar(0.45)
+  await expect.poll(arvores).toBeGreaterThan(40)
+  const cheia = arvores()
+
+  // Uma: a árvore avulsa, que depois dá para mover.
+  await arvoresNoMenu.click()
+  await page.getByRole('button', { name: 'Uma', exact: true }).click()
+  await tocar(page, 0.6, 0.8)
+  const pecas = () => (nuvem.tabela('mapas')[0] as { dados: Cidade }).dados.pecas
+  await expect.poll(() => pecas().map((x) => `${x.tipo} ${x.formato}`)).toEqual(['arvore outono'])
+  expect(arvores()).toBe(cheia)
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect.poll(() => pecas().length).toBe(0)
+
+  await page.getByRole('button', { name: 'Apagar', exact: true }).click()
+  await tocar(page, 0.6, 0.45)
+  await expect.poll(arvores).toBeLessThan(cheia)
+  expect(arvores()).toBeGreaterThan(cheia - 20)
+
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect.poll(arvores).toBe(cheia)
   expect(erros).toEqual([])
 })

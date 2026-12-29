@@ -338,6 +338,11 @@
 .mapa__abas {
   grid-column: 1 / -1;
 }
+.mapa__titulo {
+  grid-column: 1 / -1;
+  font-size: var(--t-12);
+  color: var(--tinta-suave);
+}
 
 /* Ajustar: o contorno da peça pega e, sobre o pé do mapa, o que dá para fazer com ela. */
 .mapa__marcada {
@@ -533,6 +538,9 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.5;
+}
+.regiao__risco--mata polyline {
+  opacity: 0.32;
 }
 .regiao__ficha {
   max-width: 720px;

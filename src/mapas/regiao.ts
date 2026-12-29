@@ -293,8 +293,8 @@ export function simplificar(l: Ponto[], folga = 0.35): Ponto[] {
   return longe <= folga ? [a, b] : [...simplificar(l.slice(0, i + 1), folga).slice(0, -1), ...simplificar(l.slice(i), folga)]
 }
 
-export function tracar(r: Regiao, qual: 'rios' | 'estradas', caminho: Ponto[]): Regiao {
-  const limpo = simplificar(caminho.filter(dentroDoMapa)).slice(0, MAX_PONTOS).map(arredondar)
+export function tracar(r: Regiao, qual: 'rios' | 'estradas', caminho: Ponto[], folga?: number): Regiao {
+  const limpo = simplificar(caminho.filter(dentroDoMapa), folga).slice(0, MAX_PONTOS).map(arredondar)
   const comprimento = limpo.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - limpo[i]!.x, p.y - limpo[i]!.y), 0)
   if (comprimento < 1 || r[qual].length >= MAX_TRACOS) return r
   return { ...r, [qual]: [...r[qual], limpo] }
