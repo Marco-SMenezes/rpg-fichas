@@ -10,6 +10,8 @@ type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
 
 export const ALTURA_DO_MURO = 38
+/** O quanto a torre fica à frente do eixo: o pé dela precisa descer até o pé do muro, senão ele sobra por baixo. */
+export const PE_DA_TORRE = 9
 /** Grossura no chão. */
 const GROSSO = 26
 const CORES = {
@@ -242,8 +244,45 @@ export function saiDaTorre(a: Ponto, b: Ponto, raio: number, visao: VisaoDaCidad
   return { x: a.x + ux * anda, y: a.y + uy * anda }
 }
 
+/** A porta da torre para o caminho de cima, onde o pano que desce o mapa chega nela. */
+export function portaDaTorre(g: Ctx, em: Ponto, visao: VisaoDaCidade) {
+  const tons = tonsDa(visao)
+  const chao = em.y - ALTURA_DO_MURO * angulos(visao).cos + 1
+  const arco = (meia: number, alto: number): XY[] => [
+    [em.x - meia, chao],
+    ...Array.from({ length: 9 }, (_, i): XY => {
+      const a = Math.PI * (1 - i / 8)
+      return [em.x + Math.cos(a) * meia, chao - alto + meia - Math.sin(a) * meia]
+    }),
+    [em.x + meia, chao],
+  ]
+  g.save()
+  g.lineJoin = 'round'
+  for (const [p, cor] of [
+    [arco(10, 22), tons.topo],
+    [arco(7, 19), '#1c130b'],
+  ] as const) {
+    poligono(g, [...p], cor)
+    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.2))
+  }
+  g.restore()
+}
+
 /** Se o pano de `a` para `b` vem para a frente de quem olha. */
 export const desceDe = (a: Ponto, b: Ponto) => b.y - a.y > Math.abs(b.x - a.x) * 0.35
+
+/** Outra cara para o portão lateral: as folhas de madeira fechadas na linha do muro, vistas do alto. */
+export function folhasNoPano(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade) {
+  bloco(g, a, b, visao, { alto: 34, grosso: 16, tons: CORES.madeira, ameias: false, pontas: [false, true], desde: 0 })
+  const sobe = 34 * angulos(visao).cos
+  const x = a.x
+  for (const t of [0.14, 0.32, 0.68, 0.86]) {
+    const y = a.y + (b.y - a.y) * t - sobe
+    linha(g, [x - 8, y], [x + 8, y], '#3c3a36', 4)
+  }
+  const meioY = (a.y + b.y) / 2 - sobe
+  linha(g, [x - 9, meioY], [x + 9, meioY], '#17100b', 3)
+}
 
 /** A sombra de uma torre, no chão e antes da muralha: desenhada junto com a torre, ela manchava os panos. */
 export function sombraDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: VisaoDaCidade) {

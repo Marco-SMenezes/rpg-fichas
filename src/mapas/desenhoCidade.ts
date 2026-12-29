@@ -19,7 +19,18 @@ import {
   type Peca,
   type VisaoDaCidade,
 } from './cidade'
-import { contornoDaTorre, desceDe, encaixeNoCanto, pedacoDoMuro, casaDoPortao, saiDaTorre, sombraDaTorre, sombraDoMuro } from './muralha'
+import {
+  contornoDaTorre,
+  desceDe,
+  encaixeNoCanto,
+  PE_DA_TORRE,
+  portaDaTorre,
+  pedacoDoMuro,
+  casaDoPortao,
+  saiDaTorre,
+  sombraDaTorre,
+  sombraDoMuro,
+} from './muralha'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { type Ponto } from './regiao'
 
@@ -256,12 +267,13 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   // A torre vem depois dos panos que encostam nela. Nada de capim em volta: ele comia o começo do pano.
   const torre = (p: Ponto, raio: number, altura: number, semente: number) => {
     const alto = altura + variaDeAltura(semente)
-    sombraDaTorre(g, p, raio, alto, c.visao)
+    const pe = c.visao === 'cima' ? p : { x: p.x, y: p.y + PE_DA_TORRE }
+    sombraDaTorre(g, pe, raio, alto, c.visao)
     fila.push([
       p.y + 30,
       () => {
-        emPe.torre(p.x, p.y, raio, alto, telhaDaTorre, 8, undefined, { ...janelasDaTorre(semente), semSombra: true })
-        contornoDaTorre(camada, p, raio, alto, c.visao)
+        emPe.torre(pe.x, pe.y, raio, alto, telhaDaTorre, 8, undefined, { ...janelasDaTorre(semente), semSombra: true })
+        contornoDaTorre(camada, pe, raio, alto, c.visao)
       },
     ])
   }
@@ -297,6 +309,8 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
         const torreDeCima = desceDe(norte, sul) && torreEm(norte)
         if (torreDeCima) {
           const q = saiDaTorre(norte, sul, torreDeCima.raio, c.visao)
+          q.y += PE_DA_TORRE
+          fila.push([torreDeCima.y + 30.5, () => portaDaTorre(camada, q, c.visao)])
           if (norte === t[i]) a = q
           else b = q
           naFrenteDe = torreDeCima.y + 31
