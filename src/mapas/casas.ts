@@ -184,11 +184,13 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
   }
 
   /** Moitas e torrões ao longo de um pé de parede. Sorteio próprio, para não mudar o resto do desenho. */
-  const moitas = (a: XY, b: XY) => {
+  const moitas = (a: XY, b: XY, porta = 0) => {
     const n = Math.max(3, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 6))
     for (let k = 0; k <= n; k++) {
       const v = Math.abs(Math.sin((a[0] + k) * 12.9898 + a[1] * 4.13) * 43758.5453) % 1
       const [x, y] = entre(a, b, k / n)
+      // Nada na frente da porta: `porta` é a meia largura livre, no meio da parede.
+      if (porta && Math.hypot(x - (a[0] + b[0]) / 2, y - (a[1] + b[1]) / 2) < porta) continue
       elipse(x, y + 0.5 + v * 2, 1.8 + v * 3, 1 + v * 1.4, ['#77803f', '#8d7b4c', '#5f6e30', '#9a8658'][Math.floor(v * 4)]!)
       if (v > 0.55) linha([x - 1.5, y - 3 - v * 2], [x, y + 1], '#64732f', 1)
     }
@@ -475,11 +477,15 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     // Capim e terra no pé das paredes que dão para quem olha: a casa nasce do chão.
     semear(14)
     if (!mao && !cima)
-      for (const f of lados) {
+      for (const [i, f] of lados.entries()) {
         if (f.n[0] * s + f.n[1] * c < 0.05) continue
         const a = pj(T(f.a[0], f.a[1], 0))
         const b = pj(T(f.b[0], f.b[1], 0))
-        moitas(a, b)
+        const L = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1])
+        const temPorta = i === (o.portaNa ?? 2) && !o.anexo && (!f.empena || o.portaNa !== undefined)
+        // A folga segue o encurtamento da parede na tela.
+        const folga = temPorta ? (Math.min(0.15 * L, 5) + 9) * (Math.hypot(b[0] - a[0], b[1] - a[1]) / L) : 0
+        moitas(a, b, folga)
       }
     if (anexoNaFrente) porAnexo()
     semear(15)
