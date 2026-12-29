@@ -271,3 +271,24 @@ test('a Estrada liga dois lugares tocados, no traçado escolhido', async ({ page
   expect([estradas()[2]![0], estradas()[2]!.at(-1)]).toEqual([estradas()[0]![0], estradas()[0]![1]])
   expect(erros).toEqual([])
 })
+
+test('com o quadriculado ligado, o lugar fica no meio do quadrado', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { grade?: boolean; lugares: { x: number; y: number }[] } }).dados
+
+  await page
+    .getByLabel('Quadriculado')
+    .or(page.getByRole('button', { name: 'Quadriculado' }))
+    .click()
+  await expect.poll(() => dados().grade).toBe(true)
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  await arrastar(page, [0.41, 0.53], [0.41, 0.53])
+  await page.getByLabel('Nome do lugar').fill('Pedravale')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  // Quadrados de 2 células: o centro cai sempre num número ímpar.
+  await expect.poll(() => dados().lugares.map((l) => [l.x % 2, l.y % 2])).toEqual([[1, 1]])
+  expect(erros).toEqual([])
+})

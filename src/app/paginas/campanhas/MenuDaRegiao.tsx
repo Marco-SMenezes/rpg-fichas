@@ -23,6 +23,8 @@ interface Props {
   aoEscolherTerreno: (t: Terreno | PorCima) => void
   aoEscolherTipo: (t: TipoDeLugar) => void
   aoEscolherTracado: (t: Tracado) => void
+  grade: boolean
+  aoQuadricular: () => void
 }
 
 const mapas = `${import.meta.env.BASE_URL}mapas/regiao/`
@@ -104,6 +106,21 @@ export function MenuDaRegiao(p: Props) {
             // As opções só abrem no segundo toque, como nos outros mapas.
             setLista((f.id === 'terreno' || f.id === 'lugar' || f.id === 'estradas') && p.ferramenta === f.id && lista !== f.id ? f.id : null)
           }),
+        )}
+        {p.estilo !== 'hexagonos' && (
+          <button
+            type="button"
+            className="mapa__item"
+            data-separado
+            aria-label="Quadriculado"
+            title="Quadriculado"
+            aria-pressed={p.grade}
+            onClick={p.aoQuadricular}
+          >
+            <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
+              <path d="M11 4v22M19 4v22M4 11h22M4 19h22" stroke="currentColor" strokeWidth={2} />
+            </svg>
+          </button>
         )}
       </div>
       {lista && lista !== 'estradas' && lista === p.ferramenta && (
@@ -244,6 +261,17 @@ export function BarraDaRegiao(p: PropsDaBarra) {
             p.aoEscolher(f.id)
           }),
         )}
+        {p.estilo !== 'hexagonos' &&
+          item(
+            'grade',
+            'Quadriculado',
+            p.grade,
+            <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
+              <path d="M11 4v22M19 4v22M4 11h22M4 19h22" stroke="currentColor" strokeWidth={2} />
+            </svg>,
+            p.aoQuadricular,
+            'Grade',
+          )}
       </div>
     </div>
   )
