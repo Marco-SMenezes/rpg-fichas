@@ -11,10 +11,13 @@ import {
   TIPOS_DE_PECA,
   VISOES,
   apagarNaCidade,
+  encaixar,
   gerarCidade,
+  ocupado,
   pecaEm,
   porPeca,
   tracarNaCidade,
+  tracoNaGrade,
   type Cidade,
   type Peca,
   type TipoDePeca,
@@ -55,6 +58,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   const [zoom, setZoom] = useState(1)
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
+  const [naoCoube, setNaoCoube] = useState(false)
   const [apagando, setApagando] = useState(false)
   const [pronto, setPronto] = useState(false)
   const tela = useRef<HTMLCanvasElement>(null)
@@ -75,7 +79,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharCidade(tela.current!, cidade, escolhida)
+      desenharCidade(tela.current!, cidade, escolhida, cidade.grade)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
@@ -83,6 +87,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
 
   const mudar = (nova: Cidade) => {
     if (nova === cidade) return false
+    setNaoCoube(false)
     setPassado((p) => [...p, cidade].slice(-30))
     setCidade(nova)
     return true
@@ -148,7 +153,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
     const l = levando.current
     if (!l || (!l.andou && Math.hypot(p.x - l.peca.x - l.dx, p.y - l.peca.y - l.dy) < 14)) return
-    const nova = { ...l.peca, x: Math.round(p.x - l.dx), y: Math.round(p.y - l.dy) }
+    const solto = { x: Math.round(p.x - l.dx), y: Math.round(p.y - l.dy) }
+    const nova = { ...l.peca, ...(cidade.grade ? encaixar(solto, l.peca) : solto) }
     const velha = l.peca
     setCidade((c) => ({ ...c, pecas: c.pecas.map((x) => (x === velha ? nova : x)) }))
     l.peca = nova
@@ -176,11 +182,18 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     } else {
       const l = levando.current
       levando.current = null
-      if (l?.andou) setPassado((h) => [...h, l.antes].slice(-30))
-      else if (l) setMarcada(l.peca)
+      if (l?.andou) {
+        // No quadriculado, soltar em cima de outra peça devolve ao lugar.
+        if (cidade.grade && ocupado(cidade, l.peca, l.peca)) {
+          setCidade(l.antes)
+          setMarcada(null)
+          setNaoCoube(true)
+        } else setPassado((h) => [...h, l.antes].slice(-30))
+      } else if (l) setMarcada(l.peca)
       else {
         const nova = porPeca(cidade, { ...p, tipo, semente: sortear() })
         if (mudar(nova)) setMarcada(nova.pecas[nova.pecas.length - 1]!)
+        else setNaoCoube(!!cidade.grade)
       }
     }
   }
@@ -193,6 +206,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   const trocar = (mudanca: Partial<Peca>) => {
     if (!escolhida) return
     const nova = { ...escolhida, ...mudanca }
+    // Outro tamanho ocupa outros quadrados.
+    if (cidade.grade && (mudanca.tamanho || mudanca.tipo)) Object.assign(nova, encaixar(nova, nova))
     // Sem valor, a chave sai: o banco guarda o mesmo que a tela.
     for (const k of Object.keys(mudanca) as (keyof Peca)[]) if (nova[k] === undefined) delete nova[k]
     mudar({ ...cidade, pecas: cidade.pecas.map((x) => (x === escolhida ? nova : x)) })
@@ -226,14 +241,37 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     </div>
   )
 
-  const ferramentas = segmentos(
-    'Ferramentas',
-    FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
-    ferramenta,
-    (f) => {
-      setFerramenta(f)
-      setAjustes(false)
-    },
+  const ferramentas = (
+    <>
+      {segmentos(
+        'Ferramentas',
+        FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
+        ferramenta,
+        (f) => {
+          setFerramenta(f)
+          setAjustes(false)
+          // Trocar de ferramenta fecha a ficha: o mapa volta a ficar grande.
+          setMarcada(null)
+        },
+      )}
+      {segmentos(
+        'Construção',
+        [
+          { valor: 'livre', nome: 'Livre' },
+          { valor: 'grade', nome: 'Quadriculado' },
+        ],
+        cidade.grade ? 'grade' : 'livre',
+        (modo) => {
+          if ((modo === 'grade') === !!cidade.grade) return
+          mudar({ ...cidade, grade: modo === 'grade' || undefined })
+        },
+      )}
+      {naoCoube && (
+        <p className="suave editor-mapa__aviso" role="status">
+          Não cabe aí: já tem algo nesses quadrados.
+        </p>
+      )}
+    </>
   )
   const oQueConstruir =
     ferramenta === 'peca' &&
@@ -243,6 +281,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
       tipo,
       setTipo,
     )
+  const passoDoGiro = cidade.grade ? 90 : 15
 
   const construcao = escolhida && CONSTRUCOES.includes(escolhida.tipo)
   const nomeDoTipo = escolhida && TIPOS_DE_PECA.find((t) => t.tipo === escolhida.tipo)!.nome
@@ -306,10 +345,10 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
         )}
       </div>
       <div className="mapa__linha">
-        <button type="button" className="botao" onClick={() => trocar({ giro: (escolhida.giro + 345) % 360 })}>
+        <button type="button" className="botao" onClick={() => trocar({ giro: (escolhida.giro + 360 - passoDoGiro) % 360 })}>
           Girar ↺
         </button>
-        <button type="button" className="botao" onClick={() => trocar({ giro: (escolhida.giro + 15) % 360 })}>
+        <button type="button" className="botao" onClick={() => trocar({ giro: (escolhida.giro + passoDoGiro) % 360 })}>
           Girar ↻
         </button>
         <button type="button" className="botao" onClick={() => trocar({ semente: sortear() })}>
@@ -381,7 +420,9 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
               {traco.length > 0 && ferramenta !== 'mover' && ferramenta !== 'peca' && ferramenta !== 'apagar' && (
                 <svg className="regiao__risco" viewBox={`0 0 ${LARGURA_DA_CIDADE} ${ALTURA_DA_CIDADE}`} aria-hidden="true">
                   <polyline
-                    points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x},${p.y}`).join(' ')}
+                    points={[...(cidade.grade ? tracoNaGrade(traco) : traco), ...(cidade.grade ? tracoNaGrade(traco) : traco).slice(-1)]
+                      .map((p) => `${p.x},${p.y}`)
+                      .join(' ')}
                     style={{ strokeWidth: ESPESSURA[ferramenta] }}
                   />
                 </svg>
@@ -408,6 +449,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
                   mudar({
                     ...gerarCidade({ ...cidade.gerada!, visao: cidade.visao }, sortear()),
                     jogadores: cidade.jogadores,
+                    grade: cidade.grade,
                     mapaTodo: cidade.mapaTodo,
                   })
                   setMarcada(null)

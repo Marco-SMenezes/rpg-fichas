@@ -104,6 +104,8 @@ export interface Cidade {
   jogadores?: boolean
   /** Eles recebem todos os nomes, revelados ou não. */
   mapaTodo?: boolean
+  /** Construção no quadriculado: o que se põe, move ou traça fica preso nos quadrados. Sem ele, é livre. */
+  grade?: boolean
 }
 
 const MAX_PECAS = 400
@@ -181,6 +183,7 @@ export function normalizarCidade(dados: unknown): Cidade {
     ...(g && TAMANHOS_DE_CIDADE.some((t) => t.tipo === g.tamanho) && { gerada: { tamanho: g.tamanho, muralha: !!g.muralha, rio: !!g.rio } }),
     ...(d.jogadores === true && { jogadores: true }),
     ...(d.mapaTodo === true && { mapaTodo: true }),
+    ...(d.grade === true && { grade: true }),
   }
 }
 
@@ -201,11 +204,77 @@ export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, pecas, 
   }
 }
 
+// ---- quadriculado ----
+/** O lado de um quadrado: o mapa tem 20 × 26. */
+export const QUADRADO = 50
+
+/** Quantos quadrados de lado a peça ocupa. */
+export const quadradosDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) => Math.max(1, Math.ceil((2 * raioDaPeca(p) - 8) / QUADRADO))
+
+/** Onde fica o centro de uma peça presa: no meio do quadrado, ou na quina quando ocupa um número par deles. */
+export function encaixar(p: Ponto, peca: Pick<Peca, 'tipo' | 'tamanho'>): Ponto {
+  const n = quadradosDaPeca(peca)
+  const eixo = (v: number, fim: number) => {
+    const canto = Math.max(0, Math.min(fim / QUADRADO - n, Math.round(v / QUADRADO - n / 2)))
+    return (canto + n / 2) * QUADRADO
+  }
+  return { x: eixo(p.x, LARGURA_DA_CIDADE), y: eixo(p.y, ALTURA_DA_CIDADE) }
+}
+
+/** Se outra peça já ocupa os quadrados desta. A praça é chão: se constrói em cima. */
+export function ocupado(c: Cidade, nova: Peca, fora?: Peca): boolean {
+  return c.pecas.some((q) => {
+    if (q === fora || (q.tipo === 'praca') !== (nova.tipo === 'praca')) return false
+    // A folga deixa construir rente a uma peça posta no modo livre, um pouco fora do quadrado.
+    const juntas = ((quadradosDaPeca(q) + quadradosDaPeca(nova)) * QUADRADO) / 2 - 8
+    return Math.abs(q.x - nova.x) < juntas && Math.abs(q.y - nova.y) < juntas
+  })
+}
+
+/**
+ * O traço do dedo virado em quadrados: um ponto no meio de cada um, andando só para os lados e para cima ou
+ * para baixo. Um quadrado só entra quando o dedo passa perto do meio dele, para o tremor não fazer dente.
+ */
+export function tracoNaGrade(caminho: Ponto[]): Ponto[] {
+  const meio = (v: number, fim: number) => (Math.max(0, Math.min(fim / QUADRADO - 1, Math.floor(v / QUADRADO))) + 0.5) * QUADRADO
+  const centro = (p: Ponto) => ({ x: meio(p.x, LARGURA_DA_CIDADE), y: meio(p.y, ALTURA_DA_CIDADE) })
+  if (!caminho.length) return []
+  const feito = [centro(caminho[0]!)]
+  const ir = (alvo: Ponto) => {
+    let u = feito[feito.length - 1]!
+    while (u.x !== alvo.x || u.y !== alvo.y) {
+      u =
+        Math.abs(alvo.x - u.x) >= Math.abs(alvo.y - u.y)
+          ? { x: u.x + Math.sign(alvo.x - u.x) * QUADRADO, y: u.y }
+          : { x: u.x, y: u.y + Math.sign(alvo.y - u.y) * QUADRADO }
+      // Voltar por onde veio desfaz o passo.
+      const antes = feito[feito.length - 2]
+      if (antes && antes.x === u.x && antes.y === u.y) feito.pop()
+      else feito.push(u)
+    }
+  }
+  for (let i = 1; i < caminho.length; i++) {
+    const a = caminho[i - 1]!
+    const b = caminho[i]!
+    const passos = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 5)
+    for (let k = 1; k <= passos; k++) {
+      const p = { x: a.x + ((b.x - a.x) * k) / passos, y: a.y + ((b.y - a.y) * k) / passos }
+      const q = centro(p)
+      if (Math.abs(p.x - q.x) <= 18 && Math.abs(p.y - q.y) <= 18) ir(q)
+    }
+  }
+  ir(centro(caminho[caminho.length - 1]!))
+  return feito
+}
+
 // ---- edição ----
 export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<Peca>): Cidade {
   if (c.pecas.length >= MAX_PECAS || !dentro(nova)) return c
-  const semente = nova.semente ?? (Math.round(nova.x) * 7919 + Math.round(nova.y) * 1291 + c.pecas.length * 53) % 1000000
-  return { ...c, pecas: [...c.pecas, lerPeca({ ...nova, semente })] }
+  const onde = c.grade ? encaixar(nova, { tipo: nova.tipo, tamanho: nova.tamanho ?? 'm' }) : nova
+  const semente = nova.semente ?? (Math.round(onde.x) * 7919 + Math.round(onde.y) * 1291 + c.pecas.length * 53) % 1000000
+  const peca = lerPeca({ ...nova, ...onde, semente })
+  if (c.grade && ocupado(c, peca)) return c
+  return { ...c, pecas: [...c.pecas, peca] }
 }
 
 /** A peça tocada: a de baixo da tela (a da frente) ganha. A praça só se não houver outra. */
@@ -216,7 +285,8 @@ export function pecaEm(c: Cidade, p: Ponto): Peca | null {
 }
 
 export function tracarNaCidade(c: Cidade, qual: 'ruas' | 'rios' | 'muralhas', caminho: Ponto[]): Cidade {
-  const limpo = simplificar(caminho.filter(dentro), 8)
+  // No quadriculado os pontos ficam um por quadrado: afinar o traço faria a curva do desenho sair deles.
+  const limpo = (c.grade ? tracoNaGrade(caminho.filter(dentro)) : simplificar(caminho.filter(dentro), 8))
     .slice(0, MAX_PONTOS)
     .map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
   const comprimento = limpo.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - limpo[i]!.x, p.y - limpo[i]!.y), 0)

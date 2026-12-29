@@ -700,6 +700,14 @@ html:has(.editor-mapa) {
   width: 100%;
   min-width: 0;
 }
+/* As ferramentas em cima do mapa, no celular. */
+.editor-mapa__ferramentas {
+  display: grid;
+  gap: 6px;
+}
+.editor-mapa__aviso {
+  margin: 0;
+}
 /* Opções em grade, cada botão com a própria borda e todos do mesmo tamanho. */
 .editor-mapa .regiao__opcoes {
   display: grid;

@@ -1,7 +1,17 @@
 /** Desenha o mapa de cidade: chão, rio, ruas e, de cima para baixo, muralha e construções. */
 import { assentar, camadaDe, corDoChao, enterrar, granular, patio } from './assentar'
 import { desenharPeca, pincel } from './casas'
-import { ALTURA_DA_CIDADE, CONSTRUCOES, LARGURA_DA_CIDADE, porteDaPeca, raioDaPeca, type Cidade, type Peca, type VisaoDaCidade } from './cidade'
+import {
+  ALTURA_DA_CIDADE,
+  CONSTRUCOES,
+  LARGURA_DA_CIDADE,
+  porteDaPeca,
+  QUADRADO,
+  raioDaPeca,
+  type Cidade,
+  type Peca,
+  type VisaoDaCidade,
+} from './cidade'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
@@ -38,7 +48,8 @@ function riscar(g: Ctx, p: XY[], cor: string, largura: number) {
   g.stroke()
 }
 
-export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: Peca | null) {
+/** O quadriculado é ferramenta de quem constrói: só o editor pede. */
+export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: Peca | null, comGrade = false) {
   canvas.width = LARGURA_DA_CIDADE * ESCALA_DA_CIDADE
   canvas.height = ALTURA_DA_CIDADE * ESCALA_DA_CIDADE
   const g = canvas.getContext('2d')
@@ -108,6 +119,27 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   }
 
   for (const p of c.pecas) if (p.tipo === 'praca') desenharPeca(g, p, c.visao, p.x, p.y, ESCALA_DA_CIDADE)
+
+  // No chão, por baixo do que fica em pé.
+  if (comGrade) {
+    const linhas = (cor: string, largura: number, desvio: number) => {
+      g.beginPath()
+      for (let x = QUADRADO; x < LARGURA_DA_CIDADE; x += QUADRADO) {
+        g.moveTo(x + desvio, 0)
+        g.lineTo(x + desvio, ALTURA_DA_CIDADE)
+      }
+      for (let y = QUADRADO; y < ALTURA_DA_CIDADE; y += QUADRADO) {
+        g.moveTo(0, y + desvio)
+        g.lineTo(LARGURA_DA_CIDADE, y + desvio)
+      }
+      g.strokeStyle = cor
+      g.lineWidth = largura
+      g.stroke()
+    }
+    // Um risco claro ao lado do escuro, para aparecer na grama, na água e no papel.
+    linhas('rgba(255,248,224,.28)', 1.2, 1.4)
+    linhas('rgba(30,24,12,.42)', 1.4, 0)
+  }
 
   // Fora do desenho à mão, o que fica em pé se assenta no chão: pátio embaixo e a cor dele por cima.
   const base = chao(c.visao)

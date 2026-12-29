@@ -146,6 +146,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const usar = (f: Ferramenta) => {
     setFerramenta(f)
     setAjustes(false)
+    setMarcado(null)
   }
   const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas'
 

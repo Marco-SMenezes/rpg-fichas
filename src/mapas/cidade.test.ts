@@ -106,3 +106,39 @@ describe('o que os jogadores recebem', () => {
     expect(vistaDosJogadoresDaCidade({ ...cidade, mapaTodo: true }).pecas.map((p) => p.nome)).toEqual(['Secreta', 'Aberta'])
   })
 })
+
+describe('quadriculado', () => {
+  const grade = { ...cidadeVazia('pintado'), grade: true }
+
+  it('prende a peça no quadrado, e a que ocupa dois, na quina', () => {
+    expect(porPeca(grade, { x: 112, y: 188, tipo: 'casa' }).pecas[0]).toMatchObject({ x: 125, y: 175 })
+    expect(porPeca(grade, { x: 112, y: 188, tipo: 'templo' }).pecas[0]).toMatchObject({ x: 100, y: 200 })
+    // Na beira, continua inteira dentro do mapa.
+    expect(porPeca(grade, { x: 999, y: 1, tipo: 'templo' }).pecas[0]).toMatchObject({ x: 950, y: 50 })
+  })
+
+  it('não constrói em quadrado ocupado, mas a praça é chão', () => {
+    const casa = porPeca(grade, { x: 125, y: 175, tipo: 'casa' })
+    expect(porPeca(casa, { x: 130, y: 180, tipo: 'loja' })).toBe(casa)
+    expect(porPeca(casa, { x: 175, y: 175, tipo: 'casa' }).pecas).toHaveLength(2)
+    const praca = porPeca(grade, { x: 500, y: 500, tipo: 'praca' })
+    expect(porPeca(praca, { x: 500, y: 500, tipo: 'poco' }).pecas).toHaveLength(2)
+  })
+
+  it('o traço anda de quadrado em quadrado, sem diagonal', () => {
+    const rua = tracarNaCidade(grade, 'ruas', [
+      { x: 110, y: 120 },
+      { x: 330, y: 135 },
+      { x: 320, y: 320 },
+    ]).ruas[0]!
+    expect(rua[0]).toEqual({ x: 125, y: 125 })
+    expect(rua[rua.length - 1]).toEqual({ x: 325, y: 325 })
+    for (let i = 1; i < rua.length; i++) expect(Math.abs(rua[i]!.x - rua[i - 1]!.x) + Math.abs(rua[i]!.y - rua[i - 1]!.y)).toBe(50)
+  })
+
+  it('no modo livre nada muda, e os jogadores não recebem o quadriculado', () => {
+    expect(porPeca(cidadeVazia('pintado'), { x: 112, y: 188, tipo: 'casa' }).pecas[0]).toMatchObject({ x: 112, y: 188 })
+    expect(normalizarCidade(grade).grade).toBe(true)
+    expect(vistaDosJogadoresDaCidade(grade)).not.toHaveProperty('grade')
+  })
+})
