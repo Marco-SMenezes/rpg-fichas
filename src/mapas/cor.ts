@@ -1,6 +1,9 @@
 /** Conversão entre "#rrggbb" e tom (0 a 359), força e claridade (0 a 100). */
 export type Hsl = [number, number, number]
 
+/** A cor de destaque do tema, para o que é desenhado num canvas. */
+export const destaque = (el: Element) => getComputedStyle(el).getPropertyValue('--acento').trim() || '#d0783f'
+
 export function paraHex([h, s, l]: Hsl): `#${string}` {
   const [sf, lf] = [s / 100, l / 100]
   const a = sf * Math.min(lf, 1 - lf)
