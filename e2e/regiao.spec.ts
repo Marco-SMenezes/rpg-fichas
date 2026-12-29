@@ -188,3 +188,30 @@ test('na região, dois dedos dão zoom sem pintar nem abrir lugar, e dois toques
   await expect.poll(largura).toBeCloseTo(antes, 0)
   expect(erros).toEqual([])
 })
+
+test('apagar risca em cor e corta o rio só por onde passa', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: Regiao }).dados
+
+  await page.getByRole('button', { name: 'Rio', exact: true }).click()
+  await arrastar(page, [0.1, 0.4], [0.9, 0.4])
+  await expect.poll(() => dados().rios.length).toBe(1)
+
+  await page.getByRole('button', { name: 'Apagar', exact: true }).click()
+  const tela = page.getByRole('img', { name: 'Mapa Região 1' })
+  await tela.scrollIntoViewIfNeeded()
+  const q = (await tela.boundingBox())!
+  await page.mouse.move(q.x + q.width * 0.5, q.y + q.height * 0.3)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * 0.5, q.y + q.height * 0.5, { steps: 6 })
+  await expect(page.locator('.regiao__risco polyline')).toHaveCount(1)
+  await page.screenshot({ path: `test-results/apagar-${test.info().project.name}.png` })
+  await page.mouse.up()
+
+  await expect.poll(() => dados().rios.length).toBe(2)
+  await expect(page.locator('.regiao__risco polyline')).toHaveCount(0)
+  expect(erros).toEqual([])
+})

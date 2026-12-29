@@ -658,6 +658,21 @@ function noMapa(r: Regiao, l: Lugar): XY {
   return centros().sort((a, b) => Math.hypot(a[0] - X, a[1] - Y) - Math.hypot(b[0] - X, b[1] - Y))[0]!
 }
 
+/** Quanto o relevo do pintado ergue um ponto do chão. */
+const erguer = (r: Regiao, [x, y]: XY): XY => (r.estilo === 'pintado' && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
+
+/** Onde um ponto de rio ou estrada aparece no desenho, em casas. */
+export function caminhoNaTela(r: Regiao, p: Ponto): Ponto {
+  const [x, y] = erguer(r, [p.x * CELULA, p.y * CELULA])
+  return { x: x / CELULA, y: y / CELULA }
+}
+
+/** Onde o desenho de um lugar aparece, em casas. */
+export function lugarNaTela(r: Regiao, l: Lugar): Ponto {
+  const [x, y] = noMapa(r, l)
+  return { x: x / CELULA, y: y / CELULA }
+}
+
 /** `marcado`: o lugar escolhido, que ganha um anel. */
 export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null) {
   canvas.width = LARGURA * ESCALA
@@ -671,7 +686,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   g.drawImage(fundo(r), 0, 0, LARGURA, ALTURA)
   g.lineCap = g.lineJoin = 'round'
 
-  const sobeCom = ([x, y]: XY): XY => (pintado && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
+  const sobeCom = (p: XY) => erguer(r, p)
   const rios = cursos(r).map((l) => l.map(sobeCom))
   const estradas = r.estradas.map((l) => tracoEmPontos(l).map(sobeCom))
   desenharEstradas(g, estilo, estradas)

@@ -1,6 +1,6 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { ALTURA, CELULA, LARGURA, desenharRegiao, visaoDe } from '../../../mapas/desenhoRegiao'
+import { ALTURA, CELULA, LARGURA, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
 import {
   COLUNAS,
   ESTILOS_DE_REGIAO,
@@ -9,7 +9,7 @@ import {
   TERRENOS,
   ehPorCima,
   TIPOS_DE_LUGAR,
-  apagarEm,
+  apagarCaminho,
   lugarEm,
   pintar,
   porPorCima,
@@ -148,7 +148,9 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     setAjustes(false)
     setMarcado(null)
   }
-  const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas'
+  // Apagar também risca: o traço na cor mostra o que vai sair.
+  const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas' || ferramenta === 'apagar'
+  const comPincel = ferramenta === 'terreno' || ferramenta === 'apagar'
 
   const baixou = (e: PointerEvent) => {
     if (e.isPrimary) pincou.current = false
@@ -189,17 +191,23 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       if (!traco.length) return
       const caminhoDoDedo = [...traco, p]
       const mudou = mudar(
-        ferramenta !== 'terreno'
-          ? tracar(regiao, ferramenta, caminhoDoDedo)
-          : ehPorCima(terreno)
-            ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
-            : pintar(regiao, caminhoDoDedo, terreno, raio),
+        ferramenta === 'apagar'
+          ? apagarCaminho(
+              regiao,
+              caminhoDoDedo,
+              raio,
+              (q) => caminhoNaTela(regiao, q),
+              (l) => lugarNaTela(regiao, l),
+            )
+          : ferramenta !== 'terreno'
+            ? tracar(regiao, ferramenta, caminhoDoDedo)
+            : ehPorCima(terreno)
+              ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
+              : pintar(regiao, caminhoDoDedo, terreno, raio),
       )
+      if (ferramenta === 'apagar') setMarcado(null)
       // O risco do dedo fica na tela até o mapa novo ser desenhado.
       if (!mudou) setTraco([])
-    } else if (ferramenta === 'apagar') {
-      mudar(apagarEm(regiao, p))
-      setMarcado(null)
     } else {
       const l = levando.current
       levando.current = null
@@ -358,7 +366,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
                   <polyline
                     points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x * CELULA},${p.y * CELULA}`).join(' ')}
-                    style={{ strokeWidth: ferramenta === 'terreno' ? raio * 2 * CELULA : 9 }}
+                    style={{ strokeWidth: comPincel ? raio * 2 * CELULA : 9 }}
                   />
                 </svg>
               )}
@@ -399,14 +407,15 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                       setTerreno,
                     )}
                   </div>
-                  {segmentos(
-                    'Pincel',
-                    PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
-                    raio,
-                    setRaio,
-                  )}
                 </>
               )}
+              {comPincel &&
+                segmentos(
+                  'Pincel',
+                  PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
+                  raio,
+                  setRaio,
+                )}
               {ferramenta === 'lugar' &&
                 segmentos(
                   'Tipo de lugar',
@@ -416,7 +425,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 )}
             </>
           )}
-          {larga && ferramenta === 'terreno' && (
+          {larga && comPincel && (
             <div className="editor-mapa__campo">
               <span aria-hidden="true">Traço</span>
               {segmentos(
