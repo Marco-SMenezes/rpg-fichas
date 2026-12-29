@@ -513,6 +513,9 @@
   stroke-linejoin: round;
   opacity: 0.5;
 }
+.regiao__risco--mata polyline {
+  opacity: 0.32;
+}
 .regiao__ficha {
   max-width: 720px;
   padding: var(--e-12) var(--e-16);

@@ -2,6 +2,7 @@
  * Mapa de cidade: regras puras. O gerador escreve os mesmos dados que o mestre edita, então tudo o que sai
  * dele pode ser mudado. As medidas são as do desenho (1000 × 1300).
  */
+import { apagarMata, MAX_ARVORES_DA_MATA } from './floresta'
 import { distancia, distanciaAoTraco, simplificar, type Ponto } from './regiao'
 
 export const LARGURA_DA_CIDADE = 1000
@@ -173,6 +174,8 @@ export interface Cidade {
   /** Cada um em cima de um pano de muralha. */
   portoes?: PortaoGuardado[]
   pecas: Peca[]
+  /** A floresta: o pé de cada árvore. Ver floresta.ts. */
+  mata?: Ponto[]
   /** O que o gerador usou, para o "Gerar de novo". */
   gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean }
   /** Os jogadores podem ver este mapa. */
@@ -265,6 +268,13 @@ export function normalizarCidade(dados: unknown): Cidade {
       .filter((p) => dentro(p) && TIPOS_DE_PECA.some((t) => t.tipo === p.tipo))
       .slice(0, MAX_PECAS)
       .map(lerPeca),
+    ...(Array.isArray(d.mata) &&
+      d.mata.some(dentro) && {
+        mata: d.mata
+          .filter(dentro)
+          .slice(0, MAX_ARVORES_DA_MATA)
+          .map((a) => ({ x: Math.round(a.x), y: Math.round(a.y) })),
+      }),
     ...(g && TAMANHOS_DE_CIDADE.some((t) => t.tipo === g.tamanho) && { gerada: { tamanho: g.tamanho, muralha: !!g.muralha, rio: !!g.rio } }),
     ...(d.jogadores === true && { jogadores: true }),
     ...(d.mapaTodo === true && { mapaTodo: true }),
@@ -276,7 +286,7 @@ export function normalizarCidade(dados: unknown): Cidade {
  * O que sai do aparelho do mestre para os jogadores: a cidade desenhada inteira, mas nome e descrição só do
  * que foi revelado (ou de tudo, com o mapa todo). O nome que não foi revelado não sai daqui.
  */
-export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, portoes, pecas, mapaTodo }: Cidade): Cidade {
+export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, portoes, pecas, mata, mapaTodo }: Cidade): Cidade {
   return {
     cidade: 1,
     visao,
@@ -284,6 +294,7 @@ export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, portoes
     rios,
     muralhas,
     ...(portoes && { portoes }),
+    ...(mata && { mata }),
     pecas: pecas.map(({ nome, descricao, revelado, ...p }) =>
       mapaTodo || revelado ? { ...p, nome, ...(descricao && { descricao }) } : { ...p, nome: '' },
     ),
@@ -664,7 +675,10 @@ export function apagarCaminho(c: Cidade, caminho: Ponto[]): Cidade {
   for (let i = 1; i < caminho.length; i++) {
     const [a, b] = [caminho[i - 1]!, caminho[i]!]
     const passos = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 14))
-    for (let k = 0; k <= passos; k++) nova = apagarTraco(nova, { x: a.x + ((b.x - a.x) * k) / passos, y: a.y + ((b.y - a.y) * k) / passos }, false)
+    for (let k = 0; k <= passos; k++) {
+      const p = { x: a.x + ((b.x - a.x) * k) / passos, y: a.y + ((b.y - a.y) * k) / passos }
+      nova = apagarMata(apagarTraco(nova, p, false), p, false)
+    }
   }
   return nova
 }
@@ -676,6 +690,8 @@ export function apagarNaCidade(c: Cidade, p: Ponto, inteiro = false): Cidade {
   if (portoesDa(c).some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= q.vao)) return porPortao(c, p)
   const sem = apagarTraco(c, p, inteiro)
   if (sem !== c) return sem
+  const semMata = apagarMata(c, p, inteiro)
+  if (semMata !== c) return semMata
   return peca ? semPeca() : c
 }
 

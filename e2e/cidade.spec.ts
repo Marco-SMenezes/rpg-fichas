@@ -296,7 +296,7 @@ test('atalhos do teclado na cidade, sem disparar ao escrever o nome', async ({ p
   await expect.poll(() => dados().pecas.length).toBe(1)
   await page.keyboard.press('g')
   await expect.poll(() => dados().grade).toBe(true)
-  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Apagar'].entries()) {
+  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Apagar', 'Floresta'].entries()) {
     await page.keyboard.press(String(tecla + 1))
     await expect(page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -320,5 +320,38 @@ test('atalhos do teclado na cidade, sem disparar ao escrever o nome', async ({ p
   expect(dados().pecas).toHaveLength(1)
   await page.getByRole('button', { name: 'Fechar a construção' }).click()
   await expect(page.getByRole('region', { name: 'Rg 123 r' })).toBeHidden()
+  expect(erros).toEqual([])
+})
+
+test('a floresta enche a área por onde o dedo passa e a borracha tira um pedaço', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  const tela = page.getByRole('img', { name: 'Mapa Cidade 1' })
+  await expect(tela).toBeVisible()
+  const arvores = () => (nuvem.tabela('mapas')[0] as { dados: { mata?: unknown[] } }).dados.mata?.length ?? 0
+
+  await page.getByRole('button', { name: 'Floresta', exact: true }).click()
+  await tela.scrollIntoViewIfNeeded()
+  const q = (await tela.boundingBox())!
+  const riscar = async (y: number) => {
+    await page.mouse.move(q.x + q.width * 0.4, q.y + q.height * y)
+    await page.mouse.down()
+    await page.mouse.move(q.x + q.width * 0.8, q.y + q.height * y, { steps: 8 })
+    await page.mouse.up()
+  }
+  await riscar(0.45)
+  await expect.poll(arvores).toBeGreaterThan(40)
+  const cheia = arvores()
+
+  await page.getByRole('button', { name: 'Apagar', exact: true }).click()
+  await tocar(page, 0.6, 0.45)
+  await expect.poll(arvores).toBeLessThan(cheia)
+  expect(arvores()).toBeGreaterThan(cheia - 20)
+
+  await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect.poll(arvores).toBe(cheia)
   expect(erros).toEqual([])
 })

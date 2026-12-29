@@ -34,6 +34,7 @@ import {
   type TipoDePeca,
 } from '../../../mapas/cidade'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
+import { PINCEIS_DA_MATA, porMata } from '../../../mapas/floresta'
 import type { Ponto } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { apagarMapa, publicarRegiao, salvarMapa, type CidadeSalva } from '../../../nuvem/mapas'
@@ -48,7 +49,7 @@ import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 
 const ATALHOS = [
-  ['1 a 6', 'Trocar de ferramenta, na ordem do menu'],
+  ['1 a 7', 'Trocar de ferramenta, na ordem do menu'],
   ['G', 'Ligar ou desligar o quadriculado'],
   ['R', 'Girar a construção escolhida'],
   ['Shift + R', 'Girar para o outro lado'],
@@ -76,6 +77,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   const [larguraDoRio, setLarguraDoRio] = useState<number>(GROSSURAS.rios[1].largura)
   const [formaDaMuralha, setFormaDaMuralha] = useState<FormaDeMuralha>('tracar')
   const [apagar, setApagar] = useState<FormaDeApagar>('pedaco')
+  const [pincelDaMata, setPincelDaMata] = useState<number>(PINCEIS_DA_MATA[1].raio)
   // No celular a ficha só abre quando pedida: o mapa fica livre para mover e girar.
   const [editando, setEditando] = useState(false)
   const [aba, setAba] = useState<'forma' | 'cores' | 'sobre'>('forma')
@@ -177,7 +179,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     }
   }
   const noPortao = ferramenta === 'muralhas' && (formaDaMuralha === 'portao' || formaDaMuralha === 'coberto')
-  const tracando = ferramenta === 'ruas' || ferramenta === 'rios' || (ferramenta === 'muralhas' && !noPortao)
+  const tracando = ferramenta === 'ruas' || ferramenta === 'rios' || ferramenta === 'mata' || (ferramenta === 'muralhas' && !noPortao)
 
   /** A peça que o dedo levaria, na ferramenta Mover. A praça é o chão: só sai do lugar depois de escolhida. */
   function pegavel(x: number, y: number) {
@@ -271,6 +273,10 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     }
     if (tracando) {
       if (!traco.length) return
+      if (ferramenta === 'mata') {
+        if (!mudar(porMata(cidade, [...traco, p], pincelDaMata))) setTraco([])
+        return
+      }
       const nova =
         ferramenta === 'muralhas' && formaDaMuralha === 'retangulo'
           ? retanguloDeMuralha(cidade, traco[0]!, p)
@@ -626,10 +632,17 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
                 onPointerCancel={cancelou}
               />
               {traco.length > 0 && tracando && (
-                <svg className="regiao__risco" viewBox={`0 0 ${LARGURA_DA_CIDADE} ${ALTURA_DA_CIDADE}`} aria-hidden="true">
+                <svg
+                  className={`regiao__risco${ferramenta === 'mata' ? ' regiao__risco--mata' : ''}`}
+                  viewBox={`0 0 ${LARGURA_DA_CIDADE} ${ALTURA_DA_CIDADE}`}
+                  aria-hidden="true"
+                >
                   <polyline
                     points={[...riscado, ...riscado.slice(-1)].map((p) => `${p.x},${p.y}`).join(' ')}
-                    style={{ strokeWidth: ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : 12 }}
+                    style={{
+                      strokeWidth:
+                        ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : ferramenta === 'mata' ? pincelDaMata * 2 : 12,
+                    }}
                   />
                 </svg>
               )}
@@ -643,6 +656,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
             larguraDoRio={larguraDoRio}
             muralha={formaDaMuralha}
             apagar={apagar}
+            pincelDaMata={pincelDaMata}
             grade={!!cidade.grade}
             aoEscolher={usar}
             aoEscolherTipo={setTipo}
@@ -650,6 +664,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
             aoEscolherRio={setLarguraDoRio}
             aoEscolherMuralha={setFormaDaMuralha}
             aoEscolherApagar={setApagar}
+            aoEscolherPincel={setPincelDaMata}
             aoQuadricular={quadricular}
           />
           <div className="cidade__acoes">

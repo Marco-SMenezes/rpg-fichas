@@ -1,6 +1,6 @@
 /** Desenha o mapa de cidade: chão, rio, ruas e, de cima para baixo, muralha e construções. */
 import { destaque } from './cor'
-import { assentar, camadaDe, corDoChao, enterrar, granular, patio } from './assentar'
+import { assentar, camadaDe, corDoChao, enterrar, granular, mancha, patio } from './assentar'
 import { desenharPeca, pincel } from './casas'
 import {
   ALTURA_DA_CIDADE,
@@ -17,6 +17,7 @@ import {
   type Peca,
   type VisaoDaCidade,
 } from './cidade'
+import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
@@ -218,6 +219,15 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       patio(g, cor, p.x, p.y + raio * 0.3, raio, raio * 0.62)
     }
 
+  // A floresta: chão sombreado embaixo e árvores de poucos feitios, desenhados uma vez e repetidos.
+  const mata = mataVisivel(
+    c,
+    ruas.map((r) => r.map(([x, y]) => ({ x, y }))),
+    perto,
+  )
+  const feitio = (a: Ponto) => (a.x * 7 + a.y * 13) % 18
+  if (cor) for (const a of mata) mancha(g, cor, a.x, a.y + 3, 24, 0.3)
+
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   if (marcada) {
     const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
@@ -242,6 +252,27 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
         camada.restore()
         if (cor && (p.tipo === 'arvore' || p.tipo === 'poco' || p.tipo === 'banca'))
           enterrar(camada, cor, p.x, p.y + raioDaPeca(p) * 0.35, raioDaPeca(p) * 0.8, 9)
+      },
+    ])
+  for (const a of mata)
+    fila.push([
+      a.y,
+      () => {
+        const n = feitio(a)
+        const porte = porteDaPeca('arvore') * (0.82 + ((a.x + a.y * 3) % 7) * 0.06)
+        camada.save()
+        camada.translate(a.x, a.y)
+        camada.scale(porte, porte)
+        desenharPeca(
+          camada,
+          { x: 0, y: 0, tipo: 'arvore', giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: n },
+          c.visao,
+          0,
+          0,
+          ESCALA_DA_CIDADE,
+        )
+        camada.restore()
+        if (cor) enterrar(camada, cor, a.x, a.y + 7, 12, 4)
       },
     ])
   muralhaEmPe(
