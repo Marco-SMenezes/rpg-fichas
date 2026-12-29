@@ -10,15 +10,25 @@ import {
   TELHADOS,
   TIPOS_DE_PECA,
   VISOES,
+  GROSSURAS,
+  apagarCaminho,
   apagarNaCidade,
   encaixar,
   gerarCidade,
   ocupado,
   pecaEm,
   porPeca,
+  porPortao,
+  sobreAMuralha,
+  QUADRADO,
+  quadradosDaPeca,
+  raioDaPeca,
+  retanguloDeMuralha,
   tracarNaCidade,
   tracoNaGrade,
+  hexDaPeca,
   type Cidade,
+  type CorDaPeca,
   type Peca,
   type TipoDePeca,
 } from '../../../mapas/cidade'
@@ -29,36 +39,41 @@ import { apagarMapa, publicarRegiao, salvarMapa, type CidadeSalva } from '../../
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
+import { MenuDaCidade, ORDEM_DAS_FERRAMENTAS, type FerramentaDeCidade, type FormaDeApagar, type FormaDeMuralha } from './MenuDaCidade'
 import { sortear } from './NovaCidade'
+import { SeletorDeCor } from './SeletorDeCor'
 import { useTelaLarga } from '../../useTelaLarga'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 
-const FERRAMENTAS = [
-  { id: 'mover', nome: 'Mover' },
-  { id: 'peca', nome: 'Construir' },
-  { id: 'ruas', nome: 'Rua' },
-  { id: 'rios', nome: 'Rio' },
-  { id: 'muralhas', nome: 'Muralha' },
-  { id: 'apagar', nome: 'Apagar' },
-] as const
-type Ferramenta = (typeof FERRAMENTAS)[number]['id']
-const ESPESSURA = { ruas: 35, rios: 70, muralhas: 12 }
+const OCUPADO = 'Não cabe aí: já tem algo nesses quadrados.'
+const NA_MURALHA = 'Não cabe aí: tem muralha.'
 
 export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSalva }) {
   const larga = useTelaLarga()
   const [ajustes, setAjustes] = useState(false)
   const [cidade, setCidade] = useState(salva.dados)
   const [nome, setNome] = useState(salva.nome)
-  const [ferramenta, setFerramenta] = useState<Ferramenta>(salva.dados.pecas.length ? 'mover' : 'peca')
+  const [ferramenta, setFerramenta] = useState<FerramentaDeCidade>(salva.dados.pecas.length ? 'mover' : 'peca')
   const [tipo, setTipo] = useState<TipoDePeca>('casa')
   const [traco, setTraco] = useState<Ponto[]>([])
+  const [larguraDaRua, setLarguraDaRua] = useState<number>(GROSSURAS.ruas[1].largura)
+  const [larguraDoRio, setLarguraDoRio] = useState<number>(GROSSURAS.rios[1].largura)
+  const [formaDaMuralha, setFormaDaMuralha] = useState<FormaDeMuralha>('tracar')
+  const [apagar, setApagar] = useState<FormaDeApagar>('pedaco')
+  // No celular a ficha só abre quando pedida: o mapa fica livre para mover e girar.
+  const [editando, setEditando] = useState(false)
+  const [aba, setAba] = useState<'forma' | 'cores' | 'sobre'>('forma')
+  const [montando, setMontando] = useState<'telhado' | 'parede' | null>(null)
   const [passado, setPassado] = useState<Cidade[]>([])
+  const [futuro, setFuturo] = useState<Cidade[]>([])
+  // Espaço segurado: o mouse leva o mapa, com qualquer ferramenta.
+  const [espaco, setEspaco] = useState(false)
   const [marcada, setMarcada] = useState<Peca | null>(null)
   const [zoom, setZoom] = useState(1)
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
-  const [naoCoube, setNaoCoube] = useState(false)
+  const [aviso, setAviso] = useState('')
   const [apagando, setApagando] = useState(false)
   const [pronto, setPronto] = useState(false)
   const tela = useRef<HTMLCanvasElement>(null)
@@ -66,7 +81,17 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   const folha = useRef<HTMLDivElement>(null)
   // A peça que o dedo está levando, e se já saiu do lugar.
   const levando = useRef<{ peca: Peca; antes: Cidade; dx: number; dy: number; andou: boolean } | null>(null)
-  const { mouse, pincou, toque, aproximar } = useZoomDaFolha(quadro, folha, zoom, setZoom, ferramenta === 'mover', () => cancelou())
+  // A borracha arrastada: como a cidade era antes e por onde o dedo passou.
+  const borracha = useRef<{ antes: Cidade; onde: Ponto; inicio: Ponto; andou: boolean } | null>(null)
+  const { mouse, pincou, toque, aproximar } = useZoomDaFolha(
+    quadro,
+    folha,
+    zoom,
+    setZoom,
+    ferramenta === 'mover' || espaco,
+    () => cancelou(),
+    (x, y) => !!pegavel(x, y),
+  )
 
   useEffect(() => {
     let vivo = true
@@ -85,10 +110,15 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     return () => cancelAnimationFrame(q)
   }, [cidade, pronto, escolhida])
 
+  /** Guarda o passo para o Desfazer; uma mudança nova apaga o que se podia refazer. */
+  const guardar = (antes: Cidade) => {
+    setPassado((p) => [...p, antes].slice(-30))
+    setFuturo([])
+  }
   const mudar = (nova: Cidade) => {
     if (nova === cidade) return false
-    setNaoCoube(false)
-    setPassado((p) => [...p, cidade].slice(-30))
+    setAviso('')
+    guardar(cidade)
     setCidade(nova)
     return true
   }
@@ -132,25 +162,59 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   }
   const tracando = ferramenta === 'ruas' || ferramenta === 'rios' || ferramenta === 'muralhas'
 
+  /** A peça que o dedo levaria, na ferramenta Mover. A praça é o chão: só sai do lugar depois de escolhida. */
+  function pegavel(x: number, y: number) {
+    if (ferramenta !== 'mover' || espaco) return null
+    const q = tela.current!.getBoundingClientRect()
+    const tocada = pecaEm(cidade, { x: ((x - q.left) / q.width) * LARGURA_DA_CIDADE, y: ((y - q.top) / q.height) * ALTURA_DA_CIDADE })
+    return tocada && (tocada.tipo !== 'praca' || tocada === escolhida) ? tocada : null
+  }
+  const pega = useRef(pegavel)
+  pega.current = pegavel
+  // No dedo, começar em cima de uma construção leva a construção, e não rola o mapa.
+  useEffect(() => {
+    const el = tela.current!
+    const comecar = (e: TouchEvent) => {
+      if (e.touches.length === 1 && pega.current(e.touches[0]!.clientX, e.touches[0]!.clientY)) e.preventDefault()
+    }
+    el.addEventListener('touchstart', comecar, { passive: false })
+    return () => el.removeEventListener('touchstart', comecar)
+  }, [])
+
+  const levar = (tocada: Peca | null, p: Ponto) => {
+    levando.current = tocada ? { peca: tocada, antes: cidade, dx: p.x - tocada.x, dy: p.y - tocada.y, andou: false } : null
+  }
   const baixou = (e: PointerEvent) => {
     if (e.isPrimary) pincou.current = false
-    if (!e.isPrimary || e.button !== 0 || ferramenta === 'mover') return
+    if (!e.isPrimary || e.button !== 0 || espaco) return
     const p = ponto(e)
+    if (ferramenta === 'mover') {
+      levar(pegavel(e.clientX, e.clientY), p)
+      if (levando.current) e.currentTarget.setPointerCapture(e.pointerId)
+      return
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
     if (tracando) setTraco([p])
+    else if (ferramenta === 'apagar') borracha.current = { antes: cidade, onde: p, inicio: p, andou: false }
     else if (ferramenta === 'peca') {
       const tocada = pecaEm(cidade, p)
       // A praça é chão: tocar nela põe uma construção em cima.
-      levando.current =
-        tocada && (tocada.tipo !== 'praca' || tipo === 'praca')
-          ? { peca: tocada, antes: cidade, dx: p.x - tocada.x, dy: p.y - tocada.y, andou: false }
-          : null
+      levar(tocada && (tocada.tipo !== 'praca' || tipo === 'praca') ? tocada : null, p)
     }
   }
   const andou = (e: PointerEvent) => {
     if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     const p = ponto(e)
     if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
+    const b = borracha.current
+    if (b) {
+      if (apagar !== 'pedaco' || (!b.andou && Math.hypot(p.x - b.inicio.x, p.y - b.inicio.y) < 14)) return
+      const de = b.onde
+      setCidade((c) => apagarCaminho(c, [de, p]))
+      b.onde = p
+      b.andou = true
+      return
+    }
     const l = levando.current
     if (!l || (!l.andou && Math.hypot(p.x - l.peca.x - l.dx, p.y - l.peca.y - l.dy) < 14)) return
     const solto = { x: Math.round(p.x - l.dx), y: Math.round(p.y - l.dy) }
@@ -161,46 +225,67 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     l.andou = true
     setMarcada(nova)
   }
+  /** Depois de arrastar uma peça: guarda, ou devolve ao lugar se caiu em cima de outra. */
+  const largar = (l: NonNullable<typeof levando.current>) => {
+    const muro = sobreAMuralha(cidade, l.peca)
+    if (muro || (cidade.grade && ocupado(cidade, l.peca, l.peca))) {
+      setCidade(l.antes)
+      setMarcada(null)
+      setAviso(muro ? NA_MURALHA : OCUPADO)
+    } else guardar(l.antes)
+  }
   const soltou = (e: PointerEvent) => {
-    if (!e.isPrimary || e.button !== 0 || mouse.arrastou() || pincou.current) return
+    if (!e.isPrimary || e.button !== 0 || espaco) return
+    const l = levando.current
+    levando.current = null
+    const b = borracha.current
+    borracha.current = null
+    if (mouse.arrastou() || pincou.current) return
     const p = ponto(e)
     if (ferramenta === 'mover') {
+      if (l?.andou) return largar(l)
       // Dois toques seguidos aproximam, e mais dois voltam.
       const a = toque.current
       if (a && e.timeStamp - a.t < 300 && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 48) {
         toque.current = null
         aproximar(zoom > 1 ? 1 / zoom : 2.5, e.clientX, e.clientY, e.pointerType === 'touch')
       } else toque.current = { x: e.clientX, y: e.clientY, t: e.timeStamp }
-      return setMarcada(pecaEm(cidade, p))
+      return escolher(pecaEm(cidade, p))
     }
     if (tracando) {
       if (!traco.length) return
-      if (!mudar(tracarNaCidade(cidade, ferramenta, [...traco, p]))) setTraco([])
+      const nova =
+        ferramenta === 'muralhas' && formaDaMuralha === 'retangulo'
+          ? retanguloDeMuralha(cidade, traco[0]!, p)
+          : tracarNaCidade(cidade, ferramenta, [...traco, p], ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : undefined)
+      if (!mudar(nova)) setTraco([])
+    } else if (ferramenta === 'portao') {
+      if (!mudar(porPortao(cidade, p))) setAviso('Toque em cima de uma muralha.')
     } else if (ferramenta === 'apagar') {
-      mudar(apagarNaCidade(cidade, p))
+      if (b?.andou) {
+        if (cidade !== b.antes) guardar(b.antes)
+      } else mudar(apagarNaCidade(cidade, p, apagar === 'inteiro'))
       setMarcada(null)
-    } else {
-      const l = levando.current
-      levando.current = null
-      if (l?.andou) {
-        // No quadriculado, soltar em cima de outra peça devolve ao lugar.
-        if (cidade.grade && ocupado(cidade, l.peca, l.peca)) {
-          setCidade(l.antes)
-          setMarcada(null)
-          setNaoCoube(true)
-        } else setPassado((h) => [...h, l.antes].slice(-30))
-      } else if (l) setMarcada(l.peca)
-      else {
-        const nova = porPeca(cidade, { ...p, tipo, semente: sortear() })
-        if (mudar(nova)) setMarcada(nova.pecas[nova.pecas.length - 1]!)
-        else setNaoCoube(!!cidade.grade)
-      }
+    } else if (l?.andou) largar(l)
+    else if (l) escolher(l.peca)
+    else {
+      const nova = porPeca(cidade, { ...p, tipo, semente: sortear() })
+      if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
+      else setAviso(sobreAMuralha(cidade, { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p))) }) ? NA_MURALHA : cidade.grade ? OCUPADO : '')
     }
+  }
+  /** A peça que se tentou pôr, para saber por que não coube. */
+  const nova0 = (p: Ponto): Peca => ({ ...p, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 0 })
+  const escolher = (p: Peca | null) => {
+    setMarcada(p)
+    if (!p) setEditando(false)
   }
   const cancelou = () => {
     setTraco([])
     if (levando.current) setCidade(levando.current.antes)
+    if (borracha.current) setCidade(borracha.current.antes)
     levando.current = null
+    borracha.current = null
   }
 
   const trocar = (mudanca: Partial<Peca>) => {
@@ -224,149 +309,254 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     </div>
   )
 
-  const cores = (rotulo: string, lista: readonly { cor: string; nome: string }[], atual: number | undefined, escolher: (v?: number) => void) => (
-    <div className="cidade__cores" role="group" aria-label={rotulo}>
-      <span aria-hidden="true">{rotulo}</span>
-      {lista.map((x, i) => (
-        <button
-          key={x.cor}
-          type="button"
-          aria-label={x.nome}
-          title={x.nome}
-          aria-pressed={atual === i}
-          style={{ background: x.cor }}
-          onClick={() => escolher(atual === i ? undefined : i)}
-        />
-      ))}
-    </div>
-  )
-
-  const ferramentas = (
-    <>
-      {segmentos(
-        'Ferramentas',
-        FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
-        ferramenta,
-        (f) => {
-          setFerramenta(f)
-          setAjustes(false)
-          // Trocar de ferramenta fecha a ficha: o mapa volta a ficar grande.
-          setMarcada(null)
-        },
-      )}
-      {segmentos(
-        'Construção',
-        [
-          { valor: 'livre', nome: 'Livre' },
-          { valor: 'grade', nome: 'Quadriculado' },
-        ],
-        cidade.grade ? 'grade' : 'livre',
-        (modo) => {
-          if ((modo === 'grade') === !!cidade.grade) return
-          mudar({ ...cidade, grade: modo === 'grade' || undefined })
-        },
-      )}
-      {naoCoube && (
-        <p className="suave editor-mapa__aviso" role="status">
-          Não cabe aí: já tem algo nesses quadrados.
-        </p>
-      )}
-    </>
-  )
-  const oQueConstruir =
-    ferramenta === 'peca' &&
-    segmentos(
-      'O que construir',
-      TIPOS_DE_PECA.map((t) => ({ valor: t.tipo, nome: t.nome })),
-      tipo,
-      setTipo,
+  const cores = (parte: 'telhado' | 'parede', rotulo: string, lista: readonly { cor: string; nome: string }[]) => {
+    const atual = escolhida![parte]
+    const propria = typeof atual === 'string'
+    const escolherCor = (v?: CorDaPeca) => trocar({ [parte]: v })
+    return (
+      <>
+        <div className="cidade__cores" role="group" aria-label={rotulo}>
+          <span aria-hidden="true">{rotulo}</span>
+          {lista.map((x, i) => (
+            <button
+              key={x.cor}
+              type="button"
+              aria-label={x.nome}
+              title={x.nome}
+              aria-pressed={atual === i}
+              style={{ background: x.cor }}
+              onClick={() => escolherCor(atual === i ? undefined : i)}
+            />
+          ))}
+          <button
+            type="button"
+            className="cidade__outra"
+            aria-label={`Outra cor: ${rotulo}`}
+            title="Outra cor"
+            aria-pressed={propria}
+            aria-expanded={montando === parte}
+            style={propria ? { background: atual } : undefined}
+            onClick={() => setMontando(montando === parte ? null : parte)}
+          >
+            <Icone nome="mais" />
+          </button>
+        </div>
+        {montando === parte && (
+          <SeletorDeCor
+            key={`${escolhida!.semente} ${escolhida!.x} ${escolhida!.y} ${parte}`}
+            cor={hexDaPeca(lista, atual) ?? lista[0]!.cor}
+            aoEscolher={(c) => escolherCor(c as `#${string}`)}
+          />
+        )}
+      </>
     )
+  }
+
   const passoDoGiro = cidade.grade ? 90 : 15
+  const girar = (sentido: 1 | -1) => escolhida && trocar({ giro: (escolhida.giro + 360 + sentido * passoDoGiro) % 360 })
+  const tirar = () => {
+    mudar({ ...cidade, pecas: cidade.pecas.filter((x) => x !== escolhida) })
+    escolher(null)
+  }
+
+  const desfazer = () => {
+    if (!passado.length) return
+    setFuturo((f) => [cidade, ...f])
+    setCidade(passado[passado.length - 1]!)
+    setPassado((p) => p.slice(0, -1))
+    escolher(null)
+  }
+  const refazer = () => {
+    if (!futuro.length) return
+    setPassado((p) => [...p, cidade])
+    setCidade(futuro[0]!)
+    setFuturo((f) => f.slice(1))
+    escolher(null)
+  }
+  const usar = (f: FerramentaDeCidade) => {
+    setFerramenta(f)
+    setAjustes(false)
+    setAviso('')
+    // Trocar de ferramenta fecha a ficha: o mapa volta a ficar grande.
+    if (f !== 'mover') escolher(null)
+  }
+  const quadricular = () => mudar({ ...cidade, grade: !cidade.grade || undefined })
+  /** Põe a peça em outro lugar, se couber. */
+  const mover = (dx: number, dy: number) => {
+    if (!escolhida) return
+    const passo = cidade.grade ? QUADRADO : 5
+    const em = { x: escolhida.x + dx * passo, y: escolhida.y + dy * passo }
+    const nova = { ...escolhida, ...(cidade.grade ? encaixar(em, escolhida) : em) }
+    if (nova.x < 0 || nova.y < 0 || nova.x > LARGURA_DA_CIDADE || nova.y > ALTURA_DA_CIDADE) return
+    if (nova.x === escolhida.x && nova.y === escolhida.y) return
+    if (sobreAMuralha(cidade, nova)) return setAviso(NA_MURALHA)
+    if (cidade.grade && ocupado(cidade, nova, escolhida)) return setAviso(OCUPADO)
+    mudar({ ...cidade, pecas: cidade.pecas.map((x) => (x === escolhida ? nova : x)) })
+    setMarcada(nova)
+  }
+  /** A cópia fica ao lado, no primeiro lugar livre. */
+  const duplicar = () => {
+    if (!escolhida) return
+    const lado = quadradosDaPeca(escolhida) * QUADRADO
+    const passo = cidade.grade ? lado : raioDaPeca(escolhida) * 2.2
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const nova = porPeca(cidade, { ...escolhida, x: escolhida.x + dx * passo, y: escolhida.y + dy * passo })
+      if (mudar(nova)) return setMarcada(nova.pecas[nova.pecas.length - 1]!)
+    }
+    setAviso('Não há espaço ao lado para a cópia.')
+  }
+
+  // Atalhos do computador. Escrevendo num campo (o nome da casa), a letra é só letra.
+  const atalho = useRef((_: KeyboardEvent) => {})
+  atalho.current = (e) => {
+    if (e.altKey || (e.target as Element).closest?.('input, textarea, select, dialog')) return
+    const tecla = e.key.toLowerCase()
+    const feito = () => e.preventDefault()
+    if (e.ctrlKey || e.metaKey) {
+      if (tecla === 'z' && !e.shiftKey) return (feito(), desfazer())
+      if (tecla === 'y' || (tecla === 'z' && e.shiftKey)) return (feito(), refazer())
+      if (tecla === 'd') return (feito(), duplicar())
+      return
+    }
+    if (tecla === ' ') return (feito(), setEspaco(true))
+    const n = Number(tecla)
+    if (n >= 1 && n <= ORDEM_DAS_FERRAMENTAS.length) return usar(ORDEM_DAS_FERRAMENTAS[n - 1]!)
+    if (tecla === 'g') return void quadricular()
+    if (!escolhida) return
+    const seta = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[tecla]
+    if (seta) return (feito(), mover(seta[0]!, seta[1]!))
+    if (tecla === 'r') return (feito(), girar(e.shiftKey ? -1 : 1))
+    if (tecla === 'delete' || tecla === 'backspace') return (feito(), tirar())
+    if (tecla === 'escape') return (feito(), escolher(null))
+  }
+  useEffect(() => {
+    const desceu = (e: KeyboardEvent) => atalho.current(e)
+    const subiu = (e: KeyboardEvent) => {
+      if (e.key !== ' ') return
+      // Sem isto, o espaço aperta o botão que estiver com o foco.
+      if (!(e.target as Element).closest?.('input, textarea, select, dialog')) e.preventDefault()
+      setEspaco(false)
+    }
+    const largou = () => setEspaco(false)
+    window.addEventListener('keydown', desceu)
+    window.addEventListener('keyup', subiu)
+    window.addEventListener('blur', largou)
+    return () => {
+      window.removeEventListener('keydown', desceu)
+      window.removeEventListener('keyup', subiu)
+      window.removeEventListener('blur', largou)
+    }
+  }, [])
 
   const construcao = escolhida && CONSTRUCOES.includes(escolhida.tipo)
   const nomeDoTipo = escolhida && TIPOS_DE_PECA.find((t) => t.tipo === escolhida.tipo)!.nome
-  const ficha = escolhida && (
+  const ficha = escolhida && (larga || editando) && (
     <div className="regiao__ficha" role="region" aria-label={escolhida.nome || nomeDoTipo!}>
       <div className="regiao__titulo">
         <h3>{escolhida.nome || nomeDoTipo}</h3>
-        <button type="button" className="botao botao--fantasma botao--icone" aria-label="Fechar a construção" onClick={() => setMarcada(null)}>
+        <button
+          type="button"
+          className="botao botao--fantasma botao--icone"
+          aria-label="Fechar a construção"
+          onClick={() => (larga ? escolher(null) : setEditando(false))}
+        >
           <Icone nome="fechar" />
         </button>
       </div>
+      {construcao && (
+        <div className="segmentos segmentos--iguais cidade__abas" role="group" aria-label="O que editar">
+          {(
+            [
+              ['forma', 'Forma'],
+              ['cores', 'Cores'],
+              ['sobre', 'Nome e texto'],
+            ] as const
+          ).map(([v, n]) => (
+            <button key={v} type="button" aria-pressed={aba === v} onClick={() => setAba(v)}>
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="regiao__campos">
-        {construcao && (
+        {(!construcao || aba === 'forma') && (
+          <>
+            {construcao && (
+              <label>
+                O que é
+                <select value={escolhida.tipo} onChange={(e) => trocar({ tipo: e.target.value as TipoDePeca })}>
+                  {TIPOS_DE_PECA.filter((t) => CONSTRUCOES.includes(t.tipo)).map((t) => (
+                    <option key={t.tipo} value={t.tipo}>
+                      {t.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {construcao &&
+              segmentos(
+                'Formato',
+                FORMATOS.map((f) => ({ valor: f.tipo, nome: f.nome })),
+                escolhida.formato,
+                (formato) => trocar({ formato }),
+              )}
+            {segmentos(
+              'Tamanho',
+              TAMANHOS.map((t) => ({ valor: t.tipo, nome: t.nome })),
+              escolhida.tamanho,
+              (tamanho) => trocar({ tamanho }),
+            )}
+            <button type="button" className="botao" onClick={() => trocar({ semente: sortear() })}>
+              Outro desenho
+            </button>
+          </>
+        )}
+        {construcao && aba === 'cores' && (
+          <>
+            {cores('telhado', 'Telhado', TELHADOS)}
+            {cores('parede', 'Paredes', PAREDES)}
+          </>
+        )}
+        {construcao && aba === 'sobre' && (
           <>
             <label>
               Nome
               <input value={escolhida.nome} maxLength={40} onChange={(e) => trocar({ nome: e.target.value })} />
             </label>
             <label>
-              O que é
-              <select value={escolhida.tipo} onChange={(e) => trocar({ tipo: e.target.value as TipoDePeca })}>
-                {TIPOS_DE_PECA.filter((t) => CONSTRUCOES.includes(t.tipo)).map((t) => (
-                  <option key={t.tipo} value={t.tipo}>
-                    {t.nome}
-                  </option>
-                ))}
-              </select>
+              Descrição
+              <textarea
+                rows={3}
+                maxLength={300}
+                value={escolhida.descricao ?? ''}
+                onChange={(e) => trocar({ descricao: e.target.value || undefined })}
+              />
             </label>
-            {segmentos(
-              'Formato',
-              FORMATOS.map((f) => ({ valor: f.tipo, nome: f.nome })),
-              escolhida.formato,
-              (formato) => trocar({ formato }),
-            )}
-            {cores('Telhado', TELHADOS, escolhida.telhado, (telhado) => trocar({ telhado }))}
-            {cores('Paredes', PAREDES, escolhida.parede, (parede) => trocar({ parede }))}
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!!escolhida.revelado} onChange={(e) => trocar({ revelado: e.target.checked || undefined })} />
+              Nome e descrição revelados aos jogadores
+            </label>
           </>
         )}
-        {segmentos(
-          'Tamanho',
-          TAMANHOS.map((t) => ({ valor: t.tipo, nome: t.nome })),
-          escolhida.tamanho,
-          (tamanho) => trocar({ tamanho }),
-        )}
-        {construcao && (
-          <label>
-            Descrição
-            <textarea
-              rows={2}
-              maxLength={300}
-              value={escolhida.descricao ?? ''}
-              onChange={(e) => trocar({ descricao: e.target.value || undefined })}
-            />
-          </label>
-        )}
-        {construcao && (
-          <label className="mapa__marca">
-            <input type="checkbox" checked={!!escolhida.revelado} onChange={(e) => trocar({ revelado: e.target.checked || undefined })} />
-            Nome e descrição revelados aos jogadores
-          </label>
-        )}
-      </div>
-      <div className="mapa__linha">
-        <button type="button" className="botao" onClick={() => trocar({ giro: (escolhida.giro + 360 - passoDoGiro) % 360 })}>
-          Girar ↺
-        </button>
-        <button type="button" className="botao" onClick={() => trocar({ giro: (escolhida.giro + passoDoGiro) % 360 })}>
-          Girar ↻
-        </button>
-        <button type="button" className="botao" onClick={() => trocar({ semente: sortear() })}>
-          Outro desenho
-        </button>
-        <button
-          type="button"
-          className="botao botao--fantasma"
-          onClick={() => {
-            mudar({ ...cidade, pecas: cidade.pecas.filter((x) => x !== escolhida) })
-            setMarcada(null)
-          }}
-        >
-          Tirar do mapa
-        </button>
       </div>
     </div>
   )
+
+  // No quadriculado, o que se vê riscado é o que vai ficar.
+  const riscado =
+    ferramenta === 'muralhas' && formaDaMuralha === 'retangulo' && traco.length
+      ? (() => {
+          const [a, b] = [traco[0]!, traco[traco.length - 1]!]
+          return [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }, a]
+        })()
+      : cidade.grade
+        ? tracoNaGrade(traco)
+        : traco
 
   return (
     <section data-ajustes={ajustes || undefined} className="bloco mapas regiao editor-mapa" aria-label={`Editor do mapa ${nome}`}>
@@ -380,11 +570,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
       >
         <BotoesDoMapa
           podeDesfazer={!!passado.length}
-          aoDesfazer={() => {
-            setCidade(passado[passado.length - 1]!)
-            setPassado((p) => p.slice(0, -1))
-            setMarcada(null)
-          }}
+          aoDesfazer={desfazer}
           podeDiminuir={zoom > 1}
           aoDiminuir={() => setZoom((z) => Math.max(1, z - 0.5))}
           podeAumentar={zoom < 3}
@@ -396,10 +582,9 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
           {erro}
         </p>
       )}
-      {!larga && <div className="editor-mapa__ferramentas">{ferramentas}</div>}
       <div className="editor-mapa__corpo">
         <div className="editor-mapa__area">
-          <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
+          <div className={`regiao__quadro${ferramenta === 'mover' || espaco ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
             <div
               className="regiao__folha"
               ref={folha}
@@ -407,7 +592,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
             >
               <canvas
                 ref={tela}
-                className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
+                className={`regiao__tela${ferramenta === 'mover' || espaco ? '' : ' regiao__tela--desenhando'}`}
                 width={LARGURA_DA_CIDADE}
                 height={ALTURA_DA_CIDADE}
                 role="img"
@@ -417,23 +602,62 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
                 onPointerUp={soltou}
                 onPointerCancel={cancelou}
               />
-              {traco.length > 0 && ferramenta !== 'mover' && ferramenta !== 'peca' && ferramenta !== 'apagar' && (
+              {traco.length > 0 && tracando && (
                 <svg className="regiao__risco" viewBox={`0 0 ${LARGURA_DA_CIDADE} ${ALTURA_DA_CIDADE}`} aria-hidden="true">
                   <polyline
-                    points={[...(cidade.grade ? tracoNaGrade(traco) : traco), ...(cidade.grade ? tracoNaGrade(traco) : traco).slice(-1)]
-                      .map((p) => `${p.x},${p.y}`)
-                      .join(' ')}
-                    style={{ strokeWidth: ESPESSURA[ferramenta] }}
+                    points={[...riscado, ...riscado.slice(-1)].map((p) => `${p.x},${p.y}`).join(' ')}
+                    style={{ strokeWidth: ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : 12 }}
                   />
                 </svg>
               )}
             </div>
           </div>
+          <MenuDaCidade
+            ferramenta={ferramenta}
+            tipo={tipo}
+            visao={cidade.visao}
+            larguraDaRua={larguraDaRua}
+            larguraDoRio={larguraDoRio}
+            muralha={formaDaMuralha}
+            apagar={apagar}
+            grade={!!cidade.grade}
+            aoEscolher={usar}
+            aoEscolherTipo={setTipo}
+            aoEscolherRua={setLarguraDaRua}
+            aoEscolherRio={setLarguraDoRio}
+            aoEscolherMuralha={setFormaDaMuralha}
+            aoEscolherApagar={setApagar}
+            aoQuadricular={quadricular}
+          />
+          <div className="cidade__acoes">
+            {aviso && (
+              <p role="status" className="suave">
+                {aviso}
+              </p>
+            )}
+            {escolhida && (
+              <>
+                <button type="button" className="botao" title="Girar para a esquerda (Shift + R)" onClick={() => girar(-1)}>
+                  Girar ↺
+                </button>
+                <button type="button" className="botao" title="Girar para a direita (R)" onClick={() => girar(1)}>
+                  Girar ↻
+                </button>
+                {!larga && !editando && (
+                  <button type="button" className="botao" onClick={() => setEditando(true)}>
+                    Editar
+                  </button>
+                )}
+                <button type="button" className="botao" aria-label="Tirar do mapa" title="Tirar do mapa (Delete)" onClick={tirar}>
+                  <Icone nome="lixo" />
+                  Tirar
+                </button>
+              </>
+            )}
+          </div>
         </div>
         <div className="mapa__controles">
-          {larga && ferramentas}
           {ficha}
-          {oQueConstruir}
           <div className="editor-mapa__ajustes">
             {segmentos(
               'Visual',
@@ -452,7 +676,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
                     grade: cidade.grade,
                     mapaTodo: cidade.mapaTodo,
                   })
-                  setMarcada(null)
+                  escolher(null)
                 }}
               >
                 Gerar de novo

@@ -12,6 +12,10 @@ import {
   porPeca,
   raioDaPeca,
   tracarNaCidade,
+  apagarCaminho,
+  porPortao,
+  retanguloDeMuralha,
+  torresDaMuralha,
 } from './cidade'
 
 const opcoes = { tamanho: 'vila', muralha: false, rio: false, visao: 'pintado' } as const
@@ -81,7 +85,49 @@ describe('mapa de cidade', () => {
       { x: 300, y: 100 },
     ])
     expect(comRua.ruas).toHaveLength(1)
-    expect(apagarNaCidade(comRua, { x: 150, y: 104 }).ruas).toEqual([])
+    expect(apagarNaCidade(comRua, { x: 150, y: 104 }, true).ruas).toEqual([])
+  })
+
+  const rua = [
+    { x: 0, y: 100 },
+    { x: 300, y: 100 },
+  ]
+
+  it('a borracha tira só o pedaço tocado, e o resto guarda a grossura', () => {
+    const c = tracarNaCidade(cidadeVazia('cima'), 'ruas', rua, 52)
+    const cortada = apagarNaCidade(c, { x: 150, y: 100 }).ruas
+    expect(cortada).toHaveLength(2)
+    expect(cortada[0]![1]!.x).toBeLessThan(150)
+    expect(cortada[1]![0]!.x).toBeGreaterThan(150)
+    expect(cortada.flat().every((p) => p.l === 52)).toBe(true)
+    expect(normalizarCidade(JSON.parse(JSON.stringify(c))).ruas).toEqual(c.ruas)
+    // Arrastando do meio até o fim, sobra o começo.
+    expect(
+      apagarCaminho(c, [
+        { x: 150, y: 100 },
+        { x: 320, y: 100 },
+      ]).ruas,
+    ).toHaveLength(1)
+  })
+
+  it('a muralha em retângulo tem torre nos quatro cantos, e portão onde for tocada', () => {
+    const c = retanguloDeMuralha(cidadeVazia('pintado'), { x: 100, y: 100 }, { x: 500, y: 400 })
+    const torres = torresDaMuralha(c.muralhas[0]!)
+    for (const canto of c.muralhas[0]!) expect(torres).toContainEqual(canto)
+    expect(torres.filter((t) => t.x === 100 && t.y === 100)).toHaveLength(1)
+    const comPortao = porPortao(c, { x: 300, y: 408 })
+    expect(comPortao.portoes).toEqual([{ x: 300, y: 400 }])
+    expect(porPortao(comPortao, { x: 305, y: 400 }).portoes).toBeUndefined()
+    expect(porPortao(c, { x: 300, y: 250 })).toBe(c)
+    expect(normalizarCidade(comPortao).portoes).toEqual(comPortao.portoes)
+    // Sem a muralha embaixo, o portão sai junto.
+    expect(apagarNaCidade(comPortao, { x: 100, y: 250 }, true).portoes).toBeUndefined()
+  })
+
+  it('a cor montada pela pessoa fica na peça', () => {
+    const c = porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'casa', telhado: '#12ab9f', parede: 13 })
+    expect(c.pecas[0]).toMatchObject({ telhado: '#12ab9f', parede: 13 })
+    expect(porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'casa', telhado: '#zz' as never }).pecas[0]!.telhado).toBeUndefined()
   })
 })
 

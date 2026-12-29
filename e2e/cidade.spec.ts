@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { abrirAjustes, EU, OUTRO, ligarNuvem, vigiarErros } from './nuvem-simulada'
 
+/** No celular a ficha da construção abre pelo botão "Editar". */
+async function editar(page: Page) {
+  const botao = page.getByRole('button', { name: 'Editar', exact: true })
+  if (await botao.isVisible()) await botao.click()
+}
+
 type Cidade = { visao: string; ruas: unknown[]; pecas: { tipo: string; telhado?: number; formato: string; giro: number; nome: string }[] }
 
 async function tocar(page: Page, x: number, y: number) {
@@ -33,10 +39,13 @@ test('o mestre gera uma cidade, personaliza uma casa e desfaz', async ({ page })
   await tocar(page, 0.5, 0.5)
   await expect.poll(() => dela().pecas.length).toBe(1)
 
+  await page.getByRole('button', { name: 'Girar ↻' }).click()
+  await editar(page)
   const ficha = page.getByRole('region', { name: 'Casa' })
-  await ficha.getByRole('button', { name: 'Azul' }).click()
   await ficha.getByRole('button', { name: 'Sobrado' }).click()
-  await ficha.getByRole('button', { name: 'Girar ↻' }).click()
+  await ficha.getByRole('button', { name: 'Cores', exact: true }).click()
+  await ficha.getByRole('button', { name: 'Azul', exact: true }).first().click()
+  await ficha.getByRole('button', { name: 'Nome e texto' }).click()
   await ficha.getByLabel('Nome', { exact: true }).fill('Casa do ferreiro')
   await expect.poll(() => dela().pecas.at(-1)).toMatchObject({ telhado: 4, formato: 'sobrado', giro: 15, nome: 'Casa do ferreiro' })
 
@@ -78,6 +87,8 @@ test('o mestre libera a cidade, e o nome só vai quando revelado', async ({ page
   await page.getByRole('button', { name: 'Nova cidade' }).click()
   await page.getByRole('button', { name: 'Começar do zero' }).click()
   await tocar(page, 0.5, 0.5)
+  await editar(page)
+  await page.getByRole('button', { name: 'Nome e texto' }).click()
   await page.getByRole('region', { name: 'Casa' }).getByLabel('Nome', { exact: true }).fill('Esconderijo')
   const publicada = () => nuvem.tabela('regioes_dos_jogadores')[0] as { dados: Cidade } | undefined
   const nomes = () => publicada()?.dados.pecas.map((p) => p.nome)
@@ -126,7 +137,7 @@ test('no quadriculado a construção e a rua se prendem aos quadrados, e o livre
   const tela = page.getByRole('img', { name: /^Mapa / })
   await tela.scrollIntoViewIfNeeded()
   const q = (await tela.boundingBox())!
-  await page.mouse.move(q.x + q.width * 0.1, q.y + q.height * 0.6)
+  await page.mouse.move(q.x + q.width * 0.3, q.y + q.height * 0.6)
   await page.mouse.down()
   await page.mouse.move(q.x + q.width * 0.6, q.y + q.height * 0.62, { steps: 8 })
   await page.mouse.move(q.x + q.width * 0.62, q.y + q.height * 0.8, { steps: 8 })
@@ -134,11 +145,146 @@ test('no quadriculado a construção e a rua se prendem aos quadrados, e o livre
   await expect.poll(() => dados().ruas.length).toBe(1)
   expect(dados().ruas[0]!.every((p) => p.x % 50 === 25 && p.y % 50 === 25)).toBe(true)
 
-  await page.getByRole('button', { name: 'Livre', exact: true }).click()
+  await page.getByRole('button', { name: 'Quadriculado', exact: true }).click()
   await page.getByRole('button', { name: 'Construir', exact: true }).click()
+  await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Casa', exact: true }).click()
   await tocar(page, 0.713, 0.317)
   await expect.poll(() => dados().pecas.length).toBe(2)
   expect(dados().pecas[1]!.x % 50).not.toBe(25)
   expect(dados().grade).toBeUndefined()
+  expect(erros).toEqual([])
+})
+
+type Toda = {
+  grade?: boolean
+  pecas: { x: number; y: number; tipo: string; giro: number; telhado?: number | string }[]
+  ruas: { x: number; y: number; l?: number }[][]
+  muralhas: unknown[]
+  portoes?: unknown[]
+}
+
+/** Arrasta de um ponto a outro do mapa, em frações dele. */
+async function arrastar(page: Page, de: [number, number], ate: [number, number]) {
+  const tela = page.getByRole('img', { name: /^Mapa / })
+  const q = (await tela.boundingBox())!
+  await page.mouse.move(q.x + q.width * de[0], q.y + q.height * de[1])
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * ate[0], q.y + q.height * ate[1], { steps: 10 })
+  await page.mouse.up()
+}
+
+async function cidadeNova(page: Page) {
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
+  return () => (nuvem.tabela('mapas')[0] as { dados: Toda }).dados
+}
+
+const ferramenta = (page: Page, nome: string) =>
+  page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true }).click()
+
+for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
+  for (const grade of [false, true])
+    test(`ferramentas no visual ${visao}, ${grade ? 'quadriculado' : 'livre'}`, async ({ page }) => {
+      const erros = vigiarErros(page)
+      const dados = await cidadeNova(page)
+      await abrirAjustes(page)
+      await page.getByRole('button', { name: visao, exact: true }).click()
+      if (grade) await ferramenta(page, 'Quadriculado')
+
+      // Constrói, gira nos dois sentidos e arrasta com o Mover.
+      await ferramenta(page, 'Construir')
+      await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Templo' }).click()
+      await tocar(page, 0.5, 0.4)
+      await expect.poll(() => dados().pecas.length).toBe(1)
+      const passo = grade ? 90 : 15
+      await page.getByRole('button', { name: 'Girar ↻' }).click()
+      await expect.poll(() => dados().pecas[0]!.giro).toBe(passo)
+      await page.getByRole('button', { name: 'Girar ↺' }).click()
+      await page.getByRole('button', { name: 'Girar ↺' }).click()
+      await expect.poll(() => dados().pecas[0]!.giro).toBe(360 - passo)
+      const antes = { ...dados().pecas[0]! }
+      await ferramenta(page, 'Mover')
+      await arrastar(page, [0.5, 0.4], [0.7, 0.25])
+      await expect.poll(() => dados().pecas[0]!.x).toBeGreaterThan(antes.x + 100)
+      expect(dados().pecas[0]!.y).toBeLessThan(antes.y - 100)
+
+      // Rua larga, e um pedaço do meio apagado.
+      await ferramenta(page, 'Rua')
+      await page.getByRole('group', { name: 'Grossura da rua' }).getByRole('button', { name: 'Larga' }).click()
+      await arrastar(page, [0.3, 0.6], [0.85, 0.6])
+      await expect.poll(() => dados().ruas.length).toBe(1)
+      expect(dados().ruas[0]![0]!.l).toBe(52)
+      await ferramenta(page, 'Apagar')
+      await page.getByRole('group', { name: 'O que apagar' }).getByRole('button', { name: 'Um pedaço' }).click()
+      await arrastar(page, [0.45, 0.6], [0.55, 0.6])
+      await expect.poll(() => dados().ruas.length).toBe(2)
+
+      // Muralha em retângulo e portão no pano de baixo.
+      await ferramenta(page, 'Muralha')
+      await page.getByRole('group', { name: 'Forma da muralha' }).getByRole('button', { name: 'Retângulo' }).click()
+      await arrastar(page, [0.25, 0.15], [0.8, 0.8])
+      await expect.poll(() => dados().muralhas.length).toBe(1)
+      await ferramenta(page, 'Portão')
+      await tocar(page, 0.5, 0.8)
+      await expect.poll(() => dados().portoes?.length).toBe(1)
+
+      await ferramenta(page, 'Rio')
+      await page.getByRole('group', { name: 'Grossura do rio' }).getByRole('button', { name: 'Largo' }).click()
+      await arrastar(page, [0.3, 0.9], [0.9, 0.9])
+      await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+      expect(erros).toEqual([])
+    })
+
+test('atalhos do teclado na cidade, sem disparar ao escrever o nome', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'atalhos são do computador')
+  const erros = vigiarErros(page)
+  const dados = await cidadeNova(page)
+  await tocar(page, 0.5, 0.5)
+  await expect.poll(() => dados().pecas.length).toBe(1)
+  const casa = () => dados().pecas[0]!
+  const x = casa().x
+  await page.keyboard.press('r')
+  await expect.poll(() => casa().giro).toBe(15)
+  await page.keyboard.press('Shift+R')
+  await expect.poll(() => casa().giro).toBe(0)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => casa().x).toBe(x + 5)
+  await page.keyboard.press('Control+d')
+  await expect.poll(() => dados().pecas.length).toBe(2)
+  await page.keyboard.press('Delete')
+  await expect.poll(() => dados().pecas.length).toBe(1)
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => dados().pecas.length).toBe(2)
+  await page.keyboard.press('Control+y')
+  await expect.poll(() => dados().pecas.length).toBe(1)
+  await page.keyboard.press('g')
+  await expect.poll(() => dados().grade).toBe(true)
+  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Portão', 'Apagar'].entries()) {
+    await page.keyboard.press(String(tecla + 1))
+    await expect(page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  }
+  // Com o espaço segurado, arrastar não desenha.
+  await page.keyboard.press('3')
+  await page.keyboard.down(' ')
+  await arrastar(page, [0.2, 0.3], [0.6, 0.35])
+  await page.keyboard.up(' ')
+  await page.keyboard.press('1')
+  await tocar(page, (casa().x - 0) / 1000, casa().y / 1300)
+  await page.getByRole('button', { name: 'Nome e texto' }).click()
+  await page.locator('.regiao__ficha').getByLabel('Nome', { exact: true }).pressSequentially('Rg 123 r')
+  await expect.poll(() => (casa() as unknown as { nome: string }).nome).toBe('Rg 123 r')
+  expect(casa().giro).toBe(0)
+  expect(dados().ruas).toEqual([])
+  await page.locator('.regiao__ficha textarea').focus()
+  await page.keyboard.press('Delete')
+  expect(dados().pecas).toHaveLength(1)
+  await page.getByRole('button', { name: 'Fechar a construção' }).click()
+  await expect(page.getByRole('region', { name: 'Rg 123 r' })).toBeHidden()
   expect(erros).toEqual([])
 })

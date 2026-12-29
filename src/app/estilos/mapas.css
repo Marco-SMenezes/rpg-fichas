@@ -853,3 +853,78 @@ html:has(.editor-mapa) {
 .regiao__ficha .mapa__linha {
   flex-wrap: wrap;
 }
+
+/* Mapa de cidade: o mesmo menu, com o nome embaixo de cada ícone. */
+.mapa__menu--nomes .mapa__item {
+  width: 66px;
+  height: auto;
+  min-height: var(--toque);
+  align-content: center;
+  gap: 1px;
+  padding: 2px 0;
+  font-size: 0.6875rem;
+  line-height: 1.15;
+}
+.mapa__menu--nomes .mapa__amostra {
+  width: 36px;
+  height: 36px;
+}
+.mapa__menu--nomes canvas.mapa__amostra {
+  background: #77894a;
+}
+.mapa__menu--nomes .mapa__item[data-separado] {
+  margin-top: var(--e-4);
+  border-top-color: var(--linha-forte);
+  border-radius: 0;
+}
+/* O que fazer com a construção escolhida, no pé do mapa. */
+.cidade__acoes {
+  position: absolute;
+  right: var(--e-8);
+  bottom: var(--e-8);
+  left: 90px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.cidade__acoes > * {
+  pointer-events: auto;
+  background: var(--superficie);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+.cidade__acoes p {
+  margin: 0;
+  padding: var(--e-4) var(--e-8);
+  border-radius: var(--raio);
+}
+.cidade__acoes .botao {
+  gap: 6px;
+}
+@media (max-width: 599px) {
+  .mapa__menu--nomes .mapa__item {
+    width: 60px;
+  }
+  .cidade__acoes {
+    left: var(--e-8);
+    flex-wrap: nowrap;
+  }
+  .cidade__acoes .botao {
+    padding-inline: var(--e-8);
+  }
+}
+.mapa__menu--mao canvas.mapa__amostra {
+  background: #e0ce9f;
+}
+.cidade__abas {
+  width: 100%;
+}
+
+.cidade__cores .cidade__outra {
+  display: grid;
+  place-items: center;
+  border-color: var(--linha-forte);
+  background: var(--superficie-2);
+  color: inherit;
+}

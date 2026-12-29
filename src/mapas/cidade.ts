@@ -51,6 +51,16 @@ export const TELHADOS = [
   { cor: '#6f7f4a', nome: 'Verde' },
   { cor: '#7a5a86', nome: 'Roxo' },
   { cor: '#5a4232', nome: 'Madeira escura' },
+  // As novas entram sempre no fim: a cidade salva guarda a posição.
+  { cor: '#7c2e2a', nome: 'Vinho' },
+  { cor: '#c96b2c', nome: 'Laranja' },
+  { cor: '#d9b13b', nome: 'Ouro' },
+  { cor: '#3f6b45', nome: 'Musgo' },
+  { cor: '#2f7a78', nome: 'Turquesa' },
+  { cor: '#2f3f6b', nome: 'Azul noite' },
+  { cor: '#a85a78', nome: 'Ameixa' },
+  { cor: '#33353a', nome: 'Carvão' },
+  { cor: '#d8d2c4', nome: 'Branco' },
 ] as const
 export const PAREDES = [
   { cor: '#efdcb4', nome: 'Creme' },
@@ -59,7 +69,22 @@ export const PAREDES = [
   { cor: '#cdd0b8', nome: 'Esverdeada' },
   { cor: '#c9a06a', nome: 'Madeira' },
   { cor: '#a39c8e', nome: 'Pedra' },
+  { cor: '#c2654a', nome: 'Tijolo' },
+  { cor: '#e3c46a', nome: 'Amarela' },
+  { cor: '#9db7c9', nome: 'Azul claro' },
+  { cor: '#8fa876', nome: 'Verde' },
+  { cor: '#c4a3bd', nome: 'Lilás' },
+  { cor: '#7d5a3c', nome: 'Madeira escura' },
+  { cor: '#6c6a66', nome: 'Pedra escura' },
+  { cor: '#46444a', nome: 'Carvão' },
 ] as const
+/** A posição de "Pedra": a parede com as fiadas desenhadas. */
+export const PAREDE_DE_PEDRA = 5
+
+/** A cor de uma peça: uma da lista (pela posição) ou a que a pessoa montou ("#rrggbb"). */
+export type CorDaPeca = number | `#${string}`
+export const hexDaPeca = (lista: readonly { cor: string }[], v: CorDaPeca | undefined) =>
+  v === undefined ? undefined : typeof v === 'string' ? v : lista[v]?.cor
 
 export const VISOES = [
   { tipo: 'mao', nome: 'À mão' },
@@ -81,9 +106,9 @@ export interface Peca extends Ponto {
   giro: number
   formato: Formato
   tamanho: Tamanho
-  /** Índices em TELHADOS e PAREDES; sem eles a cor sai do sorteio. */
-  telhado?: number
-  parede?: number
+  /** Sem eles a cor sai do sorteio. */
+  telhado?: CorDaPeca
+  parede?: CorDaPeca
   nome: string
   descricao?: string
   /** O sorteio do desenho: cada uma única. */
@@ -91,12 +116,33 @@ export interface Peca extends Ponto {
   /** Os jogadores só recebem o nome e a descrição do que foi revelado. */
   revelado?: boolean
 }
+/** Ponto de um traço. A grossura vai em cada ponto, para o pedaço cortado continuar igual; sem ela, é a média. */
+export type PontoDoTraco = Ponto & { l?: number }
+export type Traco = 'ruas' | 'rios' | 'muralhas'
+
+export const GROSSURAS = {
+  ruas: [
+    { nome: 'Fina', largura: 22 },
+    { nome: 'Média', largura: 35 },
+    { nome: 'Larga', largura: 52 },
+  ],
+  rios: [
+    { nome: 'Fino', largura: 44 },
+    { nome: 'Médio', largura: 70 },
+    { nome: 'Largo', largura: 108 },
+  ],
+} as const
+const PADRAO = { ruas: 35, rios: 70, muralhas: 12 }
+export const larguraDoTraco = (qual: Traco, l: PontoDoTraco[]) => l[0]?.l ?? PADRAO[qual]
+
 export interface Cidade {
   cidade: 1
   visao: VisaoDaCidade
-  ruas: Ponto[][]
-  rios: Ponto[][]
+  ruas: PontoDoTraco[][]
+  rios: PontoDoTraco[][]
   muralhas: Ponto[][]
+  /** Cada um em cima de um pano de muralha. */
+  portoes?: Ponto[]
   pecas: Peca[]
   /** O que o gerador usou, para o "Gerar de novo". */
   gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean }
@@ -139,11 +185,16 @@ const dentro = (p: unknown): p is Ponto => {
   const q = p as Ponto
   return !!q && Number.isFinite(q.x) && Number.isFinite(q.y) && q.x >= 0 && q.y >= 0 && q.x <= LARGURA_DA_CIDADE && q.y <= ALTURA_DA_CIDADE
 }
-const indice = (v: unknown, n: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < n ? (v as number) : undefined)
+const lerCor = (v: unknown, n: number): CorDaPeca | undefined =>
+  typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v)
+    ? (v as `#${string}`)
+    : Number.isInteger(v) && (v as number) >= 0 && (v as number) < n
+      ? (v as number)
+      : undefined
 
 function lerPeca(x: Partial<Peca>): Peca {
-  const telhado = indice(x.telhado, TELHADOS.length)
-  const parede = indice(x.parede, PAREDES.length)
+  const telhado = lerCor(x.telhado, TELHADOS.length)
+  const parede = lerCor(x.parede, PAREDES.length)
   const descricao = typeof x.descricao === 'string' && x.descricao ? x.descricao.slice(0, 300) : undefined
   return {
     x: Math.round(x.x!),
@@ -163,9 +214,9 @@ function lerPeca(x: Partial<Peca>): Peca {
 
 export function normalizarCidade(dados: unknown): Cidade {
   const d = (dados ?? {}) as Partial<Cidade>
-  const tracos = (t: unknown): Ponto[][] =>
+  const tracos = (t: unknown): PontoDoTraco[][] =>
     (Array.isArray(t) ? t : [])
-      .filter((l): l is Ponto[] => Array.isArray(l))
+      .filter((l): l is PontoDoTraco[] => Array.isArray(l))
       .map((l) => l.filter(dentro).slice(0, MAX_PONTOS))
       .filter((l) => l.length > 1)
       .slice(0, MAX_TRACOS)
@@ -176,6 +227,7 @@ export function normalizarCidade(dados: unknown): Cidade {
     ruas: tracos(d.ruas),
     rios: tracos(d.rios),
     muralhas: tracos(d.muralhas),
+    ...(Array.isArray(d.portoes) && d.portoes.some(dentro) && { portoes: d.portoes.filter(dentro).slice(0, MAX_TRACOS) }),
     pecas: (Array.isArray(d.pecas) ? d.pecas : [])
       .filter((p) => dentro(p) && TIPOS_DE_PECA.some((t) => t.tipo === p.tipo))
       .slice(0, MAX_PECAS)
@@ -191,13 +243,14 @@ export function normalizarCidade(dados: unknown): Cidade {
  * O que sai do aparelho do mestre para os jogadores: a cidade desenhada inteira, mas nome e descrição só do
  * que foi revelado (ou de tudo, com o mapa todo). O nome que não foi revelado não sai daqui.
  */
-export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, pecas, mapaTodo }: Cidade): Cidade {
+export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, portoes, pecas, mapaTodo }: Cidade): Cidade {
   return {
     cidade: 1,
     visao,
     ruas,
     rios,
     muralhas,
+    ...(portoes && { portoes }),
     pecas: pecas.map(({ nome, descricao, revelado, ...p }) =>
       mapaTodo || revelado ? { ...p, nome, ...(descricao && { descricao }) } : { ...p, nome: '' },
     ),
@@ -273,35 +326,217 @@ export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<
   const onde = c.grade ? encaixar(nova, { tipo: nova.tipo, tamanho: nova.tamanho ?? 'm' }) : nova
   const semente = nova.semente ?? (Math.round(onde.x) * 7919 + Math.round(onde.y) * 1291 + c.pecas.length * 53) % 1000000
   const peca = lerPeca({ ...nova, ...onde, semente })
-  if (c.grade && ocupado(c, peca)) return c
+  if (sobreAMuralha(c, peca) || (c.grade && ocupado(c, peca))) return c
   return { ...c, pecas: [...c.pecas, peca] }
+}
+
+/** Se a construção ficaria em cima de uma muralha. */
+export function sobreAMuralha(c: Cidade, p: Peca): boolean {
+  return CONSTRUCOES.includes(p.tipo) && (naMuralhaMaisPerto(c.muralhas, p)?.d ?? Infinity) < raioDaPeca(p) * 0.8 + 6
 }
 
 /** A peça tocada: a de baixo da tela (a da frente) ganha. A praça só se não houver outra. */
 export function pecaEm(c: Cidade, p: Ponto): Peca | null {
-  const tocadas = c.pecas.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) <= Math.max(26, raioDaPeca(q)))
+  // O desenho sobe a partir do pé: tocar no telhado também pega a construção.
+  const tocadas = c.pecas.filter((q) => {
+    const r = raioDaPeca(q)
+    const acima = CONSTRUCOES.includes(q.tipo) ? r * 0.4 : 0
+    return Math.hypot(q.x - p.x, q.y - acima - p.y) <= Math.max(26, r + acima)
+  })
   const perto = tocadas.filter((q) => q.tipo !== 'praca').sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))
   return perto[0] ?? tocadas[0] ?? null
 }
 
-export function tracarNaCidade(c: Cidade, qual: 'ruas' | 'rios' | 'muralhas', caminho: Ponto[]): Cidade {
+export function tracarNaCidade(c: Cidade, qual: Traco, caminho: Ponto[], largura?: number): Cidade {
   // No quadriculado os pontos ficam um por quadrado: afinar o traço faria a curva do desenho sair deles.
   const limpo = (c.grade ? tracoNaGrade(caminho.filter(dentro)) : simplificar(caminho.filter(dentro), 8))
     .slice(0, MAX_PONTOS)
-    .map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+    .map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), ...(largura && largura !== PADRAO[qual] && { l: largura }) }))
   const comprimento = limpo.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - limpo[i]!.x, p.y - limpo[i]!.y), 0)
   if (comprimento < 30 || c[qual].length >= MAX_TRACOS) return c
   return { ...c, [qual]: [...c[qual], limpo] }
 }
 
-export function apagarNaCidade(c: Cidade, p: Ponto): Cidade {
+/** Muralha em retângulo, de um canto ao canto oposto: ganha uma torre em cada um dos quatro. */
+export function retanguloDeMuralha(c: Cidade, a: Ponto, b: Ponto): Cidade {
+  const preso = (p: Ponto) => {
+    if (!c.grade) return { x: Math.round(p.x), y: Math.round(p.y) }
+    const eixo = (v: number, fim: number) => (Math.max(0, Math.min(fim / QUADRADO - 1, Math.floor(v / QUADRADO))) + 0.5) * QUADRADO
+    return { x: eixo(p.x, LARGURA_DA_CIDADE), y: eixo(p.y, ALTURA_DA_CIDADE) }
+  }
+  const [p, q] = [preso(a), preso(b)]
+  if (Math.abs(p.x - q.x) < 60 || Math.abs(p.y - q.y) < 60 || c.muralhas.length >= MAX_TRACOS) return c
+  const [x0, x1] = [Math.min(p.x, q.x), Math.max(p.x, q.x)]
+  const [y0, y1] = [Math.min(p.y, q.y), Math.max(p.y, q.y)]
+  const volta = [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+    { x: x0, y: y0 },
+  ]
+  return { ...c, muralhas: [...c.muralhas, volta] }
+}
+
+/** O quanto a muralha precisa virar num ponto para ele ser um canto, em radianos (35 graus). */
+const CANTO = 0.61
+/** De quanto em quanto há uma torre num pano comprido sem cantos. */
+const ENTRE_TORRES = 450
+
+/** Onde ficam as torres: nas pontas, em todo canto e, nos panos compridos, a espaços iguais. */
+export function torresDaMuralha(l: Ponto[]): Ponto[] {
+  if (l.length < 2) return []
+  const rumo = (a: Ponto, b: Ponto) => Math.atan2(b.y - a.y, b.x - a.x)
+  const vira = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a)))
+  const cantos = [0]
+  for (let i = 1; i < l.length - 1; i++) if (vira(rumo(l[i - 1]!, l[i]!), rumo(l[i]!, l[i + 1]!)) >= CANTO) cantos.push(i)
+  cantos.push(l.length - 1)
+  const torres: Ponto[] = [l[0]!]
+  for (let k = 1; k < cantos.length; k++) {
+    const trecho = l.slice(cantos[k - 1], cantos[k]! + 1)
+    const total = trecho.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - trecho[i]!.x, p.y - trecho[i]!.y), 0)
+    const partes = Math.max(1, Math.round(total / ENTRE_TORRES))
+    let andado = 0
+    let proxima = 1
+    for (let i = 1; i < trecho.length && proxima < partes; i++) {
+      const [a, b] = [trecho[i - 1]!, trecho[i]!]
+      const d = Math.hypot(b.x - a.x, b.y - a.y)
+      while (proxima < partes && andado + d >= (total * proxima) / partes) {
+        const t = ((total * proxima) / partes - andado) / d
+        torres.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+        proxima++
+      }
+      andado += d
+    }
+    torres.push(trecho[trecho.length - 1]!)
+  }
+  // A muralha fechada começa e acaba no mesmo ponto: uma torre só.
+  const fim = torres[torres.length - 1]!
+  if (torres.length > 1 && Math.hypot(fim.x - torres[0]!.x, fim.y - torres[0]!.y) < 8) torres.pop()
+  return torres
+}
+
+/** O ponto da muralha mais perto de `p` e o rumo do pano ali. */
+export function naMuralhaMaisPerto(muralhas: Ponto[][], p: Ponto): (Ponto & { dx: number; dy: number; d: number }) | null {
+  let melhor: (Ponto & { dx: number; dy: number; d: number }) | null = null
+  for (const l of muralhas)
+    for (let i = 1; i < l.length; i++) {
+      const [a, b] = [l[i - 1]!, l[i]!]
+      const n = Math.hypot(b.x - a.x, b.y - a.y)
+      if (!n) continue
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (n * n)))
+      const q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+      const d = Math.hypot(p.x - q.x, p.y - q.y)
+      if (!melhor || d < melhor.d) melhor = { ...q, dx: (b.x - a.x) / n, dy: (b.y - a.y) / n, d }
+    }
+  return melhor
+}
+
+/** Metade do vão de um portão. */
+export const VAO_DO_PORTAO = 34
+
+/** Põe um portão na muralha tocada; tocar num portão tira. Longe da muralha, nada muda. */
+export function porPortao(c: Cidade, p: Ponto): Cidade {
+  const portoes = c.portoes ?? []
+  const tocado = portoes.find((q) => Math.hypot(q.x - p.x, q.y - p.y) <= VAO_DO_PORTAO)
+  if (tocado)
+    return comPortoes(
+      c,
+      portoes.filter((q) => q !== tocado),
+    )
+  const perto = naMuralhaMaisPerto(c.muralhas, p)
+  if (!perto || perto.d > 30 || portoes.length >= MAX_TRACOS) return c
+  return comPortoes(c, [...portoes, { x: Math.round(perto.x), y: Math.round(perto.y) }])
+}
+
+function comPortoes(c: Cidade, portoes: Ponto[]): Cidade {
+  const nova = { ...c, portoes }
+  if (!portoes.length) delete (nova as Partial<Cidade>).portoes
+  return nova
+}
+
+/** O que sobra do traço depois de tirar o que está a menos de `raio` de `p`: nenhum, um ou mais pedaços. */
+export function cortarTraco<T extends Ponto>(l: T[], p: Ponto, raio: number): T[][] {
+  const pedacos: T[][] = []
+  let atual: T[] = []
+  const fechar = () => {
+    const comprimento = atual.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - atual[i]!.x, q.y - atual[i]!.y), 0)
+    if (comprimento >= 20) pedacos.push(atual)
+    atual = []
+  }
+  let tocou = false
+  for (let i = 0; i < l.length; i++) {
+    const a = l[i]!
+    const fora = Math.hypot(a.x - p.x, a.y - p.y) >= raio
+    if (fora) atual.push(a)
+    else tocou = true
+    const b = l[i + 1]
+    if (!b) break
+    // Onde o segmento cruza a beira do círculo.
+    const [vx, vy, wx, wy] = [b.x - a.x, b.y - a.y, a.x - p.x, a.y - p.y]
+    const A = vx * vx + vy * vy
+    const B = 2 * (vx * wx + vy * wy)
+    const delta = B * B - 4 * A * (wx * wx + wy * wy - raio * raio)
+    if (!A || delta <= 0) continue
+    for (const t of [(-B - Math.sqrt(delta)) / (2 * A), (-B + Math.sqrt(delta)) / (2 * A)]) {
+      if (t <= 0 || t >= 1) continue
+      tocou = true
+      const corte = { ...a, x: Math.round(a.x + vx * t), y: Math.round(a.y + vy * t) }
+      const entrando = (wx + vx * t) * vx + (wy + vy * t) * vy < 0
+      if (entrando) {
+        atual.push(corte)
+        fechar()
+      } else atual = [corte]
+    }
+  }
+  if (!tocou) return [l]
+  fechar()
+  return pedacos
+}
+
+const TRACOS = ['muralhas', 'ruas', 'rios'] as const
+
+/** O raio da borracha num traço: um pouco mais que meia largura. */
+const alcanceNo = (qual: Traco, l: PontoDoTraco[]) => larguraDoTraco(qual, l) / 2 + 9
+
+/** Tira um pedaço (ou o traço inteiro) do primeiro traço sob o ponto. */
+function apagarTraco(c: Cidade, p: Ponto, inteiro: boolean): Cidade {
+  for (const qual of TRACOS) {
+    const traco = c[qual].find((l) => distanciaAoTraco(p, l) <= Math.max(20, alcanceNo(qual, l)))
+    if (!traco) continue
+    const sobra = inteiro ? [] : cortarTraco(traco, p, Math.max(28, alcanceNo(qual, traco)))
+    const lista = c[qual].flatMap((l) => (l === traco ? sobra : [l]))
+    if (lista.length > MAX_TRACOS) return c
+    const nova = { ...c, [qual]: lista }
+    // Portão sem muralha por baixo vai junto.
+    return nova.portoes
+      ? comPortoes(
+          nova,
+          nova.portoes.filter((q) => (naMuralhaMaisPerto(nova.muralhas, q)?.d ?? 99) < 20),
+        )
+      : nova
+  }
+  return c
+}
+
+/** A borracha arrastada: corta os traços por onde o dedo passa. Construção não sai no arrasto. */
+export function apagarCaminho(c: Cidade, caminho: Ponto[]): Cidade {
+  let nova = c
+  for (let i = 1; i < caminho.length; i++) {
+    const [a, b] = [caminho[i - 1]!, caminho[i]!]
+    const passos = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 14))
+    for (let k = 0; k <= passos; k++) nova = apagarTraco(nova, { x: a.x + ((b.x - a.x) * k) / passos, y: a.y + ((b.y - a.y) * k) / passos }, false)
+  }
+  return nova
+}
+
+export function apagarNaCidade(c: Cidade, p: Ponto, inteiro = false): Cidade {
   const peca = pecaEm(c, p)
   const semPeca = () => ({ ...c, pecas: c.pecas.filter((q) => q !== peca) })
   if (peca && peca.tipo !== 'praca') return semPeca()
-  for (const qual of ['muralhas', 'ruas', 'rios'] as const) {
-    const traco = c[qual].find((l) => distanciaAoTraco(p, l) <= 24)
-    if (traco) return { ...c, [qual]: c[qual].filter((l) => l !== traco) }
-  }
+  if (c.portoes?.some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= VAO_DO_PORTAO)) return porPortao(c, p)
+  const sem = apagarTraco(c, p, inteiro)
+  if (sem !== c) return sem
   return peca ? semPeca() : c
 }
 

@@ -4,10 +4,15 @@ import { desenharPeca, pincel } from './casas'
 import {
   ALTURA_DA_CIDADE,
   CONSTRUCOES,
+  cortarTraco,
   LARGURA_DA_CIDADE,
+  larguraDoTraco,
+  naMuralhaMaisPerto,
   porteDaPeca,
   QUADRADO,
   raioDaPeca,
+  torresDaMuralha,
+  VAO_DO_PORTAO,
   type Cidade,
   type Peca,
   type VisaoDaCidade,
@@ -77,12 +82,14 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
 
   const ruas = c.ruas.map(curva)
   const rios = c.rios.map(curva)
-  for (const l of rios) {
-    riscar(g, l, mao ? '#3b2a1a' : '#a99a6a', 84)
-    riscar(g, l, mao ? '#a9bcae' : '#46798a', mao ? 80 : 70)
+  const largurasDosRios = c.rios.map((l) => larguraDoTraco('rios', l))
+  for (const [n, l] of rios.entries()) {
+    const largura = largurasDosRios[n]!
+    riscar(g, l, mao ? '#3b2a1a' : '#a99a6a', largura + 14)
+    riscar(g, l, mao ? '#a9bcae' : '#46798a', mao ? largura + 10 : largura)
     for (let i = 2; i < l.length - 2; i += 2) {
       const [x, y] = l[i]!
-      const dy = ((i * 37) % 44) - 22
+      const dy = (((i * 37) % 44) - 22) * (largura / 70)
       g.strokeStyle = mao ? 'rgba(59,42,26,.5)' : 'rgba(220,240,235,.35)'
       g.lineWidth = 1.4
       g.beginPath()
@@ -91,28 +98,30 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       g.stroke()
     }
   }
-  for (const l of ruas) riscar(g, l, mao ? 'rgba(59,42,26,.55)' : 'rgba(70,52,30,.45)', 40)
-  for (const l of ruas) riscar(g, l, mao ? '#d4bd8c' : '#bfa67a', 35)
+  const largurasDasRuas = c.ruas.map((l) => larguraDoTraco('ruas', l))
+  ruas.forEach((l, n) => riscar(g, l, mao ? 'rgba(59,42,26,.55)' : 'rgba(70,52,30,.45)', largurasDasRuas[n]! + 5))
+  ruas.forEach((l, n) => riscar(g, l, mao ? '#d4bd8c' : '#bfa67a', largurasDasRuas[n]!))
   ruas.forEach((l, n) => {
     for (let i = 0; i < l.length; i++)
       for (let k = 0; k < 4; k++) {
         const s = (i * 53 + k * 97 + n * 31) % 101
         g.fillStyle = s % 2 ? 'rgba(240,224,184,.6)' : 'rgba(96,76,48,.3)'
         g.beginPath()
-        g.ellipse(l[i]![0] + ((s * 7) % 29) - 14, l[i]![1] + ((s * 13) % 29) - 14, 3.2, 2.2, s, 0, 7)
+        const v = largurasDasRuas[n]! / 35
+        g.ellipse(l[i]![0] + (((s * 7) % 29) - 14) * v, l[i]![1] + (((s * 13) % 29) - 14) * v, 3.2, 2.2, s, 0, 7)
         g.fill()
       }
   })
 
   const obra = pincel(g, c.visao, 99)
   // Onde a rua passa sobre o rio, uma ponte.
-  for (const rua of ruas) {
+  for (const [n, rua] of ruas.entries()) {
     let entrou: XY | null = null
     for (const p of rua) {
-      const naAgua = c.rios.some((r) => distanciaAoTraco({ x: p[0], y: p[1] }, r) < 46)
+      const naAgua = c.rios.some((r, i) => distanciaAoTraco({ x: p[0], y: p[1] }, r) < largurasDosRios[i]! * 0.66)
       if (naAgua && !entrou) entrou = p
       else if (!naAgua && entrou) {
-        obra.tabuado(entrou[0], entrou[1], p[0], p[1], 36)
+        obra.tabuado(entrou[0], entrou[1], p[0], p[1], largurasDasRuas[n]! + 1)
         entrou = null
       }
     }
@@ -180,23 +189,56 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       },
     ])
   const telhaDaTorre = mao ? '#8d8a7c' : '#66707c'
+  // O portão abre um vão no muro, com uma torre de cada lado; o muro também para nas laterais de uma construção.
+  const portoes = (c.portoes ?? []).flatMap((p) => {
+    const no = naMuralhaMaisPerto(c.muralhas, p)
+    return no ? [no] : []
+  })
+  const vaos = [
+    ...portoes.map((p) => ({ x: p.x, y: p.y, raio: VAO_DO_PORTAO })),
+    ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
+  ]
+  // A torre vem depois dos panos que encostam nela.
+  const torre = (p: Ponto, raio: number, alto: number) =>
+    fila.push([
+      p.y + 30,
+      () => {
+        emPe.torre(p.x, p.y, raio, alto, telhaDaTorre, 8)
+        // Vista de cima, o capim nasceria em cima do telhado.
+        if (cor && c.visao !== 'cima') enterrar(camada, cor, p.x, p.y + raio * 0.55, raio + 3, raio - 3)
+      },
+    ])
   for (const l of c.muralhas) {
-    for (let i = 0; i < l.length - 1; i++) {
-      const a = l[i]!
-      const b = l[i + 1]!
-      fila.push([(a.y + b.y) / 2, () => emPe.muro(a.x, a.y, b.x, b.y, 30)])
+    let panos = [l]
+    for (const v of vaos) panos = panos.flatMap((t) => cortarTraco(t, v, v.raio))
+    for (const t of panos) {
+      // De cima, o pano é um traço só: pedaço a pedaço, a ponta de um passava por cima do vizinho.
+      if (c.visao === 'cima') {
+        fila.push([Math.min(...t.map((p) => p.y)) - 1, () => muroDeCima(camada, t)])
+        continue
+      }
+      for (let i = 0; i < t.length - 1; i++) {
+        const a = t[i]!
+        const b = t[i + 1]!
+        // O trecho que desce vai em pedaços, para cada casa ao lado ficar na frente ou atrás dele no lugar certo.
+        const partes = Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * 0.4 ? Math.max(1, Math.ceil(Math.abs(b.y - a.y) / 40)) : 1
+        for (let k = 0; k < partes; k++) {
+          const em = (n: number) => ({ x: a.x + ((b.x - a.x) * n) / partes, y: a.y + ((b.y - a.y) * n) / partes })
+          const [de, ate] = [em(k), em(k + 1)]
+          const desce = Math.abs(ate.y - de.y) > Math.abs(ate.x - de.x) * 1.5
+          fila.push([(de.y + ate.y) / 2, () => (desce ? muroQueDesce(camada, de, ate) : emPe.muro(de.x, de.y, ate.x, ate.y, 30))])
+        }
+      }
     }
-    // Torres nas pontas (os portões) e a cada tantos panos.
-    l.forEach((p, i) => {
-      if (i === 0 || i === l.length - 1 || i % 5 === 0)
-        fila.push([
-          p.y + 1,
-          () => {
-            emPe.torre(p.x, p.y, 17, 48, telhaDaTorre, 8)
-            if (cor) enterrar(camada, cor, p.x, p.y + 9, 20, 14)
-          },
-        ])
-    })
+    for (const p of torresDaMuralha(l)) if (!vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20)) torre(p, 18, 50)
+  }
+  for (const p of portoes) {
+    const a = { x: p.x - p.dx * VAO_DO_PORTAO, y: p.y - p.dy * VAO_DO_PORTAO }
+    const b = { x: p.x + p.dx * VAO_DO_PORTAO, y: p.y + p.dy * VAO_DO_PORTAO }
+    torre(a, 15, 56)
+    torre(b, 15, 56)
+    // No pano que desce, o portão visto de frente sumiria: vai como de cima.
+    fila.push([p.y + 29, () => folhasDoPortao(camada, a, b, mao, c.visao === 'cima' || Math.abs(p.dy) > Math.abs(p.dx))])
   }
   fila.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
   if (cor) {
@@ -214,4 +256,100 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     escritos.push([p.x, y])
     texto(g, p.nome, p.x, y, 22, mao ? {} : { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 })
   }
+}
+
+/** O pano que desce o mapa, fora da vista de cima: de frente ele viraria um risco, então ganha espessura e topo. */
+function muroQueDesce(g: Ctx, a: Ponto, b: Ponto) {
+  g.save()
+  g.lineCap = 'butt'
+  for (let z = 0; z <= 20; z += 4)
+    riscar(
+      g,
+      [
+        [a.x, a.y - z],
+        [b.x, b.y - z],
+      ],
+      '#6f6a5e',
+      16,
+    )
+  g.restore()
+  muroDeCima(g, [
+    { x: a.x, y: a.y - 22 },
+    { x: b.x, y: b.y - 22 },
+  ])
+}
+
+/** O pano visto de cima: a faixa de pedra com as ameias, contínua de uma ponta à outra. */
+function muroDeCima(g: Ctx, t: Ponto[]) {
+  const linha = t.map((p): XY => [p.x, p.y])
+  g.save()
+  g.lineCap = 'butt'
+  g.lineJoin = 'miter'
+  riscar(g, linha, '#241810', 14)
+  riscar(g, linha, '#a7a294', 11)
+  g.fillStyle = '#7f7a6e'
+  let falta = 7
+  for (let i = 1; i < t.length; i++) {
+    const [a, b] = [t[i - 1]!, t[i]!]
+    const d = Math.hypot(b.x - a.x, b.y - a.y)
+    for (; falta < d; falta += 14) g.fillRect(a.x + ((b.x - a.x) * falta) / d - 3, a.y + ((b.y - a.y) * falta) / d - 3, 6, 6)
+    falta -= d
+  }
+  g.restore()
+}
+
+/** As duas folhas de madeira entre as torres do portão; de frente, com o arco de pedra por cima. */
+export function folhasDoPortao(g: Ctx, a: Ponto, b: Ponto, mao: boolean, cima: boolean) {
+  const madeira = mao ? '#b08a58' : '#7a5232'
+  const tinta = mao ? '#3b2a1a' : '#241810'
+  g.save()
+  g.lineCap = 'butt'
+  if (cima) {
+    riscar(
+      g,
+      [
+        [a.x, a.y],
+        [b.x, b.y],
+      ],
+      tinta,
+      15,
+    )
+    riscar(
+      g,
+      [
+        [a.x, a.y],
+        [b.x, b.y],
+      ],
+      madeira,
+      11,
+    )
+    riscar(
+      g,
+      [
+        [(a.x + b.x) / 2 - 1, (a.y + b.y) / 2 - 1],
+        [(a.x + b.x) / 2 + 1, (a.y + b.y) / 2 + 1],
+      ],
+      tinta,
+      15,
+    )
+    g.restore()
+    return
+  }
+  const alto = 26
+  const em = (t: number, z: number): XY => [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - z]
+  const forma = (pontos: XY[], fundo: string) => {
+    caminho(g, pontos)
+    g.closePath()
+    g.fillStyle = fundo
+    g.fill()
+    g.strokeStyle = tinta
+    g.lineWidth = 1.4
+    g.stroke()
+  }
+  forma([em(0, 0), em(1, 0), em(1, alto), em(0.5, alto + 7), em(0, alto)], madeira)
+  for (let t = 0.125; t < 1; t += 0.125) riscar(g, [em(t, 1), em(t, alto)], t === 0.5 ? tinta : 'rgba(30,18,8,.45)', t === 0.5 ? 2 : 1)
+  for (const z of [7, 19]) riscar(g, [em(0.04, z), em(0.96, z)], '#3a3630', 2.6)
+  riscar(g, [em(0, alto + 2), em(0.5, alto + 10), em(1, alto + 2)], tinta, 8)
+  riscar(g, [em(0, alto + 2), em(0.5, alto + 10), em(1, alto + 2)], mao ? '#cdbb92' : '#9a958a', 5.5)
+  g.restore()
 }

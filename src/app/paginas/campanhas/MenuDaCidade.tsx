@@ -1,0 +1,284 @@
+/** Menu vertical do mapa de cidade, como o do mapa de batalha: ícones desenhados do próprio mapa. */
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { desenharPeca, pincel } from '../../../mapas/casas'
+import { GROSSURAS, TIPOS_DE_PECA, type TipoDePeca, type VisaoDaCidade } from '../../../mapas/cidade'
+import { folhasDoPortao } from '../../../mapas/desenhoCidade'
+import { Icone } from '../../componentes/Icone'
+import { Simbolo } from './IconesDoMapa'
+
+export type FerramentaDeCidade = 'mover' | 'peca' | 'ruas' | 'rios' | 'muralhas' | 'portao' | 'apagar'
+export type FormaDeMuralha = 'tracar' | 'retangulo'
+export type FormaDeApagar = 'pedaco' | 'inteiro'
+/** Na ordem dos botões: as teclas 1 a 7. */
+export const ORDEM_DAS_FERRAMENTAS: FerramentaDeCidade[] = ['mover', 'peca', 'ruas', 'rios', 'muralhas', 'portao', 'apagar']
+
+const FERRAMENTAS: { id: FerramentaDeCidade; nome: string }[] = [
+  { id: 'mover', nome: 'Mover' },
+  { id: 'peca', nome: 'Construir' },
+  { id: 'ruas', nome: 'Rua' },
+  { id: 'rios', nome: 'Rio' },
+  { id: 'muralhas', nome: 'Muralha' },
+  { id: 'portao', nome: 'Portão' },
+  { id: 'apagar', nome: 'Apagar' },
+]
+const LISTAS = { peca: 'O que construir', ruas: 'Grossura da rua', rios: 'Grossura do rio', muralhas: 'Forma da muralha', apagar: 'O que apagar' }
+type Lista = keyof typeof LISTAS
+
+const LADO = 80
+/** Um quadrinho desenhado em unidades do mapa: `meio` é meio lado, `sobe` leva o centro para baixo. */
+function Desenho({
+  chave,
+  meio,
+  sobe = 0,
+  desenhar,
+}: {
+  chave: string
+  meio: number
+  sobe?: number
+  desenhar: (g: CanvasRenderingContext2D) => void
+}) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const g = ref.current?.getContext('2d')
+    if (!g) return
+    const escala = LADO / (meio * 2)
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, LADO, LADO)
+    g.setTransform(escala, 0, 0, escala, LADO / 2, LADO / 2 + sobe * escala)
+    g.lineCap = g.lineJoin = 'round'
+    desenhar(g)
+  }, [chave])
+  return <canvas ref={ref} className="mapa__amostra" width={LADO} height={LADO} aria-hidden="true" />
+}
+
+/** Meio lado do quadrinho e quanto descer o centro, por tipo. */
+const QUADRO: Partial<Record<TipoDePeca, [number, number]>> = {
+  casa: [50, 14],
+  mansao: [72, 20],
+  taverna: [70, 18],
+  loja: [52, 8],
+  ferraria: [60, 14],
+  templo: [96, 34],
+  moinho: [72, 30],
+  torre: [66, 44],
+  banca: [30, 6],
+  poco: [24, 4],
+  arvore: [30, 8],
+  horta: [42, 0],
+  praca: [116, 0],
+}
+
+function DesenhoDaPeca({ tipo, visao }: { tipo: TipoDePeca; visao: VisaoDaCidade }) {
+  const [meio, sobe] = QUADRO[tipo]!
+  return (
+    <Desenho
+      chave={`${tipo} ${visao}`}
+      meio={meio}
+      sobe={sobe}
+      desenhar={(g) =>
+        desenharPeca(g, { x: 0, y: 0, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 4242 }, visao, 0, 0, LADO / (meio * 2))
+      }
+    />
+  )
+}
+
+function faixa(g: CanvasRenderingContext2D, beira: string, fundo: string, largura: number) {
+  for (const [cor, l] of [
+    [beira, largura + 7],
+    [fundo, largura],
+  ] as const) {
+    g.strokeStyle = cor
+    g.lineWidth = l
+    g.beginPath()
+    g.moveTo(-44, 26)
+    g.bezierCurveTo(-8, 22, 8, -22, 44, -26)
+    g.stroke()
+  }
+}
+
+interface Props {
+  ferramenta: FerramentaDeCidade
+  tipo: TipoDePeca
+  visao: VisaoDaCidade
+  larguraDaRua: number
+  larguraDoRio: number
+  muralha: FormaDeMuralha
+  apagar: FormaDeApagar
+  grade: boolean
+  aoEscolher: (f: FerramentaDeCidade) => void
+  aoEscolherTipo: (t: TipoDePeca) => void
+  aoEscolherRua: (l: number) => void
+  aoEscolherRio: (l: number) => void
+  aoEscolherMuralha: (f: FormaDeMuralha) => void
+  aoEscolherApagar: (f: FormaDeApagar) => void
+  aoQuadricular: () => void
+}
+
+export function MenuDaCidade(p: Props) {
+  const [aberto, setAberto] = useState(true)
+  const [lista, setLista] = useState<Lista | null>(null)
+  const mao = p.visao === 'mao'
+  const rua = (largura: number) => (
+    <Desenho
+      chave={`rua ${p.visao} ${largura}`}
+      meio={44}
+      desenhar={(g) => faixa(g, mao ? '#6b5638' : '#7d6a48', mao ? '#d4bd8c' : '#c4ab7e', largura)}
+    />
+  )
+  const rio = (largura: number) => (
+    <Desenho
+      chave={`rio ${p.visao} ${largura}`}
+      meio={62}
+      desenhar={(g) => faixa(g, mao ? '#3b2a1a' : '#a99a6a', mao ? '#a9bcae' : '#46798a', largura)}
+    />
+  )
+  const muro = (
+    <Desenho
+      chave={`muro ${p.visao}`}
+      meio={40}
+      sobe={14}
+      desenhar={(g) => {
+        const obra = pincel(g, p.visao, 99)
+        obra.muro(-38, 0, 10, 0, 28)
+        obra.torre(18, 2, 16, 44, mao ? '#8d8a7c' : '#66707c', 8)
+      }}
+    />
+  )
+  const portao = (
+    <Desenho
+      chave={`portao ${p.visao}`}
+      meio={44}
+      sobe={16}
+      desenhar={(g) => {
+        const obra = pincel(g, p.visao, 99)
+        const telha = mao ? '#8d8a7c' : '#66707c'
+        folhasDoPortao(g, { x: -22, y: 6 }, { x: 22, y: 6 }, mao, p.visao === 'cima')
+        obra.torre(-27, 4, 12, 40, telha, 8)
+        obra.torre(27, 4, 12, 40, telha, 8)
+      }}
+    />
+  )
+  const retangulo = (
+    <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
+      <path d="M6 8h18v14H6z" fill="none" stroke="currentColor" strokeWidth={2.4} />
+      {[
+        [3, 5],
+        [21, 5],
+        [3, 19],
+        [21, 19],
+      ].map(([x, y]) => (
+        <rect key={`${x} ${y}`} x={x} y={y} width={6} height={6} rx={1} fill="currentColor" />
+      ))}
+    </svg>
+  )
+  const pedaco = (inteiro: boolean) => (
+    <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
+      {inteiro ? (
+        <path d="M4 20L26 10" stroke="currentColor" strokeWidth={5} strokeLinecap="round" opacity={0.35} />
+      ) : (
+        <path d="M4 20l6-2.7M20 12.700L26 10" stroke="currentColor" strokeWidth={5} strokeLinecap="round" />
+      )}
+      <path d={inteiro ? 'M9 9l12 12M21 9L9 21' : 'M12 12l6 6M18 12l-6 6'} stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" />
+    </svg>
+  )
+
+  const marca = (f: FerramentaDeCidade): ReactNode => {
+    if (f === 'mover' || f === 'apagar') return <Simbolo tipo={f} />
+    if (f === 'peca') return <DesenhoDaPeca tipo={p.tipo} visao={p.visao} />
+    if (f === 'ruas') return rua(p.larguraDaRua / 1.6)
+    if (f === 'rios') return rio(p.larguraDoRio / 1.6)
+    return f === 'muralhas' ? muro : portao
+  }
+  const item = (chave: string, nome: string, marcado: boolean | undefined, desenho: ReactNode, tocar: () => void, extra: object = {}) => (
+    <button key={chave} type="button" className="mapa__item" aria-label={nome} title={nome} aria-pressed={marcado} onClick={tocar} {...extra}>
+      {desenho}
+      <span aria-hidden="true">{nome}</span>
+    </button>
+  )
+  const escolha = (chave: string, nome: string, marcado: boolean, desenho: ReactNode, escolher: () => void) =>
+    item(chave, nome, marcado, desenho, () => {
+      escolher()
+      setLista(null)
+    })
+  const opcoes = (qual: Lista) => {
+    switch (qual) {
+      case 'peca':
+        return TIPOS_DE_PECA.map((t) =>
+          escolha(t.tipo, t.nome, p.tipo === t.tipo, <DesenhoDaPeca tipo={t.tipo} visao={p.visao} />, () => p.aoEscolherTipo(t.tipo)),
+        )
+      case 'ruas':
+        return GROSSURAS.ruas.map((g) =>
+          escolha(g.nome, g.nome, p.larguraDaRua === g.largura, rua(g.largura / 1.6), () => p.aoEscolherRua(g.largura)),
+        )
+      case 'rios':
+        return GROSSURAS.rios.map((g) =>
+          escolha(g.nome, g.nome, p.larguraDoRio === g.largura, rio(g.largura / 1.6), () => p.aoEscolherRio(g.largura)),
+        )
+      case 'muralhas':
+        return [
+          escolha('tracar', 'Traçar', p.muralha === 'tracar', muro, () => p.aoEscolherMuralha('tracar')),
+          escolha('retangulo', 'Retângulo', p.muralha === 'retangulo', retangulo, () => p.aoEscolherMuralha('retangulo')),
+        ]
+      case 'apagar':
+        return [
+          escolha('pedaco', 'Um pedaço', p.apagar === 'pedaco', pedaco(false), () => p.aoEscolherApagar('pedaco')),
+          escolha('inteiro', 'Inteiro', p.apagar === 'inteiro', pedaco(true), () => p.aoEscolherApagar('inteiro')),
+        ]
+    }
+  }
+  const atual = FERRAMENTAS.find((f) => f.id === p.ferramenta)!
+
+  return (
+    <div className={`mapa__menu mapa__menu--nomes${mao ? ' mapa__menu--mao' : ''}`}>
+      <div className="mapa__coluna" role="group" aria-label="Ferramentas">
+        <button
+          type="button"
+          className="mapa__item mapa__item--esconder"
+          aria-label={aberto ? 'Esconder o menu' : 'Mostrar o menu'}
+          title={aberto ? 'Esconder o menu' : 'Mostrar o menu'}
+          aria-expanded={aberto}
+          onClick={() => {
+            setAberto(!aberto)
+            setLista(null)
+          }}
+        >
+          <Icone nome={aberto ? 'voltar' : 'avancar'} tamanho={24} />
+        </button>
+        {aberto ? (
+          <>
+            {FERRAMENTAS.map((f, i) =>
+              item(
+                f.id,
+                f.nome,
+                p.ferramenta === f.id,
+                marca(f.id),
+                () => {
+                  p.aoEscolher(f.id)
+                  setLista(f.id in LISTAS && lista !== f.id ? (f.id as Lista) : null)
+                },
+                { title: `${f.nome} (${i + 1})` },
+              ),
+            )}
+            {item(
+              'grade',
+              'Quadriculado',
+              p.grade,
+              <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
+                <path d="M11 4v22M19 4v22M4 11h22M4 19h22" stroke="currentColor" strokeWidth={2} />
+              </svg>,
+              p.aoQuadricular,
+              { 'data-separado': true, title: 'Quadriculado (G)' },
+            )}
+          </>
+        ) : (
+          item(atual.id, atual.nome, true, marca(atual.id), () => setAberto(true))
+        )}
+      </div>
+      {aberto && lista && lista === p.ferramenta && (
+        <div className={`mapa__coluna${lista === 'peca' ? ' mapa__coluna--grade' : ''}`} role="group" aria-label={LISTAS[lista]}>
+          {opcoes(lista)}
+        </div>
+      )}
+    </div>
+  )
+}

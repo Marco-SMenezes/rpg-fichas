@@ -30,12 +30,16 @@ interface Ancora {
 export function useMouseNoMapa(
   quadro: RefObject<HTMLDivElement | null>,
   conteudo: RefObject<Element | null>,
-  { arrasta, zoom }: { arrasta: boolean; zoom: (vezes: number, x: number, y: number) => boolean },
+  {
+    arrasta,
+    zoom,
+    pegavel,
+  }: { arrasta: boolean; zoom: (vezes: number, x: number, y: number) => boolean; pegavel?: (x: number, y: number) => boolean },
 ) {
   const folga = useRef({ x: 0, y: 0 })
   const pega = useRef<{ x: number; y: number; andou: boolean } | null>(null)
-  const agora = useRef({ arrasta, zoom })
-  agora.current = { arrasta, zoom }
+  const agora = useRef({ arrasta, zoom, pegavel })
+  agora.current = { arrasta, zoom, pegavel }
 
   const empurrar = (x: number, y: number) => {
     folga.current = { x, y }
@@ -90,6 +94,7 @@ export function useMouseNoMapa(
     }
     const descer = (e: globalThis.PointerEvent) => {
       if (e.pointerType === 'touch' || !(e.button === 1 || (e.button === 0 && agora.current.arrasta))) return
+      if (e.button === 0 && agora.current.pegavel?.(e.clientX, e.clientY)) return
       e.preventDefault()
       pega.current = { x: e.clientX, y: e.clientY, andou: false }
       window.addEventListener('pointermove', mover)

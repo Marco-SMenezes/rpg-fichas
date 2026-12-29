@@ -10,6 +10,8 @@ export function useZoomDaFolha(
   arrasta: boolean,
   /** Dois dedos no mapa: desfaz o que o primeiro começou. */
   aoPincar: () => void,
+  /** Há algo embaixo do ponteiro que se leva com ele: o mouse ali não arrasta o mapa. */
+  pegavel?: (x: number, y: number) => boolean,
 ) {
   // Rodinha e dedos: o ponto embaixo deles continua embaixo deles.
   const ancora = useRef<{ fx: number; fy: number; x: number; y: number; dedo: boolean } | null>(null)
@@ -24,7 +26,7 @@ export function useZoomDaFolha(
     setZoom(novo)
     return true
   }
-  const mouse = useMouseNoMapa(quadro, folha, { arrasta, zoom: aproximar })
+  const mouse = useMouseNoMapa(quadro, folha, { arrasta, zoom: aproximar, pegavel })
   // Depois de dois dedos, o que o primeiro soltar não vale.
   const pincou = useRef(false)
   const toque = useRef<{ x: number; y: number; t: number } | null>(null)

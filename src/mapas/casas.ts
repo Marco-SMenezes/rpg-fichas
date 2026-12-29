@@ -2,7 +2,7 @@
  * Os lugares do mapa de região, desenhados casa a casa: à mão (pergaminho), pintados com fachada ou vistos de
  * cima. O sorteio parte da posição do lugar, então cada povoado é único e sai sempre igual.
  */
-import { TELHADOS, PAREDES, raioDaPeca, type Peca } from './cidade'
+import { TELHADOS, PAREDES, PAREDE_DE_PEDRA, hexDaPeca, raioDaPeca, type Peca } from './cidade'
 import { plantar } from './natureza'
 import type { TipoDeLugar } from './regiao'
 
@@ -925,11 +925,11 @@ export function pincel(g: Ctx, visao: Visao, semente: number) {
   function peca(p: Peca) {
     const v = TAMANHOS_DA_PECA[p.tamanho]
     const rot = (p.giro * Math.PI) / 180
-    const escolhida = p.telhado === undefined ? undefined : TELHADOS[p.telhado]!.cor
+    const escolhida = hexDaPeca(TELHADOS, p.telhado)
     const telha = escolhida && (mao ? mistura(escolhida, '#e3d0a6', 0.3) : escolhida)
-    const pintada = p.parede === undefined ? undefined : PAREDES[p.parede]!.cor
+    const pintada = hexDaPeca(PAREDES, p.parede)
     const parede = pintada && (mao ? mistura(pintada, '#efe1bd', 0.35) : pintada)
-    const pedra = p.parede === PAREDES.length - 1
+    const pedra = p.parede === PAREDE_DE_PEDRA
     const casa = (mais: Partial<Casa> & { l: number; d: number; h: number }, tel = telha, par = parede) =>
       predio({
         x: 0,
