@@ -173,7 +173,7 @@ export function pedacoDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, p
 export function casaDoPortao(g: Ctx, norte: Ponto, sul: Ponto, telha: string, visao: VisaoDaCidade) {
   const tons = tonsDa(visao)
   const { cos } = angulos(visao)
-  const [meiaL, alto, cume] = [25, 50 * cos, 76 * cos]
+  const [meiaL, alto, cume] = [22, 46 * cos, 70 * cos]
   const x = sul.x
   const [x0, x1] = [x - meiaL, x + meiaL]
   g.save()
@@ -182,29 +182,32 @@ export function casaDoPortao(g: Ctx, norte: Ponto, sul: Ponto, telha: string, vi
     poligono(g, p, fundo)
     p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.4))
   }
-  // Dos dois lados, ao rés do chão, a beirada das folhas de madeira onde o caminho entra.
+  // As paredes dos lados abrem para o pé, para se verem, e cada uma leva a mesma porta da frente, virada para a rua.
+  const abre = 23
   const meioDoVao = (norte.y + sul.y) / 2
-  for (const lado of [x0 - 4, x1]) {
-    forma(
-      [
-        [lado, meioDoVao - 17],
-        [lado + 4, meioDoVao - 17],
-        [lado + 4, meioDoVao + 17],
-        [lado, meioDoVao + 17],
-      ],
-      CORES.madeira.pedra,
-    )
+  for (const [beira, lado, cor] of [
+    [x0, -1, tons.pedra],
+    [x1, 1, tons.sombra],
+  ] as const) {
+    /** Um ponto da parede: `y` no chão, `v` para cima. */
+    const na = (y: number, v: number): XY => [beira + lado * abre * (1 - v / alto), y - v]
+    forma([na(norte.y, 0), na(sul.y, 0), na(sul.y, alto), na(norte.y, alto)], cor)
+    for (let f = 1; f < 4; f++) linha(g, na(norte.y, (alto * f) / 4), na(sul.y, (alto * f) / 4), tons.fiada, 1)
+    portaDeMadeira(g, (t, v) => na(meioDoVao + 8 + t, v), 19, alto - 7, tons)
   }
   // A frente de pedra, a empena e as duas águas do telhado.
   const frente: XY[] = [
-    [x0, sul.y],
-    [x1, sul.y],
+    [x0 - abre, sul.y],
+    [x1 + abre, sul.y],
     [x1, sul.y - alto],
     [x, sul.y - cume],
     [x0, sul.y - alto],
   ]
   forma(frente, tons.pedra)
-  for (let f = 1; f < 4; f++) linha(g, [x0, sul.y - (alto * f) / 4], [x1, sul.y - (alto * f) / 4], tons.fiada, 1)
+  for (let f = 1; f < 4; f++) {
+    const sobra = abre * (1 - f / 4)
+    linha(g, [x0 - sobra, sul.y - (alto * f) / 4], [x1 + sobra, sul.y - (alto * f) / 4], tons.fiada, 1)
+  }
   for (const [beira, cor, sombra] of [
     [x0 - 4, telha, 'rgba(255,248,224,.14)'],
     [x1 + 4, telha, 'rgba(20,14,8,.28)'],
@@ -219,18 +222,28 @@ export function casaDoPortao(g: Ctx, norte: Ponto, sul: Ponto, telha: string, vi
     poligono(g, agua, sombra)
     for (let k = 1; k < 5; k++) linha(g, meio(agua[0]!, agua[3]!, k / 5), meio(agua[1]!, agua[2]!, k / 5), 'rgba(30,20,12,.4)', 1)
   }
-  // Uma janelinha na empena.
-  forma(
-    [
-      [x - 5, sul.y - alto + 9],
-      [x - 5, sul.y - alto + 1],
-      [x, sul.y - alto - 4],
-      [x + 5, sul.y - alto + 1],
-      [x + 5, sul.y - alto + 9],
-    ],
-    '#2a1c10',
-  )
   g.restore()
+}
+
+/** A porta de madeira em arco do portão coberto, numa face qualquer: `na(t, v)` dá o ponto a `t` do meio e `v` do chão. */
+function portaDeMadeira(g: Ctx, na: (t: number, v: number) => XY, meia: number, alto: number, tons: Tons) {
+  const forma = (p: XY[], cor: string) => {
+    poligono(g, p, cor)
+    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.3))
+  }
+  const arco = (m: number, ombro: number, topo: number): XY[] => [
+    na(-m, 0),
+    ...Array.from({ length: 11 }, (_, i): XY => {
+      const r = Math.PI * (1 - i / 10)
+      return na(Math.cos(r) * m, ombro + Math.sin(r) * (topo - ombro))
+    }),
+    na(m, 0),
+  ]
+  forma(arco(meia + 4, alto * 0.5, alto + 3), tons.topo)
+  forma(arco(meia, alto * 0.5, alto - 2), CORES.madeira.pedra)
+  for (let d = -meia + 7; d < meia - 3; d += 7) linha(g, na(d, 1), na(d, alto * 0.62), CORES.madeira.fiada, 1)
+  linha(g, na(0, 0), na(0, alto - 3), tons.tinta, 1.8)
+  for (const z of [0.22, 0.52]) linha(g, na(-meia + 1, alto * z), na(meia - 1, alto * z), '#3c3a36', 2.4)
 }
 
 /** O portão coberto num pano deitado: casa de pedra com a porta de madeira em arco e o telhado por cima. */
@@ -259,21 +272,7 @@ export function casaDeFrente(g: Ctx, a: Ponto, b: Ponto, telha: string, visao: V
     tons.pedra,
   )
   for (let f = 1; f < 4; f++) linha(g, [x0, chao - (alto * f) / 4], [x1, chao - (alto * f) / 4], tons.fiada, 1)
-  // A porta: o arco de pedra clara, as tábuas e a junta das duas folhas.
-  const meia = meiaL - 9
-  const arco = (m: number, ombro: number, topo: number): XY[] => [
-    [x - m, chao],
-    ...Array.from({ length: 11 }, (_, i): XY => {
-      const r = Math.PI * (1 - i / 10)
-      return [x + Math.cos(r) * m, chao - ombro - Math.sin(r) * (topo - ombro)]
-    }),
-    [x + m, chao],
-  ]
-  forma(arco(meia + 4, alto * 0.5, alto + 3), tons.topo)
-  forma(arco(meia, alto * 0.5, alto - 2), CORES.madeira.pedra)
-  for (let d = -meia + 7; d < meia - 3; d += 7) linha(g, [x + d, chao - 1], [x + d, chao - alto * 0.62], CORES.madeira.fiada, 1)
-  linha(g, [x, chao], [x, chao - alto + 3], tons.tinta, 1.8)
-  for (const z of [0.22, 0.52]) linha(g, [x - meia + 1, chao - alto * z], [x + meia - 1, chao - alto * z], '#3c3a36', 2.4)
+  portaDeMadeira(g, (t, v) => [x + t, chao - v], meiaL - 9, alto, tons)
   for (const [beira, cor, sombra] of [
     [x0 - 4, telha, 'rgba(255,248,224,.14)'],
     [x1 + 4, telha, 'rgba(20,14,8,.28)'],
@@ -328,35 +327,41 @@ export function saiDaTorre(a: Ponto, b: Ponto, raio: number, visao: VisaoDaCidad
   return { x: a.x + ux * anda, y: a.y + uy * anda }
 }
 
-/** A porta da torre para o caminho de cima, onde o pano que desce o mapa chega nela. */
-export function portaDaTorre(g: Ctx, em: Ponto, visao: VisaoDaCidade) {
+/**
+ * Onde um pano que desce o mapa encosta na torre, e a porta dele ali. Cada caminho tem a sua porta, na face da torre
+ * virada para ele: a soleira é a própria beira do caminho, então não sobra degrau.
+ */
+export function chegadaNaTorre(torre: Ponto, outro: Ponto, raio: number, visao: VisaoDaCidade) {
+  const { sen } = angulos(visao)
+  const { ux, uy } = rumo(torre, outro, sen)
+  const anda = raio * 0.9
+  const pe = { x: torre.x + ux * anda, y: torre.y + PE_DA_TORRE + uy * anda * sen }
+  // Ao longo da face, sempre da esquerda para a direita.
+  const lado = -uy > 0 ? 1 : -1
+  return { pe, aoLongo: [-uy * lado, ux * sen * lado] as XY, escala: Math.max(0.75, raio / 28) }
+}
+
+export function portaDaTorre(g: Ctx, { pe, aoLongo, escala }: ReturnType<typeof chegadaNaTorre>, visao: VisaoDaCidade) {
   const tons = tonsDa(visao)
-  const chao = em.y - ALTURA_DO_MURO * angulos(visao).cos + 1
+  const chao = pe.y - ALTURA_DO_MURO * angulos(visao).cos
+  /** Um ponto da face: `t` ao longo dela, `v` para cima. */
+  const na = (t: number, v: number): XY => [pe.x + aoLongo[0] * t * escala, chao + aoLongo[1] * t * escala - v * escala]
   const arco = (meia: number, alto: number): XY[] => [
-    [em.x - meia, chao],
+    na(-meia, 0),
     ...Array.from({ length: 9 }, (_, i): XY => {
       const a = Math.PI * (1 - i / 8)
-      return [em.x + Math.cos(a) * meia, chao - alto + meia - Math.sin(a) * meia]
+      return na(Math.cos(a) * meia, alto - meia + Math.sin(a) * meia)
     }),
-    [em.x + meia, chao],
+    na(meia, 0),
   ]
   g.save()
   g.lineJoin = 'round'
-  // O patamar na soleira, onde os caminhos se encontram.
-  const patamar: XY[] = [
-    [em.x - 11, chao - 1],
-    [em.x + 11, chao - 1],
-    [em.x + 11, chao + 6],
-    [em.x - 11, chao + 6],
-  ]
-  poligono(g, patamar, tons.topo)
-  patamar.forEach((q, i) => linha(g, q, patamar[(i + 1) % 4]!, tons.tinta, 1.2))
   for (const [p, cor] of [
-    [arco(8, 17), tons.topo],
-    [arco(5.5, 14.5), '#1c130b'],
+    [arco(7.5, 16), tons.topo],
+    [arco(5, 13.5), '#1c130b'],
   ] as const) {
     poligono(g, [...p], cor)
-    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.2))
+    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.1))
   }
   g.restore()
 }

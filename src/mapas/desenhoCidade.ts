@@ -27,6 +27,7 @@ import {
   portaDaTorre,
   pedacoDoMuro,
   casaDeFrente,
+  chegadaNaTorre,
   casaDoPortao,
   cobertoDeCima,
   folhasNoPano,
@@ -265,7 +266,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const vaoDe = (p: Portao) => {
     if (c.visao === 'cima') return p.vao
     if (p.casa) return desce(p) ? p.vao + 8 : p.vao + 2
-    return desce(p) ? p.vao + 56 : p.vao + 9
+    return desce(p) ? p.vao + 66 : p.vao + 9
   }
   const vaos = [
     ...portoes.map((p) => ({ x: p.x, y: p.y, raio: vaoDe(p) })),
@@ -314,12 +315,12 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
         let naFrenteDe = 0
         const [norte, sul] = t[i]!.y <= t[i + 1]!.y ? [t[i]!, t[i + 1]!] : [t[i + 1]!, t[i]!]
         const torreDeCima = desceDe(norte, sul) && torreEm(norte)
+        let porta: ReturnType<typeof chegadaNaTorre> | undefined
         if (torreDeCima) {
-          // Todos saem do meio da frente da torre, onde fica a porta, mesmo os que seguem na diagonal.
-          const q = saiDaTorre(norte, { x: norte.x, y: norte.y + 200 }, torreDeCima.raio, c.visao)
-          q.y += PE_DA_TORRE
-          if (norte === t[i]) a = q
-          else b = q
+          const chegada = chegadaNaTorre(norte, sul, torreDeCima.raio, c.visao)
+          if (norte === t[i]) a = chegada.pe
+          else b = chegada.pe
+          porta = chegada
           naFrenteDe = torreDeCima.y + 31
         }
         const comprimento = Math.hypot(b.x - a.x, b.y - a.y)
@@ -338,10 +339,8 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
           const naTorre = norte === t[i] ? k === 0 : k === partes - 1
           const vez = Math.max((de.y + ate.y) / 2, naTorre ? naFrenteDe : 0)
           fila.push([vez, () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo)])
-          if (torreDeCima && naTorre) {
-            const porta = norte === t[i] ? a : b
-            fila.push([vez + 0.1, () => portaDaTorre(camada, porta, c.visao)])
-          }
+          const chegada = porta
+          if (chegada && naTorre) fila.push([vez + 0.1, () => portaDaTorre(camada, chegada, c.visao)])
         }
         desde += comprimento
       }
@@ -361,7 +360,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       continue
     }
     // As duas do portão têm a mesma altura; as janelas é que mudam.
-    const altura = desce(p) ? 58 : 72
+    const altura = 72
     torre(a, 18, altura, desce(p) ? p.semente * 24 : p.semente * 8)
     torre(b, 18, altura, desce(p) ? p.semente * 24 + 3 : p.semente * 8 + 3)
     if (desce(p)) {
