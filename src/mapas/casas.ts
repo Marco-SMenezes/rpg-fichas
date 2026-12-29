@@ -593,13 +593,15 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
    * sentido de `s` aponta para quem olha.
    */
   function vao(
-    em: (s: number, n: number, z: number) => XY,
+    noChao: (s: number, n: number, z: number) => XY,
     ty: number,
     meia: number,
     alto: number,
-    op: { moldura: number; avanco: number; folha?: string },
+    /** `base` é a altura da pedra em que a boca da forja se apoia. */
+    op: { moldura: number; avanco: number; folha?: string; base?: number },
   ) {
-    const { moldura: m, avanco, folha } = op
+    const { moldura: m, avanco, folha, base = 0 } = op
+    const em = (s: number, n: number, z: number) => noChao(s, n, z + base)
     const arco = (w: number, a: number): XY[] => [
       [-w, 0],
       [-w, a * 0.68],
@@ -612,6 +614,20 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     const fora = arco(meia + m, alto + m)
     const dentro = arco(meia, alto)
     const pedra = tom(cor.pedra, 0.04)
+    /** Um bloco de pedra encostado na parede: os lados que se veem, a frente e o topo. */
+    const pedestal = (l: number, n0: number, n1: number, z: number) => {
+      for (const lado of [-1, 1])
+        if (lado * ty > 0.02)
+          poli([noChao(lado * l, n0, 0), noChao(lado * l, n1, 0), noChao(lado * l, n1, z), noChao(lado * l, n0, z)], tom(pedra, -0.2), TINTA, 1)
+      poli([noChao(-l, n1, 0), noChao(l, n1, 0), noChao(l, n1, z), noChao(-l, n1, z)], tom(pedra, -0.08), TINTA, 1)
+      poli([noChao(-l, n0, z), noChao(l, n0, z), noChao(l, n1, z), noChao(-l, n1, z)], tom(pedra, 0.2), TINTA, 1)
+    }
+    if (base) {
+      // O fogão de pedra: o fogo fica na altura de quem trabalha, não no chão.
+      pedestal(meia + m + 1.5, -1, avanco + 2.5, base)
+      for (const z of [base / 3, (base * 2) / 3])
+        linha(noChao(-meia - m - 1.5, avanco + 2.5, z), noChao(meia + m + 1.5, avanco + 2.5, z), 'rgba(40,30,20,.5)', 0.8)
+    }
     // Os lados da moldura que se veem.
     for (let i = 0; i < fora.length - 1; i++) {
       const [a, za] = fora[i]!
@@ -661,12 +677,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     }
     g.restore()
     poli(boca, null, TINTA, 1.1)
-    // O degrau.
-    const [l, n0, n1, z] = [meia + m + 1.5, avanco, avanco + 3.5, 2.5]
-    for (const lado of [-1, 1])
-      if (lado * ty > 0.02) poli([em(lado * l, n0, 0), em(lado * l, n1, 0), em(lado * l, n1, z), em(lado * l, n0, z)], tom(pedra, -0.2), TINTA, 1)
-    poli([em(-l, n1, 0), em(l, n1, 0), em(l, n1, z), em(-l, n1, z)], tom(pedra, -0.08), TINTA, 1)
-    poli([em(-l, n0, z), em(l, n0, z), em(l, n1, z), em(-l, n1, z)], tom(pedra, 0.2), TINTA, 1)
+    // Na porta, o degrau.
+    if (!base) pedestal(meia + m + 1.5, avanco, avanco + 3.5, 2.5)
   }
 
   function torre(
@@ -2034,7 +2046,11 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       if (Math.sin(giro) <= 0.2) return
       const afastado = raio * Math.cos(Math.PI / 10)
       const [ca, sa] = [Math.cos(giro), Math.sin(giro)]
-      vao((a, n, z) => P([(afastado + n) * ca - a * sa, (afastado + n) * sa + a * ca, z]), ca, 11 * v, 23 * v, { moldura: 3.5, avanco: 6 })
+      vao((a, n, z) => P([(afastado + n) * ca - a * sa, (afastado + n) * sa + a * ca, z]), ca, 10 * v, 17 * v, {
+        moldura: 3,
+        avanco: 6,
+        base: 11 * v,
+      })
     }
     const redonda = (raio: number, alto: number) =>
       torre(0, 0, raio * v, alto * v, telha ?? um(cor.telha), 10, parede ?? cor.pedra, {
