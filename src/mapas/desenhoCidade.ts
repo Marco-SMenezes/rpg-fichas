@@ -8,13 +8,13 @@ import {
   LARGURA_DA_CIDADE,
   larguraDoTraco,
   naMuralha,
-  naMuralhaMaisPerto,
   porteDaPeca,
   QUADRADO,
   raioDaPeca,
   torresDaMuralha,
   trechosSobreAgua,
-  VAO_DO_PORTAO,
+  portoesDa,
+  type Portao,
   type Cidade,
   type Peca,
   type VisaoDaCidade,
@@ -123,24 +123,34 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   g.fillStyle = calcada
   for (const p of pracas) largo(p, 0)
   ruas.forEach((l, n) => riscar(g, l, calcada, largurasDasRuas[n]!))
+  // Uma só camada de pedras em todo o calçamento: cada lugar do chão tem a sua pedrinha ou não tem, passe por
+  // ali uma rua, três ou a praça. Assim as ruas que se tocam viram uma, e repassar por cima não muda nada.
+  const PASSO = 9
+  const calcado = new Set<string>()
+  const calcar = (x0: number, y0: number, x1: number, y1: number, dentro: (x: number, y: number) => boolean) => {
+    for (let i = Math.floor(x0 / PASSO); i <= x1 / PASSO; i++)
+      for (let j = Math.floor(y0 / PASSO); j <= y1 / PASSO; j++) if (dentro(i * PASSO, j * PASSO)) calcado.add(`${i} ${j}`)
+  }
   ruas.forEach((l, n) => {
-    for (let i = 0; i < l.length; i++)
-      for (let k = 0; k < 4; k++) {
-        const s = (i * 53 + k * 97 + n * 31) % 101
-        const v = largurasDasRuas[n]! / 35
-        pedrinha(l[i]![0] + (((s * 7) % 29) - 14) * v, l[i]![1] + (((s * 13) % 29) - 14) * v, s)
-      }
+    const r = largurasDasRuas[n]! / 2 - 3
+    for (let k = 1; k < l.length; k++) {
+      const [[ax, ay], [bx, by]] = [l[k - 1]!, l[k]!]
+      const d2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1
+      calcar(Math.min(ax, bx) - r, Math.min(ay, by) - r, Math.max(ax, bx) + r, Math.max(ay, by) + r, (x, y) => {
+        const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / d2))
+        return Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t) <= r
+      })
+    }
   })
   for (const p of pracas) {
-    const r = raioDaPeca(p) * 0.94
-    const quantas = Math.round((r * r) / 34)
-    // Espalhadas em espiral, para não sobrar falha nem fazer desenho.
-    for (let i = 0; i < quantas; i++) {
-      const a = i * 2.39996 + p.semente
-      const d = Math.sqrt((i + 0.5) / quantas) * r
-      const s = (i * 53 + p.semente) % 101
-      pedrinha(p.x + Math.cos(a) * d + (s % 7) - 3, p.y + (Math.sin(a) * d + (s % 5) - 2) * 0.8, s)
-    }
+    const r = raioDaPeca(p) - 4
+    calcar(p.x - r, p.y - r, p.x + r, p.y + r, (x, y) => Math.hypot(x - p.x, (y - p.y) / 0.8) <= r)
+  }
+  for (const chave of calcado) {
+    const [i, j] = chave.split(' ').map(Number) as [number, number]
+    const s = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 101
+    // Uma parte fica sem pedra, para não virar malha.
+    if (s % 5) pedrinha(i * PASSO + (s % 7) - 3, j * PASSO + ((s * 3) % 7) - 3, s)
   }
 
   const obra = pincel(g, c.visao, 99)
@@ -234,19 +244,18 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     ])
   const telhaDaTorre = mao ? '#8d8a7c' : '#66707c'
   // O portão abre um vão no muro, com uma torre de cada lado; o muro também para nas laterais de uma construção.
-  const portoes = (c.portoes ?? []).flatMap((p) => {
-    const no = naMuralhaMaisPerto(c.muralhas, p)
-    return no ? [no] : []
-  })
+  const portoes = portoesDa(c)
   // No pano que desce, o portão visto de frente sumiria: ali ele fica aberto, com um vão maior.
   const desce = (p: { dx: number; dy: number }) => c.visao !== 'cima' && Math.abs(p.dy) > Math.abs(p.dx)
-  const vaoDe = (p: { dx: number; dy: number }) => (desce(p) ? VAO_DO_PORTAO * 1.7 : VAO_DO_PORTAO)
+  // De frente, o vão leva também a porta de pedra entre as torres.
+  const vaoDe = (p: Portao) => (desce(p) ? p.vao * 2 : c.visao === 'cima' ? p.vao : p.vao + 9)
   const vaos = [
     ...portoes.map((p) => ({ x: p.x, y: p.y, raio: vaoDe(p) })),
     ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
   ]
   // A torre vem depois dos panos que encostam nela. Nada de capim em volta: ele comia o começo do pano.
-  const torre = (p: Ponto, raio: number, alto: number) => fila.push([p.y + 30, () => emPe.torre(p.x, p.y, raio, alto, telhaDaTorre, 8)])
+  const torre = (p: Ponto, raio: number, alto: number, semente: number) =>
+    fila.push([p.y + 30, () => emPe.torre(p.x, p.y, raio, alto + variaDeAltura(semente), telhaDaTorre, 8, undefined, janelasDaTorre(semente))])
   for (const l of c.muralhas) {
     let panos = [l]
     for (const v of vaos) panos = panos.flatMap((t) => cortarTraco(t, v, v.raio))
@@ -273,7 +282,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
         desde += comprimento
       }
     }
-    for (const p of torresDaMuralha(l)) if (!vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20)) torre(p, 23, 62)
+    for (const p of torresDaMuralha(l)) if (!vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20)) torre(p, 23, 62, sementeDa(p))
   }
   for (const p of portoes) {
     const vao = vaoDe(p)
@@ -281,14 +290,15 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     const b = { x: p.x + p.dx * vao, y: p.y + p.dy * vao }
     if (desce(p)) {
       for (const q of [a, b]) {
-        torre(q, 14, 40)
+        torre(q, 14, 40, p.semente + (q === a ? 1 : 4))
         fila.push([q.y + 31, () => folhaAberta(camada, { x: q.x + 11, y: q.y + 4 }, c.visao)])
       }
       continue
     }
-    torre(a, 18, 66)
-    torre(b, 18, 66)
-    fila.push([p.y + 29, () => folhasDoPortao(camada, a, b, mao, c.visao === 'cima')])
+    // As duas do portão têm a mesma altura; as janelas é que mudam.
+    torre(a, 18, 66, p.semente * 8)
+    torre(b, 18, 66, p.semente * 8 + 3)
+    fila.push([p.y + 29, () => folhasDoPortao(camada, a, b, mao, c.visao === 'cima', c.visao === 'cima' ? 0 : 17)])
   }
   fila.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
   if (cor) {
@@ -307,6 +317,32 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     texto(g, p.nome, p.x, y, 22, mao ? {} : { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 })
   }
 }
+
+/** O número que decide a cara de uma torre: sai do lugar dela, então recarregar ou editar o mapa não a muda. */
+const sementeDa = (p: Ponto) => ((Math.round(p.x / 4) * 73856093) ^ (Math.round(p.y / 4) * 19349663)) >>> 3
+
+const FRENTE = Math.PI / 2
+/** Onde ficam as janelas: nenhuma, uma de um lado ou do outro, duas, uma sobre a outra. */
+const JANELAS: [number, number][][] = [
+  [],
+  [[FRENTE, 0.55]],
+  [[FRENTE + 0.62, 0.62]],
+  [[FRENTE - 0.62, 0.4]],
+  [
+    [FRENTE + 0.62, 0.62],
+    [FRENTE - 0.62, 0.36],
+  ],
+  [
+    [FRENTE, 0.34],
+    [FRENTE, 0.68],
+  ],
+  [
+    [FRENTE - 0.66, 0.62],
+    [FRENTE + 0.66, 0.62],
+  ],
+]
+const janelasDaTorre = (s: number) => ({ janelas: JANELAS[s % JANELAS.length]!, semBandeira: s % 3 === 0 })
+const variaDeAltura = (s: number) => [-7, 0, 0, 9][(s >> 3) % 4]!
 
 /**
  * O pano visto de cima, contínuo de uma ponta à outra: o caminho largo em cima, o parapeito com as ameias nas
@@ -347,7 +383,7 @@ function muroDeCima(g: Ctx, t: Ponto[]) {
 }
 
 /** As duas folhas de madeira entre as torres do portão; de frente, com o arco de pedra por cima. */
-export function folhasDoPortao(g: Ctx, a: Ponto, b: Ponto, mao: boolean, cima: boolean) {
+export function folhasDoPortao(g: Ctx, a: Ponto, b: Ponto, mao: boolean, cima: boolean, raioDaTorre = 0) {
   const madeira = mao ? '#b08a58' : '#7a5232'
   const tinta = mao ? '#3b2a1a' : '#241810'
   g.save()
@@ -383,21 +419,141 @@ export function folhasDoPortao(g: Ctx, a: Ponto, b: Ponto, mao: boolean, cima: b
     g.restore()
     return
   }
-  const alto = 26
-  const em = (t: number, z: number): XY => [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - z]
-  const forma = (pontos: XY[], fundo: string) => {
+  // Uma porta de pedra inteira, mais alta que o muro: o topo com ameias e o lado sem luz dão a espessura, o vão
+  // em arco é fundo e as folhas ficam recuadas lá dentro. Nada dela se confunde com as torres ao lado.
+  const meiaL = Math.abs(b.x - a.x) / 2 - raioDaTorre + 1
+  const pedra = mao ? '#d3c298' : '#b4afa0'
+  const clara = mao ? '#e6d8b0' : '#d2cdbd'
+  const escura = mao ? '#8f7a52' : '#5f5c55'
+  // O portão acompanha o pano inclinado.
+  g.translate((a.x + b.x) / 2, (a.y + b.y) / 2 + 6)
+  if (b.x !== a.x) g.transform(1, (b.y - a.y) / (b.x - a.x), 0, 1, 0, 0)
+  g.lineJoin = 'round'
+  const forma = (pontos: XY[], fundo: string, contorno = true) => {
     caminho(g, pontos)
     g.closePath()
     g.fillStyle = fundo
     g.fill()
+    if (!contorno) return
     g.strokeStyle = tinta
     g.lineWidth = 1.4
     g.stroke()
   }
-  forma([em(0, 0), em(1, 0), em(1, alto), em(0.5, alto + 7), em(0, alto)], madeira)
-  for (let t = 0.125; t < 1; t += 0.125) riscar(g, [em(t, 1), em(t, alto)], t === 0.5 ? tinta : 'rgba(30,18,8,.45)', t === 0.5 ? 2 : 1)
-  for (const z of [7, 19]) riscar(g, [em(0.04, z), em(0.96, z)], '#3a3630', 2.6)
-  riscar(g, [em(0, alto + 2), em(0.5, alto + 10), em(1, alto + 2)], tinta, 8)
-  riscar(g, [em(0, alto + 2), em(0.5, alto + 10), em(1, alto + 2)], mao ? '#cdbb92' : '#9a958a', 5.5)
+  const arco = (meia: number, ombro: number, topo: number): XY[] => [
+    [-meia, 0],
+    ...Array.from({ length: 13 }, (_, i): XY => {
+      const r = Math.PI * (1 - i / 12)
+      return [Math.cos(r) * meia, -ombro - Math.sin(r) * (topo - ombro)]
+    }),
+    [meia, 0],
+  ]
+  const alto = 44
+  const fundo = 11
+  // O alto da porta, que se vê de cima, e as ameias da beira de trás e da frente.
+  const ameia = (x: number, y: number) => {
+    forma(
+      [
+        [x - 3, y],
+        [x + 3, y],
+        [x + 3, y - 6],
+        [x - 3, y - 6],
+      ],
+      clara,
+    )
+  }
+  for (let x = -meiaL + 5; x <= meiaL - 4; x += 11) ameia(x, -alto - fundo)
+  forma(
+    [
+      [-meiaL, -alto],
+      [-meiaL, -alto - fundo],
+      [meiaL, -alto - fundo],
+      [meiaL, -alto],
+    ],
+    clara,
+  )
+  forma(
+    [
+      [-meiaL, 0],
+      [-meiaL, -alto],
+      [meiaL, -alto],
+      [meiaL, 0],
+    ],
+    pedra,
+  )
+  for (let x = -meiaL + 5; x <= meiaL - 4; x += 11) ameia(x, -alto)
+  for (const z of [9, 18, 27, 36])
+    riscar(
+      g,
+      [
+        [-meiaL, -z],
+        [meiaL, -z],
+      ],
+      'rgba(50,36,20,.3)',
+      1,
+    )
+  const vao = meiaL - 7
+  // As aduelas, o escuro da passagem e as folhas recuadas: a sombra fica entre elas e a pedra.
+  forma(arco(vao + 4, 22, 39), clara)
+  for (let i = 1; i < 8; i++) {
+    const r = (Math.PI * i) / 8
+    riscar(
+      g,
+      [
+        [Math.cos(r) * vao, -22 - Math.sin(r) * 13],
+        [Math.cos(r) * (vao + 4), -22 - Math.sin(r) * 17],
+      ],
+      tinta,
+      1,
+    )
+  }
+  forma(arco(vao, 22, 35), '#17100b')
+  forma(
+    arco(vao, 22, 35).map(([x, y]): XY => [x * 0.86 + 1, y * 0.88]),
+    madeira,
+  )
+  for (let x = -vao * 0.6; x < vao * 0.7; x += 7)
+    riscar(
+      g,
+      [
+        [x + 1, -1],
+        [x + 1, -24],
+      ],
+      'rgba(30,18,8,.45)',
+      1,
+    )
+  riscar(
+    g,
+    [
+      [1, 0],
+      [1, -30],
+    ],
+    tinta,
+    2,
+  )
+  for (const z of [7, 20])
+    riscar(
+      g,
+      [
+        [-vao * 0.86 + 2, -z],
+        [vao * 0.86, -z],
+      ],
+      '#3a3630',
+      2.6,
+    )
+  // Onde encosta nas torres, a sombra que separa uma peça da outra.
+  for (const [x, larga, cor] of [
+    [-meiaL, 4, 'rgba(20,14,8,.45)'],
+    [meiaL - 6, 6, escura],
+  ] as const)
+    forma(
+      [
+        [x, 0],
+        [x + larga, 0],
+        [x + larga, -alto],
+        [x, -alto],
+      ],
+      cor,
+      false,
+    )
   g.restore()
 }

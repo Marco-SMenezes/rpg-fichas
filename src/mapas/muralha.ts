@@ -189,6 +189,44 @@ export function folhaAberta(g: Ctx, em: Ponto, visao: VisaoDaCidade) {
     ],
     CORES.pintado.chao,
   )
+  // O batente de pedra, com o alto e o lado: a folha se prende nele, e não na torre.
+  const pedra = CORES[visao === 'mao' ? 'mao' : 'pintado']
+  const [px, py, pl] = [em.x - 4, em.y + 2, 9]
+  const h = alto + 8
+  const faces: [XY[], string][] = [
+    [
+      [
+        [px, py],
+        [px + pl, py],
+        [px + pl, py - h],
+        [px, py - h],
+      ],
+      pedra.pedra,
+    ],
+    [
+      [
+        [px + pl, py],
+        [px + pl + 5, py - 4],
+        [px + pl + 5, py - h - 4],
+        [px + pl, py - h],
+      ],
+      pedra.sombra,
+    ],
+    [
+      [
+        [px, py - h],
+        [px + pl, py - h],
+        [px + pl + 5, py - h - 4],
+        [px + 5, py - h - 4],
+      ],
+      pedra.topo,
+    ],
+  ]
+  for (const [pontos, cor] of faces) {
+    poligono(g, pontos, cor)
+    pontos.forEach((q, i) => linha(g, q, pontos[(i + 1) % pontos.length]!, pedra.tinta, 1.3))
+  }
+  em = { x: px + pl + 3, y: em.y }
   const folha: XY[] = [
     [em.x, em.y],
     [em.x + largura, em.y],
