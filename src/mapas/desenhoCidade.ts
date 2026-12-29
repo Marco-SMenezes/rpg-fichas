@@ -121,6 +121,16 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       patio(g, cor, p.x, p.y + raio * 0.3, raio, raio * 0.62)
     }
 
+  // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
+  if (marcada) {
+    const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
+    g.strokeStyle = '#d0783f'
+    g.lineWidth = 5
+    g.beginPath()
+    g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+    g.stroke()
+  }
+
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
     .filter((p) => p.tipo !== 'praca')
@@ -171,14 +181,5 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     y = Math.min(ALTURA_DA_CIDADE - 8, y)
     escritos.push([p.x, y])
     texto(g, p.nome, p.x, y, 22, mao ? {} : { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 })
-  }
-
-  if (marcada) {
-    const r = Math.max(26, raioDaPeca(marcada)) + 8
-    g.strokeStyle = '#d0783f'
-    g.lineWidth = 5
-    g.beginPath()
-    g.ellipse(marcada.x, marcada.y, r, r * 0.7, 0, 0, 7)
-    g.stroke()
   }
 }

@@ -73,7 +73,7 @@ import { SeletorDeDefinicao } from './SeletorDeDefinicao'
 import { DesenhoDoMapa, type Ponto } from './DesenhoDoMapa'
 import { MenuDoMapa, type Ferramenta } from './MenuDoMapa'
 import { useCarga } from './usarCarga'
-import { usePainelAoLado } from './usarPainelAoLado'
+import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import '../../estilos/mapas.css'
 
 export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
@@ -168,7 +168,7 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
 const AREA: Ferramenta[] = ['sala', 'agua', 'apagar']
 
 function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
-  const { editor } = usePainelAoLado()
+  const [ajustes, setAjustes] = useState(false)
   const [mapa, setMapa] = useState(salvo.dados)
   const [nome, setNome] = useState(salvo.nome)
   const [ferramenta, setFerramenta] = useState<Ferramenta>('sala')
@@ -399,20 +399,28 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
   )
 
   return (
-    <section ref={editor} className="bloco mapas editor-mapa" aria-label={`Editor do mapa ${nome}`}>
-      <div className="editor-mapa__topo">
-        <a className="botao botao--fantasma" href={caminho.campanha(c.id, 'mapas')}>
-          <Icone nome="voltar" />
-          Mapas
-        </a>
-        <label className="mapas__nome">
-          <span className="editor-mapa__rotulo">Nome</span>
-          <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
-        </label>
-        <span className="suave" role="status">
-          {estado}
-        </span>
-      </div>
+    <section data-ajustes={ajustes || undefined} className="bloco mapas editor-mapa" aria-label={`Editor do mapa ${nome}`}>
+      <TopoDoMapa
+        voltar={caminho.campanha(c.id, 'mapas')}
+        nome={nome}
+        aoRenomear={setNome}
+        estado={estado}
+        ajustes={ajustes}
+        aoAjustar={() => setAjustes((v) => !v)}
+      >
+        <BotoesDoMapa
+          podeDesfazer={!!passado.length}
+          aoDesfazer={() => {
+            setMapa(passado[passado.length - 1]!.mapa)
+            setOrigem(passado[passado.length - 1]!.origem)
+            setPassado((p) => p.slice(0, -1))
+          }}
+          podeDiminuir={zoom > 15}
+          aoDiminuir={() => setZoom((z) => z - 5)}
+          podeAumentar={zoom < 60}
+          aoAumentar={() => setZoom((z) => z + 5)}
+        />
+      </TopoDoMapa>
       {erro && (
         <p className="aviso" role="alert">
           {erro}
@@ -531,56 +539,35 @@ function Editor({ c, salvo }: { c: MinhaCampanha; salvo: MapaSalvo }) {
             fundo={mapa.fundo ?? 'rocha'}
             estilo={mapa.estilo ?? 'pintado'}
             aoEscolherEstilo={(estilo) => mudar({ ...mapa, estilo: estilo === 'pintado' ? undefined : estilo })}
-            aoEscolher={setFerramenta}
+            aoEscolher={(f) => {
+              setFerramenta(f)
+              setAjustes(false)
+            }}
             aoEscolherObjeto={setObjeto}
             aoEscolherFundo={(fundo) => mudar({ ...mapa, fundo: fundo === 'rocha' ? undefined : fundo })}
           />
         </div>
         <div className="mapa__controles">
-          <div className="mapa__linha">
-            <button
-              type="button"
-              className="botao"
-              disabled={!passado.length}
-              onClick={() => {
-                setMapa(passado[passado.length - 1]!.mapa)
-                setOrigem(passado[passado.length - 1]!.origem)
-                setPassado((p) => p.slice(0, -1))
-              }}
-            >
-              Desfazer
+          <div className="editor-mapa__ajustes">
+            <SeletorDeDefinicao />
+            <div className="mapa__medidas">
+              <div className="mapa__medida">
+                {medida('Largura', mapa.largura, (n) => mudarTamanho(n, mapa.altura))}
+                {lados('Lado que muda na horizontal', ['esquerda', 'direita'], ladoX, setLadoX)}
+              </div>
+              <div className="mapa__medida">
+                {medida('Altura', mapa.altura, (n) => mudarTamanho(mapa.largura, n))}
+                {lados('Lado que muda na vertical', ['cima', 'baixo'], ladoY, setLadoY)}
+              </div>
+            </div>
+            <button type="button" className="botao botao--primario" onClick={() => void usarNoCombate()}>
+              Usar no combate
             </button>
-            <button
-              type="button"
-              className="botao mapa__zoom"
-              aria-label="Diminuir o zoom"
-              disabled={zoom <= 15}
-              onClick={() => setZoom((z) => z - 5)}
-            >
-              <Icone nome="menos" />
-            </button>
-            <button type="button" className="botao" aria-label="Aumentar o zoom" disabled={zoom >= 60} onClick={() => setZoom((z) => z + 5)}>
-              <Icone nome="mais" />
+            <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
+              <Icone nome="lixo" />
+              Apagar mapa
             </button>
           </div>
-          <SeletorDeDefinicao />
-          <div className="mapa__medidas">
-            <div className="mapa__medida">
-              {medida('Largura', mapa.largura, (n) => mudarTamanho(n, mapa.altura))}
-              {lados('Lado que muda na horizontal', ['esquerda', 'direita'], ladoX, setLadoX)}
-            </div>
-            <div className="mapa__medida">
-              {medida('Altura', mapa.altura, (n) => mudarTamanho(mapa.largura, n))}
-              {lados('Lado que muda na vertical', ['cima', 'baixo'], ladoY, setLadoY)}
-            </div>
-          </div>
-          <button type="button" className="botao botao--primario" onClick={() => void usarNoCombate()}>
-            Usar no combate
-          </button>
-          <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
-            <Icone nome="lixo" />
-            Apagar mapa
-          </button>
         </div>
       </div>
       <Dialogo

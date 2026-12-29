@@ -704,6 +704,19 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       mancha(g, chao, p.x, p.y - (monte ? p.r * 0.25 : 0), p.r * (monte ? 1.9 : 2.1), monte ? 0.4 : 0.26)
     }
 
+  // A marca do lugar escolhido vai no chão: casas e árvores passam por cima dela.
+  const marcar = () => {
+    if (!marcado) return
+    const [x, y] = noMapa(r, marcado)
+    const raio = Math.max(vao(marcado.tipo) + 14, marcado.tipo === 'nome' ? 0 : LADOS[marcado.tipo] * PORTE * 0.52)
+    g.strokeStyle = '#d0783f'
+    g.lineWidth = 6
+    g.beginPath()
+    g.ellipse(x, y + 8, raio, raio * 0.65, 0, 0, 7)
+    g.stroke()
+  }
+  if (!(hex && chao)) marcar()
+
   // Natureza e povoados numa fila só: a árvore da frente cobre o pé da casa.
   const desenhos: [number, () => void][] = naTela.map((p) => [
     p.y,
@@ -747,6 +760,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       g.lineWidth = 2.6
       g.stroke()
     }
+    marcar()
     const casario = camadaDe(g)
     for (const l of povoados) povoar(casario, l)
     assentar(g, casario, base, 0.12)
@@ -757,14 +771,6 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     if (!l.nome) continue
     if (l.tipo === 'nome') texto(g, l.nome, l.X, l.Y + 12, 42, { ...letra, italico: true, largura: 10 })
     else texto(g, l.nome, l.X, Math.min(ALTURA - 12, l.Y + vao(l.tipo) + 30), 33, letra)
-  }
-
-  if (marcado) {
-    g.strokeStyle = '#d0783f'
-    g.lineWidth = 6
-    g.beginPath()
-    g.ellipse(noMapa(r, marcado)[0], noMapa(r, marcado)[1] + 4, vao(marcado.tipo) + 14, (vao(marcado.tipo) + 14) * 0.65, 0, 0, 7)
-    g.stroke()
   }
 
   rosa(g, LARGURA - 95, ALTURA - 100, 54, pintado ? '#efe6cc' : TINTA, pintado ? '#5d6a66' : '#e4d3ab')

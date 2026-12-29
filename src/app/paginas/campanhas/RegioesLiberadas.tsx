@@ -1,5 +1,5 @@
 /** Aba Mapas do jogador: os mapas de região e de cidade que o mestre liberou, só para olhar. */
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { ALTURA_DA_CIDADE, LARGURA_DA_CIDADE, pecaEm, type Cidade } from '../../../mapas/cidade'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
 import { ALTURA, LARGURA, desenharRegiao } from '../../../mapas/desenhoRegiao'
@@ -8,20 +8,23 @@ import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { listarRegioesLiberadas, ouvirRegioes } from '../../../nuvem/mapas'
 import { Icone } from '../../componentes/Icone'
 import { useMouseNoMapa, usePinca } from './gestosDoMapa'
+import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import { useCarga } from './usarCarga'
+import { caminho } from '../../rotas'
 import '../../estilos/mapas.css'
 
-export function RegioesLiberadas({ c }: { c: MinhaCampanha }) {
+export function RegioesLiberadas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
   const { dados: regioes, erro, recarregar } = useCarga(() => listarRegioesLiberadas(c.id), [c.id])
-  const [escolhida, setEscolhida] = useState('')
-  const aberta = regioes?.find((r) => r.id === escolhida) ?? regioes?.[0]
+  const aberta = regioes?.find((r) => r.id === abrir)
   // O que o mestre revela aparece sem recarregar a página.
   const atualizar = useRef(recarregar)
   atualizar.current = recarregar
   useEffect(() => ouvirRegioes(c.id, () => void atualizar.current()), [c.id])
 
+  if (aberta) return <Folha key={aberta.id} voltar={caminho.campanha(c.id, 'mapas')} nome={aberta.nome} mapa={aberta.dados} />
+
   return (
-    <section className="bloco mapas regiao" aria-labelledby="t-mapas">
+    <section className="bloco mapas" aria-labelledby="t-mapas">
       <h2 id="t-mapas">Mapas</h2>
       {erro && (
         <p className="aviso" role="alert">
@@ -30,21 +33,19 @@ export function RegioesLiberadas({ c }: { c: MinhaCampanha }) {
       )}
       {!regioes ? (
         !erro && <p className="suave">Carregando os mapas…</p>
-      ) : !aberta ? (
+      ) : !regioes.length ? (
         <p className="suave">O mestre ainda não liberou nenhum mapa.</p>
       ) : (
-        <>
-          {regioes.length > 1 && (
-            <div className="segmentos regiao__opcoes" role="group" aria-label="Qual mapa">
-              {regioes.map((r) => (
-                <button key={r.id} type="button" aria-pressed={r.id === aberta.id} onClick={() => setEscolhida(r.id)}>
-                  {r.nome}
-                </button>
-              ))}
-            </div>
-          )}
-          <Folha key={aberta.id} nome={aberta.nome} mapa={aberta.dados} />
-        </>
+        <ul className="mapas__lista">
+          {regioes.map((r) => (
+            <li key={r.id}>
+              <a className="mapas__item" href={caminho.campanha(c.id, 'mapas', r.id)}>
+                <strong>{r.nome}</strong>
+                <span className="suave">{'cidade' in r.dados ? 'Cidade' : 'Região'}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   )
@@ -68,7 +69,7 @@ function desenhar(tela: HTMLCanvasElement, mapa: Regiao | Cidade, marcado: Marca
   else desenharRegiao(tela, mapa, mapa.lugares.find((l) => l === marcado) ?? null)
 }
 
-function Folha({ nome, mapa }: { nome: string; mapa: Regiao | Cidade }) {
+function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Regiao | Cidade }) {
   const [pronto, setPronto] = useState(false)
   const [marcado, setMarcado] = useState<Marcado | null>(null)
   const [zoom, setZoom] = useState(1)
@@ -131,41 +132,39 @@ function Folha({ nome, mapa }: { nome: string; mapa: Regiao | Cidade }) {
     setMarcado(marcadoEm(mapa, (e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height))
   }
 
+  const [largura, altura] = 'cidade' in mapa ? [LARGURA_DA_CIDADE, ALTURA_DA_CIDADE] : [LARGURA, ALTURA]
   return (
-    <>
-      <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
-        <div className="regiao__folha" ref={folha} style={{ width: `${zoom * 100}%` }}>
-          <canvas ref={tela} className="regiao__tela" width={LARGURA} height={ALTURA} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
+    <section className="bloco mapas regiao editor-mapa" aria-label={`Mapa ${nome}`}>
+      <TopoDoMapa voltar={voltar} nome={nome}>
+        <BotoesDoMapa
+          podeDiminuir={zoom > 1}
+          aoDiminuir={() => setZoom((z) => Math.max(1, z - 0.5))}
+          podeAumentar={zoom < 3}
+          aoAumentar={() => setZoom((z) => Math.min(3, z + 0.5))}
+        />
+      </TopoDoMapa>
+      <div className="editor-mapa__corpo">
+        <div className="editor-mapa__area">
+          <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
+            <div className="regiao__folha" ref={folha} style={{ '--proporcao': largura / altura, '--zoom': zoom } as CSSProperties}>
+              <canvas ref={tela} className="regiao__tela" width={LARGURA} height={ALTURA} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
+            </div>
+          </div>
         </div>
+        {escolhido && (
+          <div className="mapa__controles">
+            <div className="regiao__ficha" role="region" aria-label={escolhido.nome || 'Lugar sem nome'}>
+              <div className="regiao__titulo">
+                <h3>{escolhido.nome || 'Lugar sem nome'}</h3>
+                <button type="button" className="botao botao--fantasma botao--icone" aria-label="Fechar o lugar" onClick={() => setMarcado(null)}>
+                  <Icone nome="fechar" />
+                </button>
+              </div>
+              {escolhido.descricao && <p>{escolhido.descricao}</p>}
+            </div>
+          </div>
+        )}
       </div>
-      {escolhido && (
-        <div className="regiao__ficha" role="region" aria-label={escolhido.nome || 'Lugar sem nome'}>
-          <h3>{escolhido.nome || 'Lugar sem nome'}</h3>
-          {escolhido.descricao && <p>{escolhido.descricao}</p>}
-        </div>
-      )}
-      <div className="mapa__controles">
-        <div className="mapa__linha">
-          <button
-            type="button"
-            className="botao mapa__zoom"
-            aria-label="Diminuir o zoom"
-            disabled={zoom <= 1}
-            onClick={() => setZoom((z) => Math.max(1, z - 0.5))}
-          >
-            <Icone nome="menos" />
-          </button>
-          <button
-            type="button"
-            className="botao"
-            aria-label="Aumentar o zoom"
-            disabled={zoom >= 3}
-            onClick={() => setZoom((z) => Math.min(3, z + 0.5))}
-          >
-            <Icone nome="mais" />
-          </button>
-        </div>
-      </div>
-    </>
+    </section>
   )
 }

@@ -1,5 +1,5 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ALTURA, CELULA, LARGURA, desenharRegiao, visaoDe } from '../../../mapas/desenhoRegiao'
 import {
   COLUNAS,
@@ -32,7 +32,8 @@ import { MenuDaRegiao } from './MenuDaRegiao'
 import { NovaCidade } from './NovaCidade'
 import { useCarga } from './usarCarga'
 import { useZoomDaFolha } from './usarZoomDaFolha'
-import { usePainelAoLado } from './usarPainelAoLado'
+import { useTelaLarga } from '../../useTelaLarga'
+import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 
 const FERRAMENTAS = [
   { id: 'mover', nome: 'Mover' },
@@ -53,7 +54,8 @@ const PINCEIS = [
 type Edicao = { antigo: Lugar | null; lugar: Lugar }
 
 export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha; salva: RegiaoSalva; mapas: MapaSalvo[]; cidades: CidadeSalva[] }) {
-  const { larga, editor } = usePainelAoLado()
+  const larga = useTelaLarga()
+  const [ajustes, setAjustes] = useState(false)
   const [regiao, setRegiao] = useState(salva.dados)
   const [nome, setNome] = useState(salva.nome)
   const [ferramenta, setFerramenta] = useState<Ferramenta>(salva.dados.lugares.length ? 'mover' : 'terreno')
@@ -140,6 +142,10 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       x: Math.max(0, Math.min(COLUNAS, ((e.clientX - q.left) / q.width) * COLUNAS)),
       y: Math.max(0, Math.min(LINHAS, ((e.clientY - q.top) / q.height) * LINHAS)),
     }
+  }
+  const usar = (f: Ferramenta) => {
+    setFerramenta(f)
+    setAjustes(false)
   }
   const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas'
 
@@ -257,7 +263,12 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
 
   const ficha = escolhido && (
     <div className="regiao__ficha" role="region" aria-label={escolhido.nome || 'Lugar sem nome'}>
-      <h3>{escolhido.nome || 'Lugar sem nome'}</h3>
+      <div className="regiao__titulo">
+        <h3>{escolhido.nome || 'Lugar sem nome'}</h3>
+        <button type="button" className="botao botao--fantasma botao--icone" aria-label="Fechar o lugar" onClick={() => setMarcado(null)}>
+          <Icone nome="fechar" />
+        </button>
+      </div>
       {escolhido.descricao && <p>{escolhido.descricao}</p>}
       <div className="mapa__linha">
         {nota && (
@@ -289,75 +300,47 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   )
 
   return (
-    <section ref={editor} className="bloco mapas regiao editor-mapa" aria-label={`Editor do mapa ${nome}`}>
-      <div className="editor-mapa__topo">
-        <a className="botao botao--fantasma" href={caminho.campanha(c.id, 'mapas')}>
-          <Icone nome="voltar" />
-          Mapas
-        </a>
-        <label className="mapas__nome">
-          <span className="editor-mapa__rotulo">Nome</span>
-          <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
-        </label>
-        <span className="suave" role="status">
-          {estado}
-        </span>
-      </div>
+    <section data-ajustes={ajustes || undefined} className="bloco mapas regiao editor-mapa" aria-label={`Editor do mapa ${nome}`}>
+      <TopoDoMapa
+        voltar={caminho.campanha(c.id, 'mapas')}
+        nome={nome}
+        aoRenomear={setNome}
+        estado={estado}
+        ajustes={ajustes}
+        aoAjustar={() => setAjustes((v) => !v)}
+      >
+        <BotoesDoMapa
+          podeDesfazer={!!passado.length}
+          aoDesfazer={() => {
+            setRegiao(passado[passado.length - 1]!)
+            setPassado((p) => p.slice(0, -1))
+            setMarcado(null)
+          }}
+          podeDiminuir={zoom > 1}
+          aoDiminuir={() => setZoom((z) => Math.max(1, z - 0.5))}
+          podeAumentar={zoom < 3}
+          aoAumentar={() => setZoom((z) => Math.min(3, z + 0.5))}
+        />
+      </TopoDoMapa>
       {erro && (
         <p className="aviso" role="alert">
           {erro}
         </p>
       )}
       {!larga && (
-        <>
+        <div className="editor-mapa__ferramentas">
           {segmentos(
             'Ferramentas',
             FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
             ferramenta,
-            setFerramenta,
+            usar,
           )}
-          {ferramenta === 'terreno' && (
-            <>
-              {segmentos(
-                'Terreno',
-                TERRENOS.map((t) => ({ valor: t.letra, nome: t.nome })),
-                terreno,
-                setTerreno,
-              )}
-              <div className="editor-mapa__campo">
-                <span aria-hidden="true">Por cima do terreno</span>
-                {segmentos(
-                  'Por cima',
-                  POR_CIMA.map((p) => ({ valor: p.tipo, nome: p.nome })),
-                  terreno,
-                  setTerreno,
-                )}
-              </div>
-              {segmentos(
-                'Pincel',
-                PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
-                raio,
-                setRaio,
-              )}
-            </>
-          )}
-          {ferramenta === 'lugar' &&
-            segmentos(
-              'Tipo de lugar',
-              TIPOS_DE_LUGAR.map((t) => ({ valor: t.tipo, nome: t.nome })),
-              tipo,
-              setTipo,
-            )}
-        </>
+        </div>
       )}
       <div className="editor-mapa__corpo">
         <div className="editor-mapa__area">
           <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
-            <div
-              className="regiao__folha"
-              ref={folha}
-              style={{ width: `calc(min(100%, var(--altura-do-mapa, 100000px) * ${LARGURA / ALTURA}) * ${zoom})` }}
-            >
+            <div className="regiao__folha" ref={folha} style={{ '--proporcao': LARGURA / ALTURA, '--zoom': zoom } as CSSProperties}>
               <canvas
                 ref={tela}
                 className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
@@ -388,15 +371,50 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               tipo={tipo}
               estilo={regiao.estilo}
               visao={visaoDe(regiao)}
-              aoEscolher={setFerramenta}
+              aoEscolher={usar}
               aoEscolherTerreno={setTerreno}
               aoEscolherTipo={setTipo}
             />
           )}
         </div>
-        {!larga && ficha}
         <div className="mapa__controles">
-          {larga && ficha}
+          {ficha}
+          {!larga && (
+            <>
+              {ferramenta === 'terreno' && (
+                <>
+                  {segmentos(
+                    'Terreno',
+                    TERRENOS.map((t) => ({ valor: t.letra, nome: t.nome })),
+                    terreno,
+                    setTerreno,
+                  )}
+                  <div className="editor-mapa__campo">
+                    <span aria-hidden="true">Por cima do terreno</span>
+                    {segmentos(
+                      'Por cima',
+                      POR_CIMA.map((p) => ({ valor: p.tipo, nome: p.nome })),
+                      terreno,
+                      setTerreno,
+                    )}
+                  </div>
+                  {segmentos(
+                    'Pincel',
+                    PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
+                    raio,
+                    setRaio,
+                  )}
+                </>
+              )}
+              {ferramenta === 'lugar' &&
+                segmentos(
+                  'Tipo de lugar',
+                  TIPOS_DE_LUGAR.map((t) => ({ valor: t.tipo, nome: t.nome })),
+                  tipo,
+                  setTipo,
+                )}
+            </>
+          )}
           {larga && ferramenta === 'terreno' && (
             <div className="editor-mapa__campo">
               <span aria-hidden="true">Traço</span>
@@ -408,78 +426,48 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               )}
             </div>
           )}
-          <div className="mapa__linha">
-            <button
-              type="button"
-              className="botao"
-              disabled={!passado.length}
-              onClick={() => {
-                setRegiao(passado[passado.length - 1]!)
-                setPassado((p) => p.slice(0, -1))
-                setMarcado(null)
-              }}
-            >
-              Desfazer
-            </button>
-            <button
-              type="button"
-              className="botao mapa__zoom"
-              aria-label="Diminuir o zoom"
-              disabled={zoom <= 1}
-              onClick={() => setZoom((z) => Math.max(1, z - 0.5))}
-            >
-              <Icone nome="menos" />
-            </button>
-            <button
-              type="button"
-              className="botao"
-              aria-label="Aumentar o zoom"
-              disabled={zoom >= 3}
-              onClick={() => setZoom((z) => Math.min(3, z + 0.5))}
-            >
-              <Icone nome="mais" />
+          <div className="editor-mapa__ajustes">
+            {segmentos(
+              'Estilo do mapa',
+              ESTILOS_DE_REGIAO.map((e) => ({ valor: e.tipo, nome: e.nome })),
+              regiao.estilo,
+              (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
+            )}
+            {regiao.estilo !== 'pergaminho' &&
+              segmentos(
+                'Casas',
+                [
+                  { valor: 'pintado', nome: 'Com fachada' },
+                  { valor: 'cima', nome: 'Vistas de cima' },
+                ],
+                regiao.casas ?? 'pintado',
+                (v) => mudar(v === (regiao.casas ?? 'pintado') ? regiao : { ...regiao, casas: v === 'cima' ? 'cima' : undefined }),
+              )}
+            {regiao.estilo === 'pintado' &&
+              segmentos(
+                'Montanhas',
+                [
+                  { valor: 'relevo', nome: 'Em relevo' },
+                  { valor: 'desenhadas', nome: 'Desenhadas' },
+                ],
+                regiao.montanhas ?? 'relevo',
+                (v) => mudar(v === (regiao.montanhas ?? 'relevo') ? regiao : { ...regiao, montanhas: v === 'desenhadas' ? 'desenhadas' : undefined }),
+              )}
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
+              Os jogadores podem ver este mapa
+            </label>
+            {regiao.jogadores && (
+              <label className="mapa__marca">
+                <input type="checkbox" checked={!!regiao.mapaTodo} onChange={(e) => mudar({ ...regiao, mapaTodo: e.target.checked || undefined })} />
+                Mostrar o mapa todo
+              </label>
+            )}
+            <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
+              <Icone nome="lixo" />
+              Apagar mapa
             </button>
           </div>
-          {segmentos(
-            'Estilo do mapa',
-            ESTILOS_DE_REGIAO.map((e) => ({ valor: e.tipo, nome: e.nome })),
-            regiao.estilo,
-            (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
-          )}
-          {regiao.estilo !== 'pergaminho' &&
-            segmentos(
-              'Casas',
-              [
-                { valor: 'pintado', nome: 'Com fachada' },
-                { valor: 'cima', nome: 'Vistas de cima' },
-              ],
-              regiao.casas ?? 'pintado',
-              (v) => mudar(v === (regiao.casas ?? 'pintado') ? regiao : { ...regiao, casas: v === 'cima' ? 'cima' : undefined }),
-            )}
-          {regiao.estilo === 'pintado' &&
-            segmentos(
-              'Montanhas',
-              [
-                { valor: 'relevo', nome: 'Em relevo' },
-                { valor: 'desenhadas', nome: 'Desenhadas' },
-              ],
-              regiao.montanhas ?? 'relevo',
-              (v) => mudar(v === (regiao.montanhas ?? 'relevo') ? regiao : { ...regiao, montanhas: v === 'desenhadas' ? 'desenhadas' : undefined }),
-            )}
-          <label className="mapa__marca">
-            <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
-            Os jogadores podem ver este mapa
-          </label>
-          {regiao.jogadores && (
-            <label className="mapa__marca">
-              <input type="checkbox" checked={!!regiao.mapaTodo} onChange={(e) => mudar({ ...regiao, mapaTodo: e.target.checked || undefined })} />
-              Mostrar o mapa todo
-            </label>
-          )}
-          <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
-            <Icone nome="lixo" />
-            Apagar mapa
-          </button>
         </div>
       </div>
       <Dialogo

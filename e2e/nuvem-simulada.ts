@@ -414,3 +414,11 @@ export function vigiarErros(page: Page): string[] {
   page.on('pageerror', (e) => erros.push(e.message))
   return erros
 }
+
+/** No celular, os ajustes do mapa aberto ficam atrás do botão "Ajustes"; no computador já estão no painel. */
+export async function abrirAjustes(page: Page) {
+  const botao = page.getByRole('button', { name: 'Ajustes', exact: true })
+  // No computador ele fica escondido: espera o mapa abrir, à vista ou não.
+  await page.locator('.editor-mapa__abrir-ajustes').waitFor({ state: 'attached' })
+  if ((await botao.isVisible()) && (await botao.getAttribute('aria-pressed')) !== 'true') await botao.click()
+}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { guardarFichas, guerreiro } from './fichas'
-import { EU, ligarNuvem, OUTRO, participante, vigiarErros } from './nuvem-simulada'
+import { abrirAjustes, EU, ligarNuvem, OUTRO, participante, vigiarErros } from './nuvem-simulada'
 
 /** Toca no meio de uma casa do mapa (contando de 0). */
 async function casa(page: Page, nome: string, x: number, y: number) {
@@ -33,6 +33,7 @@ test('o mestre desenha um mapa, leva ao combate, posiciona fichas e revela área
   await page.getByLabel('Nome').fill('Cripta')
   await arrastar(page, 'Mapa Cripta', [4, 1], [8, 4])
   await expect.poll(() => (nuvem.tabela('mapas')[0] as { dados: { chao: string } }).dados.chao.split('p').length - 1).toBe(20)
+  await abrirAjustes(page)
   await page.getByRole('button', { name: 'Usar no combate' }).click()
 
   await expect(page).toHaveURL(/#\/c\/c1\/combate/)
@@ -369,6 +370,7 @@ test('a definição escolhida troca as imagens e fica guardada no aparelho', asy
   await page.goto('#/c/c1/mapas/m1')
   const pilar = page.locator('.mapa__desenho image[href*="pilar"]')
   await expect(pilar).toHaveAttribute('href', /mapas\/pintado\/pilar\.webp$/)
+  await abrirAjustes(page)
   const opcao = (nome: string) => page.getByRole('group', { name: 'Definição' }).getByRole('button', { name: nome })
   await expect(opcao('Média')).toHaveAttribute('aria-pressed', 'true')
   await opcao('Baixa').click()
@@ -448,6 +450,7 @@ test('ao mudar o tamanho, o mapa inteiro aparece no quadro', async ({ page }) =>
   const svg = page.getByRole('group', { name: 'Mapa Mapa 1' })
   const quadro = page.locator('.mapa__quadro')
   const largura = async () => (await svg.boundingBox())!.width
+  await abrirAjustes(page)
   for (const [rotulo, n] of [
     ['Largura', '30'],
     ['Altura', '35'],
@@ -459,6 +462,7 @@ test('ao mudar o tamanho, o mapa inteiro aparece no quadro', async ({ page }) =>
   }
   // Crescendo mais, as casas encolhem na tela: a mudança se vê.
   const antes = (await largura()) / 30
+  await abrirAjustes(page)
   await page.getByLabel('Largura').selectOption('40')
   await page.getByLabel('Altura').selectOption('40')
   await expect.poll(async () => (await largura()) / 40).toBeLessThan(antes)
@@ -521,6 +525,7 @@ test('o mapa cresce por cima levando desenho e fichas, e avisa antes de cortar',
   await page.goto('#/c/c1/mapas')
   await page.getByRole('button', { name: 'Novo mapa' }).click()
   await arrastar(page, 'Mapa Mapa 1', [4, 0], [6, 1])
+  await abrirAjustes(page)
   await page.getByRole('button', { name: 'Usar no combate' }).click()
   await page.getByRole('region', { name: 'Mapa do combate' }).getByRole('button', { name: 'Lia', exact: true }).click()
   await casa(page, 'Mapa Mapa 1', 5, 1)
@@ -535,6 +540,7 @@ test('o mapa cresce por cima levando desenho e fichas, e avisa antes de cortar',
     const d = (nuvem.tabela('mapas')[0] as { dados: { largura: number; chao: string } }).dados
     return Math.floor(d.chao.indexOf('p') / d.largura)
   }
+  await abrirAjustes(page)
   await page.getByRole('button', { name: 'Cima' }).click()
   await page.getByLabel('Altura').selectOption('30')
   await expect.poll(primeira).toBe(10)

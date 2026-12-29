@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { EU, ligarNuvem, OUTRO, vigiarErros } from './nuvem-simulada'
+import { abrirAjustes, EU, ligarNuvem, OUTRO, vigiarErros } from './nuvem-simulada'
 
 type Regiao = { estilo: string; terreno: string; rios: unknown[]; lugares: { nome: string; tipo: string }[] }
 
@@ -32,6 +32,7 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect.poll(() => dados().lugares).toMatchObject([{ nome: 'Pedravale', tipo: 'vila' }])
 
+  await abrirAjustes(page)
   for (const [botao, estilo] of [
     ['Pergaminho', 'pergaminho'],
     ['Hexágonos', 'hexagonos'],
@@ -58,7 +59,7 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   await expect(page.getByRole('region', { name: 'Pedravale' })).toBeVisible()
 
   // Volta à lista: o de região aparece com o nome, e não vira mapa de batalha.
-  await page.getByRole('link', { name: 'Mapas', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Voltar aos mapas' }).click()
   await expect(page.getByRole('link', { name: /Região 1/ })).toContainText('Região')
   expect(erros).toEqual([])
 })
@@ -81,6 +82,7 @@ test('os jogadores veem só o que o mestre libera', async ({ page }) => {
   const publicada = () => nuvem.tabela('regioes_dos_jogadores')[0] as { dados: { lugares: { nome: string }[] } } | undefined
   const nomes = () => publicada()?.dados.lugares.map((l) => l.nome)
 
+  await abrirAjustes(page)
   await page.getByLabel('Os jogadores podem ver este mapa').check()
   await expect.poll(nomes).toEqual(['Pedravale'])
   await page.getByLabel('Mostrar o mapa todo').check()
@@ -101,6 +103,7 @@ test('o jogador abre a aba Mapas e toca num lugar', async ({ page }) => {
   await page.goto('#/c/c1')
   await page.getByRole('navigation', { name: 'Partes da campanha' }).getByRole('link', { name: 'Mapas' }).click()
   // A vila está no meio do mapa; sem a posição, o clique iria no meio só do pedaço à vista.
+  await page.getByRole('link', { name: /Reino/ }).click()
   const tela = page.getByRole('img', { name: 'Mapa Reino' })
   const q = (await tela.boundingBox())!
   await tela.click({ position: { x: q.width / 2, y: q.height / 2 } })

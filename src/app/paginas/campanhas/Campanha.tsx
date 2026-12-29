@@ -199,7 +199,7 @@ function ConteudoCampanha({
         c.souMestre ? (
           <Mapas c={c} abrir={nota} />
         ) : (
-          <RegioesLiberadas c={c} />
+          <RegioesLiberadas c={c} abrir={nota} />
         )
       ) : aba === 'anotacoes' ? (
         <Anotacoes c={c} abrirNota={nota} />

@@ -1,5 +1,5 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import {
   ALTURA_DA_CIDADE,
   CONSTRUCOES,
@@ -27,7 +27,8 @@ import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { sortear } from './NovaCidade'
-import { usePainelAoLado } from './usarPainelAoLado'
+import { useTelaLarga } from '../../useTelaLarga'
+import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 
 const FERRAMENTAS = [
@@ -42,7 +43,8 @@ type Ferramenta = (typeof FERRAMENTAS)[number]['id']
 const ESPESSURA = { ruas: 35, rios: 70, muralhas: 12 }
 
 export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSalva }) {
-  const { editor } = usePainelAoLado()
+  const larga = useTelaLarga()
+  const [ajustes, setAjustes] = useState(false)
   const [cidade, setCidade] = useState(salva.dados)
   const [nome, setNome] = useState(salva.nome)
   const [ferramenta, setFerramenta] = useState<Ferramenta>(salva.dados.pecas.length ? 'mover' : 'peca')
@@ -224,11 +226,34 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     </div>
   )
 
+  const ferramentas = segmentos(
+    'Ferramentas',
+    FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
+    ferramenta,
+    (f) => {
+      setFerramenta(f)
+      setAjustes(false)
+    },
+  )
+  const oQueConstruir =
+    ferramenta === 'peca' &&
+    segmentos(
+      'O que construir',
+      TIPOS_DE_PECA.map((t) => ({ valor: t.tipo, nome: t.nome })),
+      tipo,
+      setTipo,
+    )
+
   const construcao = escolhida && CONSTRUCOES.includes(escolhida.tipo)
   const nomeDoTipo = escolhida && TIPOS_DE_PECA.find((t) => t.tipo === escolhida.tipo)!.nome
   const ficha = escolhida && (
     <div className="regiao__ficha" role="region" aria-label={escolhida.nome || nomeDoTipo!}>
-      <h3>{escolhida.nome || nomeDoTipo}</h3>
+      <div className="regiao__titulo">
+        <h3>{escolhida.nome || nomeDoTipo}</h3>
+        <button type="button" className="botao botao--fantasma botao--icone" aria-label="Fechar a construção" onClick={() => setMarcada(null)}>
+          <Icone nome="fechar" />
+        </button>
+      </div>
       <div className="regiao__campos">
         {construcao && (
           <>
@@ -305,45 +330,41 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   )
 
   return (
-    <section ref={editor} className="bloco mapas regiao editor-mapa" aria-label={`Editor do mapa ${nome}`}>
-      <div className="editor-mapa__topo">
-        <a className="botao botao--fantasma" href={caminho.campanha(c.id, 'mapas')}>
-          <Icone nome="voltar" />
-          Mapas
-        </a>
-        <label className="mapas__nome">
-          <span className="editor-mapa__rotulo">Nome</span>
-          <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
-        </label>
-        <span className="suave" role="status">
-          {estado}
-        </span>
-      </div>
+    <section data-ajustes={ajustes || undefined} className="bloco mapas regiao editor-mapa" aria-label={`Editor do mapa ${nome}`}>
+      <TopoDoMapa
+        voltar={caminho.campanha(c.id, 'mapas')}
+        nome={nome}
+        aoRenomear={setNome}
+        estado={estado}
+        ajustes={ajustes}
+        aoAjustar={() => setAjustes((v) => !v)}
+      >
+        <BotoesDoMapa
+          podeDesfazer={!!passado.length}
+          aoDesfazer={() => {
+            setCidade(passado[passado.length - 1]!)
+            setPassado((p) => p.slice(0, -1))
+            setMarcada(null)
+          }}
+          podeDiminuir={zoom > 1}
+          aoDiminuir={() => setZoom((z) => Math.max(1, z - 0.5))}
+          podeAumentar={zoom < 3}
+          aoAumentar={() => setZoom((z) => Math.min(3, z + 0.5))}
+        />
+      </TopoDoMapa>
       {erro && (
         <p className="aviso" role="alert">
           {erro}
         </p>
       )}
-      {segmentos(
-        'Ferramentas',
-        FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
-        ferramenta,
-        setFerramenta,
-      )}
-      {ferramenta === 'peca' &&
-        segmentos(
-          'O que construir',
-          TIPOS_DE_PECA.map((t) => ({ valor: t.tipo, nome: t.nome })),
-          tipo,
-          setTipo,
-        )}
+      {!larga && <div className="editor-mapa__ferramentas">{ferramentas}</div>}
       <div className="editor-mapa__corpo">
         <div className="editor-mapa__area">
           <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
             <div
               className="regiao__folha"
               ref={folha}
-              style={{ width: `calc(min(100%, var(--altura-do-mapa, 100000px) * ${LARGURA_DA_CIDADE / ALTURA_DA_CIDADE}) * ${zoom})` }}
+              style={{ '--proporcao': LARGURA_DA_CIDADE / ALTURA_DA_CIDADE, '--zoom': zoom } as CSSProperties}
             >
               <canvas
                 ref={tela}
@@ -369,75 +390,47 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
           </div>
         </div>
         <div className="mapa__controles">
+          {larga && ferramentas}
           {ficha}
-          <div className="mapa__linha">
-            <button
-              type="button"
-              className="botao"
-              disabled={!passado.length}
-              onClick={() => {
-                setCidade(passado[passado.length - 1]!)
-                setPassado((p) => p.slice(0, -1))
-                setMarcada(null)
-              }}
-            >
-              Desfazer
-            </button>
-            <button
-              type="button"
-              className="botao mapa__zoom"
-              aria-label="Diminuir o zoom"
-              disabled={zoom <= 1}
-              onClick={() => setZoom((z) => Math.max(1, z - 0.5))}
-            >
-              <Icone nome="menos" />
-            </button>
-            <button
-              type="button"
-              className="botao"
-              aria-label="Aumentar o zoom"
-              disabled={zoom >= 3}
-              onClick={() => setZoom((z) => Math.min(3, z + 0.5))}
-            >
-              <Icone nome="mais" />
+          {oQueConstruir}
+          <div className="editor-mapa__ajustes">
+            {segmentos(
+              'Visual',
+              VISOES.map((v) => ({ valor: v.tipo, nome: v.nome })),
+              cidade.visao,
+              (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
+            )}
+            {cidade.gerada && (
+              <button
+                type="button"
+                className="botao"
+                onClick={() => {
+                  mudar({
+                    ...gerarCidade({ ...cidade.gerada!, visao: cidade.visao }, sortear()),
+                    jogadores: cidade.jogadores,
+                    mapaTodo: cidade.mapaTodo,
+                  })
+                  setMarcada(null)
+                }}
+              >
+                Gerar de novo
+              </button>
+            )}
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!!cidade.jogadores} onChange={(e) => mudar({ ...cidade, jogadores: e.target.checked || undefined })} />
+              Os jogadores podem ver este mapa
+            </label>
+            {cidade.jogadores && (
+              <label className="mapa__marca">
+                <input type="checkbox" checked={!!cidade.mapaTodo} onChange={(e) => mudar({ ...cidade, mapaTodo: e.target.checked || undefined })} />
+                Mostrar o mapa todo, com todos os nomes
+              </label>
+            )}
+            <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
+              <Icone nome="lixo" />
+              Apagar mapa
             </button>
           </div>
-          {segmentos(
-            'Visual',
-            VISOES.map((v) => ({ valor: v.tipo, nome: v.nome })),
-            cidade.visao,
-            (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
-          )}
-          {cidade.gerada && (
-            <button
-              type="button"
-              className="botao"
-              onClick={() => {
-                mudar({
-                  ...gerarCidade({ ...cidade.gerada!, visao: cidade.visao }, sortear()),
-                  jogadores: cidade.jogadores,
-                  mapaTodo: cidade.mapaTodo,
-                })
-                setMarcada(null)
-              }}
-            >
-              Gerar de novo
-            </button>
-          )}
-          <label className="mapa__marca">
-            <input type="checkbox" checked={!!cidade.jogadores} onChange={(e) => mudar({ ...cidade, jogadores: e.target.checked || undefined })} />
-            Os jogadores podem ver este mapa
-          </label>
-          {cidade.jogadores && (
-            <label className="mapa__marca">
-              <input type="checkbox" checked={!!cidade.mapaTodo} onChange={(e) => mudar({ ...cidade, mapaTodo: e.target.checked || undefined })} />
-              Mostrar o mapa todo, com todos os nomes
-            </label>
-          )}
-          <button type="button" className="botao botao--fantasma mapas__apagar" onClick={() => setApagando(true)}>
-            <Icone nome="lixo" />
-            Apagar mapa
-          </button>
         </div>
       </div>
       <Dialogo

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { EU, OUTRO, ligarNuvem, vigiarErros } from './nuvem-simulada'
+import { abrirAjustes, EU, OUTRO, ligarNuvem, vigiarErros } from './nuvem-simulada'
 
 type Cidade = { visao: string; ruas: unknown[]; pecas: { tipo: string; telhado?: number; formato: string; giro: number; nome: string }[] }
 
@@ -20,11 +20,12 @@ test('o mestre gera uma cidade, personaliza uma casa e desfaz', async ({ page })
   await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
   expect(dados().pecas.length).toBeGreaterThan(30)
 
+  await abrirAjustes(page)
   await page.getByRole('button', { name: 'Gerar de novo' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
 
   // Numa cidade em branco, o toque sempre constrói (na gerada, pode cair sobre uma árvore sorteada).
-  await page.getByRole('link', { name: 'Mapas', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Voltar aos mapas' }).click()
   await page.getByRole('button', { name: 'Nova cidade' }).click()
   await page.getByRole('button', { name: 'Começar do zero' }).click()
   await expect(page.getByRole('img', { name: 'Mapa Cidade 2' })).toBeVisible()
@@ -40,6 +41,7 @@ test('o mestre gera uma cidade, personaliza uma casa e desfaz', async ({ page })
   await expect.poll(() => dela().pecas.at(-1)).toMatchObject({ telhado: 4, formato: 'sobrado', giro: 15, nome: 'Casa do ferreiro' })
 
   await page.getByRole('button', { name: 'Desfazer' }).click()
+  await abrirAjustes(page)
   await page.getByRole('button', { name: 'Vista de cima', exact: true }).click()
   await expect.poll(() => dela().visao).toBe('cima')
   expect(erros).toEqual([])
@@ -61,7 +63,7 @@ test('a cidade nasce do lugar no mapa de região e abre por ele', async ({ page 
   await expect(page.getByRole('img', { name: 'Mapa Pedravale' })).toBeVisible()
   await expect.poll(() => (nuvem.tabela('mapas')[0] as { dados: { lugares: { cidadeId?: string }[] } }).dados.lugares[0]?.cidadeId).toBeTruthy()
 
-  await page.getByRole('link', { name: 'Mapas', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Voltar aos mapas' }).click()
   await page.getByRole('link', { name: /Região 1/ }).click()
   await tocar(page, 0.5, 0.5)
   await page.getByRole('link', { name: 'Abrir a cidade' }).click()
@@ -80,6 +82,7 @@ test('o mestre libera a cidade, e o nome só vai quando revelado', async ({ page
   const publicada = () => nuvem.tabela('regioes_dos_jogadores')[0] as { dados: Cidade } | undefined
   const nomes = () => publicada()?.dados.pecas.map((p) => p.nome)
 
+  await abrirAjustes(page)
   await page.getByLabel('Os jogadores podem ver este mapa').check()
   await expect.poll(nomes).toEqual([''])
   await page.getByLabel('Nome e descrição revelados aos jogadores').check()
@@ -98,6 +101,7 @@ test('o jogador vê a cidade liberada e toca numa casa revelada', async ({ page 
   )
   await page.goto('#/c/c1')
   await page.getByRole('navigation', { name: 'Partes da campanha' }).getByRole('link', { name: 'Mapas' }).click()
+  await page.getByRole('link', { name: /Pedravale/ }).click()
   const tela = page.getByRole('img', { name: 'Mapa Pedravale' })
   const q = (await tela.boundingBox())!
   await tela.click({ position: { x: q.width / 2, y: q.height / 2 } })

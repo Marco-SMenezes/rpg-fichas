@@ -450,7 +450,9 @@
   border: 3px solid #fff;
   border-radius: 50%;
   background: transparent;
-  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000;
   cursor: grab;
 }
 
@@ -460,7 +462,9 @@
   border: 3px solid #fff;
   border-radius: 50%;
   background: transparent;
-  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000;
   cursor: grab;
 }
 
@@ -539,98 +543,263 @@
   width: 100%;
 }
 
-/* ---------- Editor de mapa: no celular uma coisa embaixo da outra; no computador, painel ao lado ---------- */
+/* ---------- Mapa aberto: tela cheia. A página não rola; só o mapa anda, e o painel rola sozinho. ---------- */
+html:has(.editor-mapa) {
+  overflow: hidden;
+}
+.mapas.editor-mapa {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-8);
+  margin: 0;
+  padding: max(var(--e-8), env(safe-area-inset-top)) max(var(--e-8), env(safe-area-inset-right)) max(var(--e-8), env(safe-area-inset-bottom))
+    max(var(--e-8), env(safe-area-inset-left));
+  border: 0;
+  background: var(--fundo);
+}
 .editor-mapa__topo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--e-12) var(--e-8);
+  gap: var(--e-8);
 }
 .editor-mapa__topo .mapas__nome {
-  order: 1;
-  flex-basis: 100%;
+  flex: 1;
+  min-width: 0;
+  max-width: 320px;
+}
+.editor-mapa__topo .mapas__nome input {
+  min-width: 0;
+  width: 100%;
+}
+.editor-mapa__topo h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.editor-mapa__estado {
+  font-size: var(--t-14);
+}
+.editor-mapa__abrir-ajustes {
+  margin-left: auto;
+}
+.editor-mapa__abrir-ajustes[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+.editor-mapa__rotulo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .editor-mapa__corpo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--e-12);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-8);
 }
-.editor-mapa__area {
+.editor-mapa .editor-mapa__corpo > .editor-mapa__area,
+.editor-mapa .editor-mapa__corpo > .mapa__area {
   position: relative;
+  flex: 1;
+  min-height: 0;
   min-width: 0;
 }
+.editor-mapa .mapa__area .mapa__quadro,
+.editor-mapa .regiao__quadro {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  overscroll-behavior: contain;
+}
+.editor-mapa .regiao__quadro {
+  display: flex;
+  container-type: size;
+}
+.editor-mapa .regiao__folha {
+  flex: none;
+  margin: auto;
+  width: calc(100% * var(--zoom));
+}
+.editor-mapa__botoes {
+  display: flex;
+  gap: var(--e-4);
+}
+/* O menu de desenhar rola sozinho quando a tela é baixa. */
+.editor-mapa .mapa__menu {
+  /* Alto como o mapa, para a coluna saber até onde pode ir; o vão não pega o toque. */
+  bottom: var(--e-8);
+  pointer-events: none;
+}
+.editor-mapa .mapa__menu > * {
+  pointer-events: auto;
+}
+.editor-mapa .mapa__coluna {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.editor-mapa .mapa__coluna > * {
+  flex-shrink: 0;
+}
+.editor-mapa .mapa__ajuste {
+  position: absolute;
+  right: var(--e-8);
+  bottom: var(--e-8);
+  left: 84px;
+  margin: 0;
+}
 
-/* O mesmo corte de `useTelaLarga`. */
-@media (min-width: 1100px) {
-  .editor-mapa {
-    /* Abaixo ficam a barra do site, a linha do nome e a barra de dados. */
-    --altura-do-mapa: max(580px, calc(100dvh - 236px));
-    scroll-margin-top: 64px;
+/* O painel: uma coluna só, sem nada vazando para os lados. */
+.editor-mapa .mapa__controles {
+  flex: none;
+  max-width: none;
+  max-height: 42dvh;
+  margin: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.editor-mapa .mapa__controles > *,
+.editor-mapa__ajustes > * {
+  flex: none;
+}
+.editor-mapa__ajustes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-12);
+}
+.editor-mapa .mapa__marca {
+  white-space: normal;
+}
+.editor-mapa .regiao__ficha {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.regiao__titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-8);
+}
+.editor-mapa .regiao__campos {
+  grid-template-columns: minmax(0, 1fr);
+}
+.editor-mapa .regiao__campos :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+/* Opções em grade, cada botão com a própria borda e todos do mesmo tamanho. */
+.editor-mapa .regiao__opcoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+.editor-mapa .regiao__opcoes button {
+  padding: var(--e-4) 6px;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  line-height: 1.2;
+}
+.editor-mapa .regiao__opcoes button[aria-pressed='true'] {
+  border-color: var(--acento);
+}
+/* Seis ferramentas: duas fileiras de três no celular e no painel. */
+.editor-mapa .regiao__opcoes[aria-label='Ferramentas'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.editor-mapa__campo {
+  display: grid;
+  gap: var(--e-4);
+}
+.editor-mapa .mapas__apagar {
+  align-self: center;
+}
+
+/* Celular e tablet: os ajustes do mapa só aparecem quando pedidos, e o mapa fica com a tela. */
+@media (max-width: 1099px) {
+  .editor-mapa:not([data-ajustes]) .editor-mapa__ajustes {
+    display: none;
   }
-  .editor-mapa__topo {
-    justify-content: flex-start;
-    gap: var(--e-16);
+  .editor-mapa:not([data-ajustes]) .mapa__controles:not(:has(> :not(.editor-mapa__ajustes))) {
+    display: none;
   }
+  /* As opções da ferramenta vão numa fileira que desliza de lado: o mapa fica com a altura. */
+  .editor-mapa .mapa__controles > .regiao__opcoes,
+  .editor-mapa .editor-mapa__campo > .regiao__opcoes {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+  }
+  .editor-mapa .mapa__controles > .regiao__opcoes button,
+  .editor-mapa .editor-mapa__campo > .regiao__opcoes button {
+    flex: none;
+    padding-inline: var(--e-12);
+  }
+  .editor-mapa__campo {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 599px) {
   .editor-mapa__topo .mapas__nome {
-    order: 0;
-    flex-basis: 260px;
+    max-width: none;
+    flex-basis: 40%;
   }
-  .editor-mapa__rotulo {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .editor-mapa__botoes {
+    order: 1;
+  }
+  .editor-mapa__abrir-ajustes {
+    order: 1;
+  }
+}
+
+/* O mesmo corte de `useTelaLarga`: mapa e painel lado a lado. */
+@media (min-width: 1100px) {
+  .editor-mapa__abrir-ajustes {
+    display: none;
   }
   .editor-mapa__corpo {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: var(--e-16);
-    align-items: start;
+    flex-direction: row;
   }
-  .editor-mapa .mapa__area .mapa__quadro,
-  .editor-mapa .regiao__quadro {
-    width: 100%;
-    max-width: none;
-    height: var(--altura-do-mapa);
-    min-height: 0;
+  .editor-mapa .mapa__controles {
+    display: flex;
+    width: 300px;
     max-height: none;
-    margin: 0;
+    padding: var(--e-16);
+    border: 1px solid var(--linha);
+    border-radius: var(--raio-g);
   }
+  /* O mapa inteiro cabe na tela; o zoom parte daí. */
   .editor-mapa .regiao__folha {
-    margin-inline: auto;
+    width: calc(min(100cqw, 100cqh * var(--proporcao)) * var(--zoom));
   }
   .editor-mapa .mapa__item {
     height: 46px;
   }
-  .editor-mapa .mapa__controles {
-    height: var(--altura-do-mapa);
-    max-width: none;
-    margin: 0;
-    padding: var(--e-16);
-    overflow-y: auto;
-    border: 1px solid var(--linha);
-    border-radius: var(--raio-g);
-  }
-  .editor-mapa .mapa__controles > * {
-    flex: none;
-  }
   .editor-mapa .mapas__apagar {
     margin-top: auto;
-    align-self: center;
   }
-  .editor-mapa .mapa__controles .regiao__ficha {
-    width: 100%;
-    margin: 0;
-  }
-  .editor-mapa .mapa__controles .regiao__opcoes {
-    margin: 0;
-    max-width: none;
-    justify-content: center;
-  }
-  .editor-mapa__campo {
-    display: grid;
-    gap: var(--e-4);
+  .editor-mapa__ajustes {
+    flex: 1 0 auto !important;
   }
 }
 
