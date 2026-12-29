@@ -1,4 +1,5 @@
 /** Desenha o mapa de cidade: chão, rio, ruas e, de cima para baixo, muralha e construções. */
+import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, patio } from './assentar'
 import { desenharPeca, pincel } from './casas'
 import {
@@ -220,7 +221,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   if (marcada) {
     const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
-    g.strokeStyle = '#d0783f'
+    g.strokeStyle = destaque(canvas)
     g.lineWidth = 5
     g.beginPath()
     g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
