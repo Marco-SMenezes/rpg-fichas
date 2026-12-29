@@ -19,7 +19,7 @@ import {
   type Peca,
   type VisaoDaCidade,
 } from './cidade'
-import { contornoDaTorre, desceDe, encaixeNoCanto, pedacoDoMuro, portaoNoPano, saiDaTorre, sombraDaTorre, sombraDoMuro } from './muralha'
+import { contornoDaTorre, desceDe, encaixeNoCanto, pedacoDoMuro, casaDoPortao, saiDaTorre, sombraDaTorre, sombraDoMuro } from './muralha'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { type Ponto } from './regiao'
 
@@ -245,10 +245,10 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   const telhaDaTorre = mao ? '#8d8a7c' : '#66707c'
   // O portão abre um vão no muro, com uma torre de cada lado; o muro também para nas laterais de uma construção.
   const portoes = portoesDa(c)
-  // No pano que desce, o portão fecha na própria linha da muralha, com as torres mais afastadas.
+  // No pano que desce, o portão é uma casa de portão com o caminho passando por baixo.
   const desce = (p: { dx: number; dy: number }) => c.visao !== 'cima' && Math.abs(p.dy) > Math.abs(p.dx)
   // De frente, o vão leva também a porta de pedra entre as torres.
-  const vaoDe = (p: Portao) => (desce(p) ? p.vao * 2.9 : c.visao === 'cima' ? p.vao : p.vao + 9)
+  const vaoDe = (p: Portao) => (desce(p) ? p.vao + 8 : c.visao === 'cima' ? p.vao : p.vao + 9)
   const vaos = [
     ...portoes.map((p) => ({ x: p.x, y: p.y, raio: vaoDe(p) })),
     ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
@@ -275,7 +275,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   }
   const torresTodas = [
     ...c.muralhas.flatMap(torresDe).map((p) => ({ ...p, raio: 28 })),
-    ...portoes.flatMap((p) => pontasDoPortao(p).map((q) => ({ ...q, raio: desce(p) ? 22 : 18 }))),
+    ...portoes.filter((p) => !desce(p)).flatMap((p) => pontasDoPortao(p).map((q) => ({ ...q, raio: 18 }))),
   ]
   const torreEm = (p: Ponto) => (c.visao === 'cima' ? undefined : torresTodas.find((t) => Math.hypot(t.x - p.x, t.y - p.y) < 3))
   for (const l of c.muralhas) {
@@ -325,11 +325,9 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   for (const p of portoes) {
     const [a, b] = pontasDoPortao(p)
     if (desce(p)) {
-      const [alto, baixo] = a.y < b.y ? [a, b] : [b, a]
-      torre(alto, 22, 82, p.semente + 1)
-      torre(baixo, 22, 82, p.semente + 4)
-      sombraDoMuro(g, alto, baixo, c.visao)
-      fila.push([alto.y + 31, () => portaoNoPano(camada, saiDaTorre(alto, baixo, 22, c.visao), baixo, c.visao)])
+      const [norte, sul] = a.y < b.y ? [a, b] : [b, a]
+      sombraDoMuro(g, norte, sul, c.visao)
+      fila.push([sul.y, () => casaDoPortao(camada, norte, sul, telhaDaTorre, c.visao)])
       continue
     }
     // As duas do portão têm a mesma altura; as janelas é que mudam.

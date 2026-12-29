@@ -1,6 +1,7 @@
 /**
  * A muralha com volume, na perspectiva das torres e das casas: parede com altura, o caminho por onde se anda em
- * cima e as ameias nas duas beiras. A luz vem da esquerda, e a sombra cai para a direita.
+ * cima e as ameias nas duas beiras. A câmera é a das casas e das torres: olha do sul, de cima. O pano deitado
+ * mostra a frente; o que desce o mapa mostra só o alto, e a altura dele aparece na sombra, à direita.
  */
 import type { VisaoDaCidade } from './cidade'
 import type { Ponto } from './regiao'
@@ -11,9 +12,6 @@ type XY = [number, number]
 export const ALTURA_DO_MURO = 38
 /** Grossura no chão. */
 const GROSSO = 26
-/** O quanto o alto se inclina para a esquerda: é o que deixa ver o lado dos panos que descem o mapa. */
-const INCLINA = 0.5
-
 const CORES = {
   pintado: { pedra: '#a7a294', topo: '#cbc6b6', sombra: '#69665e', tinta: '#241810', fiada: 'rgba(40,30,20,.34)', chao: 'rgba(16,20,30,.27)' },
   mao: { pedra: '#cdbb92', topo: '#e2d3ab', sombra: '#8f7a52', tinta: '#3b2a1a', fiada: 'rgba(70,50,26,.4)', chao: 'rgba(90,64,32,.18)' },
@@ -75,8 +73,6 @@ interface Corpo {
   pontas: [boolean, boolean]
   /** Onde este pedaço começa dentro do pano, para as ameias manterem o passo. */
   desde: number
-  /** Uma porta fechada no lado que aparece. */
-  porta?: boolean
 }
 
 /** Um bloco de parede de `a` até `b` (no chão do mapa). */
@@ -84,14 +80,10 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
   const { sen, cos } = angulos(visao)
   const { ux, uy } = rumo(a, b, sen)
   const [nx, ny] = [-uy, ux]
-  const inclina = o.alto * INCLINA
   /** Um canto: a ponta `p`, do lado `s` da parede, na altura `z` (0 a 1). */
-  const canto = (p: Ponto, s: number, z: number): XY => [
-    p.x + (nx * s * o.grosso) / 2 + inclina * (0.6 - z),
-    p.y + ((ny * s * o.grosso) / 2) * sen - o.alto * cos * z,
-  ]
+  const canto = (p: Ponto, s: number, z: number): XY => [p.x + (nx * s * o.grosso) / 2, p.y + ((ny * s * o.grosso) / 2) * sen - o.alto * cos * z]
   /** Se a face com essa normal no chão aparece para quem olha. */
-  const aparece = (x: number, y: number) => x * INCLINA + (y * cos) / sen > 0.02
+  const aparece = (x: number, y: number) => y > 0.02 && x > -2
   const tom = (x: number) => (x > 0.55 ? o.tons.sombra : o.tons.pedra)
 
   g.save()
@@ -122,11 +114,7 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
     linha(g, canto(p, -1, 0), canto(p, -1, 1), o.tons.tinta, 1.2)
     linha(g, canto(p, 1, 0), canto(p, 1, 1), o.tons.tinta, 1.2)
   }
-  for (const s of [-1, 1]) {
-    if (!aparece(nx * s, ny * s)) continue
-    face(canto(a, s, 0), canto(b, s, 0), canto(a, s, 1), canto(b, s, 1), tom(nx * s))
-    if (o.porta) porta(g, (t, z) => meio(meio(canto(a, s, 0), canto(b, s, 0), t), meio(canto(a, s, 1), canto(b, s, 1), t), z), o.tons)
-  }
+  for (const s of [-1, 1]) if (aparece(nx * s, ny * s)) face(canto(a, s, 0), canto(b, s, 0), canto(a, s, 1), canto(b, s, 1), tom(nx * s))
   // O caminho em cima.
   poligono(g, [canto(a, -1, 1), canto(b, -1, 1), canto(b, 1, 1), canto(a, 1, 1)], o.tons.topo)
   for (const s of [-1, 1]) linha(g, canto(a, s, 1), canto(b, s, 1), o.tons.tinta, 1.3)
@@ -150,22 +138,6 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
     }
   }
   g.restore()
-}
-
-/** A porta fechada no plano de uma face: `t` anda pelo comprimento do pano e `z` sobe. */
-function porta(g: Ctx, em: (t: number, z: number) => XY, tons: Tons) {
-  const quadro = (de: number, ate: number, alto: number): XY[] => [em(de, 0), em(ate, 0), em(ate, alto), em(de, alto)]
-  const contornar = (p: XY[], largura: number) => p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, largura))
-  // O batente de pedra em volta, e as duas folhas lá dentro.
-  const batente = quadro(0.25, 0.75, 0.9)
-  poligono(g, batente, tons.topo)
-  contornar(batente, 1.4)
-  const folhas = quadro(0.29, 0.71, 0.76)
-  poligono(g, folhas, CORES.madeira.pedra)
-  for (let t = 0.325; t < 0.71; t += 0.035) linha(g, em(t, 0), em(t, 0.76), CORES.madeira.fiada, 1)
-  for (const z of [0.2, 0.56]) linha(g, em(0.29, z), em(0.71, z), '#3c3a36', 2.6)
-  linha(g, em(0.5, 0), em(0.5, 0.76), CORES.madeira.tinta, 2)
-  contornar(folhas, 1.8)
 }
 
 const tonsDa = (visao: VisaoDaCidade) => CORES[visao === 'mao' ? 'mao' : 'pintado']
@@ -193,11 +165,70 @@ export function pedacoDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, p
 }
 
 /**
- * O portão num pano que desce o mapa: fecha na própria linha da muralha. É um trecho mais alto e mais grosso,
- * com o caminho de cima passando por ele e a porta no lado que aparece.
+ * O portão num pano que desce o mapa. A porta dele está de lado, e nesta vista não se vê de frente: é uma casa de
+ * portão mais larga que o muro, com telhado, por baixo da qual o caminho passa. De `norte` a `sul` no chão.
  */
-export function portaoNoPano(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade) {
-  bloco(g, a, b, visao, { alto: 48, grosso: 30, tons: tonsDa(visao), ameias: true, pontas: [false, true], desde: 0, porta: true })
+export function casaDoPortao(g: Ctx, norte: Ponto, sul: Ponto, telha: string, visao: VisaoDaCidade) {
+  const tons = tonsDa(visao)
+  const { cos } = angulos(visao)
+  const [meiaL, alto, cume] = [25, 50 * cos, 76 * cos]
+  const x = sul.x
+  const [x0, x1] = [x - meiaL, x + meiaL]
+  g.save()
+  g.lineJoin = 'round'
+  const forma = (p: XY[], fundo: string) => {
+    poligono(g, p, fundo)
+    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.4))
+  }
+  // Dos dois lados, ao rés do chão, a beirada das folhas de madeira onde o caminho entra.
+  const meioDoVao = (norte.y + sul.y) / 2
+  for (const lado of [x0 - 4, x1]) {
+    forma(
+      [
+        [lado, meioDoVao - 17],
+        [lado + 4, meioDoVao - 17],
+        [lado + 4, meioDoVao + 17],
+        [lado, meioDoVao + 17],
+      ],
+      CORES.madeira.pedra,
+    )
+  }
+  // A frente de pedra, a empena e as duas águas do telhado.
+  const frente: XY[] = [
+    [x0, sul.y],
+    [x1, sul.y],
+    [x1, sul.y - alto],
+    [x, sul.y - cume],
+    [x0, sul.y - alto],
+  ]
+  forma(frente, tons.pedra)
+  for (let f = 1; f < 4; f++) linha(g, [x0, sul.y - (alto * f) / 4], [x1, sul.y - (alto * f) / 4], tons.fiada, 1)
+  for (const [beira, cor, sombra] of [
+    [x0 - 4, telha, 'rgba(255,248,224,.14)'],
+    [x1 + 4, telha, 'rgba(20,14,8,.28)'],
+  ] as const) {
+    const agua: XY[] = [
+      [beira, norte.y - alto],
+      [x, norte.y - cume],
+      [x, sul.y - cume + 2],
+      [beira, sul.y - alto + 3],
+    ]
+    forma(agua, cor)
+    poligono(g, agua, sombra)
+    for (let k = 1; k < 5; k++) linha(g, meio(agua[0]!, agua[3]!, k / 5), meio(agua[1]!, agua[2]!, k / 5), 'rgba(30,20,12,.4)', 1)
+  }
+  // Uma janelinha na empena.
+  forma(
+    [
+      [x - 5, sul.y - alto + 9],
+      [x - 5, sul.y - alto + 1],
+      [x, sul.y - alto - 4],
+      [x + 5, sul.y - alto + 1],
+      [x + 5, sul.y - alto + 9],
+    ],
+    '#2a1c10',
+  )
+  g.restore()
 }
 
 /**
