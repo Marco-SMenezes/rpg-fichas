@@ -6,6 +6,7 @@ import {
   ehRegiao,
   encaixarLugar,
   normalizarRegiao,
+  numerados,
   pintar,
   porLugar,
   porPorCima,
@@ -210,6 +211,12 @@ describe('pontes', () => {
   })
 })
 
+it('nome oculto fica guardado no mestre e não vai para os jogadores', () => {
+  const r = normalizarRegiao({ regiao: 1, lugares: [{ x: 5, y: 5, tipo: 'vila', nome: 'Pedravale', semNome: true, revelado: true }] })
+  expect(r.lugares[0]).toMatchObject({ nome: 'Pedravale', semNome: true })
+  expect(vistaDosJogadores(r).lugares[0]!.nome).toBe('')
+})
+
 describe('quadriculado', () => {
   it('prende o lugar no meio do quadrado, menos o letreiro e os hexágonos', () => {
     const r = { ...regiaoVazia(), grade: true }
@@ -222,5 +229,23 @@ describe('quadriculado', () => {
     const r = normalizarRegiao({ ...regiaoVazia(), grade: true })
     expect(r.grade).toBe(true)
     expect(vistaDosJogadores(r).grade).toBeUndefined()
+  })
+})
+
+describe('modos dos nomes', () => {
+  const lugares = [
+    { x: 10, y: 20, tipo: 'vila', nome: 'Baixa', revelado: true },
+    { x: 5, y: 5, tipo: 'cidade', nome: 'Alta', revelado: true },
+    { x: 7, y: 7, tipo: 'forte', nome: 'Escondido', semNome: true, revelado: true },
+    { x: 8, y: 2, tipo: 'nome', nome: 'Serra', revelado: true },
+  ]
+  it('o modo fica guardado e vai para os jogadores', () => {
+    for (const nomes of ['numeros', 'zoom'] as const) {
+      expect(vistaDosJogadores(normalizarRegiao({ ...regiaoVazia(), nomes })).nomes).toBe(nomes)
+    }
+    expect(normalizarRegiao({ ...regiaoVazia(), nomes: 'outro' }).nomes).toBeUndefined()
+  })
+  it('numera de cima para baixo, sem letreiro nem nome oculto', () => {
+    expect(numerados(normalizarRegiao({ regiao: 1, lugares })).map((l) => l.nome)).toEqual(['Alta', 'Baixa'])
   })
 })

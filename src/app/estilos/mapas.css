@@ -1132,3 +1132,39 @@ html:has(.editor-mapa) {
 .cidade__opcoes--mao svg.mapa__amostra {
   background: #e0ce9f;
 }
+
+/* Nomes do mapa em números: a lista fica embaixo do mapa. */
+.editor-mapa .editor-mapa__area:has(> .regiao__numeros) {
+  display: flex;
+  flex-direction: column;
+}
+.editor-mapa .editor-mapa__area:has(> .regiao__numeros) > .regiao__quadro {
+  flex: 1;
+  height: auto;
+}
+.editor-mapa .regiao__numeros {
+  flex: none;
+  max-height: 28%;
+  overflow: auto;
+  margin: 0;
+  padding: var(--e-8);
+  list-style: none;
+  columns: 2 150px;
+}
+.regiao__numeros button {
+  display: block;
+  width: 100%;
+  min-height: var(--toque);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.regiao__numeros button[aria-pressed='true'] {
+  color: var(--acento);
+}
+.regiao__numeros span {
+  font-variant-numeric: tabular-nums;
+}

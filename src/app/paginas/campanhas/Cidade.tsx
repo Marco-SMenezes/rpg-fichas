@@ -606,6 +606,10 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
               Nome
               <input value={escolhida.nome} maxLength={40} onChange={(e) => trocar({ nome: e.target.value })} />
             </label>
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!escolhida.semNome} onChange={(e) => trocar({ semNome: !e.target.checked || undefined })} />
+              Mostrar o nome no mapa
+            </label>
             <label>
               Descrição
               <textarea

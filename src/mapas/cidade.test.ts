@@ -462,3 +462,10 @@ describe('cidade costeira', () => {
     expect(normalizarCidade({ ...c, mar: 'lua' }).mar).toBeUndefined()
   })
 })
+
+it('nome de construção oculto fica guardado e não vai para os jogadores', () => {
+  const peca = { x: 100, y: 100, tipo: 'taverna', nome: 'Javali', semNome: true, revelado: true, semente: 1 }
+  const c = normalizarCidade({ cidade: 1, pecas: [peca] })
+  expect(c.pecas[0]).toMatchObject({ nome: 'Javali', semNome: true })
+  expect(vistaDosJogadoresDaCidade(c).pecas[0]!.nome).toBe('')
+})

@@ -31,6 +31,7 @@ import { caminho } from '../../rotas'
 import { BarraDaRegiao, MenuDaRegiao, PINCEIS } from './MenuDaRegiao'
 import { NovaCidade } from './NovaCidade'
 import { RosaDosVentos } from './RosaDosVentos'
+import { ListaDeNumeros } from './ListaDeNumeros'
 import { useCarga } from './usarCarga'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 import { useTelaLarga } from '../../useTelaLarga'
@@ -67,6 +68,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const [origem, setOrigem] = useState<Lugar | null>(null)
   const [edicao, setEdicao] = useState<Edicao | null>(null)
   const [zoom, setZoom] = useState(1)
+  // Aproximado, o modo "Ao aproximar" escreve todos os nomes.
+  const perto = zoom >= 1.5
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
   const [apagando, setApagando] = useState(false)
@@ -93,11 +96,11 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharRegiao(tela.current!, regiao, origem ?? marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined, true)
+      desenharRegiao(tela.current!, regiao, origem ?? marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined, true, perto)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
-  }, [regiao, pronto, marcado, origem])
+  }, [regiao, pronto, marcado, origem, perto])
 
   const mudar = (nova: Regiao) => {
     if (nova === regiao) return false
@@ -413,6 +416,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               <RosaDosVentos estilo={regiao.estilo} pronto={pronto} />
             </div>
           </div>
+          <ListaDeNumeros regiao={regiao} marcado={marcado} aoTocar={setMarcado} />
           {larga && <MenuDaRegiao {...menu} />}
         </div>
         <div className="mapa__controles">
@@ -455,6 +459,16 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 regiao.montanhas ?? 'relevo',
                 (v) => mudar(v === (regiao.montanhas ?? 'relevo') ? regiao : { ...regiao, montanhas: v === 'desenhadas' ? 'desenhadas' : undefined }),
               )}
+            {segmentos(
+              'Nomes',
+              [
+                { valor: 'arrumados', nome: 'Arrumados' },
+                { valor: 'numeros', nome: 'Números' },
+                { valor: 'zoom', nome: 'Ao aproximar' },
+              ],
+              regiao.nomes ?? 'arrumados',
+              (v) => mudar(v === (regiao.nomes ?? 'arrumados') ? regiao : { ...regiao, nomes: v === 'arrumados' ? undefined : (v as 'numeros' | 'zoom') }),
+            )}
             <label className="mapa__marca">
               <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
               Os jogadores podem ver este mapa
@@ -519,6 +533,10 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
             <label>
               Nome do lugar
               <input value={edicao.lugar.nome} maxLength={40} onChange={(e) => campo({ nome: e.target.value })} />
+            </label>
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!edicao.lugar.semNome} onChange={(e) => campo({ semNome: !e.target.checked || undefined })} />
+              Mostrar o nome no mapa
             </label>
             <label>
               Tipo

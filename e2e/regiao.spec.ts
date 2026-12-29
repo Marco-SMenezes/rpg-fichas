@@ -294,3 +294,32 @@ test('com o quadriculado ligado, o lugar fica no meio do quadrado', async ({ pag
   await expect.poll(() => dados().lugares.map((l) => [l.x % 2, l.y % 2])).toEqual([[1, 1]])
   expect(erros).toEqual([])
 })
+
+test('os nomes em três modos: arrumados, números com lista e só os grandes de longe', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { nomes?: string; lugares: unknown[] } }).dados
+
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  await arrastar(page, [0.4, 0.5], [0.4, 0.5])
+  await page.getByLabel('Nome do lugar').fill('Pedravale')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await expect.poll(() => dados().lugares.length).toBe(1)
+
+  await abrirAjustes(page)
+  const lista = page.getByRole('list', { name: 'Lugares do mapa' })
+  await expect(lista).toHaveCount(0)
+  await page.getByRole('button', { name: 'Números', exact: true }).click()
+  await expect.poll(() => dados().nomes).toBe('numeros')
+  await lista.getByRole('button', { name: /Pedravale/ }).click()
+  await expect(page.getByRole('region', { name: 'Pedravale' })).toBeAttached()
+  await abrirAjustes(page)
+  await page.getByRole('button', { name: 'Ao aproximar', exact: true }).click()
+  await expect.poll(() => dados().nomes).toBe('zoom')
+  await expect(lista).toHaveCount(0)
+  await page.getByRole('button', { name: 'Arrumados', exact: true }).click()
+  await expect.poll(() => dados().nomes).toBeUndefined()
+  expect(erros).toEqual([])
+})
