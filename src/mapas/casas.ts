@@ -551,16 +551,17 @@ export function pincel(g: Ctx, visao: Visao, semente: number) {
     pontas = 10,
     pedra = cor.pedra,
     /** `janelas` é onde cada uma fica nas torres redondas: o ângulo (π/2 é a frente) e a altura, de 0 a 1. */
-    op: { semBandeira?: boolean; giro?: number; porta?: boolean; cupula?: string; janelas?: [number, number][]; cinta?: boolean } = {},
+    op: { semBandeira?: boolean; giro?: number; porta?: boolean; cupula?: string; janelas?: [number, number][]; cinta?: boolean; semSombra?: boolean } = {},
   ) {
     const y = ty / sen
     const ang = (i: number) => (i / pontas) * Math.PI * 2 + (op.giro ?? 0.3)
     const roda = (z: number, rr = raio): XY[] =>
       Array.from({ length: pontas }, (_, i) => P([x + rr * Math.cos(ang(i)), y + rr * Math.sin(ang(i)), z]))
-    sombra(
-      Array.from({ length: pontas }, (_, i): XYZ => [x + raio * Math.cos(ang(i)), y + raio * Math.sin(ang(i)), 0]),
-      (h + raio) * 0.55,
-    )
+    if (!op.semSombra)
+      sombra(
+        Array.from({ length: pontas }, (_, i): XYZ => [x + raio * Math.cos(ang(i)), y + raio * Math.sin(ang(i)), 0]),
+        (h + raio) * 0.55,
+      )
     const b = roda(0)
     const t = roda(h)
     if (!cima)

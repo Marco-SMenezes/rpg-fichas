@@ -230,13 +230,66 @@ export function folhaAberta(g: Ctx, em: Ponto, visao: VisaoDaCidade) {
   const folha: XY[] = [
     [em.x, em.y],
     [em.x + largura, em.y],
-    [em.x + largura, em.y - alto + 7],
-    [em.x + largura / 2, em.y - alto - 1],
+    [em.x + largura, em.y - alto],
     [em.x, em.y - alto],
   ]
   poligono(g, folha, tons.pedra)
   for (let x = 7; x < largura; x += 7) linha(g, [em.x + x, em.y], [em.x + x, em.y - alto + 3], tons.fiada, 1.2)
   for (const z of [0.22, 0.68]) linha(g, [em.x, em.y - alto * z], [em.x + largura, em.y - alto * z], '#3c3a36', 3)
   folha.forEach((q, i) => linha(g, q, folha[(i + 1) % folha.length]!, tons.tinta, 1.6))
+  g.restore()
+}
+
+/** A sombra de uma torre, no chão e antes da muralha: desenhada junto com a torre, ela manchava os panos. */
+export function sombraDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: VisaoDaCidade) {
+  const tons = tonsDa(visao)
+  const comprido = (alto + raio) * 0.55
+  const [dx, dy] = [comprido * 0.85, comprido * (visao === 'cima' ? 0.55 : 0.15)]
+  const achatado = visao === 'cima' ? 1 : angulos(visao).sen
+  const base = volta(8, (a) => [em.x + Math.cos(a) * raio, em.y + Math.sin(a) * raio * achatado])
+  poligono(g, casco([...base, ...base.map(([x, y]): XY => [x + dx, y + dy])]), tons.chao)
+}
+
+/** Os cantos da torre de oito lados, os mesmos que o desenho dela usa. */
+const volta = (n: number, em: (a: number) => XY) => Array.from({ length: n }, (_, i) => em((i / n) * Math.PI * 2 + 0.3))
+
+/** O contorno de um punhado de pontos. */
+function casco(pontos: XY[]): XY[] {
+  const l = [...pontos].sort((p, q) => p[0] - q[0] || p[1] - q[1])
+  const vira = (o: XY, a: XY, b: XY) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+  const metade = (lista: XY[]) => {
+    const h: XY[] = []
+    for (const p of lista) {
+      while (h.length > 1 && vira(h[h.length - 2]!, h[h.length - 1]!, p) <= 0) h.pop()
+      h.push(p)
+    }
+    return h.slice(0, -1)
+  }
+  return [...metade(l), ...metade([...l].reverse())]
+}
+
+/** O mesmo traço escuro da muralha em volta do corpo e do telhado da torre. */
+export function contornoDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: VisaoDaCidade) {
+  const tons = tonsDa(visao)
+  const cima = visao === 'cima'
+  const { sen, cos } = cima ? { sen: 1, cos: 0 } : angulos(visao)
+  const roda = (z: number, r: number) => volta(8, (a) => [em.x + Math.cos(a) * r, em.y + Math.sin(a) * r * sen - z * cos])
+  const telhado = casco([...roda(alto - 2, raio + 4), [em.x, em.y - (alto + raio * 1.9) * cos]])
+  g.save()
+  g.lineCap = 'round'
+  g.lineJoin = 'round'
+  const contornar = (p: XY[]) => p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.5))
+  if (!cima) {
+    // O corpo aparece do telhado para baixo: os dois lados e o pé.
+    const pe = roda(0, raio)
+    // Os lados param embaixo da beira do telhado, que desce um pouco além deles.
+    const topo = roda(alto - 14, raio)
+    const xs = pe.map((p) => p[0])
+    const [esq, dir] = [xs.indexOf(Math.min(...xs)), xs.indexOf(Math.max(...xs))]
+    linha(g, pe[esq]!, topo[esq]!, tons.tinta, 1.5)
+    linha(g, pe[dir]!, topo[dir]!, tons.tinta, 1.5)
+    for (let i = dir; i !== esq; i = (i + 1) % 8) linha(g, pe[i]!, pe[(i + 1) % 8]!, tons.tinta, 1.5)
+  }
+  contornar(telhado)
   g.restore()
 }
