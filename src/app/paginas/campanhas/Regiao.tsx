@@ -30,6 +30,7 @@ import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { MenuDaRegiao } from './MenuDaRegiao'
 import { NovaCidade } from './NovaCidade'
+import { RosaDosVentos } from './RosaDosVentos'
 import { useCarga } from './usarCarga'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 import { useTelaLarga } from '../../useTelaLarga'
@@ -362,6 +363,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                   />
                 </svg>
               )}
+              <RosaDosVentos estilo={regiao.estilo} pronto={pronto} />
             </div>
           </div>
           {larga && (

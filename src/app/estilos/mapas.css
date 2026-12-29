@@ -506,6 +506,18 @@
   height: 100%;
   pointer-events: none;
 }
+.regiao__rosa {
+  /* Grudada no canto de baixo do pedaço do mapa que está à vista; não pega o toque. */
+  position: sticky;
+  right: var(--e-8);
+  bottom: var(--e-8);
+  display: block;
+  width: var(--rosa);
+  height: var(--rosa);
+  margin: calc(-1 * var(--rosa) - var(--e-8)) var(--e-8) var(--e-8) auto;
+  pointer-events: none;
+  --rosa: clamp(96px, 28cqw, 144px);
+}
 .regiao__risco polyline {
   fill: none;
   stroke: var(--acento);

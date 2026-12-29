@@ -497,11 +497,25 @@ function terreiro(g: Ctx, l: Lugar, x: number, y: number, cor: string) {
   }
 }
 
-function rosa(g: Ctx, x: number, y: number, raio: number, cor: string, claro: string) {
+/** Lado da tela da rosa dos ventos, que fica por cima do mapa, presa à janela. */
+export const LADO_DA_ROSA = 300
+const RUMOS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO']
+
+export function desenharRosaDosVentos(tela: HTMLCanvasElement, estilo: Regiao['estilo']) {
+  const g = tela.getContext('2d')!
+  const pintado = estilo === 'pintado'
+  const [cor, claro, fundo] = pintado ? ['#efe6cc', '#5d6a66', 'rgba(14,16,12,.62)'] : [TINTA, '#e4d3ab', 'rgba(228,211,171,.82)']
+  const raio = 84
+  g.clearRect(0, 0, LADO_DA_ROSA, LADO_DA_ROSA)
   g.save()
-  g.translate(x, y)
+  g.translate(LADO_DA_ROSA / 2, LADO_DA_ROSA / 2)
+  // Um disco por trás, para as letras se lerem em cima de qualquer terreno.
+  g.fillStyle = fundo
+  g.beginPath()
+  g.arc(0, 0, LADO_DA_ROSA / 2 - 2, 0, 7)
+  g.fill()
   g.strokeStyle = cor
-  g.lineWidth = 1.4
+  g.lineWidth = 2
   for (const k of [0.68, 0.6]) {
     g.beginPath()
     g.arc(0, 0, raio * k, 0, 7)
@@ -510,7 +524,7 @@ function rosa(g: Ctx, x: number, y: number, raio: number, cor: string, claro: st
   for (let i = 7; i >= 0; i--) {
     g.save()
     g.rotate((i * Math.PI) / 4)
-    const c = i % 2 ? raio * 0.6 : raio
+    const c = i % 2 ? raio * 0.68 : raio
     for (const [lado, tinta] of [
       [1, cor],
       [-1, claro],
@@ -519,7 +533,7 @@ function rosa(g: Ctx, x: number, y: number, raio: number, cor: string, claro: st
         g,
         [
           [0, -c],
-          [raio * 0.14 * lado, -raio * 0.14],
+          [raio * 0.16 * lado, -raio * 0.16],
           [0, 0],
         ],
         true,
@@ -530,10 +544,15 @@ function rosa(g: Ctx, x: number, y: number, raio: number, cor: string, claro: st
     }
     g.restore()
   }
-  g.font = '700 26px Alegreya, serif'
   g.fillStyle = cor
   g.textAlign = 'center'
-  g.fillText('N', 0, -raio - 8)
+  g.textBaseline = 'middle'
+  RUMOS.forEach((letra, i) => {
+    const a = (i * Math.PI) / 4
+    const longe = i % 2 ? 112 : 117
+    g.font = `700 ${i % 2 ? 32 : 44}px Alegreya, serif`
+    g.fillText(letra, Math.sin(a) * longe, -Math.cos(a) * longe + 2)
+  })
   g.restore()
 }
 
@@ -874,7 +893,6 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     else texto(g, l.nome, l.X, Math.min(ALTURA - 12, l.Y + vao(l.tipo) + 30), 33, letra)
   }
 
-  rosa(g, LARGURA - 95, ALTURA - 100, 54, pintado ? '#efe6cc' : TINTA, pintado ? '#5d6a66' : '#e4d3ab')
   if (estilo === 'hexagonos') texto(g, '1 hexágono = 1 dia', 150, ALTURA - 45, 28, { italico: true })
   if (estilo === 'pergaminho') {
     g.strokeStyle = TINTA
