@@ -1490,7 +1490,9 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
 
   /** Banca de feira em volume, um pouco de lado: balcão, caixotes de mercadoria, quatro esteios e o toldo caído. */
   function banca(telha?: string, rot = 0, vende = 'simples') {
-    const c = telha ?? um(['#a8443a', '#3f5f8a', '#56783a', '#c29340'])
+    // Sorteia sempre: trocar a cor do toldo não pode remexer a mercadoria.
+    const sorteada = um(['#a8443a', '#3f5f8a', '#56783a', '#c29340'])
+    const c = telha ?? sorteada
     const vira = rot
     const [co, si] = [Math.cos(vira), Math.sin(vira)]
     const em = (u: number, w: number, z: number): XY => [u * co - w * si, (u * si + w * co) * sen - z * cos]

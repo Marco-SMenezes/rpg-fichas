@@ -530,6 +530,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
               escolhida.tamanho,
               (tamanho) => trocar({ tamanho }),
             )}
+            {escolhida.tipo === 'banca' && cores('telhado', 'Toldo', TELHADOS)}
             <button type="button" className="botao" onClick={() => trocar({ semente: sortear() })}>
               Outro desenho
             </button>
