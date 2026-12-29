@@ -1,6 +1,16 @@
 /** A janela de criar uma cidade: gerar ao acaso ou começar do zero. */
 import { useState } from 'react'
-import { TAMANHOS_DE_CIDADE, VISOES, cidadeVazia, gerarCidade, type Cidade, type TamanhoDeCidade, type VisaoDaCidade } from '../../../mapas/cidade'
+import {
+  LADOS_DO_MAR,
+  TAMANHOS_DE_CIDADE,
+  VISOES,
+  cidadeVazia,
+  gerarCidade,
+  type Cidade,
+  type LadoDoMar,
+  type TamanhoDeCidade,
+  type VisaoDaCidade,
+} from '../../../mapas/cidade'
 import { Dialogo } from '../../componentes/Dialogo'
 
 export const sortear = () => Math.floor(Math.random() * 1_000_000) + 1
@@ -18,6 +28,8 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
   const [visao, setVisao] = useState<VisaoDaCidade>(visaoInicial)
   const [muralha, setMuralha] = useState(false)
   const [rio, setRio] = useState(true)
+  const [mar, setMar] = useState<LadoDoMar | ''>('')
+  const costa = mar || undefined
   return (
     <Dialogo
       aberto={aberto}
@@ -25,10 +37,10 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
       aoFechar={aoFechar}
       rodape={
         <>
-          <button type="button" className="botao" onClick={() => aoCriar(cidadeVazia(visao))}>
+          <button type="button" className="botao" onClick={() => aoCriar({ ...cidadeVazia(visao), mar: costa })}>
             Começar do zero
           </button>
-          <button type="button" className="botao botao--primario" onClick={() => aoCriar(gerarCidade({ tamanho, muralha, rio, visao }, sortear()))}>
+          <button type="button" className="botao botao--primario" onClick={() => aoCriar(gerarCidade({ tamanho, muralha, rio, mar: costa, visao }, sortear()))}>
             Gerar
           </button>
         </>
@@ -51,6 +63,17 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
             {VISOES.map((v) => (
               <option key={v.tipo} value={v.tipo}>
                 {v.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Mar
+          <select value={mar} onChange={(e) => setMar(e.target.value as LadoDoMar | '')}>
+            <option value="">Sem mar</option>
+            {LADOS_DO_MAR.map((l) => (
+              <option key={l.tipo} value={l.tipo}>
+                {l.nome}
               </option>
             ))}
           </select>
