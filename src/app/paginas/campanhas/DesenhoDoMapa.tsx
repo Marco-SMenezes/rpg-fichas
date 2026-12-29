@@ -144,6 +144,7 @@ const Cenario = memo(function Cenario({ mapa, id }: { mapa: Mapa; id: string }) 
       ))}
       <path d={p.margens} fill="none" stroke="#1f1a14" strokeWidth={3} strokeLinecap="round" opacity={0.7} />
       <path className="mapa__grade" d={p.grade} />
+      <path className="mapa__grade mapa__grade--luz" d={p.grade} />
       {p.fora && <path d={p.fora} fill={tinta} />}
       {p.muros.map((t) => (
         <g key={t.chave} className={t.diagonal ? 'mapa__canto' : undefined} transform={t.transform}>
