@@ -3,9 +3,9 @@
  * escolhem uma a uma, não contam no limite de peças e só aparecem onde não há outra coisa.
  */
 import {
-  ALTURA_DA_CIDADE,
+  alturaDa,
   CONSTRUCOES,
-  LARGURA_DA_CIDADE,
+  larguraDa,
   larguraDoTraco,
   naMuralha,
   noMar,
@@ -35,10 +35,10 @@ const PASSO = { x: 27, y: 22 }
 const sorte = (i: number, j: number, k: number) => (((i * 73856093) ^ (j * 19349663) ^ (k * 83492791)) >>> 0) % 1000
 
 /** O pé da árvore de cada casa de uma malha fixa: assim repassar o dedo não amontoa. */
-function pe(i: number, j: number): Ponto {
+function pe(c: Cidade, i: number, j: number): Ponto {
   const x = i * PASSO.x + (j % 2 ? PASSO.x / 2 : 0) + (sorte(i, j, 1) % 15) - 7
   const y = j * PASSO.y + (sorte(i, j, 2) % 11) - 5
-  return { x: Math.max(0, Math.min(LARGURA_DA_CIDADE, Math.round(x))), y: Math.max(0, Math.min(ALTURA_DA_CIDADE, Math.round(y))) }
+  return { x: Math.max(0, Math.min(larguraDa(c), Math.round(x))), y: Math.max(0, Math.min(alturaDa(c), Math.round(y))) }
 }
 
 export function porMata(c: Cidade, caminho: Ponto[], quantidade: Quantidade = 'muitas', modelo: ModeloDeArvore = 'simples'): Cidade {
@@ -52,10 +52,10 @@ export function porMata(c: Cidade, caminho: Ponto[], quantidade: Quantidade = 'm
   const ys = linha.map((p) => p.y)
   for (let j = Math.floor((Math.min(...ys) - raio) / PASSO.y); j <= (Math.max(...ys) + raio) / PASSO.y; j++)
     for (let i = Math.floor((Math.min(...xs) - raio) / PASSO.x); i <= (Math.max(...xs) + raio) / PASSO.x; i++) {
-      if (i < 0 || j < 0 || i * PASSO.x > LARGURA_DA_CIDADE || j * PASSO.y > ALTURA_DA_CIDADE) continue
+      if (i < 0 || j < 0 || i * PASSO.x > larguraDa(c) || j * PASSO.y > alturaDa(c)) continue
       // Poucas: uma por quadra de casas, sorteada. Ficam soltas sem formar fileiras, e um toque só sempre planta.
       if (uma > 1 && sorte(Math.floor(i / uma), Math.floor(j / uma), 4) % (uma * uma) !== (i % uma) + (j % uma) * uma) continue
-      const a = pe(i, j)
+      const a = pe(c, i, j)
       // A beira irregular, para a floresta não sair com o contorno do pincel.
       if (ja.has(`${a.x} ${a.y}`) || distanciaAoTraco(a, linha) > raio * (0.82 + (sorte(i, j, 3) % 36) / 100)) continue
       novas.push(modelo === 'simples' ? a : { ...a, m: modelo })

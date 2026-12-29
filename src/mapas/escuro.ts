@@ -7,17 +7,7 @@ import calcada from './texturas/calcada.jpg'
 import praca from './texturas/praca.jpg'
 import telhado from './texturas/telhado.jpg'
 import terra from './texturas/terra.jpg'
-import {
-  ALTURA_DA_CIDADE as A,
-  anguloDa,
-  CONSTRUCOES,
-  LARGURA_DA_CIDADE as L,
-  larguraDoTraco,
-  noMar,
-  raioDaPeca,
-  type Cidade,
-  type Peca,
-} from './cidade'
+import { alturaDa, anguloDa, CONSTRUCOES, larguraDa, larguraDoTraco, noMar, raioDaPeca, type Cidade, type Peca } from './cidade'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 type Ctx = CanvasRenderingContext2D
@@ -58,6 +48,14 @@ function tela(l: number, a: number) {
 }
 
 const tingidas = new Map<string, HTMLCanvasElement>()
+/** As medidas da cidade que está sendo desenhada. */
+let L = 1000
+let A = 1300
+function medir(c: Cidade) {
+  L = larguraDa(c)
+  A = alturaDa(c)
+}
+
 /** A textura passada para uma cor: fica o relevo dela. `forca` é quanto o relevo aparece. */
 function tingir(nome: Textura, cor: string, forca = 1) {
   const chave = `${nome} ${cor} ${forca}`
@@ -177,7 +175,10 @@ let guardado: { chave: string; chao: HTMLCanvasElement } | null = null
 
 /** Terra e calçamento. Guardado: só muda quando a muralha ou as construções mudam. */
 export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
+  medir(c)
   const chave = JSON.stringify([
+    L,
+    A,
     c.muralhas,
     c.pecas.filter((p) => p.tipo === 'praca' || CONSTRUCOES.includes(p.tipo)).map((p) => [p.x, p.y, p.tipo, p.tamanho]),
   ])
@@ -413,6 +414,7 @@ function saco(g: Ctx, x: number, y: number, deCima: boolean) {
  * pela própria semente: mexer numa não muda a tralha das outras.
  */
 export function tralha(c: Cidade, barril: (x: number, y: number) => void): { y: number; desenhar: (g: Ctx) => void }[] {
+  medir(c)
   const lista: { y: number; desenhar: (g: Ctx) => void }[] = []
   const postas: Ponto[] = []
   const deCima = anguloDa(c) === 'cima'
