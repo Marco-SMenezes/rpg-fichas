@@ -208,3 +208,9 @@ describe('pontes', () => {
     expect(sobreAgua(reta, () => false, 5)).toEqual([])
   })
 })
+
+it('nome oculto fica guardado no mestre e não vai para os jogadores', () => {
+  const r = normalizarRegiao({ regiao: 1, lugares: [{ x: 5, y: 5, tipo: 'vila', nome: 'Pedravale', semNome: true, revelado: true }] })
+  expect(r.lugares[0]).toMatchObject({ nome: 'Pedravale', semNome: true })
+  expect(vistaDosJogadores(r).lugares[0]!.nome).toBe('')
+})

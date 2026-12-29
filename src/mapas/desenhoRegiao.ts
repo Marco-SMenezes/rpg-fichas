@@ -928,8 +928,12 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const letra = pintado ? { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)' } : {}
   for (const l of lugares) {
     if (!l.nome) continue
-    if (l.tipo === 'nome') texto(g, l.nome, l.X, l.Y + 12, 42, { ...letra, italico: true, largura: 10 })
-    else texto(g, l.nome, l.X, Math.min(ALTURA - 12, l.Y + vao(l.tipo) + 30), 33, letra)
+    if (l.tipo === 'nome') {
+      // O letreiro é só o nome: oculto, fica apagado para o mestre achar de novo (os jogadores não o recebem).
+      g.globalAlpha = l.semNome ? 0.35 : 1
+      texto(g, l.nome, l.X, l.Y + 12, 42, { ...letra, italico: true, largura: 10 })
+      g.globalAlpha = 1
+    } else if (!l.semNome) texto(g, l.nome, l.X, Math.min(ALTURA - 12, l.Y + vao(l.tipo) + 30), 33, letra)
   }
 
   if (estilo === 'hexagonos') texto(g, '1 hexágono = 1 dia', 150, ALTURA - 45, 28, { italico: true })

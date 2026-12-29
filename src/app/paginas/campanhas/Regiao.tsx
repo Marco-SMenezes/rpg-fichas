@@ -481,6 +481,10 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               Nome do lugar
               <input value={edicao.lugar.nome} maxLength={40} onChange={(e) => campo({ nome: e.target.value })} />
             </label>
+            <label className="mapa__marca">
+              <input type="checkbox" checked={!edicao.lugar.semNome} onChange={(e) => campo({ semNome: !e.target.checked || undefined })} />
+              Mostrar o nome no mapa
+            </label>
             <label>
               Tipo
               <select value={edicao.lugar.tipo} onChange={(e) => campo({ tipo: e.target.value as TipoDeLugar })}>

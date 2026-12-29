@@ -318,7 +318,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   // Nome que cairia em cima de outro desce uma linha.
   const escritos: XY[] = []
   for (const p of [...c.pecas].sort((a, b) => a.y - b.y)) {
-    if (!p.nome || !CONSTRUCOES.includes(p.tipo) || escondida(c, p)) continue
+    if (!p.nome || p.semNome || !CONSTRUCOES.includes(p.tipo) || escondida(c, p)) continue
     let y = p.y + raioDaPeca(p) * 0.75 + 20
     while (escritos.some(([ox, oy]) => Math.abs(ox - p.x) < 170 && Math.abs(oy - y) < 24)) y += 24
     y = Math.min(ALTURA_DA_CIDADE - 8, y)

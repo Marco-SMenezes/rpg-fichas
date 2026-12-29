@@ -42,6 +42,8 @@ export interface Ponto {
 export interface Lugar extends Ponto {
   tipo: TipoDeLugar
   nome: string
+  /** O nome fica guardado, mas não vai escrito no mapa. */
+  semNome?: boolean
   descricao?: string
   /** Anotação da campanha ligada ao lugar. */
   anotacaoId?: string
@@ -122,6 +124,7 @@ export function normalizarRegiao(x: unknown): Regiao {
         y: l.y,
         tipo: l.tipo,
         nome: texto(l.nome, 40) ?? '',
+        ...(l.semNome === true && { semNome: true }),
         ...(descricao && { descricao }),
         ...(anotacaoId && { anotacaoId }),
         ...(mapaId && { mapaId }),
@@ -164,7 +167,7 @@ export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, po
     ...(montanhas && { montanhas }),
     lugares: lugares
       .filter((l) => mapaTodo || l.revelado)
-      .map(({ x, y, tipo, nome, descricao }) => ({ x, y, tipo, nome, ...(descricao && { descricao }) })),
+      .map(({ x, y, tipo, nome, semNome, descricao }) => ({ x, y, tipo, nome: semNome ? '' : nome, ...(descricao && { descricao }) })),
   }
 }
 

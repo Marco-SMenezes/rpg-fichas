@@ -136,6 +136,8 @@ export interface Peca extends Ponto {
   telhado?: CorDaPeca
   parede?: CorDaPeca
   nome: string
+  /** O nome fica guardado, mas não vai escrito no mapa. */
+  semNome?: boolean
   descricao?: string
   /** O sorteio do desenho: cada uma única. */
   semente: number
@@ -278,6 +280,7 @@ function lerPeca(x: Partial<Peca>): Peca {
     ...(telhado !== undefined && { telhado }),
     ...(parede !== undefined && { parede }),
     nome: typeof x.nome === 'string' ? x.nome.slice(0, 40) : '',
+    ...(x.semNome === true && { semNome: true }),
     ...(descricao && { descricao }),
     ...(x.revelado === true && { revelado: true }),
     semente: Number.isFinite(x.semente) ? Math.abs(Math.round(x.semente!)) % 1000000 : 1,
@@ -329,8 +332,8 @@ export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, portoes
     muralhas,
     ...(portoes && { portoes }),
     ...(mar && { mar }),
-    pecas: pecas.map(({ nome, descricao, revelado, ...p }) =>
-      mapaTodo || revelado ? { ...p, nome, ...(descricao && { descricao }) } : { ...p, nome: '' },
+    pecas: pecas.map(({ nome, semNome, descricao, revelado, ...p }) =>
+      mapaTodo || revelado ? { ...p, nome: semNome ? '' : nome, ...(descricao && { descricao }) } : { ...p, nome: '' },
     ),
   }
 }
