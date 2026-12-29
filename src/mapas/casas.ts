@@ -676,8 +676,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       cupula?: string
       janelas?: [number, number][]
       cinta?: boolean
-      /** Janelas retas, no meio das faces (frente, lados e fundo), mais estreitas que elas. */
-      janelaNaFace?: boolean
+      /** A altura da parede vizinha: o soco e uma cimalha nessa altura continuam as linhas dela. */
+      encosto?: number
     } = {},
   ) {
     const y = ty / sen
@@ -710,6 +710,12 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           linha(s0, [s0[0] + 6, s0[1] + 1], 'rgba(40,30,20,.35)', 1.2)
         }
         g.restore()
+        if (op.encosto) {
+          const faixa = (z0: number, z1: number, cor_: string) =>
+            poli([roda(z0, raio + 0.8)[i]!, roda(z0, raio + 0.8)[j]!, roda(z1, raio + 0.8)[j]!, roda(z1, raio + 0.8)[i]!], cor_, TINTA, 1)
+          faixa(0, op.encosto * 0.2, tom(cor.pedra, -Math.cos(a) * 0.16 - 0.06))
+          faixa(op.encosto - 2, op.encosto + 2, tom(cor.pedra, -Math.cos(a) * 0.16 + 0.12))
+        }
         if (mao) {
           traco(q[1]!, q[2]!, 1)
           if (Math.cos(a) > 0.3) hachura(q, 3.6)
@@ -724,17 +730,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     }
     if (!cima) {
       const alto = Math.min(14, h * 0.2)
-      if (op.janelaNaFace) {
-        for (let i = 0; i < pontas; i++) {
-          const j = (i + 1) % pontas
-          if (i % 2 === 0 || Math.sin(ang(i + 0.5)) < 0.3) continue
-          for (const f of [0.34, 0.66])
-            janelaDePedra((lado, dz) => {
-              const [px, py] = entre(b[i]!, b[j]!, 0.5 + lado * 0.27)
-              return [px, py - (h * f + dz) * cos]
-            }, alto)
-        }
-      } else if (pontas === 4) {
+      if (pontas === 4) {
         // Torre quadrada: uma janela em cada andar, no meio de cada face à vista.
         for (let i = 0; i < 4; i++) {
           const j = (i + 1) % 4
@@ -2446,14 +2442,23 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         const onde = (u: number, w: number): XY => [u * v * Math.cos(rot) - w * v * Math.sin(rot), u * v * Math.sin(rot) + w * v * Math.cos(rot)]
         const torreDe = (lado: number) => () => {
           estado = inicio + 2 + lado
-          const [tx, ty] = onde(lado * 45, 38)
-          torre(tx, ty * sen, 14 * v, 80 * v * alt, tel, 8, par, { rot, semSombra: true, giro: rot + Math.PI / 8, janelaNaFace: true })
+          const [tx, ty] = onde(lado * 40, 35)
+          // Quadrada e no mesmo prumo da nave: duas faces encostam nas paredes dela.
+          torre(tx, ty * sen, 13 * Math.SQRT2 * v, 78 * v * alt, tel, 4, par, {
+            rot,
+            semSombra: true,
+            giro: rot + Math.PI / 4,
+            encosto: 46 * v * alt,
+          })
         }
         const ponto = (u: number, w: number): XYZ => [...onde(u, w), 0]
-        sombra([ponto(-32, -48), ponto(32, -48), ponto(58, 38), ponto(45, 52), ponto(-45, 52), ponto(-58, 38)], 62 * v * alt)
+        sombra([ponto(-28, -48), ponto(28, -48), ponto(53, 24), ponto(53, 48), ponto(-53, 48), ponto(-53, 24)], 62 * v * alt)
         const frenteAtras = !cima && Math.cos(rot) < -0.01
-        // A torre fica fora das paredes: do lado de quem olha, na frente da nave; do outro, atrás dela.
-        const vez = (lado: number) => (cima ? 2 : (lado * Math.sin(rot) >= -0.01 ? 1 : -1) + onde(lado * 45, 38)[1] / 1000)
+        // Do lado de quem olha, a torre passa na frente da nave; do outro, fica atrás dela.
+        const vez = (lado: number) => {
+          const perto = Math.abs(Math.sin(rot)) > 0.01 ? lado * Math.sin(rot) > 0 : Math.cos(rot) > 0
+          return cima ? 2 : (perto ? 1 : -1) + onde(lado * 40, 35)[1] / 1000
+        }
         return emOrdem([
           [
             0,
