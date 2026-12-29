@@ -1018,14 +1018,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       }
       elipse(x, y, 9, 9, '#1d343d', TINTA)
       elipse(x + 1.5, y + 1.5, 6, 6, '#2f5563')
-      // O telhadinho de duas águas, estreito para a água aparecer dos dois lados.
-      for (const lado of [-1, 1])
-        poli(
-          [em(-raio - 3, 0, 0), em(raio + 3, 0, 0), em(raio + 3, lado * 6, 0), em(-raio - 3, lado * 6, 0)],
-          tom(telha, lado < 0 ? 0.2 : -0.25),
-          TINTA,
-          1.2,
-        )
+      cobertura()
       return
     }
     const parede = g.createLinearGradient(x - raio, 0, x + raio, 0)
@@ -1078,20 +1071,24 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       TINTA,
       1,
     )
-    // Telhado de duas águas, centrado nos esteios: a água e a empena de trás saem primeiro.
-    const [meia, aba, beira, cume] = [raio + 4, 11, 37, 47]
-    const aguas = [-1, 1].map((l) => ({
-      n: l * co,
-      q: [em(-meia, l * aba, beira), em(meia, l * aba, beira), em(meia, 0, cume), em(-meia, 0, cume)],
-      luz: l < 0 ? 0.22 : 0.02,
-    }))
-    const empenas = [-1, 1].map((l) => ({ n: l * si, q: [em(l * meia, -aba, beira), em(l * meia, aba, beira), em(l * meia, 0, cume)], l }))
-    for (const a of aguas.sort((a, b) => a.n - b.n)) {
-      poli(a.q, tom(telha, a.luz), TINTA, 1.2)
-      for (let k = 1; k < 3; k++) linha(entre(a.q[0]!, a.q[3]!, k / 3), entre(a.q[1]!, a.q[2]!, k / 3), 'rgba(40,18,14,.45)', 0.9)
+    cobertura()
+
+    // Telhado de duas águas, centrado nos esteios e mais largo que a boca: tampa o poço inteiro.
+    function cobertura() {
+      const [meia, aba, beira, cume] = [raio + 4, raio + 3, 37, 49]
+      const aguas = [-1, 1].map((l) => ({
+        n: l * co,
+        q: [em(-meia, l * aba, beira), em(meia, l * aba, beira), em(meia, 0, cume), em(-meia, 0, cume)],
+        luz: l < 0 ? 0.22 : 0.02,
+      }))
+      const empenas = [-1, 1].map((l) => ({ n: l * si, q: [em(l * meia, -aba, beira), em(l * meia, aba, beira), em(l * meia, 0, cume)], l }))
+      for (const a of aguas.sort((a, b) => a.n - b.n)) {
+        poli(a.q, tom(telha, a.luz), TINTA, 1.2)
+        for (let k = 1; k < 3; k++) linha(entre(a.q[0]!, a.q[3]!, k / 3), entre(a.q[1]!, a.q[2]!, k / 3), 'rgba(40,18,14,.45)', 0.9)
+      }
+      for (const e of empenas) if (e.n > 0.05) poli(e.q, tom(cor.madeira, e.l * -0.2), TINTA, 1.2)
+      linha(aguas[0]!.q[3]!, aguas[0]!.q[2]!, tom(telha, -0.4), 2.4)
     }
-    for (const e of empenas) if (e.n > 0.05) poli(e.q, tom(cor.madeira, e.l * -0.2), TINTA, 1.2)
-    linha(aguas[0]!.q[3]!, aguas[0]!.q[2]!, tom(telha, -0.4), 2.4)
   }
 
   function cerca(ax: number, ay: number, bx: number, by: number) {
