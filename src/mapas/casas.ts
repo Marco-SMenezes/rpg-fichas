@@ -78,6 +78,8 @@ interface Casa {
   telha?: string
   parede?: string
   pedra?: boolean
+  /** Parede toda de tábuas em pé, sem alicerce de pedra nem mato no pé: a casa das palafitas. */
+  tabuas?: boolean
   chamine?: boolean
   /** É o anexo de outra casa. */
   anexo?: boolean
@@ -297,8 +299,17 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             g.fillStyle = gd
             g.fill()
           }
-          poli([W(0, 0), W(1, 0), W(1, h * 0.2), W(0, h * 0.2)], tom(cor.pedra, luz))
-          if (o.pedra) {
+          poli([W(0, 0), W(1, 0), W(1, h * 0.2), W(0, h * 0.2)], o.tabuas ? tom(parede, luz - 0.3) : tom(cor.pedra, luz))
+          if (o.tabuas) {
+            const fresta = (a: XY, b: XY) => (mao ? traco(a, b, 0.6) : linha(a, b, 'rgba(36,20,8,.5)', 1))
+            const n = Math.max(2, Math.round(L / 6))
+            for (let k = 1; k < n; k++) fresta(W(k / n, h * 0.2), W(k / n, f.empena ? h + r * (1 - Math.abs((2 * k) / n - 1)) - 1 : h))
+            // Os esteios dos cantos e a travessa de cima.
+            const viga = (a: XY, b: XY) => (mao ? traco(a, b, 2) : linha(a, b, tom(cor.viga, luz * 0.5), 2.4))
+            viga(W(0, 0), W(0, h))
+            viga(W(1, 0), W(1, h))
+            viga(W(0, h - 1), W(1, h - 1))
+          } else if (o.pedra) {
             for (let k = 0; k < (L * h) / 80; k++) {
               const t = R(0, 0.9)
               const z = R(h * 0.2, h * 0.85)
@@ -482,7 +493,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
 
     // Capim e terra no pé das paredes que dão para quem olha: a casa nasce do chão.
     semear(14)
-    if (!mao && !cima)
+    if (!mao && !cima && !o.tabuas)
       for (const [i, f] of lados.entries()) {
         if (f.n[0] * s + f.n[1] * c < 0.05) continue
         const a = pj(T(f.a[0], f.a[1], 0))
@@ -1008,33 +1019,39 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
   }
 
   /**
-   * Passarelas que saem de um estrado no meio até os estrados das casas, desenhadas como uma peça só: os
-   * contornos vão todos antes da madeira, para não sobrar risco em nenhum encontro.
+   * Passarelas e estrados desenhados como uma peça só: os contornos vão todos antes da madeira, para não
+   * sobrar risco em nenhum encontro. Os `nos` são os estradinhos onde as passarelas se encontram.
    */
-  function passarelas(meio: XY, pontas: XY[], estrado: XY[], casas: XY[][], largura: number, alto: number) {
+  function passarelas(trechos: [XY, XY][], nos: XY[], casas: XY[][], largura: number, alto: number) {
+    const estrados = nos.map(([x, y]): XY[] => [
+      [x - 13, y - 10],
+      [x + 13, y - 10],
+      [x + 13, y + 10],
+      [x - 13, y + 10],
+    ])
+    const escura = tom(cor.madeira, -0.3)
+    const tabua = 'rgba(30,18,8,.5)'
     g.save()
     g.lineCap = 'butt'
-    // As estacas ficam por baixo de tudo, sob o meio de cada passarela e os cantos do estrado.
+    // As estacas ficam por baixo de tudo, sob o meio de cada passarela e sob os estradinhos.
     if (alto)
-      for (const [x, y] of [...pontas.map((p) => entre(meio, p, 0.55)), estrado[2]!, estrado[3]!])
-        linha([x, y], [x, y + alto * 0.8], tom(cor.madeira, -0.3), 4)
-    for (const p of pontas) linha(meio, p, TINTA, largura + 3)
-    for (const c of [estrado, ...casas]) poli(c, cor.madeira, TINTA, 3)
-    for (const p of pontas) linha(meio, p, cor.madeira, largura)
-    poli(estrado, cor.madeira)
-    const tabua = 'rgba(30,18,8,.5)'
-    for (const p of pontas) {
-      const d = Math.hypot(p[0] - meio[0], p[1] - meio[1]) || 1
-      const [px, py] = [(-(p[1] - meio[1]) / d) * (largura / 2), ((p[0] - meio[0]) / d) * (largura / 2)]
+      for (const [x, y] of [...trechos.map(([a, b]) => entre(a, b, 0.55)), ...estrados.flatMap((e) => [e[2]!, e[3]!])])
+        linha([x, y], [x, y + alto * 0.8], escura, 4)
+    for (const [a, b] of trechos) linha(a, b, TINTA, largura + 3)
+    for (const c of [...estrados, ...casas]) poli(c, cor.madeira, TINTA, 3)
+    for (const [a, b] of trechos) linha(a, b, cor.madeira, largura)
+    for (const c of estrados) poli(c, cor.madeira)
+    for (const [a, b] of trechos) {
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const [px, py] = [(-(b[1] - a[1]) / d) * (largura / 2), ((b[0] - a[0]) / d) * (largura / 2)]
       for (let t = 4; t < d; t += 9) {
-        const [x, y] = entre(meio, p, t / d)
-        // Dentro do estrado valem as tábuas dele.
-        if (Math.abs(x - meio[0]) < 20 && Math.abs(y - meio[1]) < 16) continue
+        const [x, y] = entre(a, b, t / d)
+        // Dentro do estradinho valem as tábuas dele.
+        if (nos.some(([nx, ny]) => Math.abs(x - nx) < 16 && Math.abs(y - ny) < 14)) continue
         linha([x - px, y - py], [x + px, y + py], tabua, 1)
       }
     }
-    const [a, b] = [estrado[0]!, estrado[2]!]
-    for (let x = a[0] + 7; x < b[0] - 3; x += 7) linha([x, a[1] + 1.5], [x, b[1] - 1.5], tabua, 1)
+    for (const [x, y] of nos) for (let dx = -7; dx <= 7; dx += 7) linha([x + dx, y - 8.5], [x + dx, y + 8.5], tabua, 1)
     // Por último o piso das casas, que cobre a ponta de cada passarela.
     for (const c of casas) poli(c, cor.madeira)
     g.restore()
@@ -1332,7 +1349,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       // Tudo na mesma altura: as passarelas saem de um estrado no meio e acabam na beira de cada casa.
       const z = cima ? 0 : 20
       const alto = z * cos
-      // Onde cada casa fica e em que ponto da beira do estrado dela a passarela encosta.
+      // Onde cada casa fica e em que ponto da beira do estrado dela a passarela encosta: sempre na frente,
+      // do lado da porta.
       const casas: [XY, XY][] = [
         [
           [-88, -44],
@@ -1343,17 +1361,18 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           [-28, 19],
         ],
         [
-          [-82, 50],
-          [35, -4],
+          [-80, 40],
+          [20, 19],
         ],
         [
-          [90, 40],
-          [-35, -4],
+          [84, 34],
+          [-20, 19],
         ],
       ]
+      // Um encontro para as casas de cima e outro, mais perto da margem, para as de baixo.
       const meio: XY = [0, -2 - alto]
-      const [mx, my] = meio
-      const margem: XY = [R(-8, 8), 128]
+      const frente: XY = [0, 96 - alto]
+      const margem: XY = [R(-8, 8), 130]
       const estrados = casas.map(([[x, y]]): XY[] => [
         [x - 42, y - 18 - alto],
         [x + 42, y - 18 - alto],
@@ -1369,15 +1388,17 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             [38, 22],
           ] as const)
             linha([x + dx, y + dy - alto], [x + dx, y + dy], tom(cor.madeira, -0.3), 4)
+      const portas = casas.map(([[x, y], [dx, dy]]): XY => [x + dx, y + dy - alto])
       passarelas(
-        meio,
-        [...casas.map(([[x, y], [dx, dy]]): XY => [x + dx, y + dy - alto]), margem],
         [
-          [mx - 15, my - 11],
-          [mx + 15, my - 11],
-          [mx + 15, my + 11],
-          [mx - 15, my + 11],
+          [meio, portas[0]!],
+          [meio, portas[1]!],
+          [meio, frente],
+          [frente, portas[2]!],
+          [frente, portas[3]!],
+          [frente, margem],
         ],
+        [meio, frente],
         estrados,
         13,
         alto,
@@ -1385,7 +1406,21 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       emOrdem(
         casas.map(([[x, y]]): [number, () => void] => [
           y,
-          () => predio({ x, y, l: R(52, 62), d: R(36, 44), h: R(24, 30), rot: R(-0.3, 0.3), z, telha: cor.palha, chamine: false, lisa: true }),
+          () =>
+            predio({
+              x,
+              y,
+              l: R(52, 62),
+              d: R(36, 44),
+              h: R(24, 30),
+              rot: R(-0.3, 0.3),
+              z,
+              telha: cor.palha,
+              parede: um(['#a57c4e', '#94714a', '#b08a58']),
+              tabuas: true,
+              chamine: false,
+              lisa: true,
+            }),
         ]),
       )
     },
