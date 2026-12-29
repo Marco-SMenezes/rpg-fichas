@@ -170,7 +170,9 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     const novo = { ...l.lugar, ...encaixarLugar(regiao, p, l.lugar.tipo) }
     // No quadriculado, um lugar não entra no quadrado de outro.
     if (regiao.grade && regiao.lugares.some((x) => x !== l.lugar && x.x === novo.x && x.y === novo.y)) return
-    setRegiao((r) => ({ ...r, lugares: r.lugares.map((x) => (x === l.lugar ? novo : x)) }))
+    // Guardado antes: o React pode rodar a troca só depois, quando `l.lugar` já é o novo.
+    const antigo = l.lugar
+    setRegiao((r) => ({ ...r, lugares: r.lugares.map((x) => (x === antigo ? novo : x)) }))
     l.lugar = novo
     l.andou = true
   }
