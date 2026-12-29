@@ -79,6 +79,28 @@ interface Corpo {
   porta?: Ponto
 }
 
+/** Um bloco pequeno virado como o muro: comprido no sentido dele, com o alto e as faces que se veem. */
+function ameia(g: Ctx, [x, y]: XY, { ux, uy }: { ux: number; uy: number }, visao: VisaoDaCidade, tons: Tons) {
+  const { sen, cos } = angulos(visao)
+  const [nx, ny] = [-uy, ux]
+  const [meioC, meiaG, h] = [3.2, 2.7, 6 * cos]
+  const na = (l: number, t: number, z: number): XY => [x + ux * l * meioC + nx * t * meiaG, y + (uy * l * meioC + ny * t * meiaG) * sen - z]
+  const forma = (p: XY[], cor: string) => {
+    poligono(g, p, cor)
+    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 0.9))
+  }
+  for (const [fx, fy, de, ate] of [
+    [ux, uy, [1, -1], [1, 1]],
+    [-ux, -uy, [-1, 1], [-1, -1]],
+    [nx, ny, [1, 1], [-1, 1]],
+    [-nx, -ny, [-1, -1], [1, -1]],
+  ] as const) {
+    if (fy > 0.02)
+      forma([na(de[0], de[1], 0), na(ate[0], ate[1], 0), na(ate[0], ate[1], h), na(de[0], de[1], h)], fx > 0.55 ? tons.sombra : tons.pedra)
+  }
+  forma([na(-1, -1, h), na(1, -1, h), na(1, 1, h), na(-1, 1, h)], tons.topo)
+}
+
 /** Um bloco de parede de `a` até `b` (no chão do mapa). */
 function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
   const { sen, cos } = angulos(visao)
@@ -125,25 +147,6 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
   // A beira onde o caminho chega numa torre.
   if (o.pontas[0]) linha(g, canto(a, -1, 1), canto(a, 1, 1), o.tons.tinta, 1.6)
 
-  /** Um bloco pequeno virado como o muro: comprido no sentido dele, com o alto e as faces que se veem. */
-  const ameia = ([x, y]: XY) => {
-    const [meioC, meiaG, h] = [3.2, 2.7, 6 * cos]
-    const na = (l: number, t: number, z: number): XY => [x + ux * l * meioC + nx * t * meiaG, y + (uy * l * meioC + ny * t * meiaG) * sen - z]
-    const forma = (p: XY[], cor: string) => {
-      poligono(g, p, cor)
-      p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, o.tons.tinta, 0.9))
-    }
-    for (const [fx, fy, de, ate] of [
-      [ux, uy, [1, -1], [1, 1]],
-      [-ux, -uy, [-1, 1], [-1, -1]],
-      [nx, ny, [1, 1], [-1, 1]],
-      [-nx, -ny, [-1, -1], [1, -1]],
-    ] as const) {
-      if (fy > 0.02) forma([na(de[0], de[1], 0), na(ate[0], ate[1], 0), na(ate[0], ate[1], h), na(de[0], de[1], h)], tom(fx))
-    }
-    forma([na(-1, -1, h), na(1, -1, h), na(1, 1, h), na(-1, 1, h)], o.tons.topo)
-  }
-
   if (o.ameias) {
     const total = Math.hypot(b.x - a.x, b.y - a.y)
     // O passo conta da porta, para a última ameia ficar rente a ela dos dois lados.
@@ -155,7 +158,7 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
     marcas.sort((p, q) => (uy < 0 ? q - p : p - q))
     // Primeiro a beira de trás.
     for (const s of [-1, 1].sort((p, q) => canto(a, p, 1)[1] - canto(a, q, 1)[1])) {
-      for (const d of marcas) ameia(meio(canto(a, s * 0.8, 1), canto(b, s * 0.8, 1), d / total))
+      for (const d of marcas) ameia(g, meio(canto(a, s * 0.8, 1), canto(b, s * 0.8, 1), d / total), { ux, uy }, visao, o.tons)
     }
   }
   g.restore()
@@ -183,6 +186,41 @@ export function encaixeNoCanto(a: Ponto, b: Ponto, panos: Ponto[][], visao: Visa
 /** O pedaço de um pano, fora da vista de cima. `pontas` diz se o começo e o fim são pontas de verdade. */
 export function pedacoDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, pontas: [boolean, boolean] = [true, true], desde = 0, porta?: Ponto) {
   bloco(g, a, b, visao, { alto: ALTURA_DO_MURO, grosso: GROSSO, tons: tonsDa(visao), ameias: true, pontas, desde, porta })
+}
+
+/**
+ * O canto sem torre: um bloco quadrado que fecha a dobra, onde as pontas dos dois panos deixavam um dente.
+ * `rumos` são os lados de onde os panos chegam; beira e ameia vão só nos outros.
+ */
+export function cantoDoMuro(g: Ctx, p: Ponto, rumos: number[], visao: VisaoDaCidade) {
+  const tons = tonsDa(visao)
+  const { sen, cos } = angulos(visao)
+  const m = GROSSO / 2
+  const alto = ALTURA_DO_MURO * cos
+  bloco(g, { x: p.x - m, y: p.y }, { x: p.x + m, y: p.y }, visao, {
+    alto: ALTURA_DO_MURO,
+    grosso: GROSSO,
+    tons,
+    ameias: false,
+    pontas: [false, false],
+    desde: 0,
+  })
+  const na = (x: number, y: number, z = alto): XY => [p.x + x * m, p.y + y * m * sen - z]
+  g.save()
+  g.lineCap = g.lineJoin = 'round'
+  // Os lados de cima, na ordem: o de trás primeiro, para a ameia da frente ficar por cima.
+  for (const [lx, ly] of [
+    [0, -1],
+    [-1, 0],
+    [1, 0],
+    [0, 1],
+  ] as const) {
+    if (rumos.some((r) => Math.cos(r) * lx + Math.sin(r) * ly > 0.7)) continue
+    linha(g, na(lx || -1, ly || -1), na(lx || 1, ly || 1), tons.tinta, 1.3)
+    if (lx) linha(g, na(lx, 1), na(lx, 1, 0), tons.tinta, 1.2)
+    ameia(g, na(lx * 0.8, ly * 0.8), { ux: Math.abs(ly), uy: Math.abs(lx) }, visao, tons)
+  }
+  g.restore()
 }
 
 /** A porta de madeira em arco do portão coberto, numa face qualquer: `na(t, v)` dá o ponto a `t` do meio e `v` do chão. */

@@ -20,6 +20,7 @@ import {
   pecaEm,
   porPeca,
   porPortao,
+  porTorre,
   sobreAMuralha,
   QUADRADO,
   quadradosDaPeca,
@@ -177,7 +178,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     }
   }
   const noPortao = ferramenta === 'muralhas' && (formaDaMuralha === 'portao' || formaDaMuralha === 'coberto')
-  const tracando = ferramenta === 'ruas' || ferramenta === 'rios' || (ferramenta === 'muralhas' && !noPortao)
+  const naTorre = ferramenta === 'muralhas' && formaDaMuralha === 'torre'
+  const tracando = ferramenta === 'ruas' || ferramenta === 'rios' || (ferramenta === 'muralhas' && !noPortao && !naTorre)
 
   /** A peça que o dedo levaria, na ferramenta Mover. A praça é o chão: só sai do lugar depois de escolhida. */
   function pegavel(x: number, y: number) {
@@ -278,6 +280,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
       if (!mudar(nova)) setTraco([])
     } else if (noPortao) {
       if (!mudar(porPortao(cidade, p, formaDaMuralha === 'coberto'))) setAviso('Toque em cima de uma muralha.')
+    } else if (naTorre) {
+      if (!mudar(porTorre(cidade, p))) setAviso('Toque em cima de uma muralha, longe do portão.')
     } else if (ferramenta === 'apagar') {
       if (b?.andou) {
         if (cidade !== b.antes) guardar(b.antes)

@@ -22,6 +22,8 @@ import {
   VAO_DO_PORTAO,
   retanguloDeMuralha,
   torresDaMuralha,
+  torresDa,
+  porTorre,
 } from './cidade'
 
 const opcoes = { tamanho: 'vila', muralha: false, rio: false, visao: 'pintado' } as const
@@ -376,5 +378,49 @@ describe('portão coberto', () => {
     }
     const c = porPortao(porPortao(muro, { x: 200, y: 100 }, true), { x: 450, y: 100 })
     expect(portoesDa(normalizarCidade(c)).map((p) => p.casa)).toEqual([true, false])
+  })
+})
+
+describe('torres da muralha', () => {
+  const muro = (pontos: [number, number][]) => ({ ...cidadeVazia('pintado'), muralhas: [pontos.map(([x, y]) => ({ x, y }))] })
+  // Duas viradas a um quadrado uma da outra, como um degrau.
+  const degrau = muro([
+    [200, 600],
+    [200, 500],
+    [250, 500],
+    [250, 450],
+    [600, 450],
+    [600, 600],
+    [200, 600],
+  ])
+  const lugares = (c: ReturnType<typeof muro>) => torresDa(c).map((t) => `${t.x} ${t.y}`)
+
+  it('de duas coladas fica só a da ponta de fora', () => {
+    expect(lugares(degrau)).toContain('200 500')
+    expect(lugares(degrau)).not.toContain('250 500')
+    expect(lugares(degrau)).toContain('250 450')
+    expect(lugares(degrau)).toHaveLength(5)
+  })
+
+  it('tocar numa torre tira, e ela não volta; tocar no muro põe', () => {
+    const sem = porTorre(degrau, { x: 600, y: 440 })
+    expect(lugares(sem)).not.toContain('600 450')
+    expect(lugares(normalizarCidade(JSON.parse(JSON.stringify(sem))))).not.toContain('600 450')
+    expect(lugares(porTorre(sem, { x: 600, y: 450 }))).toContain('600 450')
+    const mais = porTorre(degrau, { x: 420, y: 456 })
+    expect(lugares(mais)).toContain('420 450')
+    expect(porTorre(mais, { x: 420, y: 450 }).torresPostas).toBeUndefined()
+    expect(porTorre(degrau, { x: 420, y: 250 })).toBe(degrau)
+    expect(vistaDosJogadoresDaCidade(sem).torresTiradas).toEqual(sem.torresTiradas)
+  })
+
+  it('a borracha tira a torre antes do muro, e o muro apagado leva as torres', () => {
+    const sem = apagarNaCidade(degrau, { x: 600, y: 440 })
+    expect(sem.muralhas).toEqual(degrau.muralhas)
+    expect(lugares(sem)).not.toContain('600 450')
+    const vazio = apagarNaCidade(porTorre(sem, { x: 420, y: 450 }), { x: 350, y: 450 }, true)
+    expect(vazio.muralhas).toEqual([])
+    expect(vazio.torresPostas).toBeUndefined()
+    expect(vazio.torresTiradas).toBeUndefined()
   })
 })

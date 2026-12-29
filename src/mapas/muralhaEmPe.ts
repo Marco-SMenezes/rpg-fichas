@@ -3,8 +3,9 @@
  * mesma no mapa de cidade e nos povoados do mapa de região.
  */
 import type { pincel } from './casas'
-import { cortarTraco, torresDaMuralha, type Portao, type VisaoDaCidade } from './cidade'
+import { cortarTraco, torresDa, type Cidade, type Portao } from './cidade'
 import {
+  cantoDoMuro,
   contornoDaTorre,
   desceDe,
   encaixeNoCanto,
@@ -106,11 +107,11 @@ export function muralhaEmPe(
   camada: Ctx,
   pincelDaTorre: ReturnType<typeof pincel>['torre'],
   fila: [number, () => void][],
-  c: { visao: VisaoDaCidade; muralhas: Ponto[][] },
+  c: Pick<Cidade, 'visao' | 'muralhas' | 'torresPostas' | 'torresTiradas'>,
   portoes: Portao[],
   outrosVaos: (Ponto & { raio: number })[] = [],
-  /** Onde ficam as torres; sem isso, nos cantos e ao longo dos panos compridos. */
-  torresEm: (l: Ponto[]) => Ponto[] = torresDaMuralha,
+  /** Onde ficam as torres; sem isso, as da cidade (`torresDa`). */
+  torresEm?: (l: Ponto[]) => Ponto[],
 ) {
   const mao = c.visao === 'mao'
   const telhaDaTorre = mao ? '#8d8a7c' : '#66707c'
@@ -150,7 +151,9 @@ export function muralhaEmPe(
       },
     ])
   }
-  const torresDe = (l: Ponto[]) => torresEm(l).filter((p) => !vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20))
+  const emPe = (torresEm ? c.muralhas.flatMap(torresEm) : torresDa(c)).filter(
+    (p) => !vaos.some((v) => Math.hypot(v.x - p.x, v.y - p.y) < v.raio + 20),
+  )
   const pontasDoPortao = (p: Portao) => {
     const vao = vaoDe(p)
     return [
@@ -159,10 +162,17 @@ export function muralhaEmPe(
     ] as const
   }
   const torresTodas = [
-    ...c.muralhas.flatMap(torresDe).map((p) => ({ ...p, raio: 28 })),
+    ...emPe.map((p) => ({ ...p, raio: 28 })),
     ...portoes.filter((p) => !p.casa).flatMap((p) => pontasDoPortao(p).map((q) => ({ ...q, raio: 18 }))),
   ]
   const torreEm = (p: Ponto) => (c.visao === 'cima' ? undefined : torresTodas.find((t) => Math.hypot(t.x - p.x, t.y - p.y) < 3))
+  /** Os rumos dos panos que saem de cada ponto, para achar as dobras. */
+  const dobras = new Map<string, { em: Ponto; rumos: number[] }>()
+  const anotar = (em: Ponto, para: Ponto) => {
+    const d = dobras.get(chaveDa(em)) ?? { em, rumos: [] }
+    d.rumos.push(Math.atan2(para.y - em.y, para.x - em.x))
+    dobras.set(chaveDa(em), d)
+  }
   for (const l of c.muralhas) {
     let panos = [l]
     for (const v of vaos) panos = panos.flatMap((t) => cortarTraco(t, v, v.raio))
@@ -172,6 +182,10 @@ export function muralhaEmPe(
       if (c.visao === 'cima') {
         fila.push([Math.min(...t.map((p) => p.y)) - 1, () => muroDeCima(camada, t)])
         continue
+      }
+      for (let i = 0; i < t.length - 1; i++) {
+        anotar(t[i]!, t[i + 1]!)
+        anotar(t[i + 1]!, t[i]!)
       }
       let desde = 0
       for (let i = 0; i < t.length - 1; i++) {
@@ -211,7 +225,14 @@ export function muralhaEmPe(
         desde += comprimento
       }
     }
-    for (const p of torresDe(l)) torre(p, 28, 86, sementeDa(p))
+  }
+  for (const p of emPe) torre(p, 28, 86, sementeDa(p))
+  // Dobra sem torre: sem o bloco do canto, sobrava um dente entre os dois panos.
+  const emLinha = (a: number, b: number) => Math.cos(a - b) < -0.82
+  for (const { em, rumos } of dobras.values()) {
+    if (rumos.length < 2 || (rumos.length === 2 && emLinha(rumos[0]!, rumos[1]!)) || torresTodas.some((t) => Math.hypot(t.x - em.x, t.y - em.y) < 20))
+      continue
+    fila.push([em.y + 0.5, () => cantoDoMuro(camada, em, rumos, c.visao)])
   }
   for (const p of portoes) {
     const [a, b] = pontasDoPortao(p)

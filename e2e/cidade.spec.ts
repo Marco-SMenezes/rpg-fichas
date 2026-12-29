@@ -7,7 +7,13 @@ async function editar(page: Page) {
   if (await botao.isVisible()) await botao.click()
 }
 
-type Cidade = { visao: string; ruas: unknown[]; pecas: { tipo: string; telhado?: number; formato: string; giro: number; nome: string }[] }
+type Cidade = {
+  visao: string
+  torresPostas?: unknown[]
+  torresTiradas?: unknown[]
+  ruas: unknown[]
+  pecas: { tipo: string; telhado?: number; formato: string; giro: number; nome: string }[]
+}
 
 async function tocar(page: Page, x: number, y: number) {
   const tela = page.getByRole('img', { name: /^Mapa / })
@@ -161,6 +167,8 @@ type Toda = {
   ruas: { x: number; y: number; l?: number }[][]
   muralhas: unknown[]
   portoes?: unknown[]
+  torresPostas?: unknown[]
+  torresTiradas?: unknown[]
 }
 
 /** Arrasta de um ponto a outro do mapa, em frações dele. */
@@ -224,13 +232,21 @@ for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
 
       // Muralha em retângulo e portão no pano de baixo.
       await ferramenta(page, 'Muralha')
-      await page.getByRole('group', { name: 'Muralha e portão' }).getByRole('button', { name: 'Retângulo' }).click()
+      await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Retângulo' }).click()
       await arrastar(page, [0.25, 0.15], [0.8, 0.8])
       await expect.poll(() => dados().muralhas.length).toBe(1)
       await ferramenta(page, 'Muralha')
-      await page.getByRole('group', { name: 'Muralha e portão' }).getByRole('button', { name: 'Portão de torres' }).click()
+      await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Portão de torres' }).click()
       await tocar(page, 0.5, 0.8)
       await expect.poll(() => dados().portoes?.length).toBe(1)
+
+      // Um toque na torre do canto tira; outro no mesmo lugar põe de volta.
+      await ferramenta(page, 'Muralha')
+      await page.getByRole('group', { name: 'Muralha, torre e portão' }).getByRole('button', { name: 'Torre', exact: true }).click()
+      await tocar(page, 0.25, 0.15)
+      await expect.poll(() => dados().torresTiradas?.length).toBe(1)
+      await tocar(page, 0.25, 0.15)
+      await expect.poll(() => dados().torresPostas?.length).toBe(1)
 
       await ferramenta(page, 'Rio')
       await page.getByRole('group', { name: 'Grossura do rio' }).getByRole('button', { name: 'Largo' }).click()
