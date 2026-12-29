@@ -710,6 +710,11 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           linha(s0, [s0[0] + 6, s0[1] + 1], 'rgba(40,30,20,.35)', 1.2)
         }
         g.restore()
+        // O contorno: a base e as quinas que fazem o perfil (na quadrada, todas).
+        const vira = (k: number) => Math.sin(ang(k + 0.5)) < 0
+        linha(q[0]!, q[1]!, TINTA, 1.2)
+        if (pontas === 4 || vira((i + pontas - 1) % pontas)) linha(q[0]!, q[3]!, TINTA, 1.2)
+        if (pontas === 4 || vira(j)) linha(q[1]!, q[2]!, TINTA, 1.2)
         if (op.encosto) {
           const faixa = (z0: number, z1: number, cor_: string) =>
             poli([roda(z0, raio + 0.8)[i]!, roda(z0, raio + 0.8)[j]!, roda(z1, raio + 0.8)[j]!, roda(z1, raio + 0.8)[i]!], cor_, TINTA, 1)
@@ -2262,9 +2267,10 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     }
     /** A escadaria e o óculo colorido da fachada do templo. */
     const degraus = (frente: number) => {
-      for (const [k, largo] of [20, 17, 14].entries()) {
-        const em = (u: number, w: number, z: number) => no(u, frente + (13 - k * 4) * v + w, z)
-        bloco(em, rot, largo * v, 3 * v, 0, (2 + k * 2) * v, tom(cor.pedra, 0.1 + k * 0.06))
+      // Empilhados e encostados na parede, cada um mais curto que o de baixo: em qualquer giro, o de cima cobre.
+      for (const [k, fundo] of [14, 10.5, 7].entries()) {
+        const em = (u: number, w: number, z: number) => no(u, frente + (fundo / 2) * v + w, z)
+        bloco(em, rot, (13 - k * 2) * v, (fundo / 2) * v, k * 1.5 * v, (k + 1) * 1.5 * v, tom(cor.pedra, 0.04 + k * 0.08))
       }
     }
     const oculo = (frente: number, altura: number) => {
