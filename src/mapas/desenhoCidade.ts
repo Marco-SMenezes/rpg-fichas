@@ -19,7 +19,7 @@ import {
 } from './cidade'
 import { muralhaEmPe } from './muralhaEmPe'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
-import { type Ponto } from './regiao'
+import { distanciaAoTraco, type Ponto } from './regiao'
 
 /** Pixels do canvas por unidade do desenho. */
 export const ESCALA_DA_CIDADE = 1.6
@@ -87,15 +87,19 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   // Primeiro todas as margens, depois toda a água: onde dois rios se encontram, viram um só.
   rios.forEach((l, n) => riscar(g, l, mao ? '#3b2a1a' : '#a99a6a', largurasDosRios[n]! + 14))
   rios.forEach((l, n) => riscar(g, l, mao ? '#a9bcae' : '#46798a', largurasDosRios[n]! + (mao ? 10 : 0)))
-  for (const [n, l] of rios.entries())
-    for (let i = 2; i < l.length - 2; i += 2) {
-      const [x, y] = l[i]!
-      const dy = (((i * 37) % 44) - 22) * (largurasDosRios[n]! / 70)
-      g.strokeStyle = mao ? 'rgba(59,42,26,.5)' : 'rgba(220,240,235,.35)'
-      g.lineWidth = 1.4
+  // As ondas saem de uma única malha, como as pedras das ruas: repassar um rio por cima do outro não as acumula.
+  const perto = rios.map((r) => r.map(([x, y]) => ({ x, y })))
+  const naAgua = (p: Ponto) => perto.some((r, n) => distanciaAoTraco(p, r) < largurasDosRios[n]! / 2 - 11)
+  g.strokeStyle = mao ? 'rgba(59,42,26,.5)' : 'rgba(220,240,235,.35)'
+  g.lineWidth = 1.4
+  for (let j = 0; rios.length && j * 26 < ALTURA_DA_CIDADE; j++)
+    for (let i = 0; i * 62 < LARGURA_DA_CIDADE; i++) {
+      const s = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 997
+      const p = { x: i * 62 + (j % 2) * 31 + (s % 23) - 11, y: j * 26 + 10 + (s % 11) - 5 }
+      if (s % 4 === 0 || !naAgua(p)) continue
       g.beginPath()
-      g.moveTo(x - 9, y + dy)
-      g.quadraticCurveTo(x, y + dy - 5, x + 9, y + dy)
+      g.moveTo(p.x - 9, p.y)
+      g.quadraticCurveTo(p.x, p.y - 5, p.x + 9, p.y)
       g.stroke()
     }
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
