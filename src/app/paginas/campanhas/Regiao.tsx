@@ -1,15 +1,18 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { ALTURA, CELULA, ESCALA_DO_RASCUNHO, LARGURA, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
+import { CELULA, ESCALA_DO_RASCUNHO, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
 import { aMao, ligar, type Tracado } from '../../../mapas/ligar'
 import {
-  COLUNAS,
+  colunasDe,
   ESTILOS_DE_REGIAO,
-  LINHAS,
+  linhasDe,
+  redimensionarRegiao,
+  tamanhoDaRegiao,
   ehPorCima,
   TIPOS_DE_LUGAR,
   apagarCaminho,
   encaixarLugar,
+  riscar,
   lugarEm,
   pintar,
   porPorCima,
@@ -30,6 +33,7 @@ import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { BarraDaRegiao, MenuDaRegiao, PINCEIS } from './MenuDaRegiao'
 import { NovaCidade } from './NovaCidade'
+import { TamanhoDoMapa } from './TamanhoDoMapa'
 import { RosaDosVentos } from './RosaDosVentos'
 import { ListaDeNumeros } from './ListaDeNumeros'
 import { useCarga } from './usarCarga'
@@ -68,6 +72,10 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const [origem, setOrigem] = useState<Lugar | null>(null)
   const [edicao, setEdicao] = useState<Edicao | null>(null)
   const [zoom, setZoom] = useState(1)
+  const LARGURA = colunasDe(regiao) * CELULA
+  const ALTURA = linhasDe(regiao) * CELULA
+  // Mapa maior aproxima mais, para o detalhe chegar ao mesmo tamanho.
+  const zoomMaximo = 3 * Math.max(1, colunasDe(regiao) / 40, linhasDe(regiao) / 52)
   // Aproximado, o modo "Ao aproximar" escreve todos os nomes.
   const perto = regiao.nomes === 'zoom' && zoom >= 1.5
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
@@ -80,10 +88,19 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const folha = useRef<HTMLDivElement>(null)
   // O lugar que o dedo está levando, e se já saiu do lugar.
   const levando = useRef<{ lugar: Lugar; antes: Regiao; andou: boolean } | null>(null)
-  const { mouse, pincou, toque, aproximar } = useZoomDaFolha(quadro, folha, zoom, setZoom, ferramenta === 'mover', () => {
-    cancelou()
-    levando.current = null
-  })
+  const { mouse, pincou, toque, aproximar } = useZoomDaFolha(
+    quadro,
+    folha,
+    zoom,
+    setZoom,
+    ferramenta === 'mover',
+    () => {
+      cancelou()
+      levando.current = null
+    },
+    undefined,
+    zoomMaximo,
+  )
 
   useEffect(() => {
     let vivo = true
@@ -142,8 +159,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const ponto = (e: PointerEvent): Ponto => {
     const q = tela.current!.getBoundingClientRect()
     return {
-      x: Math.max(0, Math.min(COLUNAS, ((e.clientX - q.left) / q.width) * COLUNAS)),
-      y: Math.max(0, Math.min(LINHAS, ((e.clientY - q.top) / q.height) * LINHAS)),
+      x: Math.max(0, Math.min(colunasDe(regiao), ((e.clientX - q.left) / q.width) * colunasDe(regiao))),
+      y: Math.max(0, Math.min(linhasDe(regiao), ((e.clientY - q.top) / q.height) * linhasDe(regiao))),
     }
   }
   const usar = (f: Ferramenta) => {
@@ -215,11 +232,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       }
       const caminhoDoDedo = [...traco, p]
       // A estrada riscada perto de um lugar chega até ele.
-      const pontas = () =>
-        aMao(
-          caminhoDoDedo,
-          regiao.lugares.filter((l) => l.tipo !== 'nome' && l.tipo !== 'navio').map((l) => lugarNaTela(regiao, l)),
-        )
+      const povoados = () => regiao.lugares.filter((l) => l.tipo !== 'nome' && l.tipo !== 'navio').map((l) => lugarNaTela(regiao, l))
       const mudou = mudar(
         ferramenta === 'apagar'
           ? apagarCaminho(
@@ -229,11 +242,13 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               (q) => caminhoNaTela(regiao, q),
               (l) => lugarNaTela(regiao, l),
             )
-          : ferramenta !== 'terreno'
-            ? tracar(regiao, ferramenta, ferramenta === 'estradas' ? pontas() : caminhoDoDedo)
-            : ehPorCima(terreno)
-              ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
-              : pintar(regiao, caminhoDoDedo, terreno, raio),
+          : ferramenta === 'rios'
+            ? riscar(regiao, 'rios', caminhoDoDedo)
+            : ferramenta === 'estradas'
+              ? riscar(regiao, 'estradas', aMao(caminhoDoDedo, povoados()), povoados())
+              : ehPorCima(terreno)
+                ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
+                : pintar(regiao, caminhoDoDedo, terreno, raio),
       )
       if (ferramenta === 'apagar') setMarcado(null)
       // O risco do dedo fica na tela até o mapa novo ser desenhado.
@@ -380,8 +395,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
           }}
           podeDiminuir={zoom > 1}
           aoDiminuir={() => setZoom((z) => Math.max(1, z - 0.5))}
-          podeAumentar={zoom < 3}
-          aoAumentar={() => setZoom((z) => Math.min(3, z + 0.5))}
+          podeAumentar={zoom < zoomMaximo}
+          aoAumentar={() => setZoom((z) => Math.min(zoomMaximo, z + 0.5))}
         />
       </TopoDoMapa>
       {erro && (
@@ -467,8 +482,21 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 { valor: 'zoom', nome: 'Ao aproximar' },
               ],
               regiao.nomes ?? 'arrumados',
-              (v) => mudar(v === (regiao.nomes ?? 'arrumados') ? regiao : { ...regiao, nomes: v === 'arrumados' ? undefined : (v as 'numeros' | 'zoom') }),
+              (v) =>
+                mudar(v === (regiao.nomes ?? 'arrumados') ? regiao : { ...regiao, nomes: v === 'arrumados' ? undefined : (v as 'numeros' | 'zoom') }),
             )}
+            <TamanhoDoMapa
+              tamanho={tamanhoDaRegiao(regiao)}
+              redimensionar={(para, x, y) => {
+                const r = redimensionarRegiao(regiao, para, x, y)
+                return { novo: r.regiao, perdeu: r.perdeu }
+              }}
+              aoMudar={(nova) => {
+                mudar(nova)
+                setMarcado(null)
+                setOrigem(null)
+              }}
+            />
             <label className="mapa__marca">
               <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
               Os jogadores podem ver este mapa

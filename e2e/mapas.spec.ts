@@ -353,7 +353,7 @@ test('o mestre põe objetos em cima da mesa onde toca e tira um só', async ({ p
     await lista.getByRole('button', { name: aba, exact: true }).click()
     await lista.getByRole('button', { name: opcao, exact: true }).click()
   }
-  /** `x` e `y` em casas, com fração: o miúdo entra onde o toque foi. */
+  /** `x` e `y` em casas, com fração: o miúdo entra no quadrado do toque. */
   const tocar = async (x: number, y: number) => {
     const svg = page.getByRole('group', { name: nome, exact: true })
     await svg.scrollIntoViewIfNeeded()
@@ -364,18 +364,19 @@ test('o mestre põe objetos em cima da mesa onde toca e tira um só', async ({ p
   await escolher('Móveis', 'Mesa comprida')
   await tocar(6.5, 4.5)
   await escolher('Na mesa', 'Caneca')
-  await tocar(7, 5)
+  await tocar(7.5, 5.5)
   await escolher('Na mesa', 'Vela')
-  await tocar(7.75, 5)
+  await tocar(8.5, 5.5)
   await escolher('Na mesa', 'Pergaminho')
-  await tocar(8.5, 5)
+  await tocar(9.5, 5.5)
   await expect.poll(() => dados().map((o) => o.tipo)).toEqual(['mesa-comprida', 'caneca', 'vela', 'pergaminho'])
-  expect(dados()[1]).toMatchObject({ x: 6.5, y: 4.5 })
+  // No meio do quadrado tocado.
+  expect(dados()[1]).toMatchObject({ x: 7, y: 5 })
   await page.screenshot({ path: `/tmp/fotos/miudos-${test.info().project.name}.png` })
   await abrirOpcoes(page, 'Objeto')
   await page.screenshot({ path: `/tmp/fotos/namesa-${test.info().project.name}.png` })
   await page.getByRole('group', { name: 'Objeto', exact: true }).getByRole('button', { name: 'Tirar objeto' }).click()
-  await tocar(7, 5)
+  await tocar(7.5, 5.5)
   await expect.poll(() => dados().map((o) => o.tipo)).toEqual(['mesa-comprida', 'vela', 'pergaminho'])
   expect(erros).toEqual([])
 })

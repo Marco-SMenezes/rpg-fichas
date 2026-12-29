@@ -3,10 +3,10 @@ import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, mancha, patio } from './assentar'
 import { desenharPeca, pincel, type Visao } from './casas'
 import {
-  ALTURA_DA_CIDADE,
+  alturaDa,
   anguloDa,
   CONSTRUCOES,
-  LARGURA_DA_CIDADE,
+  larguraDa,
   larguraDoTraco,
   costaDoMar,
   escondida,
@@ -43,18 +43,24 @@ export const ESCALA_DA_CIDADE = 1.6
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
 
-const chaos = new Map<Visao, HTMLCanvasElement>()
-function chao(visao: Visao) {
-  let tela = chaos.get(visao)
+/** Os pixels do canvas por unidade: a cidade maior gasta no máximo o dobro da de sempre, para o celular aguentar. */
+export const escalaDa = (c: { largura?: number; altura?: number }) =>
+  Math.min(ESCALA_DA_CIDADE, ESCALA_DA_CIDADE * Math.sqrt((2 * 1000 * 1300) / (larguraDa(c) * alturaDa(c))))
+
+const chaos = new Map<string, HTMLCanvasElement>()
+function chao(visao: Visao, largura: number, altura: number) {
+  const chave = `${visao} ${largura}x${altura}`
+  let tela = chaos.get(chave)
   if (tela) return tela
-  tela = porPixel(0.6, (X, Y) => {
-    if (visao === 'mao') return papel(X, Y, [224, 206, 164])
+  const pintar = (X: number, Y: number) => {
+    if (visao === 'mao') return papel(X, Y, [224, 206, 164], largura, altura)
     let c = mistura([100, 120, 66], [142, 146, 84], (fbm(X / 110 + 3, Y / 110 + 7) - 0.3) * 2.4)
     c = mistura(c, [156, 138, 92], (fbm(X / 240 + 20, Y / 240) - 0.52) * 3)
     const grao = (fbm(X / 5, Y / 5, 2) - 0.37) * 34
     return [c[0]! + grao, c[1]! + grao, c[2]! + grao * 0.7]
-  })
-  chaos.set(visao, tela)
+  }
+  tela = porPixel(0.6, pintar, largura, altura)
+  chaos.set(chave, tela)
   return tela
 }
 
@@ -78,14 +84,14 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean,
   const margem = noEscuro?.margem ?? (mao ? '#3b2a1a' : '#a99a6a')
   const cor = noEscuro?.agua ?? (mao ? '#a9bcae' : '#46798a')
   const sobra = mao ? 10 : 0
-  const costa = c.mar ? costaDoMar(c.mar).map((p): XY => [p.x, p.y]) : null
+  const costa = c.mar ? costaDoMar(c.mar, 0, c).map((p): XY => [p.x, p.y]) : null
   rios.forEach((l, n) => riscar(g, l, margem, larguras[n]! + 14))
   if (costa) riscar(g, costa, margem, 14 - sobra)
 
   // O mar: da costa para fora do mapa.
   const paraFora = (): XY[] => {
     const [a, b] = [costa![0]!, costa![costa!.length - 1]!]
-    const [L, A] = [LARGURA_DA_CIDADE + 40, ALTURA_DA_CIDADE + 40]
+    const [L, A] = [larguraDa(c) + 40, alturaDa(c) + 40]
     if (c.mar === 'cima')
       return [
         [b[0], -40],
@@ -116,8 +122,8 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean,
   if (costa) {
     // O rio só é pintado em terra: ele abre a margem da costa e o mar continua igual.
     g.beginPath()
-    g.rect(-40, -40, LARGURA_DA_CIDADE + 80, ALTURA_DA_CIDADE + 80)
-    ;[...costaDoMar(c.mar!, 1).map((p): XY => [p.x, p.y]), ...paraFora()].forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]))
+    g.rect(-40, -40, larguraDa(c) + 80, alturaDa(c) + 80)
+    ;[...costaDoMar(c.mar!, 1, c).map((p): XY => [p.x, p.y]), ...paraFora()].forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]))
     g.closePath()
     g.clip('evenodd')
   }
@@ -133,7 +139,7 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean,
     ] as const)
       riscar(
         g,
-        costaDoMar(c.mar, adentro).map((p): XY => [p.x, p.y]),
+        costaDoMar(c.mar, adentro, c).map((p): XY => [p.x, p.y]),
         mao ? `rgba(59,42,26,${forca * 0.7})` : `rgba(${noEscuro?.fundo ?? '20,52,72'},${forca * 0.45})`,
         mao ? 1.6 : 26,
       )
@@ -143,8 +149,8 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean,
   const naAgua = (p: Ponto) => noMar(c, p, -16) || perto.some((r, n) => distanciaAoTraco(p, r) < larguras[n]! / 2 - 11)
   g.strokeStyle = noEscuro?.onda ?? (mao ? 'rgba(59,42,26,.5)' : 'rgba(220,240,235,.35)')
   g.lineWidth = 1.4
-  for (let j = 0; j * 26 < ALTURA_DA_CIDADE; j++)
-    for (let i = 0; i * 62 < LARGURA_DA_CIDADE; i++) {
+  for (let j = 0; j * 26 < alturaDa(c); j++)
+    for (let i = 0; i * 62 < larguraDa(c); i++) {
       const s = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 997
       const p = { x: i * 62 + (j % 2) * 31 + (s % 23) - 11, y: j * 26 + 10 + (s % 11) - 5 }
       if (s % 4 === 0 || !naAgua(p)) continue
@@ -176,19 +182,20 @@ export function desenharCidade(
       () => undefined,
     )
   const visao = anguloDa(c)
-  canvas.width = LARGURA_DA_CIDADE * ESCALA_DA_CIDADE
-  canvas.height = ALTURA_DA_CIDADE * ESCALA_DA_CIDADE
+  const [largura, altura, escala] = [larguraDa(c), alturaDa(c), escalaDa(c)]
+  canvas.width = Math.round(largura * escala)
+  canvas.height = Math.round(altura * escala)
   const g = canvas.getContext('2d')
   if (!g) return
   const mao = visao === 'mao'
-  g.setTransform(ESCALA_DA_CIDADE, 0, 0, ESCALA_DA_CIDADE, 0, 0)
+  g.setTransform(escala, 0, 0, escala, 0, 0)
   g.imageSmoothingQuality = 'high'
-  g.drawImage(escuro ? chaoEscuro(c, ESCALA_DA_CIDADE) : chao(visao), 0, 0, LARGURA_DA_CIDADE, ALTURA_DA_CIDADE)
+  g.drawImage(escuro ? chaoEscuro(c, escala) : chao(visao, largura, altura), 0, 0, largura, altura)
   g.lineCap = g.lineJoin = 'round'
   // Capim solto no chão.
-  for (let i = 0; i < (escuro ? 0 : 900); i++) {
-    const x = (i * 379.7) % LARGURA_DA_CIDADE
-    const y = (i * 911.3) % ALTURA_DA_CIDADE
+  for (let i = 0; i < (escuro ? 0 : Math.round((900 * largura * altura) / (1000 * 1300))); i++) {
+    const x = (i * 379.7) % largura
+    const y = (i * 911.3) % altura
     riscar(
       g,
       [
@@ -304,6 +311,7 @@ export function desenharCidade(
           leitos,
           pracas,
           c.mar,
+          c,
         ),
       )
     obra.pontes(
@@ -316,13 +324,13 @@ export function desenharCidade(
   if (comGrade) {
     const linhas = (cor: string, largura: number, desvio: number) => {
       g.beginPath()
-      for (let x = QUADRADO; x < LARGURA_DA_CIDADE; x += QUADRADO) {
+      for (let x = QUADRADO; x < largura; x += QUADRADO) {
         g.moveTo(x + desvio, 0)
-        g.lineTo(x + desvio, ALTURA_DA_CIDADE)
+        g.lineTo(x + desvio, altura)
       }
-      for (let y = QUADRADO; y < ALTURA_DA_CIDADE; y += QUADRADO) {
+      for (let y = QUADRADO; y < altura; y += QUADRADO) {
         g.moveTo(0, y + desvio)
-        g.lineTo(LARGURA_DA_CIDADE, y + desvio)
+        g.lineTo(largura, y + desvio)
       }
       g.strokeStyle = cor
       g.lineWidth = largura
@@ -334,8 +342,8 @@ export function desenharCidade(
   }
 
   // Fora do desenho à mão, o que fica em pé se assenta no chão: pátio embaixo e a cor dele por cima.
-  const base = chao(visao)
-  const cor = mao || escuro ? null : corDoChao(base, LARGURA_DA_CIDADE)
+  const base = chao(visao, largura, altura)
+  const cor = mao || escuro ? null : corDoChao(base, largura)
   const camada = cor || escuro ? camadaDe(g) : g
   const emPe = pincel(camada, visao, 99)
   if (cor)
@@ -379,7 +387,7 @@ export function desenharCidade(
         camada.save()
         camada.translate(p.x, p.y)
         camada.scale(porte, porte)
-        desenharPeca(camada, p, visao, 0, 0, ESCALA_DA_CIDADE, escuro ? telhaEscura : undefined)
+        desenharPeca(camada, p, visao, 0, 0, escala, escuro ? telhaEscura : undefined)
         camada.restore()
         if (cor && (p.tipo === 'arvore' || p.tipo === 'poco' || p.tipo === 'banca'))
           enterrar(camada, cor, p.x, p.y + raioDaPeca(p) * 0.35, raioDaPeca(p) * 0.8, 9)
@@ -400,7 +408,7 @@ export function desenharCidade(
           visao,
           0,
           0,
-          ESCALA_DA_CIDADE,
+          escala,
         )
         camada.restore()
         if (cor) enterrar(camada, cor, a.x, a.y + 7, 12, 4)
@@ -437,8 +445,8 @@ export function desenharCidade(
     if (!p.nome || p.semNome || !CONSTRUCOES.includes(p.tipo) || escondida(c, p)) continue
     let y = p.y + raioDaPeca(p) * 0.75 + 20
     while (escritos.some(([ox, oy]) => Math.abs(ox - p.x) < 170 && Math.abs(oy - y) < 24)) y += 24
-    y = Math.min(ALTURA_DA_CIDADE - 8, y)
+    y = Math.min(altura - 8, y)
     escritos.push([p.x, y])
-    texto(g, p.nome, p.x, y, 22, mao ? {} : { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 })
+    texto(g, p.nome, p.x, y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
   }
 }

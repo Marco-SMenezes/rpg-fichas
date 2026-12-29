@@ -7,8 +7,8 @@ import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio
 import { LADOS, desenharPovoado, type Visao } from './casas'
 import { plantar, type Planta } from './natureza'
 import {
-  COLUNAS,
-  LINHAS,
+  colunasDe,
+  linhasDe,
   POR_CIMA,
   distancia,
   distanciaAoTraco,
@@ -28,8 +28,18 @@ import { arrumarNomes, raioDoLugar, tamanhoDoNome } from './nomes'
 
 /** Uma célula do terreno, em unidades do desenho. */
 export const CELULA = 25
-export const LARGURA = COLUNAS * CELULA
-export const ALTURA = LINHAS * CELULA
+export let LARGURA = 1000
+export let ALTURA = 1300
+/** Quantas vezes o tamanho de sempre cabe no mapa que está sendo desenhado, para baixo de 1. */
+let folga = 1
+/** Todo desenho começa medindo o seu mapa: as funções daqui trabalham sobre essas medidas. */
+function medir(r: Regiao) {
+  LARGURA = colunasDe(r) * CELULA
+  ALTURA = linhasDe(r) * CELULA
+  // Mapa maior gasta o mesmo tanto de pixels, para o celular aguentar.
+  folga = Math.min(1, Math.sqrt((1000 * 1300) / (LARGURA * ALTURA)))
+  RES_PINTADO = 0.9 * Math.max(0.65, folga)
+}
 /**
  * Pixels do canvas por unidade do desenho. O editor aproxima até 3 vezes: o canvas precisa de 3000 px de largura
  * para os detalhes não borrarem no celular. Aparelho com pouca memória fica com 2000.
@@ -69,7 +79,8 @@ function sorteio(i: number, j: number, k = 0) {
 }
 
 // ---- terreno ----
-const celula = (r: Regiao, x: number, y: number) => r.terreno[Math.max(0, Math.min(LINHAS - 1, y)) * COLUNAS + Math.max(0, Math.min(COLUNAS - 1, x))]!
+const celula = (r: Regiao, x: number, y: number) =>
+  r.terreno[Math.max(0, Math.min(linhasDe(r) - 1, y)) * colunasDe(r) + Math.max(0, Math.min(colunasDe(r) - 1, x))]!
 /** Quanto (0 a 1) o ponto é de um desses terrenos, com as beiras irregulares. */
 function quanto(r: Regiao, letras: string, X: number, Y: number, dx: number, dy: number) {
   const u = (X + dx) / CELULA - 0.5
@@ -164,9 +175,9 @@ const soltar = (c: Ctx) => {
 }
 
 /** Preenche uma tela menor pixel a pixel e devolve-a; o desenho amplia. */
-export function porPixel(res: number, cor: (X: number, Y: number, i: number, x: number, y: number) => number[]) {
-  const w = Math.round(LARGURA * res)
-  const h = Math.round(ALTURA * res)
+export function porPixel(res: number, cor: (X: number, Y: number, i: number, x: number, y: number) => number[], largura = LARGURA, altura = ALTURA) {
+  const w = Math.round(largura * res)
+  const h = Math.round(altura * res)
   const tela = novaTela(w, h)
   const g = tela.getContext('2d')!
   const im = g.createImageData(w, h)
@@ -182,11 +193,11 @@ export function porPixel(res: number, cor: (X: number, Y: number, i: number, x: 
   return tela
 }
 
-export function papel(X: number, Y: number, base: number[]) {
+export function papel(X: number, Y: number, base: number[], largura = LARGURA, altura = ALTURA) {
   const m = fbm(X / 220, Y / 220) - 0.47
   const f = fbm(X / 4.5, Y / 4.5, 2) - 0.37
-  const ex = X / LARGURA - 0.5
-  const ey = Y / ALTURA - 0.5
+  const ex = X / largura - 0.5
+  const ey = Y / altura - 0.5
   const v = (ex * ex * 3 + ey * ey * 3) ** 2 * 38
   return [base[0]! + m * 44 + f * 20 - v, base[1]! + m * 44 + f * 19 - v * 1.15, base[2]! + m * 36 + f * 16 - v * 1.3]
 }
@@ -223,7 +234,7 @@ function fundoPergaminho(r: Regiao) {
 
 /** O relevo do estilo pintado: quanto cada ponto do chão sobe na tela e se continua à vista. */
 let relevo: { terreno: string; altura: Float32Array; visivel: Uint8Array } | null = null
-const RES_PINTADO = 0.9
+let RES_PINTADO = 0.9
 const noRelevo = (X: number, Y: number) =>
   Math.max(0, Math.min(Math.round(ALTURA * RES_PINTADO) - 1, Math.round(Y * RES_PINTADO))) * Math.round(LARGURA * RES_PINTADO) +
   Math.max(0, Math.min(Math.round(LARGURA * RES_PINTADO) - 1, Math.round(X * RES_PINTADO)))
@@ -480,14 +491,14 @@ export function texto(
   x: number,
   y: number,
   tam: number,
-  { italico = false, cor = '#3a2a18', halo = '#e4d3ab', largura = 8 } = {},
+  { italico = false, cor = '#3a2a18', halo = '#e4d3ab', largura = 8, ate = LARGURA } = {},
 ) {
   g.font = `${italico ? 'italic 400' : '700'} ${tam}px Alegreya, serif`
   g.textAlign = 'center'
   g.lineJoin = 'round'
   // O nome não sai pela beira do mapa.
   const meio = g.measureText(t).width / 2 + 8
-  const dentro = Math.max(meio, Math.min(LARGURA - meio, x))
+  const dentro = Math.max(meio, Math.min(ate - meio, x))
   g.strokeStyle = halo
   g.lineWidth = largura
   g.strokeText(t, dentro, y)
@@ -576,7 +587,7 @@ export function desenharRosaDosVentos(tela: HTMLCanvasElement, estilo: Regiao['e
 
 let guardado: { chave: string; tela: HTMLCanvasElement } | null = null
 function fundo(r: Regiao) {
-  const chave = `${r.estilo}:${r.montanhas ?? ''}:${r.terreno}:${JSON.stringify(r.rios)}`
+  const chave = `${colunasDe(r)}x${linhasDe(r)}:${r.estilo}:${r.montanhas ?? ''}:${r.terreno}:${JSON.stringify(r.rios)}`
   // O relevo acompanha o fundo pintado que está guardado.
   if (guardado?.chave !== chave || (r.estilo === 'pintado' && relevo?.terreno !== r.terreno))
     guardado = { chave, tela: r.estilo === 'pintado' ? fundoPintado(r) : r.estilo === 'pergaminho' ? fundoPergaminho(r) : fundoHexagonos(r) }
@@ -734,23 +745,32 @@ function quadriculado(g: Ctx) {
 }
 
 /** Quanto o relevo do pintado ergue um ponto do chão. */
-const erguer = (r: Regiao, [x, y]: XY): XY => (r.estilo === 'pintado' && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
+const erguer = (r: Regiao, [x, y]: XY): XY => (r.estilo === 'pintado' && relevo ? [x, y - (relevo.altura[noRelevo(x, y)] ?? 0)] : [x, y])
 
 /** Onde um ponto de rio ou estrada aparece no desenho, em casas. */
 export function caminhoNaTela(r: Regiao, p: Ponto): Ponto {
+  medir(r)
   const [x, y] = erguer(r, [p.x * CELULA, p.y * CELULA])
   return { x: x / CELULA, y: y / CELULA }
 }
 
 /** Onde o desenho de um lugar aparece, em casas. */
 export function lugarNaTela(r: Regiao, l: Lugar): Ponto {
+  medir(r)
   const [x, y] = noMapa(r, l)
   return { x: x / CELULA, y: y / CELULA }
 }
 
 /** `marcado`: o lugar escolhido, que ganha um anel. O quadriculado é de quem constrói: só o editor pede. */
 /** Os nomes (ou os números) por cima de tudo, do jeito que o mapa pede. */
-function escreverNomes(g: Ctx, r: Regiao, lugares: (Lugar & { X: number; Y: number })[], letra: { cor?: string; halo?: string }, marcado: Lugar | null | undefined, perto: boolean) {
+function escreverNomes(
+  g: Ctx,
+  r: Regiao,
+  lugares: (Lugar & { X: number; Y: number })[],
+  letra: { cor?: string; halo?: string },
+  marcado: Lugar | null | undefined,
+  perto: boolean,
+) {
   // O marcado chega como o lugar do mapa; aqui a lista é de cópias com a posição na tela.
   const escolhido = marcado ? lugares[r.lugares.indexOf(marcado)] : undefined
   const grande = (l: Lugar) => l.tipo === 'cidade' || l.tipo === 'vila' || l.tipo === 'nome'
@@ -812,9 +832,10 @@ interface Camadas {
 let prontas: Camadas | null = null
 
 export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA, comGrade = false, perto = false) {
+  medir(r)
   // Redimensionar já limpa a tela.
-  canvas.width = LARGURA * escala
-  canvas.height = ALTURA * escala
+  canvas.width = Math.round(LARGURA * escala * folga)
+  canvas.height = Math.round(ALTURA * escala * folga)
   const g = canvas.getContext('2d')
   if (!g) return
   // O rascunho do arrasto muda a cada passo: não vale guardar.
@@ -846,10 +867,9 @@ const lugaresNoMapa = (r: Regiao) =>
 
 function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean): Camadas {
   const g = camadaDe(tela)
-  g.setTransform(escala, 0, 0, escala, 0, 0)
   const estilo: EstiloDeRegiao = r.estilo
   const pintado = estilo === 'pintado'
-  g.setTransform(escala, 0, 0, escala, 0, 0)
+  g.setTransform(escala * folga, 0, 0, escala * folga, 0, 0)
   g.imageSmoothingQuality = 'high'
   g.drawImage(fundo(r), 0, 0, LARGURA, ALTURA)
   g.lineCap = g.lineJoin = 'round'
@@ -913,8 +933,8 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
   if (porCima) {
     const casaEm = (x: number, y: number) => {
       const [dx, dy] = torto(x, y)
-      const c = Math.max(0, Math.min(COLUNAS - 1, Math.floor((x + dx * 0.6) / CELULA)))
-      return Math.max(0, Math.min(LINHAS - 1, Math.floor((y + dy * 0.6) / CELULA))) * COLUNAS + c
+      const c = Math.max(0, Math.min(colunasDe(r) - 1, Math.floor((x + dx * 0.6) / CELULA)))
+      return Math.max(0, Math.min(linhasDe(r) - 1, Math.floor((y + dy * 0.6) / CELULA))) * colunasDe(r) + c
     }
     const naAgua: Planta[] = ['pedra', 'junco']
     for (const { tipo, bit } of POR_CIMA) {
@@ -1065,7 +1085,7 @@ function compor(g: Ctx, camadas: Camadas, r: Regiao, marcado: Lugar | null | und
   const estilo: EstiloDeRegiao = r.estilo
   const pintado = estilo === 'pintado'
   g.drawImage(camadas.baixo, 0, 0)
-  g.setTransform(escala, 0, 0, escala, 0, 0)
+  g.setTransform(escala * folga, 0, 0, escala * folga, 0, 0)
   g.imageSmoothingQuality = 'high'
   g.lineCap = g.lineJoin = 'round'
   // A marca do lugar escolhido vai no chão: casas e árvores passam por cima dela.

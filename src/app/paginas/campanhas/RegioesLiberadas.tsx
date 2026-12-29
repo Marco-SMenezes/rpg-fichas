@@ -1,9 +1,9 @@
 /** Aba Mapas do jogador: os mapas de região e de cidade que o mestre liberou, só para olhar. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { ALTURA_DA_CIDADE, LARGURA_DA_CIDADE, pecaEm, type Cidade } from '../../../mapas/cidade'
+import { alturaDa, larguraDa, pecaEm, type Cidade } from '../../../mapas/cidade'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
-import { ALTURA, LARGURA, desenharRegiao } from '../../../mapas/desenhoRegiao'
-import { COLUNAS, LINHAS, lugarEm, type Lugar, type Regiao } from '../../../mapas/regiao'
+import { CELULA, desenharRegiao } from '../../../mapas/desenhoRegiao'
+import { colunasDe, linhasDe, lugarEm, type Lugar, type Regiao } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { listarRegioesLiberadas, ouvirRegioes } from '../../../nuvem/mapas'
 import { Icone } from '../../componentes/Icone'
@@ -61,8 +61,8 @@ interface Marcado {
 }
 
 function marcadoEm(mapa: Regiao | Cidade, fx: number, fy: number): Marcado | null {
-  if (!('cidade' in mapa)) return lugarEm(mapa, { x: fx * COLUNAS, y: fy * LINHAS })
-  const p = pecaEm(mapa, { x: fx * LARGURA_DA_CIDADE, y: fy * ALTURA_DA_CIDADE })
+  if (!('cidade' in mapa)) return lugarEm(mapa, { x: fx * colunasDe(mapa), y: fy * linhasDe(mapa) })
+  const p = pecaEm(mapa, { x: fx * larguraDa(mapa), y: fy * alturaDa(mapa) })
   // Só o que o mestre revelou tem o que mostrar.
   return p && (p.nome || p.descricao) ? p : null
 }
@@ -136,22 +136,23 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
     setMarcado(marcadoEm(mapa, (e.clientX - q.left) / q.width, (e.clientY - q.top) / q.height))
   }
 
-  const [largura, altura] = 'cidade' in mapa ? [LARGURA_DA_CIDADE, ALTURA_DA_CIDADE] : [LARGURA, ALTURA]
+  const [largura, altura] = 'cidade' in mapa ? [larguraDa(mapa), alturaDa(mapa)] : [colunasDe(mapa) * CELULA, linhasDe(mapa) * CELULA]
+  const zoomMaximo = 3 * Math.max(1, largura / 1000, altura / 1300)
   return (
     <section className="bloco mapas regiao editor-mapa" aria-label={`Mapa ${nome}`}>
       <TopoDoMapa voltar={voltar} nome={nome}>
         <BotoesDoMapa
           podeDiminuir={zoom > 1}
           aoDiminuir={() => setZoom((z) => Math.max(1, z - 0.5))}
-          podeAumentar={zoom < 3}
-          aoAumentar={() => setZoom((z) => Math.min(3, z + 0.5))}
+          podeAumentar={zoom < zoomMaximo}
+          aoAumentar={() => setZoom((z) => Math.min(zoomMaximo, z + 0.5))}
         />
       </TopoDoMapa>
       <div className="editor-mapa__corpo">
         <div className="editor-mapa__area">
           <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
             <div className="regiao__folha" ref={folha} style={{ '--proporcao': largura / altura, '--zoom': zoom } as CSSProperties}>
-              <canvas ref={tela} className="regiao__tela" width={LARGURA} height={ALTURA} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
+              <canvas ref={tela} className="regiao__tela" width={largura} height={altura} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
               {'cidade' in mapa && <InterioresDaCidade cidade={mapa} interiores={mapa.interiores ?? {}} />}
               {!('cidade' in mapa) && <RosaDosVentos estilo={mapa.estilo} pronto={pronto} />}
             </div>

@@ -2,8 +2,13 @@
  * Mapa de região (reinos, estradas, cidades): regras puras. O terreno é uma grade fina, uma letra por célula;
  * rios, estradas e lugares usam as mesmas unidades (célula), com casas decimais.
  */
+import { ALTURAS, LARGURAS, esticar, prender, recortar, type LadoX, type LadoY, type Quadrados } from './tamanho'
+
 export const COLUNAS = 40
 export const LINHAS = 52
+/** As medidas deste mapa em células: sem os campos, o tamanho de sempre. */
+export const colunasDe = (r: { colunas?: number }) => r.colunas ?? COLUNAS
+export const linhasDe = (r: { linhas?: number }) => r.linhas ?? LINHAS
 
 export const TERRENOS = [
   { letra: 'c', nome: 'Campo' },
@@ -70,7 +75,10 @@ export interface Regiao {
   porCima?: string
   /** No estilo pintado, montanhas desenhadas uma a uma em vez do chão em relevo. */
   montanhas?: 'desenhadas'
-  /** Quadriculado no editor: o lugar que se põe ou leva fica no meio de um quadrado. Não vale nos hexágonos. */
+  /**
+   * Quadriculado no editor: o lugar fica no meio de um quadrado, o rio e a estrada riscados andam de quadrado
+   * em quadrado e o pincel pinta quadrados inteiros. Não vale nos hexágonos.
+   */
   grade?: boolean
   /** Números no mapa e lista embaixo, ou só os grandes de longe. Sem o campo, os nomes se arrumam sozinhos. */
   nomes?: 'numeros' | 'zoom'
@@ -78,6 +86,9 @@ export interface Regiao {
   jogadores?: boolean
   /** Todos os lugares, não só os revelados. */
   mapaTodo?: boolean
+  /** Tamanho em células, quando não é o de sempre. */
+  colunas?: number
+  linhas?: number
 }
 
 const MAX_TRACOS = 60
@@ -95,28 +106,39 @@ export const regiaoVazia = (): Regiao => ({
 
 export const ehRegiao = (dados: unknown): boolean => !!dados && (dados as { regiao?: unknown }).regiao === 1
 
-const dentroDoMapa = (p: unknown): p is Ponto => {
+const dentroDoMapa = (p: unknown, m: Pick<Regiao, 'colunas' | 'linhas'>): p is Ponto => {
   const q = p as Ponto
-  return !!q && Number.isFinite(q.x) && Number.isFinite(q.y) && q.x >= 0 && q.y >= 0 && q.x <= COLUNAS && q.y <= LINHAS
+  return !!q && Number.isFinite(q.x) && Number.isFinite(q.y) && q.x >= 0 && q.y >= 0 && q.x <= colunasDe(m) && q.y <= linhasDe(m)
 }
 const casas = (n: number) => Math.round(n * 10) / 10
 const arredondar = (p: Ponto): Ponto => ({ x: casas(p.x), y: casas(p.y) })
 
 export function normalizarRegiao(x: unknown): Regiao {
   const d = (x ?? {}) as Partial<Regiao>
+  const colunas = prender(
+    d.colunas,
+    LARGURAS.map((n) => n * QUADRADO),
+    COLUNAS,
+  )
+  const linhas = prender(
+    d.linhas,
+    ALTURAS.map((n) => n * QUADRADO),
+    LINHAS,
+  )
+  const m = { ...(colunas !== COLUNAS && { colunas }), ...(linhas !== LINHAS && { linhas }) }
   const terreno = String(d.terreno ?? '')
     .replace(/[^cmhsba]/g, 'c')
-    .padEnd(COLUNAS * LINHAS, 'c')
-    .slice(0, COLUNAS * LINHAS)
+    .padEnd(colunas * linhas, 'c')
+    .slice(0, colunas * linhas)
   const tracos = (t: unknown): Ponto[][] =>
     (Array.isArray(t) ? t : [])
       .filter((l): l is Ponto[] => Array.isArray(l))
-      .map((l) => l.filter(dentroDoMapa))
+      .map((l) => l.filter((p) => dentroDoMapa(p, m)))
       .filter((l) => l.length > 1)
       .slice(0, MAX_TRACOS)
   const texto = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : undefined)
   const lugares = (Array.isArray(d.lugares) ? d.lugares : [])
-    .filter((l) => dentroDoMapa(l) && TIPOS_DE_LUGAR.some((t) => t.tipo === l.tipo))
+    .filter((l) => dentroDoMapa(l, m) && TIPOS_DE_LUGAR.some((t) => t.tipo === l.tipo))
     .slice(0, MAX_LUGARES)
     .map((l) => {
       const descricao = texto(l.descricao, 300)
@@ -138,9 +160,10 @@ export function normalizarRegiao(x: unknown): Regiao {
     })
   const porCima = String(d.porCima ?? '')
     .replace(/[^0-o]/g, '0')
-    .padEnd(COLUNAS * LINHAS, '0')
-    .slice(0, COLUNAS * LINHAS)
+    .padEnd(colunas * linhas, '0')
+    .slice(0, colunas * linhas)
   return {
+    ...m,
     regiao: 1,
     estilo: ESTILOS_DE_REGIAO.find((e) => e.tipo === d.estilo)?.tipo ?? 'pintado',
     terreno,
@@ -161,8 +184,23 @@ export function normalizarRegiao(x: unknown): Regiao {
  * O que sai do aparelho do mestre para os jogadores: o terreno, os caminhos e os lugares revelados
  * (ou todos, com o mapa todo). Anotação e mapa de batalha ligados ficam com o mestre.
  */
-export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, porCima, casas, montanhas, mapaTodo, nomes }: Regiao): Regiao {
+export function vistaDosJogadores({
+  estilo,
+  terreno,
+  rios,
+  estradas,
+  lugares,
+  porCima,
+  casas,
+  montanhas,
+  mapaTodo,
+  nomes,
+  colunas,
+  linhas,
+}: Regiao): Regiao {
   return {
+    ...(colunas && { colunas }),
+    ...(linhas && { linhas }),
     regiao: 1,
     estilo,
     terreno,
@@ -185,10 +223,85 @@ export const QUADRADO = 2
 export const temQuadriculado = (r: Pick<Regiao, 'grade' | 'estilo'>) => !!r.grade && r.estilo !== 'hexagonos'
 
 /** Onde o lugar fica: no meio do quadrado, se o quadriculado estiver ligado. O letreiro é sempre livre. */
-export function encaixarLugar(r: Pick<Regiao, 'grade' | 'estilo'>, p: Ponto, tipo: TipoDeLugar): Ponto {
+export function encaixarLugar(r: Pick<Regiao, 'grade' | 'estilo' | 'colunas' | 'linhas'>, p: Ponto, tipo: TipoDeLugar): Ponto {
   if (!temQuadriculado(r) || tipo === 'nome') return arredondar(p)
   const meio = (v: number, fim: number) => (Math.max(0, Math.min(fim / QUADRADO - 1, Math.floor(v / QUADRADO))) + 0.5) * QUADRADO
-  return { x: meio(p.x, COLUNAS), y: meio(p.y, LINHAS) }
+  return { x: meio(p.x, colunasDe(r)), y: meio(p.y, linhasDe(r)) }
+}
+
+/**
+ * O traço do dedo virado em quadrados: um ponto no meio de cada um, andando só para os lados e para cima ou
+ * para baixo. Um quadrado só entra quando o dedo passa perto do meio dele, para o tremor não fazer dente.
+ */
+export function pelosQuadrados(caminho: Ponto[], quadrado: number, largura: number, altura: number): Ponto[] {
+  const meio = (v: number, fim: number) => (Math.max(0, Math.min(fim / quadrado - 1, Math.floor(v / quadrado))) + 0.5) * quadrado
+  const centro = (p: Ponto) => ({ x: meio(p.x, largura), y: meio(p.y, altura) })
+  if (!caminho.length) return []
+  const feito = [centro(caminho[0]!)]
+  const ir = (alvo: Ponto) => {
+    let u = feito[feito.length - 1]!
+    while (u.x !== alvo.x || u.y !== alvo.y) {
+      u =
+        Math.abs(alvo.x - u.x) >= Math.abs(alvo.y - u.y)
+          ? { x: u.x + Math.sign(alvo.x - u.x) * quadrado, y: u.y }
+          : { x: u.x, y: u.y + Math.sign(alvo.y - u.y) * quadrado }
+      // Voltar por onde veio desfaz o passo.
+      const antes = feito[feito.length - 2]
+      if (antes && antes.x === u.x && antes.y === u.y) feito.pop()
+      else feito.push(u)
+    }
+  }
+  const perto = quadrado * 0.36
+  for (let i = 1; i < caminho.length; i++) {
+    const a = caminho[i - 1]!
+    const b = caminho[i]!
+    const passos = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (quadrado / 10))
+    for (let k = 1; k <= passos; k++) {
+      const p = { x: a.x + ((b.x - a.x) * k) / passos, y: a.y + ((b.y - a.y) * k) / passos }
+      const q = centro(p)
+      if (Math.abs(p.x - q.x) <= perto && Math.abs(p.y - q.y) <= perto) ir(q)
+    }
+  }
+  ir(centro(caminho[caminho.length - 1]!))
+  return feito
+}
+
+/**
+ * Rio ou estrada riscado com o dedo. No quadriculado anda pelos quadrados; a ponta que estava presa a um dos
+ * `lugares` continua nele, mesmo que ele tenha sido posto fora do meio de um quadrado.
+ */
+export function riscar(r: Regiao, qual: 'rios' | 'estradas', caminho: Ponto[], lugares: Ponto[] = []): Regiao {
+  if (!temQuadriculado(r)) return tracar(r, qual, caminho)
+  const l = pelosQuadrados(
+    caminho.filter((p) => dentroDoMapa(p, r)),
+    QUADRADO,
+    colunasDe(r),
+    linhasDe(r),
+  )
+  if (l.length < 2 || r[qual].length >= MAX_TRACOS) return r
+  // Na reta comprida sobram as quinas e o quadrado de cada lado delas: a curva do desenho não estufa.
+  const quina = (i: number) => i > 0 && i < l.length - 1 && l[i - 1]!.x !== l[i + 1]!.x && l[i - 1]!.y !== l[i + 1]!.y
+  const limpo = l.filter((_, i) => i === 0 || i === l.length - 1 || quina(i - 1) || quina(i) || quina(i + 1))
+  for (const [ponta, i] of [
+    [caminho[0]!, 0],
+    [caminho[caminho.length - 1]!, limpo.length - 1],
+  ] as const)
+    if (lugares.some((q) => q.x === ponta.x && q.y === ponta.y)) limpo[i] = arredondar(ponta)
+  return { ...r, [qual]: [...r[qual], limpo] }
+}
+
+/** As casas do pincel. No quadriculado, quadrados inteiros: os que o dedo alcança e os de onde sai e chega. */
+function casasDoPincel(r: Regiao, caminho: Ponto[], raio: number): number[] {
+  if (!temQuadriculado(r)) return casasDoRisco(r, caminho, raio)
+  const risco = caminho.length > 1 ? caminho : [caminho[0]!, caminho[0]!]
+  const [largura, altura] = [colunasDe(r) / QUADRADO, linhasDe(r) / QUADRADO]
+  const quadradoDe = (p: Ponto) => Math.min(altura - 1, Math.floor(p.y / QUADRADO)) * largura + Math.min(largura - 1, Math.floor(p.x / QUADRADO))
+  const pontas = [quadradoDe(risco[0]!), quadradoDe(risco[risco.length - 1]!)]
+  return Array.from({ length: largura * altura }, (_, i) => ({ i, x: i % largura, y: Math.floor(i / largura) }))
+    .filter(({ i, x, y }) => pontas.includes(i) || distanciaAoTraco({ x: (x + 0.5) * QUADRADO, y: (y + 0.5) * QUADRADO }, risco) <= raio)
+    .flatMap(({ x, y }) =>
+      Array.from({ length: QUADRADO * QUADRADO }, (_, k) => (y * QUADRADO + Math.floor(k / QUADRADO)) * colunasDe(r) + x * QUADRADO + (k % QUADRADO)),
+    )
 }
 
 /** Os lugares que ganham número no mapa, na ordem da lista: de cima para baixo. */
@@ -229,15 +342,16 @@ export function sobreAgua(caminho: Ponto[], molhado: (p: Ponto) => boolean, pass
 }
 
 /** As casas que o pincel alcança ao longo do risco. */
-function casasDoRisco(caminho: Ponto[], raio: number): number[] {
+function casasDoRisco(r: Regiao, caminho: Ponto[], raio: number): number[] {
+  const [colunas, linhas] = [colunasDe(r), linhasDe(r)]
   const trechos = caminho.length > 1 ? caminho : [caminho[0]!, caminho[0]!]
   const achadas = new Set<number>()
   for (let i = 1; i < trechos.length; i++) {
     const a = trechos[i - 1]!
     const b = trechos[i]!
-    for (let y = Math.max(0, Math.floor(Math.min(a.y, b.y) - raio)); y <= Math.min(LINHAS - 1, Math.ceil(Math.max(a.y, b.y) + raio)); y++)
-      for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x) - raio)); x <= Math.min(COLUNAS - 1, Math.ceil(Math.max(a.x, b.x) + raio)); x++)
-        if (distancia({ x: x + 0.5, y: y + 0.5 }, a, b) <= raio) achadas.add(y * COLUNAS + x)
+    for (let y = Math.max(0, Math.floor(Math.min(a.y, b.y) - raio)); y <= Math.min(linhas - 1, Math.ceil(Math.max(a.y, b.y) + raio)); y++)
+      for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x) - raio)); x <= Math.min(colunas - 1, Math.ceil(Math.max(a.x, b.x) + raio)); x++)
+        if (distancia({ x: x + 0.5, y: y + 0.5 }, a, b) <= raio) achadas.add(y * colunas + x)
   }
   return [...achadas]
 }
@@ -246,7 +360,7 @@ function casasDoRisco(caminho: Ponto[], raio: number): number[] {
 export function pintar(r: Regiao, caminho: Ponto[], terreno: Terreno, raio: number): Regiao {
   const t = r.terreno.split('')
   let mudou = false
-  for (const i of casasDoRisco(caminho, raio))
+  for (const i of casasDoPincel(r, caminho, raio))
     if (t[i] !== terreno) {
       t[i] = terreno
       mudou = true
@@ -270,11 +384,11 @@ export const porCimaEm = (porCima: string, i: number) => porCima.charCodeAt(i) -
 
 /** Põe enfeites sobre o que já está pintado, sem trocar o terreno. Vários podem ficar juntos. */
 export function porPorCima(r: Regiao, caminho: Ponto[], oQue: PorCima, raio: number): Regiao {
-  const vazio = '0'.repeat(COLUNAS * LINHAS)
+  const vazio = '0'.repeat(colunasDe(r) * linhasDe(r))
   const antes = r.porCima ?? vazio
   const t = antes.split('')
   const bit = POR_CIMA.find((p) => p.tipo === oQue)!.bit
-  for (const i of casasDoRisco(caminho, raio)) t[i] = String.fromCharCode(48 + (bit ? porCimaEm(antes, i) | bit : 0))
+  for (const i of casasDoPincel(r, caminho, raio)) t[i] = String.fromCharCode(48 + (bit ? porCimaEm(antes, i) | bit : 0))
   const depois = t.join('')
   return depois === antes ? r : { ...r, porCima: depois === vazio ? undefined : depois }
 }
@@ -294,14 +408,19 @@ export function simplificar(l: Ponto[], folga = 0.35): Ponto[] {
 }
 
 export function tracar(r: Regiao, qual: 'rios' | 'estradas', caminho: Ponto[], folga?: number): Regiao {
-  const limpo = simplificar(caminho.filter(dentroDoMapa), folga).slice(0, MAX_PONTOS).map(arredondar)
+  const limpo = simplificar(
+    caminho.filter((p) => dentroDoMapa(p, r)),
+    folga,
+  )
+    .slice(0, MAX_PONTOS)
+    .map(arredondar)
   const comprimento = limpo.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - limpo[i]!.x, p.y - limpo[i]!.y), 0)
   if (comprimento < 1 || r[qual].length >= MAX_TRACOS) return r
   return { ...r, [qual]: [...r[qual], limpo] }
 }
 
 export function porLugar(r: Regiao, lugar: Lugar): Regiao {
-  if (r.lugares.length >= MAX_LUGARES || !dentroDoMapa(lugar)) return r
+  if (r.lugares.length >= MAX_LUGARES || !dentroDoMapa(lugar, r)) return r
   return { ...r, lugares: [...r.lugares, { ...lugar, ...arredondar(lugar) }] }
 }
 
@@ -369,4 +488,63 @@ export function apagarCaminho(
   if (mudou) return { ...r, lugares, rios, estradas }
   const semEnfeite = porPorCima(r, risco, 'limpar', raio)
   return semEnfeite !== r ? semEnfeite : pintar(r, risco, 'c', raio)
+}
+
+// ---- tamanho ----
+export const tamanhoDaRegiao = (r: Pick<Regiao, 'colunas' | 'linhas'>): Quadrados => ({ l: colunasDe(r) / QUADRADO, a: linhasDe(r) / QUADRADO })
+
+/**
+ * Muda o tamanho pelo lado escolhido. O que já está desenhado fica onde está em relação ao outro lado; o que
+ * cai fora sai, e `perdeu` avisa se saiu algo desenhado.
+ */
+export function redimensionarRegiao(r: Regiao, para: Quadrados, ladoX: LadoX, ladoY: LadoY): { regiao: Regiao; perdeu: boolean } {
+  const [antesL, antesA] = [colunasDe(r), linhasDe(r)]
+  const colunas = prender(para.l, LARGURAS, antesL / QUADRADO) * QUADRADO
+  const linhas = prender(para.a, ALTURAS, antesA / QUADRADO) * QUADRADO
+  if (colunas === antesL && linhas === antesA) return { regiao: r, perdeu: false }
+  const dx = ladoX === 'esquerda' ? colunas - antesL : 0
+  const dy = ladoY === 'cima' ? linhas - antesA : 0
+  const fica = (p: Ponto) => p.x + dx >= 0 && p.y + dy >= 0 && p.x + dx <= colunas && p.y + dy <= linhas
+  const andar = <T extends Ponto>(p: T): T => ({ ...p, x: casas(p.x + dx), y: casas(p.y + dy) })
+  let perdeu = false
+  const grade = (t: string, vazio: string) => {
+    for (let i = 0; i < t.length; i++)
+      if (
+        t[i] !== vazio &&
+        !((i % antesL) + dx >= 0 && (i % antesL) + dx < colunas && Math.floor(i / antesL) + dy >= 0 && Math.floor(i / antesL) + dy < linhas)
+      )
+        perdeu = true
+    return Array.from({ length: colunas * linhas }, (_, i) => {
+      const x = (i % colunas) - dx
+      const y = Math.floor(i / colunas) - dy
+      if (x >= 0 && y >= 0 && x < antesL && y < antesA) return t[y * antesL + x]!
+      // O mar que encostava na beira continua pela área nova.
+      const beira = t[Math.max(0, Math.min(antesA - 1, y)) * antesL + Math.max(0, Math.min(antesL - 1, x))]
+      return vazio === 'c' && beira === 'a' ? 'a' : vazio
+    }).join('')
+  }
+  const velho = { x0: dx, y0: dy, x1: dx + antesL, y1: dy + antesA }
+  const tracos = (lista: Ponto[][]) =>
+    lista.flatMap((l) => {
+      if (l.every(fica)) return [esticar(l.map(andar), velho, colunas, linhas, 1)]
+      perdeu = true
+      return recortar(l.map(andar), colunas, linhas)
+    })
+  const lugares = r.lugares.filter(fica)
+  if (lugares.length !== r.lugares.length) perdeu = true
+  const terreno = grade(r.terreno, 'c')
+  const porCima = r.porCima && grade(r.porCima, '0')
+  const { colunas: _c, linhas: _l, porCima: _p, ...resto } = r
+  const regiao: Regiao = {
+    ...resto,
+    terreno,
+    rios: tracos(r.rios),
+    estradas: tracos(r.estradas),
+    lugares: lugares.map(andar),
+    ...(porCima && /[^0]/.test(porCima) && { porCima }),
+    ...(colunas !== COLUNAS && { colunas }),
+    ...(linhas !== LINHAS && { linhas }),
+  }
+  // `perdeu` é lido por último: os caminhos só dizem o que perderam depois de recortados.
+  return { regiao, perdeu }
 }

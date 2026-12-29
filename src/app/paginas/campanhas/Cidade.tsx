@@ -1,11 +1,13 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
-  ALTURA_DA_CIDADE,
+  alturaDa,
   CONSTRUCOES,
   formatosDe,
   girarPeca,
-  LARGURA_DA_CIDADE,
+  larguraDa,
+  redimensionarCidade,
+  tamanhoDaCidade,
   PAREDES,
   TAMANHOS,
   TELHADOS,
@@ -39,6 +41,7 @@ import {
   type Peca,
   type TipoDePeca,
 } from '../../../mapas/cidade'
+import { TamanhoDoMapa } from './TamanhoDoMapa'
 import { gerarInterior } from '../../../mapas/interior'
 import type { Mapa } from '../../../mapas/mapa'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
@@ -117,6 +120,8 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   const levando = useRef<{ peca: Peca; antes: Cidade; dx: number; dy: number; andou: boolean } | null>(null)
   // A borracha arrastada: como a cidade era antes e por onde o dedo passou.
   const borracha = useRef<{ antes: Cidade; onde: Ponto; inicio: Ponto; andou: boolean } | null>(null)
+  // Cidade maior aproxima mais, para o detalhe chegar ao mesmo tamanho.
+  const zoomMaximo = 3 * Math.max(1, larguraDa(cidade) / 1000, alturaDa(cidade) / 1300)
   const { mouse, pincou, toque, aproximar } = useZoomDaFolha(
     quadro,
     folha,
@@ -125,6 +130,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
     ferramenta === 'mover' || espaco,
     () => cancelou(),
     (x, y) => !!pegavel(x, y),
+    zoomMaximo,
   )
 
   useEffect(() => {
@@ -192,8 +198,8 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   const ponto = (e: PointerEvent): Ponto => {
     const q = tela.current!.getBoundingClientRect()
     return {
-      x: Math.max(0, Math.min(LARGURA_DA_CIDADE, ((e.clientX - q.left) / q.width) * LARGURA_DA_CIDADE)),
-      y: Math.max(0, Math.min(ALTURA_DA_CIDADE, ((e.clientY - q.top) / q.height) * ALTURA_DA_CIDADE)),
+      x: Math.max(0, Math.min(larguraDa(cidade), ((e.clientX - q.left) / q.width) * larguraDa(cidade))),
+      y: Math.max(0, Math.min(alturaDa(cidade), ((e.clientY - q.top) / q.height) * alturaDa(cidade))),
     }
   }
   const noPortao = ferramenta === 'muralhas' && (formaDaMuralha === 'portao' || formaDaMuralha === 'coberto')
@@ -204,7 +210,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   function pegavel(x: number, y: number) {
     if (ferramenta !== 'mover' || espaco) return null
     const q = tela.current!.getBoundingClientRect()
-    const tocada = pecaEm(cidade, { x: ((x - q.left) / q.width) * LARGURA_DA_CIDADE, y: ((y - q.top) / q.height) * ALTURA_DA_CIDADE })
+    const tocada = pecaEm(cidade, { x: ((x - q.left) / q.width) * larguraDa(cidade), y: ((y - q.top) / q.height) * alturaDa(cidade) })
     return tocada && (tocada.tipo !== 'praca' || tocada === escolhida) ? tocada : null
   }
   const pega = useRef(pegavel)
@@ -256,7 +262,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
     const l = levando.current
     if (!l || (!l.andou && Math.hypot(p.x - l.peca.x - l.dx, p.y - l.peca.y - l.dy) < 14)) return
     const solto = { x: Math.round(p.x - l.dx), y: Math.round(p.y - l.dy) }
-    const nova = { ...l.peca, ...(cidade.grade ? encaixar(solto, l.peca) : solto) }
+    const nova = { ...l.peca, ...(cidade.grade ? encaixar(solto, l.peca, cidade) : solto) }
     const velha = l.peca
     setCidade((c) => ({ ...c, pecas: c.pecas.map((x) => (x === velha ? nova : x)) }))
     l.peca = nova
@@ -327,7 +333,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
       const nova = porPeca(cidade, { ...p, tipo, semente: sortear(), ...(vende && { formato: vende.tipo }) })
       if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
       else {
-        const tentada = { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p))) }
+        const tentada = { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p), cidade)) }
         setAviso(sobreAMuralha(cidade, tentada) ? NA_MURALHA : dentroDoMar(cidade, tentada) ? NO_MAR : cidade.grade ? OCUPADO : '')
       }
     }
@@ -350,7 +356,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
     if (!escolhida) return
     const nova = { ...escolhida, ...mudanca }
     // Outro tamanho ocupa outros quadrados.
-    if (cidade.grade && (mudanca.tamanho || mudanca.tipo)) Object.assign(nova, encaixar(nova, nova))
+    if (cidade.grade && (mudanca.tamanho || mudanca.tipo)) Object.assign(nova, encaixar(nova, nova, cidade))
     // Sem valor, a chave sai: o banco guarda o mesmo que a tela.
     for (const k of Object.keys(mudanca) as (keyof Peca)[]) if (nova[k] === undefined) delete nova[k]
     mudar({ ...cidade, pecas: cidade.pecas.map((x) => (x === escolhida ? nova : x)) })
@@ -472,8 +478,8 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
     if (!escolhida) return
     const passo = cidade.grade ? QUADRADO : 5
     const em = { x: escolhida.x + dx * passo, y: escolhida.y + dy * passo }
-    const nova = { ...escolhida, ...(cidade.grade ? encaixar(em, escolhida) : em) }
-    if (nova.x < 0 || nova.y < 0 || nova.x > LARGURA_DA_CIDADE || nova.y > ALTURA_DA_CIDADE) return
+    const nova = { ...escolhida, ...(cidade.grade ? encaixar(em, escolhida, cidade) : em) }
+    if (nova.x < 0 || nova.y < 0 || nova.x > larguraDa(cidade) || nova.y > alturaDa(cidade)) return
     if (nova.x === escolhida.x && nova.y === escolhida.y) return
     if (sobreAMuralha(cidade, nova)) return setAviso(NA_MURALHA)
     if (dentroDoMar(cidade, nova)) return setAviso(NO_MAR)
@@ -687,7 +693,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
           return [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }, a]
         })()
       : cidade.grade
-        ? tracoNaGrade(traco)
+        ? tracoNaGrade(traco, cidade)
         : traco
 
   return (
@@ -705,8 +711,8 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
           aoDesfazer={desfazer}
           podeDiminuir={zoom > 1}
           aoDiminuir={() => setZoom((z) => Math.max(1, z - 0.5))}
-          podeAumentar={zoom < 3}
-          aoAumentar={() => setZoom((z) => Math.min(3, z + 0.5))}
+          podeAumentar={zoom < zoomMaximo}
+          aoAumentar={() => setZoom((z) => Math.min(zoomMaximo, z + 0.5))}
         />
         <button type="button" className="botao cidade__atalhos" onClick={() => setVerAtalhos(true)}>
           Atalhos
@@ -723,13 +729,13 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
             <div
               className="regiao__folha"
               ref={folha}
-              style={{ '--proporcao': LARGURA_DA_CIDADE / ALTURA_DA_CIDADE, '--zoom': zoom } as CSSProperties}
+              style={{ '--proporcao': larguraDa(cidade) / alturaDa(cidade), '--zoom': zoom } as CSSProperties}
             >
               <canvas
                 ref={tela}
                 className={`regiao__tela${ferramenta === 'mover' || espaco ? '' : ' regiao__tela--desenhando'}`}
-                width={LARGURA_DA_CIDADE}
-                height={ALTURA_DA_CIDADE}
+                width={larguraDa(cidade)}
+                height={alturaDa(cidade)}
                 role="img"
                 aria-label={`Mapa ${nome}`}
                 onPointerDown={baixou}
@@ -741,7 +747,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
               {traco.length > 0 && tracando && (
                 <svg
                   className={`regiao__risco${ferramenta === 'mata' ? ' regiao__risco--mata' : ''}`}
-                  viewBox={`0 0 ${LARGURA_DA_CIDADE} ${ALTURA_DA_CIDADE}`}
+                  viewBox={`0 0 ${larguraDa(cidade)} ${alturaDa(cidade)}`}
                   aria-hidden="true"
                 >
                   <polyline
@@ -881,8 +887,16 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
                 type="button"
                 className="botao"
                 onClick={() => {
+                  // A cidade nova nasce no tamanho de sempre e depois ganha o deste mapa, crescendo para longe do mar.
+                  const gerada = gerarCidade({ ...cidade.gerada!, visao: cidade.visao }, sortear())
+                  const mar = gerada.mar
                   mudar({
-                    ...gerarCidade({ ...cidade.gerada!, visao: cidade.visao }, sortear()),
+                    ...redimensionarCidade(
+                      gerada,
+                      tamanhoDaCidade(cidade),
+                      mar === 'direita' ? 'esquerda' : 'direita',
+                      mar === 'baixo' ? 'cima' : 'baixo',
+                    ).cidade,
                     jogadores: cidade.jogadores,
                     grade: cidade.grade,
                     mapaTodo: cidade.mapaTodo,
@@ -894,6 +908,17 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
                 Gerar de novo
               </button>
             )}
+            <TamanhoDoMapa
+              tamanho={tamanhoDaCidade(cidade)}
+              redimensionar={(para, x, y) => {
+                const r = redimensionarCidade(cidade, para, x, y)
+                return { novo: r.cidade, perdeu: r.perdeu }
+              }}
+              aoMudar={(nova) => {
+                mudar(nova)
+                escolher(null)
+              }}
+            />
             <label className="mapa__marca">
               <input type="checkbox" checked={!!cidade.jogadores} onChange={(e) => mudar({ ...cidade, jogadores: e.target.checked || undefined })} />
               <Icone nome="olho" />
