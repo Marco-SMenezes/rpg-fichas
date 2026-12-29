@@ -3,7 +3,7 @@
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
 import { destaque } from './cor'
-import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio } from './assentar'
+import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio, texturizar } from './assentar'
 import { LADOS, desenharPovoado, type Visao } from './casas'
 import { plantar, type Planta } from './natureza'
 import {
@@ -817,12 +817,56 @@ function escreverNomes(
   })
 }
 
+/**
+ * O mapa pronto em duas telas, sem a marca do escolhido nem os nomes: `baixo` é o chão e `cima` o que fica em pé
+ * e passa por cima da marca. Montar isto custa caro (no celular, o mapa trava); escolher um lugar ou aproximar só
+ * junta as duas de novo.
+ */
+interface Camadas {
+  r: Regiao
+  escala: number
+  comGrade: boolean
+  baixo: HTMLCanvasElement
+  cima: HTMLCanvasElement
+}
+let prontas: Camadas | null = null
+
 export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA, comGrade = false, perto = false) {
   medir(r)
+  // Redimensionar já limpa a tela.
   canvas.width = Math.round(LARGURA * escala * folga)
   canvas.height = Math.round(ALTURA * escala * folga)
   const g = canvas.getContext('2d')
   if (!g) return
+  // O rascunho do arrasto muda a cada passo: não vale guardar.
+  const guardar = escala === ESCALA
+  let camadas = guardar && prontas?.r === r && prontas.escala === escala && prontas.comGrade === comGrade ? prontas : null
+  if (!camadas) {
+    // Solta as telas velhas antes de criar as novas: o celular tem pouca memória para desenho.
+    if (guardar && prontas) {
+      soltar(prontas.baixo.getContext('2d')!)
+      soltar(prontas.cima.getContext('2d')!)
+      prontas = null
+    }
+    camadas = montarCamadas(g, r, escala, comGrade)
+    if (guardar) prontas = camadas
+  }
+  compor(g, camadas, r, marcado, escala, perto)
+  if (!guardar) {
+    soltar(camadas.baixo.getContext('2d')!)
+    soltar(camadas.cima.getContext('2d')!)
+  }
+}
+
+/** Os lugares nas unidades do desenho. */
+const lugaresNoMapa = (r: Regiao) =>
+  r.lugares.map((l) => {
+    const [X, Y] = noMapa(r, l)
+    return { ...l, X, Y }
+  })
+
+function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean): Camadas {
+  const g = camadaDe(tela)
   const estilo: EstiloDeRegiao = r.estilo
   const pintado = estilo === 'pintado'
   g.setTransform(escala * folga, 0, 0, escala * folga, 0, 0)
@@ -838,10 +882,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
 
   // Árvores, serras e tufos não cobrem rio, estrada nem lugar.
   // Nos hexágonos, o povoado ocupa a casa em que está.
-  const lugares = r.lugares.map((l) => {
-    const [X, Y] = noMapa(r, l)
-    return { ...l, X, Y }
-  })
+  const lugares = lugaresNoMapa(r)
   const caminhos = [...rios, ...estradas].map((l) => l.map(([x, y]) => ({ x, y })))
   const livre = (x: number, y: number, raio: number) =>
     lugares.every(
@@ -920,7 +961,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const assentado = estilo !== 'pergaminho'
   const base = fundo(r)
   const chao = assentado ? corDoChao(base, LARGURA) : null
-  const camada = assentado ? camadaDe(g) : g
+  const camada = camadaDe(g)
   const visao = visaoDe(r)
   // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
   const visaoDaPlanta = (planta: Planta): Visao => (estilo === 'hexagonos' && (planta === 'pico' || planta === 'colina') ? 'mao' : visao)
@@ -984,20 +1025,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       mancha(g, chao, p.x, p.y - (monte ? p.r * 0.25 : 0), p.r * (monte ? 1.9 : 2.1), monte ? 0.4 : 0.26)
     }
 
-  // A marca do lugar escolhido vai no chão: casas e árvores passam por cima dela.
-  const marcar = () => {
-    if (!marcado) return
-    const [x, y] = noMapa(r, marcado)
-    const raio = Math.max(vao(marcado.tipo) + 14, marcado.tipo === 'nome' ? 0 : LADOS[marcado.tipo] * PORTE * 0.52)
-    g.strokeStyle = destaque(canvas)
-    g.lineWidth = 6
-    g.beginPath()
-    g.ellipse(x, y + 8, raio, raio * 0.65, 0, 0, 7)
-    g.stroke()
-  }
   if (comGrade && temQuadriculado(r)) quadriculado(g)
-  if (!(hex && chao)) marcar()
-
   // Natureza e povoados numa fila só: a árvore da frente cobre o pé da casa.
   const desenhos: [number, () => void][] = naTela.map((p) => [
     p.ordem ?? p.y,
@@ -1024,12 +1052,16 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       desenhos.push([chao ? l.Y + LADOS[l.tipo] * PORTE * 0.14 : ALTURA * 2 + l.Y, () => povoar(camada, l)])
   desenhos.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
 
-  if (chao) {
-    assentar(g, camada, base, pintado ? 0.2 : 0.15)
-    soltar(camada)
-    granular(g, pintado ? 0.15 : 0.1)
+  const feitas = (cima: Ctx) => ({ r, escala, comGrade, baixo: g.canvas, cima: cima.canvas })
+  if (!(hex && chao)) {
+    if (chao) texturizar(camada, base, pintado ? 0.2 : 0.15)
+    return feitas(camada)
   }
-  if (hex && chao) {
+  // Nos hexágonos, as árvores e os montes ficam por baixo da grade, das casas dos povoados e da marca.
+  assentar(g, camada, base, pintado ? 0.2 : 0.15)
+  soltar(camada)
+  granular(g, pintado ? 0.15 : 0.1)
+  {
     grade(g, 0.2)
     // A casa do povoado vira o chão dele. As linhas ficam todas por baixo das construções.
     for (const l of povoados) {
@@ -1041,12 +1073,40 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       g.lineWidth = 2.6
       g.stroke()
     }
-    marcar()
     const casario = camadaDe(g)
     for (const l of povoados) povoar(casario, l)
-    assentar(g, casario, base, 0.12)
-    soltar(casario)
+    texturizar(casario, base, 0.12)
+    return feitas(casario)
   }
+}
+
+/** Junta as camadas na tela, com a marca do escolhido entre elas, e escreve os nomes. */
+function compor(g: Ctx, camadas: Camadas, r: Regiao, marcado: Lugar | null | undefined, escala: number, perto: boolean) {
+  const estilo: EstiloDeRegiao = r.estilo
+  const pintado = estilo === 'pintado'
+  g.drawImage(camadas.baixo, 0, 0)
+  g.setTransform(escala * folga, 0, 0, escala * folga, 0, 0)
+  g.imageSmoothingQuality = 'high'
+  g.lineCap = g.lineJoin = 'round'
+  // A marca do lugar escolhido vai no chão: casas e árvores passam por cima dela.
+  const marcar = () => {
+    if (!marcado) return
+    const [x, y] = noMapa(r, marcado)
+    const raio = Math.max(vao(marcado.tipo) + 14, marcado.tipo === 'nome' ? 0 : LADOS[marcado.tipo] * PORTE * 0.52)
+    g.strokeStyle = destaque(g.canvas)
+    g.lineWidth = 6
+    g.beginPath()
+    g.ellipse(x, y + 8, raio, raio * 0.65, 0, 0, 7)
+    g.stroke()
+  }
+  marcar()
+  g.save()
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.drawImage(camadas.cima, 0, 0)
+  g.restore()
+  // Nos hexágonos o grão já foi no chão; no pergaminho não há.
+  if (estilo === 'pintado') granular(g, 0.15)
+  const lugares = lugaresNoMapa(r)
 
   const letra = pintado ? { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)' } : {}
   escreverNomes(g, r, lugares, letra, marcado, perto)

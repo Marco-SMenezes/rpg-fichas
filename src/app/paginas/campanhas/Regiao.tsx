@@ -77,7 +77,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   // Mapa maior aproxima mais, para o detalhe chegar ao mesmo tamanho.
   const zoomMaximo = 3 * Math.max(1, colunasDe(regiao) / 40, linhasDe(regiao) / 52)
   // Aproximado, o modo "Ao aproximar" escreve todos os nomes.
-  const perto = zoom >= 1.5
+  const perto = regiao.nomes === 'zoom' && zoom >= 1.5
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
   const [apagando, setApagando] = useState(false)
