@@ -229,6 +229,9 @@ export interface Cidade {
   muralhas: Ponto[][]
   /** Cada um em cima de um pano de muralha. */
   portoes?: PortaoGuardado[]
+  /** Torres que a pessoa pôs no muro e torres automáticas que ela tirou. */
+  torresPostas?: Ponto[]
+  torresTiradas?: Ponto[]
   pecas: Peca[]
   /** A floresta: o pé de cada árvore. Ver floresta.ts. */
   mata?: ArvoreDaMata[]
@@ -247,6 +250,11 @@ export interface Cidade {
 const MAX_PECAS = 400
 const MAX_TRACOS = 60
 const MAX_PONTOS = 80
+
+const lerTorres = (campo: 'torresPostas' | 'torresTiradas', t: unknown) => {
+  const boas = (Array.isArray(t) ? t : []).filter(dentro).slice(0, MAX_PECAS)
+  return boas.length ? { [campo]: boas.map(({ x, y }: Ponto) => ({ x, y })) } : {}
+}
 
 export const cidadeVazia = (visao: VisaoDaCidade): Cidade => ({ cidade: 1, visao, ruas: [], rios: [], muralhas: [], pecas: [] })
 export const ehCidade = (dados: unknown): boolean => !!dados && (dados as { cidade?: unknown }).cidade === 1
@@ -322,6 +330,8 @@ export function normalizarCidade(dados: unknown): Cidade {
     rios: tracos(d.rios),
     muralhas: tracos(d.muralhas),
     ...(Array.isArray(d.portoes) && d.portoes.some(dentro) && { portoes: d.portoes.filter(dentro).slice(0, MAX_TRACOS) }),
+    ...lerTorres('torresPostas', d.torresPostas),
+    ...lerTorres('torresTiradas', d.torresTiradas),
     pecas: (Array.isArray(d.pecas) ? d.pecas : [])
       .filter((p) => dentro(p) && TIPOS_DE_PECA.some((t) => t.tipo === p.tipo))
       .slice(0, MAX_PECAS)
@@ -352,7 +362,8 @@ export function normalizarCidade(dados: unknown): Cidade {
  * O que sai do aparelho do mestre para os jogadores: a cidade desenhada inteira, mas nome e descrição só do
  * que foi revelado (ou de tudo, com o mapa todo). O nome que não foi revelado não sai daqui.
  */
-export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, portoes, pecas, mata, mar, mapaTodo }: Cidade): Cidade {
+export function vistaDosJogadoresDaCidade(c: Cidade): Cidade {
+  const { visao, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo } = c
   return {
     cidade: 1,
     visao,
@@ -361,6 +372,8 @@ export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, portoes
     muralhas,
     ...(portoes && { portoes }),
     ...(mata && { mata }),
+    ...(torresPostas && { torresPostas }),
+    ...(torresTiradas && { torresTiradas }),
     ...(mar && { mar }),
     pecas: pecas.map(({ nome, descricao, revelado, ...p }) =>
       mapaTodo || revelado ? { ...p, nome, ...(descricao && { descricao }) } : { ...p, nome: '' },
@@ -581,6 +594,75 @@ export function torresDaMuralha(l: Ponto[]): Ponto[] {
   return torres
 }
 
+/** Menos que isso entre duas torres é uma colada na outra: um quadrado, ou pouco mais. */
+const TORRES_COLADAS = 60
+/** O quanto um toque pode errar o lugar guardado de uma torre. */
+const MESMA_TORRE = 20
+
+type ComTorres = Pick<Cidade, 'muralhas' | 'torresPostas' | 'torresTiradas'>
+
+/**
+ * As torres que a cidade tem: as automáticas, menos as tiradas, mais as postas. Entre automáticas coladas fica
+ * a da ponta de fora, a mais longe do meio das muralhas.
+ */
+export function torresDa(c: ComTorres): Ponto[] {
+  const pontos = c.muralhas.flat()
+  const meio = (eixo: 'x' | 'y') => (Math.min(...pontos.map((p) => p[eixo])) + Math.max(...pontos.map((p) => p[eixo]))) / 2
+  const [mx, my] = [meio('x'), meio('y')]
+  const longe = (p: Ponto) => Math.hypot(p.x - mx, p.y - my)
+  const perto = (lista: Ponto[], p: Ponto, raio: number) => lista.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < raio)
+  const automaticas: Ponto[] = []
+  for (const t of c.muralhas.flatMap(torresDaMuralha).sort((a, b) => longe(b) - longe(a)))
+    if (!perto(automaticas, t, TORRES_COLADAS)) automaticas.push(t)
+  const postas = c.torresPostas ?? []
+  return [...automaticas.filter((t) => !perto(c.torresTiradas ?? [], t, MESMA_TORRE) && !perto(postas, t, MESMA_TORRE)), ...postas]
+}
+
+/** A torre sob o dedo. Ela sobe a partir do pé, então tocar no telhado também vale; a da frente ganha. */
+export function torreEm(c: ComTorres & Pick<Cidade, 'visao'>, p: Ponto): Ponto | null {
+  const acima = c.visao === 'cima' ? 30 : 80
+  const abaixo = c.visao === 'cima' ? 30 : 24
+  return (
+    torresDa(c)
+      .filter((t) => Math.abs(p.x - t.x) <= 30 && p.y >= t.y - acima && p.y <= t.y + abaixo)
+      .sort((a, b) => b.y - a.y)[0] ?? null
+  )
+}
+
+function comTorres(c: Cidade, postas: Ponto[], tiradas: Ponto[]): Cidade {
+  const nova = { ...c, torresPostas: postas, torresTiradas: tiradas }
+  if (!postas.length) delete (nova as Partial<Cidade>).torresPostas
+  if (!tiradas.length) delete (nova as Partial<Cidade>).torresTiradas
+  return nova
+}
+
+function tirarTorre(c: Cidade, torre: Ponto): Cidade {
+  const postas = c.torresPostas ?? []
+  const sem = comTorres(
+    c,
+    postas.filter((q) => q !== torre),
+    c.torresTiradas ?? [],
+  )
+  // Se sem a posta ainda há uma automática ali, ela também sai.
+  if (!torresDa(sem).some((q) => Math.hypot(q.x - torre.x, q.y - torre.y) < MESMA_TORRE)) return sem
+  return comTorres(sem, sem.torresPostas ?? [], [...(sem.torresTiradas ?? []), { x: torre.x, y: torre.y }].slice(-MAX_PECAS))
+}
+
+/** Põe uma torre no muro tocado; tocar numa torre tira. Longe da muralha, ou num portão, nada muda. */
+export function porTorre(c: Cidade, p: Ponto): Cidade {
+  const tocada = torreEm(c, p)
+  if (tocada) return tirarTorre(c, tocada)
+  const no = naMuralhaMaisPerto(c.muralhas, p)
+  const postas = c.torresPostas ?? []
+  if (!no || no.d > 30 || postas.length >= MAX_TRACOS || portoesDa(c).some((q) => Math.hypot(q.x - no.x, q.y - no.y) < q.vao + 20)) return c
+  const nova = { x: Math.round(no.x), y: Math.round(no.y) }
+  return comTorres(
+    c,
+    [...postas, nova],
+    (c.torresTiradas ?? []).filter((q) => Math.hypot(q.x - nova.x, q.y - nova.y) >= MESMA_TORRE),
+  )
+}
+
 /** O ponto da muralha mais perto de `p` e o rumo do pano ali. */
 export function naMuralhaMaisPerto(muralhas: Ponto[][], p: Ponto): (Ponto & { dx: number; dy: number; d: number }) | null {
   let melhor: (Ponto & { dx: number; dy: number; d: number }) | null = null
@@ -737,7 +819,12 @@ function apagarTraco(c: Cidade, p: Ponto, inteiro: boolean): Cidade {
     const sobra = inteiro ? [] : cortarTraco(traco, p, Math.max(28, alcanceNo(qual, traco)))
     const lista = c[qual].flatMap((l) => (l === traco ? sobra : [l]))
     if (lista.length > MAX_TRACOS) return c
-    const nova = { ...c, [qual]: lista }
+    let nova = { ...c, [qual]: lista }
+    // Torre guardada sem muralha por baixo também.
+    if (qual === 'muralhas') {
+      const sobre = (l?: Ponto[]) => (l ?? []).filter((q) => (naMuralhaMaisPerto(lista, q)?.d ?? 99) < MESMA_TORRE)
+      nova = comTorres(nova, sobre(nova.torresPostas), sobre(nova.torresTiradas))
+    }
     // Portão sem muralha por baixo vai junto.
     return nova.portoes
       ? comPortoes(
@@ -768,6 +855,8 @@ export function apagarNaCidade(c: Cidade, p: Ponto, inteiro = false): Cidade {
   const semPeca = () => ({ ...c, pecas: c.pecas.filter((q) => q !== peca) })
   if (peca && peca.tipo !== 'praca') return semPeca()
   if (portoesDa(c).some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= q.vao)) return porPortao(c, p)
+  const torre = torreEm(c, p)
+  if (torre) return tirarTorre(c, torre)
   const sem = apagarTraco(c, p, inteiro)
   if (sem !== c) return sem
   const semMata = apagarMata(c, p, inteiro)
