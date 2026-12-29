@@ -89,7 +89,7 @@ function emendar(l: XY[], todos: XY[][], meia: number): XY[] {
  * Os panos vistos de cima, todos juntos: a tinta de todos, depois a pedra de todos, para um entrar no outro sem
  * costura. A ameia que cairia no caminho de outro pano não vai, e a quina de fora ganha a sua.
  */
-function muroDeCima(g: Ctx, panos: Ponto[][]) {
+function muroDeCima(g: Ctx, panos: Ponto[][], cantos: Map<string, { rumos: number[] }>, torres: (Ponto & { raio: number })[]) {
   g.save()
   g.lineCap = 'butt'
   g.lineJoin = 'miter'
@@ -130,31 +130,42 @@ function muroDeCima(g: Ctx, panos: Ponto[][]) {
       const ao = Math.max(0, Math.min(t.d, (x - t.a.x) * t.ux + (y - t.a.y) * t.uy))
       return Math.hypot(x - t.a.x - t.ux * ao, y - t.a.y - t.uy * ao) < 10
     })
-  // A quina de fora de cada dobra.
-  const quinas: XY[] = []
-  for (const um of trechos)
-    for (const outro of trechos) {
-      if (um === outro || Math.hypot(um.b.x - outro.a.x, um.b.y - outro.a.y) > 1) continue
-      const cos = um.ux * outro.ux + um.uy * outro.uy
-      if (Math.abs(cos) > 0.85) continue
-      const k = 8 / (1 + cos)
-      quinas.push([um.b.x + (um.ux - outro.ux) * k, um.b.y + (um.uy - outro.uy) * k])
-    }
+  // Onde há dobra sem torre, as ameias se repartem como na visão de frente: a passos iguais de ponta a ponta.
+  const postas: XY[] = []
+  const por = (x: number, y: number, rumo: number) => {
+    if (postas.some(([px, py]) => Math.hypot(px - x, py - y) < 6)) return
+    postas.push([x, y])
+    ameia(x, y, rumo)
+  }
   let falta = 6
   let antes: Ponto | undefined
   for (const t of trechos) {
     // Cada pano começa o seu passo.
     if (antes !== t.a) falta = 6
     antes = t.b
+    const dobraNo = [cantos.get(`${t.a.x} ${t.a.y}`), cantos.get(`${t.b.x} ${t.b.y}`)]
+    if (dobraNo[0] || dobraNo[1]) {
+      for (const lado of [-1, 1]) {
+        const doFim = !dobraNo[0]
+        const [daqui, dali] = doFim ? [t.b, t.a] : [t.a, t.b]
+        const [aqui, ali] = doFim ? [dobraNo[1]!, dobraNo[0]] : [dobraNo[0]!, dobraNo[1]]
+        const r = Math.atan2(dali.y - daqui.y, dali.x - daqui.x)
+        const s = doFim ? -lado : lado
+        const comeco = inicioDaBeira(daqui, r, s, aqui.rumos, 'cima')
+        // Na outra ponta: outro canto, a beira da torre ou o fim do pano.
+        const torre = torres.find((q) => Math.hypot(q.x - dali.x, q.y - dali.y) < 3)
+        const fim = ali ? t.d - inicioDaBeira(dali, r + Math.PI, -s, ali.rumos, 'cima') : t.d - (torre ? torre.raio : 7)
+        for (const m of ameiasDoLado(daqui, r, s, comeco, fim, 'cima')) por(m.x, m.y, Math.atan2(t.uy, t.ux))
+      }
+      continue
+    }
     for (; falta < t.d; falta += 13)
       for (const s of [-1, 1]) {
         const [x, y] = [t.a.x + t.ux * falta - t.uy * s * 8, t.a.y + t.uy * falta + t.ux * s * 8]
-        if (noOutro(x, y, t) || quinas.some(([qx, qy]) => Math.hypot(qx - x, qy - y) < 9)) continue
-        ameia(x, y, Math.atan2(t.uy, t.ux))
+        if (!noOutro(x, y, t)) por(x, y, Math.atan2(t.uy, t.ux))
       }
     falta -= t.d
   }
-  for (const [x, y] of quinas) ameia(x, y, 0)
   g.restore()
 }
 
@@ -245,19 +256,15 @@ export function muralhaEmPe(
     }
   // Dobra sem torre: a parede e o caminho do canto são uma peça à parte.
   const emLinha = (a: number, b: number) => Math.cos(a - b) < -0.82
-  const cantos =
-    c.visao === 'cima'
-      ? []
-      : [...dobras.values()].filter(
-          ({ em, rumos }) =>
-            rumos.length > 1 &&
-            !(rumos.length === 2 && emLinha(rumos[0]!, rumos[1]!)) &&
-            !torresTodas.some((t) => Math.hypot(t.x - em.x, t.y - em.y) < 20),
-        )
+  const cantos = [...dobras.values()].filter(
+    ({ em, rumos }) =>
+      rumos.length > 1 && !(rumos.length === 2 && emLinha(rumos[0]!, rumos[1]!)) && !torresTodas.some((t) => Math.hypot(t.x - em.x, t.y - em.y) < 20),
+  )
   const cantoEm = new Map(cantos.map((d) => [chaveDa(d.em), d]))
   /** As ameias de cada canto, juntadas pelos panos que chegam nele. */
   const ameiasDoCanto = new Map<string, Ameia[]>()
-  for (const { em, rumos } of cantos) {
+  // De cima o muro é um traço só, sem peça de canto.
+  for (const { em, rumos } of c.visao === 'cima' ? [] : cantos) {
     fila.push([em.y + 0.5, () => cantoDoMuro(camada, em, rumos, c.visao)])
     // Depois do primeiro pedaço que desce do canto, que entra na fila pela metade dele (até 28 abaixo).
     const prontas: Ameia[] = []
@@ -342,7 +349,8 @@ export function muralhaEmPe(
   }
   for (const p of emPe) torre(p, 28, 86, sementeDa(p))
   const todos = panosDa.flat()
-  if (c.visao === 'cima' && todos.length) fila.push([Math.min(...todos.flat().map((p) => p.y)) - 1, () => muroDeCima(camada, todos)])
+  if (c.visao === 'cima' && todos.length)
+    fila.push([Math.min(...todos.flat().map((p) => p.y)) - 1, () => muroDeCima(camada, todos, cantoEm, torresTodas)])
   for (const p of portoes) {
     const [a, b] = pontasDoPortao(p)
     const vez = c.visao === 'cima' ? Math.min(a.y, b.y) + 29 : p.y + 29

@@ -214,26 +214,28 @@ export interface Ameia {
 }
 
 const PASSO = 14
+/** A que distância do eixo vai a fila de ameias. */
+const filaDeAmeias = (visao: VisaoDaCidade) => (visao === 'cima' ? 8 : (GROSSO / 2) * 0.8)
 
-/** A beira das ameias de um pano que sai de `p` no rumo `r`, do lado `s`: um ponto dela, o rumo no mapa e no chão. */
-function beira(p: Ponto, r: number, s: number, visao: VisaoDaCidade) {
-  const { sen } = angulos(visao)
+/** Uma linha do alto de um pano que sai de `p` no rumo `r`, a `dist` do eixo, do lado `s`: um ponto, o rumo no mapa e no chão. */
+function beira(p: Ponto, r: number, s: number, visao: VisaoDaCidade, dist: number) {
+  const sen = visao === 'cima' ? 1 : angulos(visao).sen
   const [dx, dy] = [Math.cos(r), Math.sin(r)]
   const { ux, uy } = rumo(p, { x: p.x + dx, y: p.y + dy }, sen)
-  const fora = (GROSSO / 2) * 0.8 * s
+  const fora = dist * s
   return { x: p.x - uy * fora, y: p.y + ux * fora * sen, dx, dy, ux, uy }
 }
 
 /**
- * Onde começa a beira do lado `s` do pano que sai do canto `p`: no encontro com a beira do vizinho daquele
+ * Onde começa a linha do lado `s` do pano que sai do canto `p`: no encontro com a beira do vizinho daquele
  * lado. Por fora da dobra isso passa do canto (negativo); por dentro, fica antes dele.
  */
-export function inicioDaBeira(p: Ponto, r: number, s: number, rumos: number[], visao: VisaoDaCidade): number {
+export function inicioDaBeira(p: Ponto, r: number, s: number, rumos: number[], visao: VisaoDaCidade, dist = filaDeAmeias(visao)): number {
   const volta = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
   const vizinhos = rumos.filter((q) => volta(q - r) > 0.01 && volta(r - q) > 0.01)
   if (!vizinhos.length) return 0
   const q = vizinhos.sort((a, b) => volta((a - r) * s) - volta((b - r) * s))[0]!
-  const [meu, dele] = [beira(p, r, s, visao), beira(p, q, -s, visao)]
+  const [meu, dele] = [beira(p, r, s, visao, dist), beira(p, q, -s, visao, dist)]
   const den = meu.dx * dele.dy - meu.dy * dele.dx
   return Math.abs(den) < 0.1 ? 0 : ((dele.x - meu.x) * dele.dy - (dele.y - meu.y) * dele.dx) / den
 }
@@ -243,7 +245,7 @@ export function inicioDaBeira(p: Ponto, r: number, s: number, rumos: number[], v
  * com uma em cada ponta: assim cada quina ganha a sua.
  */
 export function ameiasDoLado(p: Ponto, r: number, s: number, de: number, ate: number, visao: VisaoDaCidade): (Ameia & { d: number })[] {
-  const b = beira(p, r, s, visao)
+  const b = beira(p, r, s, visao, filaDeAmeias(visao))
   const n = Math.max(1, Math.round((ate - de) / PASSO))
   return Array.from({ length: n + 1 }, (_, i) => {
     const d = de + ((ate - de) * i) / n
@@ -289,25 +291,20 @@ export function altoDoCanto(g: Ctx, p: Ponto, rumos: number[], prontas: Ameia[],
     return { dx, dy, ux, uy, lx: -uy * m, ly: ux * m * sen }
   })
   const ponta = (b: (typeof bracos)[number], d: number, s: number) => na(b.dx * d + b.lx * s, b.dy * d + b.ly * s)
-  const livres = (
-    [
-      [0, -1],
-      [-1, 0],
-      [1, 0],
-      [0, 1],
-    ] as const
-  ).filter(([x, y]) => !bracos.some((b) => b.dx * x + b.dy * y > 0.7))
 
   g.save()
   g.lineCap = 'butt'
-  g.lineJoin = 'round'
-  // A tinta primeiro e a pedra por cima: o que fica dentro do caminho some, e sobra só a beira de fora.
-  for (const b of bracos) for (const s of [-1, 1]) linha(g, ponta(b, 0, s), ponta(b, NO_CANTO, s), tons.tinta, 2.6)
-  g.lineCap = 'square'
-  for (const [x, y] of livres) linha(g, na((x || -1) * m, (y || -1) * m * sen), na((x || 1) * m, (y || 1) * m * sen), tons.tinta, 2.6)
   poligono(g, [na(-m, -m * sen), na(m, -m * sen), na(m, m * sen), na(-m, m * sen)], tons.topo)
   for (const b of bracos) poligono(g, [ponta(b, 0, -1), ponta(b, NO_CANTO, -1), ponta(b, NO_CANTO, 1), ponta(b, 0, 1)], tons.topo)
-
+  // A beira por cima, na mesma linha e grossura da dos panos: cada lado vai do encontro com o vizinho em diante.
+  for (const r of rumos)
+    for (const s of [-1, 1]) {
+      const de = inicioDaBeira(p, r, s, rumos, visao, m)
+      const b = beira(p, r, s, visao, m)
+      // Um fio a mais na ponta de dentro da curva fecha a quina.
+      const inicio = de < 0 ? de - 0.6 : de
+      linha(g, [b.x + b.dx * inicio, b.y + b.dy * inicio - alto], [b.x + b.dx * NO_CANTO, b.y + b.dy * NO_CANTO - alto], tons.tinta, 1.3)
+    }
   // A quina é de dois lados: fica uma ameia só. As de trás primeiro.
   const postas: Ameia[] = []
   for (const a of [...prontas].sort((a, b) => a.y - b.y))
