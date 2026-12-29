@@ -8,6 +8,7 @@ import {
   ehPorCima,
   TIPOS_DE_LUGAR,
   apagarCaminho,
+  encaixarLugar,
   lugarEm,
   pintar,
   porPorCima,
@@ -29,6 +30,7 @@ import { caminho } from '../../rotas'
 import { BarraDaRegiao, MenuDaRegiao, PINCEIS } from './MenuDaRegiao'
 import { NovaCidade } from './NovaCidade'
 import { RosaDosVentos } from './RosaDosVentos'
+import { ListaDeNumeros } from './ListaDeNumeros'
 import { useCarga } from './usarCarga'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 import { useTelaLarga } from '../../useTelaLarga'
@@ -62,6 +64,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const [marcado, setMarcado] = useState<Lugar | null>(null)
   const [edicao, setEdicao] = useState<Edicao | null>(null)
   const [zoom, setZoom] = useState(1)
+  // Aproximado, o modo "Ao aproximar" escreve todos os nomes.
+  const perto = zoom >= 1.5
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
   const [apagando, setApagando] = useState(false)
@@ -88,11 +92,11 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharRegiao(tela.current!, regiao, marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined)
+      desenharRegiao(tela.current!, regiao, marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined, true, perto)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
-  }, [regiao, pronto, marcado])
+  }, [regiao, pronto, marcado, perto])
 
   const mudar = (nova: Regiao) => {
     if (nova === regiao) return false
@@ -143,6 +147,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     setAjustes(false)
     setMarcado(null)
   }
+  const quadricular = () => mudar({ ...regiao, grade: !regiao.grade || undefined })
   // Apagar também risca: o traço na cor mostra o que vai sair.
   const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas' || ferramenta === 'apagar'
   const comPincel = ferramenta === 'terreno' || ferramenta === 'apagar'
@@ -165,7 +170,9 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
     const l = levando.current
     if (!l || (!l.andou && Math.hypot(p.x - l.lugar.x, p.y - l.lugar.y) < 1)) return
-    const novo = { ...l.lugar, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }
+    const novo = { ...l.lugar, ...encaixarLugar(regiao, p, l.lugar.tipo) }
+    // No quadriculado, um lugar não entra no quadrado de outro.
+    if (regiao.grade && regiao.lugares.some((x) => x !== l.lugar && x.x === novo.x && x.y === novo.y)) return
     setRegiao((r) => ({ ...r, lugares: r.lugares.map((x) => (x === l.lugar ? novo : x)) }))
     l.lugar = novo
     l.andou = true
@@ -211,7 +218,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
         setPassado((h) => [...h, l.antes].slice(-30))
         setMarcado(l.lugar)
       } else if (l) setEdicao({ antigo: l.lugar, lugar: l.lugar })
-      else setEdicao({ antigo: null, lugar: { x: p.x, y: p.y, tipo, nome: '' } })
+      else setEdicao({ antigo: null, lugar: { ...p, tipo, nome: '' } })
     }
   }
   const cancelou = () => {
@@ -224,7 +231,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     const { antigo, lugar } = edicao!
     const limpo = { ...lugar, nome: lugar.nome.trim() }
     if (antigo) mudar({ ...regiao, lugares: regiao.lugares.map((l) => (l === antigo ? limpo : l)) })
-    else mudar(porLugar(regiao, limpo))
+    else mudar(porLugar(regiao, { ...limpo, ...encaixarLugar(regiao, limpo, limpo.tipo) }))
     setTipo(limpo.tipo)
     setMarcado(null)
     setEdicao(null)
@@ -261,6 +268,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     aoEscolher: usar,
     aoEscolherTerreno: setTerreno,
     aoEscolherTipo: setTipo,
+    grade: !!regiao.grade,
+    aoQuadricular: quadricular,
   }
 
   const segmentos = <T extends string | number>(
@@ -374,6 +383,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               <RosaDosVentos estilo={regiao.estilo} pronto={pronto} />
             </div>
           </div>
+          <ListaDeNumeros regiao={regiao} marcado={marcado} aoTocar={setMarcado} />
           {larga && <MenuDaRegiao {...menu} />}
         </div>
         <div className="mapa__controles">
@@ -416,6 +426,16 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 regiao.montanhas ?? 'relevo',
                 (v) => mudar(v === (regiao.montanhas ?? 'relevo') ? regiao : { ...regiao, montanhas: v === 'desenhadas' ? 'desenhadas' : undefined }),
               )}
+            {segmentos(
+              'Nomes',
+              [
+                { valor: 'arrumados', nome: 'Arrumados' },
+                { valor: 'numeros', nome: 'Números' },
+                { valor: 'zoom', nome: 'Ao aproximar' },
+              ],
+              regiao.nomes ?? 'arrumados',
+              (v) => mudar(v === (regiao.nomes ?? 'arrumados') ? regiao : { ...regiao, nomes: v === 'arrumados' ? undefined : (v as 'numeros' | 'zoom') }),
+            )}
             <label className="mapa__marca">
               <input type="checkbox" checked={!!regiao.jogadores} onChange={(e) => mudar({ ...regiao, jogadores: e.target.checked || undefined })} />
               Os jogadores podem ver este mapa

@@ -70,6 +70,10 @@ export interface Regiao {
   porCima?: string
   /** No estilo pintado, montanhas desenhadas uma a uma em vez do chão em relevo. */
   montanhas?: 'desenhadas'
+  /** Quadriculado no editor: o lugar que se põe ou leva fica no meio de um quadrado. Não vale nos hexágonos. */
+  grade?: boolean
+  /** Números no mapa e lista embaixo, ou só os grandes de longe. Sem o campo, os nomes se arrumam sozinhos. */
+  nomes?: 'numeros' | 'zoom'
   /** Os jogadores veem este mapa. */
   jogadores?: boolean
   /** Todos os lugares, não só os revelados. */
@@ -146,6 +150,8 @@ export function normalizarRegiao(x: unknown): Regiao {
     ...(/[^0]/.test(porCima) && { porCima }),
     ...(d.casas === 'cima' && { casas: 'cima' as const }),
     ...(d.montanhas === 'desenhadas' && { montanhas: 'desenhadas' as const }),
+    ...(d.grade === true && { grade: true }),
+    ...((d.nomes === 'numeros' || d.nomes === 'zoom') && { nomes: d.nomes }),
     ...(d.jogadores === true && { jogadores: true }),
     ...(d.mapaTodo === true && { mapaTodo: true }),
   }
@@ -155,7 +161,7 @@ export function normalizarRegiao(x: unknown): Regiao {
  * O que sai do aparelho do mestre para os jogadores: o terreno, os caminhos e os lugares revelados
  * (ou todos, com o mapa todo). Anotação e mapa de batalha ligados ficam com o mestre.
  */
-export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, porCima, casas, montanhas, mapaTodo }: Regiao): Regiao {
+export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, porCima, casas, montanhas, mapaTodo, nomes }: Regiao): Regiao {
   return {
     regiao: 1,
     estilo,
@@ -165,11 +171,29 @@ export function vistaDosJogadores({ estilo, terreno, rios, estradas, lugares, po
     ...(porCima && { porCima }),
     ...(casas && { casas }),
     ...(montanhas && { montanhas }),
+    ...(nomes && { nomes }),
     lugares: lugares
       .filter((l) => mapaTodo || l.revelado)
       .map(({ x, y, tipo, nome, semNome, descricao }) => ({ x, y, tipo, nome: semNome ? '' : nome, ...(descricao && { descricao }) })),
   }
 }
+
+// ---- quadriculado ----
+/** O lado de um quadrado, em células: o mapa tem 20 × 26, como o de cidade. */
+export const QUADRADO = 2
+
+export const temQuadriculado = (r: Pick<Regiao, 'grade' | 'estilo'>) => !!r.grade && r.estilo !== 'hexagonos'
+
+/** Onde o lugar fica: no meio do quadrado, se o quadriculado estiver ligado. O letreiro é sempre livre. */
+export function encaixarLugar(r: Pick<Regiao, 'grade' | 'estilo'>, p: Ponto, tipo: TipoDeLugar): Ponto {
+  if (!temQuadriculado(r) || tipo === 'nome') return arredondar(p)
+  const meio = (v: number, fim: number) => (Math.max(0, Math.min(fim / QUADRADO - 1, Math.floor(v / QUADRADO))) + 0.5) * QUADRADO
+  return { x: meio(p.x, COLUNAS), y: meio(p.y, LINHAS) }
+}
+
+/** Os lugares que ganham número no mapa, na ordem da lista: de cima para baixo. */
+export const numerados = (r: Pick<Regiao, 'lugares'>): Lugar[] =>
+  r.lugares.filter((l) => l.tipo !== 'nome' && l.nome && !l.semNome).sort((a, b) => a.y - b.y || a.x - b.x)
 
 /** Distância de um ponto ao trecho entre `a` e `b`. */
 export function distancia(p: Ponto, a: Ponto, b: Ponto): number {

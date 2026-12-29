@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { ALTURA_DA_CIDADE, LARGURA_DA_CIDADE, pecaEm, type Cidade } from '../../../mapas/cidade'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
 import { ALTURA, LARGURA, desenharRegiao } from '../../../mapas/desenhoRegiao'
-import { COLUNAS, LINHAS, lugarEm, type Regiao } from '../../../mapas/regiao'
+import { COLUNAS, LINHAS, lugarEm, type Lugar, type Regiao } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { listarRegioesLiberadas, ouvirRegioes } from '../../../nuvem/mapas'
 import { Icone } from '../../componentes/Icone'
@@ -11,6 +11,7 @@ import { useMouseNoMapa, usePinca } from './gestosDoMapa'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
 import { useCarga } from './usarCarga'
 import { RosaDosVentos } from './RosaDosVentos'
+import { ListaDeNumeros } from './ListaDeNumeros'
 import { caminho } from '../../rotas'
 import '../../estilos/mapas.css'
 
@@ -65,15 +66,16 @@ function marcadoEm(mapa: Regiao | Cidade, fx: number, fy: number): Marcado | nul
   return p && (p.nome || p.descricao) ? p : null
 }
 
-function desenhar(tela: HTMLCanvasElement, mapa: Regiao | Cidade, marcado: Marcado | null) {
+function desenhar(tela: HTMLCanvasElement, mapa: Regiao | Cidade, marcado: Marcado | null, perto: boolean) {
   if ('cidade' in mapa) desenharCidade(tela, mapa, mapa.pecas.find((p) => p === marcado) ?? null)
-  else desenharRegiao(tela, mapa, mapa.lugares.find((l) => l === marcado) ?? null)
+  else desenharRegiao(tela, mapa, mapa.lugares.find((l) => l === marcado) ?? null, undefined, false, perto)
 }
 
 function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Regiao | Cidade }) {
   const [pronto, setPronto] = useState(false)
   const [marcado, setMarcado] = useState<Marcado | null>(null)
   const [zoom, setZoom] = useState(1)
+  const perto = zoom >= 1.5
   const tela = useRef<HTMLCanvasElement>(null)
   const itens: Marcado[] = 'cidade' in mapa ? mapa.pecas : mapa.lugares
   const escolhido = marcado && itens.includes(marcado) ? marcado : null
@@ -119,8 +121,8 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
     }
   }, [])
   useEffect(() => {
-    if (pronto) desenhar(tela.current!, mapa, escolhido)
-  }, [mapa, pronto, escolhido])
+    if (pronto) desenhar(tela.current!, mapa, escolhido, perto)
+  }, [mapa, pronto, escolhido, perto])
 
   // Um clique, e não um toque qualquer: arrastar para andar pelo mapa não marca nada.
   const tocar = (e: MouseEvent) => {
@@ -152,6 +154,7 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
               {!('cidade' in mapa) && <RosaDosVentos estilo={mapa.estilo} pronto={pronto} />}
             </div>
           </div>
+          {!('cidade' in mapa) && <ListaDeNumeros regiao={mapa} marcado={escolhido as Lugar | null} aoTocar={setMarcado} />}
         </div>
         {escolhido && (
           <div className="mapa__controles">

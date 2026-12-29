@@ -20,7 +20,11 @@ import {
   type PorCima,
   type Regiao,
   type TipoDeLugar,
+  QUADRADO,
+  temQuadriculado,
+  numerados,
 } from './regiao'
+import { arrumarNomes, raioDoLugar, tamanhoDoNome } from './nomes'
 
 /** Uma célula do terreno, em unidades do desenho. */
 export const CELULA = 25
@@ -692,6 +696,28 @@ function noMapa(r: Regiao, l: Lugar): XY {
   return centros().sort((a, b) => Math.hypot(a[0] - X, a[1] - Y) - Math.hypot(b[0] - X, b[1] - Y))[0]!
 }
 
+/** As mesmas linhas do mapa de cidade: um fio escuro e outro claro ao lado, para aparecer em qualquer chão. */
+function quadriculado(g: Ctx) {
+  const lado = QUADRADO * CELULA
+  for (const [cor, desvio] of [
+    ['rgba(28,20,12,.4)', 0],
+    ['rgba(255,246,220,.22)', 1.4],
+  ] as const) {
+    g.beginPath()
+    for (let x = lado; x < LARGURA; x += lado) {
+      g.moveTo(x + desvio, 0)
+      g.lineTo(x + desvio, ALTURA)
+    }
+    for (let y = lado; y < ALTURA; y += lado) {
+      g.moveTo(0, y + desvio)
+      g.lineTo(LARGURA, y + desvio)
+    }
+    g.strokeStyle = cor
+    g.lineWidth = 1.4
+    g.stroke()
+  }
+}
+
 /** Quanto o relevo do pintado ergue um ponto do chão. */
 const erguer = (r: Regiao, [x, y]: XY): XY => (r.estilo === 'pintado' && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
 
@@ -707,8 +733,56 @@ export function lugarNaTela(r: Regiao, l: Lugar): Ponto {
   return { x: x / CELULA, y: y / CELULA }
 }
 
-/** `marcado`: o lugar escolhido, que ganha um anel. */
-export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA) {
+/** `marcado`: o lugar escolhido, que ganha um anel. O quadriculado é de quem constrói: só o editor pede. */
+/** Os nomes (ou os números) por cima de tudo, do jeito que o mapa pede. */
+function escreverNomes(g: Ctx, r: Regiao, lugares: (Lugar & { X: number; Y: number })[], letra: { cor?: string; halo?: string }, marcado: Lugar | null | undefined, perto: boolean) {
+  // O marcado chega como o lugar do mapa; aqui a lista é de cópias com a posição na tela.
+  const escolhido = marcado ? lugares[r.lugares.indexOf(marcado)] : undefined
+  const grande = (l: Lugar) => l.tipo === 'cidade' || l.tipo === 'vila' || l.tipo === 'nome'
+  const numeros = r.nomes === 'numeros' ? numerados(r) : []
+  const escritos = lugares.filter((l) => {
+    if (!l.nome || (l.semNome && l.tipo !== 'nome')) return false
+    if (r.nomes === 'numeros') return l.tipo === 'nome'
+    return r.nomes !== 'zoom' || perto || grande(l) || l === escolhido
+  })
+  const fonte = (l: { tipo: TipoDeLugar }) => `${l.tipo === 'nome' ? 'italic 400' : '700'} ${tamanhoDoNome(l.tipo)}px Alegreya, serif`
+  const reservado = r.estilo === 'hexagonos' ? [{ x0: 0, x1: 320, y0: ALTURA - 80, y1: ALTURA }] : []
+  const posicoes = arrumarNomes(
+    escritos,
+    (l) => {
+      g.font = fonte(l)
+      return g.measureText(l.nome).width
+    },
+    LARGURA,
+    ALTURA,
+    reservado,
+  )
+  escritos.forEach((l, i) => {
+    // O letreiro é só o nome: oculto, fica apagado para o mestre achar de novo (os jogadores não o recebem).
+    g.globalAlpha = l.semNome ? 0.35 : 1
+    texto(g, l.nome, posicoes[i]!.x, posicoes[i]!.y, tamanhoDoNome(l.tipo), { ...letra, italico: l.tipo === 'nome', largura: 7 })
+    g.globalAlpha = 1
+  })
+  numeros.forEach((n, i) => {
+    const l = lugares[r.lugares.indexOf(n)]!
+    const y = Math.min(ALTURA - 24, l.Y + raioDoLugar(l.tipo) * 0.75)
+    g.beginPath()
+    g.arc(l.X, y, 20, 0, 7)
+    g.fillStyle = '#f6f0de'
+    g.fill()
+    g.lineWidth = 3
+    g.strokeStyle = '#2a1d10'
+    g.stroke()
+    g.fillStyle = '#2a1d10'
+    g.font = '700 26px Alegreya, serif'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(String(i + 1), l.X, y + 1)
+    g.textBaseline = 'alphabetic'
+  })
+}
+
+export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA, comGrade = false, perto = false) {
   canvas.width = LARGURA * escala
   canvas.height = ALTURA * escala
   const g = canvas.getContext('2d')
@@ -873,6 +947,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     g.ellipse(x, y + 8, raio, raio * 0.65, 0, 0, 7)
     g.stroke()
   }
+  if (comGrade && temQuadriculado(r)) quadriculado(g)
   if (!(hex && chao)) marcar()
 
   // Natureza e povoados numa fila só: a árvore da frente cobre o pé da casa.
@@ -926,15 +1001,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   }
 
   const letra = pintado ? { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)' } : {}
-  for (const l of lugares) {
-    if (!l.nome) continue
-    if (l.tipo === 'nome') {
-      // O letreiro é só o nome: oculto, fica apagado para o mestre achar de novo (os jogadores não o recebem).
-      g.globalAlpha = l.semNome ? 0.35 : 1
-      texto(g, l.nome, l.X, l.Y + 12, 42, { ...letra, italico: true, largura: 10 })
-      g.globalAlpha = 1
-    } else if (!l.semNome) texto(g, l.nome, l.X, Math.min(ALTURA - 12, l.Y + vao(l.tipo) + 30), 33, letra)
-  }
+  escreverNomes(g, r, lugares, letra, marcado, perto)
 
   if (estilo === 'hexagonos') texto(g, '1 hexágono = 1 dia', 150, ALTURA - 45, 28, { italico: true })
   if (estilo === 'pergaminho') {
