@@ -195,8 +195,12 @@ const RAIOS: Record<TipoDePeca, number> = {
   horta: 34,
   praca: 110,
 }
-/** Quanto o desenho de uma peça encolhe no mapa: as construções e as bancas, para as ruas aparecerem. */
-export const porteDaPeca = (tipo: TipoDePeca) => (tipo === 'banca' ? 0.65 : CONSTRUCOES.includes(tipo) ? 0.7 : 1)
+/**
+ * A escala de cada desenho no mapa, para as peças combinarem entre si: as construções encolhem para as ruas
+ * aparecerem; o poço é bem menor que uma casa; a árvore tem quase a altura dela.
+ */
+const PORTES: Partial<Record<TipoDePeca, number>> = { banca: 0.75, poco: 0.6, horta: 0.85, arvore: 1.2 }
+export const porteDaPeca = (tipo: TipoDePeca) => PORTES[tipo] ?? (CONSTRUCOES.includes(tipo) ? 0.7 : 1)
 export const raioDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) =>
   RAIOS[p.tipo] * porteDaPeca(p.tipo) * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
 
