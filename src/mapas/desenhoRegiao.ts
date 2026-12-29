@@ -2,6 +2,7 @@
  * Desenha o mapa de região num canvas, nos três estilos. Tudo sai dos dados e de um ruído fixo, então o mesmo
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
+import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio } from './assentar'
 import { LADOS, desenharPovoado, type Visao } from './casas'
 import { plantar, type Planta } from './natureza'
@@ -25,8 +26,13 @@ import {
 export const CELULA = 25
 export const LARGURA = COLUNAS * CELULA
 export const ALTURA = LINHAS * CELULA
-/** Pixels do canvas por unidade do desenho. */
-export const ESCALA = 1.2
+/**
+ * Pixels do canvas por unidade do desenho. O editor aproxima até 3 vezes: o canvas precisa de 3000 px de largura
+ * para os detalhes não borrarem no celular. Aparelho com pouca memória fica com 2000.
+ */
+export const ESCALA = typeof navigator !== 'undefined' && ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 4 ? 2 : 3
+/** Enquanto o dedo leva um lugar o mapa é redesenhado a cada passo: menor, para o arrasto continuar leve. */
+export const ESCALA_DO_RASCUNHO = 1.2
 
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
@@ -148,6 +154,11 @@ function novaTela(w: number, h: number) {
   return t
 }
 
+/** Devolve a memória de uma camada já usada: num canvas deste tamanho, são dezenas de MB cada. */
+const soltar = (c: Ctx) => {
+  c.canvas.width = c.canvas.height = 0
+}
+
 /** Preenche uma tela menor pixel a pixel e devolve-a; o desenho amplia. */
 export function porPixel(res: number, cor: (X: number, Y: number, i: number, x: number, y: number) => number[]) {
   const w = Math.round(LARGURA * res)
@@ -189,9 +200,11 @@ function fundoPergaminho(r: Regiao) {
   const ateMar = distancias(w, h, 1, (i) => !terra[i])
   return porPixel(res, (X, Y, i) => {
     const c = papel(X, Y, [222, 203, 161])
-    if (terra[i]) return ateMar[i]! < 2.2 ? [63, 45, 27] : c
+    // A beira da tinta passa em meio-tom para o papel e para a água: ampliada, a costa não vira escada.
+    if (terra[i]) return ateMar[i]! < 2.2 ? [63, 45, 27] : ateMar[i]! < 3.3 ? mistura(c, [63, 45, 27], 0.45) : c
     let mar = mistura(c, [98, 128, 122], 0.34)
     const d = ateTerra[i]!
+    if (d < 1.5) mar = mistura(mar, [63, 45, 27], 0.45)
     // Linhas d'água, mais fracas quanto mais longe da costa.
     for (const [linha, forca] of [
       [9, 0.65],
@@ -596,6 +609,7 @@ function desenharEstradas(g: Ctx, estilo: EstiloDeRegiao, estradas: XY[][]) {
     g.globalAlpha = forca
     g.drawImage(c.canvas, 0, 0, LARGURA, ALTURA)
     g.globalAlpha = 1
+    soltar(c)
   }
 }
 
@@ -678,20 +692,35 @@ function noMapa(r: Regiao, l: Lugar): XY {
   return centros().sort((a, b) => Math.hypot(a[0] - X, a[1] - Y) - Math.hypot(b[0] - X, b[1] - Y))[0]!
 }
 
+/** Quanto o relevo do pintado ergue um ponto do chão. */
+const erguer = (r: Regiao, [x, y]: XY): XY => (r.estilo === 'pintado' && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
+
+/** Onde um ponto de rio ou estrada aparece no desenho, em casas. */
+export function caminhoNaTela(r: Regiao, p: Ponto): Ponto {
+  const [x, y] = erguer(r, [p.x * CELULA, p.y * CELULA])
+  return { x: x / CELULA, y: y / CELULA }
+}
+
+/** Onde o desenho de um lugar aparece, em casas. */
+export function lugarNaTela(r: Regiao, l: Lugar): Ponto {
+  const [x, y] = noMapa(r, l)
+  return { x: x / CELULA, y: y / CELULA }
+}
+
 /** `marcado`: o lugar escolhido, que ganha um anel. */
-export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null) {
-  canvas.width = LARGURA * ESCALA
-  canvas.height = ALTURA * ESCALA
+export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA) {
+  canvas.width = LARGURA * escala
+  canvas.height = ALTURA * escala
   const g = canvas.getContext('2d')
   if (!g) return
   const estilo: EstiloDeRegiao = r.estilo
   const pintado = estilo === 'pintado'
-  g.setTransform(ESCALA, 0, 0, ESCALA, 0, 0)
+  g.setTransform(escala, 0, 0, escala, 0, 0)
   g.imageSmoothingQuality = 'high'
   g.drawImage(fundo(r), 0, 0, LARGURA, ALTURA)
   g.lineCap = g.lineJoin = 'round'
 
-  const sobeCom = ([x, y]: XY): XY => (pintado && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
+  const sobeCom = (p: XY) => erguer(r, p)
   const rios = cursos(r).map((l) => l.map(sobeCom))
   const estradas = r.estradas.map((l) => tracoEmPontos(l).map(sobeCom))
   desenharEstradas(g, estilo, estradas)
@@ -830,7 +859,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     if (!marcado) return
     const [x, y] = noMapa(r, marcado)
     const raio = Math.max(vao(marcado.tipo) + 14, marcado.tipo === 'nome' ? 0 : LADOS[marcado.tipo] * PORTE * 0.52)
-    g.strokeStyle = '#d0783f'
+    g.strokeStyle = destaque(canvas)
     g.lineWidth = 6
     g.beginPath()
     g.ellipse(x, y + 8, raio, raio * 0.65, 0, 0, 7)
@@ -844,7 +873,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     () => {
       // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
       const como = estilo === 'hexagonos' && (p.planta === 'pico' || p.planta === 'colina') ? 'mao' : visao
-      plantar(camada, p.planta, como, p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
+      plantar(camada, p.planta, como, p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, escala)
       if (!chao) return
       if (p.planta === 'pico' || p.planta === 'colina') enterrar(camada, chao, p.x, p.y - 2, p.r * 1.1, Math.round(p.r * 0.7))
       else if (p.planta !== 'pedra') enterrar(camada, chao, p.x, p.y + (p.planta === 'junco' ? 2 : 0), p.r * 0.8, p.planta === 'junco' ? 4 : 6)
@@ -856,7 +885,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     em.save()
     em.translate(l.X, l.Y)
     em.scale(porte, porte)
-    desenharPovoado(em, l.tipo, visao, 0, -6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, ESCALA)
+    desenharPovoado(em, l.tipo, visao, 0, -6, Math.round(l.x * 10) * 7919 + Math.round(l.y * 10) * 104729 + 1, escala)
     em.restore()
   }
   if (!hex)
@@ -867,6 +896,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
 
   if (chao) {
     assentar(g, camada, base, pintado ? 0.2 : 0.15)
+    soltar(camada)
     granular(g, pintado ? 0.15 : 0.1)
   }
   if (hex && chao) {
@@ -885,6 +915,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     const casario = camadaDe(g)
     for (const l of povoados) povoar(casario, l)
     assentar(g, casario, base, 0.12)
+    soltar(casario)
   }
 
   const letra = pintado ? { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)' } : {}

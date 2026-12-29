@@ -287,12 +287,59 @@ export function lugarEm(r: Regiao, p: Ponto): Lugar | null {
   return perto?.l ?? null
 }
 
-export function apagarEm(r: Regiao, p: Ponto): Regiao {
-  const lugar = lugarEm(r, p)
-  if (lugar) return { ...r, lugares: r.lugares.filter((l) => l !== lugar) }
-  for (const qual of ['estradas', 'rios'] as const) {
-    const traco = r[qual].find((l) => distanciaAoTraco(p, l) <= 1)
-    if (traco) return { ...r, [qual]: r[qual].filter((l) => l !== traco) }
+/** O risco da borracha em pontos juntos, para nada escapar entre um e outro. */
+function miudo(l: Ponto[], passo: number): Ponto[] {
+  const pontos = l.slice(0, 1)
+  for (let i = 1; i < l.length; i++) {
+    const a = l[i - 1]!
+    const b = l[i]!
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / passo))
+    for (let j = 1; j <= n; j++) pontos.push({ x: a.x + ((b.x - a.x) * j) / n, y: a.y + ((b.y - a.y) * j) / n })
   }
-  return r
+  return pontos
+}
+
+/** O que sobra de um caminho fora do risco: ele mesmo, se não foi tocado, ou os pedaços. */
+function cortar(l: Ponto[], tocado: (p: Ponto) => boolean): Ponto[][] {
+  const pedacos: Ponto[][] = [[]]
+  let mexeu = false
+  for (const p of miudo(l, 0.25))
+    if (tocado(p)) {
+      mexeu = true
+      if (pedacos[pedacos.length - 1]!.length) pedacos.push([])
+    } else pedacos[pedacos.length - 1]!.push(p)
+  if (!mexeu) return [l]
+  // Toco de menos de uma casa some junto.
+  return pedacos.filter((q) => q.length > 4).map((q) => simplificar(q, 0.1).slice(0, MAX_PONTOS).map(arredondar))
+}
+
+/**
+ * A borracha, passada pelo caminho do dedo (um toque é um caminho de um ponto). Corta rios e estradas só onde
+ * passa e tira os lugares tocados. Sem nada disso embaixo, limpa o que está por cima do terreno; sem isso
+ * também, volta o terreno para campo. `naTela` e `lugarNaTela` dizem onde cada coisa aparece desenhada.
+ */
+export function apagarCaminho(
+  r: Regiao,
+  risco: Ponto[],
+  raio: number,
+  naTela: (p: Ponto) => Ponto = (p) => p,
+  lugarNaTela: (l: Lugar) => Ponto = (l) => l,
+): Regiao {
+  const trechos = risco.length > 1 ? risco : [risco[0]!, risco[0]!]
+  const ate = (p: Ponto) => distanciaAoTraco(p, trechos)
+  const lugares = r.lugares.filter((l) => ate(lugarNaTela(l)) > Math.max(raio, 2))
+  let mudou = lugares.length !== r.lugares.length
+  const cortados = (lista: Ponto[][]) => {
+    const nova = lista.flatMap((l) => {
+      const sobra = cortar(l, (p) => ate(naTela(p)) <= raio)
+      if (sobra.length !== 1 || sobra[0] !== l) mudou = true
+      return sobra
+    })
+    return nova.length > MAX_TRACOS ? lista : nova
+  }
+  const rios = cortados(r.rios)
+  const estradas = cortados(r.estradas)
+  if (mudou) return { ...r, lugares, rios, estradas }
+  const semEnfeite = porPorCima(r, risco, 'limpar', raio)
+  return semEnfeite !== r ? semEnfeite : pintar(r, risco, 'c', raio)
 }
