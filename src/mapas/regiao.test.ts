@@ -9,6 +9,7 @@ import {
   porLugar,
   regiaoVazia,
   simplificar,
+  sobreAgua,
   tracar,
   vistaDosJogadores,
 } from './regiao'
@@ -131,5 +132,30 @@ describe('casas vistas de cima', () => {
     expect(r.casas).toBe('cima')
     expect(vistaDosJogadores(r).casas).toBe('cima')
     expect(normalizarRegiao({ ...regiaoVazia(), casas: 'outra' }).casas).toBeUndefined()
+  })
+})
+
+describe('pontes', () => {
+  const reta = [
+    { x: 0, y: 0 },
+    { x: 100, y: 0 },
+  ]
+  const entre = (de: number, ate: number) => (p: { x: number }) => p.x >= de && p.x <= ate
+
+  it('cobre o trecho na água e um pedaço de cada margem', () => {
+    const pontes = sobreAgua(reta, entre(40, 60), 5)
+    expect(pontes).toHaveLength(1)
+    expect(pontes[0]![0]).toEqual({ x: 30, y: 0 })
+    expect(pontes[0]!.at(-1)).toEqual({ x: 70, y: 0 })
+  })
+
+  it('travessias coladas viram uma ponte só, e separadas viram duas', () => {
+    const duas = (de: number) => (p: { x: number }) => entre(10, 20)(p) || entre(de, de + 10)(p)
+    expect(sobreAgua(reta, duas(30), 5)).toHaveLength(1)
+    expect(sobreAgua(reta, duas(70), 5)).toHaveLength(2)
+  })
+
+  it('não faz ponte em terra firme', () => {
+    expect(sobreAgua(reta, () => false, 5)).toEqual([])
   })
 })

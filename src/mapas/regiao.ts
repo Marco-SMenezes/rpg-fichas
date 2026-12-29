@@ -177,6 +177,30 @@ export function distancia(p: Ponto, a: Ponto, b: Ponto): number {
 }
 export const distanciaAoTraco = (p: Ponto, l: Ponto[]) => l.slice(1).reduce((m, b, i) => Math.min(m, distancia(p, l[i]!, b)), Infinity)
 
+/**
+ * Os trechos de um caminho que passam sobre água e viram ponte, já com um pedaço de cada margem.
+ * `passo` é a distância entre os pontos conferidos, e `margem`, quantos deles sobram de cada lado.
+ */
+export function sobreAgua(caminho: Ponto[], molhado: (p: Ponto) => boolean, passo: number, margem = 2): Ponto[][] {
+  const pontos: Ponto[] = caminho.slice(0, 1)
+  for (let i = 1; i < caminho.length; i++) {
+    const a = caminho[i - 1]!
+    const b = caminho[i]!
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / passo))
+    for (let j = 1; j <= n; j++) pontos.push({ x: a.x + ((b.x - a.x) * j) / n, y: a.y + ((b.y - a.y) * j) / n })
+  }
+  const trechos: [number, number][] = []
+  pontos.forEach((p, i) => {
+    if (!molhado(p)) return
+    const [de, ate] = [Math.max(0, i - margem), Math.min(pontos.length - 1, i + margem)]
+    const ultimo = trechos[trechos.length - 1]
+    // Duas travessias coladas são uma ponte só.
+    if (ultimo && de <= ultimo[1] + 1) ultimo[1] = ate
+    else trechos.push([de, ate])
+  })
+  return trechos.map(([de, ate]) => pontos.slice(de, ate + 1))
+}
+
 /** As casas que o pincel alcança ao longo do risco. */
 function casasDoRisco(caminho: Ponto[], raio: number): number[] {
   const trechos = caminho.length > 1 ? caminho : [caminho[0]!, caminho[0]!]

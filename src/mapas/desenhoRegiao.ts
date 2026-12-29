@@ -9,8 +9,10 @@ import {
   COLUNAS,
   LINHAS,
   POR_CIMA,
+  distancia,
   distanciaAoTraco,
   porCimaEm,
+  sobreAgua,
   type EstiloDeRegiao,
   type Lugar,
   type Ponto,
@@ -502,6 +504,155 @@ function fundo(r: Regiao) {
 
 const tracoEmPontos = (l: Ponto[]) => suave(l.map((p) => [p.x * CELULA, p.y * CELULA] as XY))
 
+/** Largura do rio em cada trecho: cresce da nascente até a foz. */
+const larguraDoRio = (i: number, n: number) => 3 + 11 * (i / n)
+
+/**
+ * Onde o rio aparece, conforme a terra debaixo dele: a beira de areia para na costa, e a água entra um pouco
+ * no mar, sumindo, para os dois serem uma água só.
+ */
+let fozes: { terreno: string; beira: HTMLCanvasElement; agua: HTMLCanvasElement } | null = null
+function mascaras(r: Regiao) {
+  if (fozes?.terreno === r.terreno) return fozes
+  const res = 0.5
+  const w = Math.round(LARGURA * res)
+  const h = Math.round(ALTURA * res)
+  const telas = [novaTela(w, h), novaTela(w, h)] as const
+  const imagens = telas.map((t) => t.getContext('2d')!.createImageData(w, h)) as [ImageData, ImageData]
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) {
+      const q = quanto(r, 'cmhsb', x / res, y / res, ...torto(x / res, y / res))
+      imagens[0].data[i * 4 + 3] = ((q - 0.45) / 0.15) * 255
+      imagens[1].data[i * 4 + 3] = ((q - 0.15) / 0.35) * 255
+    }
+  telas.forEach((t, i) => t.getContext('2d')!.putImageData(imagens[i]!, 0, 0))
+  return (fozes = { terreno: r.terreno, beira: telas[0], agua: telas[1] })
+}
+
+/**
+ * Os rios todos de uma vez: primeiro as beiras e depois as águas, cada uma numa camada só, para os que se
+ * cruzam virarem um rio só.
+ */
+function desenharRios(g: Ctx, r: Regiao, rios: XY[][]) {
+  if (!rios.length) return
+  const { beira, agua } = mascaras(r)
+  const pergaminho = r.estilo === 'pergaminho'
+  const camadas =
+    r.estilo === 'pintado'
+      ? ([
+          [6, '#b2a070', 0.75, beira],
+          [0, '#3f7180', 1, agua],
+        ] as const)
+      : ([
+          [3.4, pergaminho ? TINTA : '#3d656b', 1, beira],
+          [0, pergaminho ? '#93a9a0' : '#5c8d93', 1, agua],
+        ] as const)
+  for (const [extra, cor, forca, mascara] of camadas) {
+    const c = camadaDe(g)
+    c.strokeStyle = cor
+    for (const l of rios)
+      for (let i = 0; i < l.length - 1; i++) {
+        c.lineWidth = larguraDoRio(i, l.length) + extra
+        linha(c, [l[i]!, l[i + 1]!])
+        c.stroke()
+      }
+    c.globalCompositeOperation = 'destination-in'
+    c.drawImage(mascara, 0, 0, LARGURA, ALTURA)
+    g.globalAlpha = forca
+    g.drawImage(c.canvas, 0, 0, LARGURA, ALTURA)
+    g.globalAlpha = 1
+  }
+}
+
+/** As estradas também vão juntas: o contorno de todas antes do miolo, para os cruzamentos se emendarem. */
+function desenharEstradas(g: Ctx, estilo: EstiloDeRegiao, estradas: XY[][]) {
+  if (!estradas.length) return
+  if (estilo !== 'pintado') {
+    g.strokeStyle = '#7a3f26'
+    g.lineWidth = 3.6
+    g.setLineDash([11, 8])
+    for (const l of estradas) {
+      linha(g, l)
+      g.stroke()
+    }
+    g.setLineDash([])
+    return
+  }
+  for (const [largura, cor, forca] of [
+    [6.5, '#322414', 0.5],
+    [3.2, '#cfb27c', 1],
+  ] as const) {
+    const c = camadaDe(g)
+    c.strokeStyle = cor
+    c.lineWidth = largura
+    for (const l of estradas) {
+      linha(c, l)
+      c.stroke()
+    }
+    g.globalAlpha = forca
+    g.drawImage(c.canvas, 0, 0, LARGURA, ALTURA)
+    g.globalAlpha = 1
+  }
+}
+
+/** Onde a estrada passa sobre o mar ou um rio, ela vira ponte. */
+function desenharPontes(g: Ctx, r: Regiao, estradas: XY[][], rios: XY[][]) {
+  const molhado = ({ x, y }: Ponto) =>
+    quanto(r, 'cmhsb', x, y, ...torto(x, y)) < 0.42 ||
+    rios.some((l) =>
+      l.some((p, i) => {
+        const q = l[i + 1]
+        return !!q && distancia({ x, y }, { x: p[0], y: p[1] }, { x: q[0], y: q[1] }) < larguraDoRio(i, l.length) / 2 + 1
+      }),
+    )
+  const pontes = estradas.flatMap((l) =>
+    sobreAgua(
+      l.map(([x, y]) => ({ x, y })),
+      molhado,
+      3,
+      3,
+    ).map((t) => t.map((p) => [p.x, p.y] as XY)),
+  )
+  if (!pontes.length) return
+  const pintado = r.estilo === 'pintado'
+  const [borda, tabua, fresta] = pintado ? ['#3a281a', '#a67c4e', 'rgba(58,40,26,.75)'] : [TINTA, '#d8bd8a', TINTA]
+  const riscar = (largura: number, cor: string, desce = 0) => {
+    g.strokeStyle = cor
+    g.lineWidth = largura
+    for (const l of pontes) {
+      linha(g, desce ? l.map(([x, y]) => [x, y + desce] as XY) : l)
+      g.stroke()
+    }
+  }
+  g.save()
+  g.lineCap = 'butt'
+  riscar(14, 'rgba(10,20,24,.35)', 5)
+  riscar(14, borda)
+  riscar(9, tabua)
+  g.lineWidth = 1.2
+  g.strokeStyle = fresta
+  // Onde duas pontes se cruzam o tabuleiro fica liso, sem tábua de uma por cima da outra.
+  const noCruzamento = (l: XY[], [x, y]: XY) => pontes.some((o) => o !== l && o.some(([a, b]) => Math.hypot(a - x, b - y) < 8))
+  for (const l of pontes)
+    for (let i = 1; i < l.length - 1; i++) {
+      if (noCruzamento(l, l[i]!)) continue
+      const [a, b] = [l[i - 1]!, l[i + 1]!]
+      const n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      const [nx, ny] = [-(b[1] - a[1]) / n, (b[0] - a[0]) / n]
+      const [x, y] = l[i]!
+      linha(g, [
+        [x - nx * 4.5, y - ny * 4.5],
+        [x + nx * 4.5, y + ny * 4.5],
+      ])
+      g.stroke()
+      // Os esteios da amurada.
+      if (i % 4 !== 1) continue
+      g.fillStyle = borda
+      for (const lado of [-7, 7]) g.fillRect(x + nx * lado - 2, y + ny * lado - 2, 4, 4)
+    }
+  g.restore()
+}
+
 /** Como cada enfeite posto por cima se espalha. */
 const ENFEITES: Record<
   Exclude<PorCima, 'limpar'>,
@@ -537,44 +688,16 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   g.lineCap = g.lineJoin = 'round'
 
   const sobeCom = ([x, y]: XY): XY => (pintado && relevo ? [x, y - relevo.altura[noRelevo(x, y)]!] : [x, y])
-  const rios = r.rios.map((l) => tremida(tracoEmPontos(l), 0.14, 2).map(sobeCom))
+  const rios = r.rios.map((l) => {
+    const p = tracoEmPontos(l)
+    // Riscado do mar para a terra, o rio é virado: a foz larga fica sempre na água.
+    if (!emTerra(r, ...p[0]!) && emTerra(r, ...p[p.length - 1]!)) p.reverse()
+    return tremida(p, 0.14, 2).map(sobeCom)
+  })
   const estradas = r.estradas.map((l) => tracoEmPontos(l).map(sobeCom))
-  for (const l of rios) {
-    const camadas: [number, string][] = pintado
-      ? [
-          [6, 'rgba(178,160,112,.75)'],
-          [0, '#3f7180'],
-        ]
-      : [
-          [3.4, estilo === 'pergaminho' ? TINTA : '#3d656b'],
-          [0, estilo === 'pergaminho' ? '#93a9a0' : '#5c8d93'],
-        ]
-    for (const [extra, cor] of camadas) {
-      g.strokeStyle = cor
-      for (let i = 0; i < l.length - 1; i++) {
-        g.lineWidth = 3 + 11 * (i / l.length) + extra
-        linha(g, [l[i]!, l[i + 1]!])
-        g.stroke()
-      }
-    }
-  }
-  for (const l of estradas) {
-    linha(g, l)
-    if (pintado) {
-      g.strokeStyle = 'rgba(50,36,20,.5)'
-      g.lineWidth = 6.5
-      g.stroke()
-      g.strokeStyle = '#cfb27c'
-      g.lineWidth = 3.2
-      g.stroke()
-    } else {
-      g.strokeStyle = '#7a3f26'
-      g.lineWidth = 3.6
-      g.setLineDash([11, 8])
-      g.stroke()
-      g.setLineDash([])
-    }
-  }
+  desenharRios(g, r, rios)
+  desenharEstradas(g, estilo, estradas)
+  desenharPontes(g, r, estradas, rios)
 
   // Árvores, serras e tufos não cobrem rio, estrada nem lugar.
   // Nos hexágonos, o povoado ocupa a casa em que está.
