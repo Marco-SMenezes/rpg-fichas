@@ -751,7 +751,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
         const sobreMonte = !monte && (t === 's' || t === 'h' || !!(porCimaEm(porCima, i) & 48))
         // Pedras e juncos ganham um pouco de frente para não sumirem sob as copas.
         // Visto de cima o monte vem depois do que está em volta (ver abaixo), e o posto por cima passa dele.
-        const sobe = sobreMonte ? (visaoDe(r) === 'cima' ? 130 : 60) : planta === 'pedra' || planta === 'junco' ? 14 : 0
+        const sobe = sobreMonte ? 60 : planta === 'pedra' || planta === 'junco' ? 14 : 0
         fila.push({ planta, x, y, r: raio, posto: true, sobre: sobe })
       }
     }
@@ -779,7 +779,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
     }
     // Visto de cima, o monte fica em volta do próprio centro: entra na fila pela beira de baixo, para
     // as árvores e pedras que caem dentro dele não aparecerem por cima.
-    const ordem = monteDeCima(p.planta) ? y + p.r : visao === 'cima' && p.posto ? y + (p.sobre ?? 0) : y
+    const ordem = monteDeCima(p.planta) ? y + p.r : y
     naTela.push({ planta: p.planta, x: p.x, y, r: p.r, ordem })
   }
   const povoados = lugares.filter((l): l is typeof l & { tipo: Exclude<TipoDeLugar, 'nome'> } => l.tipo !== 'nome').sort((a, b) => a.Y - b.Y)
