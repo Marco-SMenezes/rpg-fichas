@@ -2,7 +2,7 @@
  * A muralha inteira em pé: panos, torres e portões, postos na fila do que se desenha de trás para a frente. É a
  * mesma no mapa de cidade e nos povoados do mapa de região.
  */
-import type { pincel } from './casas'
+import type { pincel, Visao } from './casas'
 import { cortarTraco, torresDa, type Cidade, type Portao } from './cidade'
 import {
   altoDoCanto,
@@ -178,7 +178,7 @@ export function muralhaEmPe(
   camada: Ctx,
   pincelDaTorre: ReturnType<typeof pincel>['torre'],
   fila: [number, () => void][],
-  c: Pick<Cidade, 'visao' | 'muralhas' | 'torresPostas' | 'torresTiradas'>,
+  c: Pick<Cidade, 'muralhas' | 'torresPostas' | 'torresTiradas'> & { visao: Visao },
   portoes: Portao[],
   outrosVaos: (Ponto & { raio: number })[] = [],
   /** Onde ficam as torres; sem isso, as da cidade (`torresDa`). */

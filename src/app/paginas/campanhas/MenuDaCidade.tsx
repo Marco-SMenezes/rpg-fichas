@@ -1,16 +1,7 @@
 /** Menu vertical do mapa de cidade, como o do mapa de batalha: ícones desenhados do próprio mapa. */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { desenharPeca, pincel } from '../../../mapas/casas'
-import {
-  DA_ARVORE,
-  GROSSURAS,
-  TAMANHOS,
-  TIPOS_DE_PECA,
-  type ModeloDeArvore,
-  type Peca,
-  type TipoDePeca,
-  type VisaoDaCidade,
-} from '../../../mapas/cidade'
+import { desenharPeca, pincel, type Visao } from '../../../mapas/casas'
+import { DA_ARVORE, GROSSURAS, TAMANHOS, TIPOS_DE_PECA, type ModeloDeArvore, type Peca, type TipoDePeca } from '../../../mapas/cidade'
 import { QUANTIDADES, type Quantidade } from '../../../mapas/floresta'
 import { folhasDoPortao } from '../../../mapas/muralhaEmPe'
 import { casaDoPortao, cobertoDeCima, pedacoDoMuro } from '../../../mapas/muralha'
@@ -77,7 +68,7 @@ const MAIOR = Math.max(...TAMANHOS.map((t) => t.vezes))
 /** O que muda o desenho de um quadrinho; o resto é o de sempre. */
 export type Amostra = Pick<Peca, 'tipo'> & Partial<Pick<Peca, 'formato' | 'tamanho' | 'telhado' | 'parede' | 'semente'>>
 /** Desenha a peça numa folha grande, mede o que foi pintado e enquadra: nada fica cortado. */
-function enquadrar(g: CanvasRenderingContext2D, amostra: Amostra, visao: VisaoDaCidade, vezes: number) {
+function enquadrar(g: CanvasRenderingContext2D, amostra: Amostra, visao: Visao, vezes: number) {
   folha ??= Object.assign(document.createElement('canvas'), { width: FOLHA, height: FOLHA })
   const f = folha.getContext('2d', { willReadFrequently: true })
   if (!f) return
@@ -101,7 +92,7 @@ function enquadrar(g: CanvasRenderingContext2D, amostra: Amostra, visao: VisaoDa
 }
 
 /** A peça desenhada como no mapa. Com `tamanho`, o quadrinho encolhe junto, para comparar um com o outro. */
-export function DesenhoDaPeca({ visao, tamanho, ...amostra }: Amostra & { visao: VisaoDaCidade }) {
+export function DesenhoDaPeca({ visao, tamanho, ...amostra }: Amostra & { visao: Visao }) {
   const { tipo, formato, telhado, parede, semente } = amostra
   const vezes = tamanho ? TAMANHOS.find((t) => t.tipo === tamanho)!.vezes / MAIOR : 1
   // A praça é chão: quem a desenha é o mapa, não o pincel das construções.
@@ -142,7 +133,7 @@ function faixa(g: CanvasRenderingContext2D, beira: string, fundo: string, largur
 interface Props {
   ferramenta: FerramentaDeCidade
   tipo: TipoDePeca
-  visao: VisaoDaCidade
+  visao: Visao
   larguraDaRua: number
   larguraDoRio: number
   muralha: FormaDeMuralha

@@ -402,3 +402,21 @@ test('as árvores enchem a área por onde o dedo passa e a borracha tira um peda
   await expect.poll(arvores).toBe(cheia)
   expect(erros).toEqual([])
 })
+
+test('a vista Escuro guarda o ângulo e desenha com as texturas', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Gerar', exact: true }).click()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: Cidade & { deCima?: boolean } }).dados
+  await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
+  await abrirAjustes(page)
+  const textura = page.waitForResponse((r) => /telhado.*\.jpg/.test(r.url()) && r.ok())
+  await page.getByRole('button', { name: 'Escuro', exact: true }).click()
+  await textura
+  await expect.poll(() => dados().visao).toBe('escuro')
+  await page.getByRole('button', { name: 'De cima', exact: true }).click()
+  await expect.poll(() => dados().deCima).toBe(true)
+  expect(erros).toEqual([])
+})

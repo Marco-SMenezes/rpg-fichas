@@ -131,8 +131,13 @@ export const VISOES = [
   { tipo: 'mao', nome: 'À mão' },
   { tipo: 'pintado', nome: 'Com fachada' },
   { tipo: 'cima', nome: 'Vista de cima' },
+  { tipo: 'escuro', nome: 'Escuro' },
 ] as const
 export type VisaoDaCidade = (typeof VISOES)[number]['tipo']
+/** De onde se olha o desenho. A vista escura não é um ângulo: ela usa o de frente ou, com `deCima`, o de cima. */
+export function anguloDa(c: { visao: VisaoDaCidade; deCima?: boolean }): Exclude<VisaoDaCidade, 'escuro'> {
+  return c.visao !== 'escuro' ? c.visao : c.deCima ? 'cima' : 'pintado'
+}
 
 export const TAMANHOS_DE_CIDADE = [
   { tipo: 'aldeia', nome: 'Aldeia' },
@@ -226,6 +231,8 @@ export function costaDoMar(lado: LadoDoMar, adentro = 0): Ponto[] {
 export interface Cidade {
   cidade: 1
   visao: VisaoDaCidade
+  /** Só na vista escura: olhar de cima em vez de frente. */
+  deCima?: boolean
   ruas: PontoDoTraco[][]
   rios: PontoDoTraco[][]
   muralhas: Ponto[][]
@@ -329,6 +336,7 @@ export function normalizarCidade(dados: unknown): Cidade {
   return {
     cidade: 1,
     visao: VISOES.find((v) => v.tipo === d.visao)?.tipo ?? 'pintado',
+    ...(d.deCima === true && { deCima: true }),
     ruas: tracos(d.ruas),
     rios: tracos(d.rios),
     muralhas: tracos(d.muralhas),
@@ -366,10 +374,11 @@ export function normalizarCidade(dados: unknown): Cidade {
  * que foi revelado (ou de tudo, com o mapa todo). O nome que não foi revelado não sai daqui.
  */
 export function vistaDosJogadoresDaCidade(c: Cidade): Cidade {
-  const { visao, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo } = c
+  const { visao, deCima, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo } = c
   return {
     cidade: 1,
     visao,
+    ...(deCima && { deCima }),
     ruas,
     rios,
     muralhas,
@@ -622,9 +631,10 @@ export function torresDa(c: ComTorres): Ponto[] {
 }
 
 /** A torre sob o dedo. Ela sobe a partir do pé, então tocar no telhado também vale; a da frente ganha. */
-export function torreEm(c: ComTorres & Pick<Cidade, 'visao'>, p: Ponto): Ponto | null {
-  const acima = c.visao === 'cima' ? 30 : 80
-  const abaixo = c.visao === 'cima' ? 30 : 24
+export function torreEm(c: ComTorres & Pick<Cidade, 'visao' | 'deCima'>, p: Ponto): Ponto | null {
+  const deCima = anguloDa(c) === 'cima'
+  const acima = deCima ? 30 : 80
+  const abaixo = deCima ? 30 : 24
   return (
     torresDa(c)
       .filter((t) => Math.abs(p.x - t.x) <= 30 && p.y >= t.y - acima && p.y <= t.y + abaixo)

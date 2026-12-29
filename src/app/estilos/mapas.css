@@ -1168,3 +1168,11 @@ html:has(.editor-mapa) {
 .regiao__numeros span {
   font-variant-numeric: tabular-nums;
 }
+
+/* O quadrinho da vista "Escuro": o mesmo desenho, apagado. */
+.cidade__amostra-escura {
+  display: contents;
+}
+.cidade__amostra-escura > * {
+  filter: brightness(0.62) saturate(0.65);
+}

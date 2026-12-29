@@ -3,7 +3,7 @@
  * cima e as ameias nas duas beiras. A câmera é a das casas e das torres: olha do sul, de cima. O pano deitado
  * mostra a frente; o que desce o mapa mostra só o alto, e a altura dele aparece na sombra, à direita.
  */
-import type { VisaoDaCidade } from './cidade'
+import type { Visao } from './casas'
 import type { Ponto } from './regiao'
 
 type Ctx = CanvasRenderingContext2D
@@ -21,7 +21,7 @@ const CORES = {
 }
 type Tons = (typeof CORES)['pintado']
 
-function angulos(visao: VisaoDaCidade) {
+function angulos(visao: Visao) {
   const elev = ((visao === 'mao' ? 33 : 37) * Math.PI) / 180
   return { sen: Math.sin(elev), cos: Math.cos(elev) }
 }
@@ -51,7 +51,7 @@ function rumo(a: Ponto, b: Ponto, sen: number) {
 }
 
 /** A sombra de um pano inteiro, antes de tudo o que fica em pé: pedaço a pedaço, as emendas escureciam. */
-export function sombraDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade) {
+export function sombraDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: Visao) {
   const tons = CORES[visao === 'mao' ? 'mao' : 'pintado']
   const [dx, dy] = visao === 'cima' ? [13, 7] : [ALTURA_DO_MURO * 0.8, 5]
   poligono(
@@ -82,7 +82,7 @@ interface Corpo {
 }
 
 /** Um bloco pequeno virado como o muro: comprido no sentido dele, com o alto e as faces que se veem. */
-function ameia(g: Ctx, [x, y]: XY, { ux, uy }: { ux: number; uy: number }, visao: VisaoDaCidade, tons: Tons) {
+function ameia(g: Ctx, [x, y]: XY, { ux, uy }: { ux: number; uy: number }, visao: Visao, tons: Tons) {
   const { sen, cos } = angulos(visao)
   const [nx, ny] = [-uy, ux]
   const [meioC, meiaG, h] = [3.2, 2.7, 6 * cos]
@@ -104,7 +104,7 @@ function ameia(g: Ctx, [x, y]: XY, { ux, uy }: { ux: number; uy: number }, visao
 }
 
 /** Um bloco de parede de `a` até `b` (no chão do mapa). */
-function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
+function bloco(g: Ctx, a: Ponto, b: Ponto, visao: Visao, o: Corpo) {
   const { sen, cos } = angulos(visao)
   const { ux, uy } = rumo(a, b, sen)
   const [nx, ny] = [-uy, ux]
@@ -169,13 +169,13 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
   g.restore()
 }
 
-const tonsDa = (visao: VisaoDaCidade) => CORES[visao === 'mao' ? 'mao' : 'pintado']
+const tonsDa = (visao: Visao) => CORES[visao === 'mao' ? 'mao' : 'pintado']
 
 /**
  * No canto, o pano que desce o mapa nasce na face da frente do pano deitado, meia grossura abaixo do eixo.
  * Nascendo no eixo, o lado dele riscava essa face por cima.
  */
-export function encaixeNoCanto(a: Ponto, b: Ponto, panos: Ponto[][], visao: VisaoDaCidade): [Ponto, Ponto] {
+export function encaixeNoCanto(a: Ponto, b: Ponto, panos: Ponto[][], visao: Visao): [Ponto, Ponto] {
   const deitado = (p: Ponto, q: Ponto) => Math.abs(q.y - p.y) <= Math.abs(q.x - p.x) * 0.4
   if (deitado(a, b)) return [a, b]
   const emCanto = (p: Ponto) =>
@@ -193,7 +193,7 @@ export function pedacoDoMuro(
   g: Ctx,
   a: Ponto,
   b: Ponto,
-  visao: VisaoDaCidade,
+  visao: Visao,
   pontas: [boolean, boolean] = [true, true],
   desde = 0,
   porta?: Ponto,
@@ -215,10 +215,10 @@ export interface Ameia {
 
 const PASSO = 14
 /** A que distância do eixo vai a fila de ameias. */
-const filaDeAmeias = (visao: VisaoDaCidade) => (visao === 'cima' ? 8 : (GROSSO / 2) * 0.8)
+const filaDeAmeias = (visao: Visao) => (visao === 'cima' ? 8 : (GROSSO / 2) * 0.8)
 
 /** Uma linha do alto de um pano que sai de `p` no rumo `r`, a `dist` do eixo, do lado `s`: um ponto, o rumo no mapa e no chão. */
-function beira(p: Ponto, r: number, s: number, visao: VisaoDaCidade, dist: number) {
+function beira(p: Ponto, r: number, s: number, visao: Visao, dist: number) {
   const sen = visao === 'cima' ? 1 : angulos(visao).sen
   const [dx, dy] = [Math.cos(r), Math.sin(r)]
   const { ux, uy } = rumo(p, { x: p.x + dx, y: p.y + dy }, sen)
@@ -230,7 +230,7 @@ function beira(p: Ponto, r: number, s: number, visao: VisaoDaCidade, dist: numbe
  * Onde começa a linha do lado `s` do pano que sai do canto `p`: no encontro com a beira do vizinho daquele
  * lado. Por fora da dobra isso passa do canto (negativo); por dentro, fica antes dele.
  */
-export function inicioDaBeira(p: Ponto, r: number, s: number, rumos: number[], visao: VisaoDaCidade, dist = filaDeAmeias(visao)): number {
+export function inicioDaBeira(p: Ponto, r: number, s: number, rumos: number[], visao: Visao, dist = filaDeAmeias(visao)): number {
   const volta = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
   const vizinhos = rumos.filter((q) => volta(q - r) > 0.01 && volta(r - q) > 0.01)
   if (!vizinhos.length) return 0
@@ -244,7 +244,7 @@ export function inicioDaBeira(p: Ponto, r: number, s: number, rumos: number[], v
  * As ameias de um lado do pano, de `p` para o rumo `r`, a passos iguais entre `de` e `ate` (medidos no eixo),
  * com uma em cada ponta: assim cada quina ganha a sua.
  */
-export function ameiasDoLado(p: Ponto, r: number, s: number, de: number, ate: number, visao: VisaoDaCidade): (Ameia & { d: number })[] {
+export function ameiasDoLado(p: Ponto, r: number, s: number, de: number, ate: number, visao: Visao): (Ameia & { d: number })[] {
   const b = beira(p, r, s, visao, filaDeAmeias(visao))
   const n = Math.max(1, Math.round((ate - de) / PASSO))
   return Array.from({ length: n + 1 }, (_, i) => {
@@ -254,7 +254,7 @@ export function ameiasDoLado(p: Ponto, r: number, s: number, de: number, ate: nu
 }
 
 /** A parede do canto sem torre, que fecha o dente entre os dois panos. O alto é de `altoDoCanto`. */
-export function cantoDoMuro(g: Ctx, p: Ponto, rumos: number[], visao: VisaoDaCidade) {
+export function cantoDoMuro(g: Ctx, p: Ponto, rumos: number[], visao: Visao) {
   const tons = tonsDa(visao)
   const { sen, cos } = angulos(visao)
   const m = GROSSO / 2
@@ -278,7 +278,7 @@ export function cantoDoMuro(g: Ctx, p: Ponto, rumos: number[], visao: VisaoDaCid
  * O caminho do canto, numa peça só: passa por cima das pontas dos panos, para as beiras seguirem de um no outro
  * e as ameias contornarem a dobra. Vai depois dos panos que se encontram ali.
  */
-export function altoDoCanto(g: Ctx, p: Ponto, rumos: number[], prontas: Ameia[], visao: VisaoDaCidade) {
+export function altoDoCanto(g: Ctx, p: Ponto, rumos: number[], prontas: Ameia[], visao: Visao) {
   const tons = tonsDa(visao)
   const { sen, cos } = angulos(visao)
   const m = GROSSO / 2
@@ -340,7 +340,7 @@ function portaDeMadeira(g: Ctx, na: (t: number, v: number) => XY, meia: number, 
  * O giro que alinha o portão coberto ao pano: a casa vira junto com o muro, sempre sem dar as costas. No pano que
  * desce o mapa a porta fica de perfil.
  */
-export function giroNoMuro({ dx, dy }: { dx: number; dy: number }, visao: VisaoDaCidade) {
+export function giroNoMuro({ dx, dy }: { dx: number; dy: number }, visao: Visao) {
   const giro = Math.atan2(dy / angulos(visao).sen, dx)
   if (giro > Math.PI / 2 + 0.01) return giro - Math.PI
   return giro < -Math.PI / 2 + 0.01 ? giro + Math.PI : giro
@@ -349,7 +349,7 @@ export function giroNoMuro({ dx, dy }: { dx: number; dy: number }, visao: VisaoD
 /**
  * O portão coberto: uma construção só, montada em três dimensões e girada no chão com o muro. `em` é o meio dela.
  */
-export function casaDoPortao(g: Ctx, em: Ponto, meiaL: number, giro: number, telha: string, visao: VisaoDaCidade) {
+export function casaDoPortao(g: Ctx, em: Ponto, meiaL: number, giro: number, telha: string, visao: Visao) {
   const tons = tonsDa(visao)
   const { sen, cos } = angulos(visao)
   const [c, s] = [Math.cos(giro), Math.sin(giro)]
@@ -401,7 +401,7 @@ export function casaDoPortao(g: Ctx, em: Ponto, meiaL: number, giro: number, tel
 }
 
 /** O portão coberto na vista de cima: o telhado sobre o vão, com a cumeeira no sentido da passagem. */
-export function cobertoDeCima(g: Ctx, a: Ponto, b: Ponto, telha: string, visao: VisaoDaCidade) {
+export function cobertoDeCima(g: Ctx, a: Ponto, b: Ponto, telha: string, visao: Visao) {
   const tons = tonsDa(visao)
   const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
   const [nx, ny] = [(-(b.y - a.y) / d) * 20, ((b.x - a.x) / d) * 20]
@@ -430,7 +430,7 @@ export function cobertoDeCima(g: Ctx, a: Ponto, b: Ponto, telha: string, visao: 
  * O pano que sai de uma torre para baixo do mapa vem para a frente dela: começa na face da torre, e não no eixo,
  * e é desenhado por cima. Escondido atrás, a torre parecia pousada sobre a muralha.
  */
-export function saiDaTorre(a: Ponto, b: Ponto, raio: number, visao: VisaoDaCidade): Ponto {
+export function saiDaTorre(a: Ponto, b: Ponto, raio: number, visao: Visao): Ponto {
   const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
   const [ux, uy] = [(b.x - a.x) / d, (b.y - a.y) / d]
   const anda = Math.min(d / 2, 0.8 / Math.hypot(ux / raio, uy / (raio * angulos(visao).sen)))
@@ -441,7 +441,7 @@ export function saiDaTorre(a: Ponto, b: Ponto, raio: number, visao: VisaoDaCidad
  * Onde um pano que desce o mapa encosta na torre, e a porta dele ali. Cada caminho tem a sua porta, na face da torre
  * virada para ele: a soleira é a própria beira do caminho, então não sobra degrau.
  */
-export function chegadaNaTorre(torre: Ponto, outro: Ponto, raio: number, visao: VisaoDaCidade) {
+export function chegadaNaTorre(torre: Ponto, outro: Ponto, raio: number, visao: Visao) {
   const { sen } = angulos(visao)
   const { ux, uy } = rumo(torre, outro, sen)
   // Um pouco para dentro da beira: a porta fica inteira dentro do corpo da torre.
@@ -452,7 +452,7 @@ export function chegadaNaTorre(torre: Ponto, outro: Ponto, raio: number, visao: 
   return { pe, aoLongo: [-uy * lado, ux * sen * lado] as XY, escala: Math.max(0.75, raio / 28) }
 }
 
-export function portaDaTorre(g: Ctx, { pe, aoLongo, escala }: ReturnType<typeof chegadaNaTorre>, visao: VisaoDaCidade) {
+export function portaDaTorre(g: Ctx, { pe, aoLongo, escala }: ReturnType<typeof chegadaNaTorre>, visao: Visao) {
   const tons = tonsDa(visao)
   const chao = pe.y - ALTURA_DO_MURO * angulos(visao).cos
   /** Um ponto da face: `t` ao longo dela, `v` para cima. */
@@ -480,7 +480,7 @@ export function portaDaTorre(g: Ctx, { pe, aoLongo, escala }: ReturnType<typeof 
 export const desceDe = (a: Ponto, b: Ponto) => b.y - a.y > Math.abs(b.x - a.x) * 0.35
 
 /** Outra cara para o portão lateral: as folhas de madeira fechadas na linha do muro, vistas do alto. */
-export function folhasNoPano(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade) {
+export function folhasNoPano(g: Ctx, a: Ponto, b: Ponto, visao: Visao) {
   bloco(g, a, b, visao, { alto: 34, grosso: 16, tons: CORES.madeira, ameias: false, pontas: [false, true], desde: 0 })
   const sobe = 34 * angulos(visao).cos
   const x = a.x
@@ -493,7 +493,7 @@ export function folhasNoPano(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade) {
 }
 
 /** A sombra de uma torre, no chão e antes da muralha: desenhada junto com a torre, ela manchava os panos. */
-export function sombraDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: VisaoDaCidade) {
+export function sombraDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: Visao) {
   const tons = tonsDa(visao)
   const comprido = (alto + raio) * 0.55
   const [dx, dy] = [comprido * 0.85, comprido * (visao === 'cima' ? 0.55 : 0.15)]
@@ -521,7 +521,7 @@ function casco(pontos: XY[]): XY[] {
 }
 
 /** O mesmo traço escuro da muralha em volta do corpo e do telhado da torre. */
-export function contornoDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: VisaoDaCidade) {
+export function contornoDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: Visao) {
   const tons = tonsDa(visao)
   const cima = visao === 'cima'
   const { sen, cos } = cima ? { sen: 1, cos: 0 } : angulos(visao)

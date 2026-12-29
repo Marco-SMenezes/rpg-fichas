@@ -1,0 +1,367 @@
+/**
+ * A vista "Escuro": os mesmos desenhos das outras vistas, sobre chão de pedra, com textura, cor apagada e sombra
+ * comprida. As texturas são da Poly Haven (CC0). Tudo é feito com as misturas do próprio canvas, sem varrer
+ * ponto por ponto, para redesenhar rápido no celular.
+ */
+import calcada from './texturas/calcada.jpg'
+import praca from './texturas/praca.jpg'
+import tabua from './texturas/tabua.jpg'
+import telhado from './texturas/telhado.jpg'
+import terra from './texturas/terra.jpg'
+import { ALTURA_DA_CIDADE as A, CONSTRUCOES, LARGURA_DA_CIDADE as L, larguraDoTraco, noMar, raioDaPeca, type Cidade, type Peca } from './cidade'
+import { distanciaAoTraco, type Ponto } from './regiao'
+
+type Ctx = CanvasRenderingContext2D
+type XY = [number, number]
+
+const ARQUIVOS = { calcada, praca, tabua, telhado, terra }
+type Textura = keyof typeof ARQUIVOS
+
+const imagens = new Map<Textura, HTMLImageElement>()
+let carregando: Promise<void> | null = null
+
+export const texturasProntas = () => imagens.size === Object.keys(ARQUIVOS).length
+
+/** Se uma falhar (sem rede), a próxima vez tenta de novo. */
+export function carregarTexturas(): Promise<void> {
+  carregando ??= Promise.all(
+    Object.entries(ARQUIVOS).map(async ([nome, arquivo]) => {
+      const img = new Image()
+      img.src = arquivo
+      await img.decode()
+      imagens.set(nome as Textura, img)
+    }),
+  ).then(
+    () => undefined,
+    (erro) => {
+      carregando = null
+      throw erro
+    },
+  )
+  return carregando
+}
+
+function tela(l: number, a: number) {
+  const c = document.createElement('canvas')
+  c.width = l
+  c.height = a
+  return c
+}
+
+const tingidas = new Map<string, HTMLCanvasElement>()
+/** A textura passada para uma cor: fica o relevo dela. `forca` é quanto o relevo aparece. */
+function tingir(nome: Textura, cor: string, forca = 1) {
+  const chave = `${nome} ${cor} ${forca}`
+  let c = tingidas.get(chave)
+  if (c) return c
+  c = tela(256, 256)
+  const g = c.getContext('2d', { willReadFrequently: true })!
+  g.drawImage(imagens.get(nome)!, 0, 0, 256, 256)
+  const d = g.getImageData(0, 0, 256, 256)
+  const px = d.data
+  const claro = (i: number) => px[i]! * 0.3 + px[i + 1]! * 0.59 + px[i + 2]! * 0.11
+  let media = 0
+  for (let i = 0; i < px.length; i += 4) media += claro(i)
+  media /= px.length / 4
+  const alvo = [1, 3, 5].map((i) => parseInt(cor.slice(i, i + 2), 16))
+  for (let i = 0; i < px.length; i += 4) {
+    const k = 1 + (claro(i) / media - 1) * forca
+    for (let j = 0; j < 3; j++) px[i + j] = alvo[j]! * k
+  }
+  g.putImageData(d, 0, 0)
+  tingidas.set(chave, c)
+  return c
+}
+
+/** `lado` é quanto o azulejo mede no mapa. */
+function azulejo(g: Ctx, t: HTMLCanvasElement, lado: number, giro = 0, dx = 0, dy = 0) {
+  const p = g.createPattern(t, 'repeat')!
+  p.setTransform(
+    new DOMMatrix()
+      .translate(dx, dy)
+      .rotate(giro)
+      .scale(lado / t.width),
+  )
+  return p
+}
+
+const sorteio = (semente: number) => {
+  let s = (semente % 2147483646) + 1
+  return () => (s = (s * 16807) % 2147483647) / 2147483647
+}
+
+function poligono(g: Ctx, p: XY[]) {
+  g.beginPath()
+  p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]))
+  g.closePath()
+}
+
+/** Manchas grandes, para o azulejo não aparecer repetido. */
+function manchas(g: Ctx, quantas: number, [r, v, b, a]: number[], min: number, max: number, semente: number) {
+  const R = sorteio(semente)
+  for (let i = 0; i < quantas; i++) {
+    const [x, y, raio] = [R() * L, R() * A, min + R() * (max - min)]
+    const m = g.createRadialGradient(x, y, 0, x, y, raio)
+    m.addColorStop(0, `rgba(${r},${v},${b},${a})`)
+    m.addColorStop(1, `rgba(${r},${v},${b},0)`)
+    g.fillStyle = m
+    g.fillRect(x - raio, y - raio, raio * 2, raio * 2)
+  }
+}
+
+function fecho(p: XY[]): XY[] {
+  const s = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const z = (o: XY, a: XY, b: XY) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+  const meia = (l: XY[]) => {
+    const r: XY[] = []
+    for (const q of l) {
+      while (r.length > 1 && z(r[r.length - 2]!, r[r.length - 1]!, q) <= 0) r.pop()
+      r.push(q)
+    }
+    r.pop()
+    return r
+  }
+  return [...meia(s), ...meia([...s].reverse())]
+}
+
+/** Onde o chão é calçado: dentro da muralha e, fora dela ou sem ela, em volta de cada construção e praça. */
+function calcar(g: Ctx, c: Cidade) {
+  const largo = (p: Peca) => p.tipo === 'praca'
+  const muro = fecho(c.muralhas.flat().map((p): XY => [p.x, p.y]))
+  const forma = tela(L, A)
+  const f = forma.getContext('2d')!
+  if (muro.length > 2) {
+    poligono(f, muro)
+    f.fill()
+  }
+  for (const p of c.pecas) {
+    if (!largo(p) && !CONSTRUCOES.includes(p.tipo)) continue
+    const raio = raioDaPeca(p) * (largo(p) ? 1.3 : 2.4)
+    const m = f.createRadialGradient(p.x, p.y, raio * 0.5, p.x, p.y, raio)
+    m.addColorStop(0, 'rgba(0,0,0,1)')
+    m.addColorStop(1, 'rgba(0,0,0,0)')
+    f.fillStyle = m
+    f.fillRect(p.x - raio, p.y - raio, raio * 2, raio * 2)
+  }
+  const pedra = tela(g.canvas.width, g.canvas.height)
+  const gp = pedra.getContext('2d')!
+  gp.setTransform(g.getTransform())
+  gp.fillStyle = azulejo(gp, tingir('calcada', '#77716a', 0.8), 62)
+  gp.fillRect(0, 0, L, A)
+  manchas(gp, 260, [40, 34, 24, 0.4], 14, 70, 21)
+  manchas(gp, 90, [176, 164, 140, 0.2], 14, 50, 33)
+  manchas(gp, 120, [70, 78, 40, 0.3], 8, 30, 41)
+  const R = sorteio(97)
+  const cores = ['rgba(20,16,10,.55)', 'rgba(196,184,156,.45)', 'rgba(150,122,70,.5)', 'rgba(70,84,40,.55)']
+  for (let i = 0; i < 5200; i++) {
+    gp.fillStyle = cores[i % 4]!
+    gp.beginPath()
+    gp.ellipse(R() * L, R() * A, 0.6 + R() * 1.5, 0.5 + R(), R() * 3, 0, 7)
+    gp.fill()
+  }
+  gp.globalCompositeOperation = 'destination-in'
+  gp.drawImage(forma, 0, 0, L, A)
+  g.drawImage(pedra, 0, 0, L, A)
+}
+
+let guardado: { chave: string; chao: HTMLCanvasElement } | null = null
+
+/** Terra e calçamento. Guardado: só muda quando a muralha ou as construções mudam. */
+export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
+  const chave = JSON.stringify([
+    c.muralhas,
+    c.pecas.filter((p) => p.tipo === 'praca' || CONSTRUCOES.includes(p.tipo)).map((p) => [p.x, p.y, p.tipo, p.tamanho]),
+  ])
+  if (guardado?.chave === chave) return guardado.chao
+  const chao = tela(L * escala, A * escala)
+  const g = chao.getContext('2d')!
+  g.scale(escala, escala)
+  g.fillStyle = azulejo(g, tingir('terra', '#454230', 0.9), 230)
+  g.fillRect(0, 0, L, A)
+  manchas(g, 160, [26, 30, 14, 0.45], 30, 110, 5)
+  manchas(g, 90, [120, 104, 72, 0.3], 20, 80, 8)
+  calcar(g, c)
+  guardado = { chave, chao }
+  return chao
+}
+
+/** O calçamento das ruas e o das praças, e as cores da água à noite. */
+export const pedraDaRua = (g: Ctx) => azulejo(g, tingir('calcada', '#8d857a', 0.9), 62)
+export const pedraDaPraca = (g: Ctx) => azulejo(g, tingir('praca', '#8f877a', 0.9), 66)
+export const AGUA_ESCURA = { margem: '#1d1810', agua: '#24383a', fundo: '8,16,20', onda: 'rgba(150,180,180,.16)' }
+
+/** A textura e a luz de uma água de telhado, já recortada nela: é o que dá volume visto de cima. */
+export function telhaEscura(g: Ctx, pontos: XY[], a: XY, b: XY) {
+  const giro = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI
+  g.save()
+  g.globalCompositeOperation = 'multiply'
+  poligono(g, pontos)
+  // Quase branca: multiplicada, marca as telhas sem trocar a cor.
+  g.fillStyle = azulejo(g, tingir('telhado', '#e2e2e2', 1.5), 80, giro, a[0], a[1])
+  g.fill()
+  g.globalCompositeOperation = 'source-over'
+  const meio: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  const centro = pontos.reduce<XY>((s, q) => [s[0] + q[0] / pontos.length, s[1] + q[1] / pontos.length], [0, 0])
+  const d = Math.hypot(meio[0] - centro[0], meio[1] - centro[1]) || 1
+  const luz = (-0.6 * (meio[0] - centro[0]) - 0.8 * (meio[1] - centro[1])) / d
+  g.fillStyle = luz > 0 ? `rgba(255,236,196,${luz * 0.2})` : `rgba(3,6,14,${-luz * 0.45})`
+  g.fill()
+  const cume: XY = [2 * centro[0] - meio[0], 2 * centro[1] - meio[1]]
+  const beiral = g.createLinearGradient(meio[0], meio[1], cume[0], cume[1])
+  beiral.addColorStop(0, 'rgba(0,0,0,.32)')
+  beiral.addColorStop(1, 'rgba(255,240,210,.14)')
+  g.fillStyle = beiral
+  g.fill()
+  g.restore()
+}
+
+/** Sombra comprida e macia, tirada da silhueta do que está em pé. */
+export function sombraLonga(g: Ctx, camada: HTMLCanvasElement) {
+  const forma = tela(camada.width, camada.height)
+  const f = forma.getContext('2d')!
+  f.drawImage(camada, 0, 0)
+  // Multiplicar a silhueta por ela mesma apaga o que é meio transparente (fumaça e sombras curtas).
+  f.globalCompositeOperation = 'destination-in'
+  for (let i = 0; i < 3; i++) f.drawImage(forma, 0, 0)
+  f.globalCompositeOperation = 'source-in'
+  f.fillStyle = '#040404'
+  f.fillRect(0, 0, forma.width, forma.height)
+  // Somada em tamanho menor e esticada, sai macia sem precisar de filtro.
+  const soma = tela(Math.ceil(camada.width / 4), Math.ceil(camada.height / 4))
+  const s = soma.getContext('2d')!
+  const escala = camada.width / L / 4
+  for (let k = 2; k <= 22; k += 2) s.drawImage(forma, 0.62 * k * escala, 0.8 * k * escala, camada.width / 4, camada.height / 4)
+  g.save()
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.globalAlpha = 0.55
+  g.drawImage(soma, 0, 0, camada.width, camada.height)
+  g.restore()
+}
+
+/** Cores apagadas e escuras, com manchas de tempo. */
+export function escurecer(camada: Ctx) {
+  const c = camada.canvas
+  const original = tela(c.width, c.height)
+  original.getContext('2d')!.drawImage(c, 0, 0)
+  camada.save()
+  camada.setTransform(1, 0, 0, 1, 0, 0)
+  const cobrir = (modo: GlobalCompositeOperation, tinta: string | CanvasPattern, alfa = 1) => {
+    camada.globalCompositeOperation = modo
+    camada.globalAlpha = alfa
+    camada.fillStyle = tinta
+    camada.fillRect(0, 0, c.width, c.height)
+  }
+  cobrir('saturation', '#808080', 0.3)
+  cobrir('multiply', '#cbc7c8')
+  cobrir('multiply', azulejo(camada, tingir('terra', '#e4e4e4', 0.35), 144))
+  camada.globalAlpha = 1
+  camada.globalCompositeOperation = 'destination-in'
+  camada.drawImage(original, 0, 0)
+  camada.restore()
+}
+
+/** A luz do conjunto: um pouco mais fria, com as bordas escuras. */
+export function noite(g: Ctx) {
+  g.save()
+  g.globalCompositeOperation = 'multiply'
+  g.fillStyle = '#e6e2da'
+  g.fillRect(0, 0, L, A)
+  g.globalCompositeOperation = 'source-over'
+  const v = g.createRadialGradient(L / 2, A / 2, 260, L / 2, A / 2, 900)
+  v.addColorStop(0, 'rgba(0,0,0,0)')
+  v.addColorStop(1, 'rgba(0,0,0,.45)')
+  g.fillStyle = v
+  g.fillRect(0, 0, L, A)
+  g.restore()
+}
+
+const COM_TRALHA = ['casa', 'loja', 'taverna', 'ferraria', 'mansao']
+
+/**
+ * Barris, caixotes, lenha e sacos ao pé das casas, onde não há rua, água, muro nem outra peça. Cada casa sorteia
+ * pela própria semente: mexer numa não muda a tralha das outras.
+ */
+export function tralha(c: Cidade): { y: number; desenhar: (g: Ctx) => void }[] {
+  const lista: { y: number; desenhar: (g: Ctx) => void }[] = []
+  const postas: Ponto[] = []
+  const tabuas = tingir('tabua', '#7a5a3a', 0.9)
+  const barril = (g: Ctx, x: number, y: number, raio: number) => {
+    g.beginPath()
+    g.arc(x, y, raio, 0, 7)
+    g.fillStyle = azulejo(g, tabuas, 22)
+    g.fill()
+    g.strokeStyle = '#161008'
+    g.lineWidth = 1.3
+    g.stroke()
+    g.beginPath()
+    g.arc(x, y, raio * 0.6, 0, 7)
+    g.lineWidth = 0.7
+    g.stroke()
+  }
+  const caixa = (g: Ctx, x: number, y: number, l: number, a: number, giro: number, tinta: string | CanvasPattern) => {
+    g.save()
+    g.translate(x, y)
+    g.rotate((giro * Math.PI) / 180)
+    g.fillStyle = tinta
+    g.fillRect(-l / 2, -a / 2, l, a)
+    g.strokeStyle = '#1c140b'
+    g.lineWidth = 1
+    g.strokeRect(-l / 2, -a / 2, l, a)
+    g.restore()
+  }
+  const semLugar = (p: Ponto) =>
+    p.x < 12 ||
+    p.y < 12 ||
+    p.x > L - 12 ||
+    p.y > A - 12 ||
+    noMar(c, p, 14) ||
+    c.ruas.some((l) => distanciaAoTraco(p, l) < larguraDoTraco('ruas', l) / 2 + 7) ||
+    c.rios.some((l) => distanciaAoTraco(p, l) < larguraDoTraco('rios', l) / 2 + 14) ||
+    c.muralhas.some((l) => distanciaAoTraco(p, l) < 24) ||
+    postas.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 20)
+  for (const p of c.pecas) {
+    if (!COM_TRALHA.includes(p.tipo)) continue
+    const R = sorteio(p.semente + 4321)
+    const raio = raioDaPeca(p)
+    for (let t = 0, feitas = 0; t < 14 && feitas < 3; t++) {
+      const a = R() * Math.PI * 2
+      const [x, y] = [p.x + Math.cos(a) * raio * 1.8, p.y + Math.sin(a) * raio * 1.6]
+      const giro = p.giro + R() * 20 - 10
+      const tipo = Math.floor(R() * 4)
+      const emCima = c.pecas.some((q) => Math.hypot(x - q.x, y - q.y) < raioDaPeca(q) * (q === p ? 1.5 : q.tipo === 'praca' ? 1 : 1.75))
+      if (emCima || semLugar({ x, y })) continue
+      postas.push({ x, y })
+      feitas++
+      lista.push({
+        y,
+        desenhar: (g) => {
+          if (tipo === 0) {
+            barril(g, x - 5, y - 2, 5)
+            barril(g, x + 5, y + 1, 5)
+            barril(g, x - 1, y + 8, 5)
+          } else if (tipo === 1) {
+            caixa(g, x - 4, y, 10, 10, giro, azulejo(g, tabuas, 30))
+            caixa(g, x + 7, y + 2, 8, 8, giro + 25, azulejo(g, tabuas, 30))
+          } else if (tipo === 2) {
+            for (let i = 0; i < 6; i++) caixa(g, x - 10 + i * 4, y, 3.4, 15, giro, i % 2 ? '#4f3a24' : '#665033')
+          } else {
+            barril(g, x - 5, y, 5.5)
+            for (const [dx, dy] of [
+              [5, -2],
+              [7, 6],
+            ] as XY[]) {
+              g.fillStyle = '#8a7a58'
+              g.beginPath()
+              g.ellipse(x + dx, y + dy, 5.5, 4, dx, 0, 7)
+              g.fill()
+              g.strokeStyle = '#2a2214'
+              g.lineWidth = 0.9
+              g.stroke()
+            }
+          }
+        },
+      })
+    }
+  }
+  return lista
+}

@@ -105,8 +105,9 @@ const emVolta = (f: number): [number, number][] => [0.62, -0.62, Math.PI + 0.62,
 /** Recebe cada parte sorteada (chaminé, anexo, janela…): o teste compara entre os modos e os giros. */
 export type Anota = (parte: string, ...valores: (number | string)[]) => void
 
-/** Só a prévia do estilo escuro usa: passa uma textura por cima de cada água do telhado, já recortada nela. */
-export const veu: { telhado?: (g: Ctx, pts: XY[], a: XY, b: XY) => void } = {}
+/** A vista escura passa uma textura por cima de cada água do telhado, já recortada nela. */
+export type Veu = (g: Ctx, pts: XY[], a: XY, b: XY) => void
+const veu: { telhado?: Veu } = {}
 
 export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = visao, anota: Anota = () => {}) {
   let estado = semente % 2147483646 || 1
@@ -2384,7 +2385,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           : casa({ l, d, h })
       case 'mansao': {
         if (p.formato !== 'redonda') {
-          // Um corpo alto no meio e duas alas com a empena para a frente.
+          // Um corpo alto no meio e duas alas com a empena para a frente. As alas só encostam nele e têm o telhado
+          // abaixo do beiral do meio: um telhado nunca atravessa o outro.
           const tel = telha ?? um(cor.telha)
           const par = parede ?? um(cor.parede)
           const alt = p.formato === 'sobrado' ? 1.55 : 1
@@ -2395,13 +2397,13 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
             casa({ x, y, puxado: false, semSombra: true, ...mais }, tel, par)
           }
           const ponto = (u: number, w: number): XYZ => [no(u * v, w * v, 0)[0], no(u * v, w * v, 0)[1] / sen, 0]
-          sombra([ponto(-60, -28), ponto(60, -28), ponto(60, 45), ponto(-60, 45)], 62 * v * alt)
+          sombra([ponto(-64, -28), ponto(64, -28), ponto(64, 43), ponto(-64, 43)], 62 * v * alt)
           const fundura = (u: number, w: number) => no(u * v, w * v, 0)[1]
           const ala = (lado: number) => () =>
-            corpo(lado * 43, 8, lado + 3, {
-              l: 74,
-              d: 34,
-              h: 48,
+            corpo(lado * 49, 10, lado + 3, {
+              l: 66,
+              d: 30,
+              h: 34,
               rot: rot + Math.PI / 2,
               portaNa: -1,
               chamine: false,
@@ -2411,11 +2413,11 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           const meio = () => corpo(0, 0, 1, { l: 66, d: 54, h: 60 })
           const coisas: [number, () => void][] = [
             [cima ? 1 : fundura(0, 0), meio],
-            [cima ? 0 : fundura(-43, 8), ala(-1)],
-            [cima ? 0 : fundura(43, 8), ala(1)],
+            [cima ? 0 : fundura(-49, 10), ala(-1)],
+            [cima ? 0 : fundura(49, 10), ala(1)],
           ]
           if (p.formato === 'puxado')
-            coisas.push([cima ? -1 : fundura(72, 0), () => corpo(72, 0, 9, { l: 28, d: 34, h: 26, lisa: true, chamine: false, parte: ' do puxado' })])
+            coisas.push([cima ? -1 : fundura(76, 0), () => corpo(76, 0, 9, { l: 28, d: 34, h: 26, lisa: true, chamine: false, parte: ' do puxado' })])
           return emOrdem(coisas)
         }
         // Redonda, é um solar em roda: dois andares de janelas, cinta de pedra e a porta no meio.
@@ -2643,10 +2645,10 @@ export function desenharPovoado(g: Ctx, tipo: TipoDesenhado, visao: Visao, x: nu
 }
 
 /** Uma construção ou enfeite do mapa de cidade, com o meio em (x, y). Também guardado depois de desenhado. */
-export function desenharPeca(g: Ctx, p: Peca, visao: Visao, x: number, y: number, escala: number) {
+export function desenharPeca(g: Ctx, p: Peca, visao: Visao, x: number, y: number, escala: number, telhas?: Veu) {
   // A folha tem de caber telhado, bandeira e fumaça das construções.
   const lado = CONSTRUCOES.includes(p.tipo) ? Math.max(300, raioDaPeca(p) * (p.tipo === 'torre' ? 15 : 9)) : 160
-  const chave = `peca:${visao}:${p.tipo}:${p.giro}:${p.formato}:${p.tamanho}:${p.telhado}:${p.parede}:${p.semente}:${escala}`
+  const chave = `peca:${visao}:${p.tipo}:${p.giro}:${p.formato}:${p.tamanho}:${p.telhado}:${p.parede}:${p.semente}:${escala}${telhas ? ':escuro' : ''}`
   let tela = guardados.get(chave)
   if (!tela) {
     tela = document.createElement('canvas')
@@ -2657,7 +2659,9 @@ export function desenharPeca(g: Ctx, p: Peca, visao: Visao, x: number, y: number
     t.translate(lado / 2, lado / 2)
     t.lineCap = t.lineJoin = 'round'
     // Trocar de vista não troca a cor das coisas: a de cima usa as tintas da fachada.
+    veu.telhado = telhas
     pincel(t, visao, p.semente * 31 + 7, visao === 'cima' ? 'pintado' : visao).peca(p)
+    veu.telhado = undefined
     if (guardados.size > 400) guardados.clear()
     guardados.set(chave, tela)
   }

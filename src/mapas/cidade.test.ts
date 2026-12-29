@@ -29,6 +29,7 @@ import {
   torresDaMuralha,
   torresDa,
   porTorre,
+  anguloDa,
 } from './cidade'
 
 const opcoes = { tamanho: 'vila', muralha: false, rio: false, visao: 'pintado' } as const
@@ -468,4 +469,20 @@ it('nome de construção oculto fica guardado e não vai para os jogadores', () 
   const c = normalizarCidade({ cidade: 1, pecas: [peca] })
   expect(c.pecas[0]).toMatchObject({ nome: 'Javali', semNome: true })
   expect(vistaDosJogadoresDaCidade(c).pecas[0]!.nome).toBe('')
+})
+
+describe('vista escura', () => {
+  const salva = { cidade: 1, visao: 'escuro', deCima: true, ruas: [], rios: [], muralhas: [], pecas: [] }
+
+  it('guarda a vista e o ângulo, também no que vai para os jogadores', () => {
+    const c = normalizarCidade(salva)
+    expect([c.visao, c.deCima]).toEqual(['escuro', true])
+    expect(vistaDosJogadoresDaCidade(c).deCima).toBe(true)
+  })
+
+  it('o ângulo do desenho sai da vista; só a escura tem os dois', () => {
+    expect(anguloDa({ visao: 'escuro' })).toBe('pintado')
+    expect(anguloDa({ visao: 'escuro', deCima: true })).toBe('cima')
+    expect(anguloDa({ visao: 'mao', deCima: true })).toBe('mao')
+  })
 })
