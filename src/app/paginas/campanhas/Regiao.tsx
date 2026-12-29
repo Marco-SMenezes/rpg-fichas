@@ -69,7 +69,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const [edicao, setEdicao] = useState<Edicao | null>(null)
   const [zoom, setZoom] = useState(1)
   // Aproximado, o modo "Ao aproximar" escreve todos os nomes.
-  const perto = zoom >= 1.5
+  const perto = regiao.nomes === 'zoom' && zoom >= 1.5
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
   const [erro, setErro] = useState('')
   const [apagando, setApagando] = useState(false)

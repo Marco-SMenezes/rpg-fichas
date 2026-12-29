@@ -76,7 +76,7 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
   const [pronto, setPronto] = useState(false)
   const [marcado, setMarcado] = useState<Marcado | null>(null)
   const [zoom, setZoom] = useState(1)
-  const perto = zoom >= 1.5
+  const perto = 'regiao' in mapa && mapa.nomes === 'zoom' && zoom >= 1.5
   const tela = useRef<HTMLCanvasElement>(null)
   const itens: Marcado[] = 'cidade' in mapa ? mapa.pecas : mapa.lugares
   const escolhido = marcado && itens.includes(marcado) ? marcado : null

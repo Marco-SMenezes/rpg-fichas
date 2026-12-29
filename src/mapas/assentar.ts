@@ -74,14 +74,19 @@ export function enterrar(g: Ctx, chao: (x: number, y: number) => Cor, x: number,
   }
 }
 
-/** Pinta a camada com o chão (só onde há desenho) e a assenta no mapa. */
-export function assentar(g: Ctx, camada: Ctx, fundo: HTMLCanvasElement, forca: number) {
+/** Pinta a camada com o chão (só onde há desenho): as coisas pegam a textura do mapa. */
+export function texturizar(camada: Ctx, fundo: HTMLCanvasElement, forca: number) {
   camada.save()
   camada.setTransform(1, 0, 0, 1, 0, 0)
   camada.globalCompositeOperation = 'source-atop'
   camada.globalAlpha = forca
   camada.drawImage(fundo, 0, 0, camada.canvas.width, camada.canvas.height)
   camada.restore()
+}
+
+/** Texturiza a camada e a assenta no mapa. */
+export function assentar(g: Ctx, camada: Ctx, fundo: HTMLCanvasElement, forca: number) {
+  texturizar(camada, fundo, forca)
   g.save()
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.drawImage(camada.canvas, 0, 0)

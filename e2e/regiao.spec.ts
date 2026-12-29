@@ -323,3 +323,37 @@ test('os nomes em três modos: arrumados, números com lista e só os grandes de
   await expect.poll(() => dados().nomes).toBeUndefined()
   expect(erros).toEqual([])
 })
+
+test('aproximar e escolher um lugar não redesenham o mapa de região inteiro', async ({ page }) => {
+  // Cada redesenho inteiro cria telas do tamanho do mapa: no celular é a travada no zoom.
+  await page.addInitScript(() => {
+    const criar = document.createElement.bind(document)
+    ;(window as unknown as { telas: number }).telas = 0
+    document.createElement = ((nome: string, o?: ElementCreationOptions) => {
+      if (nome === 'canvas') (window as unknown as { telas: number }).telas++
+      return criar(nome, o)
+    }) as typeof document.createElement
+  })
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  await arrastar(page, [0.4, 0.5], [0.4, 0.5])
+  await page.getByLabel('Nome do lugar').fill('Pedravale')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+
+  const telas = () => page.evaluate(() => (window as unknown as { telas: number }).telas)
+  const imagem = () => page.locator('canvas.regiao__tela').evaluate((c: HTMLCanvasElement) => c.toDataURL('image/jpeg', 0.5))
+  await page.waitForTimeout(500)
+  const antes = await telas()
+  const semMarca = await imagem()
+  const mais = page.getByRole('button', { name: 'Aumentar o zoom' })
+  await arrastar(page, [0.4, 0.5], [0.4, 0.5])
+  await page.waitForTimeout(500)
+  expect(await imagem()).not.toBe(semMarca)
+  await mais.click()
+  await mais.click()
+  await page.waitForTimeout(500)
+  expect(await telas()).toBe(antes)
+})
