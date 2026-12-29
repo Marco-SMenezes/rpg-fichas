@@ -2,7 +2,8 @@
  * Os lugares do mapa de região, desenhados casa a casa: à mão (pergaminho), pintados com fachada ou vistos de
  * cima. O sorteio parte da posição do lugar, então cada povoado é único e sai sempre igual.
  */
-import { CONSTRUCOES, TELHADOS, PAREDES, PAREDE_DE_PEDRA, hexDaPeca, raioDaPeca, type Peca } from './cidade'
+import { CONSTRUCOES, TELHADOS, PAREDES, PAREDE_DE_PEDRA, VAO_DO_PORTAO, hexDaPeca, raioDaPeca, type Peca } from './cidade'
+import { muralhaEmPe } from './muralhaEmPe'
 import { plantar } from './natureza'
 import type { TipoDeLugar } from './regiao'
 
@@ -1212,6 +1213,25 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     ])
   }
 
+  /**
+   * A muralha do mapa de cidade em volta de um povoado, `k` vezes o tamanho de lá. `cantos` fecham a volta, cada um
+   * com a sua torre; o portão, se houver, é o de torres, no meio do pano de baixo.
+   */
+  function cercado(k: number, cantos: XY[], portaoEm: number): [number, () => void][] {
+    const de = ([x, y]: XY) => ({ x: x / k, y: y / k })
+    const torres = cantos.map(de)
+    const portao = { ...de([0, portaoEm]), dx: 1, dy: 0, vao: VAO_DO_PORTAO, semente: semente % 997, casa: false }
+    const fila: [number, () => void][] = []
+    const naEscala = (f: () => void) => () => {
+      g.save()
+      g.scale(k, k)
+      f()
+      g.restore()
+    }
+    naEscala(() => muralhaEmPe(g, g, torre, fila, { visao, muralhas: [[...torres, torres[0]!]] }, [portao], [], () => torres))()
+    return fila.map(([y, f]) => [y * k, naEscala(f)])
+  }
+
   const povoados: Record<TipoDesenhado, () => void> = {
     vila() {
       const t = rnd() < 0.5 ? cor.palha : undefined
@@ -1238,15 +1258,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         const a = (i / N) * Math.PI * 2 + Math.PI / N
         return [Math.cos(a) * 196, Math.sin(a) * 140]
       }
-      const coisas: [number, () => void][] = []
-      for (let i = 0; i < N; i++) {
-        const [a, b] = [canto(i), canto(i + 1)]
-        const portao = Math.abs((a[0] + b[0]) / 2) < 20 && a[1] > 0
-        const [p, q] = portao ? [entre(a, b, 0.33), entre(a, b, 0.67)] : [a, b]
-        if (portao) coisas.push([(a[1] + b[1]) / 2, () => (muro(a[0], a[1], p[0], p[1], 30), muro(q[0], q[1], b[0], b[1], 30))])
-        else coisas.push([(a[1] + b[1]) / 2, () => muro(a[0], a[1], b[0], b[1], 30)])
-        coisas.push([a[1] + 1, () => torre(a[0], a[1], 17, 46, cor.ardosia, 8)])
-      }
+      const cantos = Array.from({ length: N }, (_, i) => canto(i))
+      const coisas = cercado(0.6, cantos, canto(1)[1])
       // Capela no meio e as casas em duas voltas.
       coisas.push([
         -4,
@@ -1310,15 +1323,18 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       const [w, h] = [108, 74]
       const telha = um(cor.telha)
       emOrdem([
-        [-h - 2, () => muro(-w, -h, w, -h, 40)],
-        [-6, () => muro(-w, -h, -w, h, 40)],
-        [-5, () => muro(w, -h, w, h, 40)],
-        [-h, () => (torre(-w, -h, 24, 68, telha), torre(w, -h, 24, 68, telha))],
+        ...cercado(
+          0.72,
+          [
+            [-w, -h],
+            [w, -h],
+            [w, h],
+            [-w, h],
+          ],
+          h,
+        ),
         [-8, () => predio({ x: 8, y: -10, l: 92, d: 62, h: 58, rot: R(-0.15, 0.15), pedra: true, parede: cor.pedra, telha, lisa: true })],
         [-20, () => torre(-52, -22, 21, 100, telha)],
-        [h, () => (muro(-w, h, -26, h, 36), muro(26, h, w, h, 36))],
-        [h + 1, () => (torre(-26, h, 15, 50, null, 8), torre(26, h, 15, 50, null, 8))],
-        [h + 2, () => (torre(-w, h, 24, 60, telha), torre(w, h, 24, 60, telha))],
       ])
     },
     ruina() {
@@ -2611,7 +2627,8 @@ export function desenharPovoado(g: Ctx, tipo: TipoDesenhado, visao: Visao, x: nu
     t.scale(escala / 2, escala / 2)
     t.translate(lado, lado)
     t.lineCap = t.lineJoin = 'round'
-    pincel(t, visao, semente).povoados[tipo]()
+    // Como nas construções da cidade, a vista de cima usa as tintas da fachada.
+    pincel(t, visao, semente, visao === 'cima' ? 'pintado' : visao).povoados[tipo]()
     if (guardados.size > 120) guardados.delete(guardados.keys().next().value!)
     guardados.set(chave, tela)
   }
