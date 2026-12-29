@@ -21,6 +21,28 @@ async function arrastar(page: Page, nome: string, de: [number, number], ate: [nu
   await page.mouse.up()
 }
 
+/** O primeiro toque só escolhe a ferramenta; as opções abrem no toque sobre a que já está escolhida. */
+async function abrirOpcoes(page: Page, nome: string) {
+  const botao = page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true })
+  if ((await botao.getAttribute('aria-pressed')) !== 'true') await botao.click()
+  await botao.click()
+}
+
+test('no mapa de batalha, as opções só abrem ao tocar na ferramenta já escolhida', async ({ page }) => {
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Novo mapa' }).click()
+  const botao = page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: 'Porta', exact: true })
+  const opcoes = page.getByRole('group', { name: 'Porta', exact: true })
+  await botao.click()
+  await expect(botao).toHaveAttribute('aria-pressed', 'true')
+  await expect(opcoes).toBeHidden()
+  await botao.click()
+  await expect(opcoes).toBeVisible()
+  await botao.click()
+  await expect(opcoes).toBeHidden()
+})
+
 test('o mestre desenha um mapa, leva ao combate, posiciona fichas e revela áreas', async ({ page }) => {
   const erros = vigiarErros(page)
   const nuvem = await ligarNuvem(page, {
@@ -58,7 +80,7 @@ test('o menu de ícones escolhe o objeto e se esconde', async ({ page }) => {
   await page.goto('#/c/c1/mapas')
   await page.getByRole('button', { name: 'Novo mapa' }).click()
   await arrastar(page, 'Mapa Mapa 1', [4, 1], [8, 4])
-  await page.getByRole('button', { name: 'Objeto', exact: true }).click()
+  await abrirOpcoes(page, 'Objeto')
   const objetos = page.getByRole('group', { name: 'Objeto', exact: true })
   await objetos.getByRole('button', { name: 'Tocha' }).click()
   await expect(objetos).toHaveCount(0)
@@ -92,7 +114,7 @@ test('o mestre escolhe o chão, o líquido e a parede', async ({ page }) => {
   await page.goto('#/c/c1/mapas')
   await page.getByRole('button', { name: 'Novo mapa' }).click()
   const escolher = async (ferramenta: string, grupo: string, opcao: string) => {
-    await page.getByRole('button', { name: ferramenta, exact: true }).first().click()
+    await abrirOpcoes(page, ferramenta)
     await page.getByRole('group', { name: grupo, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
   }
   await escolher('Parede', 'Parede', 'Tijolo')
@@ -115,7 +137,7 @@ test('o mestre põe uma porta de ferro, abre e tira', async ({ page }) => {
   await page.getByRole('button', { name: 'Novo mapa' }).click()
   await arrastar(page, 'Mapa Mapa 1', [5, 1], [8, 4])
   const escolher = async (opcao: string) => {
-    await page.getByRole('button', { name: 'Porta', exact: true }).first().click()
+    await abrirOpcoes(page, 'Porta')
     await page.getByRole('group', { name: 'Porta', exact: true }).getByRole('button', { name: opcao, exact: true }).click()
   }
   const tocarNaBorda = async () => {
@@ -186,7 +208,7 @@ test('o mestre monta uma casa com ladrilho, janela, pilares e canto na diagonal'
   await page.getByRole('button', { name: 'Novo mapa' }).click()
   const nome = 'Mapa Mapa 1'
   const escolher = async (ferramenta: string, opcao: string) => {
-    await page.getByRole('button', { name: ferramenta, exact: true }).first().click()
+    await abrirOpcoes(page, ferramenta)
     await page
       .getByRole('group', { name: ferramenta === 'Sala' ? 'Chão' : ferramenta, exact: true })
       .getByRole('button', { name: opcao, exact: true })
@@ -244,7 +266,7 @@ test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
   const nome = 'Mapa Mapa 1'
   const escolher = async (ferramenta: string, opcao: string) => {
     const lista = ferramenta === 'Sala' ? 'Chão' : ferramenta
-    await page.getByRole('button', { name: ferramenta, exact: true }).first().click()
+    await abrirOpcoes(page, ferramenta)
     await page.getByRole('group', { name: lista, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
   }
   const tocar = async (x: number, y: number) => {
@@ -310,7 +332,7 @@ test('o mestre mobília uma sala, gira um móvel e tira', async ({ page }) => {
   for (let i = 0; i < 3; i++) await tocar(9, 6)
   await expect.poll(() => dados().find((o) => o.tipo === 'balcao-canto')?.giro).toBe(3)
   await page.screenshot({ path: 'test-results/moveis.png' })
-  await page.getByRole('button', { name: 'Objeto', exact: true }).first().click()
+  await abrirOpcoes(page, 'Objeto')
   await page.screenshot({ path: `/tmp/fotos/lista-${test.info().project.name}.png` })
   await page.getByRole('group', { name: 'Objeto', exact: true }).getByRole('button', { name: 'Tirar objeto' }).click()
   await tocar(12, 3)
@@ -326,7 +348,7 @@ test('o mestre põe objetos em cima da mesa onde toca e tira um só', async ({ p
   const nome = 'Mapa Mapa 1'
   await arrastar(page, nome, [4, 2], [12, 11])
   const escolher = async (aba: string, opcao: string) => {
-    await page.getByRole('button', { name: 'Objeto', exact: true }).first().click()
+    await abrirOpcoes(page, 'Objeto')
     const lista = page.getByRole('group', { name: 'Objeto', exact: true })
     await lista.getByRole('button', { name: aba, exact: true }).click()
     await lista.getByRole('button', { name: opcao, exact: true }).click()
@@ -350,7 +372,7 @@ test('o mestre põe objetos em cima da mesa onde toca e tira um só', async ({ p
   await expect.poll(() => dados().map((o) => o.tipo)).toEqual(['mesa-comprida', 'caneca', 'vela', 'pergaminho'])
   expect(dados()[1]).toMatchObject({ x: 6.5, y: 4.5 })
   await page.screenshot({ path: `/tmp/fotos/miudos-${test.info().project.name}.png` })
-  await page.getByRole('button', { name: 'Objeto', exact: true }).first().click()
+  await abrirOpcoes(page, 'Objeto')
   await page.screenshot({ path: `/tmp/fotos/namesa-${test.info().project.name}.png` })
   await page.getByRole('group', { name: 'Objeto', exact: true }).getByRole('button', { name: 'Tirar objeto' }).click()
   await tocar(7, 5)
@@ -418,7 +440,6 @@ test('dois toques aproximam o mapa e mais dois voltam', async ({ page, hasTouch 
 test('a pinça aproxima o mapa sem desenhar nada', async ({ page }) => {
   const { svg, dados } = await mapaDeTeste(page)
   await page.getByRole('button', { name: 'Objeto', exact: true }).click()
-  await page.getByRole('button', { name: 'Objeto', exact: true }).click()
   const r = (await page.locator('.mapa__quadro').boundingBox())!
   const cdp = await page.context().newCDPSession(page)
   const x = r.x + r.width / 2
@@ -474,7 +495,7 @@ test('o mestre ajusta: move e gira um objeto e desliza a porta pela parede', asy
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
   const dados = () => (nuvem.tabela('mapas')[0] as { dados: { objetos: unknown[]; bordas: Record<string, string> } }).dados
   const item = async (ferramenta: string, opcao: string) => {
-    await page.getByRole('button', { name: ferramenta, exact: true }).click()
+    await abrirOpcoes(page, ferramenta)
     await page.getByRole('group', { name: ferramenta, exact: true }).getByRole('button', { name: opcao, exact: true }).click()
   }
   await page.goto('#/c/c1/mapas')
@@ -567,7 +588,7 @@ test('a peça aparece transparente antes de entrar, e só entra ao soltar', asyn
   await page.goto('#/c/c1/mapas')
   await page.getByRole('button', { name: 'Novo mapa' }).click()
   await arrastar(page, 'Mapa Mapa 1', [4, 1], [12, 8])
-  await page.getByRole('button', { name: 'Objeto', exact: true }).click()
+  await abrirOpcoes(page, 'Objeto')
   await page.getByRole('group', { name: 'Objeto', exact: true }).getByRole('button', { name: 'Mesa', exact: true }).click()
 
   const svg = page.getByRole('group', { name: 'Mapa Mapa 1' })

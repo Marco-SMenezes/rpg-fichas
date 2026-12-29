@@ -338,3 +338,21 @@ test('atalhos do teclado na cidade, sem disparar ao escrever o nome', async ({ p
   await expect(page.getByRole('region', { name: 'Rg 123 r' })).toBeHidden()
   expect(erros).toEqual([])
 })
+
+test('cidade costeira: o mestre escolhe o lado do mar e não constrói na água', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('dialog').locator('label', { hasText: 'Mar' }).locator('select').selectOption('baixo')
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: Cidade & { mar?: string } }).dados
+  await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
+  await tocar(page, 0.5, 0.96)
+  await expect(page.getByText('Não cabe aí: é mar.')).toBeVisible()
+  await abrirAjustes(page)
+  await page.getByRole('group', { name: 'Mar' }).getByRole('button', { name: 'Em cima' }).click()
+  await expect.poll(() => dados().mar).toBe('cima')
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+  expect(erros).toEqual([])
+})
