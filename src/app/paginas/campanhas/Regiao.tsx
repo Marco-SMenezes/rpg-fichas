@@ -166,7 +166,9 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     const l = levando.current
     if (!l || (!l.andou && Math.hypot(p.x - l.lugar.x, p.y - l.lugar.y) < 1)) return
     const novo = { ...l.lugar, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }
-    setRegiao((r) => ({ ...r, lugares: r.lugares.map((x) => (x === l.lugar ? novo : x)) }))
+    // Guardado antes: o React pode rodar a troca só depois, quando `l.lugar` já é o novo.
+    const antigo = l.lugar
+    setRegiao((r) => ({ ...r, lugares: r.lugares.map((x) => (x === antigo ? novo : x)) }))
     l.lugar = novo
     l.andou = true
   }
