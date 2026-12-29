@@ -333,7 +333,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
               }
             }
           }
-          const porta = i === 0 || i === 2
+          // Uma porta só, na frente: a parede do fundo fica com janelas.
+          const porta = i === 2 && !o.anexo
           const wj = Math.min(0.34, 9 / L)
           const aj = h * 0.24
           for (const [andar, z] of (h > 40 ? [h * 0.3, h * 0.68] : [h * 0.36]).entries()) {
@@ -346,13 +347,16 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
           }
           if (f.empena && r > 18 && rnd() < 0.75) janela(0.5, h + r * 0.2, wj * 0.75, r * 0.24)
           if (porta && !f.empena) {
-            const w = Math.min(0.3, 10 / L)
             const alt = Math.min(h * 0.6, 19)
-            const p = [W(0.5 - w / 2, 0), W(0.5 + w / 2, 0), W(0.5 + w / 2, alt * 0.82), W(0.5, alt), W(0.5 - w / 2, alt * 0.82)]
+            const meia = Math.min(0.15 * L, 5)
             const pintura = um(['#6e452a', '#8a3d32', '#3f5a5a', '#5a4a2e'])
-            poli(p, mao ? '#8b6842' : pintura)
-            if (mao) contorno(p, 1.4)
-            else poli(p, null, cor.viga, 1.8)
+            const [tu, tv] = [(f.b[0] - f.a[0]) / L, (f.b[1] - f.a[1]) / L]
+            const [mu, mv] = [(f.a[0] + f.b[0]) / 2, (f.a[1] + f.b[1]) / 2]
+            vao((a, n, z) => pj(T(mu + tu * a + f.n[0] * n, mv + tv * a + f.n[1] * n, z)), tu * s + tv * c, meia, alt, {
+              moldura: 2.2,
+              avanco: 2.5,
+              folha: mao ? '#8b6842' : pintura,
+            })
           }
           if (mao) {
             contorno(q, 1.7)
@@ -583,6 +587,88 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     linha(em(-1.7, -2.5), em(1.7, -2.5), tom(cor.pedra, -0.35), 2.4)
   }
 
+  /**
+   * Um vão na parede, com profundidade: moldura de pedra que avança, o fundo recuado e o degrau.
+   * `em(s, n, z)` é o ponto a `s` ao longo da parede, `n` para fora dela e `z` de altura; `ty` é quanto o
+   * sentido de `s` aponta para quem olha.
+   */
+  function vao(
+    em: (s: number, n: number, z: number) => XY,
+    ty: number,
+    meia: number,
+    alto: number,
+    op: { moldura: number; avanco: number; folha?: string },
+  ) {
+    const { moldura: m, avanco, folha } = op
+    const arco = (w: number, a: number): XY[] => [
+      [-w, 0],
+      [-w, a * 0.68],
+      [-w * 0.62, a * 0.9],
+      [0, a],
+      [w * 0.62, a * 0.9],
+      [w, a * 0.68],
+      [w, 0],
+    ]
+    const fora = arco(meia + m, alto + m)
+    const dentro = arco(meia, alto)
+    const pedra = tom(cor.pedra, 0.04)
+    // Os lados da moldura que se veem.
+    for (let i = 0; i < fora.length - 1; i++) {
+      const [a, za] = fora[i]!
+      const [b, zb] = fora[i + 1]!
+      const largo = Math.hypot(b - a, zb - za)
+      const [ns, nz] = [-(zb - za) / largo, (b - a) / largo]
+      if (ns * ty * cos + nz * sen <= 0.02) continue
+      poli([em(a, 0, za), em(b, 0, zb), em(b, avanco, zb), em(a, avanco, za)], tom(pedra, nz * 0.2 - 0.14), TINTA, 1)
+    }
+    const frente = fora.map(([a, z]) => em(a, avanco, z))
+    poli(frente, tom(pedra, 0.12), TINTA, 1.2)
+    // As aduelas.
+    for (let i = 1; i < fora.length - 1; i++)
+      linha(em(fora[i]![0], avanco, fora[i]![1]), em(dentro[i]![0], avanco, dentro[i]![1]), 'rgba(40,30,20,.55)', 0.8)
+    // Por dentro: as paredes do vão na sombra, o piso e o fundo recuado.
+    const boca = dentro.map(([a, z]) => em(a, avanco, z))
+    const fundo = folha ? -1.5 : -4
+    g.save()
+    caminho(boca)
+    g.clip()
+    poli(boca, tom(cor.pedra, -0.55))
+    poli([em(-meia, fundo, 0), em(meia, fundo, 0), em(meia, avanco, 0), em(-meia, avanco, 0)], tom(cor.pedra, -0.25))
+    const tras = dentro.map(([a, z]) => em(a, fundo, z))
+    if (folha) {
+      poli(tras, folha, TINTA, 1.1)
+      for (const k of [-0.34, 0.34]) linha(em(meia * k, fundo, 0), em(meia * k, fundo, alto * 0.93), 'rgba(30,16,8,.55)', 0.8)
+      const [px, py] = em(meia * 0.6, fundo, alto * 0.42)
+      elipse(px, py, 1, 1, '#e0bb4c')
+    } else {
+      // A boca da forja: o fogo lá dentro e as brasas no chão dela.
+      poli(tras, '#2a1a14')
+      const [fx, fy] = em(0, fundo, 3)
+      const gd = g.createRadialGradient(fx, fy, 1, fx, fy, alto * 0.55)
+      gd.addColorStop(0, 'rgba(255,214,110,.95)')
+      gd.addColorStop(1, 'rgba(255,90,20,0)')
+      g.fillStyle = gd
+      g.fillRect(fx - alto, fy - alto, alto * 2, alto * 2)
+      for (const [a, n, r] of [
+        [-0.5, 1, 2],
+        [0, 0, 2.6],
+        [0.45, 2, 1.8],
+        [0.1, 3, 1.5],
+      ] as const) {
+        const [bx, by] = em(meia * a, n, 1.5)
+        elipse(bx, by, r, r * 0.65, r > 1.9 ? '#ffc24a' : '#e8702a')
+      }
+    }
+    g.restore()
+    poli(boca, null, TINTA, 1.1)
+    // O degrau.
+    const [l, n0, n1, z] = [meia + m + 1.5, avanco, avanco + 3.5, 2.5]
+    for (const lado of [-1, 1])
+      if (lado * ty > 0.02) poli([em(lado * l, n0, 0), em(lado * l, n1, 0), em(lado * l, n1, z), em(lado * l, n0, z)], tom(pedra, -0.2), TINTA, 1)
+    poli([em(-l, n1, 0), em(l, n1, 0), em(l, n1, z), em(-l, n1, z)], tom(pedra, -0.08), TINTA, 1)
+    poli([em(-l, n0, z), em(l, n0, z), em(l, n1, z), em(-l, n1, z)], tom(pedra, 0.2), TINTA, 1)
+  }
+
   function torre(
     x: number,
     ty: number,
@@ -679,20 +765,15 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       }
     }
     const frenteDaPorta = Math.PI / 2 + rot
-    if (op.porta && !cima && Math.sin(frenteDaPorta) > 0.25) {
+    if (op.porta && !cima && Math.sin(frenteDaPorta) > 0.2) {
       // Na face do prisma, que fica um pouco para dentro do círculo.
       const parede = raio * Math.cos(Math.PI / pontas)
       const [ca, sa] = [Math.cos(frenteDaPorta), Math.sin(frenteDaPorta)]
-      const porta = (
-        [
-          [-6, 0],
-          [-6, 11],
-          [0, 16],
-          [6, 11],
-          [6, 0],
-        ] as const
-      ).map(([du, z]) => P([x + parede * ca - du * sa, y + parede * sa + du * ca, z]))
-      poli(porta, mao ? '#8b6842' : '#5e3d26', TINTA, 1.4)
+      vao((a, n, z) => P([x + (parede + n) * ca - a * sa, y + (parede + n) * sa + a * ca, z]), ca, 6, 16, {
+        moldura: 2.4,
+        avanco: 3,
+        folha: mao ? '#8b6842' : '#6e452a',
+      })
     }
     if (op.cupula) {
       // Cúpula com o remate dourado.
@@ -1950,33 +2031,10 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       if (!atras) chamine()
       // A boca da forja fica sempre no mesmo ponto da parede; virada para trás, não aparece.
       const giro = Math.PI / 2 + rot
-      if (Math.sin(giro) <= 0.25) return
-      g.save()
-      g.translate(raio * Math.cos(giro), raio * sen * (Math.sin(giro) - 1))
-      g.scale(Math.sin(giro), 1)
-      const pe = raio * sen
-      const boca: XY[] = [
-        [-13, pe],
-        [-13, pe - 15],
-        [-7, pe - 22],
-        [0, pe - 24],
-        [7, pe - 22],
-        [13, pe - 15],
-        [13, pe],
-      ]
-      poli(boca, '#2a1a14', tom(cor.pedra, 0.3), 3)
-      poli(boca, null, TINTA, 1)
-      const gd = g.createRadialGradient(0, pe - 4, 1, 0, pe - 4, 17)
-      gd.addColorStop(0, 'rgba(255,214,110,.95)')
-      gd.addColorStop(1, 'rgba(255,90,20,0)')
-      g.save()
-      g.beginPath()
-      boca.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]))
-      g.clip()
-      g.fillStyle = gd
-      g.fillRect(-17, pe - 21, 34, 34)
-      g.restore()
-      g.restore()
+      if (Math.sin(giro) <= 0.2) return
+      const afastado = raio * Math.cos(Math.PI / 10)
+      const [ca, sa] = [Math.cos(giro), Math.sin(giro)]
+      vao((a, n, z) => P([(afastado + n) * ca - a * sa, (afastado + n) * sa + a * ca, z]), ca, 11 * v, 23 * v, { moldura: 3.5, avanco: 6 })
     }
     const redonda = (raio: number, alto: number) =>
       torre(0, 0, raio * v, alto * v, telha ?? um(cor.telha), 10, parede ?? cor.pedra, {
