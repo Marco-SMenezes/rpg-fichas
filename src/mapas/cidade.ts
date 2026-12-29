@@ -4,7 +4,7 @@
  */
 import { apagarMata, MAX_ARVORES_DA_MATA } from './floresta'
 import { normalizarMapa, vistaDaMesa, type Mapa } from './mapa'
-import { distancia, distanciaAoTraco, simplificar, type Ponto } from './regiao'
+import { distancia, distanciaAoTraco, pelosQuadrados, simplificar, type Ponto } from './regiao'
 
 export const LARGURA_DA_CIDADE = 1000
 export const ALTURA_DA_CIDADE = 1300
@@ -449,41 +449,8 @@ export function ocupado(c: Cidade, nova: Peca, fora?: Peca): boolean {
   })
 }
 
-/**
- * O traço do dedo virado em quadrados: um ponto no meio de cada um, andando só para os lados e para cima ou
- * para baixo. Um quadrado só entra quando o dedo passa perto do meio dele, para o tremor não fazer dente.
- */
-export function tracoNaGrade(caminho: Ponto[]): Ponto[] {
-  const meio = (v: number, fim: number) => (Math.max(0, Math.min(fim / QUADRADO - 1, Math.floor(v / QUADRADO))) + 0.5) * QUADRADO
-  const centro = (p: Ponto) => ({ x: meio(p.x, LARGURA_DA_CIDADE), y: meio(p.y, ALTURA_DA_CIDADE) })
-  if (!caminho.length) return []
-  const feito = [centro(caminho[0]!)]
-  const ir = (alvo: Ponto) => {
-    let u = feito[feito.length - 1]!
-    while (u.x !== alvo.x || u.y !== alvo.y) {
-      u =
-        Math.abs(alvo.x - u.x) >= Math.abs(alvo.y - u.y)
-          ? { x: u.x + Math.sign(alvo.x - u.x) * QUADRADO, y: u.y }
-          : { x: u.x, y: u.y + Math.sign(alvo.y - u.y) * QUADRADO }
-      // Voltar por onde veio desfaz o passo.
-      const antes = feito[feito.length - 2]
-      if (antes && antes.x === u.x && antes.y === u.y) feito.pop()
-      else feito.push(u)
-    }
-  }
-  for (let i = 1; i < caminho.length; i++) {
-    const a = caminho[i - 1]!
-    const b = caminho[i]!
-    const passos = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 5)
-    for (let k = 1; k <= passos; k++) {
-      const p = { x: a.x + ((b.x - a.x) * k) / passos, y: a.y + ((b.y - a.y) * k) / passos }
-      const q = centro(p)
-      if (Math.abs(p.x - q.x) <= 18 && Math.abs(p.y - q.y) <= 18) ir(q)
-    }
-  }
-  ir(centro(caminho[caminho.length - 1]!))
-  return feito
-}
+/** O traço do dedo virado em quadrados do mapa de cidade. */
+export const tracoNaGrade = (caminho: Ponto[]): Ponto[] => pelosQuadrados(caminho, QUADRADO, LARGURA_DA_CIDADE, ALTURA_DA_CIDADE)
 
 // ---- pontes ----
 /**

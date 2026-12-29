@@ -5,6 +5,7 @@ import {
   apagarCaminho,
   ehRegiao,
   encaixarLugar,
+  riscar,
   normalizarRegiao,
   numerados,
   pintar,
@@ -247,5 +248,42 @@ describe('modos dos nomes', () => {
   })
   it('numera de cima para baixo, sem letreiro nem nome oculto', () => {
     expect(numerados(normalizarRegiao({ regiao: 1, lugares })).map((l) => l.nome)).toEqual(['Alta', 'Baixa'])
+  })
+})
+
+describe('riscar e pintar no quadriculado', () => {
+  const r = { ...regiaoVazia(), grade: true }
+
+  it('a estrada anda pelo meio dos quadrados, só reto, guardando as quinas', () => {
+    const [estrada] = riscar(r, 'estradas', [
+      { x: 1.2, y: 0.8 },
+      { x: 11.3, y: 1.2 },
+      { x: 10.8, y: 8.9 },
+    ]).estradas
+    expect(estrada).toEqual([
+      { x: 1, y: 1 },
+      { x: 9, y: 1 },
+      { x: 11, y: 1 },
+      { x: 11, y: 3 },
+      { x: 11, y: 9 },
+    ])
+  })
+
+  it('a ponta presa a um lugar fora do meio continua nele', () => {
+    const lugar = { x: 8.4, y: 1.3 }
+    const [rio] = riscar(r, 'rios', [{ x: 1, y: 1 }, lugar], [lugar]).rios
+    expect(rio!.at(-1)).toEqual(lugar)
+  })
+
+  it('o pincel pinta quadrados inteiros, mesmo num toque na quina', () => {
+    const pintadas = [...pintar(r, [{ x: 4.05, y: 4.05 }], 'a', 0.5).terreno].flatMap((t, i) =>
+      t === 'a' ? [[i % COLUNAS, Math.floor(i / COLUNAS)]] : [],
+    )
+    expect(pintadas).toEqual([
+      [4, 4],
+      [5, 4],
+      [4, 5],
+      [5, 5],
+    ])
   })
 })

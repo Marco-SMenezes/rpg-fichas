@@ -312,7 +312,7 @@ function Editor({
     setPega((g) => {
       if (!g) return g
       if ('objeto' in g.peca) {
-        // O miúdo acompanha o dedo de quarto em quarto de casa; o móvel, de casa em casa.
+        // O miúdo e o móvel andam de casa em casa.
         const para = miudo(g.peca.objeto.tipo) ? lugarDoMiudo(p.fx - g.dx, p.fy - g.dy) : { x: p.x - g.dx, y: p.y - g.dy }
         const novo = moverObjeto(mapa, g.peca.objeto, para)
         // Onde não cabe, ela espera no último lugar em que coube.
