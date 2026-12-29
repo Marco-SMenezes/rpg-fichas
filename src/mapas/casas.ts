@@ -4,7 +4,7 @@
  */
 import { CONSTRUCOES, TELHADOS, PAREDES, PAREDE_DE_PEDRA, VAO_DO_PORTAO, hexDaPeca, raioDaPeca, type Peca } from './cidade'
 import { muralhaEmPe } from './muralhaEmPe'
-import { plantar } from './natureza'
+import { plantar, type Planta } from './natureza'
 import type { TipoDeLugar } from './regiao'
 
 /** `mao` é o traço do pergaminho; as outras duas o mestre escolhe nos demais estilos. */
@@ -2598,7 +2598,10 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         else horta(rot)
         return g.restore()
       case 'arvore':
-        return plantar(g, p.semente % 3 === 0 ? 'pinheiro' : 'folhosa', visao, 0, 0, 17 * v, p.semente, 2)
+        {
+        const planta = p.formato === 'simples' ? (p.semente % 3 === 0 ? 'pinheiro' : 'folhosa') : (p.formato as Planta)
+        return plantar(g, planta, visao, 0, 0, (planta === 'seca' ? 21 : 17) * v, p.semente, 2)
+      }
     }
   }
 

@@ -276,7 +276,7 @@ describe('formatos', () => {
     expect(formatosDe('casa').map((f) => f.tipo)).toEqual(['simples', 'puxado', 'sobrado', 'redonda'])
     expect(formatosDe('moinho').map((f) => f.tipo)).toEqual(['simples', 'madeira', 'agua'])
     expect(formatosDe('torre').map((f) => f.tipo)).toEqual(['simples', 'quadrada', 'ameias', 'vigia'])
-    expect(formatosDe('arvore')).toEqual([])
+    expect(formatosDe('arvore').map((f) => f.nome)).toContain('Pinheiro')
     expect(formatosDe('banca').map((f) => f.nome)).toEqual(['Frutas', 'Pães', 'Peixes', 'Tecidos', 'Poções', 'Armas'])
     expect(formatosDe('poco')).toEqual([])
     const nova = (formato: 'redonda' | 'agua') => porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'moinho', formato }).pecas[0]!.formato

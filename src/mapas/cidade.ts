@@ -46,6 +46,19 @@ const DA_TORRE = [
   { tipo: 'ameias', nome: 'Com ameias' },
   { tipo: 'vigia', nome: 'De vigia' },
 ] as const
+/** `simples` mistura folhosas e pinheiros, cada árvore de um jeito. */
+export const DA_ARVORE = [
+  { tipo: 'simples', nome: 'Misturadas' },
+  { tipo: 'carvalho', nome: 'Carvalho' },
+  { tipo: 'pinheiro', nome: 'Pinheiro' },
+  { tipo: 'outono', nome: 'Outono' },
+  { tipo: 'florida', nome: 'Florida' },
+  { tipo: 'palmeira', nome: 'Palmeira' },
+  { tipo: 'seca', nome: 'Seca' },
+] as const
+export type ModeloDeArvore = (typeof DA_ARVORE)[number]['tipo']
+/** Uma árvore da floresta: o pé e, se não for misturada, o modelo. */
+export type ArvoreDaMata = Ponto & { m?: ModeloDeArvore }
 /** O que cada banca vende. */
 const DA_BANCA = [
   { tipo: 'simples', nome: 'Frutas' },
@@ -55,9 +68,10 @@ const DA_BANCA = [
   { tipo: 'pocoes', nome: 'Poções' },
   { tipo: 'armas', nome: 'Armas' },
 ] as const
-export type Formato = (typeof COMUNS | typeof DO_MOINHO | typeof DA_TORRE | typeof DA_BANCA)[number]['tipo']
+export type Formato = (typeof COMUNS | typeof DO_MOINHO | typeof DA_TORRE | typeof DA_BANCA | typeof DA_ARVORE)[number]['tipo']
 export function formatosDe(tipo: TipoDePeca): readonly { tipo: Formato; nome: string }[] {
   if (tipo === 'banca') return DA_BANCA
+  if (tipo === 'arvore') return DA_ARVORE
   if (!CONSTRUCOES.includes(tipo)) return []
   return tipo === 'moinho' ? DO_MOINHO : tipo === 'torre' ? DA_TORRE : COMUNS
 }
@@ -217,7 +231,7 @@ export interface Cidade {
   portoes?: PortaoGuardado[]
   pecas: Peca[]
   /** A floresta: o pé de cada árvore. Ver floresta.ts. */
-  mata?: Ponto[]
+  mata?: ArvoreDaMata[]
   /** Cidade costeira. O que ficar debaixo do mar não aparece, e volta se ele sair. */
   mar?: LadoDoMar
   /** O que o gerador usou, para o "Gerar de novo". */
@@ -319,7 +333,10 @@ export function normalizarCidade(dados: unknown): Cidade {
         mata: d.mata
           .filter(dentro)
           .slice(0, MAX_ARVORES_DA_MATA)
-          .map((a) => ({ x: Math.round(a.x), y: Math.round(a.y) })),
+          .map((a: ArvoreDaMata) => {
+            const m = DA_ARVORE.find((t) => t.tipo === a.m && t.tipo !== 'simples')?.tipo
+            return { x: Math.round(a.x), y: Math.round(a.y), ...(m && { m }) }
+          }),
       }),
     ...(g &&
       TAMANHOS_DE_CIDADE.some((t) => t.tipo === g.tamanho) && {

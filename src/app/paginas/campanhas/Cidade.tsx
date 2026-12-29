@@ -33,11 +33,12 @@ import {
   hexDaPeca,
   type Cidade,
   type CorDaPeca,
+  type ModeloDeArvore,
   type Peca,
   type TipoDePeca,
 } from '../../../mapas/cidade'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
-import { PINCEIS_DA_MATA, porMata } from '../../../mapas/floresta'
+import { porMata, RAIO_DO_PINCEL, type Quantidade } from '../../../mapas/floresta'
 import type { Ponto } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { apagarMapa, publicarRegiao, salvarMapa, type CidadeSalva } from '../../../nuvem/mapas'
@@ -81,7 +82,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
   const [larguraDoRio, setLarguraDoRio] = useState<number>(GROSSURAS.rios[1].largura)
   const [formaDaMuralha, setFormaDaMuralha] = useState<FormaDeMuralha>('tracar')
   const [apagar, setApagar] = useState<FormaDeApagar>('pedaco')
-  const [pincelDaMata, setPincelDaMata] = useState<number>(PINCEIS_DA_MATA[1].raio)
+  const [quantidade, setQuantidade] = useState<Quantidade>('muitas')
+  const [modelo, setModelo] = useState<ModeloDeArvore>('simples')
   // No celular a ficha só abre quando pedida: o mapa fica livre para mover e girar.
   const [editando, setEditando] = useState(false)
   const [aba, setAba] = useState<'forma' | 'cores' | 'sobre'>('forma')
@@ -279,7 +281,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
     if (tracando) {
       if (!traco.length) return
       if (ferramenta === 'mata') {
-        if (!mudar(porMata(cidade, [...traco, p], pincelDaMata))) setTraco([])
+        if (!mudar(porMata(cidade, [...traco, p], quantidade, modelo))) setTraco([])
         return
       }
       const nova =
@@ -562,7 +564,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
               )}
             {formatosDe(escolhida.tipo).length > 0 &&
               opcoes(
-                escolhida.tipo === 'banca' ? 'Mercadoria' : 'Formato',
+                escolhida.tipo === 'banca' ? 'Mercadoria' : escolhida.tipo === 'arvore' ? 'Modelo' : 'Formato',
                 formatosDe(escolhida.tipo).map((f) => ({ valor: f.tipo, nome: f.nome, desenho: comoFica({ formato: f.tipo, tamanho: undefined }) })),
                 escolhida.formato,
                 (formato) => trocar({ formato }),
@@ -680,7 +682,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
                     points={[...riscado, ...riscado.slice(-1)].map((p) => `${p.x},${p.y}`).join(' ')}
                     style={{
                       strokeWidth:
-                        ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : ferramenta === 'mata' ? pincelDaMata * 2 : 12,
+                        ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : ferramenta === 'mata' ? RAIO_DO_PINCEL * 2 : 12,
                     }}
                   />
                 </svg>
@@ -695,7 +697,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
             larguraDoRio={larguraDoRio}
             muralha={formaDaMuralha}
             apagar={apagar}
-            pincelDaMata={pincelDaMata}
+            quantidade={quantidade}
+            modelo={modelo}
             grade={!!cidade.grade}
             aoEscolher={usar}
             aoEscolherTipo={setTipo}
@@ -703,7 +706,8 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
             aoEscolherRio={setLarguraDoRio}
             aoEscolherMuralha={setFormaDaMuralha}
             aoEscolherApagar={setApagar}
-            aoEscolherPincel={setPincelDaMata}
+            aoEscolherQuantidade={setQuantidade}
+            aoEscolherModelo={setModelo}
             aoQuadricular={quadricular}
           />
           <div className="cidade__acoes">

@@ -296,7 +296,7 @@ test('atalhos do teclado na cidade, sem disparar ao escrever o nome', async ({ p
   await expect.poll(() => dados().pecas.length).toBe(1)
   await page.keyboard.press('g')
   await expect.poll(() => dados().grade).toBe(true)
-  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Apagar', 'Floresta'].entries()) {
+  for (const [tecla, nome] of ['Mover', 'Construir', 'Rua', 'Rio', 'Muralha', 'Apagar', 'Árvores'].entries()) {
     await page.keyboard.press(String(tecla + 1))
     await expect(page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: nome, exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -341,7 +341,7 @@ test('cidade costeira: o mestre escolhe o lado do mar e não constrói na água'
   expect(erros).toEqual([])
 })
 
-test('a floresta enche a área por onde o dedo passa e a borracha tira um pedaço', async ({ page }) => {
+test('as árvores enchem a área por onde o dedo passa e a borracha tira um pedaço', async ({ page }) => {
   const erros = vigiarErros(page)
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
   await page.goto('#/c/c1/mapas')
@@ -351,7 +351,10 @@ test('a floresta enche a área por onde o dedo passa e a borracha tira um pedaç
   await expect(tela).toBeVisible()
   const arvores = () => (nuvem.tabela('mapas')[0] as { dados: { mata?: unknown[] } }).dados.mata?.length ?? 0
 
-  await page.getByRole('button', { name: 'Floresta', exact: true }).click()
+  const arvoresNoMenu = page.getByRole('button', { name: 'Árvores', exact: true })
+  await arvoresNoMenu.click()
+  await arvoresNoMenu.click()
+  await page.getByRole('button', { name: 'Outono', exact: true }).click()
   await tela.scrollIntoViewIfNeeded()
   const q = (await tela.boundingBox())!
   const riscar = async (y: number) => {

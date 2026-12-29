@@ -333,7 +333,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
         camada.scale(porte, porte)
         desenharPeca(
           camada,
-          { x: 0, y: 0, tipo: 'arvore', giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: n },
+          { x: 0, y: 0, tipo: 'arvore', giro: 0, formato: a.m ?? 'simples', tamanho: 'm', nome: '', semente: n },
           c.visao,
           0,
           0,
