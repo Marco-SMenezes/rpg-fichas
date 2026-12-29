@@ -8,7 +8,7 @@ import { Icone } from '../../componentes/Icone'
 import { Simbolo } from './IconesDoMapa'
 
 export type FerramentaDeCidade = 'mover' | 'peca' | 'ruas' | 'rios' | 'muralhas' | 'apagar'
-export type FormaDeMuralha = 'tracar' | 'retangulo' | 'portao' | 'coberto'
+export type FormaDeMuralha = 'tracar' | 'retangulo' | 'torre' | 'portao' | 'coberto'
 export type FormaDeApagar = 'pedaco' | 'inteiro'
 /** Na ordem dos botões: as teclas 1 a 6. */
 export const ORDEM_DAS_FERRAMENTAS: FerramentaDeCidade[] = ['mover', 'peca', 'ruas', 'rios', 'muralhas', 'apagar']
@@ -21,7 +21,13 @@ const FERRAMENTAS: { id: FerramentaDeCidade; nome: string }[] = [
   { id: 'muralhas', nome: 'Muralha' },
   { id: 'apagar', nome: 'Apagar' },
 ]
-const LISTAS = { peca: 'O que construir', ruas: 'Grossura da rua', rios: 'Grossura do rio', muralhas: 'Muralha e portão', apagar: 'O que apagar' }
+const LISTAS = {
+  peca: 'O que construir',
+  ruas: 'Grossura da rua',
+  rios: 'Grossura do rio',
+  muralhas: 'Muralha, torre e portão',
+  apagar: 'O que apagar',
+}
 type Lista = keyof typeof LISTAS
 
 const LADO = 80
@@ -171,6 +177,14 @@ export function MenuDaCidade(p: Props) {
       }}
     />
   )
+  const torre = (
+    <Desenho
+      chave={`torre ${p.visao}`}
+      meio={36}
+      sobe={24}
+      desenhar={(g) => pincel(g, p.visao, 99).torre(0, 0, 20, 50, mao ? '#8d8a7c' : '#66707c', 8)}
+    />
+  )
   const portao = (
     <Desenho
       chave={`portao ${p.visao}`}
@@ -226,7 +240,7 @@ export function MenuDaCidade(p: Props) {
     if (f === 'peca') return <DesenhoDaPeca tipo={p.tipo} visao={p.visao} />
     if (f === 'ruas') return rua(p.larguraDaRua / 1.6)
     if (f === 'rios') return rio(p.larguraDoRio / 1.6)
-    return p.muralha === 'portao' ? portao : p.muralha === 'coberto' ? coberto : muro
+    return p.muralha === 'torre' ? torre : p.muralha === 'portao' ? portao : p.muralha === 'coberto' ? coberto : muro
   }
   const item = (chave: string, nome: string, marcado: boolean | undefined, desenho: ReactNode, tocar: () => void, extra: object = {}) => (
     <button key={chave} type="button" className="mapa__item" aria-label={nome} title={nome} aria-pressed={marcado} onClick={tocar} {...extra}>
@@ -257,6 +271,7 @@ export function MenuDaCidade(p: Props) {
         return [
           escolha('tracar', 'Traçar', p.muralha === 'tracar', muro, () => p.aoEscolherMuralha('tracar')),
           escolha('retangulo', 'Retângulo', p.muralha === 'retangulo', retangulo, () => p.aoEscolherMuralha('retangulo')),
+          escolha('torre', 'Torre', p.muralha === 'torre', torre, () => p.aoEscolherMuralha('torre')),
           escolha('portao', 'Portão de torres', p.muralha === 'portao', portao, () => p.aoEscolherMuralha('portao')),
           escolha('coberto', 'Portão coberto', p.muralha === 'coberto', coberto, () => p.aoEscolherMuralha('coberto')),
         ]
