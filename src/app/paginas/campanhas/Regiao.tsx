@@ -5,8 +5,6 @@ import {
   COLUNAS,
   ESTILOS_DE_REGIAO,
   LINHAS,
-  POR_CIMA,
-  TERRENOS,
   ehPorCima,
   TIPOS_DE_LUGAR,
   apagarCaminho,
@@ -28,7 +26,7 @@ import { apagarMapa, criarCidade, publicarRegiao, salvarMapa, type CidadeSalva, 
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
-import { MenuDaRegiao } from './MenuDaRegiao'
+import { BarraDaRegiao, MenuDaRegiao, PINCEIS } from './MenuDaRegiao'
 import { NovaCidade } from './NovaCidade'
 import { useCarga } from './usarCarga'
 import { useZoomDaFolha } from './usarZoomDaFolha'
@@ -44,17 +42,13 @@ const FERRAMENTAS = [
   { id: 'apagar', nome: 'Apagar' },
 ] as const
 type Ferramenta = (typeof FERRAMENTAS)[number]['id']
-const PINCEIS = [
-  { raio: 1, nome: 'Fino' },
-  { raio: 2.2, nome: 'Médio' },
-  { raio: 4.5, nome: 'Largo' },
-]
 
 /** O lugar na janela; `antigo` é o que está sendo mudado. */
 type Edicao = { antigo: Lugar | null; lugar: Lugar }
 
 export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha; salva: RegiaoSalva; mapas: MapaSalvo[]; cidades: CidadeSalva[] }) {
   const larga = useTelaLarga()
+  const [gaveta, setGaveta] = useState(false)
   const [ajustes, setAjustes] = useState(false)
   const [regiao, setRegiao] = useState(salva.dados)
   const [nome, setNome] = useState(salva.nome)
@@ -154,6 +148,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
 
   const baixou = (e: PointerEvent) => {
     if (e.isPrimary) pincou.current = false
+    setGaveta(false)
     if (!e.isPrimary || e.button !== 0 || ferramenta === 'mover') return
     const p = ponto(e)
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -255,6 +250,18 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const nota = escolhido?.anotacaoId && notas.dados?.find((n) => n.id === escolhido.anotacaoId)
   const batalha = escolhido?.mapaId && mapas.find((m) => m.id === escolhido.mapaId)
 
+  const menu = {
+    ferramentas: FERRAMENTAS,
+    ferramenta,
+    terreno,
+    tipo,
+    estilo: regiao.estilo,
+    visao: visaoDe(regiao),
+    aoEscolher: usar,
+    aoEscolherTerreno: setTerreno,
+    aoEscolherTipo: setTipo,
+  }
+
   const segmentos = <T extends string | number>(
     rotulo: string,
     opcoes: readonly { valor: T; nome: string }[],
@@ -316,7 +323,10 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
         aoRenomear={setNome}
         estado={estado}
         ajustes={ajustes}
-        aoAjustar={() => setAjustes((v) => !v)}
+        aoAjustar={() => {
+          setAjustes((v) => !v)
+          setGaveta(false)
+        }}
       >
         <BotoesDoMapa
           podeDesfazer={!!passado.length}
@@ -335,16 +345,6 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
         <p className="aviso" role="alert">
           {erro}
         </p>
-      )}
-      {!larga && (
-        <div className="editor-mapa__ferramentas">
-          {segmentos(
-            'Ferramentas',
-            FERRAMENTAS.map((f) => ({ valor: f.id, nome: f.nome })),
-            ferramenta,
-            usar,
-          )}
-        </div>
       )}
       <div className="editor-mapa__corpo">
         <div className="editor-mapa__area">
@@ -372,59 +372,10 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               )}
             </div>
           </div>
-          {larga && (
-            <MenuDaRegiao
-              ferramentas={FERRAMENTAS}
-              ferramenta={ferramenta}
-              terreno={terreno}
-              tipo={tipo}
-              estilo={regiao.estilo}
-              visao={visaoDe(regiao)}
-              aoEscolher={usar}
-              aoEscolherTerreno={setTerreno}
-              aoEscolherTipo={setTipo}
-            />
-          )}
+          {larga && <MenuDaRegiao {...menu} />}
         </div>
         <div className="mapa__controles">
           {ficha}
-          {!larga && (
-            <>
-              {ferramenta === 'terreno' && (
-                <>
-                  {segmentos(
-                    'Terreno',
-                    TERRENOS.map((t) => ({ valor: t.letra, nome: t.nome })),
-                    terreno,
-                    setTerreno,
-                  )}
-                  <div className="editor-mapa__campo">
-                    <span aria-hidden="true">Por cima do terreno</span>
-                    {segmentos(
-                      'Por cima',
-                      POR_CIMA.map((p) => ({ valor: p.tipo, nome: p.nome })),
-                      terreno,
-                      setTerreno,
-                    )}
-                  </div>
-                </>
-              )}
-              {comPincel &&
-                segmentos(
-                  'Pincel',
-                  PINCEIS.map((p) => ({ valor: p.raio, nome: p.nome })),
-                  raio,
-                  setRaio,
-                )}
-              {ferramenta === 'lugar' &&
-                segmentos(
-                  'Tipo de lugar',
-                  TIPOS_DE_LUGAR.map((t) => ({ valor: t.tipo, nome: t.nome })),
-                  tipo,
-                  setTipo,
-                )}
-            </>
-          )}
           {larga && comPincel && (
             <div className="editor-mapa__campo">
               <span aria-hidden="true">Traço</span>
@@ -480,6 +431,18 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
           </div>
         </div>
       </div>
+      {!larga && (
+        <BarraDaRegiao
+          {...menu}
+          aberta={gaveta}
+          aoAbrir={(aberta) => {
+            setGaveta(aberta)
+            if (aberta) setAjustes(false)
+          }}
+          raio={raio}
+          aoEscolherRaio={setRaio}
+        />
+      )}
       <Dialogo
         aberto={!!edicao}
         titulo={edicao?.antigo ? 'Editar lugar' : 'Novo lugar'}

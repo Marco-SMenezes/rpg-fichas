@@ -58,7 +58,13 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   await expect.poll(() => (dados() as { montanhas?: string }).montanhas).toBe('desenhadas')
 
   // Pedras por cima do que já está pintado, sem trocar o terreno. No computador a escolha fica no menu.
-  await page.getByRole('button', { name: 'Terreno', exact: true }).click()
+  // No celular a gaveta só abre no segundo toque na ferramenta.
+  const terreno = page.getByRole('button', { name: 'Terreno', exact: true })
+  await terreno.click()
+  if (test.info().project.name === 'celular') {
+    await expect(page.getByRole('button', { name: 'Pedras', exact: true })).toHaveCount(0)
+    await terreno.click()
+  }
   await page.getByRole('button', { name: 'Pedras', exact: true }).click()
   const antes = dados().terreno
   await arrastar(page, [0.3, 0.7], [0.6, 0.7])

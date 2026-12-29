@@ -700,11 +700,6 @@ html:has(.editor-mapa) {
   width: 100%;
   min-width: 0;
 }
-/* As ferramentas em cima do mapa, no celular. */
-.editor-mapa__ferramentas {
-  display: grid;
-  gap: 6px;
-}
 .editor-mapa__aviso {
   margin: 0;
 }
@@ -728,10 +723,6 @@ html:has(.editor-mapa) {
 }
 .editor-mapa .regiao__opcoes button[aria-pressed='true'] {
   border-color: var(--acento);
-}
-/* Seis ferramentas: duas fileiras de três no celular e no painel. */
-.editor-mapa .regiao__opcoes[aria-label='Ferramentas'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .editor-mapa__campo {
   display: grid;
@@ -972,4 +963,78 @@ html:has(.editor-mapa) {
 }
 .cidade__teclas dd {
   margin: 0;
+}
+
+/* Mapa de região no celular: as ferramentas numa barra embaixo, as opções em grade numa gaveta. */
+.regiao__barra {
+  display: grid;
+  gap: 6px;
+}
+.regiao__gaveta {
+  display: grid;
+  gap: 6px;
+  max-height: 52dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--e-8) var(--e-4);
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio-g);
+  background: var(--superficie);
+}
+.regiao__gaveta > span {
+  padding-inline: var(--e-4);
+  font-size: var(--t-14);
+}
+.regiao__ferramentas,
+.regiao__grade {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: stretch;
+}
+.regiao__grade--lugares {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.regiao__pinceis {
+  display: flex;
+  justify-content: center;
+  gap: var(--e-12);
+}
+.regiao__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: var(--e-4) 0;
+  border: 2px solid transparent;
+  border-radius: var(--raio);
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+.regiao__item[aria-pressed='true'] {
+  border-color: var(--acento);
+  background: var(--acento-fundo);
+  color: var(--acento-forte);
+}
+.regiao__item i {
+  border-radius: 50%;
+  background: currentColor;
+}
+.regiao__letras {
+  display: grid;
+  place-items: center;
+}
+/* Telas estreitas: seis por fileira ainda cabem. */
+@media (max-width: 359px) {
+  .regiao__item {
+    min-width: 0;
+    font-size: 0.6875rem;
+  }
 }
