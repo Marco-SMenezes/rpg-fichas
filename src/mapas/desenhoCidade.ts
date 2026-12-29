@@ -305,11 +305,19 @@ export function desenharCidade(
 
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   if (marcada) {
-    const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
     g.strokeStyle = destaque(canvas)
     g.lineWidth = 5
     g.beginPath()
-    g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+    if (semDesenho?.(marcada)) {
+      // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
+      g.arc(marcada.x, marcada.y, raioDaPeca(marcada) * 1.6 + 8, 0, 7)
+    } else if (CONSTRUCOES.includes(marcada.tipo)) {
+      const r = raioDaPeca(marcada) * 1.9 + 10
+      g.ellipse(marcada.x, marcada.y + r * 0.1, r, r * 0.72, 0, 0, 7)
+    } else {
+      const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
+      g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+    }
     g.stroke()
   }
 
