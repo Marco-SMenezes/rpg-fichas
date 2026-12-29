@@ -19,7 +19,7 @@ import {
   type Peca,
   type VisaoDaCidade,
 } from './cidade'
-import { folhaAberta, pedacoDoMuro, sombraDoMuro } from './muralha'
+import { encaixeNoCanto, folhaAberta, pedacoDoMuro, sombraDoMuro } from './muralha'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { type Ponto } from './regiao'
 
@@ -259,8 +259,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
       }
       let desde = 0
       for (let i = 0; i < t.length - 1; i++) {
-        const a = t[i]!
-        const b = t[i + 1]!
+        const [a, b] = encaixeNoCanto(t[i]!, t[i + 1]!, c.muralhas, c.visao)
         const comprimento = Math.hypot(b.x - a.x, b.y - a.y)
         // O trecho que desce vai em pedaços, para cada casa ao lado ficar na frente ou atrás dele no lugar certo.
         const partes = Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * 0.4 ? Math.max(1, Math.ceil(Math.abs(b.y - a.y) / 40)) : 1

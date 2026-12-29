@@ -146,6 +146,23 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
 
 const tonsDa = (visao: VisaoDaCidade) => CORES[visao === 'mao' ? 'mao' : 'pintado']
 
+/**
+ * No canto, o pano que desce o mapa nasce na face da frente do pano deitado, meia grossura abaixo do eixo.
+ * Nascendo no eixo, o lado dele riscava essa face por cima.
+ */
+export function encaixeNoCanto(a: Ponto, b: Ponto, panos: Ponto[][], visao: VisaoDaCidade): [Ponto, Ponto] {
+  const deitado = (p: Ponto, q: Ponto) => Math.abs(q.y - p.y) <= Math.abs(q.x - p.x) * 0.4
+  if (deitado(a, b)) return [a, b]
+  const emCanto = (p: Ponto) =>
+    panos.some((l) => l.some((q, i) => i > 0 && deitado(l[i - 1]!, q) && [l[i - 1]!, q].some((r) => Math.hypot(r.x - p.x, r.y - p.y) < 1)))
+  const desce = (p: Ponto, outro: Ponto) => {
+    if (p.y > outro.y || !emCanto(p)) return p
+    const t = Math.min(1, ((GROSSO / 2) * angulos(visao).sen) / (outro.y - p.y))
+    return { x: p.x + (outro.x - p.x) * t, y: p.y + (outro.y - p.y) * t }
+  }
+  return [desce(a, b), desce(b, a)]
+}
+
 /** O pedaço de um pano, fora da vista de cima. `pontas` diz se o começo e o fim são pontas de verdade. */
 export function pedacoDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, pontas: [boolean, boolean] = [true, true], desde = 0) {
   bloco(g, a, b, visao, { alto: ALTURA_DO_MURO, grosso: GROSSO, tons: tonsDa(visao), ameias: true, pontas, desde })
