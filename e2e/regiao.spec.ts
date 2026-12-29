@@ -233,6 +233,47 @@ test('apagar risca em cor e corta o rio só por onde passa', async ({ page }) =>
   expect(erros).toEqual([])
 })
 
+test('a Estrada liga dois lugares tocados, no traçado escolhido', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  const estradas = () => (nuvem.tabela('mapas')[0] as { dados: { estradas: unknown[][] } }).dados.estradas
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  for (const [x, nome] of [
+    [0.25, 'Pedravale'],
+    [0.75, 'Portoalto'],
+  ] as const) {
+    await arrastar(page, [x, 0.5], [x, 0.5])
+    await page.getByLabel('Nome do lugar').fill(nome)
+    await page.getByRole('button', { name: 'Guardar' }).click()
+  }
+
+  const estrada = page.getByRole('button', { name: 'Estrada', exact: true })
+  await estrada.click()
+  await estrada.click()
+  await page.getByRole('button', { name: 'Reta', exact: true }).click()
+  await arrastar(page, [0.25, 0.5], [0.25, 0.5])
+  await arrastar(page, [0.75, 0.5], [0.75, 0.5])
+  await expect.poll(() => estradas().length).toBe(1)
+  expect(estradas()[0]).toHaveLength(2)
+
+  await estrada.click()
+  await page.getByRole('button', { name: 'Com curvas', exact: true }).click()
+  await arrastar(page, [0.25, 0.5], [0.25, 0.5])
+  await arrastar(page, [0.75, 0.5], [0.75, 0.5])
+  await expect.poll(() => estradas().length).toBe(2)
+  expect(estradas()[1]!.length).toBeGreaterThan(2)
+
+  // À mão livre, o risco que começa e termina perto dos lugares gruda neles.
+  await estrada.click()
+  await page.getByRole('button', { name: 'À mão livre', exact: true }).click()
+  await arrastar(page, [0.28, 0.52], [0.72, 0.52])
+  await expect.poll(() => estradas().length).toBe(3)
+  expect([estradas()[2]![0], estradas()[2]!.at(-1)]).toEqual([estradas()[0]![0], estradas()[0]![1]])
+  expect(erros).toEqual([])
+})
+
 test('com o quadriculado ligado, o lugar fica no meio do quadrado', async ({ page }) => {
   const erros = vigiarErros(page)
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
