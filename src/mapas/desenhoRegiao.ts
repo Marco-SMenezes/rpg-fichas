@@ -750,7 +750,8 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
         const t = terreno(x, y)
         const sobreMonte = !monte && (t === 's' || t === 'h' || !!(porCimaEm(porCima, i) & 48))
         // Pedras e juncos ganham um pouco de frente para não sumirem sob as copas.
-        const sobe = sobreMonte ? 60 : planta === 'pedra' || planta === 'junco' ? 14 : 0
+        // Visto de cima o monte vem depois do que está em volta (ver abaixo), e o posto por cima passa dele.
+        const sobe = sobreMonte ? (visaoDe(r) === 'cima' ? 130 : 60) : planta === 'pedra' || planta === 'junco' ? 14 : 0
         fila.push({ planta, x, y, r: raio, posto: true, sobre: sobe })
       }
     }
@@ -761,7 +762,12 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   const base = fundo(r)
   const chao = assentado ? corDoChao(base, LARGURA) : null
   const camada = assentado ? camadaDe(g) : g
-  const naTela: { planta: Planta; x: number; y: number; r: number }[] = []
+  const visao = visaoDe(r)
+  // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
+  const visaoDaPlanta = (planta: Planta): Visao => (estilo === 'hexagonos' && (planta === 'pico' || planta === 'colina') ? 'mao' : visao)
+  const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && visaoDaPlanta(planta) === 'cima'
+  // `ordem` é a altura em que a peça entra na fila do desenho: quem vem depois cobre.
+  const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number }[] = []
   for (const p of fila) {
     let y = p.y
     if (pintado && relevo) {
@@ -771,9 +777,11 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       if (!relevo.visivel[i] || (!p.posto && p.planta !== 'pedra' && p.planta !== 'pico' && a > 42)) continue
       y -= a
     }
-    naTela.push({ planta: p.planta, x: p.x, y, r: p.r })
+    // Visto de cima, o monte fica em volta do próprio centro: entra na fila pela beira de baixo, para
+    // as árvores e pedras que caem dentro dele não aparecerem por cima.
+    const ordem = monteDeCima(p.planta) ? y + p.r : visao === 'cima' && p.posto ? y + (p.sobre ?? 0) : y
+    naTela.push({ planta: p.planta, x: p.x, y, r: p.r, ordem })
   }
-  const visao = visaoDe(r)
   const povoados = lugares.filter((l): l is typeof l & { tipo: Exclude<TipoDeLugar, 'nome'> } => l.tipo !== 'nome').sort((a, b) => a.Y - b.Y)
   // Em volta de cada povoado, árvores soltas e pedras do próprio mapa, para ele não começar do nada.
   const hex = estilo === 'hexagonos'
@@ -820,12 +828,11 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
 
   // Natureza e povoados numa fila só: a árvore da frente cobre o pé da casa.
   const desenhos: [number, () => void][] = naTela.map((p) => [
-    p.y,
+    p.ordem ?? p.y,
     () => {
-      // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
-      const como = estilo === 'hexagonos' && (p.planta === 'pico' || p.planta === 'colina') ? 'mao' : visao
-      plantar(camada, p.planta, como, p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
-      if (!chao) return
+      plantar(camada, p.planta, visaoDaPlanta(p.planta), p.x, p.y, p.r, (sorteio(p.x | 0, p.y | 0, 13) * 997) | 0, ESCALA)
+      // De cima não há pé para enterrar: o capim cairia no meio do monte.
+      if (!chao || monteDeCima(p.planta)) return
       if (p.planta === 'pico' || p.planta === 'colina') enterrar(camada, chao, p.x, p.y - 2, p.r * 1.1, Math.round(p.r * 0.7))
       else if (p.planta !== 'pedra') enterrar(camada, chao, p.x, p.y + (p.planta === 'junco' ? 2 : 0), p.r * 0.8, p.planta === 'junco' ? 4 : 6)
     },
