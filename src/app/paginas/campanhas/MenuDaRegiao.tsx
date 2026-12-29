@@ -3,6 +3,7 @@
  * como o do mapa de batalha; no celular, uma barra embaixo, com o nome em cada ícone.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { TRACADOS, type Tracado } from '../../../mapas/ligar'
 import { LADOS, desenharPovoado, type TipoDesenhado, type Visao } from '../../../mapas/casas'
 import { POR_CIMA, TERRENOS, TIPOS_DE_LUGAR, type EstiloDeRegiao, type PorCima, type Terreno, type TipoDeLugar } from '../../../mapas/regiao'
 import { Simbolo } from './IconesDoMapa'
@@ -16,9 +17,12 @@ interface Props {
   tipo: TipoDeLugar
   estilo: EstiloDeRegiao
   visao: Visao
+  /** Como sai a estrada entre dois lugares tocados. */
+  tracado: Tracado
   aoEscolher: (f: FerramentaDeRegiao) => void
   aoEscolherTerreno: (t: Terreno | PorCima) => void
   aoEscolherTipo: (t: TipoDeLugar) => void
+  aoEscolherTracado: (t: Tracado) => void
 }
 
 const mapas = `${import.meta.env.BASE_URL}mapas/regiao/`
@@ -36,6 +40,22 @@ function AmostraDeLugar({ tipo, visao }: { tipo: TipoDesenhado; visao: Visao }) 
   }, [tipo, visao])
   return <canvas ref={ref} className="mapa__amostra" width={84} height={84} aria-hidden="true" />
 }
+
+const LINHAS_DOS_TRACADOS: Record<Tracado, string> = {
+  reta: 'M8 32 32 8',
+  curvas: 'M8 32c14 2 0-14 12-12s-2-14 12-12',
+  terreno: 'M8 32C4 16 12 8 22 8s8 4 10 0',
+}
+
+/** O desenho do traçado: os dois lugares e a estrada entre eles. */
+const amostraDeTracado = (t: Tracado) => (
+  <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 40 40" aria-hidden="true">
+    <path d={LINHAS_DOS_TRACADOS[t]} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    {t === 'terreno' && <path d="m16 30 8-12 8 12z" fill="currentColor" opacity=".45" />}
+    <circle cx="8" cy="32" r="3.5" fill="currentColor" />
+    <circle cx="32" cy="8" r="3.5" fill="currentColor" />
+  </svg>
+)
 
 export const PINCEIS = [
   { raio: 1, nome: 'Fino', lado: 8 },
@@ -66,7 +86,7 @@ function desenhosDe(p: Props) {
 }
 
 export function MenuDaRegiao(p: Props) {
-  const [lista, setLista] = useState<'terreno' | 'lugar' | null>(null)
+  const [lista, setLista] = useState<'terreno' | 'lugar' | 'estradas' | null>(null)
   const { amostra, pincel, lugar, ferramenta: desenho } = desenhosDe(p)
   const botao = (chave: string, nome: string, marcado: boolean, conteudo: ReactNode, tocar: () => void) => (
     <button key={chave} type="button" className="mapa__item" aria-label={nome} title={nome} aria-pressed={marcado} onClick={tocar}>
@@ -81,11 +101,11 @@ export function MenuDaRegiao(p: Props) {
           botao(f.id, f.nome, p.ferramenta === f.id, desenho(f.id), () => {
             p.aoEscolher(f.id)
             // As opções só abrem no segundo toque, como nos outros mapas.
-            setLista((f.id === 'terreno' || f.id === 'lugar') && p.ferramenta === f.id && lista !== f.id ? f.id : null)
+            setLista((f.id === 'terreno' || f.id === 'lugar' || f.id === 'estradas') && p.ferramenta === f.id && lista !== f.id ? f.id : null)
           }),
         )}
       </div>
-      {lista && lista === p.ferramenta && (
+      {lista && lista !== 'estradas' && lista === p.ferramenta && (
         <div className="mapa__coluna" role="group" aria-label={lista === 'terreno' ? 'Terreno' : 'Tipo de lugar'}>
           {lista === 'terreno'
             ? TERRENOS.map((t) =>
@@ -100,6 +120,16 @@ export function MenuDaRegiao(p: Props) {
                   setLista(null)
                 }),
               )}
+        </div>
+      )}
+      {lista === 'estradas' && p.ferramenta === 'estradas' && (
+        <div className="mapa__coluna" role="group" aria-label="Traçado">
+          {TRACADOS.map((t) =>
+            botao(t.tipo, t.nome, p.tracado === t.tipo, amostraDeTracado(t.tipo), () => {
+              p.aoEscolherTracado(t.tipo)
+              setLista(null)
+            }),
+          )}
         </div>
       )}
       {lista === 'terreno' && p.ferramenta === 'terreno' && (
@@ -137,7 +167,7 @@ export function BarraDaRegiao(p: PropsDaBarra) {
 
   return (
     <div className="regiao__barra">
-      {p.aberta && (comPincel || p.ferramenta === 'lugar') && (
+      {p.aberta && (comPincel || p.ferramenta === 'lugar' || p.ferramenta === 'estradas') && (
         <div className="regiao__gaveta">
           {p.ferramenta === 'terreno' && (
             <>
@@ -166,6 +196,16 @@ export function BarraDaRegiao(p: PropsDaBarra) {
                 )}
               </div>
             </>
+          )}
+          {p.ferramenta === 'estradas' && (
+            <div className="regiao__grade" role="group" aria-label="Traçado">
+              {TRACADOS.map((t) =>
+                item(t.tipo, t.nome, p.tracado === t.tipo, amostraDeTracado(t.tipo), () => {
+                  p.aoEscolherTracado(t.tipo)
+                  fechar()
+                }),
+              )}
+            </div>
           )}
           {p.ferramenta === 'lugar' && (
             <div className="regiao__grade regiao__grade--lugares" role="group" aria-label="Tipo de lugar">

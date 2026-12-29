@@ -230,3 +230,41 @@ test('apagar risca em cor e corta o rio só por onde passa', async ({ page }) =>
   await expect(page.locator('.regiao__risco polyline')).toHaveCount(0)
   expect(erros).toEqual([])
 })
+
+test('a Estrada liga dois lugares tocados, no traçado escolhido', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  const estradas = () => (nuvem.tabela('mapas')[0] as { dados: { estradas: unknown[][] } }).dados.estradas
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  for (const [x, nome] of [
+    [0.25, 'Pedravale'],
+    [0.75, 'Portoalto'],
+  ] as const) {
+    await arrastar(page, [x, 0.5], [x, 0.5])
+    await page.getByLabel('Nome do lugar').fill(nome)
+    await page.getByRole('button', { name: 'Guardar' }).click()
+  }
+
+  const estrada = page.getByRole('button', { name: 'Estrada', exact: true })
+  await estrada.click()
+  await estrada.click()
+  await page.getByRole('button', { name: 'Reta', exact: true }).click()
+  await arrastar(page, [0.25, 0.5], [0.25, 0.5])
+  await arrastar(page, [0.75, 0.5], [0.75, 0.5])
+  await expect.poll(() => estradas().length).toBe(1)
+  expect(estradas()[0]).toHaveLength(2)
+
+  await estrada.click()
+  await page.getByRole('button', { name: 'Com curvas', exact: true }).click()
+  await arrastar(page, [0.25, 0.5], [0.25, 0.5])
+  await arrastar(page, [0.75, 0.5], [0.75, 0.5])
+  await expect.poll(() => estradas().length).toBe(2)
+  expect(estradas()[1]!.length).toBeGreaterThan(2)
+
+  // Riscar continua desenhando à mão.
+  await arrastar(page, [0.2, 0.8], [0.8, 0.8])
+  await expect.poll(() => estradas().length).toBe(3)
+  expect(erros).toEqual([])
+})

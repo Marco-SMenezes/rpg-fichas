@@ -1,6 +1,7 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ALTURA, CELULA, ESCALA_DO_RASCUNHO, LARGURA, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
+import { ligar, type Tracado } from '../../../mapas/ligar'
 import {
   COLUNAS,
   ESTILOS_DE_REGIAO,
@@ -60,6 +61,9 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const [traco, setTraco] = useState<Ponto[]>([])
   const [passado, setPassado] = useState<Regiao[]>([])
   const [marcado, setMarcado] = useState<Lugar | null>(null)
+  const [tracado, setTracado] = useState<Tracado>('terreno')
+  // O primeiro lugar tocado com a Estrada: o segundo toque em outro liga os dois.
+  const [origem, setOrigem] = useState<Lugar | null>(null)
   const [edicao, setEdicao] = useState<Edicao | null>(null)
   const [zoom, setZoom] = useState(1)
   const [estado, setEstado] = useState<'' | 'Salvando…' | 'Salvo' | 'Não salvou'>('')
@@ -88,11 +92,11 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharRegiao(tela.current!, regiao, marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined)
+      desenharRegiao(tela.current!, regiao, origem ?? marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
-  }, [regiao, pronto, marcado])
+  }, [regiao, pronto, marcado, origem])
 
   const mudar = (nova: Regiao) => {
     if (nova === regiao) return false
@@ -142,6 +146,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     setFerramenta(f)
     setAjustes(false)
     setMarcado(null)
+    setOrigem(null)
   }
   // Apagar também risca: o traço na cor mostra o que vai sair.
   const tracando = ferramenta === 'terreno' || ferramenta === 'rios' || ferramenta === 'estradas' || ferramenta === 'apagar'
@@ -185,6 +190,20 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     }
     if (tracando) {
       if (!traco.length) return
+      // Um toque num lugar com a Estrada escolhe as pontas; riscar continua desenhando à mão.
+      if (ferramenta === 'estradas') {
+        const risco = [...traco, p]
+        const parado = risco.every((q) => Math.hypot(q.x - risco[0]!.x, q.y - risco[0]!.y) < 1)
+        const lugar = parado ? lugarEm(regiao, p) : null
+        if (lugar && lugar.tipo !== 'nome' && lugar.tipo !== 'navio') {
+          setTraco([])
+          if (!origem || !regiao.lugares.includes(origem)) return setOrigem(lugar)
+          if (lugar !== origem)
+            mudar(tracar(regiao, 'estradas', ligar(regiao, lugarNaTela(regiao, origem), lugarNaTela(regiao, lugar), tracado), 0.1))
+          return setOrigem(null)
+        }
+        setOrigem(null)
+      }
       const caminhoDoDedo = [...traco, p]
       const mudou = mudar(
         ferramenta === 'apagar'
@@ -258,6 +277,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     tipo,
     estilo: regiao.estilo,
     visao: visaoDe(regiao),
+    tracado,
+    aoEscolherTracado: setTracado,
     aoEscolher: usar,
     aoEscolherTerreno: setTerreno,
     aoEscolherTipo: setTipo,
@@ -335,6 +356,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
             setRegiao(passado[passado.length - 1]!)
             setPassado((p) => p.slice(0, -1))
             setMarcado(null)
+            setOrigem(null)
           }}
           podeDiminuir={zoom > 1}
           aoDiminuir={() => setZoom((z) => Math.max(1, z - 0.5))}
