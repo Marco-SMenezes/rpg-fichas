@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   COLUNAS,
   LINHAS,
-  apagarEm,
+  apagarCaminho,
   ehRegiao,
   encaixarLugar,
   normalizarRegiao,
   pintar,
   porLugar,
+  porPorCima,
   regiaoVazia,
   simplificar,
   sobreAgua,
@@ -74,17 +75,65 @@ describe('mapa de região', () => {
     ).toHaveLength(3)
   })
 
-  it('apaga o que está mais perto do toque: primeiro o lugar, depois o traço', () => {
-    let r = porLugar(regiaoVazia(), { x: 5, y: 5, tipo: 'vila', nome: 'Três Fontes' })
-    r = tracar(r, 'estradas', [
-      { x: 0, y: 5 },
-      { x: 20, y: 5 },
+  it('apaga em linha: corta rio e estrada só onde o risco passa e tira os lugares tocados', () => {
+    let r = tracar(regiaoVazia(), 'rios', [
+      { x: 2, y: 10 },
+      { x: 30, y: 10 },
     ])
-    const semLugar = apagarEm(r, { x: 5.4, y: 5 })
-    expect(semLugar.lugares).toHaveLength(0)
-    expect(semLugar.estradas).toHaveLength(1)
-    expect(apagarEm(semLugar, { x: 12, y: 5.5 }).estradas).toHaveLength(0)
-    expect(apagarEm(r, { x: 30, y: 30 })).toBe(r)
+    r = tracar(r, 'estradas', [
+      { x: 20, y: 2 },
+      { x: 20, y: 30 },
+    ])
+    r = porLugar(r, { x: 5, y: 20, tipo: 'vila', nome: 'A' })
+    r = pintar(r, [{ x: 10, y: 10 }], 'm', 3)
+
+    // Atravessando o rio, sobram as duas metades, e a mata por baixo fica.
+    const cortado = apagarCaminho(
+      r,
+      [
+        { x: 10, y: 7 },
+        { x: 10, y: 13 },
+      ],
+      1,
+    )
+    expect(cortado.rios).toHaveLength(2)
+    expect(cortado.rios[0]!.at(-1)!.x).toBeLessThanOrEqual(9)
+    expect(cortado.rios[1]![0]!.x).toBeGreaterThanOrEqual(11)
+    expect(cortado.estradas).toEqual(r.estradas)
+    expect(cortado.terreno).toBe(r.terreno)
+
+    // Um toque num lugar tira o lugar; arrastar ao longo do caminho leva ele inteiro.
+    expect(apagarCaminho(r, [{ x: 5.4, y: 20 }], 1).lugares).toHaveLength(0)
+    expect(
+      apagarCaminho(
+        r,
+        [
+          { x: 20, y: 0 },
+          { x: 20, y: 32 },
+        ],
+        1,
+      ).estradas,
+    ).toHaveLength(0)
+    expect(apagarCaminho(r, [{ x: 35, y: 45 }], 1)).toBe(r)
+  })
+
+  it('sem caminho nem lugar embaixo, apaga o que está por cima e depois o terreno', () => {
+    let r = pintar(regiaoVazia(), [{ x: 10, y: 10 }], 'm', 3)
+    r = porPorCima(r, [{ x: 10, y: 10 }], 'pedras', 3)
+    const semPedras = apagarCaminho(r, [{ x: 10, y: 10 }], 4.5)
+    expect(semPedras.porCima).toBeUndefined()
+    expect(semPedras.terreno).toBe(r.terreno)
+    expect(apagarCaminho(semPedras, [{ x: 10, y: 10 }], 4.5).terreno).toBe(regiaoVazia().terreno)
+  })
+
+  it('apaga o caminho onde ele aparece, mesmo erguido pelo relevo', () => {
+    const r = tracar(regiaoVazia(), 'estradas', [
+      { x: 2, y: 10 },
+      { x: 30, y: 10 },
+    ])
+    const erguido = (p: { x: number; y: number }) => ({ x: p.x, y: p.y - 3 })
+    expect(apagarCaminho(r, [{ x: 10, y: 10 }], 1, erguido)).toBe(r)
+    expect(apagarCaminho(r, [{ x: 10, y: 7 }], 1, erguido).estradas).toHaveLength(2)
   })
 
   it('conserta o que vier torto do banco', () => {

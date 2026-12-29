@@ -32,6 +32,17 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
   await page.getByRole('button', { name: 'Guardar' }).click()
   await expect.poll(() => dados().lugares).toMatchObject([{ nome: 'Pedravale', tipo: 'vila' }])
 
+  // O canvas é grande para não borrar no zoom; levando um lugar ele desenha menor, e volta ao soltar.
+  const tela = page.locator('canvas.regiao__tela')
+  await expect(tela).toHaveJSProperty('width', 3000)
+  const q = (await tela.boundingBox())!
+  await page.mouse.move(q.x + q.width * 0.4, q.y + q.height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * 0.6, q.y + q.height * 0.6, { steps: 5 })
+  await expect(tela).toHaveJSProperty('width', 1200)
+  await page.mouse.up()
+  await expect(tela).toHaveJSProperty('width', 3000)
+
   await abrirAjustes(page)
   for (const [botao, estilo] of [
     ['Pergaminho', 'pergaminho'],
@@ -189,6 +200,33 @@ test('na região, dois dedos dão zoom sem pintar nem abrir lugar, e dois toques
   expect(erros).toEqual([])
 })
 
+test('apagar risca em cor e corta o rio só por onde passa', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: Regiao }).dados
+
+  await page.getByRole('button', { name: 'Rio', exact: true }).click()
+  await arrastar(page, [0.1, 0.4], [0.9, 0.4])
+  await expect.poll(() => dados().rios.length).toBe(1)
+
+  await page.getByRole('button', { name: 'Apagar', exact: true }).click()
+  const tela = page.getByRole('img', { name: 'Mapa Região 1' })
+  await tela.scrollIntoViewIfNeeded()
+  const q = (await tela.boundingBox())!
+  await page.mouse.move(q.x + q.width * 0.5, q.y + q.height * 0.3)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * 0.5, q.y + q.height * 0.5, { steps: 6 })
+  await expect(page.locator('.regiao__risco polyline')).toHaveCount(1)
+  await page.screenshot({ path: `test-results/apagar-${test.info().project.name}.png` })
+  await page.mouse.up()
+
+  await expect.poll(() => dados().rios.length).toBe(2)
+  await expect(page.locator('.regiao__risco polyline')).toHaveCount(0)
+  expect(erros).toEqual([])
+})
+
 test('com o quadriculado ligado, o lugar fica no meio do quadrado', async ({ page }) => {
   const erros = vigiarErros(page)
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
@@ -196,7 +234,10 @@ test('com o quadriculado ligado, o lugar fica no meio do quadrado', async ({ pag
   await page.getByRole('button', { name: 'Nova região' }).click()
   const dados = () => (nuvem.tabela('mapas')[0] as { dados: { grade?: boolean; lugares: { x: number; y: number }[] } }).dados
 
-  await page.getByLabel('Quadriculado').or(page.getByRole('button', { name: 'Quadriculado' })).click()
+  await page
+    .getByLabel('Quadriculado')
+    .or(page.getByRole('button', { name: 'Quadriculado' }))
+    .click()
   await expect.poll(() => dados().grade).toBe(true)
   await page.getByRole('button', { name: 'Lugar', exact: true }).click()
   await arrastar(page, [0.41, 0.53], [0.41, 0.53])
