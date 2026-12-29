@@ -264,7 +264,8 @@ export function normalizarCidade(dados: unknown): Cidade {
     pecas: (Array.isArray(d.pecas) ? d.pecas : [])
       .filter((p) => dentro(p) && TIPOS_DE_PECA.some((t) => t.tipo === p.tipo))
       .slice(0, MAX_PECAS)
-      .map(lerPeca),
+      .map(lerPeca)
+      .map((p) => (d.grade === true ? tirarDaQuina(p) : p)),
     ...(g && TAMANHOS_DE_CIDADE.some((t) => t.tipo === g.tamanho) && { gerada: { tamanho: g.tamanho, muralha: !!g.muralha, rio: !!g.rio } }),
     ...(d.jogadores === true && { jogadores: true }),
     ...(d.mapaTodo === true && { mapaTodo: true }),
@@ -294,8 +295,13 @@ export function vistaDosJogadoresDaCidade({ visao, ruas, rios, muralhas, portoes
 /** O lado de um quadrado: o mapa tem 20 × 26. */
 export const QUADRADO = 50
 
-/** Quantos quadrados de lado a peça ocupa. */
-export const quadradosDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) => Math.max(1, Math.ceil((2 * raioDaPeca(p) - 8) / QUADRADO))
+/** Quantos quadrados de lado a peça ocupa. A árvore é sempre um: a copa da grande passa um pouco da borda. */
+export const quadradosDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) =>
+  p.tipo === 'arvore' ? 1 : Math.max(1, Math.ceil((2 * raioDaPeca(p) - 8) / QUADRADO))
+
+/** A árvore grande guardada na quina, de quando ocupava quatro quadrados, vai para o meio de um deles. */
+const tirarDaQuina = (p: Peca): Peca =>
+  p.tipo === 'arvore' && p.tamanho === 'g' && p.x % QUADRADO === 0 && p.y % QUADRADO === 0 ? { ...p, ...encaixar(p, p) } : p
 
 /** Onde fica o centro de uma peça presa: no meio do quadrado, ou na quina quando ocupa um número par deles. */
 export function encaixar(p: Ponto, peca: Pick<Peca, 'tipo' | 'tamanho'>): Ponto {
