@@ -28,7 +28,6 @@ import {
   pedacoDoMuro,
   casaDeFrente,
   chegadaNaTorre,
-  casaDoPortao,
   cobertoDeCima,
   folhasNoPano,
   saiDaTorre,
@@ -265,13 +264,17 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
   // O de torres leva também elas; de lado, o vão é comprido para a de baixo não tapar a rua.
   const vaoDe = (p: Portao) => {
     if (c.visao === 'cima') return p.vao
-    if (p.casa) return desce(p) ? p.vao + 8 : p.vao + 2
+    if (p.casa) return p.vao + 2
     return desce(p) ? p.vao + 66 : p.vao + 9
   }
   const vaos = [
-    ...portoes.map((p) => ({ x: p.x, y: p.y, raio: vaoDe(p) })),
+    // No coberto de lado, o muro de cima segue por trás da casa e o de baixo começa depois da porta.
+    ...portoes.map((p) => (p.casa && desce(p) ? { x: p.x, y: p.y + 14, raio: 28 } : { x: p.x, y: p.y, raio: vaoDe(p) })),
     ...c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map((p) => ({ x: p.x, y: p.y, raio: raioDaPeca(p) })),
   ]
+  // Onde há porta para o caminho, não há janela: as duas se atropelavam.
+  const comPorta = new Set<string>()
+  const chaveDa = (p: Ponto) => `${p.x} ${p.y}`
   // A torre vem depois dos panos que encostam nela. Nada de capim em volta: ele comia o começo do pano.
   const torre = (p: Ponto, raio: number, altura: number, semente: number) => {
     const alto = altura + variaDeAltura(semente)
@@ -280,7 +283,11 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     fila.push([
       p.y + 30,
       () => {
-        emPe.torre(pe.x, pe.y, raio, alto, telhaDaTorre, 8, undefined, { ...janelasDaTorre(semente), semSombra: true })
+        emPe.torre(pe.x, pe.y, raio, alto, telhaDaTorre, 8, undefined, {
+          ...janelasDaTorre(semente),
+          ...(comPorta.has(chaveDa(p)) && { janelas: [] }),
+          semSombra: true,
+        })
         contornoDaTorre(camada, pe, raio, alto, c.visao)
       },
     ])
@@ -321,6 +328,7 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
           if (norte === t[i]) a = chegada.pe
           else b = chegada.pe
           porta = chegada
+          comPorta.add(chaveDa(torreDeCima))
           naFrenteDe = torreDeCima.y + 31
         }
         const comprimento = Math.hypot(b.x - a.x, b.y - a.y)
@@ -331,14 +339,14 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
           let [de, ate] = [em(k), em(k + 1)]
           // Na dobra, um pano entra um pouco no outro, para não sobrar fresta.
           const sobra = (5 / (comprimento || 1)) * partes
-          if (k === 0 && i > 0) de = em(-sobra)
-          if (k === partes - 1 && i < t.length - 2) ate = em(k + 1 + sobra)
+          if (k === 0 && i > 0 && !(porta && norte === t[i])) de = em(-sobra)
+          if (k === partes - 1 && i < t.length - 2 && !(porta && norte !== t[i])) ate = em(k + 1 + sobra)
           // Numa dobra o pano continua: a tampa da ponta apareceria como uma lasca no meio do muro.
           const pontas: [boolean, boolean] = [k === 0 && i === 0, k === partes - 1 && i === t.length - 2]
           const passo = desde + (comprimento * k) / partes
           const naTorre = norte === t[i] ? k === 0 : k === partes - 1
           const vez = Math.max((de.y + ate.y) / 2, naTorre ? naFrenteDe : 0)
-          fila.push([vez, () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo)])
+          fila.push([vez, () => pedacoDoMuro(camada, de, ate, c.visao, pontas, passo, porta?.pe)])
           const chegada = porta
           if (chegada && naTorre) fila.push([vez + 0.1, () => portaDaTorre(camada, chegada, c.visao)])
         }
@@ -352,11 +360,15 @@ export function desenharCidade(canvas: HTMLCanvasElement, c: Cidade, marcada?: P
     const vez = c.visao === 'cima' ? Math.min(a.y, b.y) + 29 : p.y + 29
     if (p.casa) {
       if (c.visao === 'cima') fila.push([vez, () => cobertoDeCima(camada, a, b, telhaDaTorre, c.visao)])
-      else if (desce(p)) {
-        const [norte, sul] = a.y < b.y ? [a, b] : [b, a]
-        sombraDoMuro(g, norte, sul, c.visao)
-        fila.push([sul.y, () => casaDoPortao(camada, norte, sul, telhaDaTorre, c.visao)])
-      } else fila.push([Math.max(a.y, b.y) + PE_DA_TORRE, () => casaDeFrente(camada, a, b, telhaDaTorre, c.visao)])
+      else {
+        // A mesma casa em qualquer pano, sempre de frente.
+        const meia = vaoDe(p)
+        const [de, ate] = [
+          { x: p.x - meia, y: p.y },
+          { x: p.x + meia, y: p.y },
+        ]
+        fila.push([p.y + PE_DA_TORRE, () => casaDeFrente(camada, de, ate, telhaDaTorre, c.visao)])
+      }
       continue
     }
     // As duas do portão têm a mesma altura; as janelas é que mudam.

@@ -75,6 +75,8 @@ interface Corpo {
   pontas: [boolean, boolean]
   /** Onde este pedaço começa dentro do pano, para as ameias manterem o passo. */
   desde: number
+  /** A porta da torre onde o pano chega: ali não vai ameia. */
+  porta?: Ponto
 }
 
 /** Um bloco de parede de `a` até `b` (no chão do mapa). */
@@ -128,6 +130,8 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, o: Corpo) {
     // Primeiro a beira de trás.
     for (const s of [-1, 1].sort((p, q) => canto(a, p, 1)[1] - canto(a, q, 1)[1])) {
       for (let d = 14 - (o.desde % 14); d < total; d += 14) {
+        const chao = { x: a.x + ((b.x - a.x) * d) / total, y: a.y + ((b.y - a.y) * d) / total }
+        if (o.porta && Math.hypot(chao.x - o.porta.x, chao.y - o.porta.y) < 17) continue
         const [x, y] = meio(canto(a, s * 0.84, 1), canto(b, s * 0.84, 1), d / total)
         g.fillStyle = o.tons.pedra
         g.fillRect(x - 3, y - 5, 6, 6)
@@ -162,67 +166,8 @@ export function encaixeNoCanto(a: Ponto, b: Ponto, panos: Ponto[][], visao: Visa
 }
 
 /** O pedaço de um pano, fora da vista de cima. `pontas` diz se o começo e o fim são pontas de verdade. */
-export function pedacoDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, pontas: [boolean, boolean] = [true, true], desde = 0) {
-  bloco(g, a, b, visao, { alto: ALTURA_DO_MURO, grosso: GROSSO, tons: tonsDa(visao), ameias: true, pontas, desde })
-}
-
-/**
- * O portão num pano que desce o mapa. A porta dele está de lado, e nesta vista não se vê de frente: é uma casa de
- * portão mais larga que o muro, com telhado, por baixo da qual o caminho passa. De `norte` a `sul` no chão.
- */
-export function casaDoPortao(g: Ctx, norte: Ponto, sul: Ponto, telha: string, visao: VisaoDaCidade) {
-  const tons = tonsDa(visao)
-  const { cos } = angulos(visao)
-  const [meiaL, alto, cume] = [22, 46 * cos, 70 * cos]
-  const x = sul.x
-  const [x0, x1] = [x - meiaL, x + meiaL]
-  g.save()
-  g.lineJoin = 'round'
-  const forma = (p: XY[], fundo: string) => {
-    poligono(g, p, fundo)
-    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.4))
-  }
-  // As paredes dos lados abrem para o pé, para se verem, e cada uma leva a mesma porta da frente, virada para a rua.
-  const abre = 23
-  const meioDoVao = (norte.y + sul.y) / 2
-  for (const [beira, lado, cor] of [
-    [x0, -1, tons.pedra],
-    [x1, 1, tons.sombra],
-  ] as const) {
-    /** Um ponto da parede: `y` no chão, `v` para cima. */
-    const na = (y: number, v: number): XY => [beira + lado * abre * (1 - v / alto), y - v]
-    forma([na(norte.y, 0), na(sul.y, 0), na(sul.y, alto), na(norte.y, alto)], cor)
-    for (let f = 1; f < 4; f++) linha(g, na(norte.y, (alto * f) / 4), na(sul.y, (alto * f) / 4), tons.fiada, 1)
-    portaDeMadeira(g, (t, v) => na(meioDoVao + 8 + t, v), 19, alto - 7, tons)
-  }
-  // A frente de pedra, a empena e as duas águas do telhado.
-  const frente: XY[] = [
-    [x0 - abre, sul.y],
-    [x1 + abre, sul.y],
-    [x1, sul.y - alto],
-    [x, sul.y - cume],
-    [x0, sul.y - alto],
-  ]
-  forma(frente, tons.pedra)
-  for (let f = 1; f < 4; f++) {
-    const sobra = abre * (1 - f / 4)
-    linha(g, [x0 - sobra, sul.y - (alto * f) / 4], [x1 + sobra, sul.y - (alto * f) / 4], tons.fiada, 1)
-  }
-  for (const [beira, cor, sombra] of [
-    [x0 - 4, telha, 'rgba(255,248,224,.14)'],
-    [x1 + 4, telha, 'rgba(20,14,8,.28)'],
-  ] as const) {
-    const agua: XY[] = [
-      [beira, norte.y - alto],
-      [x, norte.y - cume],
-      [x, sul.y - cume + 2],
-      [beira, sul.y - alto + 3],
-    ]
-    forma(agua, cor)
-    poligono(g, agua, sombra)
-    for (let k = 1; k < 5; k++) linha(g, meio(agua[0]!, agua[3]!, k / 5), meio(agua[1]!, agua[2]!, k / 5), 'rgba(30,20,12,.4)', 1)
-  }
-  g.restore()
+export function pedacoDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: VisaoDaCidade, pontas: [boolean, boolean] = [true, true], desde = 0, porta?: Ponto) {
+  bloco(g, a, b, visao, { alto: ALTURA_DO_MURO, grosso: GROSSO, tons: tonsDa(visao), ameias: true, pontas, desde, porta })
 }
 
 /** A porta de madeira em arco do portão coberto, numa face qualquer: `na(t, v)` dá o ponto a `t` do meio e `v` do chão. */
@@ -246,7 +191,7 @@ function portaDeMadeira(g: Ctx, na: (t: number, v: number) => XY, meia: number, 
   for (const z of [0.22, 0.52]) linha(g, na(-meia + 1, alto * z), na(meia - 1, alto * z), '#3c3a36', 2.4)
 }
 
-/** O portão coberto num pano deitado: casa de pedra com a porta de madeira em arco e o telhado por cima. */
+/** O portão coberto, o mesmo em qualquer pano: casa de pedra com a porta de madeira em arco e o telhado por cima. */
 export function casaDeFrente(g: Ctx, a: Ponto, b: Ponto, telha: string, visao: VisaoDaCidade) {
   const tons = tonsDa(visao)
   const { cos } = angulos(visao)
@@ -334,7 +279,8 @@ export function saiDaTorre(a: Ponto, b: Ponto, raio: number, visao: VisaoDaCidad
 export function chegadaNaTorre(torre: Ponto, outro: Ponto, raio: number, visao: VisaoDaCidade) {
   const { sen } = angulos(visao)
   const { ux, uy } = rumo(torre, outro, sen)
-  const anda = raio * 0.9
+  // Um pouco para dentro da beira: a porta fica inteira dentro do corpo da torre.
+  const anda = raio * 0.72
   const pe = { x: torre.x + ux * anda, y: torre.y + PE_DA_TORRE + uy * anda * sen }
   // Ao longo da face, sempre da esquerda para a direita.
   const lado = -uy > 0 ? 1 : -1
@@ -356,13 +302,12 @@ export function portaDaTorre(g: Ctx, { pe, aoLongo, escala }: ReturnType<typeof 
   ]
   g.save()
   g.lineJoin = 'round'
-  for (const [p, cor] of [
-    [arco(7.5, 16), tons.topo],
-    [arco(5, 13.5), '#1c130b'],
-  ] as const) {
-    poligono(g, [...p], cor)
-    p.forEach((q, i) => linha(g, q, p[(i + 1) % p.length]!, tons.tinta, 1.1))
-  }
+  // Um vão aberto na pedra, sem moldura: a sombra da espessura em volta, o escuro dentro e o caminho entrando.
+  poligono(g, arco(7.5, 16), tons.sombra)
+  poligono(g, arco(5.8, 14.2), '#140d07')
+  poligono(g, [na(-5.8, 0), na(5.8, 0), na(3.8, 3.5), na(-3.8, 3.5)], tons.sombra)
+  const borda = arco(7.5, 16)
+  for (let i = 0; i < borda.length - 1; i++) linha(g, borda[i]!, borda[i + 1]!, tons.tinta, 1)
   g.restore()
 }
 
