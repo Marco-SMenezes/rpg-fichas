@@ -12,13 +12,14 @@ export function useZoomDaFolha(
   aoPincar: () => void,
   /** Há algo embaixo do ponteiro que se leva com ele: o mouse ali não arrasta o mapa. */
   pegavel?: (x: number, y: number) => boolean,
+  maximo = 3,
 ) {
   // Rodinha e dedos: o ponto embaixo deles continua embaixo deles.
   const ancora = useRef<{ fx: number; fy: number; x: number; y: number; dedo: boolean } | null>(null)
   const zoomDeAgora = useRef(zoom)
   zoomDeAgora.current = zoom
   const aproximar = (vezes: number, x: number, y: number, dedo = false) => {
-    const novo = Math.min(3, Math.max(1, zoomDeAgora.current * vezes))
+    const novo = Math.min(maximo, Math.max(1, zoomDeAgora.current * vezes))
     if (Math.abs(novo - zoomDeAgora.current) < 0.001) return false
     const r = folha.current!.getBoundingClientRect()
     ancora.current = { fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y, dedo }
