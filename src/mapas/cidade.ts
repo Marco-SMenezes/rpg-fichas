@@ -161,6 +161,9 @@ export const GROSSURAS = {
 const PADRAO = { ruas: 35, rios: 70, muralhas: 12 }
 export const larguraDoTraco = (qual: Traco, l: PontoDoTraco[]) => l[0]?.l ?? PADRAO[qual]
 
+/** `casa`: o portão coberto, com telhado; sem ela, o de torres. */
+export type PortaoGuardado = Ponto & { casa?: true }
+
 export interface Cidade {
   cidade: 1
   visao: VisaoDaCidade
@@ -168,7 +171,7 @@ export interface Cidade {
   rios: PontoDoTraco[][]
   muralhas: Ponto[][]
   /** Cada um em cima de um pano de muralha. */
-  portoes?: Ponto[]
+  portoes?: PortaoGuardado[]
   pecas: Peca[]
   /** O que o gerador usou, para o "Gerar de novo". */
   gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean }
@@ -506,10 +509,75 @@ export function naMuralhaMaisPerto(muralhas: Ponto[][], p: Ponto): (Ponto & { dx
 /** Metade do vão de um portão. */
 export const VAO_DO_PORTAO = 34
 
+/** Até onde o portão anda para se alinhar com uma rua. */
+const PUXA_O_PORTAO = 55
+
+export interface Portao extends Ponto {
+  /** O rumo do pano ali. */
+  dx: number
+  dy: number
+  /** Metade do vão: a rua larga pede um maior. */
+  vao: number
+  /** Sai do lugar guardado, e não de onde aparece: a cara das torres não muda quando a rua muda. */
+  semente: number
+  casa: boolean
+}
+
+/** Onde dois segmentos se cruzam. */
+function cruzamento(a: Ponto, b: Ponto, c: Ponto, d: Ponto): Ponto | null {
+  const den = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x)
+  if (!den) return null
+  const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / den
+  const u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / den
+  return t < 0 || t > 1 || u < 0 || u > 1 ? null : { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }
+}
+
+/**
+ * Onde cada portão aparece. Havendo rua por perto, no ponto em que ela chega à muralha; no quadriculado sem rua,
+ * no meio de um quadrado, por onde a rua passaria. Vale também para as muralhas já feitas: o que foi guardado
+ * não muda.
+ */
+export function portoesDa(c: Pick<Cidade, 'portoes' | 'muralhas' | 'ruas' | 'grade'>): Portao[] {
+  return (c.portoes ?? []).flatMap((p) => {
+    const no = naMuralhaMaisPerto(c.muralhas, p)
+    if (!no) return []
+    const semente = (p.x * 31 + p.y) >>> 0
+    const casa = p.casa === true
+    let melhor: (Ponto & { dx: number; dy: number; largura: number; d: number }) | null = null
+    const tentar = (q: Ponto, largura: number) => {
+      const d = Math.hypot(q.x - no.x, q.y - no.y)
+      const na = d <= PUXA_O_PORTAO && naMuralhaMaisPerto(c.muralhas, q)
+      if (na && (!melhor || d < melhor.d)) melhor = { x: na.x, y: na.y, dx: na.dx, dy: na.dy, largura, d }
+    }
+    for (const rua of c.ruas) {
+      const largura = larguraDoTraco('ruas', rua)
+      for (let i = 1; i < rua.length; i++)
+        for (const muro of c.muralhas)
+          for (let k = 1; k < muro.length; k++) {
+            const x = cruzamento(rua[i - 1]!, rua[i]!, muro[k - 1]!, muro[k]!)
+            if (x) tentar(x, largura)
+          }
+      // A rua que para pouco antes da muralha também puxa o portão.
+      for (const ponta of [rua[0]!, rua[rua.length - 1]!]) if ((naMuralhaMaisPerto(c.muralhas, ponta)?.d ?? 99) <= 40) tentar(ponta, largura)
+    }
+    const achado = melhor as (Ponto & { dx: number; dy: number; largura: number }) | null
+    if (achado)
+      return [{ x: achado.x, y: achado.y, dx: achado.dx, dy: achado.dy, vao: Math.max(VAO_DO_PORTAO, achado.largura / 2 + 16), semente, casa }]
+    const meio = (v: number) => (Math.floor(v / QUADRADO) + 0.5) * QUADRADO
+    const deitado = Math.abs(no.dx) >= Math.abs(no.dy)
+    const na = c.grade ? naMuralhaMaisPerto(c.muralhas, deitado ? { x: meio(no.x), y: no.y } : { x: no.x, y: meio(no.y) }) : null
+    const q = na ?? no
+    return [{ x: q.x, y: q.y, dx: q.dx, dy: q.dy, vao: VAO_DO_PORTAO, semente, casa }]
+  })
+}
+
 /** Põe um portão na muralha tocada; tocar num portão tira. Longe da muralha, nada muda. */
-export function porPortao(c: Cidade, p: Ponto): Cidade {
+export function porPortao(c: Cidade, p: Ponto, casa = false): Cidade {
   const portoes = c.portoes ?? []
-  const tocado = portoes.find((q) => Math.hypot(q.x - p.x, q.y - p.y) <= VAO_DO_PORTAO)
+  // Vale o toque onde o portão aparece, que pode não ser onde foi guardado.
+  const vistos = portoesDa(c)
+  const i = vistos.findIndex((q) => Math.hypot(q.x - p.x, q.y - p.y) <= q.vao)
+  const tocado = i >= 0 ? portoes[i] : portoes.find((q) => Math.hypot(q.x - p.x, q.y - p.y) <= VAO_DO_PORTAO)
   if (tocado)
     return comPortoes(
       c,
@@ -517,10 +585,10 @@ export function porPortao(c: Cidade, p: Ponto): Cidade {
     )
   const perto = naMuralhaMaisPerto(c.muralhas, p)
   if (!perto || perto.d > 30 || portoes.length >= MAX_TRACOS) return c
-  return comPortoes(c, [...portoes, { x: Math.round(perto.x), y: Math.round(perto.y) }])
+  return comPortoes(c, [...portoes, { x: Math.round(perto.x), y: Math.round(perto.y), ...(casa && { casa }) }])
 }
 
-function comPortoes(c: Cidade, portoes: Ponto[]): Cidade {
+function comPortoes(c: Cidade, portoes: PortaoGuardado[]): Cidade {
   const nova = { ...c, portoes }
   if (!portoes.length) delete (nova as Partial<Cidade>).portoes
   return nova
@@ -605,7 +673,7 @@ export function apagarNaCidade(c: Cidade, p: Ponto, inteiro = false): Cidade {
   const peca = pecaEm(c, p)
   const semPeca = () => ({ ...c, pecas: c.pecas.filter((q) => q !== peca) })
   if (peca && peca.tipo !== 'praca') return semPeca()
-  if (c.portoes?.some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= VAO_DO_PORTAO)) return porPortao(c, p)
+  if (portoesDa(c).some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= q.vao)) return porPortao(c, p)
   const sem = apagarTraco(c, p, inteiro)
   if (sem !== c) return sem
   return peca ? semPeca() : c

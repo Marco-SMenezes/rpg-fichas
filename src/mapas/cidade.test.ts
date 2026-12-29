@@ -18,6 +18,8 @@ import {
   tracarNaCidade,
   apagarCaminho,
   porPortao,
+  portoesDa,
+  VAO_DO_PORTAO,
   retanguloDeMuralha,
   torresDaMuralha,
 } from './cidade'
@@ -284,5 +286,95 @@ describe('girar', () => {
       .pecas.filter((p) => p.tipo === 'banca')
       .map((p) => p.formato)
     expect(new Set(vendas).size).toBe(vendas.length)
+  })
+})
+
+describe('portão alinhado com a rua', () => {
+  const muro = [
+    { x: 125, y: 125 },
+    { x: 625, y: 125 },
+    { x: 625, y: 625 },
+    { x: 125, y: 625 },
+    { x: 125, y: 125 },
+  ]
+  const com = (extra: object) => ({ ...cidadeVazia('pintado'), muralhas: [muro], portoes: [{ x: 350, y: 625 }], ...extra })
+
+  it('no quadriculado vai para onde a rua passa, mesmo em muralha já feita', () => {
+    const c = com({
+      grade: true,
+      ruas: [
+        [
+          { x: 325, y: 300 },
+          { x: 325, y: 700 },
+        ],
+      ],
+    })
+    expect(portoesDa(c)[0]).toMatchObject({ x: 325, y: 625, vao: VAO_DO_PORTAO })
+  })
+  it('no quadriculado, sem rua, fica no meio de um quadrado', () => {
+    expect(portoesDa(com({ grade: true }))[0]).toMatchObject({ x: 375, y: 625 })
+  })
+  it('no livre encaixa na rua que chega perto, mesmo sem atravessar', () => {
+    const c = com({
+      ruas: [
+        [
+          { x: 380, y: 300 },
+          { x: 380, y: 600 },
+        ],
+      ],
+    })
+    expect(portoesDa(c)[0]).toMatchObject({ x: 380, y: 625 })
+  })
+  it('no livre, sem rua perto, fica onde foi posto', () => {
+    expect(
+      portoesDa(
+        com({
+          ruas: [
+            [
+              { x: 500, y: 300 },
+              { x: 500, y: 700 },
+            ],
+          ],
+        }),
+      )[0],
+    ).toMatchObject({ x: 350, y: 625 })
+  })
+  it('alarga o vão para a rua larga', () => {
+    const c = com({
+      ruas: [
+        [
+          { x: 350, y: 300, l: 52 },
+          { x: 350, y: 700, l: 52 },
+        ],
+      ],
+    })
+    expect(portoesDa(c)[0]!.vao).toBe(42)
+  })
+  it('tocar no portão onde ele aparece tira', () => {
+    const c = com({
+      ruas: [
+        [
+          { x: 390, y: 300 },
+          { x: 390, y: 700 },
+        ],
+      ],
+    })
+    expect(porPortao(c, { x: 415, y: 625 }).portoes).toBeUndefined()
+  })
+})
+
+describe('portão coberto', () => {
+  it('guarda o estilo de cada portão', () => {
+    const muro = {
+      ...cidadeVazia('pintado'),
+      muralhas: [
+        [
+          { x: 100, y: 100 },
+          { x: 600, y: 100 },
+        ],
+      ],
+    }
+    const c = porPortao(porPortao(muro, { x: 200, y: 100 }, true), { x: 450, y: 100 })
+    expect(portoesDa(normalizarCidade(c)).map((p) => p.casa)).toEqual([true, false])
   })
 })

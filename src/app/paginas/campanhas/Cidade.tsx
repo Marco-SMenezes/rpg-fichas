@@ -176,7 +176,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
       y: Math.max(0, Math.min(ALTURA_DA_CIDADE, ((e.clientY - q.top) / q.height) * ALTURA_DA_CIDADE)),
     }
   }
-  const noPortao = ferramenta === 'muralhas' && formaDaMuralha === 'portao'
+  const noPortao = ferramenta === 'muralhas' && (formaDaMuralha === 'portao' || formaDaMuralha === 'coberto')
   const tracando = ferramenta === 'ruas' || ferramenta === 'rios' || (ferramenta === 'muralhas' && !noPortao)
 
   /** A peça que o dedo levaria, na ferramenta Mover. A praça é o chão: só sai do lugar depois de escolhida. */
@@ -277,7 +277,7 @@ export function EditorDeCidade({ c, salva }: { c: MinhaCampanha; salva: CidadeSa
           : tracarNaCidade(cidade, ferramenta, [...traco, p], ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : undefined)
       if (!mudar(nova)) setTraco([])
     } else if (noPortao) {
-      if (!mudar(porPortao(cidade, p))) setAviso('Toque em cima de uma muralha.')
+      if (!mudar(porPortao(cidade, p, formaDaMuralha === 'coberto'))) setAviso('Toque em cima de uma muralha.')
     } else if (ferramenta === 'apagar') {
       if (b?.andou) {
         if (cidade !== b.antes) guardar(b.antes)

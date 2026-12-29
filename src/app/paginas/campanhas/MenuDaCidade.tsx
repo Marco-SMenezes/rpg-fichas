@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desenharPeca, pincel } from '../../../mapas/casas'
 import { GROSSURAS, TIPOS_DE_PECA, type TipoDePeca, type VisaoDaCidade } from '../../../mapas/cidade'
 import { folhasDoPortao } from '../../../mapas/desenhoCidade'
+import { casaDoPortao, cobertoDeCima, pedacoDoMuro } from '../../../mapas/muralha'
 import { Icone } from '../../componentes/Icone'
 import { Simbolo } from './IconesDoMapa'
 
 export type FerramentaDeCidade = 'mover' | 'peca' | 'ruas' | 'rios' | 'muralhas' | 'apagar'
-export type FormaDeMuralha = 'tracar' | 'retangulo' | 'portao'
+export type FormaDeMuralha = 'tracar' | 'retangulo' | 'portao' | 'coberto'
 export type FormaDeApagar = 'pedaco' | 'inteiro'
 /** Na ordem dos botões: as teclas 1 a 6. */
 export const ORDEM_DAS_FERRAMENTAS: FerramentaDeCidade[] = ['mover', 'peca', 'ruas', 'rios', 'muralhas', 'apagar']
@@ -152,7 +153,8 @@ export function MenuDaCidade(p: Props) {
       sobe={14}
       desenhar={(g) => {
         const obra = pincel(g, p.visao, 99)
-        obra.muro(-38, 0, 10, 0, 28)
+        if (p.visao === 'cima') obra.muro(-38, 0, 10, 0, 28)
+        else pedacoDoMuro(g, { x: -36, y: 0 }, { x: 14, y: 0 }, p.visao)
         obra.torre(18, 2, 16, 44, mao ? '#8d8a7c' : '#66707c', 8)
       }}
     />
@@ -168,6 +170,18 @@ export function MenuDaCidade(p: Props) {
         folhasDoPortao(g, { x: -22, y: 6 }, { x: 22, y: 6 }, mao, p.visao === 'cima')
         obra.torre(-27, 4, 12, 40, telha, 8)
         obra.torre(27, 4, 12, 40, telha, 8)
+      }}
+    />
+  )
+  const coberto = (
+    <Desenho
+      chave={`coberto ${p.visao}`}
+      meio={44}
+      sobe={24}
+      desenhar={(g) => {
+        const telha = mao ? '#8d8a7c' : '#66707c'
+        if (p.visao === 'cima') cobertoDeCima(g, { x: -26, y: 0 }, { x: 26, y: 0 }, telha, p.visao)
+        else casaDoPortao(g, { x: 0, y: -4 }, 26, 0, telha, p.visao)
       }}
     />
   )
@@ -200,7 +214,7 @@ export function MenuDaCidade(p: Props) {
     if (f === 'peca') return <DesenhoDaPeca tipo={p.tipo} visao={p.visao} />
     if (f === 'ruas') return rua(p.larguraDaRua / 1.6)
     if (f === 'rios') return rio(p.larguraDoRio / 1.6)
-    return p.muralha === 'portao' ? portao : muro
+    return p.muralha === 'portao' ? portao : p.muralha === 'coberto' ? coberto : muro
   }
   const item = (chave: string, nome: string, marcado: boolean | undefined, desenho: ReactNode, tocar: () => void, extra: object = {}) => (
     <button key={chave} type="button" className="mapa__item" aria-label={nome} title={nome} aria-pressed={marcado} onClick={tocar} {...extra}>
@@ -231,7 +245,8 @@ export function MenuDaCidade(p: Props) {
         return [
           escolha('tracar', 'Traçar', p.muralha === 'tracar', muro, () => p.aoEscolherMuralha('tracar')),
           escolha('retangulo', 'Retângulo', p.muralha === 'retangulo', retangulo, () => p.aoEscolherMuralha('retangulo')),
-          escolha('portao', 'Portão', p.muralha === 'portao', portao, () => p.aoEscolherMuralha('portao')),
+          escolha('portao', 'Portão de torres', p.muralha === 'portao', portao, () => p.aoEscolherMuralha('portao')),
+          escolha('coberto', 'Portão coberto', p.muralha === 'coberto', coberto, () => p.aoEscolherMuralha('coberto')),
         ]
       case 'apagar':
         return [
