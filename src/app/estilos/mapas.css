@@ -262,8 +262,9 @@
 .mapa__fantasma-caixa {
   fill: none;
   stroke: var(--acento);
-  stroke-width: 2;
-  stroke-dasharray: 5 4;
+  stroke-width: 3.5;
+  stroke-dasharray: 6 4;
+  filter: drop-shadow(0 0 1.5px #000);
 }
 .mapa__fantasma--fora .mapa__fantasma-caixa {
   fill: rgb(214 69 65 / 0.3);
@@ -347,9 +348,17 @@
 /* Ajustar: o contorno da peça pega e, sobre o pé do mapa, o que dá para fazer com ela. */
 .mapa__marcada {
   fill: none;
-  stroke: #ffd36b;
-  stroke-width: 2.5;
-  stroke-dasharray: 6 3;
+  stroke: var(--acento);
+  stroke-width: 4;
+  filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1.5px #000);
+  pointer-events: none;
+}
+/* Onde o toque vai cair, antes de tocar. */
+.mapa__destaque {
+  fill: rgb(255 255 255 / 0.22);
+  stroke: var(--acento);
+  stroke-width: 4;
+  filter: drop-shadow(0 0 1.5px #000);
   pointer-events: none;
 }
 
@@ -1210,4 +1219,9 @@ html:has(.editor-mapa) {
   max-width: 100%;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+/* Os dois lados dividem meia largura do painel: sem a folga, "Direita" não é cortada. */
+.editor-mapa__grupo .segmentos button {
+  padding: 0 var(--e-4);
 }

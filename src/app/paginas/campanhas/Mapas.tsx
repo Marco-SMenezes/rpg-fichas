@@ -470,6 +470,7 @@ function Editor({
             rotulo={`Mapa ${nome}`}
             desenhando={ferramenta !== 'mover'}
             previa={arraste}
+            bordaDoToque={ferramenta === 'parede' ? (p) => bordaPerto(p).chave : undefined}
             mirar={mirar}
             aoApontar={tocar}
             aoArrastar={(p) => (pega ? arrastarPeca(p) : setArraste((a) => a && { a: a.a, b: p }))}

@@ -278,6 +278,14 @@ function Fantasma({ mapa, previa, toque }: { mapa: Mapa; previa: Previa; toque: 
   )
 }
 
+/** O quadrado, ou a borda, em que o toque vai cair. */
+function Destaque({ p, borda }: { p: Ponto; borda?: string }) {
+  if (!borda) return <rect className="mapa__destaque" x={p.x * U} y={p.y * U} width={U} height={U} />
+  const [x, y, d] = borda.split(',')
+  const [x1, y1] = [Number(x) * U, Number(y) * U]
+  return <line className="mapa__destaque" x1={x1} y1={y1} x2={d === 'h' ? x1 + U : x1} y2={d === 'h' ? y1 : y1 + U} />
+}
+
 /** O contorno em volta da peça pega, onde ela está desenhada. */
 function Marca({ peca, mapa }: { peca: Peca; mapa: Mapa }) {
   if ('objeto' in peca) {
@@ -322,6 +330,7 @@ export function DesenhoDoMapa({
   desenhando = false,
   destaque = [],
   previa = null,
+  bordaDoToque,
   mirar,
   marcada = null,
   fichas = [],
@@ -341,6 +350,8 @@ export function DesenhoDoMapa({
   desenhando?: boolean
   destaque?: Casa[]
   previa?: { a: Casa; b: Casa } | null
+  /** Com a parede na mão: a borda que o toque pegaria. Sem isto, o destaque é o quadrado. */
+  bordaDoToque?: (p: Ponto) => string
   /** Com peça, porta ou janela na mão: o que entraria no ponto. Aparece sob o mouse ou o dedo, e só entra ao soltar. */
   mirar?: (p: Ponto) => Previa | null
   /** A peça pega com a ferramenta Ajustar. */
@@ -363,6 +374,7 @@ export function DesenhoDoMapa({
   // No dedo, a marca só entra ao soltar ou arrastar: pode ser o começo de uma pinça.
   const espera = useRef<{ p: Ponto; x: number; y: number } | null>(null)
   const [mira, setMira] = useState<{ p: Ponto; toque: boolean } | null>(null)
+  const [sobre, setSobre] = useState<Ponto | null>(null)
   // Onde o mouse acabou de pôr algo: ali a prévia só volta depois que ele sair.
   const posto = useRef('')
   const mirado = mira && mirar ? mirar(mira.p) : null
@@ -438,6 +450,8 @@ export function DesenhoDoMapa({
         }}
         onPointerMove={(e) => {
           if (!e.isPrimary) return
+          // Onde o toque vai cair, nas ferramentas que não têm a peça transparente.
+          if (!mirar && desenhando && (e.pointerType !== 'touch' || apertado.current)) setSobre(ponto(e))
           if (mirar) {
             const toque = e.pointerType === 'touch'
             if (toque && !apertado.current) return
@@ -465,6 +479,7 @@ export function DesenhoDoMapa({
             aoApontar?.(p)
             return
           }
+          if (e.pointerType === 'touch') setSobre(null)
           marcar()
           soltar.current?.()
         }}
@@ -472,8 +487,10 @@ export function DesenhoDoMapa({
           apertado.current = false
           espera.current = null
           setMira(null)
+          setSobre(null)
         }}
         onPointerLeave={(e) => {
+          if (e.pointerType !== 'touch') setSobre(null)
           if (e.pointerType === 'touch' || apertado.current) return
           posto.current = ''
           setMira(null)
@@ -504,6 +521,7 @@ export function DesenhoDoMapa({
           />
         )}
         {marcada && <Marca peca={marcada} mapa={mapa} />}
+        {sobre && !mirar && desenhando && !previa && <Destaque p={sobre} borda={bordaDoToque?.(sobre)} />}
         {mirado && <Fantasma mapa={mapa} previa={mirado} toque={mira!.toque} />}
         {fichas.map((f) => (
           <g

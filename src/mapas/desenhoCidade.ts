@@ -364,8 +364,6 @@ export function desenharCidade(
 
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   if (marcada) {
-    g.strokeStyle = destaque(canvas)
-    g.lineWidth = 5
     g.beginPath()
     if (semDesenho?.(marcada)) {
       // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
@@ -377,6 +375,12 @@ export function desenharCidade(
       const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
       g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
     }
+    // Um contorno escuro por baixo separa a marca da grama e das ruas.
+    g.strokeStyle = 'rgba(15,10,5,.75)'
+    g.lineWidth = 11
+    g.stroke()
+    g.strokeStyle = destaque(canvas)
+    g.lineWidth = 6
     g.stroke()
   }
 
