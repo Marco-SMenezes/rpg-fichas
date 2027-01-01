@@ -334,6 +334,20 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     </div>
   )
 
+  // Nos Ajustes, cada grupo de botões leva o nome por cima: só as opções não dizem o que mudam.
+  const ajuste = <T extends string>(
+    titulo: string,
+    opcoes: readonly { valor: T; nome: string }[],
+    atual: T,
+    escolher: (v: T) => void,
+    rotulo = titulo,
+  ) => (
+    <div className="editor-mapa__grupo">
+      <span aria-hidden="true">{titulo}</span>
+      {segmentos(rotulo, opcoes, atual, escolher)}
+    </div>
+  )
+
   const ficha = escolhido && (
     <div className="regiao__ficha" role="region" aria-label={escolhido.nome || 'Lugar sem nome'}>
       <div className="regiao__titulo">
@@ -448,14 +462,15 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
             </div>
           )}
           <div className="editor-mapa__ajustes">
-            {segmentos(
-              'Estilo do mapa',
+            {ajuste(
+              'Estilo',
               ESTILOS_DE_REGIAO.map((e) => ({ valor: e.tipo, nome: e.nome })),
               regiao.estilo,
               (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
+              'Estilo do mapa',
             )}
             {regiao.estilo !== 'pergaminho' &&
-              segmentos(
+              ajuste(
                 'Casas',
                 [
                   { valor: 'pintado', nome: 'Com fachada' },
@@ -465,7 +480,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 (v) => mudar(v === (regiao.casas ?? 'pintado') ? regiao : { ...regiao, casas: v === 'cima' ? 'cima' : undefined }),
               )}
             {regiao.estilo === 'pintado' &&
-              segmentos(
+              ajuste(
                 'Montanhas',
                 [
                   { valor: 'relevo', nome: 'Em relevo' },
@@ -474,7 +489,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 regiao.montanhas ?? 'relevo',
                 (v) => mudar(v === (regiao.montanhas ?? 'relevo') ? regiao : { ...regiao, montanhas: v === 'desenhadas' ? 'desenhadas' : undefined }),
               )}
-            {segmentos(
+            {ajuste(
               'Nomes',
               [
                 { valor: 'arrumados', nome: 'Arrumados' },

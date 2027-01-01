@@ -39,12 +39,15 @@ export function TamanhoDoMapa<T>({
     </label>
   )
   const lados = <L extends string>(rotulo: string, opcoes: L[], escolhido: L, escolher: (l: L) => void) => (
-    <div className="segmentos segmentos--iguais" role="group" aria-label={rotulo}>
-      {opcoes.map((l) => (
-        <button key={l} type="button" aria-pressed={escolhido === l} onClick={() => escolher(l)}>
-          {l[0]!.toUpperCase() + l.slice(1)}
-        </button>
-      ))}
+    <div className="editor-mapa__grupo">
+      <span aria-hidden="true">Muda o lado</span>
+      <div className="segmentos segmentos--iguais" role="group" aria-label={rotulo}>
+        {opcoes.map((l) => (
+          <button key={l} type="button" aria-pressed={escolhido === l} onClick={() => escolher(l)}>
+            {l[0]!.toUpperCase() + l.slice(1)}
+          </button>
+        ))}
+      </div>
     </div>
   )
 
