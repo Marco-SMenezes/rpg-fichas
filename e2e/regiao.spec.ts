@@ -399,6 +399,7 @@ test('a cidade criada num lugar nasce com o rio da região, e o que muda nela vo
   expect(linha('cidade').rios[0]!.every((p) => p.x < 500)).toBe(true)
 
   // O mar posto na cidade aparece na região.
+  await expect(page.getByRole('img', { name: 'Mapa Pedravale' })).toBeVisible()
   await abrirAjustes(page)
   await page.getByRole('group', { name: 'Mar' }).getByRole('button', { name: 'Direita' }).click()
   await expect.poll(() => linha('regiao').terreno.includes('a')).toBe(true)
