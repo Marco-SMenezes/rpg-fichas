@@ -417,7 +417,12 @@ function saco(g: Ctx, x: number, y: number, deCima: boolean) {
  * Barris, caixotes, lenha e sacos ao pé das casas, onde não há rua, água, muro nem outra peça. Cada casa sorteia
  * pela própria semente: mexer numa não muda a tralha das outras.
  */
-export function tralha(c: Cidade, barril: (x: number, y: number) => void): { y: number; desenhar: (g: Ctx) => void }[] {
+export function tralha(
+  c: Cidade,
+  barril: (x: number, y: number) => void,
+  /** As que já trazem os próprios barris (as de imagem em 3D). */
+  semTralha?: (p: Peca) => boolean,
+): { y: number; desenhar: (g: Ctx) => void }[] {
   medir(c)
   const lista: { y: number; desenhar: (g: Ctx) => void }[] = []
   const postas: Ponto[] = []
@@ -433,7 +438,7 @@ export function tralha(c: Cidade, barril: (x: number, y: number) => void): { y: 
     c.muralhas.some((l) => distanciaAoTraco(p, l) < 24) ||
     postas.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 20)
   for (const p of c.pecas) {
-    if (!COM_TRALHA.includes(p.tipo)) continue
+    if (!COM_TRALHA.includes(p.tipo) || semTralha?.(p)) continue
     const R = sorteio(p.semente + 4321)
     const raio = raioDaPeca(p)
     for (let t = 0, feitas = 0; t < 14 && feitas < 3; t++) {
