@@ -2086,7 +2086,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         linha(entre(q[0]!, q[3]!, 0.5), entre(q[1]!, q[2]!, 0.5), 'rgba(40,30,20,.45)', 1)
       })
       faces(quadro(embaixo - 1, pedraZ), quadro(emcima, piso), (q, luz) => {
-        poli(q, tom(cor.madeira, luz + 0.08), TINTA, 1.3)
+        poli(q, tom(parede ?? cor.madeira, luz + 0.08), TINTA, 1.3)
         for (let k = 1; k < 5; k++) linha(entre(q[0]!, q[1]!, k / 5), entre(q[3]!, q[2]!, k / 5), 'rgba(40,24,10,.45)', 1)
         linha(q[0]!, q[2]!, tom(cor.madeira, luz - 0.3), 3.4)
         linha(q[1]!, q[3]!, tom(cor.madeira, luz - 0.3), 3.4)
@@ -2107,7 +2107,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       const fundo = [0, 1, 2, 3].sort((i, j) => chao[i]![1] - chao[j]![1])
       fundo.slice(0, 2).forEach(esteio)
       faces(quadro(posto, piso - 3), quadro(posto, mureta), (q, luz) => {
-        poli(q, tom(cor.madeira, luz - 0.05), TINTA, 1.3)
+        poli(q, tom(parede ?? cor.madeira, luz - 0.05), TINTA, 1.3)
         linha(q[3]!, q[2]!, tom(cor.madeira, luz + 0.25), 2.6)
       })
       fundo.slice(2).forEach(esteio)
