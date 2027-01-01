@@ -572,7 +572,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       }
     if (anexoNaFrente) porAnexo()
     semear(15)
-    if (fumo) fumaca(fumo)
+    // Nem toda lareira está acesa: solta fumaça uma casa em cada quatro.
+      if (fumo && semente % 4 === 0) fumaca(fumo)
     semear(13)
 
     function chamine() {
