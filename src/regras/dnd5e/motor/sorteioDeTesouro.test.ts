@@ -244,3 +244,33 @@ describe('tesouro de covil (itens por tema e raridade)', () => {
     expect(r.itens).toEqual([])
   })
 })
+
+describe('raridade do item e itens repetidos', () => {
+  const tabelas = (linhas: unknown[], vezes: string) =>
+    lerTabelasDeTesouro({
+      edicao: 'teste',
+      individual: [],
+      pilha: [{ nd: '0-4', moedas: {}, linhas: [{ de: 1, ate: 100, magicos: [{ tabela: 'A', vezes }] }] }],
+      magicos: { A: { raridade: 'comum', linhas } },
+    })!
+
+  it('a raridade da linha vale sobre a da tabela', () => {
+    const t = tabelas([{ de: 1, ate: 100, nome: 'Pergaminho de teste', raridade: 'incomum' }], '1')
+    expect(sortearPilha(t, '0-4', dados([100, 1], [100, 1]))!.itens[0]!.magico!.raridade).toBe('incomum')
+  })
+
+  it('raridade que não existe derruba a leitura', () => {
+    expect(
+      lerTabelasDeTesouro({ edicao: 't', individual: [], pilha: [], magicos: { A: { raridade: 'comum', linhas: [{ de: 1, ate: 100, nome: 'X', raridade: 'épico' }] } } }),
+    ).toBeNull()
+  })
+
+  it('poções iguais vêm numa linha só; outros itens mágicos ficam separados', () => {
+    const pocoes = tabelas([{ de: 1, ate: 100, nome: 'Poção de teste' }], '1d4')
+    const r = sortearPilha(pocoes, '0-4', dados([100, 1], [4, 3], [100, 1], [100, 1], [100, 1]))!
+    expect(r.itens.map((i) => [i.nome, i.quantidade])).toEqual([['Poção de teste', 3]])
+    const aneis = tabelas([{ de: 1, ate: 100, nome: 'Anel de teste' }], '1d4')
+    const a = sortearPilha(aneis, '0-4', dados([100, 1], [4, 2], [100, 1], [100, 1]))!
+    expect(a.itens.map((i) => i.quantidade)).toEqual([1, 1])
+  })
+})

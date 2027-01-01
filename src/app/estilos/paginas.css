@@ -4466,6 +4466,10 @@ html.na-aba-dados .resultado {
   text-align: center;
   font-weight: 700;
 }
+/* Lugar vazio dos botões de vida, para quem só lê. */
+.combate .combate__pv-vago {
+  visibility: hidden;
+}
 .combate__acoes {
   display: inline-flex;
 }

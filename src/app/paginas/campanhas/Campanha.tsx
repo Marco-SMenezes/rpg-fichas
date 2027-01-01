@@ -842,7 +842,10 @@ function ZonaDePerigo({ c }: { c: MinhaCampanha }) {
               className="botao botao--perigo"
               onClick={() => {
                 ;(c.souMestre ? apagarCampanha(c.id) : sairDaCampanha(c.id))
-                  .then(() => irPara(caminho.campanhas()))
+                  .then(() => {
+                    // A resposta pode demorar: quem já foi para outra página não é puxado de volta.
+                    if (window.location.hash.startsWith(caminho.campanha(c.id))) irPara(caminho.campanhas())
+                  })
                   .catch((e: Error) => setErro(e.message))
               }}
             >
