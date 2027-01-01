@@ -5,7 +5,9 @@
 import { obterAntecedente, obterClasse, obterRaca, obterSubclasse, obterSubraca } from '../regras/dnd5e/dados'
 import { ATRIBUTOS } from '../regras/dnd5e/dados/atributos'
 import { MAGIA_POR_ID } from '../regras/dnd5e/dados/magias'
-import { calcularFicha, habilidadesEmUso } from '../regras/dnd5e/motor/ficha'
+import { buscarItem } from '../regras/dnd5e/dados/equipamento'
+import { maestriaDaArma } from '../regras/dnd5e/maestrias'
+import { calcularFicha, habilidadesEmUso, regrasComOpcionais, substituidasPorOpcionais } from '../regras/dnd5e/motor/ficha'
 import { magiasDeTalentos, magiasSempre } from '../regras/dnd5e/motor/magias'
 import { xpEfetivo } from '../regras/dnd5e/motor/xp'
 import type { Atributo, Personagem } from '../regras/dnd5e/tipos'
@@ -44,6 +46,42 @@ const NOME_DO_ATRIBUTO: Record<Atributo, string> = {
 }
 
 export const sinal = (n: number) => (n >= 0 ? `+${n}` : String(n))
+
+const virgula = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
+
+/** Escolhas de classe e subclasse já feitas (estilo de luta, invocações, metamagias, manobras, pacto, totem…) e as maestrias. */
+function escolhasFeitas(p: Personagem, trocas: ReturnType<typeof calcularFicha>['trocas']): string[] {
+  const substituidas = substituidasPorOpcionais(p)
+  const vistas = new Set<string>()
+  const linhas: string[] = []
+  const armas = new Set(p.maestriasEscolhidas ?? [])
+  for (const e of regrasComOpcionais(p).flatMap((r) => r.escolhas ?? [])) {
+    if (e.nivel > p.nivel || substituidas.has(e.id) || vistas.has(e.id)) continue
+    vistas.add(e.id)
+    const valor = trocas.find((t) => t.id === e.id)?.valor ?? p.escolhasDeClasse?.[e.id]
+    const opcao = e.opcoes.find((o) => o.id === valor)
+    if (!opcao) continue
+    if (e.id.startsWith('maestria')) armas.add(opcao.id)
+    else linhas.push(`${e.rotulo}: ${opcao.nome}${opcao.resumo ? `. ${opcao.resumo}` : ''}`)
+  }
+  for (const arma of armas) {
+    const m = maestriaDaArma(arma)
+    linhas.push(`Maestria em Arma: ${buscarItem(arma)?.nome ?? arma}${m ? ` (${m.nome}). ${m.resumo}` : ''}`)
+  }
+  return linhas
+}
+
+/** Uma linha do equipamento, com o que a ficha mostra do item: +N, quantidade, equipado, sintonizado e as anotações. */
+function linhaDoItem(i: Personagem['inventario'][number]): string {
+  const bonus = i.magico?.bonus && !/\+\d/.test(i.nome) ? ` +${i.magico.bonus}` : ''
+  const marcas = [
+    i.equipado ? 'equipado' : '',
+    i.magico?.sintonia ? (i.magico.sintonizado ? 'sintonizado' : 'exige sintonia') : '',
+    i.cargas ? `cargas ${i.cargas.atual}/${i.cargas.maximo}` : '',
+  ].filter(Boolean)
+  const notas = i.notas?.trim().replace(/\s*\n\s*/g, ' ')
+  return `${i.nome}${bonus}${i.quantidade > 1 ? ` (${i.quantidade})` : ''}${marcas.length ? ` [${marcas.join(', ')}]` : ''}${notas ? `: ${notas}` : ''}`
+}
 
 /** Linhas de magia por nível no modelo (1º ao 9º). Os rótulos seguem o nome dos campos do PDF. */
 const LINHAS_DE_MAGIA = [12, 13, 13, 13, 9, 9, 9, 7, 7]
@@ -118,6 +156,12 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
     'Ataques & Magias',
     [
       textoDeAtaques(f.ataques.slice(3)),
+      ...f.ataques.filter((a) => a.danoVersatil).map((a) => `${a.nome} com duas mãos: ${a.danoVersatil} ${a.tipoDano}`),
+      ...f.danosExtras.map((d) => {
+        const dado = d.porEspaco ? `${d.porEspaco.dadosBase}d${d.expressao.split('d')[1]} ou mais, gastando espaço` : d.expressao
+        const alvo = d.contra ? `, mais ${d.contra.expressao} contra ${d.contra.rotulo}` : ''
+        return `Dano extra, ${d.nome}: ${dado}${d.ataque ? `, ${sinal(d.ataque)} no ataque` : ''}${alvo}. ${d.detalhe}`
+      }),
       f.ataquesPorAcao > 1 ? `Ataques por ação: ${f.ataquesPorAcao}` : '',
       f.ataqueFurtivo ? `Ataque Furtivo: ${f.ataqueFurtivo}` : '',
       f.sopro ? `Sopro: ${f.sopro.dano} ${f.sopro.tipo}, ${f.sopro.area} (CD ${f.sopro.cd} de ${NOME_DO_ATRIBUTO[f.sopro.teste]})` : '',
@@ -131,7 +175,16 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
   t('Peças de Electrum', p.moedas.pe || '')
   t('Peças de Ouro', p.moedas.po || '')
   t('Peças de Platina', p.moedas.pl || '')
-  t('Equipamento', p.inventario.map((i) => (i.quantidade > 1 ? `${i.nome} (${i.quantidade})` : i.nome)).join('\n'))
+  t(
+    'Equipamento',
+    [
+      ...p.inventario.map(linhaDoItem),
+      p.inventario.length ? `Carga: ${virgula(f.carga.peso)} kg de ${virgula(f.carga.capacidade)} kg` : '',
+      f.sintonia.usados ? `Sintonia: ${f.sintonia.usados} de ${f.sintonia.limite}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  )
 
   const prof = f.proficiencias
   t(
@@ -145,7 +198,14 @@ export function camposDoPdf(p: Personagem): CamposDoPdf {
       .filter(Boolean)
       .join('\n'),
   )
-  t('Características e Traços', habilidadesEmUso(f.habilidades, p).map((h) => `${h.nome}: ${h.resumo}`).join('\n'))
+  const habilidades = habilidadesEmUso(f.habilidades, p)
+  const escolhas = escolhasFeitas(p, f.trocas)
+  // O que o jogador escreveu numa habilidade sai junto dela.
+  const anotacao = (id: string) => p.anotacoesHabilidades?.[id]?.trim()
+  t(
+    'Características e Traços',
+    [...escolhas, ...habilidades.map((h) => `${h.nome}: ${h.resumo}${anotacao(h.id) ? `\nAnotação: ${anotacao(h.id)}` : ''}`)].join('\n'),
+  )
 
   t('Idade', p.historia.idade)
   t('Altura', p.historia.altura)

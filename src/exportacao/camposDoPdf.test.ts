@@ -98,3 +98,42 @@ describe('magias sempre preparadas', () => {
     expect(campos.marcadas).toContain('Check Box Nome da Magia 1.1')
   })
 })
+
+describe('escolhas e detalhes que a ficha mostra', () => {
+  const guerreiro = criarPersonagem(
+    { ...escolhas, classeId: 'guerreiro', periciasEscolhidas: ['atletismo', 'percepcao'], especializacoes: [] },
+    new Date('2026-01-01T00:00:00Z'),
+  )
+  const p = {
+    ...guerreiro,
+    escolhasDeClasse: { ...guerreiro.escolhasDeClasse, estiloDeLuta: 'defesa' },
+    anotacoesHabilidades: { 'talento-x': 'não existe', retomarFolego: 'Guardo para o chefe.' },
+    inventario: [
+      {
+        uid: 'a',
+        itemId: 'espadaLonga',
+        nome: 'Espada longa',
+        quantidade: 1,
+        peso: 1.5,
+        equipado: true,
+        magico: { raridade: 'incomum' as const, sintonia: true, sintonizado: true, bonus: 1 },
+        notas: 'Herança do pai.',
+      },
+    ],
+  }
+  const { texto } = camposDoPdf(p)
+
+  it('o estilo de luta sai junto das características', () => {
+    expect(texto['Características e Traços']).toMatch(/Estilo de Luta[^:]*: Defesa/)
+  })
+
+  it('item com +N, equipado, sintonizado, anotações, carga e sintonia', () => {
+    expect(texto['Equipamento']).toContain('Espada longa +1 [equipado, sintonizado]: Herança do pai.')
+    expect(texto['Equipamento']).toMatch(/Carga: .+ kg de .+ kg/)
+    expect(texto['Equipamento']).toContain('Sintonia: 1 de 3')
+  })
+
+  it('dano com duas mãos da arma versátil', () => {
+    expect(texto['Ataques & Magias']).toMatch(/Espada longa com duas mãos: 1d10/)
+  })
+})
