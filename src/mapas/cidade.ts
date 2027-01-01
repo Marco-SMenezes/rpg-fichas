@@ -78,10 +78,26 @@ const DA_BANCA = [
   { tipo: 'pocoes', nome: 'Poções' },
   { tipo: 'armas', nome: 'Armas' },
 ] as const
-export type Formato = (typeof COMUNS | typeof DO_MOINHO | typeof DA_TORRE | typeof DA_BANCA | typeof DA_ARVORE)[number]['tipo']
+/** O que se planta na horta. */
+const DA_HORTA = [
+  { tipo: 'simples', nome: 'Variada' },
+  { tipo: 'trigo', nome: 'Trigo' },
+  { tipo: 'aboboras', nome: 'Abóboras' },
+  { tipo: 'repolhos', nome: 'Repolhos' },
+  { tipo: 'ervas', nome: 'Ervas' },
+] as const
+export type Formato = (
+  | typeof COMUNS
+  | typeof DO_MOINHO
+  | typeof DA_TORRE
+  | typeof DA_BANCA
+  | typeof DA_ARVORE
+  | typeof DA_HORTA
+)[number]['tipo']
 export function formatosDe(tipo: TipoDePeca): readonly { tipo: Formato; nome: string }[] {
   if (tipo === 'banca') return DA_BANCA
   if (tipo === 'arvore') return DA_ARVORE
+  if (tipo === 'horta') return DA_HORTA
   if (!CONSTRUCOES.includes(tipo)) return []
   return tipo === 'moinho' ? DO_MOINHO : tipo === 'torre' ? DA_TORRE : COMUNS
 }
@@ -1187,7 +1203,9 @@ export function gerarCidade(
   }
   const fora = (p: Ponto) => !naElipse(p, 1.12)
   espalhar('moinho', 1, (p) => fora(p) || !naElipse(p, 0.8))
-  espalhar('horta', o.tamanho === 'cidade' ? 5 : 7, (p) => !naElipse(p, 0.7))
+  // Cada horta da cidade planta uma coisa, em rodízio.
+  for (let i = 0; i < (o.tamanho === 'cidade' ? 5 : 7); i++)
+    espalhar('horta', 1, (p) => !naElipse(p, 0.7), { formato: DA_HORTA[i % DA_HORTA.length]!.tipo })
   espalhar('arvore', o.muralha ? 50 : 70, (p) => !naElipse(p, 0.75))
   return c
 }

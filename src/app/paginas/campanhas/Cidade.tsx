@@ -626,7 +626,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
               )}
             {formatosDe(escolhida.tipo).length > 0 &&
               opcoes(
-                escolhida.tipo === 'banca' ? 'Mercadoria' : escolhida.tipo === 'arvore' ? 'Modelo' : 'Formato',
+                escolhida.tipo === 'banca' ? 'Mercadoria' : escolhida.tipo === 'arvore' ? 'Modelo' : escolhida.tipo === 'horta' ? 'Plantação' : 'Formato',
                 formatosDe(escolhida.tipo).map((f) => ({ valor: f.tipo, nome: f.nome, desenho: comoFica({ formato: f.tipo, tamanho: undefined }) })),
                 escolhida.formato,
                 (formato) => trocar({ formato }),
