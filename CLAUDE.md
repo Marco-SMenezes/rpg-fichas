@@ -6,7 +6,7 @@ O estado do trabalho (status, pendências, decisões) fica no segundo cérebro, 
 
 ## Mapa
 
-`src/regras/dnd5e/` motor de regras puro · `src/combate/` e `src/nuvem/` combate e Supabase · `src/app/paginas/` telas · `src/bestiario/` personagens do mestre · `supabase/` migrações e testes de acesso · `e2e/` testes no navegador. Para "onde isso é feito?", use o subagente `explorador-do-codigo`.
+Qual arquivo cuida de quê está no `MAPA.md`; leia antes de procurar no código. Para "onde isso é feito?" que ele não responde, use o subagente `explorador-do-codigo`.
 
 ## Contexto (economize)
 
@@ -16,7 +16,7 @@ O estado do trabalho (status, pendências, decisões) fica no segundo cérebro, 
 ## Regras que valem sempre
 
 - Responda em português.
-- Publique direto em `main` (e na branch da sessão). Commits pequenos, em português, terminando com as linhas de atribuição que o lembrete da sessão pedir (`Co-Authored-By` e `Claude-Session`).
+- Um PR por área (Ficha e contas, Mesa e combate, Mapas, PDF); mudança em duas áreas fica num PR só. Teste só a área que mudou. Commits pequenos, em português, terminando com as linhas de atribuição que o lembrete da sessão pedir (`Co-Authored-By` e `Claude-Session`).
 - Nunca peça nem commite a chave `service_role` ou secret do Supabase. Só vale a URL do projeto e a chave publicável (`sb_publishable_…`). O hook `guarda-vazamento` barra o commit se achar uma chave, um e-mail em `supabase/`, um PDF ou um `.env`.
 - O repositório é público: só conteúdo SRD (nada do Livro dos Monstros), sem PDFs, sem e-mail do dono em migração ou código. Não use o e-mail do usuário em pedidos a serviços externos.
 - Antes de criar algo novo, use a skill `superpowers:brainstorming`. Para o visual, a skill `site-sem-cara-de-ia` (com `web-interface-guidelines`).
@@ -26,7 +26,7 @@ O estado do trabalho (status, pendências, decisões) fica no segundo cérebro, 
 
 - `npx tsc -b` (tipos), `npx vitest run` (regras), `npm run e2e` (navegador, celular e computador), `npm run build`.
 - Banco: `PGHOST=/var/lib/postgresql PGPORT=5433 PGUSER=postgres supabase/testes/rodar.sh` deve terminar em "RLS: tudo certo". Se o Postgres local não existe (máquina nova) ou caiu (processo reiniciado), suba com `mkdir -p /var/lib/postgresql && chown postgres:postgres /var/lib/postgresql`, depois `su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /var/lib/postgresql/tomo -A trust"` e `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/lib/postgresql/tomo -o '-p 5433 -k /var/lib/postgresql' -l /var/lib/postgresql/tomo/log start"`.
-- Skills do projeto: `/verificar` (tipos, regras e navegador, saída enxuta), `/publicar` (verifica, commita e publica) e `/nova-migracao` (migração com testes de acesso).
+- Skills do projeto: `/verificar` (tipos, regras e navegador, saída enxuta), `/publicar` (verifica, commita e abre o PR) e `/nova-migracao` (migração com testes de acesso).
 
 ## Formatação
 
