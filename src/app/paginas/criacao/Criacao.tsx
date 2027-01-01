@@ -3,7 +3,7 @@ import { obterAntecedente, obterClasse, obterRaca } from '../../../regras/dnd5e/
 import { edicaoDoItem } from '../../../regras/dnd5e/edicoes'
 import { NOME_ATRIBUTO } from '../../../regras/dnd5e/dados/atributos'
 import { atributosDoAumento, aumentoDoAntecedente } from '../../../regras/dnd5e/motor/ficha'
-import { criarPersonagem, ferramentasRepetidas, opcoesDePericiaDaClasse, periciasFixas, periciasRepetidas } from '../../../regras/dnd5e/motor/criacao'
+import { criarPersonagem, ferramentasRepetidas, opcoesDePericiaDaClasse, periciasDosTalentos, periciasFixas, periciasRepetidas } from '../../../regras/dnd5e/motor/criacao'
 import { calcularFicha } from '../../../regras/dnd5e/motor/ficha'
 import {
   contagemDeMagias,
@@ -11,6 +11,7 @@ import {
   limitesDeMagia,
   magiasDeTalentos,
   magiasDoPersonagem,
+  magiasSempre,
   magiasValidas,
   precisaEscolherMagias,
 } from '../../../regras/dnd5e/motor/magias'
@@ -91,7 +92,12 @@ function passosAtivos(r: Rascunho) {
   const lista = TODOS_OS_PASSOS.filter(
     (p) => (p.id !== 'niveis' || r.nivel > 1) && (p.id !== 'magias' || comMagias) && (p.id !== 'preparadas' || (comMagias && separaPreparadas(r))),
   )
-  if (!comMagias || obterClasse(r.classeId).conjuracao) return lista
+  const classe = obterClasse(r.classeId)
+  // Subclasse escolhida em Níveis que já prepara magias sozinha: Magias vem depois, para não marcar repetida.
+  // O bruxo fica como está, porque as invocações de Níveis pedem truques.
+  const subclasse = r.nivel >= classe.nivelSubclasse && classe.nivelSubclasse > 1 ? classe.subclasses.find((s) => s.id === r.subclasseId) : undefined
+  const preparaSozinha = classe.id !== 'bruxo' && !!(subclasse?.magiasSempre || subclasse?.magiasPorEscolha)
+  if (!comMagias || (classe.conjuracao && !preparaSozinha)) return lista
   const magias = lista.find((p) => p.id === 'magias')!
   const sem = lista.filter((p) => p.id !== 'magias')
   const aposNiveis = sem.findIndex((p) => p.id === 'niveis')
@@ -143,7 +149,7 @@ function pendencia(r: Rascunho, passo: IdPasso, original?: Personagem): string |
       if (r.metodoAtributos === 'rolagem' && r.rolagens.length === 0) return 'Role os valores primeiro.'
       return atributosBase(r) ? requisitoDoTalentoRacial(r) : 'Atribua um valor a cada atributo.'
     case 'pericias': {
-      const fixas = periciasFixas(r.racaId, r.subracaId, r.antecedenteId, r.escolhasRaciais.pericias)
+      const fixas = [...periciasFixas(r.racaId, r.subracaId, r.antecedenteId, r.escolhasRaciais.pericias), ...periciasDosTalentos(r)]
       const opcoes = opcoesDePericiaDaClasse(r.classeId, fixas)
       const daClasse = r.periciasEscolhidas.filter((p) => opcoes.includes(p)).length
       const extras = periciasRepetidas(r.racaId, r.subracaId, r.antecedenteId, r.escolhasRaciais.pericias)
@@ -587,7 +593,7 @@ function PassoRevisao({ r }: PropsPasso) {
         <section className="bloco">
           <h3>Magias</h3>
           <p>
-            {[...magiasDoPersonagem(p), ...magiasDeTalentos(p).map((x) => x.magia)]
+            {[...new Map([...magiasSempre(p), ...magiasDoPersonagem(p), ...magiasDeTalentos(p).map((x) => x.magia)].map((m) => [m.id, m])).values()]
               .map((m) => `${m.nome}${m.nivel === 0 ? ' (truque)' : ''}`)
               .join(' · ')}
           </p>

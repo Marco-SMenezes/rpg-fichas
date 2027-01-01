@@ -30,12 +30,12 @@ function DeOndeVem({ nome, partes }: { nome: string; partes: FichaCalculada['par
 }
 
 /** Etiqueta curta da linha: "vant. contra veneno" ou "desv. Envenenado". Vazia quando não há nada. */
-function EtiquetaDeVantagem({ f, alvo }: { f: FichaCalculada; alvo: AlvoComDesvantagem }) {
+function EtiquetaDeVantagem({ f, alvo, fora = [] }: { f: FichaCalculada; alvo: AlvoComDesvantagem; fora?: string[] }) {
   const v = vantagensPara(f.vantagens, alvo)
   const d = desvantagensPara(f.desvantagens, alvo)
   const partes = [
     v.sempre.length ? 'vant. sempre' : '',
-    ...v.condicionais.map((x) => `vant. contra ${x.contra}`),
+    ...v.condicionais.filter((x) => !fora.includes(x.contra!)).map((x) => `vant. contra ${x.contra}`),
     d.sempre.length ? `desv. ${[...new Set(d.sempre.map((x) => x.origem))].join(', ')}` : '',
     ...d.condicionais.map((x) => `desv. ${x.contra}`),
   ].filter(Boolean)
@@ -68,9 +68,28 @@ export function BlocoAtributos({ f }: PropsBloco) {
   )
 }
 
-export function BlocoResistencias({ f }: PropsBloco) {
+export function BlocoResistencias({ p, f, atualizar }: PropsBloco) {
   const { rolarTeste } = useRolador()
+  // Vantagem que vale para as seis (vant. contra enfeitiçado) aparece uma vez só, embaixo da lista.
+  const repetidas = ATRIBUTOS.map(({ id }) => vantagensPara(f.vantagens, { em: 'resistencia', atributo: id }).condicionais.map((x) => x.contra!)).reduce(
+    (comuns, daLinha) => comuns.filter((c) => daLinha.includes(c)),
+  )
+  const emTodas = [...new Set(repetidas)]
   return (
+    <>
+    {f.escolherResistenciaDoSamurai && (
+      <label className="campo">
+        <span className="rotulo">Resistência do samurai (7º nível)</span>
+        <select
+          value={p.escolhasDeClasse?.resistenciaSamurai ?? ''}
+          onChange={(e) => atualizar({ ...p, escolhasDeClasse: { ...p.escolhasDeClasse, resistenciaSamurai: e.target.value } })}
+        >
+          <option value="">Escolha…</option>
+          <option value="int">{NOME_ATRIBUTO.int}</option>
+          <option value="car">{NOME_ATRIBUTO.car}</option>
+        </select>
+      </label>
+    )}
     <ul className="linhas">
       {ATRIBUTOS.map(({ id }) => {
         const r = f.resistencias[id]
@@ -85,7 +104,7 @@ export function BlocoResistencias({ f }: PropsBloco) {
             >
               <span className={`marca ${r.proficiente ? 'marca--cheia' : ''}`} aria-hidden="true" />
               <span className="linha__nome">
-                {NOME_ATRIBUTO[id]} <EtiquetaDeVantagem f={f} alvo={{ em: 'resistencia', atributo: id }} />
+                {NOME_ATRIBUTO[id]} <EtiquetaDeVantagem f={f} alvo={{ em: 'resistencia', atributo: id }} fora={emTodas} />
               </span>
               {r.proficiente && <span className="visualmente-oculto">(proficiente)</span>}
               <span className="linha__valor numeros">{falha ? 'falha' : sinal(r.bonus)}</span>
@@ -95,6 +114,8 @@ export function BlocoResistencias({ f }: PropsBloco) {
         )
       })}
     </ul>
+    {emTodas.length > 0 && <p className="campo__ajuda">Em todas: {emTodas.map((c) => `vant. contra ${c}`).join('; ')}.</p>}
+    </>
   )
 }
 

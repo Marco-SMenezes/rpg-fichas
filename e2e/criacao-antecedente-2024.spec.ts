@@ -132,3 +132,16 @@ test.describe('criação: antecedente de 2024', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Talento de Teste' })).toHaveCount(0)
   })
 })
+
+test('com o livro de 2024 desligado, o antecedente dele não aparece', async ({ page }) => {
+  await ligarNuvem(page, { logado: false })
+  await page.addInitScript((livro) => localStorage.setItem('tomo:livro:phb24', JSON.stringify(livro)), LIVRO)
+  await page.goto('#/novo')
+  await page.getByLabel('Nome do personagem').fill('Bruna')
+  await proximo(page)
+  await proximo(page)
+  await proximo(page)
+  await expect(page.locator('h1')).toHaveText('Antecedente')
+  await expect(page.getByRole('radio', { name: /Criminoso|Acólito/ }).first()).toBeVisible()
+  await expect(page.getByRole('radio', { name: /Origem de Teste/ })).toHaveCount(0)
+})

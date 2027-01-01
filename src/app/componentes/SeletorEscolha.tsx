@@ -19,15 +19,17 @@ interface Props {
   idiomasConhecidos?: readonly string[]
   /** Livros ligados (da campanha). Sem isto, valem os do aparelho. Opções de livro desligado somem, menos a já escolhida. */
   livros?: LivroId[]
+  /** Subclasse da ficha, para os requisitos que dependem dela (invocações de maldição). */
+  subclasseId?: string | null
 }
 
 /** Uma escolha de classe: lista de opções com resumo, ou um botão que abre o painel com todas quando há muitas. */
-export function SeletorEscolha({ escolha, valor, aoMudar, bloqueadas = [], escolhas = {}, magias = [], idiomasConhecidos = [], livros }: Props) {
+export function SeletorEscolha({ escolha, valor, aoMudar, bloqueadas = [], escolhas = {}, magias = [], idiomasConhecidos = [], livros, subclasseId }: Props) {
   const doAparelho = useLivrosAtivos()
   const doLivro = filtrarPorLivros(escolha.opcoes, livros ?? doAparelho, (o) => o.id === valor)
   const opcoes = escolha.idioma ? semIdiomasConhecidos(doLivro, idiomasConhecidos, valor) : doLivro
   const titulo = `${escolha.rotulo}${escolha.pagina ? ` (LdJ p. ${escolha.pagina})` : ''}`
-  const motivo = (o: OpcaoDeEscolha) => motivoDeBloqueio(o, escolha.nivel, escolhas, magias)
+  const motivo = (o: OpcaoDeEscolha) => motivoDeBloqueio(o, escolha.nivel, escolhas, magias, subclasseId)
   const indisponivel = (o: OpcaoDeEscolha) => bloqueadas.includes(o.id) || motivo(o) !== null
   // Lista longa sem descrição (idiomas): o seletor do aparelho basta.
   if (opcoes.length > 8 && !opcoes.some((o) => o.resumo)) {

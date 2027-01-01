@@ -218,9 +218,9 @@ describe('Linhagem Dracônica (SRD)', () => {
 })
 
 describe('Fúria', () => {
-  const tres = ['contundente', 'cortante', 'perfurante']
+  const tres = ['concussão', 'cortante', 'perfurante']
 
-  it('ligada, dá resistência a contundente, cortante e perfurante; desligada ou de armadura pesada, não', () => {
+  it('ligada, dá resistência a concussão, cortante e perfurante; desligada ou de armadura pesada, não', () => {
     const p = em('barbaro', 1, null)
     for (const r of tres) expect(calcularFicha(p).resistenciasDano).not.toContain(r)
     const furia = { ...p, estado: { ...p.estado, furia: true } }

@@ -231,7 +231,7 @@ export function rolarAtributos(a: Aleatorio): Record<Atributo, number> {
 
 export const TIPOS_DE_DANO = [
   'ácido',
-  'contundente',
+  'concussão',
   'cortante',
   'elétrico',
   'energético',

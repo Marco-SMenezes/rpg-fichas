@@ -70,7 +70,7 @@ export const MAGO: Classe = {
     preparadas: ({ nivel, mod }) => Math.max(1, mod.int + nivel),
   },
   recursos: ({ nivel }) => [
-    { id: 'recuperacao-arcana', nome: 'Recuperação Arcana', maximo: 1, recarga: 'longo', detalhe: `espaços somando até ${Math.ceil(nivel / 2)} níveis`, pagina: 97 },
+    { id: 'recuperacao-arcana', nome: 'Recuperação Arcana', maximo: 1, recarga: 'longo', detalhe: `espaços somando até ${Math.ceil(nivel / 2)} ${Math.ceil(nivel / 2) === 1 ? 'círculo' : 'círculos'}`, pagina: 97 },
   ],
   extras: ({ nivel }) => [{ nome: 'Magias no grimório (mínimo)', valor: String(6 + 2 * (nivel - 1)) }],
   subclasses: [

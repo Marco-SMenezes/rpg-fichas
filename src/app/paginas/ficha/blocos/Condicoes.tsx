@@ -1,3 +1,4 @@
+import { edicaoDaFicha } from '../../../../regras/dnd5e/edicoes'
 import { CONDICOES, CONDICAO_POR_ID, EXAUSTAO, linhasDaExaustao } from '../../../../regras/dnd5e/dados/condicoes'
 import { MAGIA_POR_ID } from '../../../../regras/dnd5e/dados/magias'
 import { alternarCondicao, alternarEfeito, alternarPoder, definirExaustao, definirRegraDaExaustao, encerrarConcentracao, trocarEscolha, valorDoEfeito } from '../../../../regras/dnd5e/motor/progressao'
@@ -55,7 +56,7 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
       </div>
 
       <div className="condicoes__linha">
-        <span className="rotulo">Condições (LdJ p. 291)</span>
+        <span className="rotulo">Condições{edicaoDaFicha(p) === '2024' ? ' (LdJ24)' : ' (LdJ p. 291)'}</span>
         <div className="condicoes__lista" role="group" aria-label="Condições">
           {CONDICOES.map((c) => (
             <button
@@ -159,7 +160,7 @@ export function BlocoCondicoes({ p, f, atualizar }: PropsBloco) {
             const c = CONDICAO_POR_ID[id]
             return c ? (
               <li key={id}>
-                <strong>{c.nome}.</strong> {c.resumo} <span className="suave">(LdJ p. {c.pagina})</span>
+                <strong>{c.nome}.</strong> {c.resumo} {edicaoDaFicha(p) !== '2024' && <span className="suave">(LdJ p. {c.pagina})</span>}
               </li>
             ) : null
           })}

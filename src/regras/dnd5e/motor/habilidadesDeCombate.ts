@@ -161,7 +161,7 @@ export function acoesRolaveisDe(c: ContextoDeCombate): AcaoRolavel[] {
       nome: de2024 ? 'Defletir Ataques' : 'Defletir Projéteis',
       expressao: `1d10+${c.modDes + c.nivel}`.replace('+-', '-'),
       detalhe: de2024
-        ? 'Reação: reduz o dano de um ataque que cause dano contundente, cortante ou perfurante. Se zerar, gaste 1 Ponto de Foco para redirecionar.'
+        ? 'Reação: reduz o dano de um ataque que cause dano de concussão, cortante ou perfurante. Se zerar, gaste 1 Ponto de Foco para redirecionar.'
         : 'Reação: reduz o dano de um ataque à distância. Se zerar, gaste 1 chi para devolver.',
     })
   }

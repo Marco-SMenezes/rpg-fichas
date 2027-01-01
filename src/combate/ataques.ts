@@ -18,7 +18,7 @@ export interface AtaqueDeCombate {
 const ACERTO = /([+-]\d+) para acertar/
 const ACERTO_DE_2024 = new RegExp(ACERTO_2024, 'i')
 // Em 2024 o livro às vezes omite "de dano": aí só vale um tipo de dano conhecido.
-const TIPOS_DE_DANO = 'ácido|contundente|cortante|elétrico|energético|gélido|ígneo|necrótico|perfurante|psíquico|radiante|trovejante|venenoso'
+const TIPOS_DE_DANO = 'ácido|concussão|contundente|cortante|elétrico|energético|gélido|ígneo|necrótico|perfurante|psíquico|radiante|trovejante|venenoso'
 const DANO = new RegExp(String.raw`\((\d+d\d+)(?: ?([+−-]) ?(\d+))?\)(?: de dano(?: de)? | (?=(?:${TIPOS_DE_DANO})(?![a-zà-ú])))(do tipo escolhido|[a-zà-ú]+)`, 'gi')
 
 /** Os ataques do bloco do monstro: texto "+4 para acertar … Acerto: 5 (1d6 + 2) de dano cortante". */

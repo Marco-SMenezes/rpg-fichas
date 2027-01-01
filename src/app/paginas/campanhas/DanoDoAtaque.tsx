@@ -42,7 +42,7 @@ interface Props {
 }
 
 const OUTRO = -1
-const TIPOS = ['ácido', 'contundente', 'cortante', 'elétrico', 'fogo', 'frio', 'necrótico', 'perfurante', 'psíquico', 'radiante', 'trovejante', 'veneno', 'energético']
+const TIPOS = ['ácido', 'concussão', 'cortante', 'elétrico', 'fogo', 'frio', 'necrótico', 'perfurante', 'psíquico', 'radiante', 'trovejante', 'veneno', 'energético']
 
 /** O tipo só vale sozinho: um ataque com dois tipos numa rolagem só fica por conta do mestre. */
 const tipoUnico = (a: AtaqueDeCombate | undefined) => (a && a.tipo && !a.tipo.includes('+') ? a.tipo : '')

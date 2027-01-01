@@ -116,7 +116,10 @@ function truquesExtras(p: Personagem): TruquesExtras[] {
 }
 
 export function magiasDoPersonagem(p: Personagem): (Magia & { preparada: boolean })[] {
+  // A que já é sempre preparada não conta nem aparece de novo como escolhida.
+  const sempre = new Set(magiasSempre(p).map((m) => m.id))
   return p.magias
+    .filter((x) => !sempre.has(x.id))
     .map((x) => (MAGIA_POR_ID[x.id] ? { ...MAGIA_POR_ID[x.id]!, preparada: x.preparada } : null))
     .filter((x): x is Magia & { preparada: boolean } => x !== null)
     .sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome))
@@ -142,9 +145,10 @@ export function magiasValidas(p: Personagem, magias: Personagem['magias']): Pers
   const max = nivelMaximoDeMagia(p)
   const segredos = segredosMagicos(p) > 0
   const arcana = circulosDeArcana(p)
+  const sempre = new Set(magiasSempre(p).map((m) => m.id))
   return magias.filter((x) => {
     const m = MAGIA_POR_ID[x.id]
-    return m !== undefined && (m.nivel <= max || arcana.includes(m.nivel)) && (daListaDoPersonagem(p, m) || segredos)
+    return m !== undefined && !sempre.has(x.id) && (m.nivel <= max || arcana.includes(m.nivel)) && (daListaDoPersonagem(p, m) || segredos)
   })
 }
 

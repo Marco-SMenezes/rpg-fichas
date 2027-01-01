@@ -1,3 +1,4 @@
+import { comInconsciencia } from '../../../regras/dnd5e/motor/progressao'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { aplicarAjustesPendentes } from '../../../combate/ponte'
 import { ataquesDaFicha, ataquesDoMonstro } from '../../../combate/ataques'
@@ -446,7 +447,10 @@ async function restaurarVida(
   const agora = vidaAtualDoAlvo(alvo, estado, fichas, fichasLivres, modelos)
   const minha = alvo.usuario !== null && alvo.usuario === usuarioAtual()
   const ficha = minha ? fichas.find((x) => x.id === alvo.personagem_id) : undefined
-  if (ficha) return void personagens.salvar({ ...ficha, estado: { ...ficha.estado, pvAtual: antes.pv, pvTemporario: antes.pv_temp } })
+  if (ficha) {
+    const condicoes = comInconsciencia(ficha.estado.condicoes, ficha.estado.pvAtual, antes.pv)
+    return void personagens.salvar({ ...ficha, estado: { ...ficha.estado, pvAtual: antes.pv, pvTemporario: antes.pv_temp, condicoes } })
+  }
   const livre = minha ? fichasLivres.find((x) => x.id === alvo.personagem_id) : undefined
   const modelo = livre && modelos.find((m) => m.id === livre.modeloId)
   if (livre && modelo) return void livres.salvarFicha(ajustarVidaLivre(modelo, livre, antes.pv - (agora?.pv ?? antes.pv)))
