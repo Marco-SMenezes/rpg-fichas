@@ -3,6 +3,7 @@
  * e confirma. As regras de acesso estão em supabase/migrations/0036_tesouro.sql; as contas, no motor
  * (regras/dnd5e/motor/tesouro.ts). Aqui ficam só as chamadas e a leitura defensiva do que vem do banco.
  */
+import { nomeDeCanal } from './canal'
 import { SEM_MOEDAS, danoValido, type Entrega, type ItemDoButim, type Moedas } from '../regras/dnd5e/motor/tesouro'
 import type { ArmaPropria, ItemMagico, PropriedadeArma, Raridade } from '../regras/dnd5e/tipos'
 import { chamar } from './campanhas'
@@ -171,7 +172,7 @@ export function ouvirMinhasEntregas(aoChegar: () => void): () => void {
   void obterCliente().then((c) => {
     if (parado) return
     const canal = c
-      .channel('minhas-entregas-de-tesouro')
+      .channel(nomeDeCanal('minhas-entregas-de-tesouro'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'entregas_de_tesouro' }, () => aoChegar())
       .subscribe()
     parar = () => void c.removeChannel(canal)

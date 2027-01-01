@@ -2,6 +2,7 @@
  * Campanhas no Supabase (Etapa 3). As regras de quem vê o quê estão no banco
  * (supabase/migrations/0002_campanhas.sql); aqui ficam só as chamadas.
  */
+import { nomeDeCanal } from './canal'
 import { pareceComPersonagem } from '../armazenamento/personagens'
 import { normalizarPersonagem } from '../regras/dnd5e/motor/criacao'
 import type { Personagem } from '../regras/dnd5e/tipos'
@@ -307,7 +308,7 @@ export function ouvirRolagens(campanhaId: string, aoChegar: (r: RolagemDaMesa) =
   void obterCliente().then((c) => {
     if (parado) return
     const canal = c
-      .channel(`rolagens:${campanhaId}`)
+      .channel(nomeDeCanal(`rolagens:${campanhaId}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'rolagens', filter: `campanha_id=eq.${campanhaId}` }, (msg) => {
         const r = lerRolagemDaMesa(msg.new)
         if (r) aoChegar(r)

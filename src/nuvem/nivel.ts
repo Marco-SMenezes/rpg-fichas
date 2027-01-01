@@ -3,6 +3,7 @@
  * aplica na ficha, salva e só então confirma. As regras estão em supabase/migrations/0025_xp.sql e
  * 0026_liberacoes_e_opcoes.sql; aqui ficam só as chamadas.
  */
+import { nomeDeCanal } from './canal'
 import { EDICOES, chaveDaEdicao, edicoesAceitas } from '../regras/dnd5e/edicoes'
 import { chamar, lerOpcoes } from './campanhas'
 import { obterCliente, usuarioAtual } from './nuvem'
@@ -74,7 +75,7 @@ export function ouvirMeusRecadosDeNivel(aoChegar: () => void): () => void {
   void obterCliente().then((c) => {
     if (parado) return
     const canal = c
-      .channel('meus-recados-de-nivel')
+      .channel(nomeDeCanal('meus-recados-de-nivel'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ajustes_de_nivel' }, () => aoChegar())
       .subscribe()
     parar = () => void c.removeChannel(canal)
