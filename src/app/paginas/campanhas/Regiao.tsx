@@ -1,7 +1,7 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { CELULA, ESCALA_DO_RASCUNHO, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
-import { aMao, ligar, type Tracado } from '../../../mapas/ligar'
+import { aMao, ligar, naEstrada, type Tracado } from '../../../mapas/ligar'
 import {
   colunasDe,
   ESTILOS_DE_REGIAO,
@@ -228,6 +228,13 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
             mudar(tracar(regiao, 'estradas', ligar(regiao, lugarNaTela(regiao, origem), lugarNaTela(regiao, lugar), tracado), 0.1))
           return setOrigem(null)
         }
+        // O segundo toque numa estrada liga o lugar escolhido a ela.
+        const ponta = parado && origem && regiao.lugares.includes(origem) ? naEstrada(regiao, p) : null
+        if (ponta) {
+          setTraco([])
+          mudar(tracar(regiao, 'estradas', ligar(regiao, lugarNaTela(regiao, origem!), ponta, tracado), 0.1))
+          return setOrigem(null)
+        }
         setOrigem(null)
       }
       const caminhoDoDedo = [...traco, p]
@@ -245,7 +252,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
           : ferramenta === 'rios'
             ? riscar(regiao, 'rios', caminhoDoDedo)
             : ferramenta === 'estradas'
-              ? riscar(regiao, 'estradas', aMao(caminhoDoDedo, povoados()), povoados())
+              ? riscar(regiao, 'estradas', aMao(caminhoDoDedo, povoados(), regiao), povoados())
               : ehPorCima(terreno)
                 ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
                 : pintar(regiao, caminhoDoDedo, terreno, raio),

@@ -78,3 +78,12 @@ describe('ligar dois lugares', () => {
   })
   it('lugares colados não ganham estrada', () => expect(ligar(vazia, a, a, 'terreno')).toEqual([]))
 })
+
+describe('estrada ligada em outra', () => {
+  it('a ponta riscada ao lado de uma estrada encosta nela', () => {
+    const r = { ...regiaoVazia(), estradas: [[{ x: 2, y: 10 }, { x: 18, y: 10 }]] }
+    const l = aMao([{ x: 10, y: 20 }, { x: 10, y: 15 }, { x: 10, y: 11.4 }], [], r)
+    expect(l.at(-1)!.y).toBeCloseTo(10, 1)
+    expect(l[0]).toEqual({ x: 10, y: 20 })
+  })
+})
