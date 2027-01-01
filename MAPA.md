@@ -43,7 +43,7 @@ Qual arquivo cuida de quê. Caminhos a partir de `src/`, salvo indicação. Arqu
 | --- | --- | --- | --- |
 | Batalha (grade) | `mapa.ts` | `desenho.ts` | `Mapas.tsx`, `DesenhoDoMapa.tsx`, `MapaDoCombate.tsx`, `MenuDoMapa.tsx` |
 | Cidade | `cidade.ts`, `interior.ts` | `desenhoCidade.ts`, `muralha*.ts` | `Cidade.tsx`, `MenuDaCidade.tsx` |
-| Região | `regiao.ts`, `ligar.ts` (estradas), `nomes.ts` | `desenhoRegiao.ts`, `casas.ts`, `natureza.ts` | `Regiao.tsx`, `MenuDaRegiao.tsx` |
+| Região | `regiao.ts`, `ligar.ts` (estradas), `nomes.ts` | `desenhoRegiao.ts`, `casas.ts`, `natureza.ts` | `Regiao.tsx`, `MenuDaRegiao.tsx`, `FantasmaNoMapa.tsx` (prévia, também na cidade) |
 
 Imagens: `public/mapas/` (geradas por `ferramentas/arte-mapas/`). Nuvem: `nuvem/mapas.ts`.
 
