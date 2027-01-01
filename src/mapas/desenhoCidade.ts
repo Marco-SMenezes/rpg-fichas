@@ -5,6 +5,8 @@ import { desenharPeca, pincel, type Visao } from './casas'
 import {
   alturaDa,
   anguloDa,
+  chaoDaPeca,
+  type Chao,
   CONSTRUCOES,
   larguraDa,
   larguraDoTraco,
@@ -34,6 +36,7 @@ import {
 } from './escuro'
 import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
+import { cantoDoNome } from './nomes'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
@@ -322,7 +325,7 @@ export function desenharCidade(
 
   // No chão, por baixo do que fica em pé.
   if (comGrade) {
-    const linhas = (cor: string, largura: number, desvio: number) => {
+    const linhas = (cor: string, grossura: number, desvio: number) => {
       g.beginPath()
       for (let x = QUADRADO; x < largura; x += QUADRADO) {
         g.moveTo(x + desvio, 0)
@@ -333,7 +336,7 @@ export function desenharCidade(
         g.lineTo(largura, y + desvio)
       }
       g.strokeStyle = cor
-      g.lineWidth = largura
+      g.lineWidth = grossura
       g.stroke()
     }
     // Um risco claro ao lado do escuro, para aparecer na grama, na água e no papel.
@@ -361,8 +364,6 @@ export function desenharCidade(
 
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   if (marcada) {
-    g.strokeStyle = destaque(canvas)
-    g.lineWidth = 5
     g.beginPath()
     if (semDesenho?.(marcada)) {
       // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
@@ -374,6 +375,12 @@ export function desenharCidade(
       const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
       g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
     }
+    // Um contorno escuro por baixo separa a marca da grama e das ruas.
+    g.strokeStyle = 'rgba(15,10,5,.75)'
+    g.lineWidth = 11
+    g.stroke()
+    g.strokeStyle = destaque(canvas)
+    g.lineWidth = 6
     g.stroke()
   }
 
@@ -439,14 +446,16 @@ export function desenharCidade(
     noite(g)
   }
 
-  // Nome que cairia em cima de outro desce uma linha.
-  const escritos: XY[] = []
-  for (const p of [...c.pecas].sort((a, b) => a.y - b.y)) {
-    if (!p.nome || p.semNome || !CONSTRUCOES.includes(p.tipo) || escondida(c, p)) continue
-    let y = p.y + raioDaPeca(p) * 0.75 + 20
-    while (escritos.some(([ox, oy]) => Math.abs(ox - p.x) < 170 && Math.abs(oy - y) < 24)) y += 24
-    y = Math.min(altura - 8, y)
-    escritos.push([p.x, y])
-    texto(g, p.nome, p.x, y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
+  // Cada nome procura um canto em que não cubra outro nome nem uma construção.
+  const emPeDeVerdade = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))
+  const casas = emPeDeVerdade.map(chaoDaPeca)
+  const escritos: Chao[] = []
+  g.font = '700 22px Alegreya, serif'
+  for (const p of [...emPeDeVerdade].sort((a, b) => a.y - b.y)) {
+    if (!p.nome || p.semNome) continue
+    const meia = g.measureText(p.nome).width / 2 + 4
+    const onde = cantoDoNome(p, meia, escritos, casas, largura, altura)
+    escritos.push(onde.caixa)
+    texto(g, p.nome, onde.x, onde.y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
   }
 }

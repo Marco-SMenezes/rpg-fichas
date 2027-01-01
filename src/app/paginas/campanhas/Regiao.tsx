@@ -1,7 +1,9 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
-import { CELULA, ESCALA_DO_RASCUNHO, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe } from '../../../mapas/desenhoRegiao'
-import { aMao, ligar, type Tracado } from '../../../mapas/ligar'
+import { CELULA, ESCALA_DO_RASCUNHO, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe, PORTE } from '../../../mapas/desenhoRegiao'
+import { LADOS, desenharPovoado } from '../../../mapas/casas'
+import { FantasmaNoMapa } from './FantasmaNoMapa'
+import { aMao, ligar, naEstrada, type Tracado } from '../../../mapas/ligar'
 import {
   colunasDe,
   ESTILOS_DE_REGIAO,
@@ -70,6 +72,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const [tracado, setTracado] = useState<Tracado>('terreno')
   // O primeiro lugar tocado com a Estrada: o segundo toque em outro liga os dois.
   const [origem, setOrigem] = useState<Lugar | null>(null)
+  // Onde o lugar entraria, para a prévia.
+  const [sobre, setSobre] = useState<Ponto | null>(null)
   const [edicao, setEdicao] = useState<Edicao | null>(null)
   const [zoom, setZoom] = useState(1)
   const LARGURA = colunasDe(regiao) * CELULA
@@ -179,6 +183,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     setGaveta(false)
     if (!e.isPrimary || e.button !== 0 || ferramenta === 'mover') return
     const p = ponto(e)
+    setSobre(p)
     e.currentTarget.setPointerCapture(e.pointerId)
     if (tracando) setTraco([p])
     else if (ferramenta === 'lugar') {
@@ -187,6 +192,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     }
   }
   const andou = (e: PointerEvent) => {
+    if (e.isPrimary && (e.pointerType !== 'touch' || e.currentTarget.hasPointerCapture(e.pointerId))) setSobre(ponto(e))
     if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     const p = ponto(e)
     if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
@@ -202,6 +208,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     l.andou = true
   }
   const soltou = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') setSobre(null)
     // Arrastar o mapa não escolhe lugar, e o botão do meio só arrasta.
     if (!e.isPrimary || e.button !== 0 || mouse.arrastou() || pincou.current) return
     const p = ponto(e)
@@ -228,6 +235,13 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
             mudar(tracar(regiao, 'estradas', ligar(regiao, lugarNaTela(regiao, origem), lugarNaTela(regiao, lugar), tracado), 0.1))
           return setOrigem(null)
         }
+        // O segundo toque numa estrada liga o lugar escolhido a ela.
+        const ponta = parado && origem && regiao.lugares.includes(origem) ? naEstrada(regiao, p) : null
+        if (ponta) {
+          setTraco([])
+          mudar(tracar(regiao, 'estradas', ligar(regiao, lugarNaTela(regiao, origem!), ponta, tracado), 0.1))
+          return setOrigem(null)
+        }
         setOrigem(null)
       }
       const caminhoDoDedo = [...traco, p]
@@ -245,7 +259,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
           : ferramenta === 'rios'
             ? riscar(regiao, 'rios', caminhoDoDedo)
             : ferramenta === 'estradas'
-              ? riscar(regiao, 'estradas', aMao(caminhoDoDedo, povoados()), povoados())
+              ? riscar(regiao, 'estradas', aMao(caminhoDoDedo, povoados(), regiao), povoados())
               : ehPorCima(terreno)
                 ? porPorCima(regiao, caminhoDoDedo, terreno, raio)
                 : pintar(regiao, caminhoDoDedo, terreno, raio),
@@ -433,7 +447,21 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
                 onPointerMove={andou}
                 onPointerUp={soltou}
                 onPointerCancel={cancelou}
+                onPointerLeave={() => setSobre(null)}
               />
+              {ferramenta === 'lugar' && tipo !== 'nome' && sobre && !levando.current && !lugarEm(regiao, sobre) && (
+                <FantasmaNoMapa
+                  x={encaixarLugar(regiao, sobre, tipo).x * CELULA}
+                  y={encaixarLugar(regiao, sobre, tipo).y * CELULA}
+                  lado={Math.round(LADOS[tipo] * PORTE * 1.3)}
+                  largura={LARGURA}
+                  altura={ALTURA}
+                  desenhar={(g) => {
+                    g.scale(PORTE, PORTE)
+                    desenharPovoado(g, tipo, visaoDe(regiao), 0, -6, 4242, 2)
+                  }}
+                />
+              )}
               {traco.length > 0 && (
                 <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
                   <polyline

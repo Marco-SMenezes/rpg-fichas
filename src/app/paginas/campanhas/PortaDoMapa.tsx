@@ -1,7 +1,7 @@
 /** A porta vista de cima, encaixada na borda da casa: fechada no vão, aberta girada na dobradiça. */
 import { useArte } from '../../../mapas/definicao'
 import { Pintavel } from './Pintavel'
-import { RECUO_DA_JANELA, U, type Ombreira } from '../../../mapas/desenho'
+import { U, type Ombreira } from '../../../mapas/desenho'
 import type { TipoDeEstilo, TipoDeJanela, TipoDePorta } from '../../../mapas/mapa'
 
 /** Puxador de ferro: uma barrinha de cada lado da folha. */
@@ -97,6 +97,9 @@ export function PortaDoMapa({
   )
 }
 
+/** Quanto a janela passa de cada face do muro. */
+const SOBRA_DA_JANELA = 1.5
+
 /** Janela no muro, de três modelos: em arco (vidro de chumbo), com folhas de madeira e com grade em moldura de pedra. */
 export function JanelaDoMapa({
   chave,
@@ -116,8 +119,8 @@ export function JanelaDoMapa({
   pontas: [Ombreira, Ombreira]
 }) {
   const [x, y, d] = chave.split(',')
-  // A janela fica um pouco mais fina que o muro.
-  const meia = grossura / 2 - RECUO_DA_JANELA
+  // A janela passa um pouco da grossura do muro: mais fina que ele, quase não se via.
+  const meia = grossura / 2 + SOBRA_DA_JANELA
   // A imagem passa 7,5 para os lados onde há folga; numa quina ou ao lado de outro vão, para na divisa.
   const [x0, x1] = [pontas[0].folga ? -7.5 : 0, pontas[1].folga ? U + 7.5 : U]
   const [v0, v1] = [pontas[0].folga ? -4.5 : 1, pontas[1].folga ? U + 4.5 : U - 1]
@@ -125,6 +128,8 @@ export function JanelaDoMapa({
   return (
     <g className="mapa__janela" transform={`translate(${Number(x) * U},${Number(y) * U})${d === 'v' ? ' rotate(90)' : ''}`}>
       <g transform={`scale(1,${dentro})`}>
+        {/* O vidro claro, com a borda escura, marca o vão em cima de qualquer parede. */}
+        <rect x={v0} y={-meia} width={v1 - v0} height={meia * 2} fill="#bfe0ee" stroke="#241a12" strokeWidth={1.6} />
         {/* Como a porta, a janela no meio da parede passa da casa para os dois lados. */}
         {tipo !== 'grade' && (
           <>

@@ -158,8 +158,27 @@ function grudar(caminho: Ponto[], lugares: Ponto[]): Ponto[] {
   return sai < 0 ? caminho : [lugar, ...caminho.slice(sai)]
 }
 
-/** O risco do dedo com as duas pontas presas aos lugares em que começa e termina. */
-export const aMao = (caminho: Ponto[], lugares: Ponto[]): Ponto[] => grudar(grudar(caminho, lugares).reverse(), lugares).reverse()
+/** O ponto de uma estrada que já existe perto de `p`, para uma ligar na outra. */
+export function naEstrada(r: Regiao, p: Ponto, raio = 2.2): Ponto | null {
+  let perto: Ponto | null = null
+  let d = raio
+  for (const q of r.estradas.flatMap(arredondada)) {
+    const n = Math.hypot(q.x - p.x, q.y - p.y)
+    if (n < d) [perto, d] = [q, n]
+  }
+  return perto
+}
+
+/** O risco do dedo com as pontas presas aos lugares em que começa e termina, ou à estrada ali do lado. */
+export function aMao(caminho: Ponto[], lugares: Ponto[], r?: Regiao): Ponto[] {
+  const l = grudar(grudar(caminho, lugares).reverse(), lugares).reverse()
+  if (!r || l.length < 2) return l
+  for (const i of [0, l.length - 1]) {
+    if (lugares.includes(l[i]!)) continue
+    l[i] = naEstrada(r, l[i]!) ?? l[i]!
+  }
+  return l
+}
 
 export function ligar(r: Regiao, a: Ponto, b: Ponto, tracado: Exclude<Tracado, 'livre'>): Ponto[] {
   if (distancia(a, b, b) < 1) return []

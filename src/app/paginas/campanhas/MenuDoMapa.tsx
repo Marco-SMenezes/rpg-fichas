@@ -110,6 +110,7 @@ export function MenuDoMapa(p: Props) {
   const botao = (f: (typeof FERRAMENTAS)[number], aoTocar: () => void) => (
     <button key={f.id} type="button" className="mapa__item" aria-label={f.nome} title={f.nome} aria-pressed={p.ferramenta === f.id} onClick={aoTocar}>
       {marca(f.id)}
+      <span>{f.nome}</span>
     </button>
   )
 
@@ -172,20 +173,14 @@ export function MenuDoMapa(p: Props) {
           chave: e.tipo,
           nome: e.nome,
           marcada: p.estilo === e.tipo,
-          // O nome vai junto: os estilos se parecem no quadro pequeno.
-          desenho: (
-            <>
-              <img className="mapa__amostra" src={arte(e.tipo, 'mesa-redonda')} alt="" />
-              <span>{e.nome}</span>
-            </>
-          ),
+          desenho: <img className="mapa__amostra" src={arte(e.tipo, 'mesa-redonda')} alt="" />,
           escolher: () => p.aoEscolherEstilo(e.tipo),
         }))
     }
   }
 
   return (
-    <div className="mapa__menu">
+    <div className="mapa__menu mapa__menu--nomes">
       <div className="mapa__coluna" role="group" aria-label="Ferramentas">
         <button
           type="button"
@@ -218,6 +213,7 @@ export function MenuDoMapa(p: Props) {
               onClick={() => setLista(lista === 'fundo' ? null : 'fundo')}
             >
               <Amostra estilo={p.estilo} de={{ fundo: p.fundo }} />
+              <span>Fundo</span>
             </button>
             <button
               type="button"
@@ -228,6 +224,7 @@ export function MenuDoMapa(p: Props) {
               onClick={() => setLista(lista === 'estilo' ? null : 'estilo')}
             >
               <img className="mapa__amostra" src={arte(p.estilo, 'mesa-redonda')} alt="" />
+              <span>Estilo</span>
             </button>
           </>
         ) : (
@@ -264,6 +261,7 @@ export function MenuDoMapa(p: Props) {
               }}
             >
               {o.desenho}
+              <span>{o.nome}</span>
             </button>
           ))}
         </div>

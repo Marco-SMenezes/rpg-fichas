@@ -313,7 +313,7 @@ function Editor({
       if (!g) return g
       if ('objeto' in g.peca) {
         // O miúdo e o móvel andam de casa em casa.
-        const para = miudo(g.peca.objeto.tipo) ? lugarDoMiudo(p.fx - g.dx, p.fy - g.dy) : { x: p.x - g.dx, y: p.y - g.dy }
+        const para = miudo(g.peca.objeto.tipo) ? lugarDoMiudo(mapa, p.fx - g.dx, p.fy - g.dy) : { x: p.x - g.dx, y: p.y - g.dy }
         const novo = moverObjeto(mapa, g.peca.objeto, para)
         // Onde não cabe, ela espera no último lugar em que coube.
         if (novo === mapa) return para.x === g.peca.objeto.x && para.y === g.peca.objeto.y ? { ...g, mapa, agora: g.peca } : g
@@ -470,6 +470,7 @@ function Editor({
             rotulo={`Mapa ${nome}`}
             desenhando={ferramenta !== 'mover'}
             previa={arraste}
+            bordaDoToque={ferramenta === 'parede' ? (p) => bordaPerto(p).chave : undefined}
             mirar={mirar}
             aoApontar={tocar}
             aoArrastar={(p) => (pega ? arrastarPeca(p) : setArraste((a) => a && { a: a.a, b: p }))}

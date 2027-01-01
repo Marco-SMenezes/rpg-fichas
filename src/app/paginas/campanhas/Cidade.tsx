@@ -1,4 +1,6 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
+import { desenharPeca } from '../../../mapas/casas'
+import { FantasmaNoMapa } from './FantasmaNoMapa'
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
@@ -14,6 +16,7 @@ import {
   TIPOS_DE_PECA,
   VISOES,
   anguloDa,
+  porteDaPeca,
   GROSSURAS,
   apagarCaminho,
   apagarNaCidade,
@@ -91,6 +94,8 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   const [ferramenta, setFerramenta] = useState<FerramentaDeCidade>(salva.dados.pecas.length ? 'mover' : 'peca')
   const [tipo, setTipo] = useState<TipoDePeca>('casa')
   const [traco, setTraco] = useState<Ponto[]>([])
+  // Onde a construção entraria, para a prévia.
+  const [sobre, setSobre] = useState<Ponto | null>(null)
   const [larguraDaRua, setLarguraDaRua] = useState<number>(GROSSURAS.ruas[1].largura)
   const [larguraDoRio, setLarguraDoRio] = useState<number>(GROSSURAS.rios[1].largura)
   const [formaDaMuralha, setFormaDaMuralha] = useState<FormaDeMuralha>('tracar')
@@ -232,6 +237,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
     if (e.isPrimary) pincou.current = false
     if (!e.isPrimary || e.button !== 0 || espaco) return
     const p = ponto(e)
+    setSobre(p)
     if (ferramenta === 'mover') {
       levar(pegavel(e.clientX, e.clientY), p)
       if (levando.current) e.currentTarget.setPointerCapture(e.pointerId)
@@ -247,6 +253,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
     }
   }
   const andou = (e: PointerEvent) => {
+    if (e.isPrimary && (e.pointerType !== 'touch' || e.currentTarget.hasPointerCapture(e.pointerId))) setSobre(ponto(e))
     if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     const p = ponto(e)
     if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
@@ -280,6 +287,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
     } else guardar(l.antes)
   }
   const soltou = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') setSobre(null)
     if (!e.isPrimary || e.button !== 0 || espaco) return
     const l = levando.current
     levando.current = null
@@ -340,6 +348,11 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   }
   /** A peça que se tentou pôr, para saber por que não coube. */
   const nova0 = (p: Ponto): Peca => ({ ...p, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 0 })
+  /** Em cima de outra construção o toque a escolhe, em vez de pôr uma nova. */
+  const pecaEmCima = (p: Ponto) => {
+    const tocada = pecaEm(cidade, p)
+    return !!tocada && tocada.tipo !== 'praca'
+  }
   const escolher = (p: Peca | null) => {
     setMarcada(p)
     if (!p) setEditando(false)
@@ -626,7 +639,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
               )}
             {formatosDe(escolhida.tipo).length > 0 &&
               opcoes(
-                escolhida.tipo === 'banca' ? 'Mercadoria' : escolhida.tipo === 'arvore' ? 'Modelo' : 'Formato',
+                escolhida.tipo === 'banca' ? 'Mercadoria' : escolhida.tipo === 'arvore' ? 'Modelo' : escolhida.tipo === 'horta' ? 'Plantação' : 'Formato',
                 formatosDe(escolhida.tipo).map((f) => ({ valor: f.tipo, nome: f.nome, desenho: comoFica({ formato: f.tipo, tamanho: undefined }) })),
                 escolhida.formato,
                 (formato) => trocar({ formato }),
@@ -742,7 +755,25 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
                 onPointerMove={andou}
                 onPointerUp={soltou}
                 onPointerCancel={cancelou}
+                onPointerLeave={() => setSobre(null)}
               />
+              {ferramenta === 'peca' && !espaco && sobre && !levando.current && !pecaEmCima(sobre) && (
+                <FantasmaNoMapa
+                  {...(cidade.grade ? encaixar(sobre, nova0(sobre), cidade) : sobre)}
+                  lado={tipo === 'praca' ? 240 : CONSTRUCOES.includes(tipo) ? 300 : 160}
+                  largura={larguraDa(cidade)}
+                  altura={alturaDa(cidade)}
+                  desenhar={(g) => {
+                    const porte = porteDaPeca(tipo)
+                    g.scale(porte, porte)
+                    if (tipo !== 'praca') return desenharPeca(g, { ...nova0(sobre), semente: 7 }, anguloDa(cidade), 0, 0, 2)
+                    g.beginPath()
+                    g.arc(0, 0, raioDaPeca(nova0(sobre)), 0, 7)
+                    g.fillStyle = '#cdb98c'
+                    g.fill()
+                  }}
+                />
+              )}
               <InterioresDaCidade cidade={cidade} interiores={interiores} />
               {traco.length > 0 && tracando && (
                 <svg

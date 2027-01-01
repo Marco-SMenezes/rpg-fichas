@@ -94,11 +94,12 @@ export function MenuDaRegiao(p: Props) {
   const botao = (chave: string, nome: string, marcado: boolean, conteudo: ReactNode, tocar: () => void) => (
     <button key={chave} type="button" className="mapa__item" aria-label={nome} title={nome} aria-pressed={marcado} onClick={tocar}>
       {conteudo}
+      <span>{nome}</span>
     </button>
   )
 
   return (
-    <div className="mapa__menu">
+    <div className="mapa__menu mapa__menu--nomes">
       <div className="mapa__coluna" role="group" aria-label="Ferramentas">
         {p.ferramentas.map((f) =>
           botao(f.id, f.nome, p.ferramenta === f.id, desenho(f.id), () => {
@@ -120,6 +121,7 @@ export function MenuDaRegiao(p: Props) {
             <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
               <path d="M11 4v22M19 4v22M4 11h22M4 19h22" stroke="currentColor" strokeWidth={2} />
             </svg>
+            <span>Grade</span>
           </button>
         )}
       </div>

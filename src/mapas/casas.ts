@@ -572,7 +572,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       }
     if (anexoNaFrente) porAnexo()
     semear(15)
-    if (fumo) fumaca(fumo)
+    // Nem toda lareira está acesa: solta fumaça uma casa em cada quatro.
+      if (fumo && semente % 4 === 0) fumaca(fumo)
     semear(13)
 
     function chamine() {
@@ -1590,15 +1591,15 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
     },
   }
   /** Canteiro com borda de tábua, leiras de terra e um legume em cada uma, com sombra. */
-  function horta(rot = 0) {
+  function horta(rot = 0, formato = 'simples') {
     const [l, d] = [66, 48]
     const borda = cima ? 0 : 6
-    // De frente, o canteiro é um pouco deitado: o fundo estreita e desliza para o lado.
-    const inclina = cima ? 0 : 7
+    // De frente o canteiro se deita como o chão das casas, sem entortar para o lado.
+    const fundo = cima ? 1 : 0.72
     const [co, si] = [Math.cos(rot), Math.sin(rot)]
     const em = (u: number, v: number, z = borda): XY => {
       const [x, y] = [u * co - v * si, u * si + v * co]
-      return [x * (cima ? 1 : 0.94 + (0.06 * (y + d / 2)) / d) - (inclina * y) / d, y - z]
+      return [x, y * fundo - z]
     }
     const canto = (z: number): XY[] => [em(-l / 2, -d / 2, z), em(l / 2, -d / 2, z), em(l / 2, d / 2, z), em(-l / 2, d / 2, z)]
     const chao = canto(0)
@@ -1623,7 +1624,9 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         poli([alto[i]!, alto[j]!, chao[j]!, chao[i]!], mao ? '#a5825a' : tom(cor.madeira, -0.2 - Math.cos(n) * LUZ_DO_GIRO), TINTA, 1.2)
       }
     poli(alto, mao ? '#cdb182' : '#6b4a2c', TINTA, 1.6)
-    const especies = ['repolho', 'trigo', 'abobora', 'folhas'].sort(() => rnd() - 0.5)
+    const variada = ['repolho', 'trigo', 'abobora', 'folhas'].sort(() => rnd() - 0.5)
+    const so = { trigo: 'trigo', aboboras: 'abobora', repolhos: 'repolho', ervas: 'folhas' }[formato]
+    const especies = so ? variada.map(() => so) : variada
     const leiras = 4
     const plantas: { especie: string; onde: XY; porte: number; sorteio: number }[] = []
     for (let i = 0; i < leiras; i++) {
@@ -2085,7 +2088,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         linha(entre(q[0]!, q[3]!, 0.5), entre(q[1]!, q[2]!, 0.5), 'rgba(40,30,20,.45)', 1)
       })
       faces(quadro(embaixo - 1, pedraZ), quadro(emcima, piso), (q, luz) => {
-        poli(q, tom(cor.madeira, luz + 0.08), TINTA, 1.3)
+        poli(q, tom(parede ?? cor.madeira, luz + 0.08), TINTA, 1.3)
         for (let k = 1; k < 5; k++) linha(entre(q[0]!, q[1]!, k / 5), entre(q[3]!, q[2]!, k / 5), 'rgba(40,24,10,.45)', 1)
         linha(q[0]!, q[2]!, tom(cor.madeira, luz - 0.3), 3.4)
         linha(q[1]!, q[3]!, tom(cor.madeira, luz - 0.3), 3.4)
@@ -2106,7 +2109,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
       const fundo = [0, 1, 2, 3].sort((i, j) => chao[i]![1] - chao[j]![1])
       fundo.slice(0, 2).forEach(esteio)
       faces(quadro(posto, piso - 3), quadro(posto, mureta), (q, luz) => {
-        poli(q, tom(cor.madeira, luz - 0.05), TINTA, 1.3)
+        poli(q, tom(parede ?? cor.madeira, luz - 0.05), TINTA, 1.3)
         linha(q[3]!, q[2]!, tom(cor.madeira, luz + 0.25), 2.6)
       })
       fundo.slice(2).forEach(esteio)
@@ -2755,7 +2758,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = vis
         g.scale(v, v)
         if (p.tipo === 'banca') banca(telha, rot, p.formato)
         else if (p.tipo === 'poco') poco(0, 0, rot)
-        else horta(rot)
+        else horta(rot, p.formato)
         return g.restore()
       case 'arvore': {
         const planta = p.formato === 'simples' ? (p.semente % 3 === 0 ? 'pinheiro' : 'folhosa') : (p.formato as Planta)

@@ -261,6 +261,9 @@ export function escurecer(camada: Ctx) {
     camada.fillStyle = tinta
     camada.fillRect(0, 0, c.width, c.height)
   }
+  // Onde a peça é meio transparente (as sombras), a tinta de cima entraria no lugar da cor dela e a sombra
+  // sairia clara: somar a camada nela mesma a deixa quase opaca, e o recorte no fim devolve a transparência.
+  for (let i = 0; i < 8; i++) camada.drawImage(original, 0, 0)
   cobrir('saturation', '#808080', 0.3)
   cobrir('multiply', '#cbc7c8')
   cobrir('multiply', azulejo(camada, tingir('terra', '#e4e4e4', 0.35), 144))

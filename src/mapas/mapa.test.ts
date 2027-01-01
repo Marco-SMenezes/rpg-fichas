@@ -433,13 +433,15 @@ describe('miúdos em cima da mesa', () => {
   const toque = (fx: number, fy: number) => ({ x: Math.floor(fx), y: Math.floor(fy), fx, fy })
   const comMesa = () => porObjeto(sala(), { x: 2, y: 2 }, 'mesa')
 
-  it('entram no meio do quadrado tocado, sem tirar a mesa, um por quadrado', () => {
+  it('em cima da mesa entram onde o dedo tocou, e cabem vários; no chão, no meio do quadrado', () => {
     let m = porObjeto(comMesa(), toque(2.25, 2.25), 'caneca')
-    m = porObjeto(m, toque(3.75, 2.75), 'pao')
+    m = porObjeto(m, toque(2.75, 2.75), 'pao')
+    m = porObjeto(m, toque(5.25, 5.25), 'vela')
     expect(m.objetos.map((o) => [o.tipo, o.x, o.y])).toEqual([
       ['mesa', 2, 2],
-      ['caneca', 2, 2],
-      ['pao', 3, 2],
+      ['caneca', 1.75, 1.75],
+      ['pao', 2.25, 2.25],
+      ['vela', 5, 5],
     ])
     expect(casasDoObjeto(m.objetos[1]!)).toEqual([{ x: 2, y: 2 }])
     expect(normalizarMapa(JSON.parse(JSON.stringify(m))).objetos).toEqual(m.objetos)

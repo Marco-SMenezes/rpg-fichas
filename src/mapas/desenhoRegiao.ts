@@ -481,7 +481,7 @@ function espalhados(passo: number, semente: number, serve: (x: number, y: number
 
 // ---- construções e letreiros ----
 /** Os povoados são desenhados menores que a peça original, para não dominarem a região. */
-const PORTE = 0.66
+export const PORTE = 0.66
 const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * PORTE * 0.3)
 export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? 'mao' : (r.casas ?? 'pintado'))
 
@@ -968,7 +968,7 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
     estilo === 'hexagonos' && visao !== 'cima' && (planta === 'pico' || planta === 'colina') ? 'mao' : visao
   const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && visaoDaPlanta(planta) === 'cima'
   // `ordem` é a altura em que a peça entra na fila do desenho: quem vem depois cobre.
-  const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number; sorte?: number }[] = []
+  const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number; sorte?: number; encosta?: boolean }[] = []
   const sorteDe = (x: number, y: number) => (sorteio(x | 0, y | 0, 13) * 997) | 0
   for (const p of fila) {
     let y = p.y
@@ -978,6 +978,12 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
       // Nada atrás de um pico, e árvore não cresce no alto da serra.
       if (!relevo.visivel[i] || (!p.posto && p.planta !== 'pedra' && p.planta !== 'pico' && a > 42)) continue
       y -= a
+      // Na encosta da serra a árvore entra no chão: com o tronco e a sombra solta ela parecia boiar.
+      const arvore = p.planta !== 'pedra' && p.planta !== 'junco' && p.planta !== 'pico' && p.planta !== 'colina'
+      if (arvore && a > 10) {
+        naTela.push({ planta: p.planta, x: p.x, y, r: p.r, encosta: true })
+        continue
+      }
     }
     naTela.push({ planta: p.planta, x: p.x, y, r: p.r })
   }
@@ -1022,6 +1028,7 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
   }
   if (chao)
     for (const p of naTela) {
+      if (p.encosta) continue
       const monte = p.planta === 'pico' || p.planta === 'colina'
       mancha(g, chao, p.x, p.y - (monte ? p.r * 0.25 : 0), p.r * (monte ? 1.9 : 2.1), monte ? 0.4 : 0.26)
     }
@@ -1031,6 +1038,20 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
   const desenhos: [number, () => void][] = naTela.map((p) => [
     p.ordem ?? p.y,
     () => {
+      if (p.encosta) {
+        const afunda = p.r * 0.45
+        camada.fillStyle = 'rgba(14,20,10,.42)'
+        camada.beginPath()
+        camada.ellipse(p.x + p.r * 0.15, p.y, p.r * 0.95, p.r * 0.38, 0, 0, 7)
+        camada.fill()
+        camada.save()
+        camada.beginPath()
+        camada.rect(p.x - p.r * 4, p.y - p.r * 8, p.r * 8, p.r * 8)
+        camada.clip()
+        plantar(camada, p.planta, visaoDaPlanta(p.planta), p.x, p.y + afunda, p.r, p.sorte ?? sorteDe(p.x, p.y), escala)
+        camada.restore()
+        return
+      }
       plantar(camada, p.planta, visaoDaPlanta(p.planta), p.x, p.y, p.r, p.sorte ?? sorteDe(p.x, p.y), escala)
       // De cima não há pé para enterrar: o capim cairia no meio do monte.
       if (!chao || monteDeCima(p.planta)) return
