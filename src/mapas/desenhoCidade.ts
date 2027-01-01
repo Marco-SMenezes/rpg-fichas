@@ -325,7 +325,7 @@ export function desenharCidade(
 
   // No chão, por baixo do que fica em pé.
   if (comGrade) {
-    const linhas = (cor: string, largura: number, desvio: number) => {
+    const linhas = (cor: string, grossura: number, desvio: number) => {
       g.beginPath()
       for (let x = QUADRADO; x < largura; x += QUADRADO) {
         g.moveTo(x + desvio, 0)
@@ -336,7 +336,7 @@ export function desenharCidade(
         g.lineTo(largura, y + desvio)
       }
       g.strokeStyle = cor
-      g.lineWidth = largura
+      g.lineWidth = grossura
       g.stroke()
     }
     // Um risco claro ao lado do escuro, para aparecer na grama, na água e no papel.

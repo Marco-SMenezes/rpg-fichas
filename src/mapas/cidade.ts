@@ -1132,8 +1132,8 @@ export function gerarCidade(
           for (const afasta of [40, 50, 60, 74, 92, 112, 136]) {
             const k = t / d
             lotes.push({
-              x: a.x + (b.x - a.x) * k - ((b.y - a.y) / d) * afasta * lado,
-              y: a.y + (b.y - a.y) * k + ((b.x - a.x) / d) * afasta * lado,
+              x: Math.round(a.x + (b.x - a.x) * k - ((b.y - a.y) / d) * afasta * lado),
+              y: Math.round(a.y + (b.y - a.y) * k + ((b.x - a.x) / d) * afasta * lado),
               giro: Math.abs(angulo) > 60 ? Math.sign(angulo) * (Math.abs(angulo) - 90) : angulo,
             })
           }
@@ -1179,7 +1179,7 @@ export function gerarCidade(
   // Um moinho na beira, hortas e árvores no que sobrou.
   const espalhar = (tipo: TipoDePeca, quantas: number, serve: (p: Ponto) => boolean, mais: Partial<Peca> = {}) => {
     for (let k = 0, postas = 0; k < quantas * 40 && postas < quantas; k++) {
-      const p = { x: R(30, LARGURA_DA_CIDADE - 30), y: R(30, ALTURA_DA_CIDADE - 30) }
+      const p = { x: Math.round(R(30, LARGURA_DA_CIDADE - 30)), y: Math.round(R(30, ALTURA_DA_CIDADE - 30)) }
       if (!serve(p) || !livre(p, tipo, 'm')) continue
       c.pecas.push(peca(tipo, p, mais))
       postas++
