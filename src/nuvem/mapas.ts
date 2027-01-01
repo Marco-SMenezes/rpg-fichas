@@ -2,6 +2,7 @@
  * Mapas de batalha no Supabase (migração 0038). O mapa inteiro só o mestre lê; a mesa recebe a vista filtrada
  * (`mapas_na_mesa`) e as posições das fichas em casas reveladas. Quem manda é o banco (RLS).
  */
+import { nomeDeCanal } from './canal'
 import { ehCidade, normalizarCidade, vistaDosJogadoresDaCidade, type Cidade } from '../mapas/cidade'
 import { normalizarMapa, vistaDaMesa, type Casa, type Mapa, type VistaDaMesa } from '../mapas/mapa'
 import { ehRegiao, normalizarRegiao, vistaDosJogadores, type Regiao } from '../mapas/regiao'
@@ -127,7 +128,7 @@ export function ouvirMapa(combateId: string, aoMudar: () => void): () => void {
   let parado = false
   void obterCliente().then((c) => {
     if (parado) return
-    let canal = c.channel(`mapa:${combateId}`)
+    let canal = c.channel(nomeDeCanal(`mapa:${combateId}`))
     for (const tabela of ['mapas_na_mesa', 'posicoes_no_mapa'])
       canal = canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => aoMudar())
     canal.subscribe()
@@ -185,7 +186,7 @@ export function ouvirRegioes(campanhaId: string, aoMudar: () => void): () => voi
   void obterCliente().then((c) => {
     if (parado) return
     const canal = c
-      .channel(`regioes:${campanhaId}`)
+      .channel(nomeDeCanal(`regioes:${campanhaId}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'regioes_dos_jogadores' }, () => aoMudar())
       .subscribe()
     parar = () => void c.removeChannel(canal)

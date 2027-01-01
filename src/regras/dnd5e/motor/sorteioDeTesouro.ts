@@ -38,6 +38,8 @@ export interface LinhaMagica {
   de: number
   ate: number
   nome: string
+  /** Raridade deste item, quando não é a da tabela onde caiu. */
+  raridade?: Raridade
   /** Quando a linha manda rolar de novo (ex.: "role um d8"): cada opção já traz o nome final do item. */
   sub?: { d: string; nome: string }[]
 }
@@ -175,6 +177,10 @@ export function lerTabelasDeTesouro(bruto: unknown): TabelasDeTesouro | null {
       const f = lo && faixa(lo)
       if (!lo || !f || typeof lo.nome !== 'string' || !lo.nome.trim() || lo.nome.length > 200) return null
       const linha: LinhaMagica = { ...f, nome: lo.nome }
+      if (lo.raridade !== undefined) {
+        if (!RARIDADES.includes(lo.raridade as Raridade)) return null
+        linha.raridade = lo.raridade as Raridade
+      }
       if (lo.sub !== undefined) {
         if (!Array.isArray(lo.sub) || lo.sub.length === 0) return null
         linha.sub = []
@@ -255,11 +261,14 @@ const d100 = (aleatorio: Aleatorio) => rolarDado(100, aleatorio)
 
 const formatarValor = (n: number) => n.toLocaleString('pt-BR')
 
-/** Une itens iguais (mesmo nome, valor e magia) somando as quantidades. */
+/** Consumíveis mágicos iguais viram uma linha só; os outros itens mágicos ficam um por linha. */
+const CONSUMIVEL = /^(Poção|Pergaminho|Óleo|Elixir|Munição|Flecha|Pó) /
+
+/** Une itens iguais (mesmo nome e valor) somando as quantidades. */
 function juntar(itens: ItemDoButim[]): ItemDoButim[] {
   const resultado: ItemDoButim[] = []
   for (const i of itens) {
-    const igual = resultado.find((r) => r.nome === i.nome && r.valorPo === i.valorPo && !r.magico && !i.magico)
+    const igual = resultado.find((r) => r.nome === i.nome && r.valorPo === i.valorPo && ((!r.magico && !i.magico) || CONSUMIVEL.test(i.nome)))
     if (igual) igual.quantidade += i.quantidade
     else resultado.push({ ...i })
   }
@@ -305,9 +314,9 @@ function sortearMagico(t: TabelasDeTesouro, letra: string, aleatorio: Aleatorio)
         const [a, b = a] = s.d.match(/\d+/g)!.map(Number)
         return r >= a! && r <= b!
       }) ?? linha.sub[0]!
-    return itemMagico(escolhida.nome, tabela.raridade)
+    return itemMagico(escolhida.nome, linha.raridade ?? tabela.raridade)
   }
-  return itemMagico(linha.nome, tabela.raridade)
+  return itemMagico(linha.nome, linha.raridade ?? tabela.raridade)
 }
 
 function sortearPedras(t: TabelasDeTesouro, p: NonNullable<LinhaDePilha['pedras']>, aleatorio: Aleatorio): ItemDoButim[] {
@@ -348,7 +357,7 @@ export function sortearPilha(t: TabelasDeTesouro, nd: string, aleatorio: Aleator
       if (item) itens.push(item)
     }
   }
-  return { moedas, itens }
+  return { moedas, itens: juntar(itens) }
 }
 
 /** Rola "1d4-1", "1d6" ou "2" (nunca menos que zero). */
@@ -380,7 +389,7 @@ export function sortearCovil(t: TabelasDeTesouro, nd: string, tema: string | nul
     const item = raridade && sortearMagico(t, `${doTema}-${raridade}`, aleatorio)
     if (item) itens.push(item)
   }
-  return { moedas, itens }
+  return { moedas, itens: juntar(itens) }
 }
 
 export const temNiveis = (t: TabelasDeTesouro, tipo: 'individual' | 'pilha') =>
