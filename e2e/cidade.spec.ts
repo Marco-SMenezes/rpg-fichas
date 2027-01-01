@@ -344,7 +344,7 @@ test('cidade costeira: o mestre escolhe o lado do mar e não constrói na água'
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
   await page.goto('#/c/c1/mapas')
   await page.getByRole('button', { name: 'Nova cidade' }).click()
-  await page.getByRole('dialog').locator('label', { hasText: 'Mar' }).locator('select').selectOption('baixo')
+  await page.getByRole('dialog').locator('label', { hasText: /^Mar/ }).locator('select').selectOption('baixo')
   await page.getByRole('button', { name: 'Começar do zero' }).click()
   const dados = () => (nuvem.tabela('mapas')[0] as { dados: Cidade & { mar?: string } }).dados
   await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
@@ -403,7 +403,7 @@ test('as árvores enchem a área por onde o dedo passa e a borracha tira um peda
   expect(erros).toEqual([])
 })
 
-test('a vista Escuro guarda o ângulo e desenha com as texturas', async ({ page }) => {
+test('a vista Realista guarda o ângulo e desenha com as texturas', async ({ page }) => {
   const erros = vigiarErros(page)
   const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
   await page.goto('#/c/c1/mapas')
@@ -413,7 +413,7 @@ test('a vista Escuro guarda o ângulo e desenha com as texturas', async ({ page 
   await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
   await abrirAjustes(page)
   const textura = page.waitForResponse((r) => /telhado.*\.jpg/.test(r.url()) && r.ok())
-  await page.getByRole('button', { name: 'Escuro', exact: true }).click()
+  await page.getByRole('button', { name: 'Realista', exact: true }).click()
   await textura
   await expect.poll(() => dados().visao).toBe('escuro')
   await page.getByRole('button', { name: 'De cima', exact: true }).click()

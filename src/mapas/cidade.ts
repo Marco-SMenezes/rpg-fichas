@@ -141,7 +141,7 @@ export const VISOES = [
   { tipo: 'mao', nome: 'À mão' },
   { tipo: 'pintado', nome: 'Com fachada' },
   { tipo: 'cima', nome: 'Vista de cima' },
-  { tipo: 'escuro', nome: 'Escuro' },
+  { tipo: 'escuro', nome: 'Realista' },
 ] as const
 export type VisaoDaCidade = (typeof VISOES)[number]['tipo']
 /** De onde se olha o desenho. A vista escura não é um ângulo: ela usa o de frente ou, com `deCima`, o de cima. */
