@@ -38,7 +38,7 @@ import {
 import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
 import { cantoDoNome } from './nomes'
-import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
+import { AREIA, corDaAgua, distancias, fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 /** Pixels do canvas por unidade do desenho. */
@@ -80,42 +80,117 @@ function riscar(g: Ctx, p: XY[], cor: string, largura: number) {
   g.stroke()
 }
 
+/** Pixels da água pintada por unidade do mapa: a beira é irregular, não precisa de mais. */
+const RES_DA_AGUA = 0.6
+let aguaGuardada: { chave: string; tela: HTMLCanvasElement } | null = null
+
+/** No visual normal, rio e mar são os do mapa de região: fundo escuro, beira clara com espuma e areia. */
+function aguaPintada(c: Cidade, rios: XY[][], larguras: number[]) {
+  const chave = JSON.stringify([c.rios, c.mar, larguraDa(c), alturaDa(c), larguras])
+  if (aguaGuardada?.chave === chave) return aguaGuardada.tela
+  const w = Math.round(larguraDa(c) * RES_DA_AGUA)
+  const h = Math.round(alturaDa(c) * RES_DA_AGUA)
+  const mascara = (desenha: (m: Ctx) => void) => {
+    const t = document.createElement('canvas')
+    t.width = w
+    t.height = h
+    const m = t.getContext('2d', { willReadFrequently: true })!
+    m.scale(RES_DA_AGUA, RES_DA_AGUA)
+    desenha(m)
+    return m.getImageData(0, 0, w, h).data
+  }
+  const mar = (m: Ctx) => {
+    if (!c.mar) return
+    const costa = costaDoMar(c.mar, 0, c).map((p): XY => [p.x, p.y])
+    caminho(m, [...costa, ...foraDoMapa(c, costa)])
+    m.fill()
+  }
+  const doMar = mascara(mar)
+  const deTudo = mascara((m) => {
+    rios.forEach((l, n) => riscar(m, l, '#000', larguras[n]!))
+    m.fillStyle = '#000'
+    mar(m)
+  })
+  // A mesma beira irregular da região, e o mapa continua para fora das bordas.
+  const olhar = (m: Uint8ClampedArray, x: number, y: number) => m[(Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4 + 3]! > 110
+  const agua = new Uint8Array(w * h)
+  const aberto = new Uint8Array(w * h)
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) {
+      const X = x / RES_DA_AGUA
+      const Y = y / RES_DA_AGUA
+      const bx = x + Math.round((fbm(X / 17 + 11, Y / 17, 3) - 0.44) * 9 * RES_DA_AGUA)
+      const by = y + Math.round((fbm(X / 17, Y / 17 + 29, 3) - 0.44) * 9 * RES_DA_AGUA)
+      agua[i] = olhar(deTudo, bx, by) ? 1 : 0
+      aberto[i] = olhar(doMar, bx, by) ? 1 : 0
+    }
+  const passo = 1 / RES_DA_AGUA
+  const ateTerra = distancias(w, h, passo, (i) => !agua[i])
+  const ateAgua = distancias(w, h, passo, (i) => !!agua[i])
+  const ateMar = c.mar ? distancias(w, h, passo, (i) => !!aberto[i]) : null
+
+  const tela = document.createElement('canvas')
+  tela.width = w
+  tela.height = h
+  const g = tela.getContext('2d')!
+  const im = g.createImageData(w, h)
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i++) {
+      const areia = 1 - ateAgua[i]! / 14
+      if (!agua[i] && areia <= 0) continue
+      // Na foz o rio tem os tons do mar; rio acima, escurece.
+      const funda = ateTerra[i]! * (aberto[i] ? 1 : 1 + 0.7 * Math.min(1, ateMar ? ateMar[i]! / 60 : 1))
+      const cor = agua[i] ? corDaAgua(funda, x / RES_DA_AGUA, y / RES_DA_AGUA) : AREIA
+      im.data.set([cor[0]!, cor[1]!, cor[2]!, agua[i] ? 255 : Math.round(areia * 255)], i * 4)
+    }
+  g.putImageData(im, 0, 0)
+  aguaGuardada = { chave, tela }
+  return tela
+}
+
+/** Os dois cantos fora do mapa que fecham o mar, a partir das pontas da costa. */
+function foraDoMapa(c: Cidade, costa: XY[]): XY[] {
+  const [a, b] = [costa[0]!, costa[costa.length - 1]!]
+  const [L, A] = [larguraDa(c) + 40, alturaDa(c) + 40]
+  const cantos: Record<string, XY[]> = {
+    cima: [
+      [b[0], -40],
+      [a[0], -40],
+    ],
+    baixo: [
+      [b[0], A],
+      [a[0], A],
+    ],
+    esquerda: [
+      [-40, b[1]],
+      [-40, a[1]],
+    ],
+    direita: [
+      [L, b[1]],
+      [L, a[1]],
+    ],
+  }
+  return cantos[c.mar!]!
+}
+
 /**
  * Rios e mar são uma água só: primeiro todas as margens, depois toda a água, e as ondas saem de uma única malha.
  * Assim dois rios que se encontram viram um, repassar por cima não muda nada e a foz não tem emenda.
  */
 function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean, noEscuro?: typeof AGUA_ESCURA) {
-  const margem = noEscuro?.margem ?? (mao ? '#3b2a1a' : '#a99a6a')
-  const cor = noEscuro?.agua ?? (mao ? '#a9bcae' : '#46798a')
+  if (!mao && !noEscuro) {
+    if (c.rios.length || c.mar) g.drawImage(aguaPintada(c, rios, larguras), 0, 0, larguraDa(c), alturaDa(c))
+    return
+  }
+  const margem = noEscuro?.margem ?? '#3b2a1a'
+  const cor = noEscuro?.agua ?? '#a9bcae'
   const sobra = mao ? 10 : 0
   const costa = c.mar ? costaDoMar(c.mar, 0, c).map((p): XY => [p.x, p.y]) : null
   rios.forEach((l, n) => riscar(g, l, margem, larguras[n]! + 14))
   if (costa) riscar(g, costa, margem, 14 - sobra)
 
   // O mar: da costa para fora do mapa.
-  const paraFora = (): XY[] => {
-    const [a, b] = [costa![0]!, costa![costa!.length - 1]!]
-    const [L, A] = [larguraDa(c) + 40, alturaDa(c) + 40]
-    if (c.mar === 'cima')
-      return [
-        [b[0], -40],
-        [a[0], -40],
-      ]
-    if (c.mar === 'baixo')
-      return [
-        [b[0], A],
-        [a[0], A],
-      ]
-    if (c.mar === 'esquerda')
-      return [
-        [-40, b[1]],
-        [-40, a[1]],
-      ]
-    return [
-      [L, b[1]],
-      [L, a[1]],
-    ]
-  }
+  const paraFora = () => foraDoMapa(c, costa!)
   if (costa) {
     caminho(g, [...costa, ...paraFora()])
     g.fillStyle = cor

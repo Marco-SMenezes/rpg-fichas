@@ -170,7 +170,7 @@ export function MenuDaCidade(p: Props) {
     <Desenho
       chave={`rio ${p.visao} ${largura}`}
       meio={62}
-      desenhar={(g) => faixa(g, mao ? '#3b2a1a' : '#a99a6a', mao ? '#a9bcae' : '#46798a', largura)}
+      desenhar={(g) => faixa(g, mao ? '#3b2a1a' : '#beaa7c', mao ? '#a9bcae' : '#356070', largura)}
     />
   )
   const muro = (
