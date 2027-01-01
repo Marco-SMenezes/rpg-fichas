@@ -963,8 +963,9 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
   const chao = assentado ? corDoChao(base, LARGURA) : null
   const camada = camadaDe(g)
   const visao = visaoDe(r)
-  // Nos hexágonos, de pergaminho, os montes vão a tinta, como o resto do chão.
-  const visaoDaPlanta = (planta: Planta): Visao => (estilo === 'hexagonos' && (planta === 'pico' || planta === 'colina') ? 'mao' : visao)
+  // Nos hexágonos, com fachada, os montes vão a tinta, como o resto do chão; vistas de cima, eles também são.
+  const visaoDaPlanta = (planta: Planta): Visao =>
+    estilo === 'hexagonos' && visao !== 'cima' && (planta === 'pico' || planta === 'colina') ? 'mao' : visao
   const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && visaoDaPlanta(planta) === 'cima'
   // `ordem` é a altura em que a peça entra na fila do desenho: quem vem depois cobre.
   const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number; sorte?: number }[] = []
