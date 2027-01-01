@@ -501,3 +501,12 @@ describe('vista escura', () => {
     expect(anguloDa({ visao: 'mao', deCima: true })).toBe('mao')
   })
 })
+
+describe('cidade nova com quantidades', () => {
+  it('tem o que foi pedido, e guarda para gerar de novo', () => {
+    const quantas = { casa: 10, taverna: 3, templo: 2, loja: 0, banca: 8, poco: 2, moinho: 0, arvore: 20, horta: 2 }
+    const c = gerarCidade({ ...opcoes, tamanho: 'cidade', quantas }, 4)
+    for (const [tipo, n] of Object.entries(quantas)) expect([tipo, c.pecas.filter((p) => p.tipo === tipo).length]).toEqual([tipo, n])
+    expect(normalizarCidade(JSON.parse(JSON.stringify(c))).gerada?.quantas).toEqual(quantas)
+  })
+})
