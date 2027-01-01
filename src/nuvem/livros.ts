@@ -70,6 +70,12 @@ export async function carregarLivro(
 
 /* ---------- Do banco para as regras ---------- */
 
+/** Nomes que os livros escrevem de dois jeitos: o site usa um só. Ids não mudam (há escolhas salvas neles). */
+const comNomesPadronizados = (dados: unknown): unknown =>
+  JSON.parse(JSON.stringify(dados), (chave, v: unknown) =>
+    chave !== 'id' && typeof v === 'string' ? v.replace(/\bContundente\b/g, 'Concussão').replace(/\bcontundente\b/g, 'concussão').replace(/Lidar com Animais/g, 'Adestrar Animais') : v,
+  )
+
 let versao = 0
 const ouvintes = new Set<() => void>()
 export const versaoDosLivros = () => versao
@@ -87,7 +93,7 @@ export async function carregarLivrosDaNuvem(): Promise<void> {
   for (const l of LIVROS.filter((x) => !x.base)) {
     const baixado = await carregarLivro(l.id)
     if (!baixado || typeof baixado.dados !== 'object' || baixado.dados === null) continue
-    registrarLivro(l.id, baixado.dados as DadosDoLivro)
+    registrarLivro(l.id, comNomesPadronizados(baixado.dados) as DadosDoLivro)
     mudou = true
   }
   if (mudou) {

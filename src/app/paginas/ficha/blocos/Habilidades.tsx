@@ -35,7 +35,7 @@ export function BlocoHabilidades({ p, f, atualizar }: PropsBloco) {
                 <span className="etiqueta">{h.opcional ? `${h.origem} · opcional (${LIVROS.find((l) => l.id === fonteDe(h))?.sigla ?? ''})` : h.origem}</span>
               </div>
               <p>{h.resumo}</p>
-              <p className="suave">{siglaDaPagina(h)}</p>
+              {h.pagina != null && <p className="suave">{siglaDaPagina(h)}</p>}
               {h.opcional && (
                 <>
                   <label className="alternar so-edicao">

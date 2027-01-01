@@ -143,7 +143,7 @@ test('ao entrar em fúria, a ficha pergunta a opção e mostra as resistências'
   await expect(furia.getByRole('button', { name: 'Em fúria' })).toHaveAttribute('aria-pressed', 'true')
 
   await aba(page, 'Perícias').click()
-  const resistencias = page.getByText('contundente, cortante, perfurante, venenoso')
+  const resistencias = page.getByText('concussão, cortante, perfurante, venenoso')
   await expect(resistencias).toBeVisible()
   if (process.env.PREVIA) await resistencias.locator('xpath=ancestor::section[1]').screenshot({ path: `${process.env.PREVIA}/resistencias-${test.info().project.name}.png` })
   await aba(page, 'Combate').click()

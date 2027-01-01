@@ -128,6 +128,8 @@ export interface FichaCalculada {
   /** Os atributos que valem nos testes: na Forma Selvagem, Força, Destreza e Constituição são os da fera. */
   atributosDeTeste: Record<Atributo, ValorAtributo>
   resistencias: Record<Atributo, { bonus: number; proficiente: boolean }>
+  /** Samurai que já tinha Sabedoria: falta (ou dá para trocar) a resistência em Int ou Car. */
+  escolherResistenciaDoSamurai: boolean
   pericias: LinhaPericia[]
   percepcaoPassiva: number
   ca: { valor: number; descricao: string }
@@ -618,6 +620,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
   }
   const regras = regrasDeCalculo(p)
   ctx.ativos = umPorGrupo(ctx.ativos ?? [], [...racial.poderes, ...regras.flatMap((r) => r.poderesDeLivro?.(ctx) ?? [])])
+  // Canção da Lâmina (CTT): não funciona com escudo nem com armadura média ou pesada.
+  if (ctx.ativos?.includes('cancao-da-lamina') && (escudoEmUso || (corpo && corpo.def.categoria !== 'leve'))) {
+    ctx.ativos = ctx.ativos.filter((x) => x !== 'cancao-da-lamina')
+    avisos.push('A Canção da Lâmina não funciona com escudo nem com armadura média ou pesada.')
+  }
   const talentos = efeitosDosTalentos(p, ctx)
   // Exaustão de 2024 (glossário, "Exaustão"): cada nível reduz em 2 todo Teste de d20 (perícia, salvaguarda, ataque, iniciativa).
   const exaustao = p.estado.exaustao ?? 0
@@ -655,6 +662,10 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     ...regras.flatMap((r) => r.resistenciasDinamicas?.(ctx) ?? []),
     ...talentos.resistencias,
   ])
+  // Cortesão Elegante (samurai, 7º): quem já tinha Sabedoria ganha Inteligência ou Carisma.
+  const samuraiRepetido = p.subclasseId === 'xge-guerreiro-samurai' && nivel >= 7 && (classe.resistencias.includes('sab') || talentos.resistencias.includes('sab'))
+  const doSamurai = p.escolhasDeClasse?.resistenciaSamurai
+  if (samuraiRepetido && (doSamurai === 'int' || doSamurai === 'car')) resistenciasProf.add(doSamurai)
   const resistencias = {} as FichaCalculada['resistencias']
   const efeitos = resolverEfeitos(p.estado.efeitos)
   const ctxCombate = {
@@ -960,6 +971,11 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     }
     // Arma sem dano (rede): nenhum bônus vira dano.
     if (catalogo.dano === '0') ataque.dano = '0'
+    // Com escudo a outra mão está ocupada: sem o dano de duas mãos.
+    if (escudoEmUso) {
+      ataque.danoVersatil = null
+      delete ataque.dadosComDuasMaos
+    }
     ataques.push(ataque)
     // Armas de Arremesso (2024 e Tasha): +2 no dano no ataque à distância. A arma corpo a corpo ganha uma linha para o arremesso.
     const arremesso = estilos2024.includes('combate-arremesso') || estilos2024.includes('tce-estilo-arremesso')
@@ -1188,6 +1204,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
     atributos,
     atributosDeTeste,
     resistencias,
+    escolherResistenciaDoSamurai: samuraiRepetido,
     pericias,
     // A passiva não rola dado: a penalidade de exaustão de 2024 não conta.
     percepcaoPassiva: percepcaoPassiva(percepcao.bonus + penalidadeD20) + talentos.passivas,
@@ -1272,7 +1289,7 @@ export function calcularFicha(p: Personagem): FichaCalculada {
       new Set([
         ...racial.resistenciasDano,
         // Em fúria (LdJ p. 48).
-        ...(furia?.ativa ? ['contundente', 'cortante', 'perfurante'] : []),
+        ...(furia?.ativa ? ['concussão', 'cortante', 'perfurante'] : []),
         ...poderesDaEspecie.flatMap((x) => x.resistenciasDano ?? []),
         ...talentos.resistenciasDano,
         ...regras.flatMap((r) => r.resistenciasDanoExtras?.(ctx) ?? []),

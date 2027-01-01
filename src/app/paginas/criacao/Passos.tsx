@@ -11,6 +11,7 @@ import {
   ferramentasRepetidas,
   opcoesDeEspecializacao,
   opcoesDePericiaDaClasse,
+  periciasDosTalentos,
   periciasFixas,
   periciasRepetidas,
   armasDoCoringa,
@@ -19,7 +20,7 @@ import {
   rolarDado,
   todasAsPericias,
 } from '../../../regras/dnd5e/motor/criacao'
-import { edicaoDoItem } from '../../../regras/dnd5e/edicoes'
+import { EDICAO_PADRAO, edicaoDoItem, type Edicao } from '../../../regras/dnd5e/edicoes'
 import { filtrarPorLivros, siglaDaPagina, type LivroId } from '../../../regras/dnd5e/livros'
 import { useLivrosAtivos } from '../../livros'
 import type { Atributo, Especializavel, Habilidade, PericiaId, ValoresAtributos } from '../../../regras/dnd5e/tipos'
@@ -54,14 +55,15 @@ export interface PropsPasso {
   temRegistroDaCriacao?: boolean
 }
 
-const pag = (n: number | null) => (n ? `LdJ p. ${n}` : 'LdJ p. ?')
+/** "GXT p. 59", "LdJ24 p. 168"; sem página (regra de fora dos livros), nada. */
+const pag = (item: { fonte?: LivroId; pagina: number | null }) => (item.pagina ? siglaDaPagina(item) : '')
 
 function ListaHabilidades({ itens }: { itens: Habilidade[] }) {
   return (
     <ul className="habilidades-curtas">
       {itens.map((h) => (
         <li key={h.id}>
-          <strong>{h.nome}.</strong> {h.resumo} <span className="suave">({pag(h.pagina)})</span>
+          <strong>{h.nome}.</strong> {h.resumo} {h.pagina && <span className="suave">({pag(h)})</span>}
         </li>
       ))}
     </ul>
@@ -107,7 +109,10 @@ function ListaDeVersoes<T extends { id: string; nome: string; fonte?: LivroId }>
   escolher,
   detalhe,
   diferencas,
+  edicao,
 }: {
+  /** Edição da ficha: é a versão que vem marcada ao escolher um item que tem as duas. */
+  edicao?: Edicao
   itens: T[]
   nome: string
   marcadoId: string
@@ -150,7 +155,7 @@ function ListaDeVersoes<T extends { id: string; nome: string; fonte?: LivroId }>
               key={g.chave}
               nome={`${nome}-grupo`}
               marcado={g === doEscolhido}
-              aoMudar={() => escolher(g.versoes[1]!)}
+              aoMudar={() => escolher(g.versoes.find((x) => edicaoDoItem(x) === (edicao ?? EDICAO_PADRAO)) ?? g.versoes[0]!)}
               titulo={g.versoes[0]!.nome}
               detalhe={g === doEscolhido ? detalhe(g.versoes.find((x) => x.id === marcadoId)!) : 'Existe nas edições E5 e E5.5'}
             />
@@ -215,7 +220,10 @@ const textoAumentos = (a: Partial<Record<Atributo, number>>) =>
         .join(', ')
 
 export function PassoRaca({ r, mudar }: PropsPasso) {
+  const ativos = useLivrosAtivos()
   const raca = obterRaca(r.racaId)
+  // Sub-raça de livro desligado some, menos a já escolhida.
+  const subracasVisiveis = (x: typeof raca) => filtrarPorLivros(x.subracas, ativos, (s) => s.id === r.subracaId)
   const subraca = obterSubraca(raca, r.subracaId)
   const fontes = [raca, ...(subraca ? [subraca] : [])]
   const esc = r.escolhasRaciais
@@ -239,13 +247,14 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
         <legend className="rotulo">Raça</legend>
         
           <ListaDeVersoes
-            itens={RACAS}
+            itens={filtrarPorLivros(RACAS, ativos, (x) => x.id === r.racaId)}
             nome="raca"
             marcadoId={r.racaId}
+            edicao={r.edicao}
             escolher={(x) =>
               mudar({
                 racaId: x.id,
-                subracaId: x.subracas[0]?.id ?? null,
+                subracaId: subracasVisiveis(x)[0]?.id ?? null,
                 escolhasRaciais: { aumentos: [], pericias: [], ferramenta: '', ancestral: '', talento: null },
                 idiomasEscolhidos: [],
               })
@@ -256,11 +265,11 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
             diferencas={diferencasDaEspecie}
           />
       </fieldset>
-      {raca.subracas.length > 0 && (
+      {subracasVisiveis(raca).length > 0 && (
         <fieldset className="grupo">
           <legend className="rotulo">{raca.rotuloDaSubraca ?? 'Sub-raça'}</legend>
           <div className="lista-opcoes">
-            {raca.subracas.map((s) => (
+            {subracasVisiveis(raca).map((s) => (
               <Opcao
                 key={s.id}
                 nome="subraca"
@@ -362,11 +371,12 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
           <legend className="rotulo">{edicaoDoItem(raca) === '2024' ? 'Talento de Origem (Versátil)' : 'Talento do humano variante'}</legend>
           <p className="campo__ajuda">
             {edicaoDoItem(raca) === '2024'
-              ? 'O traço Versátil dá um talento de Origem; Habilidoso é o recomendado pelo livro. Aparecem os talentos de todos os livros ligados.'
+              ? 'O traço Versátil dá um talento de Origem; Habilidoso é o recomendado pelo livro. Aparecem os talentos de Origem dos livros ligados.'
               : 'Regra opcional (LdJ p. 31): combine com o Mestre. Pré-requisitos de atributo e classe são conferidos no passo Atributos.'}
           </p>
           <SeletorTalento
             valor={esc.talento}
+            categoria={edicaoDoItem(raca) === '2024' ? 'origem' : undefined}
             aoMudar={(talento) => mudarEscolhas({ talento })}
             bloqueio={(t) => faltaRacaDoTalento(t, r.racaId, r.subracaId)}
             idiomasConhecidos={idiomasDoRascunho(r)}
@@ -434,6 +444,13 @@ export function PassoRaca({ r, mudar }: PropsPasso) {
 }
 
 /* ---------- 3. Classe ---------- */
+/** "A tradição arcana (…) é escolhida ao chegar ao 2º nível": o artigo acompanha o nome e cada nome sai uma vez só. */
+function fraseDaSubclasse(nome: string, lista: { nome: string }[], nivel: number): string {
+  const feminino = /^(tradição|origem|ordem|senda|escola|especialidade)/i.test(nome)
+  const nomes = [...new Set(lista.map((s) => s.nome))].join(', ')
+  return `${feminino ? 'A' : 'O'} ${nome.toLowerCase()} (${nomes}) é ${feminino ? 'escolhida' : 'escolhido'} ao chegar ao ${nivel}º nível.`
+}
+
 export function PassoClasse({ r, mudar, editando }: PropsPasso) {
   const ativos = useLivrosAtivos()
   const classe = obterClasse(r.classeId)
@@ -449,6 +466,7 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
             )}
             nome="classe"
             marcadoId={r.classeId}
+            edicao={r.edicao}
             escolher={(c) =>
               mudar({
                 classeId: c.id,
@@ -549,6 +567,7 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
             bloqueadas={opcoesJaUsadas(e.id, r.escolhasDeClasse)}
             escolhas={r.escolhasDeClasse}
             magias={(r.magias ?? []).map((m) => m.id)}
+            subclasseId={r.subclasseId}
             idiomasConhecidos={idiomasDoRascunho(r)}
             aoMudar={(v) => mudar({ escolhasDeClasse: { ...r.escolhasDeClasse, [e.id]: v } })}
           />
@@ -557,8 +576,7 @@ export function PassoClasse({ r, mudar, editando }: PropsPasso) {
         <h3>No 1º nível</h3>
         <ListaHabilidades itens={classe.habilidades.filter((h) => h.nivel === 1)} />
         <p className="suave">
-          O {classe.nomeSubclasse.toLowerCase()} ({classe.subclasses.map((s) => s.nome).join(', ')}) é escolhido ao chegar ao {classe.nivelSubclasse}º
-          nível.
+          {fraseDaSubclasse(classe.nomeSubclasse, filtrarPorLivros(classe.subclasses, ativos, (s) => s.id === r.subclasseId), classe.nivelSubclasse)}
         </p>
       </section>
     </div>
@@ -659,6 +677,7 @@ function AumentosDoAntecedente({ r, mudar, atributos }: PropsPasso & { atributos
 
 /* ---------- 4. Antecedente ---------- */
 export function PassoAntecedente({ r, mudar }: PropsPasso) {
+  const ativos = useLivrosAtivos()
   const antecedente = obterAntecedente(r.antecedenteId)
   const aumentaveis = atributosDoAumento(r)
   const repetidas = ferramentasRepetidas(r.classeId, r.antecedenteId)
@@ -675,9 +694,10 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
         <legend className="rotulo">Antecedente</legend>
         
           <ListaDeVersoes
-            itens={ANTECEDENTES}
+            itens={filtrarPorLivros(ANTECEDENTES, ativos, (a) => a.id === r.antecedenteId)}
             nome="antecedente"
             marcadoId={r.antecedenteId}
+            edicao={r.edicao}
             escolher={(a) =>
               mudar({
                 antecedenteId: a.id,
@@ -695,7 +715,7 @@ export function PassoAntecedente({ r, mudar }: PropsPasso) {
       <section className="bloco">
         <h3>{antecedente.caracteristica.nome}</h3>
         <p>
-          {antecedente.caracteristica.resumo} <span className="suave">({pag(antecedente.caracteristica.pagina)})</span>
+          {antecedente.caracteristica.resumo} <span className="suave">({pag({ fonte: antecedente.fonte, pagina: antecedente.caracteristica.pagina })})</span>
         </p>
         {antecedente.ferramentas.length > 0 && (
           <ul className="lista-simples">
@@ -840,7 +860,7 @@ export function PassoAtributos({ r, mudar }: PropsPasso) {
           <tr>
             <th scope="col">Atributo</th>
             <th scope="col">Base</th>
-            <th scope="col">Raça</th>
+            <th scope="col">{atributosDoAumento(r) ? 'Antecedente' : 'Raça'}</th>
             <th scope="col">Total</th>
           </tr>
         </thead>
@@ -903,7 +923,8 @@ const NOME_ESPECIALIZAVEL = (e: Especializavel) => (e === 'ferramentasDeLadrao' 
 
 export function PassoPericias({ r, mudar }: PropsPasso) {
   const classe = obterClasse(r.classeId)
-  const fixas = periciasFixas(r.racaId, r.subracaId, r.antecedenteId, r.escolhasRaciais.pericias)
+  const dosTalentos = periciasDosTalentos(r)
+  const fixas = [...new Set([...periciasFixas(r.racaId, r.subracaId, r.antecedenteId, r.escolhasRaciais.pericias), ...dosTalentos])]
   const opcoes = opcoesDePericiaDaClasse(r.classeId, fixas)
   const extras = periciasRepetidas(r.racaId, r.subracaId, r.antecedenteId, r.escolhasRaciais.pericias)
   const daClasse = r.periciasEscolhidas.filter((p) => opcoes.includes(p)).slice(0, classe.pericias.quantidade)
@@ -913,6 +934,7 @@ export function PassoPericias({ r, mudar }: PropsPasso) {
   const origem = (p: PericiaId) => {
     const raca = obterRaca(r.racaId)
     if (raca.pericias.includes(p) || obterSubraca(raca, r.subracaId)?.pericias.includes(p)) return raca.nome
+    if (dosTalentos.includes(p)) return 'talento'
     return obterAntecedente(r.antecedenteId).nome
   }
 
@@ -992,7 +1014,7 @@ export function PassoPericias({ r, mudar }: PropsPasso) {
           <legend className="rotulo numeros">
             Especialização: escolha {especializacao} ({r.especializacoes.length}/{especializacao})
           </legend>
-          <p className="campo__ajuda">O bônus de proficiência dobra nessas escolhas (LdJ p. 91).</p>
+          <p className="campo__ajuda">O bônus de proficiência dobra nessas escolhas.</p>
           <div className="lista-opcoes lista-opcoes--duas">
             {opcoesDeEspecializacao(proficientes, r.classeId).map((e) => (
               <Opcao
@@ -1126,7 +1148,9 @@ export function PassoEquipamento({ r, mudar, editando, temRegistroDaCriacao }: P
           e{' '}
           {emPo(resultadoDaCompra(r)?.trocoPc ?? (antecedente.moedasPo + moedasDoEquipamentoDaClasse(classe.id, r.equipamento)) * 100)}
         </p>
-        <p className="suave">Equipamento inicial: LdJ p. {classe.pagina} em diante. Pacotes: LdJ p. 153.</p>
+        <p className="suave">
+          Equipamento inicial: {siglaDaPagina(classe)} em diante.{edicaoDoItem(classe) === '2014' ? ' Pacotes: LdJ p. 153.' : ''}
+        </p>
       </section>}
     </div>
   )
@@ -1178,7 +1202,7 @@ export function PassoNiveis({ r, mudar }: PropsPasso) {
             Rolar d{classe.dadoDeVida}
           </button>
         </div>
-        <p className="campo__ajuda">Cada nível soma o valor + modificador de Constituição (LdJ p. 90).</p>
+        <p className="campo__ajuda">Cada nível soma o valor + modificador de Constituição.</p>
         {r.pvModo === 'rolar' && (
           <>
             <ul className="lista-niveis">
@@ -1236,6 +1260,7 @@ export function PassoNiveis({ r, mudar }: PropsPasso) {
             bloqueadas={opcoesJaUsadas(e.id, r.escolhasDeClasse)}
             escolhas={r.escolhasDeClasse}
             magias={(r.magias ?? []).map((m) => m.id)}
+            subclasseId={r.subclasseId}
             idiomasConhecidos={idiomasDoRascunho(r)}
             aoMudar={(v) => mudar({ escolhasDeClasse: { ...r.escolhasDeClasse, [e.id]: v } })}
           />

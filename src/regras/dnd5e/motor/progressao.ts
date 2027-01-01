@@ -27,8 +27,16 @@ import { MAGIA_POR_ID } from '../dados/magias'
 import { CONDICAO_POR_ID, CONDICOES } from '../dados/condicoes'
 import { soltarInvocacoes } from './invocacoes'
 
+export function comInconsciencia(condicoes: string[] = [], antes: number, depois: number): string[] {
+  if (depois === 0 && antes > 0) return condicoes.includes('inconsciente') ? condicoes : [...condicoes, 'inconsciente']
+  if (depois > 0 && antes === 0) return condicoes.filter((c) => c !== 'inconsciente')
+  return condicoes
+}
+
 function comEstado(p: Personagem, estado: Partial<EstadoDeJogo>): Personagem {
   const novo = { ...p.estado, ...estado }
+  // Cair a 0 PV deixa Inconsciente; voltar a ter PV acorda (LdJ p. 197).
+  if (estado.pvAtual !== undefined) novo.condicoes = comInconsciencia(p.estado.condicoes, p.estado.pvAtual, estado.pvAtual)
   // Toda mudança de concentração passa por aqui, inclusive conjurar de novo a mesma magia.
   return { ...p, estado: 'concentracao' in estado ? soltarInvocacoes(novo) : novo }
 }
@@ -58,24 +66,22 @@ export function aplicarDano(p: Personagem, dano: number, critico = false): Perso
 
 /**
  * Mexer na vida com + e −: diminuir é dano (tira primeiro dos temporários);
- * aumentar cura até o máximo, e o que passar do máximo vira PV temporário.
+ * aumentar cura até o máximo, e o que passar do máximo se perde (LdJ p. 197).
  */
 export function ajustarPV(p: Personagem, delta: number): Personagem {
   const d = Math.trunc(delta)
-  if (d > 0 && situacaoDaMorte(p) === 'morto') return p
   if (d < 0) return aplicarDano(p, -d)
-  if (d === 0) return p
-  const max = calcularFicha(p).pvMaximo
-  const cura = Math.min(d, Math.max(0, max - p.estado.pvAtual))
-  const curado = cura > 0 ? curar(p, cura) : p
-  const sobra = d - cura
-  return sobra > 0 ? comEstado(curado, { pvTemporario: curado.estado.pvTemporario + sobra }) : curado
+  return d === 0 ? p : curar(p, d)
 }
 
 /** Vida mostrada (atuais + temporários) digitada direto: vira dano, cura ou temporários. */
 export function definirVidaTotal(p: Personagem, total: number): Personagem {
   // Teto para um número digitado errado; nada no jogo chega perto disso.
-  return ajustarPV(p, Math.min(9999, Math.max(0, Math.floor(total))) - (p.estado.pvAtual + p.estado.pvTemporario))
+  const alvo = Math.min(9999, Math.max(0, Math.floor(total)))
+  const mudado = ajustarPV(p, alvo - (p.estado.pvAtual + p.estado.pvTemporario))
+  // Digitar acima do máximo é o jeito de anotar PV temporário (a cura, essa sim, para no máximo).
+  const sobra = alvo - (mudado.estado.pvAtual + mudado.estado.pvTemporario)
+  return sobra > 0 && mudado.estado.pvAtual === calcularFicha(mudado).pvMaximo ? definirTemporario(mudado, mudado.estado.pvTemporario + sobra) : mudado
 }
 
 /* ---------- Testes contra a morte (LdJ p. 199) ---------- */
@@ -427,12 +433,18 @@ export function incrementoPassaDe20(aumentos: Partial<ValoresAtributos>, atuais:
  * (nível exigido, outra escolha exigida, como o pacto, ou uma magia que a ficha precisa ter). `null` se pode.
  * `magias` são os ids das magias que a ficha tem (ou vai ter ao confirmar).
  */
-export function motivoDeBloqueio(o: OpcaoDeEscolha, nivel: number, escolhas: Record<string, string>, magias: string[] = []): string | null {
+const INVOCACOES_DE_MALDICAO = ['xge-maldicao-enlouquecedora', 'xge-maldicao-incansavel']
+
+export function motivoDeBloqueio(o: OpcaoDeEscolha, nivel: number, escolhas: Record<string, string>, magias: string[] = [], subclasseId?: string | null): string | null {
   if ((o.nivelMinimo ?? 0) > nivel) return `Requer ${o.nivelMinimo}º nível.`
   const e = o.exigeEscolha
   if (e && (nivel < e.nivel || escolhas[e.id] !== e.valor)) return `Requer ${e.nome}.`
   if (o.exigeOpcao && !Object.values(escolhas).includes(o.exigeOpcao.id)) return `Requer ${o.exigeOpcao.nome}.`
   if (o.exigeUmaDasMagias && !o.exigeUmaDasMagias.ids.some((id) => magias.includes(id))) return `Requer ${o.exigeUmaDasMagias.nome}.`
+  // GXT: pedem a magia Bruxaria ou uma característica de bruxo que amaldiçoe.
+  if (INVOCACOES_DE_MALDICAO.includes(o.id) && !magias.includes('bruxaria') && subclasseId !== 'xge-bruxo-lamina-maldita' && !Object.values(escolhas).includes('Sinal de Mau Agouro')) {
+    return 'Requer a magia Bruxaria ou a Lâmina Maldita.'
+  }
   if (o.exigeMagia && !magias.includes(o.exigeMagia)) return `Requer o truque ${MAGIA_POR_ID[o.exigeMagia]?.nome ?? o.exigeMagia}.`
   return null
 }
@@ -489,7 +501,7 @@ export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personag
     const valor = escolhas.escolhas?.[e.id]
     const opcao = e.opcoes.find((o) => o.id === valor)
     if (!opcao) throw new Error(`Escolha: ${e.rotulo}.`)
-    const motivo = motivoDeBloqueio(opcao, req.novoNivel, { ...p.escolhasDeClasse, ...escolhas.escolhas }, magiasDaFicha)
+    const motivo = motivoDeBloqueio(opcao, req.novoNivel, { ...p.escolhasDeClasse, ...escolhas.escolhas }, magiasDaFicha, escolhas.subclasseId ?? p.subclasseId)
     if (motivo) throw new Error(`${e.rotulo}: ${opcao.nome}. ${motivo}`)
     const prefixo = e.id.replace(/\d+$/, '')
     const repetida = Object.entries({ ...p.escolhasDeClasse, ...escolhas.escolhas }).some(
@@ -507,7 +519,7 @@ export function subirDeNivel(p: Personagem, escolhas: EscolhasDeNivel): Personag
     if (!p.escolhasDeClasse[sai] || !permitida.vagas?.includes(sai)) throw new Error(`Troca de ${permitida.nome}: escolha qual sai.`)
     const opcao = permitida.opcoes.find((o) => o.id === entra)
     if (!opcao) throw new Error(`Troca de ${permitida.nome}: opção inválida.`)
-    const motivo = motivoDeBloqueio(opcao, req.novoNivel, novasEscolhas, magiasDaFicha)
+    const motivo = motivoDeBloqueio(opcao, req.novoNivel, novasEscolhas, magiasDaFicha, escolhas.subclasseId ?? p.subclasseId)
     if (motivo) throw new Error(`Troca de ${permitida.nome}: ${opcao.nome}. ${motivo}`)
     const repetida = Object.entries(novasEscolhas).some(([k, v]) => k !== sai && k.replace(/\d+$/, '') === prefixo && v === entra)
     if (repetida) throw new Error(`Troca de ${permitida.nome}: essa opção já foi escolhida.`)

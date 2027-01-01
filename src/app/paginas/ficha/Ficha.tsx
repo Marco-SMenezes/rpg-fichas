@@ -361,6 +361,7 @@ function EscolhasPendentes({ p, atualizar }: { p: Personagem; atualizar: (p: Per
       <p>Complete quando puder.</p>
       {pendentes.map((e) => (
         <SeletorEscolha
+          subclasseId={p.subclasseId}
           key={e.id}
           escolha={e}
           valor={undefined}

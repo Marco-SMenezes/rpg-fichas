@@ -85,7 +85,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
             {p.estado.pvTemporario > 0 && <span className="valor__temp">+{p.estado.pvTemporario} temp.</span>}
           </button>
         )}
-        <button type="button" className="pv__botao" onClick={() => atualizar(ajustarPV(p, 1))} aria-label="Ganhar 1 PV (cura ou temporário)">
+        <button type="button" className="pv__botao" onClick={() => atualizar(ajustarPV(p, 1))} aria-label="Ganhar 1 PV (cura)">
           <Icone nome="mais" tamanho={24} />
         </button>
       </div>
@@ -110,7 +110,7 @@ export function BlocoPV({ p, f, atualizar }: PropsBloco) {
       )}
       {resultadoConc && <p className="pv__conc-resultado" role="status">{resultadoConc}</p>}
       <div className="pv__rodape">
-        <span className="pv__ajuda">− dano · + cura; acima do máximo vira temporário. Toque no número para digitar.</span>
+        <span className="pv__ajuda">− dano · + cura. Toque no número para digitar: acima do máximo vira PV temporário.</span>
         {p.estado.pvAtual < f.pvMaximo && (
           <button type="button" className="botao pv__encher" onClick={() => setEnchendo(true)}>
             Encher vida

@@ -13,8 +13,9 @@ test.describe('vantagem automática nas rolagens', () => {
   })
 
   test('resistência com vantagem condicional pergunta antes de rolar', async ({ page }) => {
-    const linha = page.getByRole('button', { name: /^Constituição vant\./ })
-    await expect(linha).toContainText('vant. contra veneno')
+    const linha = page.getByRole('button', { name: /^Constituição \(proficiente\)/ })
+    // A vantagem que vale nas seis resistências aparece uma vez só, embaixo da lista.
+    await expect(page.getByText('Em todas: vant. contra veneno.')).toBeVisible()
     await linha.click()
     const pergunta = page.getByRole('dialog')
     await pergunta.getByRole('button', { name: /Vantagem contra veneno/ }).click()
@@ -24,7 +25,7 @@ test.describe('vantagem automática nas rolagens', () => {
   })
 
   test('"Sem vantagem" rola normal e teste sem vantagem nem pergunta', async ({ page }) => {
-    await page.getByRole('button', { name: /^Constituição vant\./ }).click()
+    await page.getByRole('button', { name: /^Constituição \(proficiente\)/ }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Sem vantagem' }).click()
     await expect(page.locator('.resultado')).toContainText('Resistência de Constituição')
     await expect(page.locator('.resultado')).not.toContainText('vantagem')

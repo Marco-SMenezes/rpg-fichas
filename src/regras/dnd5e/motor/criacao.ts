@@ -4,6 +4,7 @@ import { CUSTO_COMPRA_PONTOS, PERICIAS, PONTOS_DISPONIVEIS } from '../dados/atri
 import { ARMAS, buscarItem, existeNaEdicao, itemDaEdicao, pacotesDaEdicao } from '../dados/equipamento'
 import { emMoedas, resultadoDaCompra, type Compras } from '../loja'
 import { PESO_FERRAMENTA } from '../dados/ferramentas'
+import { TALENTO_POR_ID } from '../dados/talentos'
 import { obterAntecedente, obterClasse, obterRaca, obterSubraca } from '../dados'
 import { HISTORIA_VAZIA, PERSONALIDADE_VAZIA } from '../dados/historia'
 import type { EscolhasRaciais, Especializavel, Historia, ItemInventario, Personagem, Personalidade, PericiaId, ValoresAtributos } from '../tipos'
@@ -78,6 +79,19 @@ export function periciasRepetidas(
     ...obterAntecedente(antecedenteId).pericias,
   ]
   return todas.length - new Set(todas).size
+}
+
+/** Perícias dos talentos que já vêm na criação (antecedente de 2024 e o da raça), como as do Habilidoso. */
+export function periciasDosTalentos(
+  r: Pick<EscolhasDeCriacao, 'racaId' | 'antecedenteId' | 'escolhasRaciais' | 'talentoDoAntecedente'>,
+): PericiaId[] {
+  const doAntecedente = obterAntecedente(r.antecedenteId).talento
+  const daRaca = obterRaca(r.racaId).talento ? r.escolhasRaciais?.talento : null
+  const talentos = [
+    ...(doAntecedente ? [{ id: doAntecedente, escolhas: r.talentoDoAntecedente ?? {} }] : []),
+    ...(daRaca ? [daRaca] : []),
+  ]
+  return [...new Set(talentos.flatMap((t) => TALENTO_POR_ID[t.id]?.efeitos?.(t.escolhas ?? {}).pericias ?? []))]
 }
 
 /** Opções da classe que ainda não são proficientes. */

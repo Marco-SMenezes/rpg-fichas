@@ -21,7 +21,7 @@ export function EditorIncremento({ titulo, atuais, incremento, aoMudar }: Props)
       <legend className="rotulo numeros">
         {titulo} ({soma}/2)
       </legend>
-      <p className="campo__ajuda">+2 em um atributo ou +1 em dois, até o máximo de 20 (LdJ p. 91).</p>
+      <p className="campo__ajuda">+2 em um atributo ou +1 em dois, até o máximo de 20.</p>
       <div className="incrementos">
         {ATRIBUTOS.map(({ id, nome }) => {
           const atual = atuais[id]

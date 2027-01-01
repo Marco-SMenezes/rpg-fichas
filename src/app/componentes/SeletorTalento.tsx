@@ -107,7 +107,8 @@ export function SeletorTalento({
               .map(([, v]) => v),
           )
           const todas = e.idioma ? semIdiomasConhecidos(e.opcoes(escolhas), idiomasConhecidos, escolhas[e.id]) : e.opcoes(escolhas)
-          const opcoes = t.id === 'resiliente-24' && e.id === 'atributo' ? todas.filter((o) => !salvaguardas.includes(o.id as Atributo)) : todas
+          const doLivro = filtrarPorLivros(todas, livros, (o) => o.id === escolhas[e.id])
+          const opcoes = t.id === 'resiliente-24' && e.id === 'atributo' ? doLivro.filter((o) => !salvaguardas.includes(o.id as Atributo)) : doLivro
           const atual = opcoes.find((o) => o.id === escolhas[e.id])
           return (
             <label key={e.id} className="campo">

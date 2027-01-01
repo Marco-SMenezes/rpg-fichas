@@ -51,7 +51,7 @@ const semAcento = (t: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
 
-const NOME_NIVEL = (n: number) => (n === 0 ? 'Truques' : `${n}º nível`)
+const NOME_NIVEL = (n: number) => (n === 0 ? 'Truques' : `${n}º círculo`)
 
 /** Nível do personagem em que a magia entrou na ficha. Fichas de antes das travas de regra não guardam: aí não aparece nada. */
 function AprendidaNo({ p, id }: { p: Personagem; id: string }) {
@@ -256,9 +256,14 @@ function ConjuracaoDaClasse(props: PropsBloco) {
   // As de talentos e da espécie entram na mesma lista, no círculo delas, sem contar nos limites da classe.
   const dosTalentos = magiasDeTalentos(p)
   const truquesExtras = dosTalentos.filter((x) => x.magia.nivel === 0).length
+  // Magia de círculo escolhida na classe que a espécie ou um talento também dá: uma linha só (quem não prepara),
+  // com o uso grátis e, depois dele, o espaço de magia.
+  const repetidas = new Set(
+    limitesDeMagia(p).preparadas === null ? minhas.filter((m) => m.nivel > 0 && dosTalentos.some((x) => x.magia.id === m.id)).map((m) => m.id) : [],
+  )
   const linhas = [
-    ...minhas.map((m) => ({ m, talento: undefined as MagiaDeTalento | undefined })),
-    ...dosTalentos.map((x) => ({ m: { ...x.magia, preparada: true }, talento: x })),
+    ...minhas.filter((m) => !repetidas.has(m.id)).map((m) => ({ m, talento: undefined as MagiaDeTalento | undefined })),
+    ...dosTalentos.map((x) => ({ m: { ...x.magia, preparada: true }, talento: repetidas.has(x.magia.id) ? { ...x, comEspaco: true } : x })),
   ].sort((a, b) => a.m.nivel - b.m.nivel)
   const limites = limitesDeMagia(p)
   const conta = contagemDeMagias(p)
@@ -326,14 +331,14 @@ function ConjuracaoDaClasse(props: PropsBloco) {
             if (total === 0) return null
             return (
               <li key={i}>
-                <span className="rotulo">{i + 1}º nível</span>
+                <span className="rotulo">{i + 1}º círculo</span>
                 <span className="espacos__marcas">
                   {Array.from({ length: total }, (_, j) => (
                     <button
                       key={j}
                       type="button"
                       className={`espaco ${j < gastos ? 'espaco--gasto' : ''}`}
-                      aria-label={`Espaço ${j + 1} de ${i + 1}º nível, ${j < gastos ? 'gasto' : 'disponível'}`}
+                      aria-label={`Espaço ${j + 1} de ${i + 1}º círculo, ${j < gastos ? 'gasto' : 'disponível'}`}
                       onClick={() => (j < gastos ? setDevolver(i + 1) : atualizar(gastarEspaco(p, i + 1, 1)))}
                     />
                   ))}

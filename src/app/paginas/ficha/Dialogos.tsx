@@ -27,7 +27,7 @@ import { SeletorTalento } from '../../componentes/SeletorTalento'
 import { Dialogo } from '../../componentes/Dialogo'
 import type { FichaCalculada } from '../../../regras/dnd5e/motor/ficha'
 import { SeletorDeMagias } from './blocos/Magias'
-import { filtrarPorLivros } from '../../../regras/dnd5e/livros'
+import { filtrarPorLivros, siglaDaPagina } from '../../../regras/dnd5e/livros'
 import { useLivrosDaFicha } from '../../livros'
 import { useRegrasDaCampanha } from './useRegrasDaCampanha'
 import { podeSubirDeNivel } from '../../../regras/dnd5e/motor/xp'
@@ -333,6 +333,7 @@ export function DialogoNivel({
 
       {requisitosDoNivel(p.classeId, req.novoNivel, req.escolherSubclasse ? subclasse : p.subclasseId, substituidasPorOpcionais(p)).escolhas.map((e) => (
         <SeletorEscolha
+          subclasseId={subclasse || p.subclasseId}
           key={e.id}
           escolha={e}
           valor={escolhas[e.id]}
@@ -349,6 +350,7 @@ export function DialogoNivel({
         <CampoTroca
           key={t.chave}
           troca={t}
+          subclasseId={subclasse || p.subclasseId}
           novoNivel={req.novoNivel}
           atuais={p.escolhasDeClasse}
           novas={escolhas}
@@ -360,6 +362,7 @@ export function DialogoNivel({
 
       {dasLicoes.map((e) => (
         <SeletorEscolha
+          subclasseId={subclasse || p.subclasseId}
           key={e.id}
           escolha={e}
           valor={escolhas[e.id]}
@@ -390,7 +393,7 @@ export function DialogoNivel({
                 <span className="opcao__texto">
                   <span className="opcao__titulo">{s.nome}</span>
                   <span className="opcao__detalhe">
-                    {s.resumo} LdJ p. {s.pagina}.
+                    {s.resumo} {siglaDaPagina(s)}.
                   </span>
                 </span>
               </label>
@@ -508,6 +511,7 @@ function CampoTroca({
   atuais,
   novas,
   magias,
+  subclasseId,
   valor,
   aoMudar,
 }: {
@@ -516,6 +520,7 @@ function CampoTroca({
   atuais: Record<string, string>
   novas: Record<string, string>
   magias: string[]
+  subclasseId?: string | null
   valor: { sai: string; entra: string }
   aoMudar: (v: { sai: string; entra: string }) => void
 }) {
@@ -551,10 +556,10 @@ function CampoTroca({
           <select value={valor.entra} disabled={!valor.sai} onChange={(e) => aoMudar({ ...valor, entra: e.target.value })}>
             <option value="">Escolha…</option>
             {troca.opcoes.map((o) => (
-              <option key={o.id} value={o.id} disabled={usadas.has(o.id) || motivoDeBloqueio(o, novoNivel, { ...atuais, ...novas }, magias) !== null}>
+              <option key={o.id} value={o.id} disabled={usadas.has(o.id) || motivoDeBloqueio(o, novoNivel, { ...atuais, ...novas }, magias, subclasseId) !== null}>
                 {o.nome}
-                {motivoDeBloqueio(o, novoNivel, { ...atuais, ...novas }, magias)
-                  ? ` (${motivoDeBloqueio(o, novoNivel, { ...atuais, ...novas }, magias)})`
+                {motivoDeBloqueio(o, novoNivel, { ...atuais, ...novas }, magias, subclasseId)
+                  ? ` (${motivoDeBloqueio(o, novoNivel, { ...atuais, ...novas }, magias, subclasseId)})`
                   : ''}
               </option>
             ))}

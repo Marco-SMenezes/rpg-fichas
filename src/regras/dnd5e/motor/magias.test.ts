@@ -9,6 +9,7 @@ import {
   faltaEscolherMagias,
   limitesDeMagia,
   magiasDisponiveis,
+  magiasSempre,
   magiasValidas,
   precisaEscolherMagias,
   segredosMagicos,
@@ -175,7 +176,8 @@ describe('escolha de magias na criação e ao subir de nível', () => {
     expect(l[b]).toBeGreaterThan(0)
     const lista = magiasDisponiveis(p)
     const truque = lista.find((m) => m.nivel === 0)!
-    const magia = lista.find((m) => m.nivel === 1)!
+    const sempre = new Set(magiasSempre(p).map((m) => m.id))
+    const magia = lista.find((m) => m.nivel === 1 && !sempre.has(m.id))!
     const com = alternarMagia(alternarMagia(p, truque.id), magia.id)
     expect(magiasValidas(com, com.magias)).toHaveLength(2)
     expect(faltaEscolherMagias(com).truques).toBe(l.truques! - 1)

@@ -9,6 +9,7 @@ import {
   comMagias,
   contagemDeMagias,
   daListaDoPersonagem,
+  magiasSempre,
   limitesDeMagia,
   magiasDoPersonagem,
   magiasValidas,
@@ -153,6 +154,7 @@ export function motivoParaMarcar(p: Personagem, id: string, ctx: ContextoDeMagia
   const m = MAGIA_POR_ID[id]
   if (!m) return 'Magia desconhecida.'
   if (p.magias.some((x) => x.id === id)) return null
+  if (magiasSempre(p).some((x) => x.id === id)) return 'Já está sempre preparada.'
   const limite = limitesDeMagia(p)
   const conta = contagemDeMagias(p)
   const naLista = daListaDoPersonagem(p, m)

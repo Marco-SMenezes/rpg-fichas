@@ -41,7 +41,7 @@ export const LADINO: Classe = {
       id: 'arma-principal',
       opcoes: [
         { rotulo: 'Rapieira', itens: [{ itemId: 'rapieira', quantidade: 1 }] },
-        { rotulo: 'Espada longa', itens: [{ itemId: 'espadaLonga', quantidade: 1 }] },
+        { rotulo: 'Espada curta', itens: [{ itemId: 'espadaCurta', quantidade: 1 }] },
       ],
     },
     {

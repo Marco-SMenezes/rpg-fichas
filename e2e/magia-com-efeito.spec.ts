@@ -43,7 +43,7 @@ test('Mísseis Mágicos: escolhe o espaço, gasta e rola o dano', async ({ page 
   await expect(janela.getByRole('button', { name: 'Conjurada' })).toBeDisabled()
   await janela.getByRole('button', { name: 'Rolar dano' }).click()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Espaço 1 de 1º nível, gasto' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Espaço 1 de 1º círculo, gasto' })).toBeVisible()
   expect(erros).toEqual([])
 })
 

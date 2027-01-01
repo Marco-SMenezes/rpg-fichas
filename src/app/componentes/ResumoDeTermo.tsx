@@ -55,7 +55,7 @@ export function ResumoDeTermo({ termo, aoFechar }: { termo: Termo | null; aoFech
       {magia && (
         <div className="resumo-termo">
           <p className="suave">
-            {magia.nivel === 0 ? 'Truque' : `${magia.nivel}º nível`} de {magia.escola}
+            {magia.nivel === 0 ? 'Truque' : `${magia.nivel}º círculo`} de {magia.escola}
             {magia.ritual ? ' (ritual)' : ''}
           </p>
           <p>{magia.resumo}</p>

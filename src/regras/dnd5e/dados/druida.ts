@@ -103,7 +103,7 @@ export const DRUIDA: Classe = {
       ],
       magiasPorEscolha: { escolha: 'terreno', porOpcao: TERRENOS },
       recursos: ({ nivel }) => [
-        { id: 'recuperacao-natural', nome: 'Recuperação Natural', maximo: 1, recarga: 'longo', detalhe: `espaços somando até ${Math.ceil(nivel / 2)} níveis`, pagina: 75 },
+        { id: 'recuperacao-natural', nome: 'Recuperação Natural', maximo: 1, recarga: 'longo', detalhe: `espaços somando até ${Math.ceil(nivel / 2)} ${Math.ceil(nivel / 2) === 1 ? 'círculo' : 'círculos'}`, pagina: 75 },
       ],
       habilidades: [
         { nivel: 2, id: 'terra-truque', nome: 'Truque Adicional', pagina: 75, resumo: 'Um truque de druida a mais.' },

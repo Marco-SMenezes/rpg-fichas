@@ -877,7 +877,7 @@ function opcoesDaEscolhaDeTalento(e: EscolhaDeTalentoDeLivro): EscolhaDeTalento[
             (!f.escolas?.length || f.escolas.includes(m.escola)) &&
             (f.ritual === undefined || m.ritual === f.ritual) &&
             (!f.ids?.length || f.ids.includes(m.id)),
-        ).map((m) => ({ id: m.id, nome: m.nome, resumo: m.resumo }))
+        ).map((m) => ({ id: m.id, nome: m.nome, resumo: m.resumo, ...(m.fonte ? { fonte: m.fonte } : {}) }))
       }
     }
     default: {
