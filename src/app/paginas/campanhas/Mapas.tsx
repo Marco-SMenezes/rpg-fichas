@@ -104,7 +104,7 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
     return <Editor key={aberto.id} c={c} salvo={aberto} dona={dona} interiores={interiores} />
   }
   if (regiao) return <EditorDeRegiao key={regiao.id} c={c} salva={regiao} mapas={mapas!} cidades={cidades!} />
-  if (cidade) return <EditorDeCidade key={cidade.id} c={c} salva={cidade} mapas={interiores} />
+  if (cidade) return <EditorDeCidade key={cidade.id} c={c} salva={cidade} mapas={interiores} regioes={regioes!} />
 
   const novo = async (criar: () => Promise<{ id: string }>) => {
     try {

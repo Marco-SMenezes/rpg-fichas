@@ -15,6 +15,7 @@ import {
   type TamanhoDeCidade,
   type VisaoDaCidade,
 } from '../../../mapas/cidade'
+import type { Entorno } from '../../../mapas/ligacao'
 import { Dialogo } from '../../componentes/Dialogo'
 
 export const sortear = () => Math.floor(Math.random() * 1_000_000) + 1
@@ -24,11 +25,13 @@ interface Props {
   tamanhoInicial?: TamanhoDeCidade
   visaoInicial?: VisaoDaCidade
   deCimaInicial?: boolean
+  /** Criada a partir de um lugar da região: o rio, o mar e as estradas vêm de lá. */
+  da?: Entorno
   aoFechar: () => void
   aoCriar: (cidade: Cidade) => void
 }
 
-export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pintado', deCimaInicial = false, aoFechar, aoCriar }: Props) {
+export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pintado', deCimaInicial = false, da, aoFechar, aoCriar }: Props) {
   const [tamanho, setTamanho] = useState<TamanhoDeCidade>(tamanhoInicial)
   const [visao, setVisao] = useState<VisaoDaCidade>(visaoInicial)
   const [deCima, setDeCima] = useState(deCimaInicial)
@@ -46,10 +49,10 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
       aoFechar={aoFechar}
       rodape={
         <>
-          <button type="button" className="botao" onClick={() => aoCriar({ ...cidadeVazia(visao), ...(deCima && { deCima }), mar: costa })}>
+          <button type="button" className="botao" onClick={() => aoCriar({ ...cidadeVazia(visao), ...(deCima && { deCima }), ...(da ? { ligada: true, rios: da.rios, ruas: da.estradas, mar: da.mar } : { mar: costa }) })}>
             Começar do zero
           </button>
-          <button type="button" className="botao botao--primario" onClick={() => aoCriar(gerarCidade({ tamanho, muralha, rio, mar: costa, visao, deCima, ...(Object.keys(pedidas).length && { quantas: pedidas }) }, sortear()))}>
+          <button type="button" className="botao botao--primario" onClick={() => aoCriar(gerarCidade({ tamanho, muralha, rio, mar: costa, visao, deCima, da, ...(Object.keys(pedidas).length && { quantas: pedidas }) }, sortear()))}>
             Gerar
           </button>
         </>
@@ -92,6 +95,7 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
             ))}
           </select>
         </label>
+        {!da && (
         <label>
           Mar
           <select value={mar} onChange={(e) => setMar(e.target.value as LadoDoMar | '')}>
@@ -103,14 +107,19 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
             ))}
           </select>
         </label>
+        )}
         <label className="mapa__marca">
           <input type="checkbox" checked={muralha} onChange={(e) => setMuralha(e.target.checked)} />
           Com muralha
         </label>
+        {da ? (
+          <p>O rio, o mar e as estradas vêm do mapa de região.</p>
+        ) : (
         <label className="mapa__marca">
           <input type="checkbox" checked={rio} onChange={(e) => setRio(e.target.checked)} />
           Com rio
         </label>
+        )}
         <fieldset className="cidade__quantas">
           <legend>O que vai ter</legend>
           {DA_CIDADE_NOVA.map(({ tipo, nome, max, passo }) => {
