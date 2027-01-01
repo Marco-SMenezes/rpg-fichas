@@ -938,6 +938,50 @@ const TEMPLOS = ['Capela da Aurora', 'Templo da Colheita', 'Santuário das Maré
 
 const QUANTAS = { aldeia: 22, vila: 44, cidade: 80 }
 
+/**
+ * O que cada desenho ocupa em volta do pé, no tamanho médio: esquerda, direita, cima e baixo. Medido nos
+ * desenhos; o alto do telhado fica de fora, porque pode passar na frente do chão de quem está atrás.
+ */
+const CHAO: Partial<Record<TipoDePeca, [number, number, number, number]>> = {
+  casa: [31, 31, 27, 19],
+  mansao: [52, 55, 36, 28],
+  taverna: [48, 50, 40, 27],
+  loja: [31, 28, 29, 19],
+  ferraria: [84, 31, 30, 30],
+  templo: [49, 48, 46, 26],
+  moinho: [45, 44, 56, 23],
+  torre: [22, 22, 56, 12],
+  horta: [33, 33, 28, 28],
+  arvore: [16, 16, 30, 4],
+  banca: [21, 25, 28, 12],
+  poco: [14, 14, 18, 10],
+}
+export interface Chao {
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+}
+export function chaoDaPeca(p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'> & { formato?: Formato }): Chao {
+  const [e, d, c, b] = CHAO[p.tipo] ?? [0, 0, 0, 0]
+  const v = TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
+  // O sobrado é um andar mais alto.
+  const alto = p.formato === 'sobrado' ? 12 : 0
+  return { x0: p.x - e * v, x1: p.x + d * v, y0: p.y - (c + alto) * v, y1: p.y + b * v }
+}
+const cruzam = (a: Chao, b: Chao) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
+/** Pontos espalhados pelo retângulo, beiras incluídas, para medir a distância dele a um traço. */
+function pontosDoChao(r: Chao): Ponto[] {
+  const nx = Math.ceil((r.x1 - r.x0) / 14)
+  const ny = Math.ceil((r.y1 - r.y0) / 14)
+  const l: Ponto[] = []
+  for (let i = 0; i <= nx; i++)
+    for (let j = 0; j <= ny; j++) l.push({ x: r.x0 + ((r.x1 - r.x0) * i) / nx, y: r.y0 + ((r.y1 - r.y0) * j) / ny })
+  return l
+}
+/** A torre da muralha, em volta do ponto dela. */
+const chaoDaTorre = (t: Ponto): Chao => ({ x0: t.x - 30, x1: t.x + 30, y0: t.y - 78, y1: t.y + 20 })
+
 export function gerarCidade(
   o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; visao: VisaoDaCidade },
   semente: number,
@@ -984,6 +1028,17 @@ export function gerarCidade(
   }
   const noRio = (p: Ponto, folga: number) => c.rios.some((l) => distanciaAoTraco(p, l) < folga)
   const naAgua = (p: Ponto, folga: number) => noRio(p, folga) || noMar(c, p, folga - 40)
+  /** Do mesmo lado do rio que a praça. */
+  const mesmaMargem = (p: Ponto) => c.rios.every((l) => l.every((b, i) => i === 0 || !cruzamento(meio, p, l[i - 1]!, b)))
+  /** Os pedaços seguidos da linha em que todos os pontos servem. */
+  const trechos = (linha: Ponto[], serve: (p: Ponto) => boolean): Ponto[][] => {
+    const l: Ponto[][] = [[]]
+    for (const p of linha) {
+      if (serve(p)) l[l.length - 1]!.push(p)
+      else l.push([])
+    }
+    return l.filter((t) => t.length > 1)
+  }
 
   // Ruas que saem da praça até a beira, com curvas; na vila e na cidade, voltas ligando umas às outras.
   const saidas = o.tamanho === 'aldeia' ? 3 : 4
@@ -998,6 +1053,16 @@ export function gerarCidade(
       if (noMar(c, p, 20)) break
       rua.push(preso(p))
       if (p.x < 0 || p.y < 0 || p.x > LARGURA_DA_CIDADE || p.y > ALTURA_DA_CIDADE) break
+    }
+    // A rua só para na costa ou na beira do mapa, nunca no meio do mato.
+    const ultimo = rua[rua.length - 1]!
+    if (!noMar(c, ultimo, 20) && ultimo.x > 0 && ultimo.y > 0 && ultimo.x < LARGURA_DA_CIDADE && ultimo.y < ALTURA_DA_CIDADE) {
+      for (let d = 820; d < 2000; d += 60) {
+        const p = { x: meio.x + Math.cos(a) * d, y: meio.y + Math.sin(a) * d }
+        if (noMar(c, p, 20)) break
+        rua.push(preso(p))
+        if (p.x < 0 || p.y < 0 || p.x > LARGURA_DA_CIDADE || p.y > ALTURA_DA_CIDADE) break
+      }
     }
     if (rua.length > 1) c.ruas.push(rua)
   }
@@ -1014,22 +1079,41 @@ export function gerarCidade(
       const a = giro + (i / n) * Math.PI * 2
       return preso({ x: meio.x + Math.cos(a) * alcance.x * v * R(0.9, 1.1), y: meio.y + Math.sin(a) * alcance.y * v * R(0.9, 1.1) })
     })
-    c.ruas.push([...anel, anel[0]!].filter((p) => !naAgua(p, 70)))
+    // A volta para antes da água e não passa para a outra margem.
+    c.ruas.push(...trechos([...anel, anel[0]!], (p) => !naAgua(p, 70) && mesmaMargem(p)))
   }
+
+  if (o.muralha) {
+    const n = 28
+    const muro = Array.from({ length: n + 1 }, (_, i) => {
+      const a = (i / n) * Math.PI * 2
+      return preso({ x: meio.x + Math.cos(a) * alcance.x * 1.04, y: meio.y + Math.sin(a) * alcance.y * 1.04 })
+    })
+    // A muralha se abre onde uma rua passa, e acaba na água: não continua na outra margem.
+    c.muralhas.push(...trechos(muro, (p) => !c.ruas.some((l) => distanciaAoTraco(p, l) < 55) && !naAgua(p, 45) && mesmaMargem(p)))
+  }
+  const torres = torresDa(c).map(chaoDaTorre)
 
   const peca = (tipo: TipoDePeca, p: Ponto, mais: Partial<Peca> = {}): Peca =>
     lerPeca({ ...p, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: Math.floor(rnd() * 999999), ...mais })
   c.pecas.push(peca('praca', meio))
 
   const naElipse = (p: Ponto, k: number) => ((p.x - meio.x) / (alcance.x * k)) ** 2 + ((p.y - meio.y) / (alcance.y * k)) ** 2 <= 1
-  const livre = (p: Ponto, raio: number, folgaDaRua: number) =>
-    p.x > raio + 10 &&
-    p.y > raio + 10 &&
-    p.x < LARGURA_DA_CIDADE - raio - 10 &&
-    p.y < ALTURA_DA_CIDADE - raio - 10 &&
-    !naAgua(p, raio + 45) &&
-    c.pecas.every((q) => distancia(p, q, q) >= (raio + raioDaPeca(q)) * (q.tipo === 'praca' ? 0.9 : 1.02)) &&
-    c.ruas.every((l) => distanciaAoTraco(p, l) >= folgaDaRua)
+  /** Se cabe ali sem entrar em outra peça, na rua, na água, na praça ou na muralha. */
+  const livre = (p: Ponto, tipo: TipoDePeca, tamanho: Tamanho, formato?: Formato) => {
+    const r = chaoDaPeca({ ...p, tipo, tamanho, formato })
+    if (r.x0 < 6 || r.y0 < 6 || r.x1 > LARGURA_DA_CIDADE - 6 || r.y1 > ALTURA_DA_CIDADE - 6) return false
+    if (torres.some((t) => cruzam(r, t)) || dentroDoMar(c, { ...p, tipo, tamanho })) return false
+    if (c.pecas.some((q) => q.tipo !== 'praca' && cruzam(r, chaoDaPeca(q)))) return false
+    const pontos = pontosDoChao(r)
+    return pontos.every(
+      (q) =>
+        !naAgua(q, 40) &&
+        distancia(q, meio, meio) >= 88 &&
+        c.ruas.every((l) => distanciaAoTraco(q, l) >= PADRAO.ruas / 2) &&
+        c.muralhas.every((l) => distanciaAoTraco(q, l) >= 20),
+    )
+  }
 
   // Os lotes na beira das ruas, do meio para fora.
   const lotes: (Ponto & { giro: number })[] = []
@@ -1043,9 +1127,9 @@ export function gerarCidade(
       // A fachada fica virada para quem olha o mapa, acompanhando a rua.
       if (angulo > 90) angulo -= 180
       if (angulo < -90) angulo += 180
-      for (let t = 20; t < d; t += 22)
+      for (let t = 10; t < d; t += 12)
         for (const lado of [-1, 1])
-          for (const afasta of [46, 60]) {
+          for (const afasta of [40, 50, 60, 74, 92, 112, 136]) {
             const k = t / d
             lotes.push({
               x: a.x + (b.x - a.x) * k - ((b.y - a.y) / d) * afasta * lado,
@@ -1075,9 +1159,9 @@ export function gerarCidade(
     const especial = especiais[0]
     const tipo = especial?.[0] ?? 'casa'
     const tamanho = especial?.[1].tamanho ?? (rnd() < 0.18 ? 'p' : rnd() < 0.12 ? 'g' : 'm')
-    if (!livre(lote, raioDaPeca({ tipo, tamanho }), 40)) continue
     const formato = especial?.[1].formato ?? um(['simples', 'simples', 'puxado', 'sobrado'] as const)
-    c.pecas.push(peca(tipo, lote, { giro: Math.round(lote.giro + R(-8, 8)), formato, tamanho, ...especial?.[1] }))
+    if (!livre(lote, tipo, tamanho, formato)) continue
+    c.pecas.push(peca(tipo, lote, { giro: Math.round(lote.giro + R(-8, 8)) || 0, formato, tamanho, ...especial?.[1] }))
     if (especial) especiais.shift()
     postas++
   }
@@ -1092,28 +1176,11 @@ export function gerarCidade(
     c.pecas.push(peca('banca', { x: meio.x + Math.cos(a) * 70, y: meio.y + Math.sin(a) * 58 }, { formato }))
   }
 
-  if (o.muralha) {
-    const n = 28
-    const muro = Array.from({ length: n + 1 }, (_, i) => {
-      const a = (i / n) * Math.PI * 2
-      return preso({ x: meio.x + Math.cos(a) * alcance.x * 1.04, y: meio.y + Math.sin(a) * alcance.y * 1.04 })
-    })
-    // A muralha se abre onde uma rua passa.
-    let pano: Ponto[] = []
-    for (const p of muro) {
-      if (c.ruas.some((l) => distanciaAoTraco(p, l) < 55) || naAgua(p, 45)) {
-        if (pano.length > 1) c.muralhas.push(pano)
-        pano = []
-      } else pano.push(p)
-    }
-    if (pano.length > 1) c.muralhas.push(pano)
-  }
-
   // Um moinho na beira, hortas e árvores no que sobrou.
   const espalhar = (tipo: TipoDePeca, quantas: number, serve: (p: Ponto) => boolean, mais: Partial<Peca> = {}) => {
     for (let k = 0, postas = 0; k < quantas * 40 && postas < quantas; k++) {
       const p = { x: R(30, LARGURA_DA_CIDADE - 30), y: R(30, ALTURA_DA_CIDADE - 30) }
-      if (!serve(p) || !livre(p, raioDaPeca({ tipo, tamanho: 'm' }), 45) || c.muralhas.some((l) => distanciaAoTraco(p, l) < 34)) continue
+      if (!serve(p) || !livre(p, tipo, 'm')) continue
       c.pecas.push(peca(tipo, p, mais))
       postas++
     }

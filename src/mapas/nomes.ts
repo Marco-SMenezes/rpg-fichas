@@ -64,3 +64,29 @@ export function arrumarNomes(
   }
   return saida
 }
+
+const area = (a: Caixa, b: Caixa) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0))
+
+/**
+ * Onde escrever o nome de uma construção (letra de 22): embaixo, em cima do telhado ou mais afastado. Fica o
+ * canto que cobre menos casas, e nunca em cima de outro nome.
+ */
+export function cantoDoNome(
+  p: { x: number; y: number },
+  meia: number,
+  escritos: readonly Caixa[],
+  casas: readonly Caixa[],
+  largura: number,
+  altura: number,
+): { x: number; y: number; caixa: Caixa } {
+  const em = (dx: number, dy: number) => {
+    const x = Math.max(meia + 4, Math.min(largura - meia - 4, p.x + dx))
+    const y = Math.max(20, Math.min(altura - 8, p.y + dy))
+    return { x, y, caixa: { x0: x - meia, x1: x + meia, y0: y - 18, y1: y + 6 } }
+  }
+  const opcoes = [em(0, 42), em(0, -52), em(0, 66), em(0, -76), em(meia + 34, 8), em(-meia - 34, 8), em(0, 92), em(0, -102), em(0, 120)]
+  const livres = opcoes.filter((o) => !escritos.some((n) => bate(o.caixa, n)))
+  const coberto = (o: (typeof opcoes)[number]) => casas.reduce((s, c) => s + area(o.caixa, c), 0)
+  // Na falta de canto sem casa, vence o que cobre menos; a ordem das opções desempata a favor do mais perto.
+  return (livres.length ? livres : opcoes).reduce((a, b) => (coberto(b) < coberto(a) - 200 ? b : a))
+}

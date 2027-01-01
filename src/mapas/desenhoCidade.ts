@@ -5,6 +5,8 @@ import { desenharPeca, pincel, type Visao } from './casas'
 import {
   alturaDa,
   anguloDa,
+  chaoDaPeca,
+  type Chao,
   CONSTRUCOES,
   larguraDa,
   larguraDoTraco,
@@ -34,6 +36,7 @@ import {
 } from './escuro'
 import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
+import { cantoDoNome } from './nomes'
 import { fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
@@ -439,14 +442,16 @@ export function desenharCidade(
     noite(g)
   }
 
-  // Nome que cairia em cima de outro desce uma linha.
-  const escritos: XY[] = []
-  for (const p of [...c.pecas].sort((a, b) => a.y - b.y)) {
-    if (!p.nome || p.semNome || !CONSTRUCOES.includes(p.tipo) || escondida(c, p)) continue
-    let y = p.y + raioDaPeca(p) * 0.75 + 20
-    while (escritos.some(([ox, oy]) => Math.abs(ox - p.x) < 170 && Math.abs(oy - y) < 24)) y += 24
-    y = Math.min(altura - 8, y)
-    escritos.push([p.x, y])
-    texto(g, p.nome, p.x, y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
+  // Cada nome procura um canto em que não cubra outro nome nem uma construção.
+  const emPeDeVerdade = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))
+  const casas = emPeDeVerdade.map(chaoDaPeca)
+  const escritos: Chao[] = []
+  g.font = '700 22px Alegreya, serif'
+  for (const p of [...emPeDeVerdade].sort((a, b) => a.y - b.y)) {
+    if (!p.nome || p.semNome) continue
+    const meia = g.measureText(p.nome).width / 2 + 4
+    const onde = cantoDoNome(p, meia, escritos, casas, largura, altura)
+    escritos.push(onde.caixa)
+    texto(g, p.nome, onde.x, onde.y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
   }
 }

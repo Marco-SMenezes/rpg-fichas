@@ -28,6 +28,7 @@ import {
   retanguloDeMuralha,
   torresDaMuralha,
   torresDa,
+  chaoDaPeca,
   porTorre,
   anguloDa,
 } from './cidade'
@@ -437,6 +438,20 @@ describe('torres da muralha', () => {
     expect(vazio.muralhas).toEqual([])
     expect(vazio.torresPostas).toBeUndefined()
     expect(vazio.torresTiradas).toBeUndefined()
+  })
+})
+
+describe('cidade gerada sem coisas sobrepostas', () => {
+  it('nenhuma peça invade o chão de outra, e a muralha fica de um lado só do rio', () => {
+    for (const semente of [1, 3, 7, 12, 99]) {
+      const c = gerarCidade({ tamanho: 'cidade', muralha: true, rio: true, visao: 'pintado' }, semente)
+      // A praça é chão, e o que fica nela é posto em roda.
+      const p = c.pecas.filter((q) => !['praca', 'banca', 'poco'].includes(q.tipo)).map(chaoDaPeca)
+      for (const [i, a] of p.entries())
+        for (const b of p.slice(i + 1)) expect(a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0).toBe(false)
+      const rio = c.rios[0]!
+      for (const m of c.muralhas.flat()) expect(m.y).toBeLessThan(Math.max(...rio.map((q) => q.y)))
+    }
   })
 })
 
