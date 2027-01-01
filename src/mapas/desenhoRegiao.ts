@@ -2,6 +2,7 @@
  * Desenha o mapa de região num canvas, nos três estilos. Tudo sai dos dados e de um ruído fixo, então o mesmo
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
+import { ehDeCima } from './visao'
 import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio, texturizar } from './assentar'
 import { LADOS, desenharPovoado, type Visao } from './casas'
@@ -483,7 +484,7 @@ function espalhados(passo: number, semente: number, serve: (x: number, y: number
 /** Os povoados são desenhados menores que a peça original, para não dominarem a região. */
 export const PORTE = 0.66
 const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * PORTE * 0.3)
-export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? 'mao' : (r.casas ?? 'pintado'))
+export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? (r.casas === 'cima' ? 'mao-cima' : 'mao') : (r.casas ?? 'pintado'))
 
 export function texto(
   g: Ctx,
@@ -965,8 +966,8 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
   const visao = visaoDe(r)
   // Nos hexágonos, com fachada, os montes vão a tinta, como o resto do chão; vistas de cima, eles também são.
   const visaoDaPlanta = (planta: Planta): Visao =>
-    estilo === 'hexagonos' && visao !== 'cima' && (planta === 'pico' || planta === 'colina') ? 'mao' : visao
-  const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && visaoDaPlanta(planta) === 'cima'
+    estilo === 'hexagonos' && !ehDeCima(visao) && (planta === 'pico' || planta === 'colina') ? 'mao' : visao
+  const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && ehDeCima(visaoDaPlanta(planta))
   // `ordem` é a altura em que a peça entra na fila do desenho: quem vem depois cobre.
   const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number; sorte?: number; encosta?: boolean }[] = []
   const sorteDe = (x: number, y: number) => (sorteio(x | 0, y | 0, 13) * 997) | 0

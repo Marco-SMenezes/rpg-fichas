@@ -3,6 +3,7 @@
  * cima e as ameias nas duas beiras. A câmera é a das casas e das torres: olha do sul, de cima. O pano deitado
  * mostra a frente; o que desce o mapa mostra só o alto, e a altura dele aparece na sombra, à direita.
  */
+import { ehMao, ehDeCima } from './visao'
 import type { Visao } from './casas'
 import type { Ponto } from './regiao'
 
@@ -22,7 +23,7 @@ const CORES = {
 type Tons = (typeof CORES)['pintado']
 
 function angulos(visao: Visao) {
-  const elev = ((visao === 'mao' ? 33 : 37) * Math.PI) / 180
+  const elev = ((ehMao(visao) ? 33 : 37) * Math.PI) / 180
   return { sen: Math.sin(elev), cos: Math.cos(elev) }
 }
 
@@ -52,8 +53,8 @@ function rumo(a: Ponto, b: Ponto, sen: number) {
 
 /** A sombra de um pano inteiro, antes de tudo o que fica em pé: pedaço a pedaço, as emendas escureciam. */
 export function sombraDoMuro(g: Ctx, a: Ponto, b: Ponto, visao: Visao) {
-  const tons = CORES[visao === 'mao' ? 'mao' : 'pintado']
-  const [dx, dy] = visao === 'cima' ? [13, 7] : [ALTURA_DO_MURO * 0.8, 5]
+  const tons = CORES[ehMao(visao) ? 'mao' : 'pintado']
+  const [dx, dy] = ehDeCima(visao) ? [13, 7] : [ALTURA_DO_MURO * 0.8, 5]
   poligono(
     g,
     [
@@ -169,7 +170,7 @@ function bloco(g: Ctx, a: Ponto, b: Ponto, visao: Visao, o: Corpo) {
   g.restore()
 }
 
-const tonsDa = (visao: Visao) => CORES[visao === 'mao' ? 'mao' : 'pintado']
+const tonsDa = (visao: Visao) => CORES[ehMao(visao) ? 'mao' : 'pintado']
 
 /**
  * No canto, o pano que desce o mapa nasce na face da frente do pano deitado, meia grossura abaixo do eixo.
@@ -215,11 +216,11 @@ export interface Ameia {
 
 const PASSO = 14
 /** A que distância do eixo vai a fila de ameias. */
-const filaDeAmeias = (visao: Visao) => (visao === 'cima' ? 8 : (GROSSO / 2) * 0.8)
+const filaDeAmeias = (visao: Visao) => (ehDeCima(visao) ? 8 : (GROSSO / 2) * 0.8)
 
 /** Uma linha do alto de um pano que sai de `p` no rumo `r`, a `dist` do eixo, do lado `s`: um ponto, o rumo no mapa e no chão. */
 function beira(p: Ponto, r: number, s: number, visao: Visao, dist: number) {
-  const sen = visao === 'cima' ? 1 : angulos(visao).sen
+  const sen = ehDeCima(visao) ? 1 : angulos(visao).sen
   const [dx, dy] = [Math.cos(r), Math.sin(r)]
   const { ux, uy } = rumo(p, { x: p.x + dx, y: p.y + dy }, sen)
   const fora = dist * s
@@ -496,8 +497,8 @@ export function folhasNoPano(g: Ctx, a: Ponto, b: Ponto, visao: Visao) {
 export function sombraDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: Visao) {
   const tons = tonsDa(visao)
   const comprido = (alto + raio) * 0.55
-  const [dx, dy] = [comprido * 0.85, comprido * (visao === 'cima' ? 0.55 : 0.15)]
-  const achatado = visao === 'cima' ? 1 : angulos(visao).sen
+  const [dx, dy] = [comprido * 0.85, comprido * (ehDeCima(visao) ? 0.55 : 0.15)]
+  const achatado = ehDeCima(visao) ? 1 : angulos(visao).sen
   const base = volta(8, (a) => [em.x + Math.cos(a) * raio, em.y + Math.sin(a) * raio * achatado])
   poligono(g, casco([...base, ...base.map(([x, y]): XY => [x + dx, y + dy])]), tons.chao)
 }
@@ -523,7 +524,7 @@ function casco(pontos: XY[]): XY[] {
 /** O mesmo traço escuro da muralha em volta do corpo e do telhado da torre. */
 export function contornoDaTorre(g: Ctx, em: Ponto, raio: number, alto: number, visao: Visao) {
   const tons = tonsDa(visao)
-  const cima = visao === 'cima'
+  const cima = ehDeCima(visao)
   const { sen, cos } = cima ? { sen: 1, cos: 0 } : angulos(visao)
   const roda = (z: number, r: number) => volta(8, (a) => [em.x + Math.cos(a) * r, em.y + Math.sin(a) * r * sen - z * cos])
   const telhado = casco([...roda(alto - 2, raio + 4), [em.x, em.y - (alto + raio * 1.9) * cos]])

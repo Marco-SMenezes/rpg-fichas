@@ -497,16 +497,15 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
               (estilo) => mudar(estilo === regiao.estilo ? regiao : { ...regiao, estilo }),
               'Estilo do mapa',
             )}
-            {regiao.estilo !== 'pergaminho' &&
-              ajuste(
-                'Casas',
-                [
-                  { valor: 'pintado', nome: 'Com fachada' },
-                  { valor: 'cima', nome: 'Vistas de cima' },
-                ],
-                regiao.casas ?? 'pintado',
-                (v) => mudar(v === (regiao.casas ?? 'pintado') ? regiao : { ...regiao, casas: v === 'cima' ? 'cima' : undefined }),
-              )}
+            {ajuste(
+              'Vista',
+              [
+                { valor: 'pintado', nome: 'Com fachada' },
+                { valor: 'cima', nome: 'De cima' },
+              ],
+              regiao.casas ?? 'pintado',
+              (v) => mudar(v === (regiao.casas ?? 'pintado') ? regiao : { ...regiao, casas: v === 'cima' ? 'cima' : undefined }),
+            )}
             {regiao.estilo === 'pintado' &&
               ajuste(
                 'Montanhas',
@@ -661,7 +660,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
         <NovaCidade
           aberto
           tamanhoInicial={criandoCidade.tipo === 'cidade' ? 'cidade' : criandoCidade.tipo === 'aldeia' ? 'aldeia' : 'vila'}
-          visaoInicial={visaoDe(regiao)}
+          visaoInicial={regiao.estilo === 'pergaminho' ? 'mao' : 'pintado'}
+          deCimaInicial={regiao.casas === 'cima'}
           aoFechar={() => setCriandoCidade(null)}
           aoCriar={(d) => {
             setCriandoCidade(null)

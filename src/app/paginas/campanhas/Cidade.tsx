@@ -15,6 +15,7 @@ import {
   TELHADOS,
   TIPOS_DE_PECA,
   VISOES,
+  VISTAS,
   anguloDa,
   porteDaPeca,
   GROSSURAS,
@@ -876,31 +877,19 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
           <div className="editor-mapa__ajustes">
             {opcoes(
               'Visual',
-              VISOES.map((v) => ({
-                valor: v.tipo,
-                nome: v.nome,
-                desenho:
-                  v.tipo === 'escuro' ? (
-                    <span className="cidade__amostra-escura">
-                      <DesenhoDaPeca tipo="casa" visao="pintado" />
-                    </span>
-                  ) : (
-                    <DesenhoDaPeca tipo="casa" visao={v.tipo} />
-                  ),
-              })),
+              VISOES.map((v) => {
+                const desenho = <DesenhoDaPeca tipo="casa" visao={anguloDa({ visao: v.tipo, deCima: cidade.deCima })} />
+                return { valor: v.tipo, nome: v.nome, desenho: v.tipo === 'escuro' ? <span className="cidade__amostra-escura">{desenho}</span> : desenho }
+              }),
               cidade.visao,
               (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
             )}
-            {cidade.visao === 'escuro' &&
-              opcoes(
-                'Ângulo',
-                [
-                  { valor: 'frente' as const, nome: 'De frente', desenho: <DesenhoDaPeca tipo="casa" visao="pintado" /> },
-                  { valor: 'cima' as const, nome: 'De cima', desenho: <DesenhoDaPeca tipo="casa" visao="cima" /> },
-                ],
-                cidade.deCima ? 'cima' : 'frente',
-                (a) => mudar((a === 'cima') === !!cidade.deCima ? cidade : { ...cidade, deCima: a === 'cima' }),
-              )}
+            {opcoes(
+              'Vista',
+              VISTAS.map((v) => ({ valor: v.tipo, nome: v.nome, desenho: <DesenhoDaPeca tipo="casa" visao={anguloDa({ visao: cidade.visao, deCima: v.tipo === 'cima' })} /> })),
+              cidade.deCima ? 'cima' : 'frente',
+              (a) => mudar((a === 'cima') === !!cidade.deCima ? cidade : { ...cidade, deCima: a === 'cima' }),
+            )}
             {opcoes(
               'Mar',
               [{ valor: '' as const, nome: 'Sem mar' }, ...LADOS_DO_MAR.map((l) => ({ valor: l.tipo, nome: l.nome }))].map((o) => ({
@@ -919,7 +908,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
                 className="botao"
                 onClick={() => {
                   // A cidade nova nasce no tamanho de sempre e depois ganha o deste mapa, crescendo para longe do mar.
-                  const gerada = gerarCidade({ ...cidade.gerada!, visao: cidade.visao }, sortear())
+                  const gerada = gerarCidade({ ...cidade.gerada!, visao: cidade.visao, deCima: cidade.deCima }, sortear())
                   const mar = gerada.mar
                   mudar({
                     ...redimensionarCidade(

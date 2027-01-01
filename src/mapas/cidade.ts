@@ -2,6 +2,7 @@
  * Mapa de cidade: regras puras. O gerador escreve os mesmos dados que o mestre edita, então tudo o que sai
  * dele pode ser mudado. As medidas são as do desenho (1000 × 1300).
  */
+import { ehDeCima, type Visao } from './visao'
 import { apagarMata, MAX_ARVORES_DA_MATA } from './floresta'
 import { normalizarMapa, vistaDaMesa, type Mapa } from './mapa'
 import { distancia, distanciaAoTraco, pelosQuadrados, simplificar, type Ponto } from './regiao'
@@ -155,14 +156,19 @@ export const hexDaPeca = (lista: readonly { cor: string }[], v: CorDaPeca | unde
 
 export const VISOES = [
   { tipo: 'mao', nome: 'À mão' },
-  { tipo: 'pintado', nome: 'Com fachada' },
-  { tipo: 'cima', nome: 'Vista de cima' },
+  { tipo: 'pintado', nome: 'Normal' },
   { tipo: 'escuro', nome: 'Realista' },
 ] as const
 export type VisaoDaCidade = (typeof VISOES)[number]['tipo']
-/** De onde se olha o desenho. A vista escura não é um ângulo: ela usa o de frente ou, com `deCima`, o de cima. */
-export function anguloDa(c: { visao: VisaoDaCidade; deCima?: boolean }): Exclude<VisaoDaCidade, 'escuro'> {
-  return c.visao !== 'escuro' ? c.visao : c.deCima ? 'cima' : 'pintado'
+/** De onde se olha, em qualquer um dos visuais (`deCima` na cidade). */
+export const VISTAS = [
+  { tipo: 'frente', nome: 'Com fachada' },
+  { tipo: 'cima', nome: 'De cima' },
+] as const
+/** Como as peças são desenhadas, juntando o visual e a vista. O realista usa o desenho do normal. */
+export function anguloDa(c: { visao: VisaoDaCidade; deCima?: boolean }): Visao {
+  if (c.visao === 'mao') return c.deCima ? 'mao-cima' : 'mao'
+  return c.deCima ? 'cima' : 'pintado'
 }
 
 export const TAMANHOS_DE_CIDADE = [
@@ -378,7 +384,7 @@ export function normalizarCidade(dados: unknown): Cidade {
     ...m,
     cidade: 1,
     visao: VISOES.find((v) => v.tipo === d.visao)?.tipo ?? 'pintado',
-    ...(d.deCima === true && { deCima: true }),
+    ...((d.deCima === true || (d.visao as string) === 'cima') && { deCima: true }),
     ruas: tracos(d.ruas),
     rios: tracos(d.rios),
     muralhas: tracos(d.muralhas),
@@ -681,7 +687,7 @@ export function torresDa(c: ComTorres): Ponto[] {
 
 /** A torre sob o dedo. Ela sobe a partir do pé, então tocar no telhado também vale; a da frente ganha. */
 export function torreEm(c: ComTorres & Pick<Cidade, 'visao' | 'deCima'>, p: Ponto): Ponto | null {
-  const deCima = anguloDa(c) === 'cima'
+  const deCima = ehDeCima(anguloDa(c))
   const acima = deCima ? 30 : 80
   const abaixo = deCima ? 30 : 24
   return (
@@ -1040,7 +1046,7 @@ function pontosDoChao(r: Chao): Ponto[] {
 const chaoDaTorre = (t: Ponto): Chao => ({ x0: t.x - 30, x1: t.x + 30, y0: t.y - 78, y1: t.y + 20 })
 
 export function gerarCidade(
-  o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; visao: VisaoDaCidade; quantas?: Partial<Quantidades> },
+  o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; visao: VisaoDaCidade; deCima?: boolean; quantas?: Partial<Quantidades> },
   semente: number,
 ): Cidade {
   let estado = (Math.abs(Math.round(semente)) % 2147483645) + 1
@@ -1050,7 +1056,7 @@ export function gerarCidade(
   const um = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)]!
   const tirar = (l: string[]) => l.splice(Math.floor(rnd() * l.length), 1)[0] ?? ''
 
-  const c = cidadeVazia(o.visao)
+  const c: Cidade = { ...cidadeVazia(o.visao), ...(o.deCima && { deCima: true }) }
   c.gerada = { tamanho: o.tamanho, muralha: o.muralha, rio: o.rio, ...(o.mar && { mar: o.mar }), ...(o.quantas && { quantas: o.quantas }) }
   const quantas = { ...quantidadesDe(o.tamanho, o.muralha), ...o.quantas }
   if (o.mar) c.mar = o.mar

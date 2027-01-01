@@ -1,4 +1,5 @@
 /** Desenha o mapa de cidade: chão, rio, ruas e, de cima para baixo, muralha e construções. */
+import { ehMao } from './visao'
 import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, mancha, patio } from './assentar'
 import { desenharPeca, pincel, type Visao } from './casas'
@@ -56,7 +57,7 @@ function chao(visao: Visao, largura: number, altura: number) {
   let tela = chaos.get(chave)
   if (tela) return tela
   const pintar = (X: number, Y: number) => {
-    if (visao === 'mao') return papel(X, Y, [224, 206, 164], largura, altura)
+    if (ehMao(visao)) return papel(X, Y, [224, 206, 164], largura, altura)
     let c = mistura([100, 120, 66], [142, 146, 84], (fbm(X / 110 + 3, Y / 110 + 7) - 0.3) * 2.4)
     c = mistura(c, [156, 138, 92], (fbm(X / 240 + 20, Y / 240) - 0.52) * 3)
     const grao = (fbm(X / 5, Y / 5, 2) - 0.37) * 34
@@ -190,7 +191,7 @@ export function desenharCidade(
   canvas.height = Math.round(altura * escala)
   const g = canvas.getContext('2d')
   if (!g) return
-  const mao = visao === 'mao'
+  const mao = ehMao(visao)
   g.setTransform(escala, 0, 0, escala, 0, 0)
   g.imageSmoothingQuality = 'high'
   g.drawImage(escuro ? chaoEscuro(c, escala) : chao(visao, largura, altura), 0, 0, largura, altura)

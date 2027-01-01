@@ -2,6 +2,7 @@
  * A muralha inteira em pé: panos, torres e portões, postos na fila do que se desenha de trás para a frente. É a
  * mesma no mapa de cidade e nos povoados do mapa de região.
  */
+import { ehMao, ehDeCima } from './visao'
 import type { pincel, Visao } from './casas'
 import { cortarTraco, torresDa, type Cidade, type Portao } from './cidade'
 import {
@@ -184,14 +185,14 @@ export function muralhaEmPe(
   /** Onde ficam as torres; sem isso, as da cidade (`torresDa`). */
   torresEm?: (l: Ponto[]) => Ponto[],
 ) {
-  const mao = c.visao === 'mao'
+  const mao = ehMao(c.visao)
   const telhaDaTorre = mao ? '#8d8a7c' : '#66707c'
   // O portão abre um vão no muro, com uma torre de cada lado; o muro também para nas laterais de uma construção.
   // No pano que desce, o portão fica de lado para quem olha.
-  const desce = (p: { dx: number; dy: number }) => c.visao !== 'cima' && Math.abs(p.dy) > Math.abs(p.dx)
+  const desce = (p: { dx: number; dy: number }) => !ehDeCima(c.visao) && Math.abs(p.dy) > Math.abs(p.dx)
   // O de torres leva também elas; de lado, o vão é comprido para a de baixo não tapar a rua.
   const vaoDe = (p: Portao) => {
-    if (c.visao === 'cima') return p.vao
+    if (ehDeCima(c.visao)) return p.vao
     if (p.casa) return p.vao + 2
     return desce(p) ? p.vao + 66 : p.vao + 9
   }
@@ -208,7 +209,7 @@ export function muralhaEmPe(
   // A torre vem depois dos panos que encostam nela. Nada de capim em volta: ele comia o começo do pano.
   const torre = (p: Ponto, raio: number, altura: number, semente: number) => {
     const alto = altura + variaDeAltura(semente)
-    const pe = c.visao === 'cima' ? p : { x: p.x, y: p.y + PE_DA_TORRE }
+    const pe = ehDeCima(c.visao) ? p : { x: p.x, y: p.y + PE_DA_TORRE }
     sombraDaTorre(g, pe, raio, alto, c.visao)
     fila.push([
       p.y + 30,
@@ -236,7 +237,7 @@ export function muralhaEmPe(
     ...emPe.map((p) => ({ ...p, raio: 28 })),
     ...portoes.filter((p) => !p.casa).flatMap((p) => pontasDoPortao(p).map((q) => ({ ...q, raio: 18 }))),
   ]
-  const torreEm = (p: Ponto) => (c.visao === 'cima' ? undefined : torresTodas.find((t) => Math.hypot(t.x - p.x, t.y - p.y) < 3))
+  const torreEm = (p: Ponto) => (ehDeCima(c.visao) ? undefined : torresTodas.find((t) => Math.hypot(t.x - p.x, t.y - p.y) < 3))
   /** Os rumos dos panos que saem de cada ponto, para achar as dobras. */
   const dobras = new Map<string, { em: Ponto; rumos: number[] }>()
   const anotar = (em: Ponto, para: Ponto) => {
@@ -264,7 +265,7 @@ export function muralhaEmPe(
   /** As ameias de cada canto, juntadas pelos panos que chegam nele. */
   const ameiasDoCanto = new Map<string, Ameia[]>()
   // De cima o muro é um traço só, sem peça de canto.
-  for (const { em, rumos } of c.visao === 'cima' ? [] : cantos) {
+  for (const { em, rumos } of ehDeCima(c.visao) ? [] : cantos) {
     fila.push([em.y + 0.5, () => cantoDoMuro(camada, em, rumos, c.visao)])
     // Depois do primeiro pedaço que desce do canto, que entra na fila pela metade dele (até 28 abaixo).
     const prontas: Ameia[] = []
@@ -275,7 +276,7 @@ export function muralhaEmPe(
     for (const t of panos) {
       for (let i = 0; i < t.length - 1; i++) sombraDoMuro(g, t[i]!, t[i + 1]!, c.visao)
       // De cima, os panos vão todos juntos, depois.
-      if (c.visao === 'cima') continue
+      if (ehDeCima(c.visao)) continue
       let desde = 0
       for (let i = 0; i < t.length - 1; i++) {
         let [a, b] = encaixeNoCanto(t[i]!, t[i + 1]!, c.muralhas, c.visao)
@@ -349,13 +350,13 @@ export function muralhaEmPe(
   }
   for (const p of emPe) torre(p, 28, 86, sementeDa(p))
   const todos = panosDa.flat()
-  if (c.visao === 'cima' && todos.length)
+  if (ehDeCima(c.visao) && todos.length)
     fila.push([Math.min(...todos.flat().map((p) => p.y)) - 1, () => muroDeCima(camada, todos, cantoEm, torresTodas)])
   for (const p of portoes) {
     const [a, b] = pontasDoPortao(p)
-    const vez = c.visao === 'cima' ? Math.min(a.y, b.y) + 29 : p.y + 29
+    const vez = ehDeCima(c.visao) ? Math.min(a.y, b.y) + 29 : p.y + 29
     if (p.casa) {
-      if (c.visao === 'cima') fila.push([vez, () => cobertoDeCima(camada, a, b, telhaDaTorre, c.visao)])
+      if (ehDeCima(c.visao)) fila.push([vez, () => cobertoDeCima(camada, a, b, telhaDaTorre, c.visao)])
       else {
         // A mesma casa em qualquer pano, virada no sentido do muro.
         const giro = giroNoMuro(p, c.visao)
@@ -376,7 +377,7 @@ export function muralhaEmPe(
       continue
     }
     // De cima, a porta vai por baixo dos dois telhados, também no pano que desce o mapa.
-    fila.push([vez, () => folhasDoPortao(camada, a, b, mao, c.visao === 'cima', c.visao === 'cima' ? 0 : 17)])
+    fila.push([vez, () => folhasDoPortao(camada, a, b, mao, ehDeCima(c.visao), ehDeCima(c.visao) ? 0 : 17)])
   }
 }
 

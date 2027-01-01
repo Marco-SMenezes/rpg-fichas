@@ -9,6 +9,7 @@ async function editar(page: Page) {
 
 type Cidade = {
   visao: string
+  deCima?: boolean
   torresPostas?: unknown[]
   torresTiradas?: unknown[]
   ruas: unknown[]
@@ -57,8 +58,8 @@ test('o mestre gera uma cidade, personaliza uma casa e desfaz', async ({ page })
 
   await page.getByRole('button', { name: 'Desfazer' }).click()
   await abrirAjustes(page)
-  await page.getByRole('button', { name: 'Vista de cima', exact: true }).click()
-  await expect.poll(() => dela().visao).toBe('cima')
+  await page.getByRole('button', { name: 'De cima', exact: true }).click()
+  await expect.poll(() => dela().deCima).toBe(true)
   expect(erros).toEqual([])
 })
 
@@ -218,13 +219,13 @@ test('as opções da ferramenta só abrem ao tocar na que já está escolhida', 
   await expect(opcoes).toBeHidden()
 })
 
-for (const visao of ['À mão', 'Com fachada', 'Vista de cima'])
+for (const visao of ['À mão', 'Normal', 'De cima'])
   for (const grade of [false, true])
     test(`ferramentas no visual ${visao}, ${grade ? 'quadriculado' : 'livre'}`, async ({ page }) => {
       const erros = vigiarErros(page)
       const dados = await cidadeNova(page)
       await abrirAjustes(page)
-      await page.getByRole('button', { name: visao, exact: true }).click()
+      await page.getByRole('region', { name: /Editor do mapa/ }).getByRole('button', { name: visao, exact: true }).click()
       if (grade) await ferramenta(page, 'Quadriculado')
 
       // Constrói, gira nos dois sentidos e arrasta com o Mover.

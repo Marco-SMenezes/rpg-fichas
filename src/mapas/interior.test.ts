@@ -3,6 +3,7 @@ import { CONSTRUCOES, normalizarCidade, cidadeVazia, vistaDosJogadoresDaCidade, 
 import { gerarInterior } from './interior'
 import { casasDoObjeto, chaoEm, mapaVazio, normalizarMapa, paredes, miudo } from './mapa'
 
+const vaziaDeCima = () => ({ ...cidadeVazia('pintado'), deCima: true })
 describe('interior das construções', () => {
   for (const tipo of CONSTRUCOES)
     for (const formato of ['simples', 'redonda'] as const)
@@ -32,14 +33,14 @@ describe('interior das construções', () => {
   const casa: Peca = { tipo: 'casa', x: 100, y: 100, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 1, interior: 'abc', semTeto: true }
 
   it('a cidade guarda o interior e o teto tirado', () => {
-    const c = normalizarCidade({ ...cidadeVazia('cima'), pecas: [casa, { ...casa, x: 200, interior: undefined, semTeto: undefined }] })
+    const c = normalizarCidade({ ...vaziaDeCima(), pecas: [casa, { ...casa, x: 200, interior: undefined, semTeto: undefined }] })
     expect(c.pecas[0]).toMatchObject({ interior: 'abc', semTeto: true })
     expect(c.pecas[1]).not.toHaveProperty('interior')
   })
 
   it('os jogadores só recebem o interior de casa sem teto', () => {
     const interiores = { abc: mapaVazio(5, 5), fechada: mapaVazio(5, 5) }
-    const c = { ...cidadeVazia('cima'), pecas: [casa, { ...casa, x: 200, interior: 'fechada', semTeto: undefined }] }
+    const c = { ...vaziaDeCima(), pecas: [casa, { ...casa, x: 200, interior: 'fechada', semTeto: undefined }] }
     const v = vistaDosJogadoresDaCidade(c, interiores)
     expect(Object.keys(v.interiores!)).toEqual(['abc'])
     expect(v.pecas[1]).not.toHaveProperty('interior')

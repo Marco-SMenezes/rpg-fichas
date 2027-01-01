@@ -11,7 +11,7 @@ const tela = new Proxy({} as Record<string | symbol, unknown>, {
 
 function partes(peca: Peca, visao: Visao) {
   const lista: string[] = []
-  pincel(tela, visao, peca.semente * 31 + 7, visao, (parte, ...v) =>
+  pincel(tela, visao, peca.semente * 31 + 7, undefined, (parte, ...v) =>
     lista.push([parte, ...v.map((n) => (typeof n === 'number' ? n.toFixed(2) : n))].join(' ')),
   ).peca(peca)
   return lista
@@ -23,7 +23,7 @@ const PECAS = TIPOS.flatMap((tipo) =>
     [1, 2, 3, 41, 977].map((semente) => ({ tipo, formato, tamanho: 'm', giro: 0, x: 0, y: 0, nome: '', semente }) as Peca),
   ),
 )
-/** O que aparece nos três modos (paredes e janelas não aparecem de cima). */
+/** O que aparece em todos os modos (paredes e janelas não aparecem de cima). */
 const deCima = (l: string[]) => l.filter((p) => !p.startsWith('janela')).sort()
 
 describe('a construção é a mesma em todo giro e modo', () => {
@@ -35,7 +35,8 @@ describe('a construção é a mesma em todo giro e modo', () => {
       const fachada = partes(girada, 'pintado')
       expect(partes(girada, 'mao'), `À mão, giro ${k}`).toEqual(fachada)
       expect(deCima(fachada), `Com fachada, giro ${k}`).toEqual(referencia)
-      expect(deCima(partes(girada, 'cima')), `Vista de cima, giro ${k}`).toEqual(referencia)
+      expect(deCima(partes(girada, 'cima')), `De cima, giro ${k}`).toEqual(referencia)
+      expect(deCima(partes(girada, 'mao-cima')), `À mão de cima, giro ${k}`).toEqual(referencia)
       // Uma janela que aparece em dois giros está no mesmo ponto da mesma parede.
       for (const p of fachada) {
         const chave = p.split(' ').slice(0, -2).join(' ')

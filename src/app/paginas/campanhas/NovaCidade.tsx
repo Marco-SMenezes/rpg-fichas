@@ -5,6 +5,7 @@ import {
   LADOS_DO_MAR,
   TAMANHOS_DE_CIDADE,
   VISOES,
+  VISTAS,
   cidadeVazia,
   gerarCidade,
   quantidadesDe,
@@ -22,13 +23,15 @@ interface Props {
   aberto: boolean
   tamanhoInicial?: TamanhoDeCidade
   visaoInicial?: VisaoDaCidade
+  deCimaInicial?: boolean
   aoFechar: () => void
   aoCriar: (cidade: Cidade) => void
 }
 
-export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pintado', aoFechar, aoCriar }: Props) {
+export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pintado', deCimaInicial = false, aoFechar, aoCriar }: Props) {
   const [tamanho, setTamanho] = useState<TamanhoDeCidade>(tamanhoInicial)
   const [visao, setVisao] = useState<VisaoDaCidade>(visaoInicial)
+  const [deCima, setDeCima] = useState(deCimaInicial)
   const [muralha, setMuralha] = useState(false)
   const [rio, setRio] = useState(true)
   const [mar, setMar] = useState<LadoDoMar | ''>('')
@@ -43,10 +46,10 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
       aoFechar={aoFechar}
       rodape={
         <>
-          <button type="button" className="botao" onClick={() => aoCriar({ ...cidadeVazia(visao), mar: costa })}>
+          <button type="button" className="botao" onClick={() => aoCriar({ ...cidadeVazia(visao), ...(deCima && { deCima }), mar: costa })}>
             Começar do zero
           </button>
-          <button type="button" className="botao botao--primario" onClick={() => aoCriar(gerarCidade({ tamanho, muralha, rio, mar: costa, visao, ...(Object.keys(pedidas).length && { quantas: pedidas }) }, sortear()))}>
+          <button type="button" className="botao botao--primario" onClick={() => aoCriar(gerarCidade({ tamanho, muralha, rio, mar: costa, visao, deCima, ...(Object.keys(pedidas).length && { quantas: pedidas }) }, sortear()))}>
             Gerar
           </button>
         </>
@@ -73,6 +76,16 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
           Visual
           <select value={visao} onChange={(e) => setVisao(e.target.value as VisaoDaCidade)}>
             {VISOES.map((v) => (
+              <option key={v.tipo} value={v.tipo}>
+                {v.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Vista
+          <select value={deCima ? 'cima' : 'frente'} onChange={(e) => setDeCima(e.target.value === 'cima')}>
+            {VISTAS.map((v) => (
               <option key={v.tipo} value={v.tipo}>
                 {v.nome}
               </option>
