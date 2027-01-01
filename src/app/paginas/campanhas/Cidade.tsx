@@ -88,6 +88,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   const interioresAgora = useRef(interiores)
   interioresAgora.current = interiores
   const [criando, setCriando] = useState(false)
+  const [perguntando, setPerguntando] = useState(false)
   const larga = useTelaLarga()
   const [ajustes, setAjustes] = useState(false)
   const [cidade, setCidade] = useState(salva.dados)
@@ -526,13 +527,14 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   }
 
   /** Gera o mapa do interior e liga na construção; ela continua com teto. */
-  const criarInterior = async () => {
+  const criarInterior = async (vazio: boolean) => {
+    setPerguntando(false)
     if (!escolhida || criando) return
     const peca = escolhida
     setCriando(true)
     try {
       const nomeDaCasa = peca.nome || TIPOS_DE_PECA.find((t) => t.tipo === peca.tipo)!.nome
-      const m = await criarMapa(c.id, `${nomeDaCasa} · ${nome}`.slice(0, 80), gerarInterior(peca))
+      const m = await criarMapa(c.id, `${nomeDaCasa} · ${nome}`.slice(0, 80), gerarInterior(peca, vazio))
       setInteriores((i) => ({ ...i, [m.id]: m.dados }))
       const nova = { ...peca, interior: m.id }
       mudar({ ...atual.current.cidade, pecas: atual.current.cidade.pecas.map((x) => (x === peca ? nova : x)) })
@@ -848,7 +850,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="botao" disabled={criando} onClick={() => void criarInterior()}>
+                    <button type="button" className="botao" disabled={criando} onClick={() => setPerguntando(true)}>
                       <Icone nome="mais" />
                       {criando ? 'Criando…' : 'Criar interior'}
                     </button>
@@ -996,6 +998,23 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
         }
       >
         <p>O desenho não volta.</p>
+      </Dialogo>
+      <Dialogo
+        aberto={perguntando}
+        titulo="Como começa o interior?"
+        aoFechar={() => setPerguntando(false)}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={() => void criarInterior(true)}>
+              Cômodo vazio
+            </button>
+            <button type="button" className="botao botao--primario" onClick={() => void criarInterior(false)}>
+              Cômodos e móveis
+            </button>
+          </>
+        }
+      >
+        <p>Os dois têm a porta e o formato da casa, e dá para mudar tudo depois.</p>
       </Dialogo>
     </section>
   )

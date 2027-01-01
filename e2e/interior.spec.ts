@@ -24,6 +24,7 @@ test('a casa ganha um interior, o mestre entra nele e tira o teto', async ({ pag
   // Casa recém-posta não tem interior, só quando o mestre pede.
   expect(nuvem.tabela('mapas')).toHaveLength(1)
   await page.getByRole('button', { name: 'Criar interior' }).click()
+  await page.getByRole('button', { name: 'Cômodos e móveis' }).click()
   await expect.poll(() => cidade().pecas[0]!.interior).toBeTruthy()
   expect(nuvem.tabela('mapas')).toHaveLength(2)
 

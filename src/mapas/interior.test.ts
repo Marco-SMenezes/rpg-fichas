@@ -6,7 +6,7 @@ import { casasDoObjeto, chaoEm, mapaVazio, normalizarMapa, paredes, miudo } from
 const vaziaDeCima = () => ({ ...cidadeVazia('pintado'), deCima: true })
 describe('interior das construções', () => {
   for (const tipo of CONSTRUCOES)
-    for (const formato of ['simples', 'redonda'] as const)
+    for (const formato of ['simples', 'redonda', 'puxado'] as const)
       it(`${tipo} ${formato}: peças dentro da casa, sem se montar nem atravessar parede`, () => {
         const m = gerarInterior({ tipo, formato })
         // O que se guarda volta igual: nada é cortado na leitura.
@@ -29,6 +29,17 @@ describe('interior das construções', () => {
           }
         }
       })
+
+  it('o puxado vira um cômodo a mais, e o vazio fica só com o contorno', () => {
+    const simples = gerarInterior({ tipo: 'casa', formato: 'simples' })
+    const puxado = gerarInterior({ tipo: 'casa', formato: 'puxado' })
+    expect(puxado.largura).toBe(simples.largura + 3)
+    const vazio = gerarInterior({ tipo: 'casa', formato: 'simples' }, true)
+    expect(vazio.objetos).toEqual([])
+    expect(vazio.chao).toBe(simples.chao)
+    // Só a porta da rua.
+    expect(Object.entries(vazio.bordas).filter(([, v]) => v === 'porta').map(([k]) => k)).toEqual(['3,8,h'])
+  })
 
   const casa: Peca = { tipo: 'casa', x: 100, y: 100, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 1, interior: 'abc', semTeto: true }
 
