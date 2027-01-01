@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cortarParaCaber, paraWinAnsi, tamanhoQueCabe } from './caber'
+import { paraWinAnsi, partirParaCaber, tamanhoQueCabe } from './caber'
 
 // Cada letra mede metade do tamanho, como numa fonte média.
 const medir = (texto: string, tamanho: number) => texto.length * tamanho * 0.5
@@ -37,18 +37,23 @@ describe('texto que cabe na caixa', () => {
     expect(tamanhoQueCabe(medir, 'oi', { width: 102, height: -52 })).toBe(9)
   })
 
-  it('parte as linhas: o que cabe com letra legível fica, o resto continua em outra caixa', () => {
-    const linhas = Array.from({ length: 20 }, (_, i) => `linha ${i}`)
-    const { cabe, resto } = cortarParaCaber(medir, linhas, caixa, 6)
-    expect(cabe.length).toBeGreaterThan(0)
-    expect(resto.length).toBeGreaterThan(0)
-    expect([...cabe, ...resto]).toEqual(linhas)
-    expect(tamanhoQueCabe(medir, cabe.join('\n'), caixa)).toBeGreaterThanOrEqual(6)
+  it('parte entre linhas: o que cabe com letra legível fica, o resto continua em outra caixa', () => {
+    const texto = Array.from({ length: 20 }, (_, i) => `linha ${i}`).join('\n')
+    const { cabe, resto } = partirParaCaber(medir, texto, caixa)
+    expect(resto).not.toBe('')
+    expect(`${cabe}\n${resto}`).toBe(texto)
+    expect(tamanhoQueCabe(medir, cabe, caixa)).toBeGreaterThanOrEqual(6)
+  })
+
+  it('um parágrafo só, maior que a caixa, é partido entre palavras sem perder nada', () => {
+    const texto = Array.from({ length: 300 }, (_, i) => `p${i}`).join(' ')
+    const { cabe, resto } = partirParaCaber(medir, texto, caixa)
+    expect(cabe).not.toBe('')
+    expect(`${cabe} ${resto}`).toBe(texto)
+    expect(tamanhoQueCabe(medir, cabe, caixa)).toBeGreaterThanOrEqual(6)
   })
 
   it('não divide quando tudo cabe', () => {
-    const { cabe, resto } = cortarParaCaber(medir, ['a', 'b'], caixa, 6)
-    expect(cabe).toEqual(['a', 'b'])
-    expect(resto).toEqual([])
+    expect(partirParaCaber(medir, 'a\nb', caixa)).toEqual({ cabe: 'a\nb', resto: '' })
   })
 })

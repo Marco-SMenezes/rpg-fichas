@@ -98,14 +98,54 @@ export function tamanhoQueCabe(medir: Medidor, texto: string, caixa?: Caixa): nu
   return TAMANHOS_DE_LETRA.find((t) => cabeNaCaixa(medir, texto, caixa, t)) ?? TAMANHOS_DE_LETRA[TAMANHOS_DE_LETRA.length - 1]!
 }
 
+/** Quebra o texto em linhas que cabem na largura, por palavra. Palavra maior que a linha fica sozinha. */
+export function quebrarEmLinhas(medir: Medidor, texto: string, tamanho: number, largura: number): string[] {
+  return texto.split('\n').flatMap((linha) => {
+    const saida: string[] = []
+    let atual = ''
+    for (const palavra of linha.split(' ')) {
+      const tenta = atual ? `${atual} ${palavra}` : palavra
+      if (atual && medir(tenta, tamanho) > largura) {
+        saida.push(atual)
+        atual = palavra
+      } else atual = tenta
+    }
+    saida.push(atual)
+    return saida
+  })
+}
+
+/** Linha a partir deste tamanho é um parágrafo: pode ser partida entre palavras para encher a caixa. */
+const PARAGRAFO = 200
+
 /**
- * Parte as linhas em o que cabe na caixa com letra de pelo menos `minimo` pt e o que sobra
- * (que vai continuar em outra caixa em vez de sair miúdo demais ou cortado).
+ * Parte o texto no que cabe na caixa com letra de pelo menos `minimo` pt e no que sobra (que continua em outra caixa em
+ * vez de sair miúdo demais ou cortado). Corta entre linhas; parágrafo longo é cortado entre palavras.
  */
-export function cortarParaCaber(medir: Medidor, linhas: string[], caixa: Caixa, minimo = 6): { cabe: string[]; resto: string[] } {
-  let n = linhas.length
-  while (n > 0 && !cabeNaCaixa(medir, linhas.slice(0, n).join('\n'), caixa, minimo)) n--
-  // sempre fica ao menos uma linha na caixa de origem
-  n = Math.max(n, Math.min(1, linhas.length))
-  return { cabe: linhas.slice(0, n), resto: linhas.slice(n) }
+export function partirParaCaber(medir: Medidor, texto: string, caixa: Caixa, minimo = 6): { cabe: string; resto: string } {
+  if (cabeNaCaixa(medir, texto, caixa, minimo)) return { cabe: texto, resto: '' }
+  const linhas = texto.split('\n')
+  /** Maior quantidade, de 0 a `total`, que ainda cabe. */
+  const maior = (total: number, montar: (n: number) => string) => {
+    let a = 0
+    let b = total
+    while (a < b) {
+      const meio = Math.ceil((a + b) / 2)
+      if (cabeNaCaixa(medir, montar(meio), caixa, minimo)) a = meio
+      else b = meio - 1
+    }
+    return a
+  }
+  const n = maior(linhas.length, (k) => linhas.slice(0, k).join('\n'))
+  const antes = linhas.slice(0, n)
+  const proxima = linhas[n] ?? ''
+  const depois = linhas.slice(n + 1)
+  if (n > 0 && proxima.length < PARAGRAFO) return { cabe: antes.join('\n'), resto: linhas.slice(n).join('\n') }
+  const palavras = proxima.split(' ')
+  let k = maior(palavras.length, (q) => [...antes, palavras.slice(0, q).join(' ')].join('\n'))
+  // sempre fica ao menos uma palavra, para o texto andar
+  if (n === 0 && k === 0) k = 1
+  const cabe = [...antes, ...(k ? [palavras.slice(0, k).join(' ')] : [])].join('\n')
+  const sobra = palavras.slice(k).join(' ')
+  return { cabe, resto: [...(sobra ? [sobra] : []), ...depois].join('\n') }
 }
