@@ -421,3 +421,25 @@ test('a vista Realista guarda o ângulo e desenha com as texturas', async ({ pag
   await expect.poll(() => dados().deCima).toBe(true)
   expect(erros).toEqual([])
 })
+
+test('no Realista, a taverna alta vem em 3D e dá para ver a cidade de noite', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Gerar', exact: true }).click()
+  await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
+  await abrirAjustes(page)
+  // A hora só existe no Realista.
+  await expect(page.getByRole('button', { name: 'Noite', exact: true })).toBeHidden()
+  const taverna = page.waitForResponse((r) => /realista\/taverna\/frente-\d+-dia\.webp/.test(r.url()) && r.ok())
+  await page.getByRole('button', { name: 'Realista', exact: true }).click()
+  await taverna
+  const pixels = () => page.getByRole('img', { name: 'Mapa Cidade 1' }).evaluate((c) => (c as HTMLCanvasElement).toDataURL())
+  const deDia = await pixels()
+  await page.getByRole('button', { name: 'Noite', exact: true }).click()
+  await expect.poll(pixels).not.toBe(deDia)
+  // A hora é só para olhar: nada muda no mapa guardado.
+  expect(JSON.stringify((nuvem.tabela('mapas')[0] as { dados: Cidade }).dados)).not.toContain('noite')
+  expect(erros).toEqual([])
+})

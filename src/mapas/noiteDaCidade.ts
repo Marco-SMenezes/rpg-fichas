@@ -1,0 +1,296 @@
+/**
+ * A noite da cidade, por cima do desenho já pronto de dia: escurecimento azulado, a luz dos postes no chão e nas
+ * fachadas viradas para eles (com a sombra das construções) e as janelas e lampiões das construções em 3D.
+ * Tudo se empilha de trás para a frente, para quem está na frente cobrir a luz de quem está atrás.
+ */
+import { desenharPeca } from './casas'
+import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, type TipoDePeca } from './cidade'
+import { imagemDo, quadroDo, temModelo } from './predios3d'
+import { ehDeCima, type Visao } from './visao'
+
+type Ctx = CanvasRenderingContext2D
+type XY = [number, number]
+
+/** Até onde a luz de um poste chega, em unidades do mapa. */
+const RAIO = 130
+const COS = Math.cos((37 * Math.PI) / 180)
+/** Meia largura, meia fundura e altura das paredes de cada construção, em unidades do desenho. */
+const PLANTAS: Partial<Record<TipoDePeca, [number, number, number]>> = {
+  casa: [31, 22, 40],
+  mansao: [50, 30, 55],
+  taverna: [50, 29, 54],
+  loja: [29, 29, 40],
+  ferraria: [35, 25, 30],
+  templo: [48, 48, 46],
+  moinho: [27, 27, 66],
+  torre: [27, 27, 80],
+}
+
+function tela(l: number, a: number) {
+  const c = document.createElement('canvas')
+  c.width = Math.max(1, Math.ceil(l))
+  c.height = Math.max(1, Math.ceil(a))
+  return c
+}
+
+interface Casa {
+  p: Peca
+  /** Os quatro cantos da planta, no chão do mapa sem o achatamento da vista. */
+  cantos: XY[]
+  altura: number
+}
+
+function planta(p: Peca): Casa | null {
+  const medidas = PLANTAS[p.tipo]
+  if (!medidas || !CONSTRUCOES.includes(p.tipo)) return null
+  const [l, d, h] = medidas
+  const k = porteDaPeca(p.tipo) * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
+  const a = (p.giro * Math.PI) / 180
+  const [co, si] = [Math.cos(a), Math.sin(a)]
+  const cantos = (
+    [
+      [-l, -d],
+      [l, -d],
+      [l, d],
+      [-l, d],
+    ] as const
+  ).map(([u, w]): XY => [u * co - w * si, u * si + w * co])
+  return { p, cantos: cantos.map(([x, y]): XY => [x * k, y * k]), altura: h * k }
+}
+
+const cruza = (a: XY, b: XY, c: XY, d: XY) => {
+  const lado = (p: XY, q: XY, r: XY) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
+  return lado(a, b, c) * lado(a, b, d) < 0 && lado(c, d, a) * lado(c, d, b) < 0
+}
+
+export interface Noite {
+  /** O desenho de dia, já pronto, onde a noite é pintada. */
+  g: Ctx
+  /** Só o que fica em pé, sobre fundo transparente. */
+  emPe: HTMLCanvasElement
+  escala: number
+  visao: Visao
+  /** As peças em pé e desenhadas. */
+  pecas: Peca[]
+  /** A marca da escolhida, que a escuridão apagaria. */
+  marca?: (g: Ctx) => void
+}
+
+export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
+  const { width: L, height: A } = g.canvas
+  const deCima = ehDeCima(visao)
+  const sen = deCima ? 1 : Math.sin((37 * Math.PI) / 180)
+  const dia = tela(L, A)
+  dia.getContext('2d')!.drawImage(g.canvas, 0, 0)
+
+  /** O recorte de uma peça: a imagem em 3D ou o desenho dela numa tela à parte. */
+  const recortes = new Map<Peca, { img: CanvasImageSource; x: number; y: number; lado: number }>()
+  const recorte = (p: Peca) => {
+    let r = recortes.get(p)
+    if (r) return r
+    const pronta = temModelo(p) ? imagemDo(p, deCima, 'dia') : undefined
+    if (pronta) r = { img: pronta, ...quadroDo(p) }
+    else {
+      const porte = porteDaPeca(p.tipo)
+      const lado = 320 * porte * (p.tamanho === 'g' ? 1.32 : 1)
+      const c = tela(lado * escala, lado * escala)
+      const t = c.getContext('2d')!
+      t.scale(escala, escala)
+      t.translate(lado / 2, lado / 2)
+      t.scale(porte, porte)
+      t.lineCap = t.lineJoin = 'round'
+      desenharPeca(t, p, visao, 0, 0, escala)
+      r = { img: c, x: p.x - lado / 2, y: p.y - lado / 2, lado }
+    }
+    recortes.set(p, r)
+    return r
+  }
+  const apagar = (t: Ctx, p: Peca) => {
+    const r = recorte(p)
+    t.globalCompositeOperation = 'destination-out'
+    t.drawImage(r.img, r.x, r.y, r.lado, r.lado)
+  }
+  const emOrdem = [...pecas].sort((a, b) => a.y - b.y)
+  const casas = emOrdem.map(planta).filter((c): c is Casa => !!c)
+  const postes = pecas.filter((p) => p.tipo === 'poste')
+
+  g.save()
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.globalCompositeOperation = 'multiply'
+  g.fillStyle = '#46568f'
+  g.fillRect(0, 0, L, A)
+  // Um resto de claridade nas paredes, para não virarem um borrão contra o chão.
+  const paredes = tela(L, A)
+  const pa = paredes.getContext('2d')!
+  pa.drawImage(dia, 0, 0)
+  pa.globalCompositeOperation = 'destination-in'
+  pa.drawImage(emPe, 0, 0)
+  g.globalCompositeOperation = 'lighter'
+  g.globalAlpha = 0.14
+  g.drawImage(paredes, 0, 0)
+  g.globalAlpha = 1
+
+  const lado = 2 * RAIO * escala
+  /** Uma tela só em volta do poste, com as coordenadas do mapa. */
+  const emVolta = (x: number, y: number) => {
+    const c = tela(lado, lado)
+    const t = c.getContext('2d')!
+    t.setTransform(escala, 0, 0, escala, (RAIO - x) * escala, (RAIO - y) * escala)
+    return { c, t }
+  }
+  const clarao = (t: Ctx, x: number, y: number, raio: number, achatado: number, cores: [number, string][]) => {
+    t.save()
+    t.translate(x, y)
+    t.scale(1, achatado)
+    const v = t.createRadialGradient(0, 0, 0, 0, 0, raio)
+    for (const [onde, cor] of cores) v.addColorStop(onde, cor)
+    t.fillStyle = v
+    t.fillRect(-raio, -raio, 2 * raio, 2 * raio)
+    t.restore()
+  }
+  const somar = (c: HTMLCanvasElement, x: number, y: number, modo: GlobalCompositeOperation = 'lighter', alfa = 1) => {
+    g.globalCompositeOperation = modo
+    g.globalAlpha = alfa
+    g.drawImage(c, Math.round((x - RAIO) * escala), Math.round((y - RAIO) * escala))
+    g.globalAlpha = 1
+  }
+
+  for (const poste of postes) {
+    const { x, y } = poste
+    const achatado = deCima ? 1 : 0.72
+    const { c, t } = emVolta(x, y)
+    clarao(t, x, y, RAIO, achatado, [
+      [0, 'rgba(255,170,80,.95)'],
+      [0.45, 'rgba(255,140,55,.45)'],
+      [1, 'rgba(255,120,40,0)'],
+    ])
+    const perto = casas.filter((k) => Math.hypot(k.p.x - x, k.p.y - y) < RAIO + 80)
+    /** No chão sem achatamento, contado a partir do poste. */
+    const doPoste = (k: Casa): XY[] => k.cantos.map(([u, w]) => [k.p.x - x + u, (k.p.y - y) / sen + w])
+    const naTela = ([u, w]: XY): XY => [x + u, y + w * sen]
+
+    // As sombras no chão: o que fica atrás de cada lado que dá as costas para o poste.
+    t.globalCompositeOperation = 'destination-out'
+    t.filter = `blur(${3 * escala}px)`
+    t.fillStyle = '#000'
+    for (const k of perto) {
+      const q = doPoste(k)
+      for (let i = 0; i < 4; i++) {
+        const [a, b] = [q[i]!, q[(i + 1) % 4]!]
+        const longe = ([u, w]: XY): XY => [u * 5, w * 5]
+        t.beginPath()
+        for (const [n, v] of [a, b, longe(b), longe(a)].entries()) t[n ? 'lineTo' : 'moveTo'](...naTela(v))
+        t.closePath()
+        t.fill()
+      }
+    }
+    t.filter = 'none'
+
+    const banhos: HTMLCanvasElement[] = []
+    // As fachadas viradas para o poste, de trás para a frente.
+    if (!deCima)
+      for (const p of emOrdem) {
+        if (p === poste || Math.hypot(p.x - x, p.y - y) > RAIO + 100) continue
+        apagar(t, p)
+        const k = perto.find((k) => k.p === p)
+        if (!k) continue
+        const q = doPoste(k)
+        const banho = emVolta(x, y)
+        let acesas = 0
+        for (let i = 0; i < 4; i++) {
+          const [a, b] = [q[i]!, q[(i + 1) % 4]!]
+          const meio: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+          const centro: XY = [(q[0]![0] + q[2]![0]) / 2, (q[0]![1] + q[2]![1]) / 2]
+          const fora: XY = [meio[0] - centro[0], meio[1] - centro[1]]
+          const virada = fora[1] > 0.5 // a câmera vê
+          const clara = -(meio[0] * fora[0] + meio[1] * fora[1]) > 0 // o poste vê
+          if (!virada || !clara) continue
+          const tapada = perto.some((o) => o !== k && doPoste(o).some((v, n, l) => cruza([0, 0], meio, v, l[(n + 1) % 4]!)))
+          if (tapada) continue
+          const [pa2, pb] = [naTela(a), naTela(b)]
+          const alto = k.altura * COS
+          banho.t.beginPath()
+          banho.t.moveTo(...pa2)
+          banho.t.lineTo(...pb)
+          banho.t.lineTo(pb[0], pb[1] - alto)
+          // A empena: as pontas curtas da planta sobem em bico.
+          if (i % 2) banho.t.lineTo((pa2[0] + pb[0]) / 2, (pa2[1] + pb[1]) / 2 - alto * 1.35)
+          banho.t.lineTo(pa2[0], pa2[1] - alto)
+          banho.t.closePath()
+          banho.t.save()
+          banho.t.clip()
+          clarao(banho.t, x, y - 20, RAIO, 1, [
+            [0, 'rgba(255,185,105,1)'],
+            [0.6, 'rgba(255,155,75,.85)'],
+            [1, 'rgba(255,120,40,0)'],
+          ])
+          banho.t.restore()
+          acesas++
+        }
+        if (!acesas) continue
+        t.save()
+        t.setTransform(1, 0, 0, 1, 0, 0)
+        t.globalCompositeOperation = 'source-over'
+        t.filter = `blur(${2 * escala}px)`
+        t.drawImage(banho.c, 0, 0)
+        t.restore()
+        banhos.push(banho.c)
+      }
+
+    // A luz toma a cor do que ilumina: multiplicada pelo desenho de dia, sem pintar onde não há luz.
+    const forma = tela(lado, lado)
+    forma.getContext('2d')!.drawImage(c, 0, 0)
+    t.setTransform(1, 0, 0, 1, 0, 0)
+    t.globalCompositeOperation = 'multiply'
+    t.drawImage(dia, -Math.round((x - RAIO) * escala), -Math.round((y - RAIO) * escala))
+    t.globalCompositeOperation = 'destination-in'
+    t.drawImage(forma, 0, 0)
+    somar(c, x, y)
+    somar(c, x, y, 'lighter', 0.6)
+    // Um banho quente por cima, bem fraco, para a luz aparecer também no que é escuro.
+    somar(forma, x, y, 'screen', 0.15)
+    for (const banho of banhos) somar(banho, x, y, 'screen', 0.16)
+  }
+
+  // As janelas e lampiões das construções em 3D: de trás para a frente, quem está na frente cobre.
+  if (pecas.some(temModelo)) {
+    const luzes = tela(L, A)
+    const t = luzes.getContext('2d')!
+    t.scale(escala, escala)
+    for (const p of emOrdem) {
+      apagar(t, p)
+      const luz = temModelo(p) ? imagemDo(p, deCima, 'luz') : undefined
+      if (!luz) continue
+      const q = quadroDo(p)
+      t.globalCompositeOperation = 'lighter'
+      t.drawImage(luz, q.x, q.y, q.lado, q.lado)
+    }
+    g.globalCompositeOperation = 'lighter'
+    g.drawImage(luzes, 0, 0)
+  }
+
+  // A chama de cada lampião, escondida atrás do que está na frente do poste.
+  for (const poste of postes) {
+    const { x, y } = poste
+    const alto = deCima ? y : y - 38 * COS * TAMANHOS.find((t) => t.tipo === poste.tamanho)!.vezes
+    const { c, t } = emVolta(x, y)
+    clarao(t, x, alto, 16, 1, [
+      [0, 'rgba(255,236,180,1)'],
+      [0.25, 'rgba(255,170,70,.75)'],
+      [1, 'rgba(255,120,40,0)'],
+    ])
+    for (const p of emOrdem) if (p.y > y) apagar(t, p)
+    somar(c, x, y)
+  }
+
+  if (marca) {
+    const c = tela(L, A)
+    const t = c.getContext('2d')!
+    t.scale(escala, escala)
+    marca(t)
+    for (const p of emOrdem) apagar(t, p)
+    g.globalCompositeOperation = 'source-over'
+    g.drawImage(c, 0, 0)
+  }
+  g.restore()
+}

@@ -33,6 +33,7 @@ export const TIPOS_DE_PECA = [
   { tipo: 'arvore', nome: 'Árvore' },
   { tipo: 'horta', nome: 'Horta' },
   { tipo: 'praca', nome: 'Praça' },
+  { tipo: 'poste', nome: 'Poste de luz' },
 ] as const
 export type TipoDePeca = (typeof TIPOS_DE_PECA)[number]['tipo']
 
@@ -325,6 +326,7 @@ const RAIOS: Record<TipoDePeca, number> = {
   arvore: 20,
   horta: 34,
   praca: 110,
+  poste: 10,
 }
 /**
  * A escala de cada desenho no mapa, para as peças combinarem entre si: as construções encolhem para as ruas

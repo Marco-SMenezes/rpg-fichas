@@ -23,6 +23,8 @@ import {
   type Medidas,
   type Peca,
 } from './cidade'
+import { anoitecer } from './noiteDaCidade'
+import { carregarModelos, imagemDo, quadroDo, temModelo } from './predios3d'
 import {
   AGUA_ESCURA,
   carregarTexturas,
@@ -139,7 +141,8 @@ function aguaPintada(c: Cidade, rios: XY[][], larguras: number[]) {
     mar(m)
   })
   // A mesma beira irregular da região, e o mapa continua para fora das bordas.
-  const olhar = (m: Uint8ClampedArray, x: number, y: number) => m[(Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4 + 3]! > 110
+  const olhar = (m: Uint8ClampedArray, x: number, y: number) =>
+    m[(Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4 + 3]! > 110
   const agua = new Uint8Array(w * h)
   const aberto = new Uint8Array(w * h)
   for (let y = 0, i = 0; y < h; y++)
@@ -335,15 +338,26 @@ export function desenharCidade(
   semDesenho?: (p: Peca) => boolean,
   /** A cópia que entra no mapa de região vai sem os nomes: lá quem escreve é a região. */
   semNomes = false,
+  /** A cidade à noite, com os postes e as janelas acesos. */
+  deNoite = false,
 ) {
   // Enquanto as texturas não chegam (ou se não chegarem), a vista escura aparece sem elas.
   const escuro = c.visao === 'escuro' && texturasProntas()
-  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho, semNomes))
+  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho, semNomes, deNoite))
   if (c.visao === 'escuro' && !escuro)
     carregarTexturas().then(
       () => pedidos.get(canvas)?.(),
       () => undefined,
     )
+  // No Realista, algumas construções são imagens em 3D; enquanto não chegam, vale o desenho.
+  const comModelos = c.visao === 'escuro'
+  if (comModelos)
+    carregarModelos(c)?.then(
+      () => pedidos.get(canvas)?.(),
+      () => undefined,
+    )
+  const deCima = !!c.deCima
+  const modelo = (p: Peca, passe: 'dia' | 'sombra') => (comModelos && temModelo(p) ? imagemDo(p, deCima, passe) : undefined)
   const visao = anguloDa(c)
   const [largura, altura, escala] = [larguraDa(c), alturaDa(c), escalaDa(c)]
   canvas.width = Math.round(largura * escala)
@@ -479,8 +493,21 @@ export function desenharCidade(
   const feitio = (a: Ponto) => (a.x * 7 + a.y * 13) % 18
   if (cor) for (const a of mata) mancha(g, cor, a.x, a.y + 3, 24, 0.3)
 
+  // A sombra das construções em 3D cai no chão, antes de tudo o que fica em pé. De noite não há sol.
+  const com3d = c.pecas.filter((p) => !escondida(c, p) && !semDesenho?.(p) && modelo(p, 'dia'))
+  if (!deNoite)
+    for (const p of com3d) {
+      const sombra = modelo(p, 'sombra')
+      if (!sombra) continue
+      const q = quadroDo(p)
+      g.globalAlpha = 0.9
+      g.drawImage(sombra, q.x, q.y, q.lado, q.lado)
+      g.globalAlpha = 1
+    }
+
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
-  if (marcada) {
+  const marcar = (g: CanvasRenderingContext2D) => {
+    if (!marcada) return
     g.beginPath()
     if (semDesenho?.(marcada)) {
       // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
@@ -500,6 +527,7 @@ export function desenharCidade(
     g.lineWidth = 6
     g.stroke()
   }
+  marcar(g)
 
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
@@ -507,6 +535,12 @@ export function desenharCidade(
     .map((p) => [
       p.y,
       () => {
+        const pronta = modelo(p, 'dia')
+        if (pronta) {
+          const q = quadroDo(p)
+          camada.drawImage(pronta, q.x, q.y, q.lado, q.lado)
+          return
+        }
         const porte = porteDaPeca(p.tipo)
         camada.save()
         camada.translate(p.x, p.y)
@@ -538,7 +572,7 @@ export function desenharCidade(
         if (cor) enterrar(camada, cor, a.x, a.y + 7, 12, 4)
       },
     ])
-  if (escuro) for (const t of tralha(c, emPe.barril)) fila.push([t.y, () => t.desenhar(camada)])
+  if (escuro) for (const t of tralha(c, emPe.barril, (p) => !!modelo(p, 'dia'))) fila.push([t.y, () => t.desenhar(camada)])
   muralhaEmPe(
     g,
     camada,
@@ -554,7 +588,24 @@ export function desenharCidade(
     granular(g, 0.14)
   }
   if (escuro) {
-    sombraLonga(g, camada.canvas)
+    if (!deNoite) {
+      // Quem veio em 3D já tem a própria sombra no chão.
+      let forma = camada.canvas
+      if (com3d.length) {
+        forma = document.createElement('canvas')
+        forma.width = camada.canvas.width
+        forma.height = camada.canvas.height
+        const f = forma.getContext('2d')!
+        f.drawImage(camada.canvas, 0, 0)
+        f.scale(escala, escala)
+        f.globalCompositeOperation = 'destination-out'
+        for (const p of com3d) {
+          const q = quadroDo(p)
+          f.drawImage(modelo(p, 'dia')!, q.x, q.y, q.lado, q.lado)
+        }
+      }
+      sombraLonga(g, forma)
+    }
     escurecer(camada)
     g.save()
     g.setTransform(1, 0, 0, 1, 0, 0)
@@ -562,6 +613,15 @@ export function desenharCidade(
     g.restore()
     noite(g)
   }
+  if (deNoite)
+    anoitecer({
+      g,
+      emPe: (camada === g ? canvas : camada.canvas) as HTMLCanvasElement,
+      escala,
+      visao,
+      pecas: c.pecas.filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !semDesenho?.(p)),
+      marca: marcada ? marcar : undefined,
+    })
 
   // Cada nome procura um canto em que não cubra outro nome nem uma construção.
   const emPeDeVerdade = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))

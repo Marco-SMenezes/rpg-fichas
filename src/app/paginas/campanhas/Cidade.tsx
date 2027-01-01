@@ -131,6 +131,9 @@ export function EditorDeCidade({
   const [aviso, setAviso] = useState('')
   const [apagando, setApagando] = useState(false)
   const [pronto, setPronto] = useState(false)
+  /** Só para ver como fica: não é guardado no mapa, e os jogadores continuam vendo de dia. */
+  const [noite, setNoite] = useState(false)
+  const deNoite = noite && cidade.visao === 'escuro'
   const tela = useRef<HTMLCanvasElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
@@ -162,11 +165,11 @@ export function EditorDeCidade({
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharCidade(tela.current!, cidade, escolhida, cidade.grade, semTeto(interiores))
+      desenharCidade(tela.current!, cidade, escolhida, cidade.grade, semTeto(interiores), false, deNoite)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
-  }, [cidade, pronto, escolhida, interiores])
+  }, [cidade, pronto, escolhida, interiores, deNoite])
 
   /** Guarda o passo para o Desfazer; uma mudança nova apaga o que se podia refazer. */
   const guardar = (antes: Cidade) => {
@@ -445,6 +448,12 @@ export function EditorDeCidade({
       )}
     </svg>
   )
+  /** Sol ou lua, para a hora. */
+  const desenhoDaHora = (lua: boolean) => (
+    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true">
+      {lua ? <path d="M18 5a10 10 0 1 0 7 16A9 9 0 0 1 18 5Z" fill="#c9d2ee" /> : <circle cx="15" cy="15" r="8" fill="#d9a752" />}
+    </svg>
+  )
   /** A construção escolhida como ficaria com essa mudança. */
   const comoFica = (mudanca: Partial<Peca>) => <DesenhoDaPeca {...escolhida!} {...mudanca} visao={anguloDa(cidade)} />
 
@@ -674,7 +683,13 @@ export function EditorDeCidade({
               )}
             {formatosDe(escolhida.tipo).length > 0 &&
               opcoes(
-                escolhida.tipo === 'banca' ? 'Mercadoria' : escolhida.tipo === 'arvore' ? 'Modelo' : escolhida.tipo === 'horta' ? 'Plantação' : 'Formato',
+                escolhida.tipo === 'banca'
+                  ? 'Mercadoria'
+                  : escolhida.tipo === 'arvore'
+                    ? 'Modelo'
+                    : escolhida.tipo === 'horta'
+                      ? 'Plantação'
+                      : 'Formato',
                 formatosDe(escolhida.tipo).map((f) => ({ valor: f.tipo, nome: f.nome, desenho: comoFica({ formato: f.tipo, tamanho: undefined }) })),
                 escolhida.formato,
                 (formato) => trocar({ formato }),
@@ -913,14 +928,32 @@ export function EditorDeCidade({
               'Visual',
               VISOES.map((v) => {
                 const desenho = <DesenhoDaPeca tipo="casa" visao={anguloDa({ visao: v.tipo, deCima: cidade.deCima })} />
-                return { valor: v.tipo, nome: v.nome, desenho: v.tipo === 'escuro' ? <span className="cidade__amostra-escura">{desenho}</span> : desenho }
+                return {
+                  valor: v.tipo,
+                  nome: v.nome,
+                  desenho: v.tipo === 'escuro' ? <span className="cidade__amostra-escura">{desenho}</span> : desenho,
+                }
               }),
               cidade.visao,
               (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
             )}
+            {cidade.visao === 'escuro' &&
+              opcoes(
+                'Hora',
+                [
+                  { valor: 'dia', nome: 'Dia', desenho: desenhoDaHora(false) },
+                  { valor: 'noite', nome: 'Noite', desenho: desenhoDaHora(true) },
+                ],
+                deNoite ? 'noite' : 'dia',
+                (h) => setNoite(h === 'noite'),
+              )}
             {opcoes(
               'Vista',
-              VISTAS.map((v) => ({ valor: v.tipo, nome: v.nome, desenho: <DesenhoDaPeca tipo="casa" visao={anguloDa({ visao: cidade.visao, deCima: v.tipo === 'cima' })} /> })),
+              VISTAS.map((v) => ({
+                valor: v.tipo,
+                nome: v.nome,
+                desenho: <DesenhoDaPeca tipo="casa" visao={anguloDa({ visao: cidade.visao, deCima: v.tipo === 'cima' })} />,
+              })),
               cidade.deCima ? 'cima' : 'frente',
               (a) => mudar((a === 'cima') === !!cidade.deCima ? cidade : { ...cidade, deCima: a === 'cima' }),
             )}

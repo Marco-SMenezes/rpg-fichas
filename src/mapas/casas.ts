@@ -2761,6 +2761,27 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
         else if (p.tipo === 'poco') poco(0, 0, rot)
         else horta(rot, p.formato)
         return g.restore()
+      case 'poste': {
+        // Poste de ferro com lampião. Quem acende é a noite da cidade.
+        const pe = (z: number, r: number, tinta: string) => {
+          const [x, y] = [0, -z * v * cos]
+          g.beginPath()
+          g.ellipse(x, y, r * v, r * v * (cima ? 1 : 0.6), 0, 0, 7)
+          g.fillStyle = tinta
+          g.fill()
+        }
+        pe(0, 5, '#3b3833')
+        if (cima) {
+          pe(0, 3.6, '#1f1d1a')
+          return pe(0, 2, '#d9a752')
+        }
+        g.fillStyle = '#25221f'
+        g.fillRect(-1.5 * v, -34 * v * cos, 3 * v, 34 * v * cos)
+        g.fillStyle = '#d9a752'
+        g.fillRect(-3 * v, -42 * v * cos, 6 * v, 8 * v * cos)
+        pe(43, 5, '#25221f')
+        return
+      }
       case 'arvore': {
         const planta = p.formato === 'simples' ? (p.semente % 3 === 0 ? 'pinheiro' : 'folhosa') : (p.formato as Planta)
         return plantar(g, planta, visao, 0, 0, (planta === 'seca' ? 21 : 17) * v, p.semente, 2)
