@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { criarPersonagem } from '../regras/dnd5e/motor/criacao'
-import { ModeloDiferente, preencherModelo } from './pdf'
+import { ModeloDiferente, preencherFichaPropria, preencherModelo } from './pdf'
 
 // Modelo inventado só com alguns campos: o arquivo real nunca entra no repositório.
 async function modeloDeTeste() {
@@ -143,5 +143,23 @@ describe('preencher o modelo de PDF', () => {
     const r = campo.acroField.getWidgets()[0]!.getRectangle()
     expect(r.height).toBeGreaterThan(0)
     expect(r.y).toBeLessThan(604)
+  })
+
+  it('história muito longa não é cortada: continua em páginas novas', async () => {
+    const passado = Array.from({ length: 2500 }, (_, i) => `p${i}`).join(' ')
+    const base = criar('Kael')
+    const p = { ...base, historia: { ...base.historia, passado } }
+    const pronto = await PDFDocument.load(await preencherFichaPropria(p))
+    expect(pronto.getPageCount()).toBeGreaterThan(3)
+    const form = pronto.getForm()
+    const partes = [form.getTextField('História do Personagem').getText() ?? '']
+    for (let n = 1; form.getFieldMaybe(`Continuação ${n}`); n++) partes.push(form.getTextField(`Continuação ${n}`).getText() ?? '')
+    const palavras = new Set(partes.join(' ').split(/\s+/))
+    for (let i = 0; i < 2500; i++) expect(palavras.has(`p${i}`), `p${i}`).toBe(true)
+  })
+
+  it('ficha sem texto demais continua com 3 páginas', async () => {
+    const pronto = await PDFDocument.load(await preencherFichaPropria(criar('Kael')))
+    expect(pronto.getPageCount()).toBe(3)
   })
 })

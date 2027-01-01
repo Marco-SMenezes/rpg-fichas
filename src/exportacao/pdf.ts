@@ -5,7 +5,7 @@
 import type { PDFDocument, PDFForm, PDFTextField } from 'pdf-lib'
 import type { Personagem } from '../regras/dnd5e/tipos'
 import { camposDoPdf } from './camposDoPdf'
-import { cortarParaCaber, paraWinAnsi, tamanhoQueCabe } from './caber'
+import { cabeNaCaixa, paraWinAnsi, partirParaCaber, quebrarEmLinhas, tamanhoQueCabe, type Medidor } from './caber'
 
 const BANCO = 'tomo-modelo-pdf'
 const LOJA = 'modelos'
@@ -93,37 +93,27 @@ function ajustarCaixas(form: PDFForm) {
 }
 
 /** A caixa "Aparência do Personagem" do modelo é um botão de imagem: o texto vai escrito sobre a página, dentro dela. */
-async function escreverAparencia(doc: PDFDocument, form: PDFForm, texto: string) {
+async function escreverAparencia(doc: PDFDocument, form: PDFForm, texto: string): Promise<string> {
   const { StandardFonts, rgb } = await import('pdf-lib')
   let caixa
   try {
     caixa = form.getButton('Aparência do Personagem').acroField.getWidgets()[0]?.getRectangle()
   } catch {
-    return
+    return ''
   }
   const pagina = doc.getPages()[1]
-  if (!caixa || !pagina) return
+  if (!caixa || !pagina) return ''
   const fonte = await doc.embedFont(StandardFonts.Helvetica)
   const largura = caixa.width - 18
   const altura = caixa.height - 28
-  const quebrar = (tamanho: number) =>
-    texto.split('\n').flatMap((linha) => {
-      const saida: string[] = []
-      let atual = ''
-      for (const palavra of linha.split(' ')) {
-        const tenta = atual ? `${atual} ${palavra}` : palavra
-        if (atual && fonte.widthOfTextAtSize(tenta, tamanho) > largura) {
-          saida.push(atual)
-          atual = palavra
-        } else atual = tenta
-      }
-      saida.push(atual)
-      return saida
-    })
+  const quebrar = (tamanho: number) => quebrarEmLinhas((t, n) => fonte.widthOfTextAtSize(t, n), texto, tamanho, largura)
   let tamanho = 9
   let linhas = quebrar(tamanho)
   while (tamanho > 5 && linhas.length * tamanho * 1.25 > altura) linhas = quebrar((tamanho -= 0.5))
-  linhas.forEach((linha, i) =>
+  const cabem = Math.max(1, Math.floor(altura / (tamanho * 1.25)))
+  const sobrou = linhas.length > cabem
+  const desenhadas = sobrou ? [...linhas.slice(0, cabem - 1), '(continua no fim da ficha)'] : linhas
+  desenhadas.forEach((linha, i) =>
     pagina.drawText(linha, {
       x: caixa.x + 9,
       y: caixa.y + caixa.height - 18 - tamanho - i * tamanho * 1.25,
@@ -132,6 +122,43 @@ async function escreverAparencia(doc: PDFDocument, form: PDFForm, texto: string)
       color: rgb(0, 0, 0),
     }),
   )
+  return sobrou ? linhas.slice(cabem - 1).join(' ') : ''
+}
+
+const AVISO_DE_CONTINUACAO = '(continua no fim da ficha)'
+/** Nome de cada seção na página de continuação. */
+const TITULOS: Record<string, string> = {
+  'Características e Traços': 'Características e Traços',
+  'Características & Traços Adicionais': 'Características e Traços Adicionais',
+  'História do Personagem': 'História do Personagem',
+  'Aparência do Personagem': 'Aparência do Personagem',
+}
+
+/** Páginas a mais, quantas precisar, com o que não coube em nenhuma caixa: nada da ficha fica cortado. */
+async function paginasDeContinuacao(doc: PDFDocument, nome: string, sobras: [string, string][], medir: Medidor) {
+  if (!sobras.length) return
+  const { StandardFonts, rgb } = await import('pdf-lib')
+  const negrito = await doc.embedFont(StandardFonts.HelveticaBold)
+  const form = doc.getForm()
+  const { width, height } = doc.getPages()[0]!.getSize()
+  const caixa = { x: 36, y: 36, width: width - 72, height: height - 100 }
+  const texto = sobras.map(([campo, t]) => `${TITULOS[campo] ?? campo} (continuação):\n${t}`).join('\n\n')
+  const linhas = quebrarEmLinhas(medir, texto, 9, caixa.width - 8)
+  const porPagina = Math.floor((caixa.height - 8) / (9 * 1.2))
+  for (let n = 1; (n - 1) * porPagina < linhas.length; n++) {
+    const pagina = doc.addPage([width, height])
+    pagina.drawText(`${nome}: continuação ${n}`, { x: 36, y: height - 48, size: 13, font: negrito, color: rgb(0, 0, 0) })
+    const campo = form.createTextField(`Continuação ${n}`)
+    campo.enableMultiline()
+    campo.addToPage(pagina, { ...caixa, borderWidth: 0 })
+    campo.setFontSize(9)
+    campo.setText(
+      linhas
+        .slice((n - 1) * porPagina, n * porPagina)
+        .join('\n')
+        .replace(/^\n+/, ''),
+    )
+  }
 }
 
 /**
@@ -206,21 +233,37 @@ export async function preencherModelo(modelo: Uint8Array, p: Personagem, propria
   for (const { de, para, titulo, antes } of CONTINUACOES) {
     const caixa = caixaDe(de)
     if (!texto[de] || !caixa || !caixaDe(para)) continue
-    const { cabe, resto } = cortarParaCaber(medir, texto[de].split('\n'), caixa)
-    if (!resto.length) continue
-    texto[de] = cabe.join('\n')
-    const continuacao = `${titulo}\n${resto.join('\n')}`
+    const { cabe, resto } = partirParaCaber(medir, texto[de], caixa)
+    if (!resto) continue
+    texto[de] = cabe
+    const continuacao = `${titulo}\n${resto}`
     texto[para] = [antes ? continuacao : '', texto[para] ?? '', antes ? '' : continuacao].filter(Boolean).join('\n\n')
+  }
+  // O que ainda não couber (história longa, muitos traços) continua em páginas novas.
+  const sobras: [string, string][] = []
+  for (const [nome, valor] of Object.entries(texto)) {
+    const caixa = caixaDe(nome)
+    if (!caixa || !form.getTextField(nome).isMultiline() || cabeNaCaixa(medir, valor, caixa, 6)) continue
+    // Uma linha da caixa fica para o aviso.
+    const { cabe, resto } = partirParaCaber(medir, valor, { width: caixa.width, height: Math.abs(caixa.height) - 7 })
+    texto[nome] = `${cabe}\n${AVISO_DE_CONTINUACAO}`
+    sobras.push([nome, resto])
   }
   for (const [nome, valor] of Object.entries(texto)) {
     try {
       const campo = form.getTextField(nome)
       const caixa = campo.acroField.getWidgets()[0]?.getRectangle()
       // Campo de várias linhas vem com letra automática enorme: escolhe o maior tamanho em que o texto cabe.
-      if (campo.isMultiline()) campo.setFontSize(tamanhoQueCabe(medir, valor, caixa))
-      else if (propria && caixa) campo.setFontSize(tamanhoDeUmaLinha(campo, valor, caixa, medir))
+      let escrito = valor
+      if (campo.isMultiline()) {
+        const tamanho = tamanhoQueCabe(medir, valor, caixa)
+        campo.setFontSize(tamanho)
+        // Parágrafo comprido já vai quebrado: a biblioteca leva minutos para quebrar um sozinha.
+        if (caixa && valor.split('\n').some((l) => l.length > 200))
+          escrito = quebrarEmLinhas(medir, valor, tamanho, Math.abs(caixa.width) - 2).join('\n')
+      } else if (propria && caixa) campo.setFontSize(tamanhoDeUmaLinha(campo, valor, caixa, medir))
       else if (ehNomeDeMagia(nome) && caixa && medir(valor, TAMANHO_DA_MAGIA) <= caixa.width - 4) campo.setFontSize(TAMANHO_DA_MAGIA)
-      campo.setText(valor)
+      campo.setText(escrito)
     } catch {
       /* o modelo não tem esse campo */
     }
@@ -232,7 +275,11 @@ export async function preencherModelo(modelo: Uint8Array, p: Personagem, propria
       /* o modelo não tem essa caixa */
     }
   }
-  if (aparencia && !propria) await escreverAparencia(doc, form, aparencia)
+  if (aparencia && !propria) {
+    const resto = await escreverAparencia(doc, form, aparencia)
+    if (resto) sobras.push(['Aparência do Personagem', resto])
+  }
+  await paginasDeContinuacao(doc, paraWinAnsi(p.nome, suportados), sobras, medir)
   return doc.save()
 }
 
