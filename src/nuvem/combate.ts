@@ -2,6 +2,7 @@
  * Combate ao vivo no Supabase (migração 0010). As regras de quem vê o quê estão no banco:
  * jogadores nunca recebem vida, CA nem condições dos monstros (segredos_do_combate).
  */
+import { nomeDeCanal } from './canal'
 import { iniciativaDoMonstro } from '../regras/dnd5e/dados/monstros/busca'
 import { nomesNumerados, ordenarParticipantes, proximoTurno, rolarPV, turnoDepoisDeRemover } from '../combate/regras'
 import type { Monstro } from '../regras/dnd5e/dados/monstros/tipos'
@@ -189,7 +190,7 @@ export function ouvirCombate(campanhaId: string, aoMudar: () => void): () => voi
   let parado = false
   void obterCliente().then((c) => {
     if (parado) return
-    let canal = c.channel(`combate:${campanhaId}`)
+    let canal = c.channel(nomeDeCanal(`combate:${campanhaId}`))
     for (const tabela of ['combates', 'participantes', 'segredos_do_combate', 'ajustes_de_vida', 'historico_do_combate'])
       canal = canal.on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => aoMudar())
     canal.subscribe()
@@ -296,6 +297,11 @@ export async function passarTurno(estado: EstadoDoCombate) {
   await chamar((c) => c.from('combates').update({ vez, rodada }).eq('id', cb.id))
 }
 
+/** Desfazer a troca de turno: volta a vez e a rodada ao que eram. */
+export async function voltarTurno(combateId: string, vez: string | null, rodada: number) {
+  await chamar((c) => c.from('combates').update({ vez, rodada }).eq('id', combateId))
+}
+
 /**
  * Qualquer pessoa da mesa traz de volta quem morreu (três falhas, 0 PV): o banco devolve 1 PV na linha e deixa um ajuste
  * de +1 PV que o aparelho da dona aplica na ficha. Só vale para quem está morto.
@@ -319,7 +325,7 @@ export function ouvirMeusAjustes(aoChegar: () => void): () => void {
   void obterCliente().then((c) => {
     if (parado) return
     const canal = c
-      .channel('meus-ajustes')
+      .channel(nomeDeCanal('meus-ajustes'))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ajustes_de_vida' }, () => aoChegar())
       .subscribe()
     parar = () => void c.removeChannel(canal)

@@ -37,6 +37,27 @@ test.describe('ferramentas do mestre no combate', () => {
     await expect(page.getByText('Capitã Lia: Amedrontado acabou.')).toBeVisible()
   })
 
+  test('Desfazer volta a troca de turno, com a condição que acabou nela', async ({ page }) => {
+    const nuvem = await abrir(page, [aliado('lia', 'Capitã Lia'), aliado('rex', 'Rex', 10, { iniciativa: 5 })], { vez: 'lia' })
+    const combate = () => nuvem.tabela('combates')[0]!
+    const condicoes = () => nuvem.tabela('participantes').find((x) => x.id === 'lia')!.condicoes
+    await botao(page, 'Condições de Capitã Lia').click()
+    await page.getByRole('checkbox', { name: 'Amedrontado' }).click()
+    await page.getByLabel('Rodadas de Amedrontado em Capitã Lia').fill('1')
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    await botao(page, 'Tirar 1 PV de Capitã Lia').click()
+    await expect.poll(() => pv(nuvem, 'lia')).toBe(9)
+    await botao(page, 'Próximo turno').click()
+    await expect.poll(() => combate().vez).toBe('rex')
+    await botao(page, 'Desfazer').click()
+    await expect.poll(() => combate().vez).toBe('lia')
+    await expect.poll(condicoes).toEqual(['Amedrontado'])
+    await expect(page.getByText('Amedrontado (1)')).toBeVisible()
+    expect(pv(nuvem, 'lia')).toBe(9)
+    await botao(page, 'Desfazer').click()
+    await expect.poll(() => pv(nuvem, 'lia')).toBe(10)
+  })
+
   test('quem concentra e toma dano pede teste de Constituição; cair acaba a concentração', async ({ page }) => {
     await abrir(page, [aliado('lia', 'Capitã Lia', 3)])
     await botao(page, 'Condições de Capitã Lia').click()

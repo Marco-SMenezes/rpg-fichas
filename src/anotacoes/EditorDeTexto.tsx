@@ -166,7 +166,10 @@ export function EditorDeTexto({ valorInicial, editavel, alvos, imagens, aoSalvar
         underline: false,
       }),
       TaskList,
-      TaskItem.configure({ nested: false }),
+      TaskItem.configure({
+        nested: false,
+        a11y: { checkboxLabel: (no) => (no.textContent ? `Tarefa: ${no.textContent}` : 'Tarefa sem texto') },
+      }),
       Placeholder.configure({ placeholder: 'Escreva aqui… Use @ para citar um personagem e [[ para ligar outra anotação.' }),
       Imagem,
       MarcasDoTexto(() => alvosRef.current),
