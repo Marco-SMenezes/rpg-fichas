@@ -52,7 +52,7 @@ import { desenharCidade } from '../../../mapas/desenhoCidade'
 import { porMata, RAIO_DO_PINCEL, type Quantidade } from '../../../mapas/floresta'
 import type { Ponto } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
-import { apagarMapa, criarMapa, publicarRegiao, salvarMapa, type CidadeSalva } from '../../../nuvem/mapas'
+import { apagarMapa, criarMapa, publicarRegiao, salvarMapa, type CidadeSalva, type RegiaoSalva } from '../../../nuvem/mapas'
 import { Dialogo } from '../../componentes/Dialogo'
 import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
@@ -60,6 +60,7 @@ import { gravacao } from './gravacao'
 import { InterioresDaCidade, semTeto } from './InterioresDaCidade'
 import { DesenhoDaPeca, MenuDaCidade, ORDEM_DAS_FERRAMENTAS, type FerramentaDeCidade, type FormaDeApagar, type FormaDeMuralha } from './MenuDaCidade'
 import { sortear } from './NovaCidade'
+import { daCidade, daRegiao, naRegiao } from '../../../mapas/ligacao'
 import { SeletorDeCor } from './SeletorDeCor'
 import { useTelaLarga } from '../../useTelaLarga'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
@@ -83,11 +84,22 @@ const OCUPADO = 'Não cabe aí: já tem algo nesses quadrados.'
 const NA_MURALHA = 'Não cabe aí: tem muralha.'
 const NO_MAR = 'Não cabe aí: é mar.'
 
-export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: CidadeSalva; mapas: Record<string, Mapa> }) {
+export function EditorDeCidade({
+  c,
+  salva,
+  mapas,
+  regioes,
+}: {
+  c: MinhaCampanha
+  salva: CidadeSalva
+  mapas: Record<string, Mapa>
+  regioes: RegiaoSalva[]
+}) {
   const [interiores, setInteriores] = useState(mapas)
   const interioresAgora = useRef(interiores)
   interioresAgora.current = interiores
   const [criando, setCriando] = useState(false)
+  const [perguntando, setPerguntando] = useState(false)
   const larga = useTelaLarga()
   const [ajustes, setAjustes] = useState(false)
   const [cidade, setCidade] = useState(salva.dados)
@@ -174,6 +186,26 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   const gravado = useRef(atual.current)
   atual.current = { nome, cidade }
   const fila = useRef(Promise.resolve())
+  /** As regiões que têm esta cidade num lugar: o rio, a estrada e o mar daqui vão para lá. */
+  const ligadas = useRef(regioes)
+  const levarARegiao = async (antes: Cidade, depois: Cidade) => {
+    for (const regiao of ligadas.current) {
+      const lugar = regiao.dados.lugares.find((l) => l.cidadeId === salva.id)
+      if (!lugar) continue
+      const nova = naRegiao(regiao.dados, lugar, daCidade(antes), daCidade(depois), depois)
+      if (nova === regiao.dados) continue
+      await salvarMapa(regiao.id, regiao.nome, nova)
+      if (nova.jogadores) await publicarRegiao(salva.campanha_id, regiao.id, regiao.nome, nova)
+      ligadas.current = ligadas.current.map((r) => (r === regiao ? { ...r, dados: nova } : r))
+    }
+  }
+  /** O que a região tem em volta desta cidade, para gerar de novo sem perder o rio e as estradas dela. */
+  const daDona = () => {
+    for (const regiao of ligadas.current) {
+      const lugar = regiao.dados.lugares.find((l) => l.cidadeId === salva.id)
+      if (lugar) return daRegiao(regiao.dados, lugar, cidade)
+    }
+  }
   const gravar = useRef(() => {
     fila.current = fila.current.then(async () => {
       const v = atual.current
@@ -184,6 +216,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
         // Os jogadores recebem a mudança, ou perdem o mapa se o mestre desmarcou.
         if (v.cidade.jogadores || gravado.current.cidade.jogadores)
           await publicarRegiao(salva.campanha_id, salva.id, v.nome, v.cidade, interioresAgora.current)
+        await levarARegiao(gravado.current.cidade, v.cidade)
         gravado.current = v
         setEstado('Salvo')
         setErro('')
@@ -526,13 +559,14 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
   }
 
   /** Gera o mapa do interior e liga na construção; ela continua com teto. */
-  const criarInterior = async () => {
+  const criarInterior = async (vazio: boolean) => {
+    setPerguntando(false)
     if (!escolhida || criando) return
     const peca = escolhida
     setCriando(true)
     try {
       const nomeDaCasa = peca.nome || TIPOS_DE_PECA.find((t) => t.tipo === peca.tipo)!.nome
-      const m = await criarMapa(c.id, `${nomeDaCasa} · ${nome}`.slice(0, 80), gerarInterior(peca))
+      const m = await criarMapa(c.id, `${nomeDaCasa} · ${nome}`.slice(0, 80), gerarInterior(peca, vazio))
       setInteriores((i) => ({ ...i, [m.id]: m.dados }))
       const nova = { ...peca, interior: m.id }
       mudar({ ...atual.current.cidade, pecas: atual.current.cidade.pecas.map((x) => (x === peca ? nova : x)) })
@@ -848,7 +882,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
                       </button>
                     </>
                   ) : (
-                    <button type="button" className="botao" disabled={criando} onClick={() => void criarInterior()}>
+                    <button type="button" className="botao" disabled={criando} onClick={() => setPerguntando(true)}>
                       <Icone nome="mais" />
                       {criando ? 'Criando…' : 'Criar interior'}
                     </button>
@@ -908,7 +942,7 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
                 className="botao"
                 onClick={() => {
                   // A cidade nova nasce no tamanho de sempre e depois ganha o deste mapa, crescendo para longe do mar.
-                  const gerada = gerarCidade({ ...cidade.gerada!, visao: cidade.visao, deCima: cidade.deCima }, sortear())
+                  const gerada = gerarCidade({ ...cidade.gerada!, visao: cidade.visao, deCima: cidade.deCima, da: daDona() }, sortear())
                   const mar = gerada.mar
                   mudar({
                     ...redimensionarCidade(
@@ -996,6 +1030,23 @@ export function EditorDeCidade({ c, salva, mapas }: { c: MinhaCampanha; salva: C
         }
       >
         <p>O desenho não volta.</p>
+      </Dialogo>
+      <Dialogo
+        aberto={perguntando}
+        titulo="Como começa o interior?"
+        aoFechar={() => setPerguntando(false)}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={() => void criarInterior(true)}>
+              Cômodo vazio
+            </button>
+            <button type="button" className="botao botao--primario" onClick={() => void criarInterior(false)}>
+              Cômodos e móveis
+            </button>
+          </>
+        }
+      >
+        <p>Os dois têm a porta e o formato da casa, e dá para mudar tudo depois.</p>
       </Dialogo>
     </section>
   )

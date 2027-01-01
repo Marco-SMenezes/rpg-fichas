@@ -224,10 +224,18 @@ const PLANTAS: Record<string, Planta> = {
 
 export const temInterior = (p: Pick<Peca, 'tipo'>) => CONSTRUCOES.includes(p.tipo)
 
-export function gerarInterior(p: Pick<Peca, 'tipo' | 'formato'>): Mapa {
+/** O puxado da casa de fora: um cômodo a mais do lado direito, do mesmo jeito que aparece na cidade. */
+const ANEXO = { l: 3, a: 4 }
+
+/** `vazio`: só o contorno, a porta da rua e as janelas, para o mestre montar por dentro. */
+export function gerarInterior(p: Pick<Peca, 'tipo' | 'formato'>, vazio = false): Mapa {
   const planta = PLANTAS[p.tipo] ?? PLANTAS.casa!
   const { l, a, piso } = planta
-  const m = mapaVazio(l + 2, a + 2)
+  const puxado = p.formato === 'puxado' && !planta.redonda
+  const m = mapaVazio(l + 2 + (puxado ? ANEXO.l : 0), a + 2)
+  /** A primeira fileira do puxado. */
+  const ay = Math.floor((a - ANEXO.a) / 2) + 1
+  const noAnexo = (x: number, y: number) => puxado && x > l && x <= l + ANEXO.l && y >= ay && y < ay + ANEXO.a
   const redonda = planta.redonda || p.formato === 'redonda'
   const cantos: [number, number][] = [
     [1, 1],
@@ -239,14 +247,28 @@ export function gerarInterior(p: Pick<Peca, 'tipo' | 'formato'>): Mapa {
   let materiais = ''
   for (let y = 0; y < m.altura; y++)
     for (let x = 0; x < m.largura; x++) {
-      const dentro = x >= 1 && x <= l && y >= 1 && y <= a
+      const dentro = (x >= 1 && x <= l && y >= 1 && y <= a) || noAnexo(x, y)
       chao += dentro ? 'p' : ' '
       materiais += dentro && piso !== 'p' ? piso : ' '
     }
+  // A porta da rua e as janelas ficam no contorno; o resto é de dentro.
+  const noContorno = (k: string) => {
+    const [x, y, lado] = k.split(',')
+    return lado === 'v' ? +x! === 1 || +x! === l + 1 : +y! === 1 || +y! === a + 1
+  }
   const bordas: Mapa['bordas'] = {}
-  for (const k of planta.paredes ?? []) bordas[k] = 'parede'
-  for (const k of planta.portas) bordas[k] = 'porta'
+  if (!vazio) for (const k of planta.paredes ?? []) bordas[k] = 'parede'
+  for (const k of planta.portas) if (!vazio || noContorno(k)) bordas[k] = 'porta'
   for (const k of planta.janelas) bordas[k] = 'janela'
+  const objetos = vazio ? [] : [...planta.objetos]
+  if (puxado) {
+    // O que havia na parede que agora dá para o puxado sai; entra a porta dele.
+    for (let y = ay; y < ay + ANEXO.a; y++) delete bordas[`${l + 1},${y},v`]
+    for (let y = ay; y < ay + ANEXO.a; y++) bordas[`${l + 1},${y},v`] = 'parede'
+    bordas[`${l + 1},${ay + 1},v`] = 'porta'
+    bordas[`${l + ANEXO.l + 1},${ay + 1},v`] = 'janela'
+    if (!vazio) objetos.push(['barril', l + ANEXO.l, ay], ['bau', l + ANEXO.l, ay + ANEXO.a - 1])
+  }
   // O que ficaria no canto cortado sai.
   const noCanto = (x: number, y: number) => redonda && cantos.some(([cx, cy]) => cx === x && cy === y)
   return {
@@ -254,7 +276,7 @@ export function gerarInterior(p: Pick<Peca, 'tipo' | 'formato'>): Mapa {
     chao,
     ...(piso !== 'p' && { materiais }),
     bordas,
-    objetos: planta.objetos.filter(([, x, y]) => !noCanto(x, y)).map(([tipo, x, y, giro]) => ({ tipo, x, y, ...(giro && { giro }) })),
+    objetos: objetos.filter(([, x, y]) => !noCanto(x, y)).map(([tipo, x, y, giro]) => ({ tipo, x, y, ...(giro && { giro }) })),
     ...(redonda && { cantos: cantos.map(([x, y]) => `${x},${y}`) }),
     muro: planta.muro,
     fundo: 'grama',

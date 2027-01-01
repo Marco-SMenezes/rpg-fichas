@@ -371,3 +371,37 @@ test('aproximar e escolher um lugar não redesenham o mapa de região inteiro', 
   await page.waitForTimeout(500)
   expect(await telas()).toBe(antes)
 })
+
+test('a cidade criada num lugar nasce com o rio da região, e o que muda nela volta', async ({ page }) => {
+  // Dois mapas grandes desenhados um depois do outro.
+  test.slow()
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  type Linha = { dados: { regiao?: 1; cidade?: 1; rios: { x: number; y: number }[][]; mar?: string; terreno: string } }
+  const linha = (qual: 'regiao' | 'cidade') => (nuvem.tabela('mapas') as Linha[]).find((m) => m.dados[qual])!.dados
+
+  await page.getByRole('button', { name: 'Rio', exact: true }).click()
+  await arrastar(page, [0.45, 0.2], [0.45, 0.8])
+  await expect.poll(() => linha('regiao').rios.length).toBe(1)
+  await page.getByRole('button', { name: 'Lugar', exact: true }).click()
+  await arrastar(page, [0.5, 0.5], [0.5, 0.5])
+  await page.getByLabel('Nome do lugar').fill('Pedravale')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await arrastar(page, [0.5, 0.5], [0.5, 0.5])
+  await page.getByRole('button', { name: 'Criar a cidade' }).click()
+  await expect(page.getByText('O rio, o mar e as estradas vêm do mapa de região.')).toBeVisible()
+  await page.getByRole('button', { name: 'Gerar' }).click()
+  await expect.poll(() => linha('cidade')?.rios.length).toBe(1)
+  // À esquerda do lugar, como na região.
+  expect(linha('cidade').rios[0]!.every((p) => p.x < 500)).toBe(true)
+
+  // O mar posto na cidade aparece na região.
+  await expect(page.getByRole('img', { name: 'Mapa Pedravale' })).toBeVisible()
+  await abrirAjustes(page)
+  await page.getByRole('group', { name: 'Mar' }).getByRole('button', { name: 'Direita' }).click()
+  await expect.poll(() => linha('regiao').terreno.includes('a')).toBe(true)
+  expect(erros).toEqual([])
+})

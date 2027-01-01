@@ -272,6 +272,8 @@ export interface Cidade {
   interiores?: Record<string, Mapa>
   cidade: 1
   visao: VisaoDaCidade
+  /** Ligada a um lugar de uma região: o rio que vem de lá esconde o que estiver no caminho. */
+  ligada?: true
   /** Só na vista escura: olhar de cima em vez de frente. */
   deCima?: boolean
   ruas: PontoDoTraco[][]
@@ -385,6 +387,7 @@ export function normalizarCidade(dados: unknown): Cidade {
     cidade: 1,
     visao: VISOES.find((v) => v.tipo === d.visao)?.tipo ?? 'pintado',
     ...((d.deCima === true || (d.visao as string) === 'cima') && { deCima: true }),
+    ...(d.ligada === true && { ligada: true as const }),
     ruas: tracos(d.ruas),
     rios: tracos(d.rios),
     muralhas: tracos(d.muralhas),
@@ -556,7 +559,8 @@ export const dentroDoMar = (c: Pick<Cidade, 'mar' | 'largura' | 'altura'>, p: Pi
   noMar(c, p, raioDaPeca(p) * 0.6)
 
 /** O que continua guardado mas não é desenhado nem tocado. */
-export const escondida = (c: Pick<Cidade, 'muralhas' | 'mar'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) => naMuralha(c, p) || dentroDoMar(c, p)
+export const escondida = (c: Pick<Cidade, 'muralhas' | 'mar' | 'rios' | 'ligada'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) =>
+  naMuralha(c, p) || dentroDoMar(c, p) || (!!c.ligada && p.tipo !== 'praca' && c.rios.some((l) => distanciaAoTraco(p, l) < larguraDoTraco('rios', l) / 2 + 10))
 
 /**
  * A árvore que atravessaria a muralha, no pé ou pela copa: não é desenhada nem tocada. Continua guardada e volta
@@ -1046,7 +1050,12 @@ function pontosDoChao(r: Chao): Ponto[] {
 const chaoDaTorre = (t: Ponto): Chao => ({ x0: t.x - 30, x1: t.x + 30, y0: t.y - 78, y1: t.y + 20 })
 
 export function gerarCidade(
-  o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; visao: VisaoDaCidade; deCima?: boolean; quantas?: Partial<Quantidades> },
+  o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; visao: VisaoDaCidade
+    deCima?: boolean
+    quantas?: Partial<Quantidades>
+    /** O que a região tem em volta do lugar: o rio, o mar e as estradas vêm de lá. */
+    da?: { rios: Ponto[][]; estradas: Ponto[][]; mar?: LadoDoMar }
+  },
   semente: number,
 ): Cidade {
   let estado = (Math.abs(Math.round(semente)) % 2147483645) + 1
@@ -1059,20 +1068,23 @@ export function gerarCidade(
   const c: Cidade = { ...cidadeVazia(o.visao), ...(o.deCima && { deCima: true }) }
   c.gerada = { tamanho: o.tamanho, muralha: o.muralha, rio: o.rio, ...(o.mar && { mar: o.mar }), ...(o.quantas && { quantas: o.quantas }) }
   const quantas = { ...quantidadesDe(o.tamanho, o.muralha), ...o.quantas }
-  if (o.mar) c.mar = o.mar
-  const meio = { x: 500 + R(-40, 40), y: (o.rio && !o.mar ? 590 : 650) + R(-40, 40) }
+  const mar = o.da ? o.da.mar : o.mar
+  if (mar) c.mar = mar
+  if (o.da) c.ligada = true
+  const meio = o.da ? { x: 500, y: 650 } : { x: 500 + R(-40, 40), y: (o.rio && !o.mar ? 590 : 650) + R(-40, 40) }
   // Na costa, a cidade se afasta um pouco da água.
-  if (o.mar === 'cima') meio.y += 70
-  if (o.mar === 'baixo') meio.y -= 70
-  if (o.mar === 'esquerda') meio.x += 70
-  if (o.mar === 'direita') meio.x -= 70
+  if (!o.da && o.mar === 'cima') meio.y += 70
+  if (!o.da && o.mar === 'baixo') meio.y -= 70
+  if (!o.da && o.mar === 'esquerda') meio.x += 70
+  if (!o.da && o.mar === 'direita') meio.x -= 70
   const alcance = { aldeia: { x: 330, y: 360 }, vila: { x: 400, y: 450 }, cidade: { x: 440, y: 540 } }[o.tamanho]
 
   const preso = (p: Ponto): Ponto => ({
     x: Math.round(Math.max(0, Math.min(LARGURA_DA_CIDADE, p.x))),
     y: Math.round(Math.max(0, Math.min(ALTURA_DA_CIDADE, p.y))),
   })
-  if (o.rio && o.mar) {
+  if (o.da) c.rios = o.da.rios
+  else if (o.rio && o.mar) {
     // O rio desce da terra e deságua no mar, passando ao lado do centro.
     const deitado = o.mar === 'cima' || o.mar === 'baixo'
     const aoLongo = deitado ? meio.x : meio.y
@@ -1107,7 +1119,10 @@ export function gerarCidade(
   // Ruas que saem da praça até a beira, com curvas; na vila e na cidade, voltas ligando umas às outras.
   const saidas = o.tamanho === 'aldeia' ? 3 : 4
   const giro = R(0, Math.PI * 2)
-  for (let i = 0; i < saidas; i++) {
+  // As estradas que chegam pela região tomam o lugar das ruas sorteadas.
+  const prontas = o.da?.estradas ?? []
+  c.ruas.push(...prontas)
+  for (let i = 0; i < (prontas.length ? 0 : saidas); i++) {
     const a = giro + (i / saidas) * Math.PI * 2 + R(-0.3, 0.3)
     const rua = [preso(meio)]
     for (let k = 1; k <= 5; k++) {
@@ -1130,9 +1145,9 @@ export function gerarCidade(
     }
     if (rua.length > 1) c.ruas.push(rua)
   }
-  if (o.mar) {
+  if (c.mar) {
     // Uma rua desce até o mar e entra nele: o trapiche.
-    const ate = costaDoMar(o.mar, 110)
+    const ate = costaDoMar(c.mar, 110)
     const fim = ate.reduce((a, b) => (distancia(a, meio, meio) < distancia(b, meio, meio) ? a : b))
     c.ruas.push([preso(meio), preso({ x: (meio.x + fim.x) / 2, y: (meio.y + fim.y) / 2 }), preso(fim)])
   }

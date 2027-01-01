@@ -1,5 +1,5 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, useMemo } from 'react'
 import { CELULA, ESCALA_DO_RASCUNHO, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe, PORTE } from '../../../mapas/desenhoRegiao'
 import { LADOS, desenharPovoado } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
@@ -35,6 +35,7 @@ import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { BarraDaRegiao, MenuDaRegiao, PINCEIS } from './MenuDaRegiao'
 import { NovaCidade } from './NovaCidade'
+import { daRegiao, naCidade } from '../../../mapas/ligacao'
 import { TamanhoDoMapa } from './TamanhoDoMapa'
 import { RosaDosVentos } from './RosaDosVentos'
 import { ListaDeNumeros } from './ListaDeNumeros'
@@ -114,14 +115,15 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       vivo = false
     }
   }, [])
+  const miniaturas = useMemo(() => Object.fromEntries(cidades.map((m) => [m.id, m.dados])), [cidades])
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharRegiao(tela.current!, regiao, origem ?? marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined, true, perto)
+      desenharRegiao(tela.current!, regiao, origem ?? marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined, true, perto, miniaturas)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
-  }, [regiao, pronto, marcado, origem, perto])
+  }, [regiao, pronto, marcado, origem, perto, miniaturas])
 
   const mudar = (nova: Regiao) => {
     if (nova === regiao) return false
@@ -135,6 +137,20 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const gravado = useRef(atual.current)
   atual.current = { nome, regiao }
   const fila = useRef(Promise.resolve())
+  /** O que mudou de rio, estrada ou mar em volta de um lugar vai para o mapa da cidade dele. */
+  const ligadas = useRef(cidades)
+  const levarAsCidades = async (antes: Regiao, depois: Regiao) => {
+    for (const lugar of depois.lugares) {
+      const cidade = lugar.cidadeId && ligadas.current.find((m) => m.id === lugar.cidadeId)
+      const velho = antes.lugares.find((l) => l.cidadeId === lugar.cidadeId)
+      if (!cidade || !velho) continue
+      const nova = naCidade(cidade.dados, daRegiao(antes, velho, cidade.dados), daRegiao(depois, lugar, cidade.dados))
+      if (nova === cidade.dados) continue
+      await salvarMapa(cidade.id, cidade.nome, nova)
+      if (nova.jogadores) await publicarRegiao(c.id, cidade.id, cidade.nome, nova, Object.fromEntries(mapas.map((m) => [m.id, m.dados])))
+      ligadas.current = ligadas.current.map((m) => (m === cidade ? { ...m, dados: nova } : m))
+    }
+  }
   const gravar = useRef(() => {
     fila.current = fila.current.then(async () => {
       const v = atual.current
@@ -144,6 +160,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
         await salvarMapa(salva.id, v.nome, v.regiao)
         // Os jogadores recebem a mudança, ou perdem o mapa se o mestre desmarcou.
         if (v.regiao.jogadores || gravado.current.regiao.jogadores) await publicarRegiao(c.id, salva.id, v.nome, v.regiao)
+        await levarAsCidades(gravado.current.regiao, v.regiao)
         gravado.current = v
         setEstado('Salvo')
         setErro('')
@@ -662,6 +679,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
           tamanhoInicial={criandoCidade.tipo === 'cidade' ? 'cidade' : criandoCidade.tipo === 'aldeia' ? 'aldeia' : 'vila'}
           visaoInicial={regiao.estilo === 'pergaminho' ? 'mao' : 'pintado'}
           deCimaInicial={regiao.casas === 'cima'}
+          da={daRegiao(regiao, criandoCidade)}
           aoFechar={() => setCriandoCidade(null)}
           aoCriar={(d) => {
             setCriandoCidade(null)

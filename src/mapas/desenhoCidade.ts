@@ -20,6 +20,7 @@ import {
   trechosSobreAgua,
   portoesDa,
   type Cidade,
+  type Medidas,
   type Peca,
 } from './cidade'
 import {
@@ -38,7 +39,7 @@ import {
 import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
 import { cantoDoNome } from './nomes'
-import { AREIA, corDaAgua, distancias, fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
+import { AREIA, corDaAgua, distancias, fbm, mistura, papel, porPixel, suave, texto, torto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 /** Pixels do canvas por unidade do desenho. */
@@ -69,6 +70,30 @@ function chao(visao: Visao, largura: number, altura: number) {
 }
 
 const curva = (l: Ponto[]) => suave(l.map((p) => [p.x, p.y] as XY))
+/** A ponta que chega à beira segue para fora do mapa: rio e estrada continuam, não acabam ali. */
+export function ateFora(l: Ponto[], c: Medidas): Ponto[] {
+  if (l.length < 2) return l
+  const [L, A] = [larguraDa(c), alturaDa(c)]
+  const alem = (p: Ponto, antes: Ponto): Ponto | null => {
+    const bordas = [
+      [p.x, -1, 0],
+      [L - p.x, 1, 0],
+      [p.y, 0, -1],
+      [A - p.y, 0, 1],
+    ] as const
+    const [d, nx, ny] = [...bordas].sort((a, b) => a[0] - b[0])[0]!
+    if (d > 45) return null
+    const n = Math.hypot(p.x - antes.x, p.y - antes.y) || 1
+    let [x, y] = [(p.x - antes.x) / n, (p.y - antes.y) / n]
+    // Quase de lado para a beira: sai reto por ela.
+    if (x * nx + y * ny < 0.35) [x, y] = [nx, ny]
+    const passo = (Math.max(0, d) + 60) / (x * nx + y * ny)
+    return { x: p.x + x * passo, y: p.y + y * passo }
+  }
+  const antes = alem(l[0]!, l[1]!)
+  const depois = alem(l[l.length - 1]!, l[l.length - 2]!)
+  return [...(antes ? [antes] : []), ...l, ...(depois ? [depois] : [])]
+}
 function caminho(g: Ctx, p: XY[]) {
   g.beginPath()
   p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]))
@@ -82,6 +107,8 @@ function riscar(g: Ctx, p: XY[], cor: string, largura: number) {
 
 /** Pixels da água pintada por unidade do mapa: a beira é irregular, não precisa de mais. */
 const RES_DA_AGUA = 0.6
+/** Quanto da curva das margens da região vale na cidade: inteira, a água entraria nas casas da beira. */
+const MEANDRO = 0.7
 let aguaGuardada: { chave: string; tela: HTMLCanvasElement } | null = null
 
 /** No visual normal, rio e mar são os do mapa de região: fundo escuro, beira clara com espuma e areia. */
@@ -119,8 +146,9 @@ function aguaPintada(c: Cidade, rios: XY[][], larguras: number[]) {
     for (let x = 0; x < w; x++, i++) {
       const X = x / RES_DA_AGUA
       const Y = y / RES_DA_AGUA
-      const bx = x + Math.round((fbm(X / 17 + 11, Y / 17, 3) - 0.44) * 9 * RES_DA_AGUA)
-      const by = y + Math.round((fbm(X / 17, Y / 17 + 29, 3) - 0.44) * 9 * RES_DA_AGUA)
+      const [dx, dy] = torto(X, Y)
+      const bx = x + Math.round((dx * MEANDRO + (fbm(X / 17 + 11, Y / 17, 3) - 0.44) * 9) * RES_DA_AGUA)
+      const by = y + Math.round((dy * MEANDRO + (fbm(X / 17, Y / 17 + 29, 3) - 0.44) * 9) * RES_DA_AGUA)
       agua[i] = olhar(deTudo, bx, by) ? 1 : 0
       aberto[i] = olhar(doMar, bx, by) ? 1 : 0
     }
@@ -136,11 +164,11 @@ function aguaPintada(c: Cidade, rios: XY[][], larguras: number[]) {
   const im = g.createImageData(w, h)
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) {
-      const areia = 1 - ateAgua[i]! / 14
+      const areia = 1 - ateAgua[i]! / 24
       if (!agua[i] && areia <= 0) continue
       // Na foz o rio tem os tons do mar; rio acima, escurece.
       const funda = ateTerra[i]! * (aberto[i] ? 1 : 1 + 0.7 * Math.min(1, ateMar ? ateMar[i]! / 60 : 1))
-      const cor = agua[i] ? corDaAgua(funda, x / RES_DA_AGUA, y / RES_DA_AGUA) : AREIA
+      const cor = agua[i] ? corDaAgua(funda, x / RES_DA_AGUA / 2, y / RES_DA_AGUA / 2) : AREIA
       im.data.set([cor[0]!, cor[1]!, cor[2]!, agua[i] ? 255 : Math.round(areia * 255)], i * 4)
     }
   g.putImageData(im, 0, 0)
@@ -243,6 +271,60 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean,
 /** O último desenho pedido a cada tela, para refazer quando as texturas da vista escura chegarem. */
 const pedidos = new WeakMap<HTMLCanvasElement, () => void>()
 
+/**
+ * O chão das ruas e da praça. O mapa de região usa o mesmo, encolhido, nas estradas dele.
+ * Uma só camada de pedras em todo o calçamento: cada lugar do chão tem a sua pedrinha ou não tem, passe por
+ * ali uma rua, três ou a praça. Assim as ruas que se tocam viram uma, e repassar por cima não muda nada.
+ */
+export function calcamento(g: Ctx, ruas: XY[][], larguras: number[], pracas: Peca[] = [], mao = false) {
+  const borda = mao ? 'rgba(59,42,26,.55)' : 'rgba(70,52,30,.45)'
+  const calcada = mao ? '#d4bd8c' : '#bfa67a'
+  const largo = (p: Peca, sobra: number) => {
+    const r = raioDaPeca(p)
+    g.beginPath()
+    g.ellipse(p.x, p.y, r + sobra, r * 0.8 + sobra, 0, 0, 7)
+    g.fill()
+  }
+  g.lineCap = g.lineJoin = 'round'
+  ruas.forEach((l, n) => riscar(g, l, borda, larguras[n]! + 5))
+  g.fillStyle = borda
+  for (const p of pracas) largo(p, 2.5)
+  g.fillStyle = calcada
+  for (const p of pracas) largo(p, 0)
+  ruas.forEach((l, n) => riscar(g, l, calcada, larguras[n]!))
+  const PASSO = 9
+  const calcado = new Set<string>()
+  const calcar = (x0: number, y0: number, x1: number, y1: number, dentro: (x: number, y: number) => boolean) => {
+    for (let i = Math.floor(x0 / PASSO); i <= x1 / PASSO; i++)
+      for (let j = Math.floor(y0 / PASSO); j <= y1 / PASSO; j++) if (dentro(i * PASSO, j * PASSO)) calcado.add(`${i} ${j}`)
+  }
+  ruas.forEach((l, n) => {
+    const r = larguras[n]! / 2 - 3
+    for (let k = 1; k < l.length; k++) {
+      const [[ax, ay], [bx, by]] = [l[k - 1]!, l[k]!]
+      const d2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1
+      calcar(Math.min(ax, bx) - r, Math.min(ay, by) - r, Math.max(ax, bx) + r, Math.max(ay, by) + r, (x, y) => {
+        const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / d2))
+        return Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t) <= r
+      })
+    }
+  })
+  for (const p of pracas) {
+    const r = raioDaPeca(p) - 4
+    calcar(p.x - r, p.y - r, p.x + r, p.y + r, (x, y) => Math.hypot(x - p.x, (y - p.y) / 0.8) <= r)
+  }
+  for (const chave of calcado) {
+    const [i, j] = chave.split(' ').map(Number) as [number, number]
+    const s = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 101
+    // Uma parte fica sem pedra, para não virar malha.
+    if (!(s % 5)) continue
+    g.fillStyle = s % 2 ? 'rgba(240,224,184,.6)' : 'rgba(96,76,48,.3)'
+    g.beginPath()
+    g.ellipse(i * PASSO + (s % 7) - 3, j * PASSO + ((s * 3) % 7) - 3, 3.2, 2.2, s, 0, 7)
+    g.fill()
+  }
+}
+
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
 export function desenharCidade(
   canvas: HTMLCanvasElement,
@@ -251,10 +333,12 @@ export function desenharCidade(
   comGrade = false,
   /** As construções sem teto: quem desenha o interior delas é a tela, por cima. */
   semDesenho?: (p: Peca) => boolean,
+  /** A cópia que entra no mapa de região vai sem os nomes: lá quem escreve é a região. */
+  semNomes = false,
 ) {
   // Enquanto as texturas não chegam (ou se não chegarem), a vista escura aparece sem elas.
   const escuro = c.visao === 'escuro' && texturasProntas()
-  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho))
+  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho, semNomes))
   if (c.visao === 'escuro' && !escuro)
     carregarTexturas().then(
       () => pedidos.get(canvas)?.(),
@@ -287,8 +371,8 @@ export function desenharCidade(
     )
   }
 
-  const ruas = c.ruas.map(curva)
-  const rios = c.rios.map(curva)
+  const ruas = c.ruas.map((l) => curva(ateFora(l, c)))
+  const rios = c.rios.map((l) => curva(ateFora(l, c)))
   const largurasDosRios = c.rios.map((l) => larguraDoTraco('rios', l))
   agua(g, c, rios, largurasDosRios, mao, escuro ? AGUA_ESCURA : undefined)
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
@@ -299,14 +383,6 @@ export function desenharCidade(
     g.ellipse(p.x, p.y, r + sobra, r * 0.8 + sobra, 0, 0, 7)
     g.fill()
   }
-  const pedrinha = (x: number, y: number, s: number) => {
-    g.fillStyle = s % 2 ? 'rgba(240,224,184,.6)' : 'rgba(96,76,48,.3)'
-    g.beginPath()
-    g.ellipse(x, y, 3.2, 2.2, s, 0, 7)
-    g.fill()
-  }
-  const borda = mao ? 'rgba(59,42,26,.55)' : 'rgba(70,52,30,.45)'
-  const calcada = mao ? '#d4bd8c' : '#bfa67a'
   const largurasDasRuas = c.ruas.map((l) => larguraDoTraco('ruas', l))
   if (escuro) {
     // A rua se mistura com o chão: passadas cada vez mais estreitas e fortes, sem contorno.
@@ -329,43 +405,8 @@ export function desenharCidade(
     for (const p of pracas) largo(p, 0)
     g.globalAlpha = 1
     ruas.forEach((l, n) => riscar(g, l, 'rgba(70,52,32,.2)', largurasDasRuas[n]! * 0.45))
-  } else {
-    ruas.forEach((l, n) => riscar(g, l, borda, largurasDasRuas[n]! + 5))
-    g.fillStyle = borda
-    for (const p of pracas) largo(p, 2.5)
-    g.fillStyle = calcada
-    for (const p of pracas) largo(p, 0)
-    ruas.forEach((l, n) => riscar(g, l, calcada, largurasDasRuas[n]!))
   }
-  // Uma só camada de pedras em todo o calçamento: cada lugar do chão tem a sua pedrinha ou não tem, passe por
-  // ali uma rua, três ou a praça. Assim as ruas que se tocam viram uma, e repassar por cima não muda nada.
-  const PASSO = 9
-  const calcado = new Set<string>()
-  const calcar = (x0: number, y0: number, x1: number, y1: number, dentro: (x: number, y: number) => boolean) => {
-    for (let i = Math.floor(x0 / PASSO); i <= x1 / PASSO; i++)
-      for (let j = Math.floor(y0 / PASSO); j <= y1 / PASSO; j++) if (dentro(i * PASSO, j * PASSO)) calcado.add(`${i} ${j}`)
-  }
-  ruas.forEach((l, n) => {
-    const r = largurasDasRuas[n]! / 2 - 3
-    for (let k = 1; k < l.length; k++) {
-      const [[ax, ay], [bx, by]] = [l[k - 1]!, l[k]!]
-      const d2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1
-      calcar(Math.min(ax, bx) - r, Math.min(ay, by) - r, Math.max(ax, bx) + r, Math.max(ay, by) + r, (x, y) => {
-        const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / d2))
-        return Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t) <= r
-      })
-    }
-  })
-  for (const p of pracas) {
-    const r = raioDaPeca(p) - 4
-    calcar(p.x - r, p.y - r, p.x + r, p.y + r, (x, y) => Math.hypot(x - p.x, (y - p.y) / 0.8) <= r)
-  }
-  for (const chave of escuro ? [] : calcado) {
-    const [i, j] = chave.split(' ').map(Number) as [number, number]
-    const s = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 101
-    // Uma parte fica sem pedra, para não virar malha.
-    if (s % 5) pedrinha(i * PASSO + (s % 7) - 3, j * PASSO + ((s * 3) % 7) - 3, s)
-  }
+  if (!escuro) calcamento(g, ruas, largurasDasRuas, pracas, mao)
 
   const obra = pincel(g, visao, 99)
   // Onde a rua passa sobre a água, uma ponte que segue o caminho dela.
@@ -528,7 +569,7 @@ export function desenharCidade(
   const escritos: Chao[] = []
   g.font = '700 22px Alegreya, serif'
   for (const p of [...emPeDeVerdade].sort((a, b) => a.y - b.y)) {
-    if (!p.nome || p.semNome) continue
+    if (semNomes || !p.nome || p.semNome) continue
     const meia = g.measureText(p.nome).width / 2 + 4
     const onde = cantoDoNome(p, meia, escritos, casas, largura, altura)
     escritos.push(onde.caixa)
