@@ -5,8 +5,9 @@
 import { ehDeCima } from './visao'
 import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio, texturizar } from './assentar'
-import { LADOS, desenharPeca, desenharPovoado, type Visao } from './casas'
-import { CONSTRUCOES, alturaDa, escondida, larguraDa, type Cidade } from './cidade'
+import { LADOS, desenharPovoado, type Visao } from './casas'
+import { alturaDa, larguraDa, type Cidade } from './cidade'
+import { desenharCidade } from './desenhoCidade'
 import { AMPLIACAO } from './escala'
 import { plantar, type Planta } from './natureza'
 import {
@@ -95,7 +96,8 @@ function quanto(r: Regiao, letras: string, X: number, Y: number, dx: number, dy:
   const q = (a: number, b: number) => (letras.includes(celula(r, a, b)) ? 1 : 0)
   return (q(x, y) * (1 - fx) + q(x + 1, y) * fx) * (1 - fy) + (q(x, y + 1) * (1 - fx) + q(x + 1, y + 1) * fx) * fy
 }
-const torto = (X: number, Y: number): XY => [(fbm(X / 55 + 11, Y / 55, 4) - 0.47) * 56, (fbm(X / 55, Y / 55 + 29, 4) - 0.47) * 56]
+/** O desenho das margens do pintado: a costa e o rio serpenteiam, na região e na cidade. */
+export const torto = (X: number, Y: number): XY => [(fbm(X / 55 + 11, Y / 55, 4) - 0.47) * 56, (fbm(X / 55, Y / 55 + 29, 4) - 0.47) * 56]
 const emTerra = (r: Regiao, X: number, Y: number) => quanto(r, 'cmhsb', X, Y, ...torto(X, Y)) > 0.5
 
 /** Largura do rio em cada trecho: cresce da nascente até a foz. */
@@ -842,19 +844,48 @@ interface Camadas {
 }
 let prontas: Camadas | null = null
 
-/** As cidades ligadas aos lugares, por id: o lugar mostra as próprias casas delas em miniatura. */
+/** As cidades ligadas aos lugares, por id: o lugar mostra uma cópia do mapa delas. */
 export type Cidades = Record<string, Cidade>
-const NA_MINIATURA = [...CONSTRUCOES, 'banca', 'poco', 'horta']
-/** As peças da cidade do lugar, já no chão da região. Nos hexágonos o povoado segue enchendo a casa. */
-function miniatura(r: Regiao, l: Lugar, X: number, Y: number, cidades?: Cidades) {
+/** Onde o mapa da cidade do lugar cabe na região. Nos hexágonos o povoado segue enchendo a casa. */
+function janela(r: Regiao, l: Lugar, X: number, Y: number, cidades?: Cidades) {
   const c = r.estilo !== 'hexagonos' && l.cidadeId ? cidades?.[l.cidadeId] : undefined
-  if (!c) return null
+  if (!c || !c.pecas.length) return null
   const k = CELULA / AMPLIACAO
-  const pecas = c.pecas
-    .filter((p) => NA_MINIATURA.includes(p.tipo) && !escondida(c, p))
-    .sort((a, b) => a.y - b.y)
-    .map((p) => ({ p, x: X + (p.x - larguraDa(c) / 2) * k, y: Y + (p.y - alturaDa(c) / 2) * k }))
-  return pecas.length ? { pecas, k, cidade: c } : null
+  const [largura, altura] = [larguraDa(c) * k, alturaDa(c) * k]
+  return { cidade: c, x: X - largura / 2, y: Y - altura / 2, largura, altura }
+}
+
+const copias = new WeakMap<Cidade, HTMLCanvasElement>()
+/** O próprio mapa da cidade, encolhido e com a beira sumindo no chão da região. */
+function copia(c: Cidade): HTMLCanvasElement {
+  const pronta = copias.get(c)
+  if (pronta) return pronta
+  const inteira = document.createElement('canvas')
+  desenharCidade(inteira, c, null, false, undefined, true)
+  const pequena = novaTela(Math.round(larguraDa(c) * 0.5), Math.round(alturaDa(c) * 0.5))
+  const g = pequena.getContext('2d')!
+  const { width: w, height: h } = pequena
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(inteira, 0, 0, w, h)
+  inteira.width = inteira.height = 0
+  g.globalCompositeOperation = 'destination-in'
+  for (const [x1, y1] of [
+    [w, 0],
+    [0, h],
+  ] as const) {
+    const some = g.createLinearGradient(0, 0, x1, y1)
+    for (const [em, alfa] of [
+      [0, 0],
+      [0.09, 1],
+      [0.91, 1],
+      [1, 0],
+    ] as const)
+      some.addColorStop(em, `rgba(0,0,0,${alfa})`)
+    g.fillStyle = some
+    g.fillRect(0, 0, w, h)
+  }
+  copias.set(c, pequena)
+  return pequena
 }
 
 export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA, comGrade = false, perto = false, cidades?: Cidades) {
@@ -910,9 +941,10 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean, 
   // Nos hexágonos, o povoado ocupa a casa em que está.
   const lugares = lugaresNoMapa(r)
   const caminhos = [...rios, ...estradas].map((l) => l.map(([x, y]) => ({ x, y })))
-  const casario = lugares.flatMap((l) => miniatura(r, l, l.X, l.Y, cidades)?.pecas ?? [])
+  const janelas = lugares.flatMap((l) => janela(r, l, l.X, l.Y, cidades) ?? [])
+  for (const j of janelas) g.drawImage(copia(j.cidade), j.x, j.y, j.largura, j.altura)
   const livre = (x: number, y: number, raio: number) =>
-    casario.every((q) => Math.hypot(x - q.x, y - q.y) > raio + 6) &&
+    janelas.every((j) => x < j.x - raio || x > j.x + j.largura + raio || y < j.y - raio || y > j.y + j.altura + raio) &&
     lugares.every(
       (l) =>
         l.tipo === 'navio' ||
@@ -1034,7 +1066,7 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean, 
   const hex = estilo === 'hexagonos'
   if (chao && !hex)
     for (const l of povoados) {
-      if (l.tipo === 'navio' || l.tipo === 'palafitas') continue
+      if (l.tipo === 'navio' || l.tipo === 'palafitas' || janela(r, l, l.X, l.Y, cidades)) continue
       const raio = LADOS[l.tipo] * PORTE * 0.46
       for (let i = 0; i < 12; i++) {
         const a = sorteio(l.X | 0, l.Y | 0, i + 90) * 6.28
@@ -1048,8 +1080,8 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean, 
 
   // O chão de baixo de cada coisa vai todo antes, para uma mancha não cobrir a vizinha.
   for (const l of hex ? [] : povoados) {
-    // A miniatura tem o chão da própria cidade: sem o terreiro em volta, que cobriria o rio.
-    if (miniatura(r, l, l.X, l.Y, cidades)) continue
+    // A cópia da cidade já tem o chão dela.
+    if (janela(r, l, l.X, l.Y, cidades)) continue
     const rx = l.tipo === 'navio' || l.tipo === 'palafitas' ? 0 : (l.tipo === 'cidade' ? 118 : LADOS[l.tipo] * 0.4) * PORTE
     if (chao && rx) patio(g, chao, l.X, l.Y, rx, rx * 0.66)
     else if (!chao) terreiro(g, l, l.X, l.Y, '140,104,62')
@@ -1092,17 +1124,7 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean, 
   const povoar = (em: Ctx, l: (typeof povoados)[number]) => {
     // Nos hexágonos o povoado enche a casa, e pode passar um pouco da beira.
     const porte = hex && l.tipo !== 'navio' ? (RAIO * 2.1) / LADOS[l.tipo] : PORTE
-    const dela = miniatura(r, l, l.X, l.Y, cidades)
-    if (dela) {
-      for (const { p, x, y } of dela.pecas) {
-        em.save()
-        em.translate(x, y)
-        em.scale(dela.k, dela.k)
-        desenharPeca(em, p, visao, 0, 0, Math.max(0.2, Math.round(escala * dela.k * 20) / 10))
-        em.restore()
-      }
-      return
-    }
+    if (janela(r, l, l.X, l.Y, cidades)) return
     em.save()
     em.translate(l.X, l.Y)
     em.scale(porte, porte)

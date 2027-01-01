@@ -39,7 +39,7 @@ import {
 import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
 import { cantoDoNome } from './nomes'
-import { AREIA, corDaAgua, distancias, fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
+import { AREIA, corDaAgua, distancias, fbm, mistura, papel, porPixel, suave, texto, torto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 /** Pixels do canvas por unidade do desenho. */
@@ -107,6 +107,8 @@ function riscar(g: Ctx, p: XY[], cor: string, largura: number) {
 
 /** Pixels da água pintada por unidade do mapa: a beira é irregular, não precisa de mais. */
 const RES_DA_AGUA = 0.6
+/** Quanto da curva das margens da região vale na cidade: inteira, a água entraria nas casas da beira. */
+const MEANDRO = 0.7
 let aguaGuardada: { chave: string; tela: HTMLCanvasElement } | null = null
 
 /** No visual normal, rio e mar são os do mapa de região: fundo escuro, beira clara com espuma e areia. */
@@ -144,8 +146,9 @@ function aguaPintada(c: Cidade, rios: XY[][], larguras: number[]) {
     for (let x = 0; x < w; x++, i++) {
       const X = x / RES_DA_AGUA
       const Y = y / RES_DA_AGUA
-      const bx = x + Math.round((fbm(X / 17 + 11, Y / 17, 3) - 0.44) * 9 * RES_DA_AGUA)
-      const by = y + Math.round((fbm(X / 17, Y / 17 + 29, 3) - 0.44) * 9 * RES_DA_AGUA)
+      const [dx, dy] = torto(X, Y)
+      const bx = x + Math.round((dx * MEANDRO + (fbm(X / 17 + 11, Y / 17, 3) - 0.44) * 9) * RES_DA_AGUA)
+      const by = y + Math.round((dy * MEANDRO + (fbm(X / 17, Y / 17 + 29, 3) - 0.44) * 9) * RES_DA_AGUA)
       agua[i] = olhar(deTudo, bx, by) ? 1 : 0
       aberto[i] = olhar(doMar, bx, by) ? 1 : 0
     }
@@ -161,11 +164,11 @@ function aguaPintada(c: Cidade, rios: XY[][], larguras: number[]) {
   const im = g.createImageData(w, h)
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) {
-      const areia = 1 - ateAgua[i]! / 14
+      const areia = 1 - ateAgua[i]! / 24
       if (!agua[i] && areia <= 0) continue
       // Na foz o rio tem os tons do mar; rio acima, escurece.
       const funda = ateTerra[i]! * (aberto[i] ? 1 : 1 + 0.7 * Math.min(1, ateMar ? ateMar[i]! / 60 : 1))
-      const cor = agua[i] ? corDaAgua(funda, x / RES_DA_AGUA, y / RES_DA_AGUA) : AREIA
+      const cor = agua[i] ? corDaAgua(funda, x / RES_DA_AGUA / 2, y / RES_DA_AGUA / 2) : AREIA
       im.data.set([cor[0]!, cor[1]!, cor[2]!, agua[i] ? 255 : Math.round(areia * 255)], i * 4)
     }
   g.putImageData(im, 0, 0)
@@ -276,10 +279,12 @@ export function desenharCidade(
   comGrade = false,
   /** As construções sem teto: quem desenha o interior delas é a tela, por cima. */
   semDesenho?: (p: Peca) => boolean,
+  /** A cópia que entra no mapa de região vai sem os nomes: lá quem escreve é a região. */
+  semNomes = false,
 ) {
   // Enquanto as texturas não chegam (ou se não chegarem), a vista escura aparece sem elas.
   const escuro = c.visao === 'escuro' && texturasProntas()
-  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho))
+  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho, semNomes))
   if (c.visao === 'escuro' && !escuro)
     carregarTexturas().then(
       () => pedidos.get(canvas)?.(),
@@ -553,7 +558,7 @@ export function desenharCidade(
   const escritos: Chao[] = []
   g.font = '700 22px Alegreya, serif'
   for (const p of [...emPeDeVerdade].sort((a, b) => a.y - b.y)) {
-    if (!p.nome || p.semNome) continue
+    if (semNomes || !p.nome || p.semNome) continue
     const meia = g.measureText(p.nome).width / 2 + 4
     const onde = cantoDoNome(p, meia, escritos, casas, largura, altura)
     escritos.push(onde.caixa)
