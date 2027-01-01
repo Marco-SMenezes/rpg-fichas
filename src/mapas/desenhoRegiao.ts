@@ -5,9 +5,9 @@
 import { ehDeCima } from './visao'
 import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio, texturizar } from './assentar'
-import { LADOS, desenharPovoado, type Visao } from './casas'
-import { alturaDa, larguraDa, type Cidade } from './cidade'
-import { desenharCidade } from './desenhoCidade'
+import { LADOS, desenharPovoado, pincel, type Visao } from './casas'
+import { alturaDa, larguraDa, larguraDoTraco, type Cidade } from './cidade'
+import { calcamento, desenharCidade } from './desenhoCidade'
 import { AMPLIACAO } from './escala'
 import { plantar, type Planta } from './natureza'
 import {
@@ -608,6 +608,11 @@ function fundo(r: Regiao) {
 
 const tracoEmPontos = (l: Ponto[]) => suave(l.map((p) => [p.x * CELULA, p.y * CELULA] as XY))
 
+/** Quanto uma unidade do mapa de cidade mede na região, e a rua de sempre de lá. */
+const DA_CIDADE = CELULA / AMPLIACAO
+const RUA = larguraDoTraco('ruas', [])
+const naMedidaDaCidade = (l: XY[]) => l.map(([x, y]): XY => [x / DA_CIDADE, y / DA_CIDADE])
+
 /** As estradas também vão juntas: o contorno de todas antes do miolo, para os cruzamentos se emendarem. */
 function desenharEstradas(g: Ctx, estilo: EstiloDeRegiao, estradas: XY[][]) {
   if (!estradas.length) return
@@ -622,22 +627,15 @@ function desenharEstradas(g: Ctx, estilo: EstiloDeRegiao, estradas: XY[][]) {
     g.setLineDash([])
     return
   }
-  for (const [largura, cor, forca] of [
-    [6.5, '#322414', 0.5],
-    [3.2, '#cfb27c', 1],
-  ] as const) {
-    const c = camadaDe(g)
-    c.strokeStyle = cor
-    c.lineWidth = largura
-    for (const l of estradas) {
-      linha(c, l)
-      c.stroke()
-    }
-    g.globalAlpha = forca
-    g.drawImage(c.canvas, 0, 0, LARGURA, ALTURA)
-    g.globalAlpha = 1
-    soltar(c)
-  }
+  // A mesma rua do mapa de cidade, na medida em que ele cabe na região.
+  g.save()
+  g.scale(DA_CIDADE, DA_CIDADE)
+  calcamento(
+    g,
+    estradas.map(naMedidaDaCidade),
+    estradas.map(() => RUA),
+  )
+  g.restore()
 }
 
 /** Onde a estrada passa sobre o mar ou um rio, ela vira ponte. */
@@ -659,8 +657,23 @@ function desenharPontes(g: Ctx, r: Regiao, estradas: XY[][], rios: XY[][]) {
     ).map((t) => t.map((p) => [p.x, p.y] as XY)),
   )
   if (!pontes.length) return
-  const pintado = r.estilo === 'pintado'
-  const [borda, tabua, fresta] = pintado ? ['#3a281a', '#a67c4e', 'rgba(58,40,26,.75)'] : [TINTA, '#d8bd8a', TINTA]
+  if (r.estilo === 'pintado') {
+    // A ponte da cidade, com os pontos bem juntos para as tábuas saírem por igual.
+    const juntos = pontes.map((l) =>
+      naMedidaDaCidade(l).flatMap((p, i, todos): XY[] => {
+        const q = todos[i + 1]
+        if (!q) return [p]
+        const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6))
+        return Array.from({ length: n }, (_, k): XY => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n])
+      }),
+    )
+    g.save()
+    g.scale(DA_CIDADE, DA_CIDADE)
+    pincel(g, 'pintado', 99).pontes(juntos, RUA + 1)
+    g.restore()
+    return
+  }
+  const [borda, tabua, fresta] = [TINTA, '#d8bd8a', TINTA]
   const riscar = (largura: number, cor: string, desce = 0) => {
     g.strokeStyle = cor
     g.lineWidth = largura
