@@ -89,6 +89,7 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
   // O que foi lido para outro endereço está velho: um editor não pode abrir com ele.
   const [mapas, regioes, cidades] = dados?.de === abrir ? dados.listas : []
   const [criandoCidade, setCriandoCidade] = useState(false)
+  const [excluindo, setExcluindo] = useState<{ id: string; nome: string } | null>(null)
   const [falha, setFalha] = useState('')
   const aberto = mapas?.find((m) => m.id === abrir)
   const regiao = regioes?.find((m) => m.id === abrir)
@@ -166,10 +167,38 @@ export function Mapas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) 
                 <strong>{m.nome}</strong>
                 <span className="suave numeros">{m.sobre}</span>
               </a>
+              <button type="button" className="botao botao--fantasma" aria-label={`Excluir ${m.nome}`} title="Excluir" onClick={() => setExcluindo(m)}>
+                <Icone nome="lixo" />
+              </button>
             </li>
           ))}
         </ul>
       )}
+      <Dialogo
+        aberto={!!excluindo}
+        titulo={`Apagar ${excluindo?.nome ?? ''}?`}
+        aoFechar={() => setExcluindo(null)}
+        rodape={
+          <>
+            <button type="button" className="botao" onClick={() => setExcluindo(null)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="botao botao--primario"
+              onClick={() => {
+                const { id } = excluindo!
+                setExcluindo(null)
+                void apagarMapa(id).then(recarregar, (e) => setFalha(e.message))
+              }}
+            >
+              Apagar
+            </button>
+          </>
+        }
+      >
+        <p>O desenho não volta.</p>
+      </Dialogo>
       <NovaCidade
         aberto={criandoCidade}
         aoFechar={() => setCriandoCidade(false)}

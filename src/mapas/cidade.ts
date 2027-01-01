@@ -2,6 +2,7 @@
  * Mapa de cidade: regras puras. O gerador escreve os mesmos dados que o mestre edita, então tudo o que sai
  * dele pode ser mudado. As medidas são as do desenho (1000 × 1300).
  */
+import { ehDeCima, type Visao } from './visao'
 import { apagarMata, MAX_ARVORES_DA_MATA } from './floresta'
 import { normalizarMapa, vistaDaMesa, type Mapa } from './mapa'
 import { distancia, distanciaAoTraco, pelosQuadrados, simplificar, type Ponto } from './regiao'
@@ -155,14 +156,19 @@ export const hexDaPeca = (lista: readonly { cor: string }[], v: CorDaPeca | unde
 
 export const VISOES = [
   { tipo: 'mao', nome: 'À mão' },
-  { tipo: 'pintado', nome: 'Com fachada' },
-  { tipo: 'cima', nome: 'Vista de cima' },
+  { tipo: 'pintado', nome: 'Normal' },
   { tipo: 'escuro', nome: 'Realista' },
 ] as const
 export type VisaoDaCidade = (typeof VISOES)[number]['tipo']
-/** De onde se olha o desenho. A vista escura não é um ângulo: ela usa o de frente ou, com `deCima`, o de cima. */
-export function anguloDa(c: { visao: VisaoDaCidade; deCima?: boolean }): Exclude<VisaoDaCidade, 'escuro'> {
-  return c.visao !== 'escuro' ? c.visao : c.deCima ? 'cima' : 'pintado'
+/** De onde se olha, em qualquer um dos visuais (`deCima` na cidade). */
+export const VISTAS = [
+  { tipo: 'frente', nome: 'Com fachada' },
+  { tipo: 'cima', nome: 'De cima' },
+] as const
+/** Como as peças são desenhadas, juntando o visual e a vista. O realista usa o desenho do normal. */
+export function anguloDa(c: { visao: VisaoDaCidade; deCima?: boolean }): Visao {
+  if (c.visao === 'mao') return c.deCima ? 'mao-cima' : 'mao'
+  return c.deCima ? 'cima' : 'pintado'
 }
 
 export const TAMANHOS_DE_CIDADE = [
@@ -282,7 +288,7 @@ export interface Cidade {
   /** Cidade costeira. O que ficar debaixo do mar não aparece, e volta se ele sair. */
   mar?: LadoDoMar
   /** O que o gerador usou, para o "Gerar de novo". */
-  gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar }
+  gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; quantas?: Partial<Quantidades> }
   /** Os jogadores podem ver este mapa. */
   jogadores?: boolean
   /** Eles recebem todos os nomes, revelados ou não. */
@@ -378,7 +384,7 @@ export function normalizarCidade(dados: unknown): Cidade {
     ...m,
     cidade: 1,
     visao: VISOES.find((v) => v.tipo === d.visao)?.tipo ?? 'pintado',
-    ...(d.deCima === true && { deCima: true }),
+    ...((d.deCima === true || (d.visao as string) === 'cima') && { deCima: true }),
     ruas: tracos(d.ruas),
     rios: tracos(d.rios),
     muralhas: tracos(d.muralhas),
@@ -403,7 +409,13 @@ export function normalizarCidade(dados: unknown): Cidade {
       }),
     ...(g &&
       TAMANHOS_DE_CIDADE.some((t) => t.tipo === g.tamanho) && {
-        gerada: { tamanho: g.tamanho, muralha: !!g.muralha, rio: !!g.rio, ...(lerLado(g.mar) && { mar: lerLado(g.mar) }) },
+        gerada: {
+          tamanho: g.tamanho,
+          muralha: !!g.muralha,
+          rio: !!g.rio,
+          ...(lerLado(g.mar) && { mar: lerLado(g.mar) }),
+          ...(lerQuantidades(g.quantas) && { quantas: lerQuantidades(g.quantas) }),
+        },
       }),
     ...(d.jogadores === true && { jogadores: true }),
     ...(d.interiores && {
@@ -675,7 +687,7 @@ export function torresDa(c: ComTorres): Ponto[] {
 
 /** A torre sob o dedo. Ela sobe a partir do pé, então tocar no telhado também vale; a da frente ganha. */
 export function torreEm(c: ComTorres & Pick<Cidade, 'visao' | 'deCima'>, p: Ponto): Ponto | null {
-  const deCima = anguloDa(c) === 'cima'
+  const deCima = ehDeCima(anguloDa(c))
   const acima = deCima ? 30 : 80
   const abaixo = deCima ? 30 : 24
   return (
@@ -952,7 +964,42 @@ const LOJAS = [
 const FORJAS = ['Forja Brasa Funda', 'Bigorna Velha', 'Ferraria do Lobo', 'Forja dos Irmãos', 'Martelo e Fole']
 const TEMPLOS = ['Capela da Aurora', 'Templo da Colheita', 'Santuário das Marés', 'Capela do Vigia', 'Templo da Chama', 'Casa dos Viajantes']
 
-const QUANTAS = { aldeia: 22, vila: 44, cidade: 80 }
+/** O que o mestre pode pedir na cidade nova, com o máximo e o passo do contador. */
+export const DA_CIDADE_NOVA = [
+  { tipo: 'casa', nome: 'Casas', max: 120, passo: 5 },
+  { tipo: 'taverna', nome: 'Tavernas', max: 12, passo: 1 },
+  { tipo: 'loja', nome: 'Lojas', max: 12, passo: 1 },
+  { tipo: 'ferraria', nome: 'Ferrarias', max: 5, passo: 1 },
+  { tipo: 'templo', nome: 'Templos', max: 6, passo: 1 },
+  { tipo: 'mansao', nome: 'Mansões', max: 8, passo: 1 },
+  { tipo: 'torre', nome: 'Torres', max: 8, passo: 1 },
+  { tipo: 'moinho', nome: 'Moinhos', max: 5, passo: 1 },
+  { tipo: 'banca', nome: 'Bancas', max: 12, passo: 1 },
+  { tipo: 'poco', nome: 'Poços', max: 3, passo: 1 },
+  { tipo: 'horta', nome: 'Hortas', max: 20, passo: 1 },
+  { tipo: 'arvore', nome: 'Árvores', max: 150, passo: 10 },
+] as const
+export type TipoDaCidadeNova = (typeof DA_CIDADE_NOVA)[number]['tipo']
+export type Quantidades = Record<TipoDaCidadeNova, number>
+
+const DE_SEMPRE = {
+  aldeia: { casa: 18, taverna: 1, loja: 1, ferraria: 1, templo: 1, mansao: 0, torre: 0, moinho: 1, banca: 2, poco: 1, horta: 7 },
+  vila: { casa: 37, taverna: 2, loja: 2, ferraria: 1, templo: 1, mansao: 1, torre: 0, moinho: 1, banca: 5, poco: 1, horta: 7 },
+  cidade: { casa: 69, taverna: 2, loja: 4, ferraria: 1, templo: 1, mansao: 2, torre: 1, moinho: 1, banca: 5, poco: 1, horta: 5 },
+}
+/** O que vem marcado para cada tamanho. Com muralha há menos árvores. */
+export const quantidadesDe = (tamanho: TamanhoDeCidade, muralha: boolean): Quantidades => ({
+  ...DE_SEMPRE[tamanho],
+  arvore: muralha ? 50 : 70,
+})
+const lerQuantidades = (x: unknown): Partial<Quantidades> | undefined => {
+  if (!x || typeof x !== 'object') return undefined
+  const lidas = DA_CIDADE_NOVA.flatMap(({ tipo, max }) => {
+    const n = (x as Record<string, unknown>)[tipo]
+    return Number.isFinite(n) ? [[tipo, Math.max(0, Math.min(max, Math.round(n as number)))]] : []
+  })
+  return lidas.length ? (Object.fromEntries(lidas) as Partial<Quantidades>) : undefined
+}
 
 /**
  * O que cada desenho ocupa em volta do pé, no tamanho médio: esquerda, direita, cima e baixo. Medido nos
@@ -999,7 +1046,7 @@ function pontosDoChao(r: Chao): Ponto[] {
 const chaoDaTorre = (t: Ponto): Chao => ({ x0: t.x - 30, x1: t.x + 30, y0: t.y - 78, y1: t.y + 20 })
 
 export function gerarCidade(
-  o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; visao: VisaoDaCidade },
+  o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; visao: VisaoDaCidade; deCima?: boolean; quantas?: Partial<Quantidades> },
   semente: number,
 ): Cidade {
   let estado = (Math.abs(Math.round(semente)) % 2147483645) + 1
@@ -1009,8 +1056,9 @@ export function gerarCidade(
   const um = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)]!
   const tirar = (l: string[]) => l.splice(Math.floor(rnd() * l.length), 1)[0] ?? ''
 
-  const c = cidadeVazia(o.visao)
-  c.gerada = { tamanho: o.tamanho, muralha: o.muralha, rio: o.rio, ...(o.mar && { mar: o.mar }) }
+  const c: Cidade = { ...cidadeVazia(o.visao), ...(o.deCima && { deCima: true }) }
+  c.gerada = { tamanho: o.tamanho, muralha: o.muralha, rio: o.rio, ...(o.mar && { mar: o.mar }), ...(o.quantas && { quantas: o.quantas }) }
+  const quantas = { ...quantidadesDe(o.tamanho, o.muralha), ...o.quantas }
   if (o.mar) c.mar = o.mar
   const meio = { x: 500 + R(-40, 40), y: (o.rio && !o.mar ? 590 : 650) + R(-40, 40) }
   // Na costa, a cidade se afasta um pouco da água.
@@ -1158,38 +1206,42 @@ export function gerarCidade(
 
   const nomes = { tavernas: [...TAVERNAS], lojas: [...LOJAS], forjas: [...FORJAS], templos: [...TEMPLOS] }
   const grande = o.tamanho === 'cidade'
-  const especiais: [TipoDePeca, Partial<Peca>][] = [
-    ['templo', { nome: tirar(nomes.templos), tamanho: grande ? 'g' : 'm' }],
-    ['taverna', { nome: tirar(nomes.tavernas), formato: 'puxado' }],
-    ['loja', { nome: tirar(nomes.lojas) }],
-    ['ferraria', { nome: tirar(nomes.forjas) }],
-  ]
-  if (o.tamanho !== 'aldeia')
-    especiais.push(['taverna', { nome: tirar(nomes.tavernas), formato: 'sobrado' }], ['loja', { nome: tirar(nomes.lojas) }], ['mansao', {}])
-  if (grande) especiais.push(['loja', { nome: tirar(nomes.lojas) }], ['loja', { nome: tirar(nomes.lojas) }], ['mansao', {}], ['torre', {}])
+  // As construções com nome vêm primeiro, uma de cada por vez, para ficarem no meio.
+  const mais: Record<string, (i: number) => Partial<Peca>> = {
+    templo: (i) => ({ nome: tirar(nomes.templos), tamanho: grande && !i ? 'g' : 'm' }),
+    taverna: (i) => ({ nome: tirar(nomes.tavernas), formato: i % 2 ? 'sobrado' : 'puxado' }),
+    loja: () => ({ nome: tirar(nomes.lojas) }),
+    ferraria: () => ({ nome: tirar(nomes.forjas) }),
+    mansao: () => ({}),
+    torre: () => ({}),
+  }
+  const especiais: [TipoDePeca, Partial<Peca>][] = []
+  for (let i = 0; i < 12; i++)
+    for (const tipo of ['templo', 'taverna', 'loja', 'ferraria', 'mansao', 'torre'] as const)
+      if (i < quantas[tipo]) especiais.push([tipo, mais[tipo]!(i)])
 
-  let postas = 0
+  let casas = 0
   for (const lote of lotes) {
-    if (postas >= QUANTAS[o.tamanho]) break
-    if (!naElipse(lote, o.muralha ? 0.9 : 1)) continue
     const especial = especiais[0]
+    if (!especial && casas >= quantas.casa) break
+    if (!naElipse(lote, o.muralha ? 0.9 : 1)) continue
     const tipo = especial?.[0] ?? 'casa'
     const tamanho = especial?.[1].tamanho ?? (rnd() < 0.18 ? 'p' : rnd() < 0.12 ? 'g' : 'm')
     const formato = especial?.[1].formato ?? um(['simples', 'simples', 'puxado', 'sobrado'] as const)
     if (!livre(lote, tipo, tamanho, formato)) continue
     c.pecas.push(peca(tipo, lote, { giro: Math.round(lote.giro + R(-8, 8)) || 0, formato, tamanho, ...especial?.[1] }))
     if (especial) especiais.shift()
-    postas++
+    else casas++
   }
 
-  // Na praça: poço e bancas.
-  c.pecas.push(peca('poco', meio))
-  const bancas = o.tamanho === 'aldeia' ? 2 : 5
+  // Na praça: poços e bancas. Passando de seis bancas, a roda de fora.
+  for (let i = 0; i < quantas.poco; i++) c.pecas.push(peca('poco', { x: meio.x + [0, -34, 34][i]!, y: meio.y + [0, 20, 20][i]! }))
   const primeira = Math.floor(rnd() * DA_BANCA.length)
-  for (let i = 0; i < bancas; i++) {
-    const a = (i / bancas) * Math.PI * 2 + R(0, 0.5)
+  for (let i = 0; i < quantas.banca; i++) {
+    const fora = i >= 6
+    const a = fora ? ((i - 6 + 0.5) / (quantas.banca - 6)) * Math.PI * 2 : (i / Math.min(6, quantas.banca)) * Math.PI * 2 + R(0, 0.5)
     const formato = DA_BANCA[(primeira + i) % DA_BANCA.length]!.tipo
-    c.pecas.push(peca('banca', { x: meio.x + Math.cos(a) * 70, y: meio.y + Math.sin(a) * 58 }, { formato }))
+    c.pecas.push(peca('banca', { x: meio.x + Math.cos(a) * (fora ? 104 : 70), y: meio.y + Math.sin(a) * (fora ? 88 : 58) }, { formato }))
   }
 
   // Um moinho na beira, hortas e árvores no que sobrou.
@@ -1202,11 +1254,11 @@ export function gerarCidade(
     }
   }
   const fora = (p: Ponto) => !naElipse(p, 1.12)
-  espalhar('moinho', 1, (p) => fora(p) || !naElipse(p, 0.8))
+  espalhar('moinho', quantas.moinho, (p) => fora(p) || !naElipse(p, 0.8))
   // Cada horta da cidade planta uma coisa, em rodízio.
-  for (let i = 0; i < (o.tamanho === 'cidade' ? 5 : 7); i++)
+  for (let i = 0; i < quantas.horta; i++)
     espalhar('horta', 1, (p) => !naElipse(p, 0.7), { formato: DA_HORTA[i % DA_HORTA.length]!.tipo })
-  espalhar('arvore', o.muralha ? 50 : 70, (p) => !naElipse(p, 0.75))
+  espalhar('arvore', quantas.arvore, (p) => !naElipse(p, 0.75))
   return c
 }
 

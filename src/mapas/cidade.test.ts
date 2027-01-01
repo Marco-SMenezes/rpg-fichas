@@ -33,6 +33,7 @@ import {
   anguloDa,
 } from './cidade'
 
+const vaziaDeCima = () => ({ ...cidadeVazia('pintado'), deCima: true })
 const opcoes = { tamanho: 'vila', muralha: false, rio: false, visao: 'pintado' } as const
 const predios = (c: ReturnType<typeof gerarCidade>) => c.pecas.filter((p) => !['arvore', 'praca', 'horta', 'banca', 'poco'].includes(p.tipo))
 
@@ -92,7 +93,7 @@ describe('mapa de cidade', () => {
   })
 
   it('põe, acha e apaga', () => {
-    const c = porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'casa' })
+    const c = porPeca(vaziaDeCima(), { x: 500, y: 600, tipo: 'casa' })
     expect(pecaEm(c, { x: 510, y: 605 })).toBe(c.pecas[0])
     expect(apagarNaCidade(c, { x: 500, y: 600 }).pecas).toEqual([])
     const comRua = tracarNaCidade(c, 'ruas', [
@@ -109,7 +110,7 @@ describe('mapa de cidade', () => {
   ]
 
   it('a borracha tira só o pedaço tocado, e o resto guarda a grossura', () => {
-    const c = tracarNaCidade(cidadeVazia('cima'), 'ruas', rua, 52)
+    const c = tracarNaCidade(vaziaDeCima(), 'ruas', rua, 52)
     const cortada = apagarNaCidade(c, { x: 150, y: 100 }).ruas
     expect(cortada).toHaveLength(2)
     expect(cortada[0]![1]!.x).toBeLessThan(150)
@@ -140,9 +141,9 @@ describe('mapa de cidade', () => {
   })
 
   it('a cor montada pela pessoa fica na peça', () => {
-    const c = porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'casa', telhado: '#12ab9f', parede: 13 })
+    const c = porPeca(vaziaDeCima(), { x: 500, y: 600, tipo: 'casa', telhado: '#12ab9f', parede: 13 })
     expect(c.pecas[0]).toMatchObject({ telhado: '#12ab9f', parede: 13 })
-    expect(porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'casa', telhado: '#zz' as never }).pecas[0]!.telhado).toBeUndefined()
+    expect(porPeca(vaziaDeCima(), { x: 500, y: 600, tipo: 'casa', telhado: '#zz' as never }).pecas[0]!.telhado).toBeUndefined()
   })
 })
 
@@ -283,7 +284,7 @@ describe('formatos', () => {
     expect(formatosDe('arvore').map((f) => f.nome)).toContain('Pinheiro')
     expect(formatosDe('banca').map((f) => f.nome)).toEqual(['Frutas', 'Pães', 'Peixes', 'Tecidos', 'Poções', 'Armas'])
     expect(formatosDe('poco')).toEqual([])
-    const nova = (formato: 'redonda' | 'agua') => porPeca(cidadeVazia('cima'), { x: 500, y: 600, tipo: 'moinho', formato }).pecas[0]!.formato
+    const nova = (formato: 'redonda' | 'agua') => porPeca(vaziaDeCima(), { x: 500, y: 600, tipo: 'moinho', formato }).pecas[0]!.formato
     expect(nova('redonda')).toBe('simples')
     expect(nova('agua')).toBe('agua')
   })
@@ -498,6 +499,23 @@ describe('vista escura', () => {
   it('o ângulo do desenho sai da vista; só a escura tem os dois', () => {
     expect(anguloDa({ visao: 'escuro' })).toBe('pintado')
     expect(anguloDa({ visao: 'escuro', deCima: true })).toBe('cima')
-    expect(anguloDa({ visao: 'mao', deCima: true })).toBe('mao')
+    expect(anguloDa({ visao: 'mao', deCima: true })).toBe('mao-cima')
+    expect(anguloDa({ visao: 'pintado', deCima: true })).toBe('cima')
+  })
+})
+
+describe('cidade nova com quantidades', () => {
+  it('tem o que foi pedido, e guarda para gerar de novo', () => {
+    const quantas = { casa: 10, taverna: 3, templo: 2, loja: 0, banca: 8, poco: 2, moinho: 0, arvore: 20, horta: 2 }
+    const c = gerarCidade({ ...opcoes, tamanho: 'cidade', quantas }, 4)
+    for (const [tipo, n] of Object.entries(quantas)) expect([tipo, c.pecas.filter((p) => p.tipo === tipo).length]).toEqual([tipo, n])
+    expect(normalizarCidade(JSON.parse(JSON.stringify(c))).gerada?.quantas).toEqual(quantas)
+  })
+})
+
+describe('visual e vista', () => {
+  it('a antiga "Vista de cima" abre como Normal, vista de cima', () => {
+    const c = normalizarCidade({ cidade: 1, visao: 'cima', ruas: [], rios: [], muralhas: [], pecas: [] })
+    expect([c!.visao, c!.deCima]).toEqual(['pintado', true])
   })
 })

@@ -555,8 +555,8 @@ test('o mapa cresce por cima levando desenho e fichas, e avisa antes de cortar',
 
   await page.goto('#/c/c1/mapas')
   await page
-    .getByRole('button', { name: /Mapa 1/ })
-    .or(page.getByRole('link', { name: /Mapa 1/ }))
+    .getByRole('button', { name: /^Mapa 1/ })
+    .or(page.getByRole('link', { name: /^Mapa 1/ }))
     .click()
   const primeira = () => {
     const d = (nuvem.tabela('mapas')[0] as { dados: { largura: number; chao: string } }).dados

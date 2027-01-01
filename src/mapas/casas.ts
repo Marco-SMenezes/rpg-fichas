@@ -2,13 +2,14 @@
  * Os lugares do mapa de região, desenhados casa a casa: à mão (pergaminho), pintados com fachada ou vistos de
  * cima. O sorteio parte da posição do lugar, então cada povoado é único e sai sempre igual.
  */
+import { coresDe, ehMao, ehDeCima, type Visao } from './visao'
 import { CONSTRUCOES, TELHADOS, PAREDES, PAREDE_DE_PEDRA, VAO_DO_PORTAO, hexDaPeca, raioDaPeca, type Peca } from './cidade'
 import { muralhaEmPe } from './muralhaEmPe'
 import { plantar, type Planta } from './natureza'
 import type { TipoDeLugar } from './regiao'
 
 /** `mao` é o traço do pergaminho; as outras duas o mestre escolhe nos demais estilos. */
-export type Visao = 'mao' | 'pintado' | 'cima'
+export type { Visao }
 export type TipoDesenhado = Exclude<TipoDeLugar, 'nome'>
 
 /** O lado que cada lugar ocupa no mapa, em unidades do desenho. */
@@ -113,15 +114,15 @@ export type Anota = (parte: string, ...valores: (number | string)[]) => void
 export type Veu = (g: Ctx, pts: XY[], a: XY, b: XY) => void
 const veu: { telhado?: Veu } = {}
 
-export function pincel(g: Ctx, visao: Visao, semente: number, cores: Visao = visao, anota: Anota = () => {}) {
+export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeof PALETAS = coresDe(visao), anota: Anota = () => {}) {
   let estado = semente % 2147483646 || 1
   const rnd = () => (estado = (estado * 16807) % 2147483647) / 2147483647
   for (let i = 0; i < 4; i++) rnd()
   const R = (a: number, b: number) => a + rnd() * (b - a)
   const um = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)]!
   const cor = PALETAS[cores]
-  const mao = visao === 'mao'
-  const cima = visao === 'cima'
+  const mao = ehMao(visao)
+  const cima = ehDeCima(visao)
   const elev = ((cima ? 90 : mao ? 33 : 37) * Math.PI) / 180
   const sen = Math.sin(elev)
   const cos = cima ? 0 : Math.cos(elev)
@@ -2793,7 +2794,7 @@ export function desenharPovoado(g: Ctx, tipo: TipoDesenhado, visao: Visao, x: nu
     t.translate(lado, lado)
     t.lineCap = t.lineJoin = 'round'
     // Como nas construções da cidade, a vista de cima usa as tintas da fachada.
-    pincel(t, visao, semente, visao === 'cima' ? 'pintado' : visao).povoados[tipo]()
+    pincel(t, visao, semente, coresDe(visao)).povoados[tipo]()
     if (guardados.size > 120) guardados.delete(guardados.keys().next().value!)
     guardados.set(chave, tela)
   }
@@ -2816,7 +2817,7 @@ export function desenharPeca(g: Ctx, p: Peca, visao: Visao, x: number, y: number
     t.lineCap = t.lineJoin = 'round'
     // Trocar de vista não troca a cor das coisas: a de cima usa as tintas da fachada.
     veu.telhado = telhas
-    pincel(t, visao, p.semente * 31 + 7, visao === 'cima' ? 'pintado' : visao).peca(p)
+    pincel(t, visao, p.semente * 31 + 7, coresDe(visao)).peca(p)
     veu.telhado = undefined
     if (guardados.size > 400) guardados.clear()
     guardados.set(chave, tela)

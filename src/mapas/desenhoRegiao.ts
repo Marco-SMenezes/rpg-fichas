@@ -2,6 +2,7 @@
  * Desenha o mapa de região num canvas, nos três estilos. Tudo sai dos dados e de um ruído fixo, então o mesmo
  * mapa dá sempre o mesmo desenho. O fundo (terreno) fica guardado enquanto o terreno e o estilo não mudam.
  */
+import { ehDeCima } from './visao'
 import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio, texturizar } from './assentar'
 import { LADOS, desenharPovoado, type Visao } from './casas'
@@ -131,7 +132,7 @@ function leitos(r: Regiao): (X: number, Y: number) => boolean {
 }
 
 /** Distância (em unidades) de cada ponto de uma grade até onde `alvo` vale. */
-function distancias(w: number, h: number, passo: number, alvo: (i: number) => boolean) {
+export function distancias(w: number, h: number, passo: number, alvo: (i: number) => boolean) {
   const d = new Float32Array(w * h)
   for (let i = 0; i < d.length; i++) d[i] = alvo(i) ? 0 : 1e6
   const ver = (i: number, j: number, c: number) => {
@@ -239,6 +240,17 @@ const noRelevo = (X: number, Y: number) =>
   Math.max(0, Math.min(Math.round(ALTURA * RES_PINTADO) - 1, Math.round(Y * RES_PINTADO))) * Math.round(LARGURA * RES_PINTADO) +
   Math.max(0, Math.min(Math.round(LARGURA * RES_PINTADO) - 1, Math.round(X * RES_PINTADO)))
 
+/** A água do pintado, a mesma na região e na cidade: `d` é a distância até a terra. */
+export function corDaAgua(d: number, X: number, Y: number): number[] {
+  let a = mistura([44, 84, 100], [24, 50, 70], (d - 30) / 110)
+  a = mistura(a, [96, 146, 144], 1 - d / 40)
+  const onda = (fbm(X / 8, Y / 3.4, 2) - 0.37) * 15
+  a = [a[0]! + onda, a[1]! + onda, a[2]! + onda]
+  return d < 9 ? mistura(a, [198, 214, 204], (1 - d / 9) * 1.6 * fbm(X / 7, Y / 7, 2)) : a
+}
+/** A areia da beira, que some na terra. */
+export const AREIA = [190, 170, 124]
+
 function fundoPintado(r: Regiao) {
   const res = RES_PINTADO
   // Desenhadas: o chão fica plano na serra e as montanhas vão por cima, uma a uma.
@@ -304,11 +316,7 @@ function fundoPintado(r: Regiao) {
         // O rio é estreito: passa pelos mesmos tons da costa em menos espaço, para não ficar só espuma.
         // Na foz ele tem os tons do mar; rio acima, escurece.
         const d = doRio[i] ? ateTerra[i]! * (1 + 2 * Math.min(1, ateMarAberto![i]! / 60)) : ateTerra[i]!
-        let a = mistura([44, 84, 100], [24, 50, 70], (d - 30) / 110)
-        a = mistura(a, [96, 146, 144], 1 - d / 40)
-        const onda = (fbm(X / 8, Y / 3.4, 2) - 0.37) * 15
-        a = [a[0]! + onda, a[1]! + onda, a[2]! + onda]
-        c = d < 9 ? mistura(a, [198, 214, 204], (1 - d / 9) * 1.6 * fbm(X / 7, Y / 7, 2)) : a
+        c = corDaAgua(d, X, Y)
       } else {
         const a = altura[i]!
         c = mistura([92, 112, 62], [145, 142, 84], (fbm(X / 90 + 3, Y / 90 + 7) - 0.3) * 2.6)
@@ -326,7 +334,7 @@ function fundoPintado(r: Regiao) {
           c = mistura(c, [90, 104, 62], molhado * 0.85)
           c = mistura(c, [70, 94, 76], molhado * (fbm(X / 19, Y / 13, 3) - 0.5) * 9)
         }
-        c = mistura(c, [190, 170, 124], (1 - ateMar[i]! / 14) * (1 - M[i]!))
+        c = mistura(c, AREIA, (1 - ateMar[i]! / 14) * (1 - M[i]!))
         const s = 0.55 + Math.max(0, luz) * 0.66
         // A sombra puxa para o azul; a luz, para o quente.
         const frio = Math.max(0, 1 - s)
@@ -483,7 +491,7 @@ function espalhados(passo: number, semente: number, serve: (x: number, y: number
 /** Os povoados são desenhados menores que a peça original, para não dominarem a região. */
 export const PORTE = 0.66
 const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * PORTE * 0.3)
-export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? 'mao' : (r.casas ?? 'pintado'))
+export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? (r.casas === 'cima' ? 'mao-cima' : 'mao') : (r.casas ?? 'pintado'))
 
 export function texto(
   g: Ctx,
@@ -965,8 +973,8 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
   const visao = visaoDe(r)
   // Nos hexágonos, com fachada, os montes vão a tinta, como o resto do chão; vistas de cima, eles também são.
   const visaoDaPlanta = (planta: Planta): Visao =>
-    estilo === 'hexagonos' && visao !== 'cima' && (planta === 'pico' || planta === 'colina') ? 'mao' : visao
-  const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && visaoDaPlanta(planta) === 'cima'
+    estilo === 'hexagonos' && !ehDeCima(visao) && (planta === 'pico' || planta === 'colina') ? 'mao' : visao
+  const monteDeCima = (planta: Planta) => (planta === 'pico' || planta === 'colina') && ehDeCima(visaoDaPlanta(planta))
   // `ordem` é a altura em que a peça entra na fila do desenho: quem vem depois cobre.
   const naTela: { planta: Planta; x: number; y: number; r: number; ordem?: number; sorte?: number; encosta?: boolean }[] = []
   const sorteDe = (x: number, y: number) => (sorteio(x | 0, y | 0, 13) * 997) | 0

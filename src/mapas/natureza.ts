@@ -3,6 +3,7 @@
  * sombra no chão. Cada tipo tem um punhado de variações desenhadas uma vez e depois carimbadas, porque uma
  * mata tem milhares de árvores.
  */
+import { ehMao, ehDeCima } from './visao'
 import type { Visao } from './casas'
 
 export type Planta = 'folhosa' | 'pinheiro' | 'pico' | 'colina' | 'junco' | 'seca' | 'pedra' | 'carvalho' | 'outono' | 'florida' | 'palmeira'
@@ -54,7 +55,7 @@ const CORES = {
     palma: ['#3f7d3c', '#528a39'],
   },
 }
-const coresDe = (visao: Visao) => (visao === 'mao' ? CORES.mao : CORES.pintado)
+const coresDe = (visao: Visao) => (ehMao(visao) ? CORES.mao : CORES.pintado)
 
 function pintor(g: Ctx, visao: Visao, semente: number) {
   let estado = semente % 2147483646 || 1
@@ -63,8 +64,8 @@ function pintor(g: Ctx, visao: Visao, semente: number) {
   const R = (a: number, b: number) => a + rnd() * (b - a)
   const um = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)]!
   const cor = coresDe(visao)
-  const mao = visao === 'mao'
-  const cima = visao === 'cima'
+  const mao = ehMao(visao)
+  const cima = ehDeCima(visao)
   const clara = (c: string, t: number) => mistura(c, '#fff0c8', t)
   const escura = (c: string, t: number) => mistura(c, mao ? '#4a3018' : '#141a2c', t)
 

@@ -3,6 +3,7 @@
  * comprida. As texturas são da Poly Haven (CC0). Tudo é feito com as misturas do próprio canvas, sem varrer
  * ponto por ponto, para redesenhar rápido no celular.
  */
+import { ehDeCima } from './visao'
 import calcada from './texturas/calcada.jpg'
 import praca from './texturas/praca.jpg'
 import telhado from './texturas/telhado.jpg'
@@ -420,7 +421,7 @@ export function tralha(c: Cidade, barril: (x: number, y: number) => void): { y: 
   medir(c)
   const lista: { y: number; desenhar: (g: Ctx) => void }[] = []
   const postas: Ponto[] = []
-  const deCima = anguloDa(c) === 'cima'
+  const deCima = ehDeCima(anguloDa(c))
   const semLugar = (p: Ponto) =>
     p.x < 12 ||
     p.y < 12 ||

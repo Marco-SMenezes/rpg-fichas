@@ -1,12 +1,16 @@
 /** A janela de criar uma cidade: gerar ao acaso ou começar do zero. */
 import { useState } from 'react'
 import {
+  DA_CIDADE_NOVA,
   LADOS_DO_MAR,
   TAMANHOS_DE_CIDADE,
   VISOES,
+  VISTAS,
   cidadeVazia,
   gerarCidade,
+  quantidadesDe,
   type Cidade,
+  type Quantidades,
   type LadoDoMar,
   type TamanhoDeCidade,
   type VisaoDaCidade,
@@ -19,16 +23,21 @@ interface Props {
   aberto: boolean
   tamanhoInicial?: TamanhoDeCidade
   visaoInicial?: VisaoDaCidade
+  deCimaInicial?: boolean
   aoFechar: () => void
   aoCriar: (cidade: Cidade) => void
 }
 
-export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pintado', aoFechar, aoCriar }: Props) {
+export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pintado', deCimaInicial = false, aoFechar, aoCriar }: Props) {
   const [tamanho, setTamanho] = useState<TamanhoDeCidade>(tamanhoInicial)
   const [visao, setVisao] = useState<VisaoDaCidade>(visaoInicial)
+  const [deCima, setDeCima] = useState(deCimaInicial)
   const [muralha, setMuralha] = useState(false)
   const [rio, setRio] = useState(true)
   const [mar, setMar] = useState<LadoDoMar | ''>('')
+  // Só o que o mestre mexeu; o resto acompanha o tamanho e a muralha.
+  const [pedidas, setPedidas] = useState<Partial<Quantidades>>({})
+  const quantas = { ...quantidadesDe(tamanho, muralha), ...pedidas }
   const costa = mar || undefined
   return (
     <Dialogo
@@ -37,10 +46,10 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
       aoFechar={aoFechar}
       rodape={
         <>
-          <button type="button" className="botao" onClick={() => aoCriar({ ...cidadeVazia(visao), mar: costa })}>
+          <button type="button" className="botao" onClick={() => aoCriar({ ...cidadeVazia(visao), ...(deCima && { deCima }), mar: costa })}>
             Começar do zero
           </button>
-          <button type="button" className="botao botao--primario" onClick={() => aoCriar(gerarCidade({ tamanho, muralha, rio, mar: costa, visao }, sortear()))}>
+          <button type="button" className="botao botao--primario" onClick={() => aoCriar(gerarCidade({ tamanho, muralha, rio, mar: costa, visao, deCima, ...(Object.keys(pedidas).length && { quantas: pedidas }) }, sortear()))}>
             Gerar
           </button>
         </>
@@ -49,7 +58,13 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
       <div className="regiao__campos">
         <label>
           Tamanho
-          <select value={tamanho} onChange={(e) => setTamanho(e.target.value as TamanhoDeCidade)}>
+          <select
+            value={tamanho}
+            onChange={(e) => {
+              setTamanho(e.target.value as TamanhoDeCidade)
+              setPedidas({})
+            }}
+          >
             {TAMANHOS_DE_CIDADE.map((t) => (
               <option key={t.tipo} value={t.tipo}>
                 {t.nome}
@@ -61,6 +76,16 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
           Visual
           <select value={visao} onChange={(e) => setVisao(e.target.value as VisaoDaCidade)}>
             {VISOES.map((v) => (
+              <option key={v.tipo} value={v.tipo}>
+                {v.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Vista
+          <select value={deCima ? 'cima' : 'frente'} onChange={(e) => setDeCima(e.target.value === 'cima')}>
+            {VISTAS.map((v) => (
               <option key={v.tipo} value={v.tipo}>
                 {v.nome}
               </option>
@@ -86,6 +111,26 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
           <input type="checkbox" checked={rio} onChange={(e) => setRio(e.target.checked)} />
           Com rio
         </label>
+        <fieldset className="cidade__quantas">
+          <legend>O que vai ter</legend>
+          {DA_CIDADE_NOVA.map(({ tipo, nome, max, passo }) => {
+            const mudar = (n: number) => setPedidas((p) => ({ ...p, [tipo]: Math.max(0, Math.min(max, n)) }))
+            return (
+              <div key={tipo} role="group" aria-label={nome}>
+                <span>{nome}</span>
+                <span className="contador">
+                  <button type="button" aria-label={`Menos ${nome.toLowerCase()}`} disabled={quantas[tipo] <= 0} onClick={() => mudar(quantas[tipo] - passo)}>
+                    −
+                  </button>
+                  <output>{quantas[tipo]}</output>
+                  <button type="button" aria-label={`Mais ${nome.toLowerCase()}`} disabled={quantas[tipo] >= max} onClick={() => mudar(quantas[tipo] + passo)}>
+                    +
+                  </button>
+                </span>
+              </div>
+            )
+          })}
+        </fieldset>
       </div>
     </Dialogo>
   )

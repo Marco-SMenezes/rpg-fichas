@@ -54,7 +54,7 @@ test('o mestre faz um mapa de região: mar, rio, um lugar e os três estilos', a
     await page.getByRole('button', { name: botao!, exact: true }).click()
     await expect.poll(() => dados().estilo).toBe(estilo)
   }
-  await page.getByRole('button', { name: 'Vistas de cima', exact: true }).click()
+  await page.getByRole('button', { name: 'De cima', exact: true }).click()
   await expect.poll(() => (dados() as { casas?: string }).casas).toBe('cima')
   await page.getByRole('button', { name: 'Desenhadas', exact: true }).click()
   await expect.poll(() => (dados() as { montanhas?: string }).montanhas).toBe('desenhadas')

@@ -1,4 +1,5 @@
 /** Menu vertical do mapa de cidade, como o do mapa de batalha: ícones desenhados do próprio mapa. */
+import { ehMao, ehDeCima } from '../../../mapas/visao'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desenharPeca, pincel, type Visao } from '../../../mapas/casas'
 import { DA_ARVORE, GROSSURAS, TAMANHOS, TIPOS_DE_PECA, type ModeloDeArvore, type Peca, type TipoDePeca } from '../../../mapas/cidade'
@@ -102,7 +103,7 @@ export function DesenhoDaPeca({ visao, tamanho, ...amostra }: Amostra & { visao:
         chave={`praca ${visao}`}
         meio={116}
         desenhar={(g) => {
-          g.fillStyle = visao === 'mao' ? '#d4bd8c' : '#bfa67a'
+          g.fillStyle = ehMao(visao) ? '#d4bd8c' : '#bfa67a'
           g.strokeStyle = 'rgba(70,52,30,.6)'
           g.lineWidth = 6
           g.beginPath()
@@ -157,7 +158,7 @@ export function MenuDaCidade(p: Props) {
   const [lista, setLista] = useState<Lista | null>(null)
   // Trocando pelo teclado, a lista aberta antes não volta junto depois.
   useEffect(() => setLista(null), [p.ferramenta])
-  const mao = p.visao === 'mao'
+  const mao = ehMao(p.visao)
   const rua = (largura: number) => (
     <Desenho
       chave={`rua ${p.visao} ${largura}`}
@@ -169,7 +170,7 @@ export function MenuDaCidade(p: Props) {
     <Desenho
       chave={`rio ${p.visao} ${largura}`}
       meio={62}
-      desenhar={(g) => faixa(g, mao ? '#3b2a1a' : '#a99a6a', mao ? '#a9bcae' : '#46798a', largura)}
+      desenhar={(g) => faixa(g, mao ? '#3b2a1a' : '#beaa7c', mao ? '#a9bcae' : '#356070', largura)}
     />
   )
   const muro = (
@@ -179,7 +180,7 @@ export function MenuDaCidade(p: Props) {
       sobe={14}
       desenhar={(g) => {
         const obra = pincel(g, p.visao, 99)
-        if (p.visao === 'cima') obra.muro(-38, 0, 10, 0, 28)
+        if (ehDeCima(p.visao)) obra.muro(-38, 0, 10, 0, 28)
         else pedacoDoMuro(g, { x: -36, y: 0 }, { x: 14, y: 0 }, p.visao)
         obra.torre(18, 2, 16, 44, mao ? '#8d8a7c' : '#66707c', 8)
       }}
@@ -201,7 +202,7 @@ export function MenuDaCidade(p: Props) {
       desenhar={(g) => {
         const obra = pincel(g, p.visao, 99)
         const telha = mao ? '#8d8a7c' : '#66707c'
-        folhasDoPortao(g, { x: -22, y: 6 }, { x: 22, y: 6 }, mao, p.visao === 'cima')
+        folhasDoPortao(g, { x: -22, y: 6 }, { x: 22, y: 6 }, mao, ehDeCima(p.visao))
         obra.torre(-27, 4, 12, 40, telha, 8)
         obra.torre(27, 4, 12, 40, telha, 8)
       }}
@@ -214,7 +215,7 @@ export function MenuDaCidade(p: Props) {
       sobe={24}
       desenhar={(g) => {
         const telha = mao ? '#8d8a7c' : '#66707c'
-        if (p.visao === 'cima') cobertoDeCima(g, { x: -26, y: 0 }, { x: 26, y: 0 }, telha, p.visao)
+        if (ehDeCima(p.visao)) cobertoDeCima(g, { x: -26, y: 0 }, { x: 26, y: 0 }, telha, p.visao)
         else casaDoPortao(g, { x: 0, y: -4 }, 26, 0, telha, p.visao)
       }}
     />
