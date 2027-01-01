@@ -20,6 +20,7 @@ import {
   trechosSobreAgua,
   portoesDa,
   type Cidade,
+  type Medidas,
   type Peca,
 } from './cidade'
 import {
@@ -69,6 +70,30 @@ function chao(visao: Visao, largura: number, altura: number) {
 }
 
 const curva = (l: Ponto[]) => suave(l.map((p) => [p.x, p.y] as XY))
+/** A ponta que chega à beira segue para fora do mapa: rio e estrada continuam, não acabam ali. */
+export function ateFora(l: Ponto[], c: Medidas): Ponto[] {
+  if (l.length < 2) return l
+  const [L, A] = [larguraDa(c), alturaDa(c)]
+  const alem = (p: Ponto, antes: Ponto): Ponto | null => {
+    const bordas = [
+      [p.x, -1, 0],
+      [L - p.x, 1, 0],
+      [p.y, 0, -1],
+      [A - p.y, 0, 1],
+    ] as const
+    const [d, nx, ny] = [...bordas].sort((a, b) => a[0] - b[0])[0]!
+    if (d > 45) return null
+    const n = Math.hypot(p.x - antes.x, p.y - antes.y) || 1
+    let [x, y] = [(p.x - antes.x) / n, (p.y - antes.y) / n]
+    // Quase de lado para a beira: sai reto por ela.
+    if (x * nx + y * ny < 0.35) [x, y] = [nx, ny]
+    const passo = (Math.max(0, d) + 60) / (x * nx + y * ny)
+    return { x: p.x + x * passo, y: p.y + y * passo }
+  }
+  const antes = alem(l[0]!, l[1]!)
+  const depois = alem(l[l.length - 1]!, l[l.length - 2]!)
+  return [...(antes ? [antes] : []), ...l, ...(depois ? [depois] : [])]
+}
 function caminho(g: Ctx, p: XY[]) {
   g.beginPath()
   p.forEach((q, i) => g[i ? 'lineTo' : 'moveTo'](q[0], q[1]))
@@ -287,8 +312,8 @@ export function desenharCidade(
     )
   }
 
-  const ruas = c.ruas.map(curva)
-  const rios = c.rios.map(curva)
+  const ruas = c.ruas.map((l) => curva(ateFora(l, c)))
+  const rios = c.rios.map((l) => curva(ateFora(l, c)))
   const largurasDosRios = c.rios.map((l) => larguraDoTraco('rios', l))
   agua(g, c, rios, largurasDosRios, mao, escuro ? AGUA_ESCURA : undefined)
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.

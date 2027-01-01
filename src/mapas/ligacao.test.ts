@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cidadeVazia, escondida, gerarCidade, normalizarCidade, type Peca } from './cidade'
-import { AMPLIACAO, daCidade, daRegiao, ehSaida, naCidade, naRegiao } from './ligacao'
+import { AMPLIACAO } from './escala'
+import { daCidade, daRegiao, ehSaida, naCidade, naRegiao } from './ligacao'
 import { regiaoVazia, type Regiao } from './regiao'
 
 const lugar = { x: 20, y: 26 }

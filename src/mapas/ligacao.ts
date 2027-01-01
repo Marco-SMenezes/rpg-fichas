@@ -4,10 +4,9 @@
  */
 import { alturaDa, larguraDa, type Cidade, type LadoDoMar, type Medidas } from './cidade'
 import { suave } from './desenhoRegiao'
+import { AMPLIACAO } from './escala'
 import { colunasDe, linhasDe, simplificar, type Ponto, type Regiao } from './regiao'
 
-/** Unidades da cidade por casa da região: a cidade de 1000 × 1300 cobre 5 × 6,5 casas. */
-export const AMPLIACAO = 200
 /** Quão perto da borda uma rua precisa chegar para ser uma estrada que sai da cidade. */
 const NA_BORDA = 5
 

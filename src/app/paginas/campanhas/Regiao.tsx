@@ -1,5 +1,5 @@
 /** Editor do mapa de região (só o mestre): pinta o terreno, traça rios e estradas e põe lugares ligados. */
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, useMemo } from 'react'
 import { CELULA, ESCALA_DO_RASCUNHO, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe, PORTE } from '../../../mapas/desenhoRegiao'
 import { LADOS, desenharPovoado } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
@@ -115,14 +115,15 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       vivo = false
     }
   }, [])
+  const miniaturas = useMemo(() => Object.fromEntries(cidades.map((m) => [m.id, m.dados])), [cidades])
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharRegiao(tela.current!, regiao, origem ?? marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined, true, perto)
+      desenharRegiao(tela.current!, regiao, origem ?? marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined, true, perto, miniaturas)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
-  }, [regiao, pronto, marcado, origem, perto])
+  }, [regiao, pronto, marcado, origem, perto, miniaturas])
 
   const mudar = (nova: Regiao) => {
     if (nova === regiao) return false

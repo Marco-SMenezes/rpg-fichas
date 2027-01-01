@@ -5,7 +5,9 @@
 import { ehDeCima } from './visao'
 import { destaque } from './cor'
 import { assentar, camadaDe, corDoChao, enterrar, granular, lagoa, mancha, patio, texturizar } from './assentar'
-import { LADOS, desenharPovoado, type Visao } from './casas'
+import { LADOS, desenharPeca, desenharPovoado, type Visao } from './casas'
+import { CONSTRUCOES, alturaDa, escondida, larguraDa, type Cidade } from './cidade'
+import { AMPLIACAO } from './escala'
 import { plantar, type Planta } from './natureza'
 import {
   colunasDe,
@@ -834,12 +836,28 @@ interface Camadas {
   r: Regiao
   escala: number
   comGrade: boolean
+  cidades?: Cidades
   baixo: HTMLCanvasElement
   cima: HTMLCanvasElement
 }
 let prontas: Camadas | null = null
 
-export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA, comGrade = false, perto = false) {
+/** As cidades ligadas aos lugares, por id: o lugar mostra as próprias casas delas em miniatura. */
+export type Cidades = Record<string, Cidade>
+const NA_MINIATURA = [...CONSTRUCOES, 'banca', 'poco', 'horta']
+/** As peças da cidade do lugar, já no chão da região. Nos hexágonos o povoado segue enchendo a casa. */
+function miniatura(r: Regiao, l: Lugar, X: number, Y: number, cidades?: Cidades) {
+  const c = r.estilo !== 'hexagonos' && l.cidadeId ? cidades?.[l.cidadeId] : undefined
+  if (!c) return null
+  const k = CELULA / AMPLIACAO
+  const pecas = c.pecas
+    .filter((p) => NA_MINIATURA.includes(p.tipo) && !escondida(c, p))
+    .sort((a, b) => a.y - b.y)
+    .map((p) => ({ p, x: X + (p.x - larguraDa(c) / 2) * k, y: Y + (p.y - alturaDa(c) / 2) * k }))
+  return pecas.length ? { pecas, k, cidade: c } : null
+}
+
+export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: Lugar | null, escala = ESCALA, comGrade = false, perto = false, cidades?: Cidades) {
   medir(r)
   // Redimensionar já limpa a tela.
   canvas.width = Math.round(LARGURA * escala * folga)
@@ -848,7 +866,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
   if (!g) return
   // O rascunho do arrasto muda a cada passo: não vale guardar.
   const guardar = escala === ESCALA
-  let camadas = guardar && prontas?.r === r && prontas.escala === escala && prontas.comGrade === comGrade ? prontas : null
+  let camadas = guardar && prontas?.r === r && prontas.escala === escala && prontas.comGrade === comGrade && prontas.cidades === cidades ? prontas : null
   if (!camadas) {
     // Solta as telas velhas antes de criar as novas: o celular tem pouca memória para desenho.
     if (guardar && prontas) {
@@ -856,7 +874,7 @@ export function desenharRegiao(canvas: HTMLCanvasElement, r: Regiao, marcado?: L
       soltar(prontas.cima.getContext('2d')!)
       prontas = null
     }
-    camadas = montarCamadas(g, r, escala, comGrade)
+    camadas = montarCamadas(g, r, escala, comGrade, cidades)
     if (guardar) prontas = camadas
   }
   compor(g, camadas, r, marcado, escala, perto)
@@ -873,7 +891,7 @@ const lugaresNoMapa = (r: Regiao) =>
     return { ...l, X, Y }
   })
 
-function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean): Camadas {
+function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean, cidades?: Cidades): Camadas {
   const g = camadaDe(tela)
   const estilo: EstiloDeRegiao = r.estilo
   const pintado = estilo === 'pintado'
@@ -892,7 +910,9 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
   // Nos hexágonos, o povoado ocupa a casa em que está.
   const lugares = lugaresNoMapa(r)
   const caminhos = [...rios, ...estradas].map((l) => l.map(([x, y]) => ({ x, y })))
+  const casario = lugares.flatMap((l) => miniatura(r, l, l.X, l.Y, cidades)?.pecas ?? [])
   const livre = (x: number, y: number, raio: number) =>
+    casario.every((q) => Math.hypot(x - q.x, y - q.y) > raio + 6) &&
     lugares.every(
       (l) =>
         l.tipo === 'navio' ||
@@ -1028,6 +1048,8 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
 
   // O chão de baixo de cada coisa vai todo antes, para uma mancha não cobrir a vizinha.
   for (const l of hex ? [] : povoados) {
+    // A miniatura tem o chão da própria cidade: sem o terreiro em volta, que cobriria o rio.
+    if (miniatura(r, l, l.X, l.Y, cidades)) continue
     const rx = l.tipo === 'navio' || l.tipo === 'palafitas' ? 0 : (l.tipo === 'cidade' ? 118 : LADOS[l.tipo] * 0.4) * PORTE
     if (chao && rx) patio(g, chao, l.X, l.Y, rx, rx * 0.66)
     else if (!chao) terreiro(g, l, l.X, l.Y, '140,104,62')
@@ -1070,6 +1092,17 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
   const povoar = (em: Ctx, l: (typeof povoados)[number]) => {
     // Nos hexágonos o povoado enche a casa, e pode passar um pouco da beira.
     const porte = hex && l.tipo !== 'navio' ? (RAIO * 2.1) / LADOS[l.tipo] : PORTE
+    const dela = miniatura(r, l, l.X, l.Y, cidades)
+    if (dela) {
+      for (const { p, x, y } of dela.pecas) {
+        em.save()
+        em.translate(x, y)
+        em.scale(dela.k, dela.k)
+        desenharPeca(em, p, visao, 0, 0, Math.max(0.2, Math.round(escala * dela.k * 20) / 10))
+        em.restore()
+      }
+      return
+    }
     em.save()
     em.translate(l.X, l.Y)
     em.scale(porte, porte)
@@ -1082,7 +1115,7 @@ function montarCamadas(tela: Ctx, r: Regiao, escala: number, comGrade: boolean):
       desenhos.push([chao ? l.Y + LADOS[l.tipo] * PORTE * 0.14 : ALTURA * 2 + l.Y, () => povoar(camada, l)])
   desenhos.sort((a, b) => a[0] - b[0]).forEach(([, desenhar]) => desenhar())
 
-  const feitas = (cima: Ctx) => ({ r, escala, comGrade, baixo: g.canvas, cima: cima.canvas })
+  const feitas = (cima: Ctx) => ({ r, escala, comGrade, cidades, baixo: g.canvas, cima: cima.canvas })
   if (!(hex && chao)) {
     if (chao) texturizar(camada, base, pintado ? 0.2 : 0.15)
     return feitas(camada)
