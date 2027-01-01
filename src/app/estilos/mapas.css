@@ -1198,3 +1198,16 @@ html:has(.editor-mapa) {
   border-color: var(--acento);
   color: var(--acento-forte);
 }
+
+/* O desenho de cada botão não passa do tamanho dele, e o nome comprido quebra. */
+.mapa__menu--nomes .mapa__item > svg,
+.mapa__menu--nomes .mapa__item > canvas,
+.mapa__menu--nomes .mapa__item > img {
+  width: 36px;
+  height: 36px;
+}
+.mapa__menu--nomes .mapa__item > span {
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
