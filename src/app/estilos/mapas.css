@@ -1225,3 +1225,10 @@ html:has(.editor-mapa) {
 .editor-mapa__grupo .segmentos button {
   padding: 0 var(--e-4);
 }
+
+.regiao__fantasma {
+  position: absolute;
+  height: auto;
+  opacity: 0.6;
+  pointer-events: none;
+}

@@ -481,7 +481,7 @@ function espalhados(passo: number, semente: number, serve: (x: number, y: number
 
 // ---- construções e letreiros ----
 /** Os povoados são desenhados menores que a peça original, para não dominarem a região. */
-const PORTE = 0.66
+export const PORTE = 0.66
 const vao = (t: TipoDeLugar) => (t === 'nome' ? 30 : LADOS[t] * PORTE * 0.3)
 export const visaoDe = (r: Pick<Regiao, 'estilo' | 'casas'>): Visao => (r.estilo === 'pergaminho' ? 'mao' : (r.casas ?? 'pintado'))
 
