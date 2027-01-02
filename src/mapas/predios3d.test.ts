@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { giroDoModelo, lampiaoDo, quadroDo, temModelo } from './predios3d'
+import { coresDa, giroDoModelo, lampiaoDo, quadroDo, temModelo } from './predios3d'
 import type { Peca } from './cidade'
 
 const taverna: Peca = { x: 100, y: 200, tipo: 'taverna', giro: 0, formato: 'sobrado', tamanho: 'm', nome: '', semente: 1 }
@@ -9,12 +9,19 @@ describe('construções em 3D', () => {
     expect([0, 7, 8, -8, -28, 353, 360].map(giroDoModelo)).toEqual([0, 0, 15, 345, 330, 0, 0])
   })
 
-  it('só troca a taverna alta sem cor escolhida; o resto continua desenhado', () => {
+  it('só troca a taverna alta, com ou sem cor escolhida; o resto continua desenhado', () => {
     expect(temModelo(taverna)).toBe(true)
     expect(temModelo({ ...taverna, formato: 'simples' })).toBe(true)
     expect(temModelo({ ...taverna, formato: 'puxado' })).toBe(false)
-    expect(temModelo({ ...taverna, telhado: 2 })).toBe(false)
+    expect(temModelo({ ...taverna, telhado: 2, parede: '#123456' })).toBe(true)
     expect(temModelo({ ...taverna, tipo: 'casa' })).toBe(false)
+  })
+
+  it('a cor escolhida vale para quem tem máscara: a da lista ou a montada', () => {
+    expect(coresDa(taverna)).toBeNull()
+    expect(coresDa({ ...taverna, telhado: 4 })).toEqual({ telhado: '#46688a', parede: undefined })
+    expect(coresDa({ ...taverna, parede: '#123456' })).toEqual({ telhado: undefined, parede: '#123456' })
+    expect(coresDa({ ...taverna, tipo: 'poste', telhado: 4 })).toBeNull()
   })
 
   it('o quadro fica com a origem da peça no meio e acompanha o tamanho', () => {
