@@ -71,6 +71,51 @@ function carregar(arquivo: string) {
   return pedido
 }
 
+/*
+ * A versão grande do desenho de dia (`-dia-2x.webp`, o dobro do lado) só vem de perto, e só do que está à vista.
+ * Uma imagem serve a todos os prédios iguais no mesmo giro, e a que sai da tela é solta.
+ */
+const grandes = new Map<string, HTMLImageElement>()
+const pedindo = new Set<string>()
+/** As que não vieram (ainda não existem, ou sem rede): fica a normal, sem pedir de novo a cada arrasto. */
+const semGrande = new Set<string>()
+let emUso = new Set<string>()
+
+const arquivoGrandeDo = (p: Peca, deCima: boolean) => arquivoDo(p, deCima, 'dia').replace('.webp', '-2x.webp')
+
+export const imagemGrandeDo = (p: Peca, deCima: boolean) => grandes.get(arquivoGrandeDo(p, deCima))
+
+/**
+ * Fica só com as grandes destas peças e pede as que faltam. Devolve nada quando não há o que esperar; senão, se
+ * chegou alguma que ainda serve.
+ */
+export function usarGrandes(pecas: Peca[], deCima: boolean): Promise<boolean> | null {
+  emUso = new Set(pecas.map((p) => arquivoGrandeDo(p, deCima)))
+  for (const arquivo of grandes.keys()) if (!emUso.has(arquivo)) grandes.delete(arquivo)
+  const faltam = [...emUso].filter((a) => !grandes.has(a) && !pedindo.has(a) && !semGrande.has(a))
+  if (!faltam.length) return null
+  const pedidos = faltam.map((arquivo) => {
+    pedindo.add(arquivo)
+    const img = new Image()
+    img.src = arquivo
+    return img.decode().then(
+      () => {
+        pedindo.delete(arquivo)
+        // A tela pode ter andado enquanto a imagem vinha.
+        if (!emUso.has(arquivo)) return false
+        grandes.set(arquivo, img)
+        return true
+      },
+      () => {
+        pedindo.delete(arquivo)
+        semGrande.add(arquivo)
+        return false
+      },
+    )
+  })
+  return Promise.all(pedidos).then((vieram) => vieram.includes(true))
+}
+
 /** Pede o que falta para desenhar a cidade. Devolve nada quando já está tudo aqui. */
 export function carregarModelos(c: Cidade): Promise<unknown> | null {
   const faltam = c.pecas

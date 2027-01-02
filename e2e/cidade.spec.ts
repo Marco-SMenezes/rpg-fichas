@@ -464,3 +464,42 @@ test('de perto, a parte à vista do mapa de cidade é redesenhada com mais pixel
   expect(await lupa.evaluate(nitidez)).toBeGreaterThan(await mapa.evaluate(nitidez))
   expect(erros).toEqual([])
 })
+
+test.describe('numa tela de alta densidade', () => {
+  test.use({ deviceScaleFactor: 2 })
+
+  test('a imagem grande da taverna só é pedida de perto e com ela à vista', async ({ page }) => {
+    // No celular a taverna média não passa de uns 380 px na tela: a normal já sobra.
+    test.skip(test.info().project.name === 'celular')
+    const erros = vigiarErros(page)
+    const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+    const grandes: string[] = []
+    // As grandes ainda não existem: a normal responde no lugar.
+    await page.route('**/*-dia-2x.webp', async (rota) => {
+      grandes.push(rota.request().url())
+      await rota.fulfill({ response: await rota.fetch({ url: rota.request().url().replace('-2x', '') }) })
+    })
+    await page.goto('#/c/c1/mapas')
+    await page.getByRole('button', { name: 'Nova cidade' }).click()
+    await page.getByRole('button', { name: 'Gerar', exact: true }).click()
+    await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
+    await abrirAjustes(page)
+    await page.getByRole('button', { name: 'Realista', exact: true }).click()
+    const dados = () =>
+      (nuvem.tabela('mapas')[0] as { dados: { visao: string; pecas: { tipo: string; formato: string; x: number; y: number }[] } }).dados
+    await expect.poll(() => dados().visao).toBe('escuro')
+    expect(grandes).toEqual([])
+    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Aumentar o zoom' }).click()
+    const taverna = dados().pecas.find((p) => p.tipo === 'taverna' && ['simples', 'sobrado'].includes(p.formato))!
+    // Rola o mapa até a taverna ficar no meio.
+    await page.getByRole('img', { name: 'Mapa Cidade 1' }).evaluate((tela, t) => {
+      const quadro = tela.closest('.regiao__quadro')!
+      const q = quadro.getBoundingClientRect()
+      const f = tela.getBoundingClientRect()
+      quadro.scrollLeft += f.left + (t.x / 1000) * f.width - (q.left + q.width / 2)
+      quadro.scrollTop += f.top + (t.y / 1300) * f.height - (q.top + q.height / 2)
+    }, taverna)
+    await expect.poll(() => grandes.length).toBeGreaterThan(0)
+    expect(erros).toEqual([])
+  })
+})

@@ -24,7 +24,7 @@ import {
   type Peca,
 } from './cidade'
 import { anoitecer } from './noiteDaCidade'
-import { carregarModelos, imagemDo, nivelPara, quadroDo, temModelo } from './predios3d'
+import { carregarModelos, imagemDo, imagemGrandeDo, nivelPara, quadroDo, temModelo, usarGrandes } from './predios3d'
 import {
   AGUA_ESCURA,
   carregarTexturas,
@@ -383,6 +383,16 @@ export function desenharCidade(
   const g = canvas.getContext('2d')
   if (!g) return
   const mao = ehMao(visao)
+  // De perto, o que aparece maior do que a imagem normal pede a grande.
+  if (janela) {
+    const dePerto = c.pecas.filter((p) => {
+      const pronta = !escondida(c, p) && !semDesenho?.(p) && modelo(p, 'dia')
+      if (!pronta) return false
+      const q = quadroDo(p)
+      return q.lado * escala > pronta.naturalWidth && aparece(p.x, p.y, q.lado / 2)
+    })
+    usarGrandes(dePerto, deCima)?.then((chegou) => chegou && pedidos.get(canvas)?.())
+  }
   g.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
   g.imageSmoothingEnabled = true
   g.imageSmoothingQuality = 'high'
@@ -558,7 +568,8 @@ export function desenharCidade(
         const pronta = modelo(p, 'dia')
         if (pronta) {
           const q = quadroDo(p)
-          camada.drawImage(nivelPara(pronta, q.lado * escala), q.x, q.y, q.lado, q.lado)
+          const grande = janela && q.lado * escala > pronta.naturalWidth ? imagemGrandeDo(p, deCima) : undefined
+          camada.drawImage(grande ?? nivelPara(pronta, q.lado * escala), q.x, q.y, q.lado, q.lado)
           return
         }
         const porte = porteDaPeca(p.tipo)

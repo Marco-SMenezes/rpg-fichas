@@ -5,6 +5,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { alturaDa, larguraDa, type Cidade, type Peca } from '../../../mapas/cidade'
 import { desenharCidade, escalaDa } from '../../../mapas/desenhoCidade'
+import { usarGrandes } from '../../../mapas/predios3d'
 
 /** Acima disto o celular engasga: o pedaço perde um pouco de nitidez em vez de travar. */
 const MAIS_PIXELS = 5e6
@@ -50,6 +51,8 @@ export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDese
     if (pedida <= escalaDa(cidade) * 1.15 || vx2 <= vx || vy2 <= vy) {
       c.hidden = true
       pintado.current = null
+      // Afastado, as imagens grandes saem da memória.
+      usarGrandes([], false)
       return
     }
     const folga = Math.max(40, (vx2 - vx) * 0.12)
@@ -88,6 +91,7 @@ export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDese
     window.addEventListener('resize', depois)
     return () => {
       clearTimeout(espera.current)
+      usarGrandes([], false)
       el?.removeEventListener('scroll', depois)
       window.removeEventListener('scroll', depois)
       window.removeEventListener('resize', depois)
