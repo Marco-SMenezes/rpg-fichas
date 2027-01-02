@@ -563,3 +563,70 @@ test('arrastar uma construção só redesenha o mapa quando ela é solta', async
     .toBeLessThan(20)
   expect(erros).toEqual([])
 })
+
+test('no Realista, o chão depois de soltar é o mesmo de abrir o mapa de novo', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  const casa = { tipo: 'casa', giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 3 }
+  nuvem.tabela('mapas').push({
+    id: 'm1',
+    campanha_id: 'c1',
+    nome: 'Vau',
+    dados: { cidade: 1, visao: 'escuro', ruas: [], rios: [], muralhas: [], pecas: [{ ...casa, x: 400, y: 600 }] },
+    criado_em: '2026-12-01',
+  })
+  const pecas = () => (nuvem.tabela('mapas')[0] as { dados: { pecas: { x: number }[] } }).dados.pecas
+  await page.goto('#/c/c1/mapas/m1')
+  const tela = page.getByRole('img', { name: 'Mapa Vau' })
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  const imagem = () => tela.evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  // As texturas chegam depois do primeiro desenho: espera o mapa parar de mudar.
+  const parado = async () => {
+    let antes = ''
+    await expect
+      .poll(
+        async () => {
+          const agora = await imagem()
+          const igual = agora === antes
+          antes = agora
+          return igual
+        },
+        { intervals: [700] },
+      )
+      .toBe(true)
+    return antes
+  }
+  await parado()
+  const q = (await tela.boundingBox())!
+  await page.mouse.move(q.x + q.width * 0.4, q.y + (q.height * 600) / 1300)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * 0.6, q.y + q.height * 0.6, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => pecas()[0]!.x).toBeGreaterThan(500)
+  // Solta a construção, para o contorno de escolhida sair.
+  await tela.click({ position: { x: q.width * 0.85, y: q.height * 0.8 } })
+  await expect(page.locator('.cidade__levada')).toHaveCount(0)
+  const solto = await parado()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await parado()
+  const diferentes = await tela.evaluate(async (c: HTMLCanvasElement, url) => {
+    const i = new Image()
+    i.src = url
+    await i.decode()
+    const o = document.createElement('canvas')
+    o.width = c.width
+    o.height = c.height
+    const g = o.getContext('2d')!
+    g.drawImage(i, 0, 0)
+    const a = g.getImageData(0, 0, c.width, c.height).data
+    const b = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+    let n = 0
+    for (let k = 0; k < a.length; k += 4)
+      if (Math.max(Math.abs(a[k]! - b[k]!), Math.abs(a[k + 1]! - b[k + 1]!), Math.abs(a[k + 2]! - b[k + 2]!)) > 12) n++
+    return n
+  }, solto)
+  expect(diferentes).toBeLessThan(50)
+  expect(erros).toEqual([])
+})
