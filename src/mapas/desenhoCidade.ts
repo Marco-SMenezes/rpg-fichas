@@ -214,6 +214,8 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean)
 
 /** O último desenho pedido a cada tela, para refazer quando as texturas da vista escura chegarem. */
 const pedidos = new WeakMap<HTMLCanvasElement, () => void>()
+/** Para quem atualiza a tela por partes dizer como é o desenho inteiro dela agora. */
+export const lembrarDesenho = (tela: HTMLCanvasElement, desenho: () => void) => void pedidos.set(tela, desenho)
 
 /**
  * O chão das ruas e da praça. O mapa de região usa o mesmo, encolhido, nas estradas dele.
@@ -301,6 +303,23 @@ export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanva
   g.strokeStyle = destaque(tela)
   g.lineWidth = 6
   g.stroke()
+}
+
+/** Onde cada nome vai: cada um procura um canto em que não cubra outro nome nem uma construção. */
+export function nomesDa(g: Ctx, c: Cidade, semNomes: boolean, levada?: Peca) {
+  const emPe = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))
+  const casas = emPe.map(chaoDaPeca)
+  const escritos: Chao[] = []
+  const nomes: { nome: string; x: number; y: number; caixa: Chao }[] = []
+  g.font = '700 22px Alegreya, serif'
+  for (const p of [...emPe].sort((a, b) => a.y - b.y)) {
+    if (semNomes || !p.nome || p.semNome || p === levada) continue
+    const meia = g.measureText(p.nome).width / 2 + 4
+    const onde = cantoDoNome(p, meia, escritos, casas, larguraDa(c), alturaDa(c))
+    escritos.push(onde.caixa)
+    nomes.push({ nome: p.nome, ...onde })
+  }
+  return nomes
 }
 
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
@@ -621,16 +640,6 @@ export function desenharCidade(
       aparece,
     )
 
-  // Cada nome procura um canto em que não cubra outro nome nem uma construção.
-  const emPeDeVerdade = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))
-  const casas = emPeDeVerdade.map(chaoDaPeca)
-  const escritos: Chao[] = []
-  g.font = '700 22px Alegreya, serif'
-  for (const p of [...emPeDeVerdade].sort((a, b) => a.y - b.y)) {
-    if (semNomes || !p.nome || p.semNome || p === levada) continue
-    const meia = g.measureText(p.nome).width / 2 + 4
-    const onde = cantoDoNome(p, meia, escritos, casas, largura, altura)
-    escritos.push(onde.caixa)
-    texto(g, p.nome, onde.x, onde.y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
-  }
+  for (const n of nomesDa(g, c, semNomes, levada))
+    texto(g, n.nome, n.x, n.y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
 }

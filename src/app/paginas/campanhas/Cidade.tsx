@@ -52,6 +52,7 @@ import { TamanhoDoMapa } from './TamanhoDoMapa'
 import { gerarInterior } from '../../../mapas/interior'
 import type { Mapa } from '../../../mapas/mapa'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
+import { repintarCidade, type Desenho } from '../../../mapas/repintar'
 import { porMata, RAIO_DO_PINCEL, type Quantidade } from '../../../mapas/floresta'
 import type { Ponto } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
@@ -154,6 +155,9 @@ export function EditorDeCidade({
   const [arrasto, setArrasto] = useState<Peca | null>(null)
   const solta = useRef<HTMLCanvasElement>(null)
   const quadroDoArrasto = useRef(0)
+  /** O que o mapa da tela está mostrando, e se a próxima mudança vem de soltar uma peça arrastada. */
+  const desenhado = useRef<Desenho | null>(null)
+  const acabouDeSoltar = useRef(false)
   // A borracha arrastada: como a cidade era antes e por onde o dedo passou.
   const borracha = useRef<{ antes: Cidade; onde: Ponto; inicio: Ponto; andou: boolean } | null>(null)
   // Cidade maior aproxima mais, para o detalhe chegar ao mesmo tamanho.
@@ -180,7 +184,12 @@ export function EditorDeCidade({
   useEffect(() => {
     if (!pronto) return
     const q = requestAnimationFrame(() => {
-      desenharCidade(tela.current!, cidade, escolhida, cidade.grade, semTeto(interiores), false, deNoite)
+      const agora = { cidade, marcada: escolhida, comGrade: !!cidade.grade, semDesenho: semTeto(interiores), interiores, deNoite }
+      // Depois de arrastar, só os lugares de onde a peça saiu e onde caiu são refeitos.
+      const peloPedaco = acabouDeSoltar.current && desenhado.current && repintarCidade(tela.current!, desenhado.current, agora)
+      if (!peloPedaco) desenharCidade(tela.current!, cidade, escolhida, cidade.grade, agora.semDesenho, false, deNoite)
+      acabouDeSoltar.current = false
+      desenhado.current = agora
       // O mapa já mostra a peça no lugar novo.
       if (!levando.current?.andou) setArrasto(null)
       setTraco((t) => (t.length ? [] : t))
@@ -363,6 +372,7 @@ export function EditorDeCidade({
     }
     setAviso('')
     guardar(l.antes)
+    acabouDeSoltar.current = true
     setCidade({ ...l.antes, pecas: l.antes.pecas.map((x) => (x === l.de ? l.peca : x)) })
     setMarcada(l.peca)
     deslocar(solta.current, l.de, l.peca)
