@@ -118,11 +118,30 @@ function poligono(g: Ctx, p: XY[]) {
   g.closePath()
 }
 
+/** O pedaço do chão que está sendo pintado, em unidades do mapa: o que cai fora dele nem é desenhado. */
+interface Pedaco {
+  x: number
+  y: number
+  l: number
+  a: number
+}
+let pedaco: Pedaco = { x: 0, y: 0, l: 1000, a: 1300 }
+const alcanca = (x: number, y: number, r: number) =>
+  x + r > pedaco.x && x - r < pedaco.x + pedaco.l && y + r > pedaco.y && y - r < pedaco.y + pedaco.a
+/** Uma tela do tamanho do pedaço, já nas coordenadas do mapa. */
+function forma() {
+  const t = tela(pedaco.l, pedaco.a)
+  const g = t.getContext('2d')!
+  g.translate(-pedaco.x, -pedaco.y)
+  return { t, g }
+}
+
 /** Manchas grandes, para o azulejo não aparecer repetido. */
 function manchas(g: Ctx, quantas: number, [r, v, b, a]: number[], min: number, max: number, semente: number) {
   const R = sorteio(semente)
   for (let i = 0; i < quantas; i++) {
     const [x, y, raio] = [R() * L, R() * A, min + R() * (max - min)]
+    if (!alcanca(x, y, raio)) continue
     const m = g.createRadialGradient(x, y, 0, x, y, raio)
     m.addColorStop(0, `rgba(${r},${v},${b},${a})`)
     m.addColorStop(1, `rgba(${r},${v},${b},0)`)
@@ -182,22 +201,24 @@ function gasto(f: Ctx, p: Peca, deCima: boolean, folga: number, forca: number, p
 }
 
 /** Pinta só onde a forma pede, numa tela à parte, e põe sobre o chão. */
-function recortado(g: Ctx, forma: HTMLCanvasElement, pintar: (t: Ctx) => void) {
+function recortado(g: Ctx, molde: HTMLCanvasElement, pintar: (t: Ctx) => void) {
   const camada = tela(g.canvas.width, g.canvas.height)
   const t = camada.getContext('2d')!
   t.setTransform(g.getTransform())
   pintar(t)
   t.globalCompositeOperation = 'destination-in'
-  t.drawImage(forma, 0, 0, L, A)
-  g.drawImage(camada, 0, 0, L, A)
+  t.drawImage(molde, pedaco.x, pedaco.y, pedaco.l, pedaco.a)
+  g.drawImage(camada, pedaco.x, pedaco.y, pedaco.l, pedaco.a)
 }
 
 function salpicos(g: Ctx, quantos: number, cores: string[], semente: number) {
   const R = sorteio(semente)
   for (let i = 0; i < quantos; i++) {
+    const [x, y, rx, ry, giro] = [R() * L, R() * A, 0.6 + R() * 1.5, 0.5 + R(), R() * 3]
+    if (!alcanca(x, y, 3)) continue
     g.fillStyle = cores[i % cores.length]!
     g.beginPath()
-    g.ellipse(R() * L, R() * A, 0.6 + R() * 1.5, 0.5 + R(), R() * 3, 0, 7)
+    g.ellipse(x, y, rx, ry, giro, 0, 7)
     g.fill()
   }
 }
@@ -207,21 +228,19 @@ function salpicos(g: Ctx, quantos: number, cores: string[], semente: number) {
  * junto do alicerce, mais forte na porta, esfumadas no terreno. Ruas e praças são desenhadas por cima.
  */
 function desgastar(g: Ctx, c: Cidade) {
-  const casas = moradas(c)
+  const casas = moradas(c).filter((p) => alcanca(p.x, p.y, alcanceDoGasto(p)))
   if (!casas.length) return
   const muitos = Math.round((L * A) / 250)
-  const grama = tela(L, A)
-  const gf = grama.getContext('2d')!
-  for (const p of casas) gasto(gf, p, !!c.deCima, 1.45, 0.3, false)
-  recortado(g, grama, (t) => {
+  const grama = forma()
+  for (const p of casas) gasto(grama.g, p, !!c.deCima, 1.45, 0.3, false)
+  recortado(g, grama.t, (t) => {
     t.fillStyle = azulejo(t, tingir('terra', '#565032', 1.1), 150)
     t.fillRect(0, 0, L, A)
     salpicos(t, muitos * 2, ['rgba(34,40,16,.6)', 'rgba(140,132,76,.5)', 'rgba(70,84,40,.6)'], 41)
   })
-  const terra = tela(L, A)
-  const tf = terra.getContext('2d')!
-  for (const p of casas) gasto(tf, p, !!c.deCima, 1, 0.45, true)
-  recortado(g, terra, (t) => {
+  const terra = forma()
+  for (const p of casas) gasto(terra.g, p, !!c.deCima, 1, 0.45, true)
+  recortado(g, terra.t, (t) => {
     t.fillStyle = azulejo(t, tingir('terra', '#765a3e', 1.15), 120)
     t.fillRect(0, 0, L, A)
     manchas(t, 130, [44, 30, 16, 0.35], 8, 34, 21)
@@ -232,10 +251,10 @@ function desgastar(g: Ctx, c: Cidade) {
 
 /** O clarão de calçamento em volta de cada praça, que a praça cobre no meio. */
 function beirarPracas(g: Ctx, c: Cidade) {
-  const pracas = c.pecas.filter((p) => p.tipo === 'praca')
+  const pracas = c.pecas.filter((p) => p.tipo === 'praca' && alcanca(p.x, p.y, raioDaPeca(p) * 1.3))
   if (!pracas.length) return
-  const forma = tela(L, A)
-  const f = forma.getContext('2d')!
+  const molde = forma()
+  const f = molde.g
   for (const p of pracas) {
     const raio = raioDaPeca(p) * 1.3
     const m = f.createRadialGradient(p.x, p.y, raio * 0.5, p.x, p.y, raio)
@@ -244,7 +263,7 @@ function beirarPracas(g: Ctx, c: Cidade) {
     f.fillStyle = m
     f.fillRect(p.x - raio, p.y - raio, raio * 2, raio * 2)
   }
-  recortado(g, forma, (t) => {
+  recortado(g, molde.t, (t) => {
     t.fillStyle = azulejo(t, tingir('calcada', '#77716a', 0.8), 62)
     t.fillRect(0, 0, L, A)
     manchas(t, 260, [40, 34, 24, 0.4], 14, 70, 21)
@@ -253,29 +272,70 @@ function beirarPracas(g: Ctx, c: Cidade) {
   })
 }
 
-let guardado: { chave: string; chao: HTMLCanvasElement } | null = null
+/** Até onde a terra batida e a grama gasta de uma construção chegam, contando a trilha da porta. */
+function alcanceDoGasto(p: Peca) {
+  const [l, d] = PLANTAS[p.tipo]!
+  return (Math.hypot(l, d) + 140) * porteDaPeca(p.tipo) * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
+}
 
-/** Terra e chão gasto. Guardado: só muda quando as construções ou as praças mudam. */
-export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
-  medir(c)
-  const chave = JSON.stringify([
-    L,
-    A,
-    !!c.deCima,
-    moradas(c).map((p) => [p.x, p.y, p.tipo, p.tamanho, p.giro, p.semente]),
-    c.pecas.filter((p) => p.tipo === 'praca').map((p) => [p.x, p.y, p.tamanho]),
-  ])
-  if (guardado?.chave === chave) return guardado.chao
-  const chao = tela(L * escala, A * escala)
-  const g = chao.getContext('2d')!
-  g.scale(escala, escala)
+/** Pinta o chão dentro do pedaço numa tela que já está nas coordenadas do mapa. */
+function pintarChao(g: Ctx, c: Cidade) {
   g.fillStyle = azulejo(g, tingir('terra', '#454230', 0.9), 230)
-  g.fillRect(0, 0, L, A)
+  g.fillRect(pedaco.x, pedaco.y, pedaco.l, pedaco.a)
   manchas(g, 160, [26, 30, 14, 0.45], 30, 110, 5)
   manchas(g, 90, [120, 104, 72, 0.3], 20, 80, 8)
   desgastar(g, c)
   beirarPracas(g, c)
-  guardado = { chave, chao }
+}
+
+/** O que marca o chão, uma linha por construção ou praça: é o que diz onde ele mudou. */
+const marcasDoChao = (c: Cidade) =>
+  new Map(
+    [...moradas(c), ...c.pecas.filter((p) => p.tipo === 'praca')].map((p) => [
+      JSON.stringify([p.x, p.y, p.tipo, p.tamanho, p.giro, p.semente]),
+      { p, raio: p.tipo === 'praca' ? raioDaPeca(p) * 1.3 : alcanceDoGasto(p) },
+    ]),
+  )
+
+/** Mais mudanças que isto de uma vez (outra cidade, "Gerar de novo"): sai mais em conta pintar tudo. */
+const MUDANCAS_NO_CHAO = 4
+
+let guardado: { medidas: string; chao: HTMLCanvasElement; marcas: ReturnType<typeof marcasDoChao> } | null = null
+
+/** Terra e chão gasto. Guardado: quando uma construção muda, só o chão em volta dela é pintado de novo. */
+export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
+  medir(c)
+  const medidas = `${L} ${A} ${!!c.deCima} ${escala}`
+  const marcas = marcasDoChao(c)
+  const antes = guardado?.medidas === medidas ? guardado : null
+  const mudou = antes
+    ? [...[...antes.marcas].filter(([k]) => !marcas.has(k)), ...[...marcas].filter(([k]) => !antes.marcas.has(k))].map(([, v]) => v)
+    : []
+  if (antes && !mudou.length) return antes.chao
+  if (antes && mudou.length <= MUDANCAS_NO_CHAO) {
+    const g = antes.chao.getContext('2d')!
+    for (const { p, raio } of mudou) {
+      // Em múltiplos de 5 unidades, que caem em pixels inteiros na escala de sempre: não fica emenda.
+      const x = Math.max(0, Math.floor((p.x - raio) / 5) * 5)
+      const y = Math.max(0, Math.floor((p.y - raio) / 5) * 5)
+      pedaco = { x, y, l: Math.min(L, Math.ceil((p.x + raio) / 5) * 5) - x, a: Math.min(A, Math.ceil((p.y + raio) / 5) * 5) - y }
+      g.save()
+      g.setTransform(escala, 0, 0, escala, 0, 0)
+      g.beginPath()
+      g.rect(pedaco.x, pedaco.y, pedaco.l, pedaco.a)
+      g.clip()
+      pintarChao(g, c)
+      g.restore()
+    }
+    guardado = { medidas, chao: antes.chao, marcas }
+    return antes.chao
+  }
+  const chao = tela(L * escala, A * escala)
+  const g = chao.getContext('2d')!
+  g.scale(escala, escala)
+  pedaco = { x: 0, y: 0, l: L, a: A }
+  pintarChao(g, c)
+  guardado = { medidas, chao, marcas }
   return chao
 }
 

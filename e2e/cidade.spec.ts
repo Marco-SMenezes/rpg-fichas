@@ -536,6 +536,30 @@ test('arrastar uma construção só redesenha o mapa quando ela é solta', async
   await page.mouse.up()
   await expect(page.locator('.cidade__levada')).toHaveCount(0)
   await expect.poll(() => pecas()[0]!.x).toBeGreaterThan(antes.x + 100)
-  expect(await imagem()).not.toBe(desenho)
+  await expect.poll(imagem).not.toBe(desenho)
+
+  // Ao soltar só os lugares que mudaram são refeitos: tem de ficar igual ao mapa desenhado inteiro.
+  await tela.evaluate((c: HTMLCanvasElement) => {
+    ;(window as unknown as { solto: ImageData }).solto = c.getContext('2d')!.getImageData(0, 0, c.width, c.height)
+  })
+  // Ligar e desligar o quadriculado redesenha tudo e volta ao mesmo mapa.
+  const grade = page.getByRole('button', { name: 'Quadriculado' })
+  await grade.click()
+  await expect.poll(imagem).not.toBe(desenho)
+  await expect(grade).toHaveAttribute('aria-pressed', 'true')
+  await grade.click()
+  await expect(grade).toHaveAttribute('aria-pressed', 'false')
+  await expect
+    .poll(() =>
+      tela.evaluate((c: HTMLCanvasElement) => {
+        const a = (window as unknown as { solto: ImageData }).solto.data
+        const b = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+        let diferentes = 0
+        for (let i = 0; i < a.length; i += 4)
+          if (Math.max(Math.abs(a[i]! - b[i]!), Math.abs(a[i + 1]! - b[i + 1]!), Math.abs(a[i + 2]! - b[i + 2]!)) > 12) diferentes++
+        return diferentes
+      }),
+    )
+    .toBeLessThan(20)
   expect(erros).toEqual([])
 })
