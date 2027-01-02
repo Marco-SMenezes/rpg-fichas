@@ -225,7 +225,10 @@ for (const visao of ['À mão', 'Normal', 'De cima'])
       const erros = vigiarErros(page)
       const dados = await cidadeNova(page)
       await abrirAjustes(page)
-      await page.getByRole('region', { name: /Editor do mapa/ }).getByRole('button', { name: visao, exact: true }).click()
+      await page
+        .getByRole('region', { name: /Editor do mapa/ })
+        .getByRole('button', { name: visao, exact: true })
+        .click()
       if (grade) await ferramenta(page, 'Quadriculado')
 
       // Constrói, gira nos dois sentidos e arrasta com o Mover.
@@ -441,5 +444,23 @@ test('no Realista, a taverna alta vem em 3D e dá para ver a cidade de noite', a
   await expect.poll(pixels).not.toBe(deDia)
   // A hora é só para olhar: nada muda no mapa guardado.
   expect(JSON.stringify((nuvem.tabela('mapas')[0] as { dados: Cidade }).dados)).not.toContain('noite')
+  expect(erros).toEqual([])
+})
+
+test('de perto, a parte à vista do mapa de cidade é redesenhada com mais pixels', async ({ page }) => {
+  const erros = vigiarErros(page)
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Gerar', exact: true }).click()
+  const mapa = page.getByRole('img', { name: 'Mapa Cidade 1' })
+  const lupa = page.locator('.cidade__lupa')
+  await expect(mapa).toBeVisible()
+  await expect(lupa).toBeHidden()
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Aumentar o zoom' }).click()
+  await expect(lupa).toBeVisible()
+  // Pixels do canvas por pixel da página: o pedaço tem de ganhar do mapa esticado.
+  const nitidez = (c: Element) => (c as HTMLCanvasElement).width / c.getBoundingClientRect().width
+  expect(await lupa.evaluate(nitidez)).toBeGreaterThan(await mapa.evaluate(nitidez))
   expect(erros).toEqual([])
 })

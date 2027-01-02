@@ -518,6 +518,10 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
+.cidade__lupa {
+  position: absolute;
+  pointer-events: none;
+}
 .regiao__tela--desenhando {
   touch-action: none;
   cursor: crosshair;
