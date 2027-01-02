@@ -30,6 +30,7 @@ import {
   porPortao,
   porTorre,
   sobreAMuralha,
+  sobreConstrucao,
   dentroDoMar,
   LADOS_DO_MAR,
   type LadoDoMar,
@@ -85,6 +86,8 @@ const ATALHOS = [
 const OCUPADO = 'Não cabe aí: já tem algo nesses quadrados.'
 const NA_MURALHA = 'Não cabe aí: tem muralha.'
 const NO_MAR = 'Não cabe aí: é mar.'
+const NA_CASA = 'Não cabe aí: tem uma construção.'
+const RUA_REPETIDA = 'Já tem uma rua aí.'
 
 export function EditorDeCidade({
   c,
@@ -114,7 +117,7 @@ export function EditorDeCidade({
   const [larguraDaRua, setLarguraDaRua] = useState<number>(GROSSURAS.ruas[1].largura)
   const [larguraDoRio, setLarguraDoRio] = useState<number>(GROSSURAS.rios[1].largura)
   const [formaDaMuralha, setFormaDaMuralha] = useState<FormaDeMuralha>('tracar')
-  const [apagar, setApagar] = useState<FormaDeApagar>('pedaco')
+  const [apagar, setApagar] = useState<FormaDeApagar>('unidade')
   const [quantidade, setQuantidade] = useState<Quantidade>('muitas')
   const [modelo, setModelo] = useState<ModeloDeArvore>('simples')
   // No celular a ficha só abre quando pedida: o mapa fica livre para mover e girar.
@@ -298,7 +301,12 @@ export function EditorDeCidade({
     if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
     const b = borracha.current
     if (b) {
-      if (apagar !== 'pedaco' || (!b.andou && Math.hypot(p.x - b.inicio.x, p.y - b.inicio.y) < 14)) return
+      // Por unidade vale o toque: arrastar longe não apaga nada.
+      if (!b.andou && Math.hypot(p.x - b.inicio.x, p.y - b.inicio.y) < (apagar === 'traco' ? 14 : 30)) return
+      if (apagar !== 'traco') {
+        b.andou = true
+        return
+      }
       const de = b.onde
       setCidade((c) => apagarCaminho(c, [de, p]))
       b.onde = p
@@ -319,10 +327,11 @@ export function EditorDeCidade({
   const largar = (l: NonNullable<typeof levando.current>) => {
     const muro = sobreAMuralha(cidade, l.peca)
     const mar = dentroDoMar(cidade, l.peca)
-    if (muro || mar || (cidade.grade && ocupado(cidade, l.peca, l.peca))) {
+    const casa = sobreConstrucao(cidade, l.peca)
+    if (muro || mar || casa || (cidade.grade && ocupado(cidade, l.peca, l.peca))) {
       setCidade(l.antes)
       setMarcada(null)
-      setAviso(muro ? NA_MURALHA : mar ? NO_MAR : OCUPADO)
+      setAviso(muro ? NA_MURALHA : mar ? NO_MAR : casa ? NA_CASA : OCUPADO)
     } else guardar(l.antes)
   }
   const soltou = (e: PointerEvent) => {
@@ -350,7 +359,11 @@ export function EditorDeCidade({
         const nova = porPeca(cidade, { ...p, tipo: 'arvore', formato: modelo, semente: sortear() })
         if (!mudar(nova)) {
           setTraco([])
-          setAviso('Não cabe aí.')
+          setAviso(
+            sobreConstrucao(cidade, { ...nova0(p), tipo: 'arvore', ...(cidade.grade && encaixar(p, { tipo: 'arvore', tamanho: 'm' }, cidade)) })
+              ? NA_CASA
+              : 'Não cabe aí.',
+          )
         }
         return
       }
@@ -362,7 +375,11 @@ export function EditorDeCidade({
         ferramenta === 'muralhas' && formaDaMuralha === 'retangulo'
           ? retanguloDeMuralha(cidade, traco[0]!, p)
           : tracarNaCidade(cidade, ferramenta, [...traco, p], ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : undefined)
-      if (!mudar(nova)) setTraco([])
+      if (!mudar(nova)) {
+        setTraco([])
+        // Riscar em cima de uma rua não muda nada: o aviso diz por quê.
+        if (ferramenta === 'ruas' && Math.hypot(p.x - traco[0]!.x, p.y - traco[0]!.y) >= 30) setAviso(RUA_REPETIDA)
+      }
     } else if (noPortao) {
       if (!mudar(porPortao(cidade, p, formaDaMuralha === 'coberto'))) setAviso('Toque em cima de uma muralha.')
     } else if (naTorre) {
@@ -381,7 +398,17 @@ export function EditorDeCidade({
       if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
       else {
         const tentada = { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p), cidade)) }
-        setAviso(sobreAMuralha(cidade, tentada) ? NA_MURALHA : dentroDoMar(cidade, tentada) ? NO_MAR : cidade.grade ? OCUPADO : '')
+        setAviso(
+          sobreAMuralha(cidade, tentada)
+            ? NA_MURALHA
+            : dentroDoMar(cidade, tentada)
+              ? NO_MAR
+              : sobreConstrucao(cidade, tentada)
+                ? NA_CASA
+                : cidade.grade
+                  ? OCUPADO
+                  : '',
+        )
       }
     }
   }
@@ -541,6 +568,7 @@ export function EditorDeCidade({
     if (nova.x === escolhida.x && nova.y === escolhida.y) return
     if (sobreAMuralha(cidade, nova)) return setAviso(NA_MURALHA)
     if (dentroDoMar(cidade, nova)) return setAviso(NO_MAR)
+    if (sobreConstrucao(cidade, nova)) return setAviso(NA_CASA)
     if (cidade.grade && ocupado(cidade, nova, escolhida)) return setAviso(OCUPADO)
     mudar({ ...cidade, pecas: cidade.pecas.map((x) => (x === escolhida ? nova : x)) })
     setMarcada(nova)
