@@ -40,15 +40,23 @@ function unir(pedacos: Chao[]) {
   return soltos
 }
 
-/** Os lugares do mapa que ficaram diferentes, ou nada quando é preciso desenhar tudo. */
-export function oQueMudou(g: CanvasRenderingContext2D, antes: Desenho, depois: Desenho): Chao[] | null {
+/** Se entre os dois só mudaram peças (e não rua, visual, tamanho, quadriculado ou hora), quais saíram e quais entraram. */
+export function pecasTrocadas(antes: Desenho, depois: Desenho): { sairam: Peca[]; entraram: Peca[] } | null {
   const [a, d] = [antes.cidade, depois.cidade]
   const chaves = new Set([...Object.keys(a), ...Object.keys(d)]) as Set<keyof Cidade>
   // Rua, rio, muralha, visual e tamanho mudam o mapa todo. Nome de jogadores e companhia não aparecem no desenho.
   for (const k of chaves) if (k !== 'pecas' && k !== 'jogadores' && k !== 'mapaTodo' && a[k] !== d[k]) return null
   if (antes.comGrade !== depois.comGrade || antes.deNoite !== depois.deNoite || antes.interiores !== depois.interiores) return null
   const [eram, sao] = [new Set(a.pecas), new Set(d.pecas)]
-  const mexidas = [...a.pecas.filter((p) => !sao.has(p)), ...d.pecas.filter((p) => !eram.has(p))]
+  return { sairam: a.pecas.filter((p) => !sao.has(p)), entraram: d.pecas.filter((p) => !eram.has(p)) }
+}
+
+/** Os lugares do mapa que ficaram diferentes, ou nada quando é preciso desenhar tudo. */
+export function oQueMudou(g: CanvasRenderingContext2D, antes: Desenho, depois: Desenho): Chao[] | null {
+  const troca = pecasTrocadas(antes, depois)
+  if (!troca) return null
+  const [a, d] = [antes.cidade, depois.cidade]
+  const mexidas = [...troca.sairam, ...troca.entraram]
   if (mexidas.length > 2) return null
   // A praça é chão e muda por onde passam as pontes e o calçamento.
   if (mexidas.some((p) => p.tipo === 'praca')) return null
@@ -82,7 +90,7 @@ export function repintarCidade(tela: HTMLCanvasElement, antes: Desenho, depois: 
   const c = depois.cidade
   const g = tela.getContext('2d')
   const [largura, escala] = [larguraDa(c), escalaDa(c)]
-  if (!g || !tela.parentElement || tela.width !== Math.round(largura * escala)) return false
+  if (!g || tela.width !== Math.round(largura * escala)) return false
   // Faltando textura ou imagem em 3D, o desenho inteiro sabe esperar por elas.
   if (c.visao === 'escuro' && (!texturasProntas() || carregarModelos(c))) return false
   g.save()
@@ -93,7 +101,8 @@ export function repintarCidade(tela: HTMLCanvasElement, antes: Desenho, depois: 
   const parte = document.createElement('canvas')
   // Dentro da página (escondida), para a cor do tema valer no contorno da escolhida.
   parte.hidden = true
-  tela.parentElement.append(parte)
+  const naPagina = tela.parentElement
+  naPagina?.append(parte)
   // Em pixels inteiros do mapa, para não ficar emenda.
   const pixel = (v: number, teto: number) => Math.max(0, Math.min(teto, Math.round(v * escala)))
   for (const p of pedacos) {
@@ -119,7 +128,7 @@ export function repintarCidade(tela: HTMLCanvasElement, antes: Desenho, depois: 
     g.drawImage(parte, px - x, py - y, pl, pa, px, py, pl, pa)
     g.restore()
   }
-  parte.remove()
+  if (naPagina) parte.remove()
   lembrarDesenho(tela, () => desenharCidade(tela, c, depois.marcada, depois.comGrade, depois.semDesenho, false, depois.deNoite))
   return true
 }

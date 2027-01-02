@@ -1,12 +1,12 @@
 /**
- * A construção enquanto o dedo a leva. Redesenhar o mapa a cada movimento travava; aqui ele não é tocado: um
- * remendo, desenhado uma vez, tira a peça do lugar de onde saiu, e ela segue o dedo numa tela só dela, que só
- * é deslocada. O mapa inteiro é refeito quando a peça é solta.
+ * O que muda numa construção aparece na hora, por cima do mapa, sem redesenhá-lo: um remendo tira a peça do lugar
+ * onde o mapa ainda a mostra, e ela vai numa tela só dela (no arrasto, só deslocada). A sombra, o chão e a luz
+ * chegam quando o desenhista entrega o mapa novo.
  */
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { alturaDa, anguloDa, larguraDa, porteDaPeca, raioDaPeca, type Cidade, type Peca } from '../../../mapas/cidade'
 import { alcanceDaPeca, desenharPeca } from '../../../mapas/casas'
-import { brilho, desenharCidade, escalaDa, marcarPeca } from '../../../mapas/desenhoCidade'
+import { brilho, escalaDa, marcarPeca, type Janela } from '../../../mapas/desenhoCidade'
 import { ensolarar, escurecer, telhaEscura, texturasProntas } from '../../../mapas/escuro'
 import { anoitecerSolta } from '../../../mapas/noiteDaCidade'
 import { imagemDo, nivelPara, quadroDo, temModelo } from '../../../mapas/predios3d'
@@ -14,16 +14,51 @@ import { imagemDo, nivelPara, quadroDo, temModelo } from '../../../mapas/predios
 /** O mesmo teto da lupa: acima disto o celular engasga. */
 const MAIS_PIXELS = 5e6
 
+/** Um pedaço do mapa sem a peça, já desenhado. */
+export interface Remendo {
+  imagem: CanvasImageSource & { width: number; height: number }
+  janela: Janela
+}
+
+/** O pedaço do mapa que cobre a peça: a construção, a sombra dela e o contorno de escolhida. */
+export function janelaDoRemendo(folha: HTMLElement, cidade: Cidade, de: Peca): Janela & { meio: number } {
+  const [largura, altura] = [larguraDa(cidade), alturaDa(cidade)]
+  const porUnidade = folha.getBoundingClientRect().width / largura
+  const anel = Math.max(26, raioDaPeca(de)) * 1.9 + 24
+  const meio = Math.ceil(Math.max(alcanceDaPeca(de), temModelo(de) ? quadroDo(de).lado / 2 : 0, anel))
+  const pedida = porUnidade * Math.min(window.devicePixelRatio || 1, 2)
+  const escala = Math.min(Math.max(escalaDa(cidade), pedida), Math.sqrt(MAIS_PIXELS) / (2 * meio))
+  const x = Math.floor(Math.max(0, de.x - meio - 30))
+  const y = Math.floor(Math.max(0, de.y - meio - 30))
+  return {
+    x,
+    y,
+    largura: Math.ceil(Math.min(largura, de.x + meio + 30)) - x,
+    altura: Math.ceil(Math.min(altura, de.y + meio + 30)) - y,
+    escala,
+    meio,
+  }
+}
+
+const pct = (v: number, de: number) => `${(v / de) * 100}%`
+function posicionar(tela: HTMLCanvasElement, cidade: Cidade, x: number, y: number, l: number, a: number) {
+  const [largura, altura] = [larguraDa(cidade), alturaDa(cidade)]
+  Object.assign(tela.style, { left: pct(x, largura), top: pct(y, altura), width: pct(l, largura), height: pct(a, altura) })
+}
+
 interface Props {
   folha: RefObject<HTMLDivElement | null>
   cidade: Cidade
-  /** A peça como está no mapa, antes de sair do lugar. */
-  de: Peca
+  /** A peça que o mapa ainda mostra e não devia; nada quando é uma peça nova. */
+  de: Peca | null
+  /** A peça como ficou; nada quando foi tirada. */
+  peca: Peca | null
   /** Onde o dedo a tem agora. */
-  onde: Peca
+  onde: Peca | null
   /** A tela da peça, que a tela do editor desloca sem redesenhar. */
   solta: RefObject<HTMLCanvasElement | null>
-  comGrade?: boolean
+  /** Pede o mapa sem `de`; chega quando o desenhista entregar. */
+  pedirRemendo: (de: Peca) => Promise<Remendo | null>
   semDesenho?: (p: Peca) => boolean
   deNoite?: boolean
 }
@@ -36,34 +71,40 @@ export function deslocar(tela: HTMLCanvasElement | null, de: Peca, onde: Peca) {
   tela.style.translate = `${((onde.x - de.x) / lado) * 100}% ${((onde.y - de.y) / lado) * 100}%`
 }
 
-export function ArrastoNaCidade({ folha, cidade, de, onde, solta, comGrade, semDesenho, deNoite }: Props) {
+export function ArrastoNaCidade({ folha, cidade, de, peca, onde, solta, pedirRemendo, semDesenho, deNoite }: Props) {
   const remendo = useRef<HTMLCanvasElement>(null)
+  // Escolhida sem mudar de lugar: não há o que tirar, só o contorno a pôr.
+  const tirar = de !== peca ? de : null
+
+  useEffect(() => {
+    const tela = remendo.current!
+    tela.hidden = true
+    if (!tirar) return
+    let vivo = true
+    void pedirRemendo(tirar).then((r) => {
+      if (!vivo || !r) return
+      const { x, y, largura, altura } = r.janela
+      ;[tela.width, tela.height] = [r.imagem.width, r.imagem.height]
+      tela.getContext('2d')?.drawImage(r.imagem, 0, 0)
+      posicionar(tela, cidade, x, y, largura, altura)
+      tela.hidden = false
+    })
+    return () => {
+      vivo = false
+    }
+    // Um remendo vale enquanto for a mesma peça a tirar.
+  }, [tirar])
 
   useLayoutEffect(() => {
-    const [largura, altura] = [larguraDa(cidade), alturaDa(cidade)]
-    const porUnidade = folha.current!.getBoundingClientRect().width / largura
-    // Metade do lado do quadro: cabem a construção, a sombra dela e o contorno de escolhida.
-    const anel = Math.max(26, raioDaPeca(de)) * 1.9 + 24
-    const meio = Math.ceil(Math.max(alcanceDaPeca(de), temModelo(de) ? quadroDo(de).lado / 2 : 0, anel))
-    const pedida = porUnidade * Math.min(window.devicePixelRatio || 1, 2)
-    const escala = Math.min(Math.max(escalaDa(cidade), pedida), Math.sqrt(MAIS_PIXELS) / (2 * meio))
-    const pct = (v: number, de: number) => `${(v / de) * 100}%`
-    const pos = (tela: HTMLCanvasElement, x: number, y: number, l: number, a: number) =>
-      Object.assign(tela.style, { left: pct(x, largura), top: pct(y, altura), width: pct(l, largura), height: pct(a, altura) })
-
-    // O remendo: o lugar de onde a peça saiu, sem ela.
-    const x = Math.floor(Math.max(0, de.x - meio - 30))
-    const y = Math.floor(Math.max(0, de.y - meio - 30))
-    const l = Math.ceil(Math.min(largura, de.x + meio + 30)) - x
-    const a = Math.ceil(Math.min(altura, de.y + meio + 30)) - y
-    desenharCidade(remendo.current!, cidade, null, comGrade, semDesenho, false, deNoite, { x, y, largura: l, altura: a, escala }, de)
-    pos(remendo.current!, x, y, l, a)
-
-    // A peça solta, com o contorno de escolhida.
     const tela = solta.current!
+    tela.hidden = !peca
+    if (!peca) return
+    const { meio, escala } = janelaDoRemendo(folha.current!, cidade, peca)
+    const de = peca
+    // A peça solta, com o contorno de escolhida.
     tela.width = tela.height = Math.round(2 * meio * escala)
     tela.dataset.lado = String(2 * meio)
-    pos(tela, de.x - meio, de.y - meio, 2 * meio, 2 * meio)
+    posicionar(tela, cidade, de.x - meio, de.y - meio, 2 * meio, 2 * meio)
     const g = tela.getContext('2d')
     if (!g) return
     const noMapa = () => g.setTransform(escala, 0, 0, escala, (meio - de.x) * escala, (meio - de.y) * escala)
@@ -135,13 +176,13 @@ export function ArrastoNaCidade({ folha, cidade, de, onde, solta, comGrade, semD
     marcarPeca(m, de, tela, sombreada)
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.drawImage(marca, 0, 0)
-    deslocar(tela, de, onde)
-    // Desenhado uma vez por arrasto: depois só `deslocar` mexe na tela.
-  }, [de])
+    deslocar(tela, de, onde ?? de)
+    // Desenhado uma vez por peça: no arrasto, depois só `deslocar` mexe na tela.
+  }, [peca])
 
   return (
     <div className="cidade__arrasto" aria-hidden="true">
-      <canvas ref={remendo} />
+      <canvas ref={remendo} hidden />
       <canvas ref={solta} className="cidade__levada" />
     </div>
   )

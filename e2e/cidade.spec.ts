@@ -630,3 +630,32 @@ test('no Realista, o chão depois de soltar é o mesmo de abrir o mapa de novo',
   expect(diferentes).toBeLessThan(50)
   expect(erros).toEqual([])
 })
+
+test('girar e soltar são desenhados fora da tela principal, sem o desenhista falhar', async ({ page }) => {
+  const falhas: string[] = []
+  page.on('console', (m) => m.text().includes('desenhista do mapa falhou') && falhas.push(m.text()))
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  const casa = { tipo: 'casa', giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 3 }
+  nuvem.tabela('mapas').push({
+    id: 'm1',
+    campanha_id: 'c1',
+    nome: 'Vau',
+    dados: { cidade: 1, visao: 'escuro', ruas: [], rios: [], muralhas: [], pecas: [{ ...casa, x: 400, y: 600 }] },
+    criado_em: '2026-12-01',
+  })
+  await page.goto('#/c/c1/mapas/m1')
+  const tela = page.getByRole('img', { name: 'Mapa Vau' })
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await tela.scrollIntoViewIfNeeded()
+  const q = (await tela.boundingBox())!
+  await page.mouse.click(q.x + q.width * 0.4, q.y + (q.height * 600) / 1300)
+  const imagem = () => tela.evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  // Três giros, esperando cada um: o segundo e o terceiro repintam só o pedaço dentro do desenhista.
+  for (let i = 0; i < 3; i++) {
+    const antes = await imagem()
+    await page.keyboard.press('r')
+    await expect.poll(async () => (await imagem()) !== antes).toBe(true)
+    await expect(page.locator('.cidade__levada')).toHaveCount(0)
+  }
+  expect(falhas).toEqual([])
+})

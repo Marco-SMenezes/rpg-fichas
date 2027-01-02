@@ -6,6 +6,7 @@
  */
 import { PAREDES, TELHADOS, hexDaPeca, porteDaPeca, vezesDa, type Cidade, type Peca, type TipoDePeca } from './cidade'
 import { tingir } from './tingir'
+import { carregarImagem, type Imagem } from './imagem'
 
 export type Passe = 'dia' | 'sombra' | 'luz'
 type Arquivo = Passe | 'masc'
@@ -35,12 +36,12 @@ export function coresDa(p: Peca) {
 const arquivoDo = (p: Peca, deCima: boolean, passe: Arquivo) =>
   `${import.meta.env.BASE_URL}mapas/realista/${p.tipo}/${deCima ? 'cima' : 'frente'}-${giroDoModelo(p.giro)}-${passe}.webp`
 
-const imagens = new Map<string, HTMLImageElement>()
+const imagens = new Map<string, Imagem>()
 const pedidas = new Map<string, Promise<void>>()
 
 /** Cada desenho de dia reduzido pela metade, até perto de 256 px: de longe, reduzir tudo de uma vez serrilha. */
 const reducoes = new WeakMap<Desenho, HTMLCanvasElement[]>()
-type Desenho = HTMLImageElement | HTMLCanvasElement
+type Desenho = Imagem | HTMLCanvasElement
 const MENOR_REDUCAO = 200
 function reduzir(img: Desenho) {
   const niveis: HTMLCanvasElement[] = []
@@ -68,8 +69,8 @@ export function nivelPara(img: Desenho, pixels: number): CanvasImageSource {
 const pintados = new Map<string, HTMLCanvasElement>()
 const MAXIMO_DE_PINTADOS = 64
 
-function pintar(dia: HTMLImageElement, masc: HTMLImageElement, telhado?: string, parede?: string) {
-  const [l, a] = [dia.naturalWidth, dia.naturalHeight]
+function pintar(dia: Imagem, masc: Imagem, telhado?: string, parede?: string) {
+  const [l, a] = [dia.width, dia.height]
   const tela = () => {
     const c = document.createElement('canvas')
     c.width = l
@@ -141,10 +142,8 @@ export const esperandoModelo = (p: Peca, deCima: boolean) => temModelo(p) && !im
 function carregar(arquivo: string) {
   let pedido = pedidas.get(arquivo)
   if (!pedido) {
-    const img = new Image()
-    img.src = arquivo
-    pedido = img.decode().then(
-      () => {
+    pedido = carregarImagem(arquivo).then(
+      (img) => {
         if (arquivo.endsWith('-dia.webp')) reduzir(img)
         imagens.set(arquivo, img)
       },

@@ -23,6 +23,7 @@ import {
   type Peca,
 } from './cidade'
 import { PLANTAS } from './noiteDaCidade'
+import { carregarImagem, type Imagem } from './imagem'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 type Ctx = CanvasRenderingContext2D
@@ -31,7 +32,7 @@ type XY = [number, number]
 const ARQUIVOS = { calcada, praca, telhado, terra }
 type Textura = keyof typeof ARQUIVOS
 
-const imagens = new Map<Textura, HTMLImageElement>()
+const imagens = new Map<Textura, Imagem>()
 let carregando: Promise<void> | null = null
 
 export const texturasProntas = () => imagens.size === Object.keys(ARQUIVOS).length
@@ -40,10 +41,7 @@ export const texturasProntas = () => imagens.size === Object.keys(ARQUIVOS).leng
 export function carregarTexturas(): Promise<void> {
   carregando ??= Promise.all(
     Object.entries(ARQUIVOS).map(async ([nome, arquivo]) => {
-      const img = new Image()
-      img.src = arquivo
-      await img.decode()
-      imagens.set(nome as Textura, img)
+      imagens.set(nome as Textura, await carregarImagem(arquivo))
     }),
   ).then(
     () => undefined,

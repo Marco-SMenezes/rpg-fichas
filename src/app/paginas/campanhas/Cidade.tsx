@@ -1,9 +1,9 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
 import { desenharPeca } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
-import { ArrastoNaCidade, deslocar } from './ArrastoNaCidade'
+import { ArrastoNaCidade, deslocar, janelaDoRemendo, type Remendo } from './ArrastoNaCidade'
 import { carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
   CONSTRUCOES,
@@ -52,7 +52,8 @@ import { TamanhoDoMapa } from './TamanhoDoMapa'
 import { gerarInterior } from '../../../mapas/interior'
 import type { Mapa } from '../../../mapas/mapa'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
-import { repintarCidade, type Desenho } from '../../../mapas/repintar'
+import { pecasTrocadas, repintarCidade, type Desenho } from '../../../mapas/repintar'
+import { colar, desligar, haDesenhista, pedirDesenho, TROCADO } from '../../../mapas/pintor'
 import { porMata, RAIO_DO_PINCEL, type Quantidade } from '../../../mapas/floresta'
 import type { Ponto } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
@@ -151,13 +152,14 @@ export function EditorDeCidade({
   const folha = useRef<HTMLDivElement>(null)
   // A peça que o dedo está levando, e se já saiu do lugar.
   const levando = useRef<{ de: Peca; peca: Peca; antes: Cidade; dx: number; dy: number; andou: boolean } | null>(null)
-  // A peça que saiu do lugar e ainda não foi desenhada no lugar novo (ver ArrastoNaCidade).
-  const [arrasto, setArrasto] = useState<Peca | null>(null)
+  // O que mudou e o mapa da tela ainda não mostra (ver ArrastoNaCidade).
+  const [arrasto, setArrasto] = useState<{ de: Peca | null; peca: Peca | null } | null>(null)
   const solta = useRef<HTMLCanvasElement>(null)
   const quadroDoArrasto = useRef(0)
-  /** O que o mapa da tela está mostrando, e se a próxima mudança vem de soltar uma peça arrastada. */
+  /** O que o mapa da tela está mostrando, e o último desenho pedido. */
   const desenhado = useRef<Desenho | null>(null)
-  const acabouDeSoltar = useRef(false)
+  const pedido = useRef(0)
+  const remendo = useRef<{ mapa: Desenho; de: Peca; imagem: Promise<Remendo | null> } | null>(null)
   // A borracha arrastada: como a cidade era antes e por onde o dedo passou.
   const borracha = useRef<{ antes: Cidade; onde: Ponto; inicio: Ponto; andou: boolean } | null>(null)
   // Cidade maior aproxima mais, para o detalhe chegar ao mesmo tamanho.
@@ -181,21 +183,79 @@ export function EditorDeCidade({
     }
   }, [])
   const escolhida = marcada && cidade.pecas.includes(marcada) ? marcada : null
-  useEffect(() => {
+  /** O mapa da tela sem uma peça. Guardado: o mesmo serve para arrastar, girar e tirar. */
+  const pedirRemendo = (de: Peca): Promise<Remendo | null> => {
+    const mapa = desenhado.current
+    if (!mapa || !folha.current) return Promise.resolve(null)
+    const guardado = remendo.current
+    if (guardado && guardado.mapa === mapa && guardado.de === de) return guardado.imagem
+    const { meio: _, ...janela } = janelaDoRemendo(folha.current, mapa.cidade, de)
+    const semNada = { ...mapa, marcada: null }
+    const sozinho = () => {
+      const c = document.createElement('canvas')
+      desenharCidade(c, mapa.cidade, null, mapa.comGrade, mapa.semDesenho, false, mapa.deNoite, janela, de)
+      return { imagem: c, janela }
+    }
+    const imagem: Promise<Remendo | null> = haDesenhista()
+      ? pedirDesenho('remendo', semNada, tela.current!, janela, de).then(
+          (imagem) => ({ imagem, janela }),
+          (e: Error) => (e.message === TROCADO ? null : sozinho()),
+        )
+      : Promise.resolve().then(sozinho)
+    remendo.current = { mapa, de, imagem }
+    return imagem
+  }
+
+  /** O mapa novo está na tela. O que estava por cima dele sai, menos a peça que o dedo ainda leva. */
+  const chegou = (agora: Desenho) => {
+    desenhado.current = agora
+    const l = levando.current
+    setArrasto(l?.andou ? { de: l.de, peca: l.de } : null)
+    // Já deixa pronto o remendo da escolhida: girar de novo aparece na hora.
+    if (agora.marcada && haDesenhista()) void pedirRemendo(agora.marcada)
+  }
+
+  useLayoutEffect(() => {
     if (!pronto) return
-    const q = requestAnimationFrame(() => {
-      const agora = { cidade, marcada: escolhida, comGrade: !!cidade.grade, semDesenho: semTeto(interiores), interiores, deNoite }
-      // Depois de arrastar, só os lugares de onde a peça saiu e onde caiu são refeitos.
-      const peloPedaco = acabouDeSoltar.current && desenhado.current && repintarCidade(tela.current!, desenhado.current, agora)
-      if (!peloPedaco) desenharCidade(tela.current!, cidade, escolhida, cidade.grade, agora.semDesenho, false, deNoite)
-      acabouDeSoltar.current = false
-      desenhado.current = agora
-      // O mapa já mostra a peça no lugar novo.
-      if (!levando.current?.andou) setArrasto(null)
-      setTraco((t) => (t.length ? [] : t))
-    })
-    return () => cancelAnimationFrame(q)
+    const agora: Desenho = { cidade, marcada: escolhida, comGrade: !!cidade.grade, semDesenho: semTeto(interiores), interiores, deNoite }
+    const antes = desenhado.current
+    const sozinho = () => {
+      if (!antes || !repintarCidade(tela.current!, antes, agora))
+        desenharCidade(tela.current!, cidade, escolhida, agora.comGrade, agora.semDesenho, false, deNoite)
+      chegou(agora)
+    }
+    const este = ++pedido.current
+    if (!antes || !haDesenhista()) {
+      const q = requestAnimationFrame(() => {
+        sozinho()
+        // O desenhista já guarda o mapa: a primeira mudança sai mais depressa.
+        if (!antes && haDesenhista())
+          pedirDesenho('mapa', agora, tela.current!).then(
+            (i) => i.close(),
+            () => undefined,
+          )
+      })
+      return () => cancelAnimationFrame(q)
+    }
+    // Aparece já o que mudou; o mapa inteiro, com sombra e luz, vem do desenhista.
+    const troca = pecasTrocadas(antes, agora)
+    if (troca && troca.sairam.length <= 1 && troca.entraram.length <= 1) {
+      const [de, peca] = [troca.sairam[0] ?? null, troca.entraram[0] ?? null]
+      if (de || peca) setArrasto({ de, peca })
+      else setArrasto(escolhida && escolhida !== antes.marcada ? { de: escolhida, peca: escolhida } : null)
+    } else setArrasto(null)
+    pedirDesenho('mapa', agora, tela.current!).then(
+      (imagem) => {
+        if (este !== pedido.current) return imagem.close()
+        colar(tela.current!, imagem)
+        chegou(agora)
+      },
+      (e: Error) => {
+        if (e.message !== TROCADO && este === pedido.current) sozinho()
+      },
+    )
   }, [cidade, pronto, escolhida, interiores, deNoite])
+  useEffect(() => desligar, [])
 
   // No quadriculado só cabem os quatro lados.
   const giroNovo = cidade.grade ? (Math.round(giroDaPrevia / 90) * 90) % 360 : giroDaPrevia
@@ -305,6 +365,8 @@ export function EditorDeCidade({
 
   const levar = (tocada: Peca | null, p: Ponto) => {
     levando.current = tocada ? { de: tocada, peca: tocada, antes: cidade, dx: p.x - tocada.x, dy: p.y - tocada.y, andou: false } : null
+    // Enquanto o dedo não anda, o desenhista adianta o mapa sem ela.
+    if (tocada && haDesenhista() && desenhado.current?.cidade === cidade) void pedirRemendo(tocada)
   }
   const baixou = (e: PointerEvent) => {
     if (e.isPrimary) pincou.current = false
@@ -351,7 +413,8 @@ export function EditorDeCidade({
     l.peca = { ...l.de, ...(cidade.grade ? encaixar(solto, l.de, cidade) : solto) }
     if (!l.andou) {
       l.andou = true
-      setArrasto(l.de)
+      // Se o mapa ainda mostra a versão anterior dela, é essa que o remendo tira.
+      setArrasto({ de: arrasto && arrasto.peca === l.de ? arrasto.de : l.de, peca: l.de })
     }
     // Uma vez por quadro da tela, por mais que o ponteiro ande.
     quadroDoArrasto.current ||= requestAnimationFrame(() => {
@@ -372,7 +435,6 @@ export function EditorDeCidade({
     }
     setAviso('')
     guardar(l.antes)
-    acabouDeSoltar.current = true
     setCidade({ ...l.antes, pecas: l.antes.pecas.map((x) => (x === l.de ? l.peca : x)) })
     setMarcada(l.peca)
     deslocar(solta.current, l.de, l.peca)
@@ -913,10 +975,11 @@ export function EditorDeCidade({
                 <ArrastoNaCidade
                   folha={folha}
                   cidade={cidade}
-                  de={arrasto}
-                  onde={levando.current?.peca ?? arrasto}
+                  de={arrasto.de}
+                  peca={arrasto.peca}
+                  onde={levando.current?.peca ?? arrasto.peca}
                   solta={solta}
-                  comGrade={cidade.grade}
+                  pedirRemendo={pedirRemendo}
                   semDesenho={semTeto(interiores)}
                   deNoite={deNoite}
                 />
@@ -949,7 +1012,7 @@ export function EditorDeCidade({
                 />
               )}
               <InterioresDaCidade
-                cidade={arrasto ? { ...cidade, pecas: cidade.pecas.filter((p) => p !== arrasto) } : cidade}
+                cidade={arrasto?.de ? { ...cidade, pecas: cidade.pecas.filter((p) => p !== arrasto.de) } : cidade}
                 interiores={interiores}
               />
               {traco.length > 0 && tracando && (
