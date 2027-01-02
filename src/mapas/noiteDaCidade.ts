@@ -23,8 +23,16 @@ const HALO: [number, string][] = [
   [0.8, 'rgba(255,120,40,.06)'],
   [1, 'rgba(255,120,40,0)'],
 ]
+/** A luz quente que pega em paredes, lenha e barris. */
+const BANHO: [number, string][] = [
+  [0, 'rgba(255,178,92,1)'],
+  [0.55, 'rgba(255,146,62,.8)'],
+  [1, 'rgba(255,120,40,0)'],
+]
 /** O quanto a fachada avança para os lados da planta, para pegar a lenha, o alpendre e os beirais. */
 const SOBRA = 1.18
+/** O máximo que a soma dos postes chega a clarear: perto uns dos outros, o chão não estoura. */
+const TETO = '#c47a32'
 const COS = Math.cos((37 * Math.PI) / 180)
 /** Meia largura, meia fundura e altura das paredes de cada construção, em unidades do desenho. */
 const PLANTAS: Partial<Record<TipoDePeca, [number, number, number]>> = {
@@ -73,6 +81,28 @@ function planta(p: Peca): Casa | null {
 const cruza = (a: XY, b: XY, c: XY, d: XY) => {
   const lado = (p: XY, q: XY, r: XY) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]))
   return lado(a, b, c) * lado(a, b, d) < 0 && lado(c, d, a) * lado(c, d, b) < 0
+}
+
+/** O poste aceso de dia: o vidro aceso e um halo pequeno no lampião, sem clarear o chão. */
+export function brilhoDeDia(g: Ctx, p: Peca, deCima: boolean) {
+  const { chama, escala } = lampiaoDo(p, deCima)
+  g.save()
+  g.globalCompositeOperation = 'screen'
+  const luz = imagemDo(p, deCima, 'luz')
+  if (luz) {
+    const q = quadroDo(p)
+    g.globalAlpha = 0.75
+    g.drawImage(luz, q.x, q.y, q.lado, q.lado)
+    g.globalAlpha = 1
+  }
+  const raio = 9 * escala
+  const v = g.createRadialGradient(chama.x, chama.y, 0, chama.x, chama.y, raio)
+  v.addColorStop(0, 'rgba(255,226,150,.8)')
+  v.addColorStop(0.4, 'rgba(255,170,70,.35)')
+  v.addColorStop(1, 'rgba(255,140,40,0)')
+  g.fillStyle = v
+  g.fillRect(chama.x - raio, chama.y - raio, raio * 2, raio * 2)
+  g.restore()
 }
 
 export interface Noite {
@@ -128,12 +158,15 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
 
   g.save()
   g.setTransform(1, 0, 0, 1, 0, 0)
-  g.globalCompositeOperation = 'multiply'
-  g.fillStyle = '#596aa6'
+  // Primeiro a cor vira a do luar, sem mexer no claro e escuro; depois escurece. Nada é coberto por cima,
+  // então a sombra continua preta e não fica névoa.
+  g.globalCompositeOperation = 'color'
+  g.globalAlpha = 0.5
+  g.fillStyle = '#3d5080'
   g.fillRect(0, 0, L, A)
-  // Um luar azulado levanta o que está preto, para o terreno longe dos postes continuar legível.
-  g.globalCompositeOperation = 'screen'
-  g.fillStyle = '#0b1326'
+  g.globalAlpha = 1
+  g.globalCompositeOperation = 'multiply'
+  g.fillStyle = '#98a4d6'
   g.fillRect(0, 0, L, A)
   // Um resto de claridade nas paredes, para não virarem um borrão contra o chão.
   const paredes = tela(L, A)
@@ -142,10 +175,15 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
   pa.globalCompositeOperation = 'destination-in'
   pa.drawImage(emPe, 0, 0)
   g.globalCompositeOperation = 'lighter'
-  g.globalAlpha = 0.14
+  g.globalAlpha = 0.1
   g.drawImage(paredes, 0, 0)
   g.globalAlpha = 1
 
+  /** Onde a luz de todos os postes se junta antes de ir para o mapa. */
+  const luz = tela(L, A)
+  const lz = luz.getContext('2d')!
+  lz.fillStyle = '#000'
+  lz.fillRect(0, 0, L, A)
   const lado = 2 * RAIO * escala
   /** Uma tela só em volta do poste, com as coordenadas do mapa. */
   const emVolta = (x: number, y: number) => {
@@ -164,11 +202,12 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     t.fillRect(-raio, -raio, 2 * raio, 2 * raio)
     t.restore()
   }
-  const somar = (c: HTMLCanvasElement, x: number, y: number, modo: GlobalCompositeOperation = 'lighter', alfa = 1) => {
-    g.globalCompositeOperation = modo
-    g.globalAlpha = alfa
-    g.drawImage(c, Math.round((x - RAIO) * escala), Math.round((y - RAIO) * escala))
-    g.globalAlpha = 1
+  /** `screen` soma sem nunca passar do branco, ao contrário de `lighter`. */
+  const somar = (para: Ctx, c: HTMLCanvasElement, x: number, y: number, alfa = 1) => {
+    para.globalCompositeOperation = 'screen'
+    para.globalAlpha = alfa
+    para.drawImage(c, Math.round((x - RAIO) * escala), Math.round((y - RAIO) * escala))
+    para.globalAlpha = 1
   }
 
   for (const poste of postes) {
@@ -209,7 +248,39 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
         const q = doPoste(k)
         const banho = emVolta(x, y)
         let acesas = 0
-        for (let i = 0; i < 4; i++) {
+        const emTres = temModelo(p) && imagemDo(p, deCima, 'dia')
+        if (emTres) {
+          // O poste atrás da construção não alcança o que a câmera vê.
+          const fundo = Math.max(...q.map((v) => v[1])) - Math.min(...q.map((v) => v[1]))
+          const meio: XY = [(q[0]![0] + q[2]![0]) / 2, (q[0]![1] + q[2]![1]) / 2]
+          const tapada = perto.some((o) => o !== k && doPoste(o).some((v, n, l) => cruza([0, 0], meio, v, l[(n + 1) % 4]!)))
+          if (meio[1] < fundo * 0.35 && !tapada) {
+            clarao(banho.t, x, y - 20, RAIO, 1, BANHO)
+            // Paredes e o que está no chão: do beiral para cima a luz do poste não chega.
+            const beiral = p.y + (Math.max(...q.map((v) => v[1])) - meio[1]) * sen - k.altura * COS
+            const t0 = banho.t.createLinearGradient(0, beiral - 10, 0, beiral + 8)
+            t0.addColorStop(0, 'rgba(0,0,0,.12)')
+            t0.addColorStop(1, '#000')
+            banho.t.globalCompositeOperation = 'destination-in'
+            banho.t.fillStyle = t0
+            banho.t.fillRect(x - RAIO, y - RAIO, 2 * RAIO, 2 * RAIO)
+            // Do lado contrário ao poste a luz some aos poucos.
+            const meiaLargura = (Math.max(...q.map((v) => v[0])) - Math.min(...q.map((v) => v[0]))) / 2
+            const lado = Math.max(-1, Math.min(1, -meio[0] / meiaLargura))
+            if (lado) {
+              const de = p.x + Math.sign(lado) * meiaLargura
+              const ate = p.x - Math.sign(lado) * meiaLargura
+              const v = banho.t.createLinearGradient(de, 0, ate, 0)
+              v.addColorStop(0, '#000')
+              v.addColorStop(1, `rgba(0,0,0,${1 - 0.85 * Math.abs(lado)})`)
+              banho.t.globalCompositeOperation = 'destination-in'
+              banho.t.fillStyle = v
+              banho.t.fillRect(x - RAIO, y - RAIO, 2 * RAIO, 2 * RAIO)
+            }
+            acesas++
+          }
+        }
+        for (let i = 0; !emTres && i < 4; i++) {
           const [a, b] = [q[i]!, q[(i + 1) % 4]!]
           const meio: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
           const centro: XY = [(q[0]![0] + q[2]![0]) / 2, (q[0]![1] + q[2]![1]) / 2]
@@ -232,11 +303,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
           banho.t.closePath()
           banho.t.save()
           banho.t.clip()
-          clarao(banho.t, x, y - 20, RAIO, 1, [
-            [0, 'rgba(255,178,92,1)'],
-            [0.55, 'rgba(255,146,62,.8)'],
-            [1, 'rgba(255,120,40,0)'],
-          ])
+          clarao(banho.t, x, y - 20, RAIO, 1, BANHO)
           banho.t.restore()
           acesas++
         }
@@ -262,13 +329,17 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     t.drawImage(dia, -Math.round((x - RAIO) * escala), -Math.round((y - RAIO) * escala))
     t.globalCompositeOperation = 'destination-in'
     t.drawImage(forma, 0, 0)
-    somar(c, x, y)
-    somar(c, x, y, 'lighter', 0.6)
+    somar(lz, c, x, y)
     // Um banho quente por cima, bem fraco, para a luz aparecer também no que é escuro.
-    somar(forma, x, y, 'screen', 0.24)
-    // O luar esfria o halo; isto devolve o laranja sem clarear mais.
-    somar(forma, x, y, 'soft-light', 0.45)
-    for (const banho of banhos) somar(banho, x, y, 'screen', 0.3)
+    somar(lz, forma, x, y, 0.28)
+    for (const banho of banhos) somar(lz, banho, x, y, 0.34)
+  }
+  if (postes.length) {
+    lz.globalCompositeOperation = 'darken'
+    lz.fillStyle = TETO
+    lz.fillRect(0, 0, L, A)
+    g.globalCompositeOperation = 'screen'
+    g.drawImage(luz, 0, 0)
   }
 
   // As janelas e lampiões das construções em 3D: de trás para a frente, quem está na frente cobre.
@@ -293,12 +364,12 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     const { x, y } = lampiaoDo(poste, deCima).chama
     const { c, t } = emVolta(x, y)
     clarao(t, x, y, 16, 1, [
-      [0, 'rgba(255,236,180,1)'],
-      [0.25, 'rgba(255,170,70,.75)'],
+      [0, 'rgba(255,230,170,.9)'],
+      [0.25, 'rgba(255,165,65,.5)'],
       [1, 'rgba(255,120,40,0)'],
     ])
     for (const p of emOrdem) if (p.y > poste.y) apagar(t, p)
-    somar(c, x, y)
+    somar(g, c, x, y)
   }
 
   if (marca) {
