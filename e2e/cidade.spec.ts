@@ -493,3 +493,36 @@ test('de perto, a parte à vista do mapa de cidade é redesenhada com mais pixel
   expect(await lupa.evaluate(nitidez)).toBeGreaterThan(await mapa.evaluate(nitidez))
   expect(erros).toEqual([])
 })
+
+test('arrastar uma construção só redesenha o mapa quando ela é solta', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  const pecas = () => (nuvem.tabela('mapas')[0] as { dados: { pecas: { x: number; y: number }[] } }).dados.pecas
+  await tocar(page, 0.5, 0.5)
+  await expect.poll(() => pecas().length).toBe(1)
+  const antes = { ...pecas()[0]! }
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+
+  const tela = page.getByRole('img', { name: /^Mapa / })
+  const q = (await tela.boundingBox())!
+  const imagem = () => tela.evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  const desenho = await imagem()
+  await page.mouse.move(q.x + q.width * 0.5, q.y + q.height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * 0.7, q.y + q.height * 0.6, { steps: 8 })
+  // No meio do arrasto a construção está na tela dela, e o mapa continua como estava.
+  await expect(page.locator('.cidade__levada')).toBeVisible()
+  await expect.poll(() => page.locator('.cidade__levada').evaluate((e) => e.style.translate)).not.toBe('')
+  expect(await imagem()).toBe(desenho)
+  expect(pecas()[0]).toEqual(antes)
+
+  await page.mouse.up()
+  await expect(page.locator('.cidade__levada')).toHaveCount(0)
+  await expect.poll(() => pecas()[0]!.x).toBeGreaterThan(antes.x + 100)
+  expect(await imagem()).not.toBe(desenho)
+  expect(erros).toEqual([])
+})

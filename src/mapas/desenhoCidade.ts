@@ -349,6 +349,28 @@ function brilho(g: CanvasRenderingContext2D, p: Peca, deCima: boolean) {
   g.fillRect(chama.x - raio, chama.y - raio, raio * 2, raio * 2)
 }
 
+/** O contorno no chão em volta da peça escolhida. */
+export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanvasElement, semTeto = false) {
+  g.beginPath()
+  if (semTeto) {
+    // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
+    g.arc(p.x, p.y, raioDaPeca(p) * 1.6 + 8, 0, 7)
+  } else if (CONSTRUCOES.includes(p.tipo)) {
+    const r = raioDaPeca(p) * 1.9 + 10
+    g.ellipse(p.x, p.y + r * 0.1, r, r * 0.72, 0, 0, 7)
+  } else {
+    const r = Math.max(26, raioDaPeca(p)) * 1.3 + 6
+    g.ellipse(p.x, p.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+  }
+  // Um contorno escuro por baixo separa a marca da grama e das ruas.
+  g.strokeStyle = 'rgba(15,10,5,.75)'
+  g.lineWidth = 11
+  g.stroke()
+  g.strokeStyle = destaque(tela)
+  g.lineWidth = 6
+  g.stroke()
+}
+
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
 export function desenharCidade(
   canvas: HTMLCanvasElement,
@@ -363,10 +385,16 @@ export function desenharCidade(
   deNoite = false,
   /** Desenha só este pedaço, na nitidez dele; sem ela, o mapa inteiro. */
   janela?: Janela,
+  /**
+   * A peça que o dedo está levando: o que fica em pé dela não é desenhado. O chão continua o de antes, para
+   * não ser refeito no meio do arrasto.
+   */
+  levada?: Peca,
 ) {
   // Enquanto as texturas não chegam (ou se não chegarem), a vista escura aparece sem elas.
   const escuro = c.visao === 'escuro' && texturasProntas()
-  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho, semNomes, deNoite, janela))
+  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho, semNomes, deNoite, janela, levada))
+  const fora = (p: Peca) => p === levada || !!semDesenho?.(p)
   if (c.visao === 'escuro' && !escuro)
     carregarTexturas().then(
       () => pedidos.get(canvas)?.(),
@@ -421,7 +449,7 @@ export function desenharCidade(
   const largurasDosRios = c.rios.map((l) => larguraDoTraco('rios', l))
   agua(g, c, rios, largurasDosRios, mao, escuro ? AGUA_ESCURA : undefined)
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
-  const pracas = c.pecas.filter((p) => p.tipo === 'praca' && !escondida(c, p))
+  const pracas = c.pecas.filter((p) => p.tipo === 'praca' && p !== levada && !escondida(c, p))
   const largo = (p: Peca, sobra: number) => {
     const r = raioDaPeca(p)
     g.beginPath()
@@ -513,7 +541,7 @@ export function desenharCidade(
   const emPe = pincel(camada, visao, 99)
   if (cor)
     for (const p of c.pecas) {
-      if (p.tipo === 'praca' || p.tipo === 'horta' || escondida(c, p) || !aparece(p.x, p.y, alcanceDaPeca(p))) continue
+      if (p.tipo === 'praca' || p.tipo === 'horta' || p === levada || escondida(c, p) || !aparece(p.x, p.y, alcanceDaPeca(p))) continue
       const raio = raioDaPeca(p) * (p.tipo === 'arvore' ? 0.8 : 1.05)
       patio(g, cor, p.x, p.y + raio * 0.3, raio, raio * 0.62)
     }
@@ -525,7 +553,7 @@ export function desenharCidade(
   if (cor) for (const a of mata) if (aparece(a.x, a.y, ALCANCE_DA_ARVORE)) mancha(g, cor, a.x, a.y + 3, 24, 0.3)
 
   // A sombra das construções em 3D cai no chão, antes de tudo o que fica em pé. De noite não há sol.
-  const com3d = c.pecas.filter((p) => !escondida(c, p) && !semDesenho?.(p) && modelo(p, 'dia'))
+  const com3d = c.pecas.filter((p) => !escondida(c, p) && !fora(p) && modelo(p, 'dia'))
   if (!deNoite)
     for (const p of com3d) {
       const sombra = modelo(p, 'sombra')
@@ -539,31 +567,13 @@ export function desenharCidade(
 
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   const marcar = (g: CanvasRenderingContext2D) => {
-    if (!marcada) return
-    g.beginPath()
-    if (semDesenho?.(marcada)) {
-      // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
-      g.arc(marcada.x, marcada.y, raioDaPeca(marcada) * 1.6 + 8, 0, 7)
-    } else if (CONSTRUCOES.includes(marcada.tipo)) {
-      const r = raioDaPeca(marcada) * 1.9 + 10
-      g.ellipse(marcada.x, marcada.y + r * 0.1, r, r * 0.72, 0, 0, 7)
-    } else {
-      const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
-      g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
-    }
-    // Um contorno escuro por baixo separa a marca da grama e das ruas.
-    g.strokeStyle = 'rgba(15,10,5,.75)'
-    g.lineWidth = 11
-    g.stroke()
-    g.strokeStyle = destaque(canvas)
-    g.lineWidth = 6
-    g.stroke()
+    if (marcada) marcarPeca(g, marcada, canvas, semDesenho?.(marcada))
   }
   marcar(g)
 
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
-    .filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !semDesenho?.(p) && aparece(p.x, p.y, alcanceDaPeca(p)))
+    .filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !fora(p) && aparece(p.x, p.y, alcanceDaPeca(p)))
     .map((p) => [
       p.y,
       () => {
@@ -606,7 +616,9 @@ export function desenharCidade(
         if (cor) enterrar(camada, cor, a.x, a.y + 7, 12, 4)
       },
     ])
-  if (escuro) for (const t of tralha(c, emPe.barril, (p) => !!modelo(p, 'dia'))) if (aparece(t.x, t.y, 60)) fila.push([t.y, () => t.desenhar(camada)])
+  if (escuro)
+    for (const t of tralha(c, emPe.barril, (p) => p === levada || !!modelo(p, 'dia')))
+      if (aparece(t.x, t.y, 60)) fila.push([t.y, () => t.desenhar(camada)])
   muralhaEmPe(
     g,
     camada,
@@ -653,7 +665,7 @@ export function desenharCidade(
       emPe: (camada === g ? canvas : camada.canvas) as HTMLCanvasElement,
       escala,
       visao,
-      pecas: c.pecas.filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !semDesenho?.(p)),
+      pecas: c.pecas.filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !fora(p)),
       marca: marcada ? marcar : undefined,
       origem: [x0, y0],
       aparece,
@@ -665,7 +677,7 @@ export function desenharCidade(
   const escritos: Chao[] = []
   g.font = '700 22px Alegreya, serif'
   for (const p of [...emPeDeVerdade].sort((a, b) => a.y - b.y)) {
-    if (semNomes || !p.nome || p.semNome) continue
+    if (semNomes || !p.nome || p.semNome || p === levada) continue
     const meia = g.measureText(p.nome).width / 2 + 4
     const onde = cantoDoNome(p, meia, escritos, casas, largura, altura)
     escritos.push(onde.caixa)
