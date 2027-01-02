@@ -202,9 +202,11 @@ function gasto(f: Ctx, p: Peca, deCima: boolean, folga: number, forca: number, p
 
 /** Pinta só onde a forma pede, numa tela à parte, e põe sobre o chão. */
 function recortado(g: Ctx, molde: HTMLCanvasElement, pintar: (t: Ctx) => void) {
-  const camada = tela(g.canvas.width, g.canvas.height)
+  // A tela à parte cobre só o pedaço, com os mesmos pixels que ele tem no chão.
+  const escala = g.getTransform().a
+  const camada = tela(Math.round(pedaco.l * escala), Math.round(pedaco.a * escala))
   const t = camada.getContext('2d')!
-  t.setTransform(g.getTransform())
+  t.setTransform(escala, 0, 0, escala, -pedaco.x * escala, -pedaco.y * escala)
   pintar(t)
   t.globalCompositeOperation = 'destination-in'
   t.drawImage(molde, pedaco.x, pedaco.y, pedaco.l, pedaco.a)
@@ -312,7 +314,8 @@ export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
     ? [...[...antes.marcas].filter(([k]) => !marcas.has(k)), ...[...marcas].filter(([k]) => !antes.marcas.has(k))].map(([, v]) => v)
     : []
   if (antes && !mudou.length) return antes.chao
-  if (antes && mudou.length <= MUDANCAS_NO_CHAO) {
+  // Só vale emendar quando 5 unidades dão pixels inteiros; nos mapas muito grandes, pinta tudo.
+  if (antes && mudou.length <= MUDANCAS_NO_CHAO && Number.isInteger(5 * escala)) {
     const g = antes.chao.getContext('2d')!
     for (const { p, raio } of mudou) {
       // Em múltiplos de 5 unidades, que caem em pixels inteiros na escala de sempre: não fica emenda.
