@@ -15,7 +15,7 @@ type XY = [number, number]
 const RAIO = 130
 const COS = Math.cos((37 * Math.PI) / 180)
 /** Meia largura, meia fundura e altura das paredes de cada construção, em unidades do desenho. */
-const PLANTAS: Partial<Record<TipoDePeca, [number, number, number]>> = {
+export const PLANTAS: Partial<Record<TipoDePeca, [number, number, number]>> = {
   casa: [31, 22, 40],
   mansao: [50, 30, 55],
   taverna: [50, 29, 54],
