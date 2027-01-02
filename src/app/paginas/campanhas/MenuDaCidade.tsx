@@ -63,9 +63,7 @@ function Desenho({
     g.lineCap = g.lineJoin = 'round'
     desenhar(g)
   }, [chave])
-  return (
-    <canvas ref={ref} className={`mapa__amostra${emTres ? ' mapa__amostra--3d' : ''}`} width={LADO} height={LADO} aria-hidden="true" />
-  )
+  return <canvas ref={ref} className={`mapa__amostra${emTres ? ' mapa__amostra--3d' : ''}`} width={LADO} height={LADO} aria-hidden="true" />
 }
 
 const FOLHA = 1000
