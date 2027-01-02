@@ -1,5 +1,5 @@
 /**
- * A vista "Escuro": os mesmos desenhos das outras vistas, sobre chão de pedra, com textura, cor apagada e sombra
+ * A vista "Escuro": os mesmos desenhos das outras vistas, sobre chão de terra, com textura, cor apagada e sombra
  * comprida. As texturas são da Poly Haven (CC0). Tudo é feito com as misturas do próprio canvas, sem varrer
  * ponto por ponto, para redesenhar rápido no celular.
  */
@@ -8,7 +8,21 @@ import calcada from './texturas/calcada.jpg'
 import praca from './texturas/praca.jpg'
 import telhado from './texturas/telhado.jpg'
 import terra from './texturas/terra.jpg'
-import { alturaDa, anguloDa, CONSTRUCOES, larguraDa, larguraDoTraco, noMar, raioDaPeca, type Cidade, type Peca } from './cidade'
+import {
+  alturaDa,
+  anguloDa,
+  CONSTRUCOES,
+  escondida,
+  larguraDa,
+  larguraDoTraco,
+  noMar,
+  porteDaPeca,
+  raioDaPeca,
+  TAMANHOS,
+  type Cidade,
+  type Peca,
+} from './cidade'
+import { PLANTAS } from './noiteDaCidade'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 type Ctx = CanvasRenderingContext2D
@@ -117,71 +131,139 @@ function manchas(g: Ctx, quantas: number, [r, v, b, a]: number[], min: number, m
   }
 }
 
-function fecho(p: XY[]): XY[] {
-  const s = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  const z = (o: XY, a: XY, b: XY) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-  const meia = (l: XY[]) => {
-    const r: XY[] = []
-    for (const q of l) {
-      while (r.length > 1 && z(r[r.length - 2]!, r[r.length - 1]!, q) <= 0) r.pop()
-      r.push(q)
-    }
-    r.pop()
-    return r
+/** O quanto o chão se achata na vista com fachada: o mesmo das plantas das construções. */
+const ACHATADO = Math.sin((37 * Math.PI) / 180)
+
+/** As construções que gastam o chão: as que aparecem no mapa. */
+const moradas = (c: Cidade) => c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))
+
+/**
+ * A forma do chão gasto em volta de uma construção: bolas macias ao redor do alicerce e mais uma trilha na frente
+ * da porta, girando com a casa. `folga` alarga a volta. O sorteio é o da casa: a mancha não muda de lugar.
+ */
+function gasto(f: Ctx, p: Peca, deCima: boolean, folga: number, forca: number, porta: boolean) {
+  const [l, d] = PLANTAS[p.tipo]!
+  const k = porteDaPeca(p.tipo) * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
+  const R = sorteio(p.semente + 777)
+  const bola = (u: number, w: number, raio: number, alfa: number) => {
+    const m = f.createRadialGradient(u, w, 0, u, w, raio)
+    m.addColorStop(0, `rgba(0,0,0,${alfa})`)
+    m.addColorStop(0.45, `rgba(0,0,0,${alfa * 0.7})`)
+    m.addColorStop(1, 'rgba(0,0,0,0)')
+    f.fillStyle = m
+    f.fillRect(u - raio, w - raio, raio * 2, raio * 2)
   }
-  return [...meia(s), ...meia([...s].reverse())]
+  f.save()
+  f.translate(p.x, p.y)
+  f.scale(k, k * (deCima ? 1 : ACHATADO))
+  f.rotate((p.giro * Math.PI) / 180)
+  // Duas voltas: uma rente à parede e outra solta, para a beira sair torta.
+  for (const [quantas, sobra, raio] of [
+    [24, 10, 30],
+    [15, 30, 21],
+  ] as const)
+    for (let i = 0; i < quantas; i++) {
+      // Um ponto do contorno da planta, andando por ele.
+      let s = ((i + R() * 0.8) / quantas) * 4 * (l + d)
+      let u: number, w: number
+      if (s < 2 * l) [u, w] = [s - l, -d]
+      else if ((s -= 2 * l) < 2 * d) [u, w] = [l, s - d]
+      else if ((s -= 2 * d) < 2 * l) [u, w] = [l - s, d]
+      else [u, w] = [-l, d - (s - 2 * l)]
+      const fora = sobra * folga * (0.4 + R())
+      bola(u + Math.sign(u) * fora, w + Math.sign(w) * fora, raio * folga * (0.65 + R() * 0.7), forca)
+    }
+  // Na frente da porta se pisa mais: junto da parede e saindo dali.
+  if (porta) {
+    for (let i = 0; i < 11; i++) bola((R() - 0.5) * l * 1.5, d + 10 + R() * 34, 26 + R() * 14, forca)
+    for (let i = 0; i < 7; i++) bola((R() - 0.5) * 18, d + 40 + i * 11, 24 - i * 1.5, forca)
+  }
+  f.restore()
 }
 
-/** Onde o chão é calçado: dentro da muralha e, fora dela ou sem ela, em volta de cada construção e praça. */
-function calcar(g: Ctx, c: Cidade) {
-  const largo = (p: Peca) => p.tipo === 'praca'
-  const muro = fecho(c.muralhas.flat().map((p): XY => [p.x, p.y]))
+/** Pinta só onde a forma pede, numa tela à parte, e põe sobre o chão. */
+function recortado(g: Ctx, forma: HTMLCanvasElement, pintar: (t: Ctx) => void) {
+  const camada = tela(g.canvas.width, g.canvas.height)
+  const t = camada.getContext('2d')!
+  t.setTransform(g.getTransform())
+  pintar(t)
+  t.globalCompositeOperation = 'destination-in'
+  t.drawImage(forma, 0, 0, L, A)
+  g.drawImage(camada, 0, 0, L, A)
+}
+
+function salpicos(g: Ctx, quantos: number, cores: string[], semente: number) {
+  const R = sorteio(semente)
+  for (let i = 0; i < quantos; i++) {
+    g.fillStyle = cores[i % cores.length]!
+    g.beginPath()
+    g.ellipse(R() * L, R() * A, 0.6 + R() * 1.5, 0.5 + R(), R() * 3, 0, 7)
+    g.fill()
+  }
+}
+
+/**
+ * Sob as construções não há calçamento (isso é com a ferramenta Rua): só a grama gasta em volta e a terra batida
+ * junto do alicerce, mais forte na porta, esfumadas no terreno. Ruas e praças são desenhadas por cima.
+ */
+function desgastar(g: Ctx, c: Cidade) {
+  const casas = moradas(c)
+  if (!casas.length) return
+  const muitos = Math.round((L * A) / 250)
+  const grama = tela(L, A)
+  const gf = grama.getContext('2d')!
+  for (const p of casas) gasto(gf, p, !!c.deCima, 1.45, 0.3, false)
+  recortado(g, grama, (t) => {
+    t.fillStyle = azulejo(t, tingir('terra', '#565032', 1.1), 150)
+    t.fillRect(0, 0, L, A)
+    salpicos(t, muitos * 2, ['rgba(34,40,16,.6)', 'rgba(140,132,76,.5)', 'rgba(70,84,40,.6)'], 41)
+  })
+  const terra = tela(L, A)
+  const tf = terra.getContext('2d')!
+  for (const p of casas) gasto(tf, p, !!c.deCima, 1, 0.45, true)
+  recortado(g, terra, (t) => {
+    t.fillStyle = azulejo(t, tingir('terra', '#765a3e', 1.15), 120)
+    t.fillRect(0, 0, L, A)
+    manchas(t, 130, [44, 30, 16, 0.35], 8, 34, 21)
+    manchas(t, 90, [176, 148, 104, 0.22], 6, 26, 33)
+    salpicos(t, muitos * 3, ['rgba(22,15,8,.55)', 'rgba(158,140,110,.4)', 'rgba(104,80,50,.6)', 'rgba(62,70,32,.55)'], 97)
+  })
+}
+
+/** O clarão de calçamento em volta de cada praça, que a praça cobre no meio. */
+function beirarPracas(g: Ctx, c: Cidade) {
+  const pracas = c.pecas.filter((p) => p.tipo === 'praca')
+  if (!pracas.length) return
   const forma = tela(L, A)
   const f = forma.getContext('2d')!
-  if (muro.length > 2) {
-    poligono(f, muro)
-    f.fill()
-  }
-  for (const p of c.pecas) {
-    if (!largo(p) && !CONSTRUCOES.includes(p.tipo)) continue
-    const raio = raioDaPeca(p) * (largo(p) ? 1.3 : 2.4)
+  for (const p of pracas) {
+    const raio = raioDaPeca(p) * 1.3
     const m = f.createRadialGradient(p.x, p.y, raio * 0.5, p.x, p.y, raio)
     m.addColorStop(0, 'rgba(0,0,0,1)')
     m.addColorStop(1, 'rgba(0,0,0,0)')
     f.fillStyle = m
     f.fillRect(p.x - raio, p.y - raio, raio * 2, raio * 2)
   }
-  const pedra = tela(g.canvas.width, g.canvas.height)
-  const gp = pedra.getContext('2d')!
-  gp.setTransform(g.getTransform())
-  gp.fillStyle = azulejo(gp, tingir('calcada', '#77716a', 0.8), 62)
-  gp.fillRect(0, 0, L, A)
-  manchas(gp, 260, [40, 34, 24, 0.4], 14, 70, 21)
-  manchas(gp, 90, [176, 164, 140, 0.2], 14, 50, 33)
-  manchas(gp, 120, [70, 78, 40, 0.3], 8, 30, 41)
-  const R = sorteio(97)
-  const cores = ['rgba(20,16,10,.55)', 'rgba(196,184,156,.45)', 'rgba(150,122,70,.5)', 'rgba(70,84,40,.55)']
-  for (let i = 0; i < 5200; i++) {
-    gp.fillStyle = cores[i % 4]!
-    gp.beginPath()
-    gp.ellipse(R() * L, R() * A, 0.6 + R() * 1.5, 0.5 + R(), R() * 3, 0, 7)
-    gp.fill()
-  }
-  gp.globalCompositeOperation = 'destination-in'
-  gp.drawImage(forma, 0, 0, L, A)
-  g.drawImage(pedra, 0, 0, L, A)
+  recortado(g, forma, (t) => {
+    t.fillStyle = azulejo(t, tingir('calcada', '#77716a', 0.8), 62)
+    t.fillRect(0, 0, L, A)
+    manchas(t, 260, [40, 34, 24, 0.4], 14, 70, 21)
+    manchas(t, 90, [176, 164, 140, 0.2], 14, 50, 33)
+    manchas(t, 120, [70, 78, 40, 0.3], 8, 30, 41)
+  })
 }
 
 let guardado: { chave: string; chao: HTMLCanvasElement } | null = null
 
-/** Terra e calçamento. Guardado: só muda quando a muralha ou as construções mudam. */
+/** Terra e chão gasto. Guardado: só muda quando as construções ou as praças mudam. */
 export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
   medir(c)
   const chave = JSON.stringify([
     L,
     A,
-    c.muralhas,
-    c.pecas.filter((p) => p.tipo === 'praca' || CONSTRUCOES.includes(p.tipo)).map((p) => [p.x, p.y, p.tipo, p.tamanho]),
+    !!c.deCima,
+    moradas(c).map((p) => [p.x, p.y, p.tipo, p.tamanho, p.giro, p.semente]),
+    c.pecas.filter((p) => p.tipo === 'praca').map((p) => [p.x, p.y, p.tamanho]),
   ])
   if (guardado?.chave === chave) return guardado.chao
   const chao = tela(L * escala, A * escala)
@@ -191,7 +273,8 @@ export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
   g.fillRect(0, 0, L, A)
   manchas(g, 160, [26, 30, 14, 0.45], 30, 110, 5)
   manchas(g, 90, [120, 104, 72, 0.3], 20, 80, 8)
-  calcar(g, c)
+  desgastar(g, c)
+  beirarPracas(g, c)
   guardado = { chave, chao }
   return chao
 }
