@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { coresDa, giroDoModelo, lampiaoDo, quadroDo, temModelo } from './predios3d'
-import type { Peca } from './cidade'
+import { coresDa, giroDoModelo, lampiaoDo, passoSolto, quadroDo, temModelo } from './predios3d'
+import { formatosDe, type Peca } from './cidade'
 
 const taverna: Peca = { x: 100, y: 200, tipo: 'taverna', giro: 0, formato: 'sobrado', tamanho: 'm', nome: '', semente: 1 }
 
 describe('construções em 3D', () => {
   it('usa a imagem do giro mais perto, também com giro negativo ou perto da volta inteira', () => {
-    expect([0, 7, 8, -8, -28, 353, 360].map(giroDoModelo)).toEqual([0, 0, 15, 345, 330, 0, 0])
+    expect([0, 7, 8, -8, -28, 353, 360].map((g) => giroDoModelo(g))).toEqual([0, 0, 15, 345, 330, 0, 0])
   })
 
   it('só troca a taverna alta, com ou sem cor escolhida; o resto continua desenhado', () => {
@@ -30,6 +30,17 @@ describe('construções em 3D', () => {
   it('o quadro fica com a origem da peça no meio e acompanha o tamanho', () => {
     expect(quadroDo(taverna)).toEqual({ x: 19.5, y: 119.5, lado: 161 })
     expect(quadroDo({ ...taverna, tamanho: 'g' }).lado).toBeCloseTo(212.52)
+  })
+
+  it('o templo em capela vem em 3D, com cor, em oito giros também fora do quadriculado', () => {
+    const capela: Peca = { ...taverna, tipo: 'templo', formato: 'simples' }
+    expect(formatosDe('templo')[0]).toEqual({ tipo: 'simples', nome: 'Capela' })
+    expect([temModelo(capela), temModelo({ ...capela, formato: 'sobrado' })]).toEqual([true, true])
+    expect([temModelo({ ...capela, formato: 'puxado' }), temModelo({ ...capela, formato: 'redonda' })]).toEqual([false, false])
+    expect(coresDa({ ...capela, telhado: 4 })?.telhado).toBe('#46688a')
+    expect([passoSolto(capela), passoSolto({ ...capela, formato: 'redonda' }), passoSolto(taverna)]).toEqual([45, 15, 15])
+    expect([15, 30, 350].map((g) => giroDoModelo(g, 45))).toEqual([0, 45, 0])
+    expect(quadroDo(capela).lado).toBeCloseTo(231)
   })
 
   const poste: Peca = { ...taverna, tipo: 'poste', formato: 'simples' }

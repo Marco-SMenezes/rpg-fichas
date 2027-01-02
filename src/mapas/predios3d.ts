@@ -12,25 +12,30 @@ export type Passe = 'dia' | 'sombra' | 'luz'
 type Arquivo = Passe | 'masc'
 const PASSES: readonly Passe[] = ['dia', 'sombra', 'luz']
 /** Quantas unidades cabem no quadro de cada modelo. */
-const LADOS: Partial<Record<TipoDePeca, number>> = { taverna: 230, poste: 128 }
+const LADOS: Partial<Record<TipoDePeca, number>> = { taverna: 230, poste: 128, templo: 330 }
 /** Os modelos que têm a máscara de cor. Um prédio novo com telhado e paredes entra aqui. */
-const COM_MASCARA: ReadonlySet<TipoDePeca> = new Set(['taverna'])
+const COM_MASCARA: ReadonlySet<TipoDePeca> = new Set(['taverna', 'templo'])
 /** Onde fica o lampião no modelo: na ponta do braço, e a que altura. */
 const LAMPIAO = { u: 9.6, z: 26.6 }
-/** De quantos em quantos graus há imagem: o mesmo passo de girar à mão. */
+/** De quantos em quantos graus há imagem: o mesmo passo de girar à mão. A capela tem só os oito giros. */
 const PASSO_DO_GIRO = 15
+const PASSOS: Partial<Record<TipoDePeca, number>> = { templo: 45 }
+const passoDo = (tipo: TipoDePeca) => PASSOS[tipo] ?? PASSO_DO_GIRO
 
 /** No quadriculado o desenho gira de 90 em 90; quem tem imagem em 3D gira também nas diagonais. */
 export const passoNaGrade = (p: Pick<Peca, 'tipo' | 'formato'>) => (temModelo(p) ? 45 : 90)
 
+/** No Realista, fora do quadriculado o giro vai de 15 em 15; um modelo com menos imagens gira no passo delas. */
+export const passoSolto = (p: Pick<Peca, 'tipo' | 'formato'>) => (temModelo(p) ? passoDo(p.tipo) : PASSO_DO_GIRO)
+
 /** Muda quando as imagens são renderizadas de novo: o aparelho não mistura as antigas com as novas. */
 const VERSAO_DAS_IMAGENS = 2
 
-export const giroDoModelo = (giro: number) => (((Math.round(giro / PASSO_DO_GIRO) * PASSO_DO_GIRO) % 360) + 360) % 360
+export const giroDoModelo = (giro: number, passo = PASSO_DO_GIRO) => (((Math.round(giro / passo) * passo) % 360) + 360) % 360
 
-/** O poste e a taverna alta. */
+/** O poste, a taverna alta e o templo em capela (os formatos com anexo e redonda continuam desenhados). */
 export const temModelo = (p: Pick<Peca, 'tipo' | 'formato'> & Partial<Peca>) =>
-  p.tipo === 'poste' || (p.tipo === 'taverna' && (p.formato === 'simples' || p.formato === 'sobrado'))
+  p.tipo === 'poste' || ((p.tipo === 'taverna' || p.tipo === 'templo') && (p.formato === 'simples' || p.formato === 'sobrado'))
 
 /**
  * O tom com que as paredes claras do menu são pintadas no 3D. Ao sol e no luar, o creme, a cal, o rosado, o
@@ -54,7 +59,7 @@ export function coresDa(p: Peca) {
 }
 
 const arquivoDo = (p: Peca, deCima: boolean, passe: Arquivo) =>
-  `${import.meta.env.BASE_URL}mapas/realista/${p.tipo}/${deCima ? 'cima' : 'frente'}-${giroDoModelo(p.giro)}-${passe}.webp?v=${VERSAO_DAS_IMAGENS}`
+  `${import.meta.env.BASE_URL}mapas/realista/${p.tipo}/${deCima ? 'cima' : 'frente'}-${giroDoModelo(p.giro, passoDo(p.tipo))}-${passe}.webp?v=${VERSAO_DAS_IMAGENS}`
 
 const imagens = new Map<string, Imagem>()
 const pedidas = new Map<string, Promise<void>>()
@@ -154,8 +159,8 @@ const arquivosDa = (p: Peca, deCima: boolean) => [...PASSES, ...(coresDa(p) ? ([
 
 /** A peça no giro mais perto do dela que já tem todos os arquivos: desenho, sombra e cor do mesmo ângulo. */
 function maisPerto(p: Peca, deCima: boolean, arquivos: (q: Peca, deCima: boolean) => string[]) {
-  const giro = giroDoModelo(p.giro)
-  for (let passo = 0; passo <= 180; passo += PASSO_DO_GIRO)
+  const giro = giroDoModelo(p.giro, passoDo(p.tipo))
+  for (let passo = 0; passo <= 180; passo += passoDo(p.tipo))
     for (const lado of [giro - passo, giro + passo]) {
       const q = { ...p, giro: lado }
       if (arquivos(q, deCima).every((a) => imagens.has(a))) return q
@@ -220,13 +225,13 @@ function carregar(arquivo: string) {
 }
 
 /** Os giros que um toque alcança a partir deste: o passo fino dos dois lados e os quatro lados. */
-const VIZINHOS = [0, PASSO_DO_GIRO, -PASSO_DO_GIRO, 90, -90, 180]
+const vizinhosDe = (p: Peca) => [0, passoDo(p.tipo), -passoDo(p.tipo), 90, -90, 180]
 const arquivosDe = (p: Peca, deCima: boolean, giros: number[]) => giros.flatMap((g) => arquivosDa({ ...p, giro: p.giro + g }, deCima))
 /** Traz de antemão os giros vizinhos, para girar trocar de imagem na hora. Uma falha aqui não importa. */
 const adiantar = (p: Peca, deCima: boolean) => {
   // A máscara é pequena: vem junto mesmo sem cor, para a troca de cor ser na hora.
-  const mascaras = COM_MASCARA.has(p.tipo) ? VIZINHOS.map((g) => arquivoDo({ ...p, giro: p.giro + g }, deCima, 'masc')) : []
-  for (const a of new Set([...arquivosDe(p, deCima, VIZINHOS), ...mascaras]))
+  const mascaras = COM_MASCARA.has(p.tipo) ? vizinhosDe(p).map((g) => arquivoDo({ ...p, giro: p.giro + g }, deCima, 'masc')) : []
+  for (const a of new Set([...arquivosDe(p, deCima, vizinhosDe(p)), ...mascaras]))
     if (!imagens.has(a) && !falhouHaPouco(a)) carregar(a).catch(() => undefined)
 }
 

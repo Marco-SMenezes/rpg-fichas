@@ -3,7 +3,7 @@ import { useTraco } from './usarTraco'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
 import { chaveDaPrevia, desenharSolta } from './pecaSolta'
 import { ArrastoNaCidade, deslocar, janelaDoRemendo, type Remendo } from './ArrastoNaCidade'
-import { adiantarOutraVista, carregarModelos, carregarPeca, esperandoModelo, passoNaGrade, temModelo } from '../../../mapas/predios3d'
+import { adiantarOutraVista, carregarModelos, carregarPeca, esperandoModelo, passoNaGrade, passoSolto, temModelo } from '../../../mapas/predios3d'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
@@ -699,7 +699,7 @@ export function EditorDeCidade({
     )
   }
 
-  const passoDoGiro = (p: Pick<Peca, 'tipo' | 'formato'>) => (cidade.grade ? passoNaGrade(p) : 15)
+  const passoDoGiro = (p: Pick<Peca, 'tipo' | 'formato'>) => (cidade.grade ? passoNaGrade(p) : cidade.visao === 'escuro' ? passoSolto(p) : 15)
   /** A praça é um círculo no chão: não há o que girar antes de pôr. */
   const giraAPrevia = ferramenta === 'peca' && tipo !== 'praca'
   /** O girar vale para a prévia quando ela está à vista ou quando não há peça escolhida. */
@@ -893,7 +893,7 @@ export function EditorDeCidade({
               opcoes(
                 escolhida.tipo === 'banca'
                   ? 'Mercadoria'
-                  : escolhida.tipo === 'arvore'
+                  : escolhida.tipo === 'arvore' || escolhida.tipo === 'templo'
                     ? 'Modelo'
                     : escolhida.tipo === 'horta'
                       ? 'Plantação'
