@@ -444,7 +444,8 @@ test('no Realista, a taverna alta vem em 3D e dá para ver a cidade de noite', a
   const pixels = () => page.getByRole('img', { name: 'Mapa Cidade 1' }).evaluate((c) => (c as HTMLCanvasElement).toDataURL())
   const deDia = await pixels()
   await page.getByRole('button', { name: 'Noite', exact: true }).click()
-  await expect.poll(pixels).not.toBe(deDia)
+  // A cidade gerada à noite é o desenho mais caro: nas máquinas do GitHub passa dos 5 s de sempre.
+  await expect.poll(pixels, { timeout: 30_000 }).not.toBe(deDia)
   // A hora é só para olhar: nada muda no mapa guardado.
   expect(JSON.stringify((nuvem.tabela('mapas')[0] as { dados: Cidade }).dados)).not.toContain('noite')
   expect(erros).toEqual([])
