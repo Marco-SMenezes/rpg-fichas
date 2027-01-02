@@ -2787,10 +2787,13 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
         bola(9.6, 24, 2.6, '#25221f')
         if (!cima) {
           const [x, y] = no(9.6 * v, 0, 29 * v)
-          g.fillStyle = p.acesoDeDia ? '#d9a752' : '#2b3036'
+          g.fillStyle = p.apagado ? '#2b3036' : '#d9a752'
           g.fillRect(x - 2.2 * v, y, 4.4 * v, 4.6 * v * cos)
         }
-        return bola(9.6, 30, 3, '#25221f')
+        bola(9.6, 30, 3, '#25221f')
+        // Visto de cima o vidro fica embaixo do telhadinho: a luz aparece no alto dele.
+        if (cima && !p.apagado) bola(9.6, 30, 1.6, '#d9a752')
+        return
       }
       case 'arvore': {
         const planta = p.formato === 'simples' ? (p.semente % 3 === 0 ? 'pinheiro' : 'folhosa') : (p.formato as Planta)

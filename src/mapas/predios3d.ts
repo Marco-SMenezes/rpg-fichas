@@ -89,17 +89,42 @@ function pintar(dia: HTMLImageElement, masc: HTMLImageElement, telhado?: string,
   return saida
 }
 
-/** A imagem pronta de uma peça. A de dia sai já na cor escolhida; enquanto a máscara não chega, na cor original. */
+/** Os arquivos que a peça usa num giro: os três passes e, com cor escolhida, a máscara. */
+const arquivosDa = (p: Peca, deCima: boolean) => [...PASSES, ...(coresDa(p) ? (['masc'] as const) : [])].map((passe) => arquivoDo(p, deCima, passe))
+
+/** A peça no giro mais perto do dela que já tem todos os arquivos: desenho, sombra e cor do mesmo ângulo. */
+function maisPerto(p: Peca, deCima: boolean, arquivos: (q: Peca, deCima: boolean) => string[]) {
+  const giro = giroDoModelo(p.giro)
+  for (let passo = 0; passo <= 180; passo += PASSO_DO_GIRO)
+    for (const lado of [giro - passo, giro + passo]) {
+      const q = { ...p, giro: lado }
+      if (arquivos(q, deCima).every((a) => imagens.has(a))) return q
+    }
+  return undefined
+}
+const semMascara = (p: Peca, deCima: boolean) => PASSES.map((passe) => arquivoDo(p, deCima, passe))
+
+/** Arquivos que não carregaram há pouco: sem rede vale o que houver, e depois se tenta de novo. */
+const falharam = new Map<string, number>()
+const ESPERA_DA_FALHA = 10_000
+const falhouHaPouco = (arquivo: string) => Date.now() - (falharam.get(arquivo) ?? -Infinity) < ESPERA_DA_FALHA
+
+/**
+ * A imagem da peça no giro dela; a de dia sai já na cor escolhida. Enquanto ela não chega, a do giro mais perto
+ * que já chegou: girar nunca volta ao desenho por código. Sem a máscara (falhou), vale a cor original.
+ */
 export function imagemDo(p: Peca, deCima: boolean, passe: Passe): Desenho | undefined {
-  const arquivo = arquivoDo(p, deCima, passe)
+  const cores = coresDa(p)
+  const q = maisPerto(p, deCima, arquivosDa) ?? (cores && falhouHaPouco(arquivoDo(p, deCima, 'masc')) ? maisPerto(p, deCima, semMascara) : undefined)
+  if (!q) return undefined
+  const arquivo = arquivoDo(q, deCima, passe)
   const original = imagens.get(arquivo)
-  const cores = passe === 'dia' ? coresDa(p) : null
-  if (!original || !cores) return original
+  if (!original || !cores || passe !== 'dia') return original
   const chave = `${arquivo} ${cores.telhado} ${cores.parede}`
   let pintado = pintados.get(chave)
   if (pintado) pintados.delete(chave)
   else {
-    const masc = imagens.get(arquivoDo(p, deCima, 'masc'))
+    const masc = imagens.get(arquivoDo(q, deCima, 'masc'))
     const novo = masc && pintar(original, masc, cores.telhado, cores.parede)
     if (!novo) return original
     reduzir(novo)
@@ -110,7 +135,8 @@ export function imagemDo(p: Peca, deCima: boolean, passe: Passe): Desenho | unde
   return pintado
 }
 
-const arquivosDa = (p: Peca, deCima: boolean) => [...PASSES, ...(coresDa(p) ? (['masc'] as const) : [])].map((passe) => arquivoDo(p, deCima, passe))
+/** A imagem ainda está a caminho: a peça espera por ela em vez de aparecer com o desenho antigo. */
+export const esperandoModelo = (p: Peca, deCima: boolean) => temModelo(p) && !imagemDo(p, deCima, 'dia') && !arquivosDa(p, deCima).some(falhouHaPouco)
 
 function carregar(arquivo: string) {
   let pedido = pedidas.get(arquivo)
@@ -124,6 +150,7 @@ function carregar(arquivo: string) {
       },
       (erro) => {
         // Sem rede: a próxima vez tenta de novo.
+        falharam.set(arquivo, Date.now())
         pedidas.delete(arquivo)
         throw erro
       },
@@ -133,15 +160,28 @@ function carregar(arquivo: string) {
   return pedido
 }
 
+/** Os giros que um toque alcança a partir deste: o passo fino dos dois lados e os quatro lados. */
+const VIZINHOS = [0, PASSO_DO_GIRO, -PASSO_DO_GIRO, 90, -90, 180]
+const arquivosDe = (p: Peca, deCima: boolean, giros: number[]) => giros.flatMap((g) => arquivosDa({ ...p, giro: p.giro + g }, deCima))
+/** Traz de antemão os giros vizinhos, para girar trocar de imagem na hora. Uma falha aqui não importa. */
+const adiantar = (p: Peca, deCima: boolean) => {
+  // A máscara é pequena: vem junto mesmo sem cor, para a troca de cor ser na hora.
+  const mascaras = COM_MASCARA.has(p.tipo) ? VIZINHOS.map((g) => arquivoDo({ ...p, giro: p.giro + g }, deCima, 'masc')) : []
+  for (const a of new Set([...arquivosDe(p, deCima, VIZINHOS), ...mascaras]))
+    if (!imagens.has(a) && !falhouHaPouco(a)) carregar(a).catch(() => undefined)
+}
+
 /** As imagens de uma peça ainda por pôr, para a prévia. */
-export const carregarPeca = (p: Peca, deCima: boolean) => Promise.all(arquivosDa(p, deCima).map(carregar))
+export function carregarPeca(p: Peca, deCima: boolean) {
+  adiantar(p, deCima)
+  return Promise.all(arquivosDe(p, deCima, [0]).map(carregar))
+}
 
 /** Pede o que falta para desenhar a cidade. Devolve nada quando já está tudo aqui. */
 export function carregarModelos(c: Cidade): Promise<unknown> | null {
-  const faltam = c.pecas
-    .filter(temModelo)
-    .flatMap((p) => arquivosDa(p, !!c.deCima))
-    .filter((a) => !imagens.has(a))
+  const pecas = c.pecas.filter(temModelo)
+  for (const p of pecas) adiantar(p, !!c.deCima)
+  const faltam = pecas.flatMap((p) => arquivosDe(p, !!c.deCima, [0])).filter((a) => !imagens.has(a) && !falhouHaPouco(a))
   return faltam.length ? Promise.all(faltam.map(carregar)) : null
 }
 

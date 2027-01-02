@@ -192,10 +192,8 @@ export interface Peca extends Ponto {
   /** O nome fica guardado, mas não vai escrito no mapa. */
   semNome?: boolean
   descricao?: string
-  /** Só o poste: desligado à noite. Sem isto, ele acende sozinho quando escurece. */
+  /** Só o poste: luz desligada, de dia e de noite. Sem isto, fica acesa. */
   apagado?: boolean
-  /** Só o poste: ligado de dia. Sem isto, fica apagado enquanto há sol. */
-  acesoDeDia?: boolean
   /** O sorteio do desenho: cada uma única. */
   semente: number
   /** Os jogadores só recebem o nome e a descrição do que foi revelado. */
@@ -376,7 +374,6 @@ function lerPeca(x: Partial<Peca>): Peca {
     ...(typeof x.interior === 'string' && CONSTRUCOES.includes(x.tipo!) && { interior: x.interior.slice(0, 40) }),
     ...(x.semTeto === true && { semTeto: true }),
     ...(x.apagado === true && x.tipo === 'poste' && { apagado: true }),
-    ...(x.acesoDeDia === true && x.tipo === 'poste' && { acesoDeDia: true }),
     semente: Number.isFinite(x.semente) ? Math.abs(Math.round(x.semente!)) % 1000000 : 1,
   }
 }
