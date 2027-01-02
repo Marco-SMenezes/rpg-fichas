@@ -1,6 +1,7 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
 import { desenharPeca } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
+import { carregarPeca, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
@@ -701,6 +702,17 @@ export function EditorDeCidade({
               escolhida.tamanho,
               (tamanho) => trocar({ tamanho }),
             )}
+            {escolhida.tipo === 'poste' && (
+              <label className="mapa__marca">
+                {/* A caixa vale para a hora que está na tela: de dia começa desmarcada, de noite começa marcada. */}
+                <input
+                  type="checkbox"
+                  checked={deNoite ? !escolhida.apagado : !!escolhida.acesoDeDia}
+                  onChange={(e) => trocar(deNoite ? { apagado: !e.target.checked || undefined } : { acesoDeDia: e.target.checked || undefined })}
+                />
+                {deNoite ? 'Luz acesa à noite' : 'Luz acesa de dia'}
+              </label>
+            )}
             {escolhida.tipo === 'banca' && cores('telhado', 'Toldo', TELHADOS)}
             <button type="button" className="botao" onClick={() => trocar({ semente: sortear() })}>
               <Icone nome="dados" />
@@ -826,6 +838,16 @@ export function EditorDeCidade({
                   largura={larguraDa(cidade)}
                   altura={alturaDa(cidade)}
                   desenhar={(g) => {
+                    // No Realista, quem tem modelo em 3D aparece com ele já na prévia.
+                    const nova = { ...nova0(sobre), semente: 7 }
+                    if (cidade.visao === 'escuro' && temModelo(nova)) {
+                      const pronta = imagemDo(nova, !!cidade.deCima, 'dia')
+                      if (pronta) {
+                        const q = quadroDo({ ...nova, x: 0, y: 0 })
+                        return g.drawImage(pronta, q.x, q.y, q.lado, q.lado)
+                      }
+                      void carregarPeca(nova, !!cidade.deCima).catch(() => undefined)
+                    }
                     const porte = porteDaPeca(tipo)
                     g.scale(porte, porte)
                     if (tipo !== 'praca') return desenharPeca(g, { ...nova0(sobre), semente: 7 }, anguloDa(cidade), 0, 0, 2)
