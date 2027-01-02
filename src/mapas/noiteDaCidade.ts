@@ -5,7 +5,7 @@
  */
 import { desenharPeca } from './casas'
 import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, type TipoDePeca } from './cidade'
-import { imagemDo, quadroDo, temModelo } from './predios3d'
+import { imagemDo, lampiaoDo, quadroDo, temModelo } from './predios3d'
 import { ehDeCima, type Visao } from './visao'
 
 type Ctx = CanvasRenderingContext2D
@@ -124,7 +124,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
   }
   const emOrdem = [...pecas].sort((a, b) => a.y - b.y)
   const casas = emOrdem.map(planta).filter((c): c is Casa => !!c)
-  const postes = pecas.filter((p) => p.tipo === 'poste')
+  const postes = pecas.filter((p) => p.tipo === 'poste' && !p.apagado)
 
   g.save()
   g.setTransform(1, 0, 0, 1, 0, 0)
@@ -172,7 +172,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
   }
 
   for (const poste of postes) {
-    const { x, y } = poste
+    const { x, y } = lampiaoDo(poste, deCima).chao
     const achatado = deCima ? 1 : 0.72
     const { c, t } = emVolta(x, y)
     clarao(t, x, y, RAIO, achatado, HALO)
@@ -278,7 +278,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     t.scale(escala, escala)
     for (const p of emOrdem) {
       apagar(t, p)
-      const luz = temModelo(p) ? imagemDo(p, deCima, 'luz') : undefined
+      const luz = temModelo(p) && !p.apagado ? imagemDo(p, deCima, 'luz') : undefined
       if (!luz) continue
       const q = quadroDo(p)
       t.globalCompositeOperation = 'lighter'
@@ -290,15 +290,14 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
 
   // A chama de cada lampião, escondida atrás do que está na frente do poste.
   for (const poste of postes) {
-    const { x, y } = poste
-    const alto = deCima ? y : y - 38 * COS * TAMANHOS.find((t) => t.tipo === poste.tamanho)!.vezes
+    const { x, y } = lampiaoDo(poste, deCima).chama
     const { c, t } = emVolta(x, y)
-    clarao(t, x, alto, 16, 1, [
+    clarao(t, x, y, 16, 1, [
       [0, 'rgba(255,236,180,1)'],
       [0.25, 'rgba(255,170,70,.75)'],
       [1, 'rgba(255,120,40,0)'],
     ])
-    for (const p of emOrdem) if (p.y > y) apagar(t, p)
+    for (const p of emOrdem) if (p.y > poste.y) apagar(t, p)
     somar(c, x, y)
   }
 

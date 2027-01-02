@@ -24,7 +24,7 @@ import {
   type Peca,
 } from './cidade'
 import { anoitecer } from './noiteDaCidade'
-import { carregarModelos, imagemDo, quadroDo, temModelo } from './predios3d'
+import { carregarModelos, imagemDo, lampiaoDo, quadroDo, temModelo } from './predios3d'
 import {
   AGUA_ESCURA,
   carregarTexturas,
@@ -328,6 +328,18 @@ export function calcamento(g: Ctx, ruas: XY[][], larguras: number[], pracas: Pec
   }
 }
 
+/** O clarão pequeno do lampião, que de dia é o sinal de que o poste está aceso. */
+function brilho(g: CanvasRenderingContext2D, p: Peca, deCima: boolean) {
+  const { chama, escala } = lampiaoDo(p, deCima)
+  const raio = 7 * escala
+  const v = g.createRadialGradient(chama.x, chama.y, 0, chama.x, chama.y, raio)
+  v.addColorStop(0, 'rgba(255,244,200,1)')
+  v.addColorStop(0.35, 'rgba(255,184,80,.85)')
+  v.addColorStop(1, 'rgba(255,140,40,0)')
+  g.fillStyle = v
+  g.fillRect(chama.x - raio, chama.y - raio, raio * 2, raio * 2)
+}
+
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
 export function desenharCidade(
   canvas: HTMLCanvasElement,
@@ -539,6 +551,8 @@ export function desenharCidade(
         if (pronta) {
           const q = quadroDo(p)
           camada.drawImage(pronta, q.x, q.y, q.lado, q.lado)
+          // Poste aceso de dia: o vidro ganha um brilho, no lugar dele na fila para quem está na frente cobrir.
+          if (p.tipo === 'poste' && !p.apagado && !deNoite) brilho(camada, p, deCima)
           return
         }
         const porte = porteDaPeca(p.tipo)

@@ -3,7 +3,7 @@
  * cima. O sorteio parte da posição do lugar, então cada povoado é único e sai sempre igual.
  */
 import { coresDe, ehMao, ehDeCima, type Visao } from './visao'
-import { CONSTRUCOES, TELHADOS, PAREDES, PAREDE_DE_PEDRA, VAO_DO_PORTAO, hexDaPeca, raioDaPeca, type Peca } from './cidade'
+import { CONSTRUCOES, TELHADOS, PAREDES, PAREDE_DE_PEDRA, VAO_DO_PORTAO, hexDaPeca, raioDaPeca, type Peca, vezesDa } from './cidade'
 import { muralhaEmPe } from './muralhaEmPe'
 import { plantar, type Planta } from './natureza'
 import type { TipoDeLugar } from './regiao'
@@ -574,7 +574,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
     if (anexoNaFrente) porAnexo()
     semear(15)
     // Nem toda lareira está acesa: solta fumaça uma casa em cada quatro.
-      if (fumo && semente % 4 === 0) fumaca(fumo)
+    if (fumo && semente % 4 === 0) fumaca(fumo)
     semear(13)
 
     function chamine() {
@@ -1906,7 +1906,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
   }
 
   function peca(p: Peca) {
-    const v = TAMANHOS_DA_PECA[p.tamanho]
+    const v = p.tipo === 'poste' ? vezesDa(p) : TAMANHOS_DA_PECA[p.tamanho]
     const rot = (p.giro * Math.PI) / 180
     const escolhida = hexDaPeca(TELHADOS, p.telhado)
     const telha = escolhida && (mao ? mistura(escolhida, '#e3d0a6', 0.3) : escolhida)
@@ -2762,25 +2762,35 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
         else horta(rot, p.formato)
         return g.restore()
       case 'poste': {
-        // Poste de ferro com lampião. Quem acende é a noite da cidade.
-        const pe = (z: number, r: number, tinta: string) => {
-          const [x, y] = [0, -z * v * cos]
+        // Pedestal de pedra, mastro de madeira e o lampião pendurado num braço. No Realista entra a imagem em 3D.
+        const bola = (u: number, z: number, r: number, tinta: string) => {
+          const [x, y] = no(u * v, 0, z * v)
           g.beginPath()
           g.ellipse(x, y, r * v, r * v * (cima ? 1 : 0.6), 0, 0, 7)
           g.fillStyle = tinta
           g.fill()
         }
-        pe(0, 5, '#3b3833')
-        if (cima) {
-          pe(0, 3.6, '#1f1d1a')
-          return pe(0, 2, '#d9a752')
+        const trave = (u0: number, z0: number, u1: number, z1: number, grossura: number) => {
+          g.beginPath()
+          g.moveTo(...no(u0 * v, 0, z0 * v))
+          g.lineTo(...no(u1 * v, 0, z1 * v))
+          g.strokeStyle = '#4a3526'
+          g.lineWidth = grossura * v
+          g.stroke()
         }
-        g.fillStyle = '#25221f'
-        g.fillRect(-1.5 * v, -34 * v * cos, 3 * v, 34 * v * cos)
-        g.fillStyle = '#d9a752'
-        g.fillRect(-3 * v, -42 * v * cos, 6 * v, 8 * v * cos)
-        pe(43, 5, '#25221f')
-        return
+        bola(0, 0, 4.2, '#8d877c')
+        bola(0, 3, 3, '#a39d91')
+        trave(0, 3, 0, 37, 2.6)
+        trave(0, 34, 11, 34, 2)
+        trave(0, 27, 7, 34, 1.4)
+        // Lampião: vidro com o telhadinho de ferro.
+        bola(9.6, 24, 2.6, '#25221f')
+        if (!cima) {
+          const [x, y] = no(9.6 * v, 0, 29 * v)
+          g.fillStyle = p.apagado ? '#2b3036' : '#d9a752'
+          g.fillRect(x - 2.2 * v, y, 4.4 * v, 4.6 * v * cos)
+        }
+        return bola(9.6, 30, 3, '#25221f')
       }
       case 'arvore': {
         const planta = p.formato === 'simples' ? (p.semente % 3 === 0 ? 'pinheiro' : 'folhosa') : (p.formato as Planta)
