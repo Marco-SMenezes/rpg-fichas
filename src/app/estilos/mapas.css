@@ -1271,3 +1271,8 @@ html:has(.editor-mapa) {
 .mapas__lista .mapas__item {
   flex: 1;
 }
+
+/* Miniatura de modelo em 3D (visual Realista): fundo neutro, mais claro no meio para o sprite se destacar. */
+.editor-mapa canvas.mapa__amostra.mapa__amostra--3d {
+  background: radial-gradient(circle at 50% 38%, #8b857c, #55514b 80%);
+}
