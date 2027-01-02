@@ -703,8 +703,13 @@ export function EditorDeCidade({
             )}
             {escolhida.tipo === 'poste' && (
               <label className="mapa__marca">
-                <input type="checkbox" checked={!escolhida.apagado} onChange={(e) => trocar({ apagado: !e.target.checked || undefined })} />
-                Luz acesa
+                {/* A caixa vale para a hora que está na tela: de dia começa desmarcada, de noite começa marcada. */}
+                <input
+                  type="checkbox"
+                  checked={deNoite ? !escolhida.apagado : !!escolhida.acesoDeDia}
+                  onChange={(e) => trocar(deNoite ? { apagado: !e.target.checked || undefined } : { acesoDeDia: e.target.checked || undefined })}
+                />
+                {deNoite ? 'Luz acesa à noite' : 'Luz acesa de dia'}
               </label>
             )}
             {escolhida.tipo === 'banca' && cores('telhado', 'Toldo', TELHADOS)}
