@@ -1,7 +1,7 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
 import { desenharPeca } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
-import { carregarPeca, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
+import { carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
@@ -72,7 +72,7 @@ import { useZoomDaFolha } from './usarZoomDaFolha'
 const ATALHOS = [
   ['1 a 7', 'Trocar de ferramenta, na ordem do menu'],
   ['G', 'Ligar ou desligar o quadriculado'],
-  ['R', 'Girar a construção escolhida'],
+  ['R', 'Girar a prévia ou a construção escolhida'],
   ['Shift + R', 'Girar para o outro lado'],
   ['Setas', 'Mover a construção escolhida'],
   ['Ctrl + D', 'Duplicar a construção escolhida'],
@@ -114,6 +114,10 @@ export function EditorDeCidade({
   const [traco, setTraco] = useState<Ponto[]>([])
   // Onde a construção entraria, para a prévia.
   const [sobre, setSobre] = useState<Ponto | null>(null)
+  /** O giro com que a próxima peça vai entrar. */
+  const [giroDaPrevia, setGiroDaPrevia] = useState(0)
+  /** Muda quando chega a imagem em 3D da prévia, para ela se redesenhar. */
+  const [, setImagensDaPrevia] = useState(0)
   const [larguraDaRua, setLarguraDaRua] = useState<number>(GROSSURAS.ruas[1].largura)
   const [larguraDoRio, setLarguraDoRio] = useState<number>(GROSSURAS.rios[1].largura)
   const [formaDaMuralha, setFormaDaMuralha] = useState<FormaDeMuralha>('tracar')
@@ -175,6 +179,16 @@ export function EditorDeCidade({
     })
     return () => cancelAnimationFrame(q)
   }, [cidade, pronto, escolhida, interiores, deNoite])
+
+  // No quadriculado só cabem os quatro lados.
+  const giroNovo = cidade.grade ? (Math.round(giroDaPrevia / 90) * 90) % 360 : giroDaPrevia
+  // As imagens da prévia e dos giros vizinhos vêm antes de o mouse chegar ao mapa.
+  useEffect(() => {
+    const nova: Peca = { x: 0, y: 0, tipo, giro: giroNovo, formato: 'simples', tamanho: 'm', nome: '', semente: 7 }
+    if (ferramenta !== 'peca' || cidade.visao !== 'escuro' || !temModelo(nova)) return
+    const chegou = () => setImagensDaPrevia((n) => n + 1)
+    carregarPeca(nova, !!cidade.deCima).then(chegou, chegou)
+  }, [ferramenta, tipo, giroNovo, cidade.visao, cidade.deCima])
 
   /** Guarda o passo para o Desfazer; uma mudança nova apaga o que se podia refazer. */
   const guardar = (antes: Cidade) => {
@@ -394,7 +408,7 @@ export function EditorDeCidade({
     else {
       // Cada banca nova vende uma coisa, na ordem da lista.
       const vende = tipo === 'banca' ? formatosDe(tipo)[cidade.pecas.filter((x) => x.tipo === tipo).length % formatosDe(tipo).length] : undefined
-      const nova = porPeca(cidade, { ...p, tipo, semente: sortear(), ...(vende && { formato: vende.tipo }) })
+      const nova = porPeca(cidade, { ...p, tipo, giro: giroNovo, semente: sortear(), ...(vende && { formato: vende.tipo }) })
       if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
       else {
         const tentada = { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p), cidade)) }
@@ -413,7 +427,7 @@ export function EditorDeCidade({
     }
   }
   /** A peça que se tentou pôr, para saber por que não coube. */
-  const nova0 = (p: Ponto): Peca => ({ ...p, tipo, giro: 0, formato: 'simples', tamanho: 'm', nome: '', semente: 0 })
+  const nova0 = (p: Ponto): Peca => ({ ...p, tipo, giro: giroNovo, formato: 'simples', tamanho: 'm', nome: '', semente: 0 })
   /** Em cima de outra construção o toque a escolhe, em vez de pôr uma nova. */
   const pecaEmCima = (p: Ponto) => {
     const tocada = pecaEm(cidade, p)
@@ -530,7 +544,13 @@ export function EditorDeCidade({
   }
 
   const passoDoGiro = cidade.grade ? 90 : 15
-  const girar = (sentido: 1 | -1) => escolhida && trocar({ giro: girarPeca(escolhida.giro, sentido, passoDoGiro) })
+  /** A praça é um círculo no chão: não há o que girar antes de pôr. */
+  const giraAPrevia = ferramenta === 'peca' && tipo !== 'praca'
+  /** O girar vale para a prévia quando ela está à vista ou quando não há peça escolhida. */
+  const girar = (sentido: 1 | -1) => {
+    if (giraAPrevia && (!escolhida || (!!sobre && !espaco && !pecaEmCima(sobre)))) return setGiroDaPrevia(girarPeca(giroNovo, sentido, passoDoGiro))
+    if (escolhida) trocar({ giro: girarPeca(escolhida.giro, sentido, passoDoGiro) })
+  }
   const tirar = () => {
     mudar({ ...cidade, pecas: cidade.pecas.filter((x) => x !== escolhida) })
     escolher(null)
@@ -640,10 +660,10 @@ export function EditorDeCidade({
     const n = Number(tecla)
     if (n >= 1 && n <= ORDEM_DAS_FERRAMENTAS.length) return usar(ORDEM_DAS_FERRAMENTAS[n - 1]!)
     if (tecla === 'g') return void quadricular()
+    if (tecla === 'r') return (feito(), girar(e.shiftKey ? -1 : 1))
     if (!escolhida) return
     const seta = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[tecla]
     if (seta) return (feito(), mover(seta[0]!, seta[1]!))
-    if (tecla === 'r') return (feito(), girar(e.shiftKey ? -1 : 1))
     if (tecla === 'delete' || tecla === 'backspace') return (feito(), tirar())
     if (tecla === 'escape') return (feito(), escolher(null))
   }
@@ -732,13 +752,8 @@ export function EditorDeCidade({
             )}
             {escolhida.tipo === 'poste' && (
               <label className="mapa__marca">
-                {/* A caixa vale para a hora que está na tela: de dia começa desmarcada, de noite começa marcada. */}
-                <input
-                  type="checkbox"
-                  checked={deNoite ? !escolhida.apagado : !!escolhida.acesoDeDia}
-                  onChange={(e) => trocar(deNoite ? { apagado: !e.target.checked || undefined } : { acesoDeDia: e.target.checked || undefined })}
-                />
-                {deNoite ? 'Luz acesa à noite' : 'Luz acesa de dia'}
+                <input type="checkbox" checked={!escolhida.apagado} onChange={(e) => trocar({ apagado: !e.target.checked || undefined })} />
+                Luz acesa
               </label>
             )}
             {escolhida.tipo === 'banca' && cores('telhado', 'Toldo', TELHADOS)}
@@ -874,7 +889,7 @@ export function EditorDeCidade({
                         const q = quadroDo({ ...nova, x: 0, y: 0 })
                         return g.drawImage(pronta, q.x, q.y, q.lado, q.lado)
                       }
-                      void carregarPeca(nova, !!cidade.deCima).catch(() => undefined)
+                      if (esperandoModelo(nova, !!cidade.deCima)) return
                     }
                     const porte = porteDaPeca(tipo)
                     g.scale(porte, porte)
@@ -938,6 +953,21 @@ export function EditorDeCidade({
               <p role="status" className="suave">
                 {aviso}
               </p>
+            )}
+            {!escolhida && giraAPrevia && (
+              <>
+                <button type="button" className="botao" title="Girar a próxima para a esquerda (Shift + R)" onClick={() => girar(-1)}>
+                  Girar ↺
+                </button>
+                <button type="button" className="botao" title="Girar a próxima para a direita (R)" onClick={() => girar(1)}>
+                  Girar ↻
+                </button>
+                {giroNovo !== 0 && (
+                  <p role="status" className="suave">
+                    A próxima entra girada em {giroNovo}°
+                  </p>
+                )}
+              </>
             )}
             {escolhida && (
               <>
