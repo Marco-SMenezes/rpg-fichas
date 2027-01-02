@@ -310,7 +310,7 @@ export function telhaEscura(g: Ctx, pontos: XY[], a: XY, b: XY) {
 }
 
 /** Sombra comprida e macia, tirada da silhueta do que está em pé. */
-export function sombraLonga(g: Ctx, camada: HTMLCanvasElement) {
+export function sombraLonga(g: Ctx, camada: HTMLCanvasElement, pixels: number) {
   const forma = tela(camada.width, camada.height)
   const f = forma.getContext('2d')!
   f.drawImage(camada, 0, 0)
@@ -323,7 +323,7 @@ export function sombraLonga(g: Ctx, camada: HTMLCanvasElement) {
   // Somada em tamanho menor e esticada, sai macia sem precisar de filtro.
   const soma = tela(Math.ceil(camada.width / 4), Math.ceil(camada.height / 4))
   const s = soma.getContext('2d')!
-  const escala = camada.width / L / 4
+  const escala = pixels / 4
   for (let k = 2; k <= 22; k += 2) s.drawImage(forma, 0.62 * k * escala, 0.8 * k * escala, camada.width / 4, camada.height / 4)
   g.save()
   g.setTransform(1, 0, 0, 1, 0, 0)
@@ -333,7 +333,7 @@ export function sombraLonga(g: Ctx, camada: HTMLCanvasElement) {
 }
 
 /** Cores apagadas e escuras, com manchas de tempo. */
-export function escurecer(camada: Ctx) {
+export function escurecer(camada: Ctx, textura: DOMMatrix) {
   const c = camada.canvas
   const original = tela(c.width, c.height)
   original.getContext('2d')!.drawImage(c, 0, 0)
@@ -350,7 +350,9 @@ export function escurecer(camada: Ctx) {
   for (let i = 0; i < 8; i++) camada.drawImage(original, 0, 0)
   cobrir('saturation', '#808080', 0.3)
   cobrir('multiply', '#cbc7c8')
-  cobrir('multiply', azulejo(camada, tingir('terra', '#e4e4e4', 0.35), 144))
+  const sujeira = azulejo(camada, tingir('terra', '#e4e4e4', 0.35), 144)
+  sujeira.setTransform(textura.multiply(new DOMMatrix().scale(144 / 256)))
+  cobrir('multiply', sujeira)
   camada.globalAlpha = 1
   camada.globalCompositeOperation = 'destination-in'
   camada.drawImage(original, 0, 0)
@@ -505,9 +507,9 @@ export function tralha(
   barril: (x: number, y: number) => void,
   /** As que já trazem os próprios barris (as de imagem em 3D). */
   semTralha?: (p: Peca) => boolean,
-): { y: number; desenhar: (g: Ctx) => void }[] {
+): { x: number; y: number; desenhar: (g: Ctx) => void }[] {
   medir(c)
-  const lista: { y: number; desenhar: (g: Ctx) => void }[] = []
+  const lista: { x: number; y: number; desenhar: (g: Ctx) => void }[] = []
   const postas: Ponto[] = []
   const deCima = ehDeCima(anguloDa(c))
   const semLugar = (p: Ponto) =>
@@ -533,6 +535,7 @@ export function tralha(
       postas.push({ x, y })
       feitas++
       lista.push({
+        x,
         y,
         desenhar: (g) => {
           if (tipo === 0) {

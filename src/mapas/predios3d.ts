@@ -27,6 +27,31 @@ const arquivoDo = (p: Peca, deCima: boolean, passe: Passe) =>
 const imagens = new Map<string, HTMLImageElement>()
 const pedidas = new Map<string, Promise<void>>()
 
+/** Cada desenho de dia reduzido pela metade, até perto de 256 px: de longe, reduzir tudo de uma vez serrilha. */
+const reducoes = new WeakMap<HTMLImageElement, HTMLCanvasElement[]>()
+const MENOR_REDUCAO = 200
+function reduzir(img: HTMLImageElement) {
+  const niveis: HTMLCanvasElement[] = []
+  let antes: HTMLImageElement | HTMLCanvasElement = img
+  for (let lado = img.naturalWidth / 2; lado >= MENOR_REDUCAO; lado /= 2) {
+    const c = document.createElement('canvas')
+    c.width = c.height = Math.round(lado)
+    const g = c.getContext('2d')
+    if (!g) break
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(antes, 0, 0, c.width, c.height)
+    niveis.push((antes = c))
+  }
+  reducoes.set(img, niveis)
+}
+
+/** A menor redução que ainda tem pelo menos os `pixels` que a construção vai ocupar; de perto, a original. */
+export function nivelPara(img: HTMLImageElement, pixels: number): CanvasImageSource {
+  const niveis = reducoes.get(img) ?? []
+  for (let i = niveis.length - 1; i >= 0; i--) if (niveis[i]!.width >= pixels) return niveis[i]!
+  return img
+}
+
 export const imagemDo = (p: Peca, deCima: boolean, passe: Passe) => imagens.get(arquivoDo(p, deCima, passe))
 
 function carregar(arquivo: string) {
@@ -35,7 +60,10 @@ function carregar(arquivo: string) {
     const img = new Image()
     img.src = arquivo
     pedido = img.decode().then(
-      () => void imagens.set(arquivo, img),
+      () => {
+        if (arquivo.endsWith('-dia.webp')) reduzir(img)
+        imagens.set(arquivo, img)
+      },
       (erro) => {
         // Sem rede: a próxima vez tenta de novo.
         pedidas.delete(arquivo)

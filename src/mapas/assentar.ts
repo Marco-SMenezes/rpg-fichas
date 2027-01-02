@@ -75,18 +75,19 @@ export function enterrar(g: Ctx, chao: (x: number, y: number) => Cor, x: number,
 }
 
 /** Pinta a camada com o chão (só onde há desenho): as coisas pegam a textura do mapa. */
-export function texturizar(camada: Ctx, fundo: HTMLCanvasElement, forca: number) {
+export function texturizar(camada: Ctx, fundo: HTMLCanvasElement, forca: number, largura?: number, altura?: number) {
   camada.save()
-  camada.setTransform(1, 0, 0, 1, 0, 0)
+  // Com as medidas do mapa, o chão cai no lugar dele mesmo quando a camada é só um pedaço.
+  if (largura === undefined) camada.setTransform(1, 0, 0, 1, 0, 0)
   camada.globalCompositeOperation = 'source-atop'
   camada.globalAlpha = forca
-  camada.drawImage(fundo, 0, 0, camada.canvas.width, camada.canvas.height)
+  camada.drawImage(fundo, 0, 0, largura ?? camada.canvas.width, altura ?? camada.canvas.height)
   camada.restore()
 }
 
 /** Texturiza a camada e a assenta no mapa. */
-export function assentar(g: Ctx, camada: Ctx, fundo: HTMLCanvasElement, forca: number) {
-  texturizar(camada, fundo, forca)
+export function assentar(g: Ctx, camada: Ctx, fundo: HTMLCanvasElement, forca: number, largura?: number, altura?: number) {
+  texturizar(camada, fundo, forca, largura, altura)
   g.save()
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.drawImage(camada.canvas, 0, 0)
@@ -95,7 +96,7 @@ export function assentar(g: Ctx, camada: Ctx, fundo: HTMLCanvasElement, forca: n
 
 let grao: HTMLCanvasElement | null = null
 /** O mesmo grão por cima de tudo, chão e coisas: é o que mais junta as duas. */
-export function granular(g: Ctx, forca: number) {
+export function granular(g: Ctx, forca: number, textura?: DOMMatrix) {
   if (!grao) {
     grao = document.createElement('canvas')
     grao.width = grao.height = 192
@@ -111,7 +112,9 @@ export function granular(g: Ctx, forca: number) {
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.globalCompositeOperation = 'overlay'
   g.globalAlpha = forca
-  g.fillStyle = g.createPattern(grao, 'repeat')!
+  const padrao = g.createPattern(grao, 'repeat')!
+  if (textura) padrao.setTransform(textura)
+  g.fillStyle = padrao
   g.fillRect(0, 0, g.canvas.width, g.canvas.height)
   g.restore()
 }
