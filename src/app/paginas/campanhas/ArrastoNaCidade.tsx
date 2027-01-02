@@ -6,8 +6,8 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 import { alturaDa, anguloDa, larguraDa, porteDaPeca, raioDaPeca, type Cidade, type Peca } from '../../../mapas/cidade'
 import { alcanceDaPeca, desenharPeca } from '../../../mapas/casas'
-import { desenharCidade, escalaDa, marcarPeca } from '../../../mapas/desenhoCidade'
-import { escurecer, telhaEscura, texturasProntas } from '../../../mapas/escuro'
+import { brilho, desenharCidade, escalaDa, marcarPeca } from '../../../mapas/desenhoCidade'
+import { ensolarar, escurecer, telhaEscura, texturasProntas } from '../../../mapas/escuro'
 import { anoitecerSolta } from '../../../mapas/noiteDaCidade'
 import { imagemDo, nivelPara, quadroDo, temModelo } from '../../../mapas/predios3d'
 
@@ -77,6 +77,7 @@ export function ArrastoNaCidade({ folha, cidade, de, onde, solta, comGrade, semD
       const sombra = !deNoite && imagemDo(de, !!cidade.deCima, 'sombra')
       if (sombra) g.drawImage(sombra, q.x, q.y, q.lado, q.lado)
       g.drawImage(nivelPara(pronta, q.lado * escala), q.x, q.y, q.lado, q.lado)
+      if (de.tipo === 'poste' && !de.apagado && !deNoite) brilho(g, de, !!cidade.deCima)
     } else if (de.tipo === 'praca') {
       g.beginPath()
       g.ellipse(de.x, de.y, raioDaPeca(de), raioDaPeca(de) * 0.8, 0, 0, 7)
@@ -90,7 +91,19 @@ export function ArrastoNaCidade({ folha, cidade, de, onde, solta, comGrade, semD
       g.scale(porte, porte)
       desenharPeca(g, de, anguloDa(cidade), 0, 0, escala, telhas)
       g.restore()
-      if (telhas) escurecer(g, new DOMMatrix())
+      if (telhas) escurecer(g, new DOMMatrix(), !deNoite)
+    }
+    // O sol do Realista vale também para a peça no dedo, só nela: o resto da tela é transparente.
+    if (escuro && !deNoite) {
+      const forma = document.createElement('canvas')
+      forma.width = forma.height = tela.width
+      forma.getContext('2d')!.drawImage(tela, 0, 0)
+      ensolarar(g)
+      g.save()
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.globalCompositeOperation = 'destination-in'
+      g.drawImage(forma, 0, 0)
+      g.restore()
     }
     if (deNoite) {
       anoitecerSolta(g)

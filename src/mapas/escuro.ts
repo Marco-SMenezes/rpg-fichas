@@ -279,10 +279,9 @@ export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
   return chao
 }
 
-/** O calçamento das ruas e o das praças, e as cores da água à noite. */
+/** O calçamento das ruas e o das praças. */
 export const pedraDaRua = (g: Ctx) => azulejo(g, tingir('calcada', '#8d857a', 0.9), 62)
 export const pedraDaPraca = (g: Ctx) => azulejo(g, tingir('praca', '#8f877a', 0.9), 66)
-export const AGUA_ESCURA = { margem: '#1d1810', agua: '#24383a', fundo: '8,16,20', onda: 'rgba(150,180,180,.16)' }
 
 /** A textura e a luz de uma água de telhado, já recortada nela: é o que dá volume visto de cima. */
 export function telhaEscura(g: Ctx, pontos: XY[], a: XY, b: XY) {
