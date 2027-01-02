@@ -5,7 +5,7 @@
  */
 import { alcanceDaPeca, desenharPeca } from './casas'
 import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, type TipoDePeca } from './cidade'
-import { esperandoModelo, imagemDo, lampiaoDo, paredesDe, quadroDo, temModelo } from './predios3d'
+import { esperandoModelo, imagemDo, lampiaoDo, nivelPara, paredesDe, quadroDo, temModelo } from './predios3d'
 import { ehDeCima, type Visao } from './visao'
 
 type Ctx = CanvasRenderingContext2D
@@ -189,6 +189,7 @@ export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, orige
     const tintas = tela(L, A)
     const t = tintas.getContext('2d')!
     t.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
+    t.imageSmoothingQuality = 'high'
     for (const p of emOrdem) {
       apagar(t, p)
       const cor = em3d(p) ? paredesDe(p, deCima) : undefined
@@ -374,13 +375,14 @@ export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, orige
     const luzes = tela(L, A)
     const t = luzes.getContext('2d')!
     t.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
+    t.imageSmoothingQuality = 'high'
     for (const p of emOrdem) {
       apagar(t, p)
       const luz = em3d(p) && !p.apagado ? imagemDo(p, deCima, 'luz') : undefined
       if (!luz) continue
       const q = quadroDo(p)
       t.globalCompositeOperation = 'lighter'
-      t.drawImage(luz, q.x, q.y, q.lado, q.lado)
+      t.drawImage(nivelPara(luz, q.lado * escala), q.x, q.y, q.lado, q.lado)
     }
     g.globalCompositeOperation = 'lighter'
     g.drawImage(luzes, 0, 0)

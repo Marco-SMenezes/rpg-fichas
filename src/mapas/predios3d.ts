@@ -20,10 +20,17 @@ const LAMPIAO = { u: 9.6, z: 26.6 }
 /** De quantos em quantos graus há imagem: o mesmo passo de girar à mão. */
 const PASSO_DO_GIRO = 15
 
+/** No quadriculado o desenho gira de 90 em 90; quem tem imagem em 3D gira também nas diagonais. */
+export const passoNaGrade = (p: Pick<Peca, 'tipo' | 'formato'>) => (temModelo(p) ? 45 : 90)
+
+/** Muda quando as imagens são renderizadas de novo: o aparelho não mistura as antigas com as novas. */
+const VERSAO_DAS_IMAGENS = 2
+
 export const giroDoModelo = (giro: number) => (((Math.round(giro / PASSO_DO_GIRO) * PASSO_DO_GIRO) % 360) + 360) % 360
 
 /** O poste e a taverna alta. */
-export const temModelo = (p: Peca) => p.tipo === 'poste' || (p.tipo === 'taverna' && (p.formato === 'simples' || p.formato === 'sobrado'))
+export const temModelo = (p: Pick<Peca, 'tipo' | 'formato'> & Partial<Peca>) =>
+  p.tipo === 'poste' || (p.tipo === 'taverna' && (p.formato === 'simples' || p.formato === 'sobrado'))
 
 /**
  * O tom com que as paredes claras do menu são pintadas no 3D. Ao sol e no luar, o creme, a cal, o rosado, o
@@ -47,7 +54,7 @@ export function coresDa(p: Peca) {
 }
 
 const arquivoDo = (p: Peca, deCima: boolean, passe: Arquivo) =>
-  `${import.meta.env.BASE_URL}mapas/realista/${p.tipo}/${deCima ? 'cima' : 'frente'}-${giroDoModelo(p.giro)}-${passe}.webp`
+  `${import.meta.env.BASE_URL}mapas/realista/${p.tipo}/${deCima ? 'cima' : 'frente'}-${giroDoModelo(p.giro)}-${passe}.webp?v=${VERSAO_DAS_IMAGENS}`
 
 const imagens = new Map<string, Imagem>()
 const pedidas = new Map<string, Promise<void>>()
@@ -80,7 +87,7 @@ export function nivelPara(img: Desenho, pixels: number): CanvasImageSource {
 
 /** Os desenhos de dia já pintados, por arquivo (prédio, vista e giro) e cores. Os menos usados saem primeiro. */
 const pintados = new Map<string, HTMLCanvasElement>()
-const MAXIMO_DE_PINTADOS = 64
+const MAXIMO_DE_PINTADOS = 32
 
 function pintar(dia: Imagem, masc: Imagem, telhado?: string, parede?: string) {
   const [l, a] = [dia.width, dia.height]
@@ -95,7 +102,7 @@ function pintar(dia: Imagem, masc: Imagem, telhado?: string, parede?: string) {
   const m = tela().getContext('2d', { willReadFrequently: true })
   if (!g || !m) return null
   g.drawImage(dia, 0, 0)
-  // A máscara vem na metade da resolução.
+  // A máscara vem na metade da resolução do desenho de dia.
   m.drawImage(masc, 0, 0, l, a)
   const pixels = g.getImageData(0, 0, l, a)
   tingir(pixels.data, m.getImageData(0, 0, l, a).data, telhado, parede)
@@ -196,7 +203,8 @@ function carregar(arquivo: string) {
   if (!pedido) {
     pedido = carregarImagem(arquivo).then(
       (img) => {
-        if (arquivo.endsWith('-dia.webp')) reduzir(img)
+        // A luz também: de longe, a casa acesa cintila se for reduzida de uma vez.
+        if (/-(dia|luz)\.webp/.test(arquivo)) reduzir(img)
         imagens.set(arquivo, img)
       },
       (erro) => {

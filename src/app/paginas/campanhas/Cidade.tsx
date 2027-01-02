@@ -2,7 +2,7 @@
 import { desenharPeca } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
 import { ArrastoNaCidade, deslocar, janelaDoRemendo, type Remendo } from './ArrastoNaCidade'
-import { adiantarOutraVista, carregarModelos, carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
+import { adiantarOutraVista, carregarModelos, carregarPeca, esperandoModelo, imagemDo, passoNaGrade, quadroDo, temModelo } from '../../../mapas/predios3d'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
@@ -298,8 +298,9 @@ export function EditorDeCidade({
     adiantarOutraVista(cidade)
   }, [cidade.pecas, cidade.deCima, cidade.visao])
 
-  // No quadriculado só cabem os quatro lados.
-  const giroNovo = cidade.grade ? (Math.round(giroDaPrevia / 90) * 90) % 360 : giroDaPrevia
+  // No quadriculado o giro vai em passos: os quatro lados, ou oito em quem tem imagem em 3D.
+  const passoDaPrevia = passoNaGrade({ tipo, formato: 'simples' })
+  const giroNovo = cidade.grade ? (Math.round(giroDaPrevia / passoDaPrevia) * passoDaPrevia) % 360 : giroDaPrevia
   // As imagens da prévia e dos giros vizinhos vêm antes de o mouse chegar ao mapa.
   useEffect(() => {
     const nova: Peca = { x: 0, y: 0, tipo, giro: giroNovo, formato: 'simples', tamanho: 'm', nome: '', semente: 7 }
@@ -680,13 +681,14 @@ export function EditorDeCidade({
     )
   }
 
-  const passoDoGiro = cidade.grade ? 90 : 15
+  const passoDoGiro = (p: Pick<Peca, 'tipo' | 'formato'>) => (cidade.grade ? passoNaGrade(p) : 15)
   /** A praça é um círculo no chão: não há o que girar antes de pôr. */
   const giraAPrevia = ferramenta === 'peca' && tipo !== 'praca'
   /** O girar vale para a prévia quando ela está à vista ou quando não há peça escolhida. */
   const girar = (sentido: 1 | -1) => {
-    if (giraAPrevia && (!escolhida || (!!sobre && !espaco && !pecaEmCima(sobre)))) return setGiroDaPrevia(girarPeca(giroNovo, sentido, passoDoGiro))
-    if (escolhida) trocar({ giro: girarPeca(escolhida.giro, sentido, passoDoGiro) })
+    if (giraAPrevia && (!escolhida || (!!sobre && !espaco && !pecaEmCima(sobre))))
+      return setGiroDaPrevia(girarPeca(giroNovo, sentido, passoDoGiro({ tipo, formato: 'simples' })))
+    if (escolhida) trocar({ giro: girarPeca(escolhida.giro, sentido, passoDoGiro(escolhida)) })
   }
   const tirar = () => {
     mudar({ ...cidade, pecas: cidade.pecas.filter((x) => x !== escolhida) })
