@@ -5,6 +5,7 @@ import { assentar, camadaDe, corDoChao, enterrar, granular, mancha, patio } from
 import { ALCANCE_DA_ARVORE, alcanceDaPeca, desenharPeca, pincel, type Visao } from './casas'
 import {
   alturaDa,
+  baseDaPeca,
   anguloDa,
   chaoDaPeca,
   type Chao,
@@ -309,26 +310,38 @@ export function brilho(g: CanvasRenderingContext2D, p: Peca, deCima: boolean) {
   g.fillRect(chama.x - raio, chama.y - raio, raio * 2, raio * 2)
 }
 
-/** O contorno no chão em volta da peça escolhida. */
-export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanvasElement, semTeto = false) {
-  g.beginPath()
-  if (semTeto) {
-    // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
-    g.arc(p.x, p.y, raioDaPeca(p) * 1.6 + 8, 0, 7)
-  } else if (CONSTRUCOES.includes(p.tipo)) {
-    const r = raioDaPeca(p) * 1.9 + 10
-    g.ellipse(p.x, p.y + r * 0.1, r, r * 0.72, 0, 0, 7)
-  } else {
-    const r = Math.max(26, raioDaPeca(p)) * 1.3 + 6
-    g.ellipse(p.x, p.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+/** Meia largura e meia altura do contorno da peça, e quanto o centro dele desce. */
+function contorno(p: Peca, deCima: boolean): [number, number, number] {
+  const r = raioDaPeca(p)
+  if (p.tipo === 'praca') return [r + 5, r * 0.8 + 5, 0]
+  const base = baseDaPeca(p)
+  // Visto de cima, uma volta só para com e sem teto: passa por fora do telhado e dos cantos da planta do interior.
+  if (deCima) {
+    const volta = base ? r * 1.6 + 4 : p.tipo === 'poste' ? r + 4 : r * 1.15 + 3
+    return [volta, volta, 0]
   }
-  // Um contorno escuro por baixo separa a marca da grama e das ruas.
-  g.strokeStyle = 'rgba(15,10,5,.75)'
-  g.lineWidth = 11
-  g.stroke()
+  // Com fachada, o chão aparece achatado. A volta segue a base em qualquer giro.
+  const volta = base ? Math.hypot(...base) + 7 : p.tipo === 'poste' ? r + 5 : p.tipo === 'arvore' ? r * 0.8 : p.tipo === 'horta' ? r * 1.25 : r * 1.35
+  return [volta, volta * 0.62, volta * 0.08]
+}
+
+/** O contorno no chão em volta da peça escolhida: fino, com um brilho em volta. */
+export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanvasElement, deCima = false, forca = 1) {
+  const [rx, ry, desce] = contorno(p, deCima)
+  g.save()
+  g.beginPath()
+  g.ellipse(p.x, p.y + desce, rx, ry, 0, 0, 7)
   g.strokeStyle = destaque(tela)
-  g.lineWidth = 6
-  g.stroke()
+  for (const [largura, alfa] of [
+    [13, 0.12],
+    [8, 0.24],
+    [3.5, 0.9],
+  ] as const) {
+    g.lineWidth = largura
+    g.globalAlpha = alfa * forca
+    g.stroke()
+  }
+  g.restore()
 }
 
 /** Onde cada nome vai: cada um procura um canto em que não cubra outro nome nem uma construção. */
@@ -572,7 +585,7 @@ export function desenharCidade(
 
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   const marcar = (g: CanvasRenderingContext2D) => {
-    if (marcada) marcarPeca(g, marcada, canvas, semDesenho?.(marcada))
+    if (marcada) marcarPeca(g, marcada, canvas, deCima || semDesenho?.(marcada))
   }
   marcar(g)
 

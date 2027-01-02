@@ -659,3 +659,19 @@ test('girar e soltar são desenhados fora da tela principal, sem o desenhista fa
   }
   expect(falhas).toEqual([])
 })
+
+test('posta a construção, a prévia sai e o mapa volta para Mover', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const dados = await cidadeNova(page)
+  await tocar(page, 0.5, 0.4)
+  await expect.poll(() => dados().pecas.length).toBe(1)
+  await expect(page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: 'Mover', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await tocar(page, 0.8, 0.8)
+  await expect(page.locator('.cidade__previa')).toHaveCount(0)
+  await page.waitForTimeout(900)
+  expect(dados().pecas).toHaveLength(1)
+  expect(erros).toEqual([])
+})

@@ -1,8 +1,8 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
-import { desenharPeca } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
+import { chaveDaPrevia, desenharSolta } from './pecaSolta'
 import { ArrastoNaCidade, deslocar, janelaDoRemendo, type Remendo } from './ArrastoNaCidade'
-import { carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
+import { carregarPeca, esperandoModelo, temModelo } from '../../../mapas/predios3d'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
@@ -19,13 +19,13 @@ import {
   VISOES,
   VISTAS,
   anguloDa,
-  porteDaPeca,
   GROSSURAS,
   apagarCaminho,
   apagarNaCidade,
   encaixar,
   gerarCidade,
-  ocupado,
+  ocupadoAoMover,
+  PASSO_DO_POSTE,
   pecaEm,
   porPeca,
   porPortao,
@@ -382,7 +382,7 @@ export function EditorDeCidade({
     if (tracando) setTraco([p])
     else if (ferramenta === 'apagar') borracha.current = { antes: cidade, onde: p, inicio: p, andou: false }
     else if (ferramenta === 'peca') {
-      const tocada = pecaEm(cidade, p)
+      const tocada = pecaEm(cidade, p, tipo === 'poste')
       // A praça é chão: tocar nela põe uma construção em cima.
       levar(tocada && (tocada.tipo !== 'praca' || tipo === 'praca') ? tocada : null, p)
     }
@@ -427,7 +427,7 @@ export function EditorDeCidade({
     const muro = sobreAMuralha(cidade, l.peca)
     const mar = dentroDoMar(cidade, l.peca)
     const casa = sobreConstrucao(cidade, l.peca)
-    if (muro || mar || casa || (cidade.grade && ocupado(cidade, l.peca, l.de))) {
+    if (muro || mar || casa || (cidade.grade && ocupadoAoMover(cidade, l.peca, l.de))) {
       setArrasto(null)
       setMarcada(null)
       setAviso(muro ? NA_MURALHA : mar ? NO_MAR : casa ? NA_CASA : OCUPADO)
@@ -500,8 +500,12 @@ export function EditorDeCidade({
       // Cada banca nova vende uma coisa, na ordem da lista.
       const vende = tipo === 'banca' ? formatosDe(tipo)[cidade.pecas.filter((x) => x.tipo === tipo).length % formatosDe(tipo).length] : undefined
       const nova = porPeca(cidade, { ...p, tipo, giro: giroNovo, semente: sortear(), ...(vende && { formato: vende.tipo }) })
-      if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
-      else {
+      if (mudar(nova)) {
+        // Posta a peça, a prévia sai do mouse: para outra, escolhe-se de novo no menu.
+        escolher(nova.pecas[nova.pecas.length - 1]!)
+        setFerramenta('mover')
+        setSobre(null)
+      } else {
         const tentada = { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p), cidade)) }
         setAviso(
           sobreAMuralha(cidade, tentada)
@@ -521,7 +525,7 @@ export function EditorDeCidade({
   const nova0 = (p: Ponto): Peca => ({ ...p, tipo, giro: giroNovo, formato: 'simples', tamanho: 'm', nome: '', semente: 0 })
   /** Em cima de outra construção o toque a escolhe, em vez de pôr uma nova. */
   const pecaEmCima = (p: Ponto) => {
-    const tocada = pecaEm(cidade, p)
+    const tocada = pecaEm(cidade, p, tipo === 'poste')
     return !!tocada && tocada.tipo !== 'praca'
   }
   const escolher = (p: Peca | null) => {
@@ -677,7 +681,7 @@ export function EditorDeCidade({
   /** Põe a peça em outro lugar, se couber. */
   const mover = (dx: number, dy: number) => {
     if (!escolhida) return
-    const passo = cidade.grade ? QUADRADO : 5
+    const passo = !cidade.grade ? 5 : escolhida.tipo === 'poste' ? PASSO_DO_POSTE : QUADRADO
     const em = { x: escolhida.x + dx * passo, y: escolhida.y + dy * passo }
     const nova = { ...escolhida, ...(cidade.grade ? encaixar(em, escolhida, cidade) : em) }
     if (nova.x < 0 || nova.y < 0 || nova.x > larguraDa(cidade) || nova.y > alturaDa(cidade)) return
@@ -685,7 +689,7 @@ export function EditorDeCidade({
     if (sobreAMuralha(cidade, nova)) return setAviso(NA_MURALHA)
     if (dentroDoMar(cidade, nova)) return setAviso(NO_MAR)
     if (sobreConstrucao(cidade, nova)) return setAviso(NA_CASA)
-    if (cidade.grade && ocupado(cidade, nova, escolhida)) return setAviso(OCUPADO)
+    if (cidade.grade && ocupadoAoMover(cidade, nova, escolhida)) return setAviso(OCUPADO)
     mudar({ ...cidade, pecas: cidade.pecas.map((x) => (x === escolhida ? nova : x)) })
     setMarcada(nova)
   }
@@ -987,27 +991,18 @@ export function EditorDeCidade({
               {ferramenta === 'peca' && !espaco && sobre && !levando.current && !pecaEmCima(sobre) && (
                 <FantasmaNoMapa
                   {...(cidade.grade ? encaixar(sobre, nova0(sobre), cidade) : sobre)}
-                  lado={tipo === 'praca' ? 240 : CONSTRUCOES.includes(tipo) ? 300 : 160}
+                  lado={tipo === 'praca' ? 260 : CONSTRUCOES.includes(tipo) ? 300 : 160}
                   largura={larguraDa(cidade)}
                   altura={alturaDa(cidade)}
+                  classe="cidade__previa"
+                  chave={chaveDaPrevia(cidade, { ...nova0({ x: 0, y: 0 }), semente: 7 }, deNoite)}
                   desenhar={(g) => {
+                    const nova = { ...nova0({ x: 0, y: 0 }), semente: 7 }
                     // No Realista, quem tem modelo em 3D aparece com ele já na prévia.
-                    const nova = { ...nova0(sobre), semente: 7 }
-                    if (cidade.visao === 'escuro' && temModelo(nova)) {
-                      const pronta = imagemDo(nova, !!cidade.deCima, 'dia')
-                      if (pronta) {
-                        const q = quadroDo({ ...nova, x: 0, y: 0 })
-                        return g.drawImage(pronta, q.x, q.y, q.lado, q.lado)
-                      }
-                      if (esperandoModelo(nova, !!cidade.deCima)) return
-                    }
-                    const porte = porteDaPeca(tipo)
-                    g.scale(porte, porte)
-                    if (tipo !== 'praca') return desenharPeca(g, { ...nova0(sobre), semente: 7 }, anguloDa(cidade), 0, 0, 2)
-                    g.beginPath()
-                    g.arc(0, 0, raioDaPeca(nova0(sobre)), 0, 7)
-                    g.fillStyle = '#cdb98c'
-                    g.fill()
+                    if (cidade.visao === 'escuro' && esperandoModelo(nova, !!cidade.deCima)) return
+                    const meio = g.canvas.width / 4
+                    const noMapa = () => g.setTransform(2, 0, 0, 2, meio * 2, meio * 2)
+                    desenharSolta(g, cidade, nova, 2, noMapa, { deNoite, forcaDoAnel: 0.55 })
                   }}
                 />
               )}

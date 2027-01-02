@@ -1249,6 +1249,11 @@ html:has(.editor-mapa) {
   pointer-events: none;
 }
 
+/* Na cidade a prévia é quase sólida: já mostra a peça como vai ficar na hora do dia. */
+.cidade__previa {
+  opacity: 0.92;
+}
+
 .cidade__quantas {
   display: grid;
   gap: var(--e-8);

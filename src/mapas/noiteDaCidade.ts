@@ -4,7 +4,7 @@
  * Tudo se empilha de trás para a frente, para quem está na frente cobrir a luz de quem está atrás.
  */
 import { alcanceDaPeca, desenharPeca } from './casas'
-import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, type TipoDePeca } from './cidade'
+import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, PLANTAS } from './cidade'
 import { esperandoModelo, imagemDo, lampiaoDo, quadroDo, temModelo } from './predios3d'
 import { ehDeCima, type Visao } from './visao'
 
@@ -35,18 +35,6 @@ const SOBRA = 1.18
 /** O máximo que a soma dos postes chega a clarear: perto uns dos outros, o chão não estoura. */
 const TETO = '#c47a32'
 const COS = Math.cos((37 * Math.PI) / 180)
-/** Meia largura, meia fundura e altura das paredes de cada construção, em unidades do desenho. */
-export const PLANTAS: Partial<Record<TipoDePeca, [number, number, number]>> = {
-  casa: [31, 22, 40],
-  mansao: [50, 30, 55],
-  taverna: [50, 29, 54],
-  loja: [29, 29, 40],
-  ferraria: [35, 25, 30],
-  templo: [48, 48, 46],
-  moinho: [27, 27, 66],
-  torre: [27, 27, 80],
-}
-
 function tela(l: number, a: number) {
   const c = document.createElement('canvas')
   c.width = Math.max(1, Math.ceil(l))
