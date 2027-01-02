@@ -12,7 +12,19 @@ type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
 
 /** Até onde a luz de um poste chega, em unidades do mapa. */
-const RAIO = 130
+const RAIO = 150
+/** O halo no chão: núcleo claro e quente, esfriando para o laranja e sumindo sem borda. */
+const HALO: [number, string][] = [
+  [0, 'rgba(255,198,118,1)'],
+  [0.12, 'rgba(255,178,90,.88)'],
+  [0.28, 'rgba(255,154,66,.66)'],
+  [0.45, 'rgba(255,138,52,.43)'],
+  [0.62, 'rgba(255,128,46,.23)'],
+  [0.8, 'rgba(255,120,40,.06)'],
+  [1, 'rgba(255,120,40,0)'],
+]
+/** O quanto a fachada avança para os lados da planta, para pegar a lenha, o alpendre e os beirais. */
+const SOBRA = 1.18
 const COS = Math.cos((37 * Math.PI) / 180)
 /** Meia largura, meia fundura e altura das paredes de cada construção, em unidades do desenho. */
 const PLANTAS: Partial<Record<TipoDePeca, [number, number, number]>> = {
@@ -117,7 +129,11 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
   g.save()
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.globalCompositeOperation = 'multiply'
-  g.fillStyle = '#46568f'
+  g.fillStyle = '#596aa6'
+  g.fillRect(0, 0, L, A)
+  // Um luar azulado levanta o que está preto, para o terreno longe dos postes continuar legível.
+  g.globalCompositeOperation = 'screen'
+  g.fillStyle = '#0b1326'
   g.fillRect(0, 0, L, A)
   // Um resto de claridade nas paredes, para não virarem um borrão contra o chão.
   const paredes = tela(L, A)
@@ -159,11 +175,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     const { x, y } = poste
     const achatado = deCima ? 1 : 0.72
     const { c, t } = emVolta(x, y)
-    clarao(t, x, y, RAIO, achatado, [
-      [0, 'rgba(255,170,80,.95)'],
-      [0.45, 'rgba(255,140,55,.45)'],
-      [1, 'rgba(255,120,40,0)'],
-    ])
+    clarao(t, x, y, RAIO, achatado, HALO)
     const perto = casas.filter((k) => Math.hypot(k.p.x - x, k.p.y - y) < RAIO + 80)
     /** No chão sem achatamento, contado a partir do poste. */
     const doPoste = (k: Casa): XY[] => k.cantos.map(([u, w]) => [k.p.x - x + u, (k.p.y - y) / sen + w])
@@ -207,7 +219,8 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
           if (!virada || !clara) continue
           const tapada = perto.some((o) => o !== k && doPoste(o).some((v, n, l) => cruza([0, 0], meio, v, l[(n + 1) % 4]!)))
           if (tapada) continue
-          const [pa2, pb] = [naTela(a), naTela(b)]
+          const alargar = ([u, w]: XY): XY => [meio[0] + (u - meio[0]) * SOBRA, meio[1] + (w - meio[1]) * SOBRA]
+          const [pa2, pb] = [naTela(alargar(a)), naTela(alargar(b))]
           const alto = k.altura * COS
           banho.t.beginPath()
           banho.t.moveTo(...pa2)
@@ -220,14 +233,18 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
           banho.t.save()
           banho.t.clip()
           clarao(banho.t, x, y - 20, RAIO, 1, [
-            [0, 'rgba(255,185,105,1)'],
-            [0.6, 'rgba(255,155,75,.85)'],
+            [0, 'rgba(255,178,92,1)'],
+            [0.55, 'rgba(255,146,62,.8)'],
             [1, 'rgba(255,120,40,0)'],
           ])
           banho.t.restore()
           acesas++
         }
         if (!acesas) continue
+        // Só pega no que é da construção: a silhueta dela recorta o banho.
+        const r = recorte(p)
+        banho.t.globalCompositeOperation = 'destination-in'
+        banho.t.drawImage(r.img, r.x, r.y, r.lado, r.lado)
         t.save()
         t.setTransform(1, 0, 0, 1, 0, 0)
         t.globalCompositeOperation = 'source-over'
@@ -248,8 +265,10 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     somar(c, x, y)
     somar(c, x, y, 'lighter', 0.6)
     // Um banho quente por cima, bem fraco, para a luz aparecer também no que é escuro.
-    somar(forma, x, y, 'screen', 0.15)
-    for (const banho of banhos) somar(banho, x, y, 'screen', 0.16)
+    somar(forma, x, y, 'screen', 0.24)
+    // O luar esfria o halo; isto devolve o laranja sem clarear mais.
+    somar(forma, x, y, 'soft-light', 0.45)
+    for (const banho of banhos) somar(banho, x, y, 'screen', 0.3)
   }
 
   // As janelas e lampiões das construções em 3D: de trás para a frente, quem está na frente cobre.
