@@ -2,7 +2,7 @@
 import { desenharPeca } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
 import { ArrastoNaCidade, deslocar, janelaDoRemendo, type Remendo } from './ArrastoNaCidade'
-import { carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
+import { adiantarOutraVista, carregarModelos, carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
@@ -92,6 +92,9 @@ const NA_MURALHA = 'Não cabe aí: tem muralha.'
 const NO_MAR = 'Não cabe aí: é mar.'
 const NA_CASA = 'Não cabe aí: tem uma construção.'
 const RUA_REPETIDA = 'Já tem uma rua aí.'
+
+const semCor = ({ telhado: _t, parede: _p, ...resto }: Peca) => JSON.stringify(resto)
+const soMudouACor = (a: Peca, b: Peca) => semCor(a) === semCor(b)
 
 export function EditorDeCidade({
   c,
@@ -206,11 +209,20 @@ export function EditorDeCidade({
     return imagem
   }
 
+  /** A lupa ainda mostra o mapa de antes: o que está por cima fica até ela se refazer, para a cor não voltar. */
+  const lupaAtrasada = useRef(false)
+  const tirarSobra = () => {
+    const l = levando.current
+    setArrasto(l?.andou ? { de: l.de, peca: l.de } : null)
+  }
+  const lupaPintou = () => {
+    if (desenhado.current?.cidade === atual.current.cidade) tirarSobra()
+  }
+
   /** O mapa novo está na tela. O que estava por cima dele sai, menos a peça que o dedo ainda leva. */
   const chegou = (agora: Desenho) => {
     desenhado.current = agora
-    const l = levando.current
-    setArrasto(l?.andou ? { de: l.de, peca: l.de } : null)
+    if (!lupaAtrasada.current) tirarSobra()
     // Já deixa pronto o remendo da escolhida: girar de novo aparece na hora.
     if (agora.marcada && haDesenhista()) void pedirRemendo(agora.marcada)
   }
@@ -226,7 +238,11 @@ export function EditorDeCidade({
     }
     const este = ++pedido.current
     if (!antes || !haDesenhista()) {
-      const q = requestAnimationFrame(() => {
+      let vivo = true
+      const q = requestAnimationFrame(async () => {
+        // Numa mudança, o mapa de antes fica na tela até as imagens em 3D chegarem. No primeiro, aparece o que houver.
+        if (antes && cidade.visao === 'escuro') await carregarModelos(cidade)
+        if (!vivo) return
         sozinho()
         // O desenhista já guarda o mapa: a primeira mudança sai mais depressa.
         if (!antes && haDesenhista())
@@ -235,13 +251,18 @@ export function EditorDeCidade({
             () => undefined,
           )
       })
-      return () => cancelAnimationFrame(q)
+      return () => {
+        vivo = false
+        cancelAnimationFrame(q)
+      }
     }
     // Aparece já o que mudou; o mapa inteiro, com sombra e luz, vem do desenhista.
     const troca = pecasTrocadas(antes, agora)
     if (troca && troca.sairam.length <= 1 && troca.entraram.length <= 1) {
       const [de, peca] = [troca.sairam[0] ?? null, troca.entraram[0] ?? null]
-      if (de || peca) setArrasto({ de, peca })
+      // Só a cor mudou no Realista: nada por cima. O quadro de antes fica inteiro, com a luz no chão, até o novo chegar.
+      if (de && peca && cidade.visao === 'escuro' && soMudouACor(de, peca)) setArrasto(null)
+      else if (de || peca) setArrasto({ de, peca })
       else setArrasto(escolhida && escolhida !== antes.marcada ? { de: escolhida, peca: escolhida } : null)
     } else setArrasto(null)
     pedirDesenho('mapa', agora, tela.current!).then(
@@ -256,6 +277,12 @@ export function EditorDeCidade({
     )
   }, [cidade, pronto, escolhida, interiores, deNoite])
   useEffect(() => desligar, [])
+  // As imagens em 3D também ficam à mão aqui, nas duas vistas: trocar de cor ou de vista não passa por outro desenho.
+  useEffect(() => {
+    if (cidade.visao !== 'escuro') return
+    void carregarModelos(cidade)
+    adiantarOutraVista(cidade)
+  }, [cidade.pecas, cidade.deCima, cidade.visao])
 
   // No quadriculado só cabem os quatro lados.
   const giroNovo = cidade.grade ? (Math.round(giroDaPrevia / 90) * 90) % 360 : giroDaPrevia
@@ -970,6 +997,8 @@ export function EditorDeCidade({
                 interiores={interiores}
                 deNoite={deNoite}
                 zoom={zoom}
+                atrasada={lupaAtrasada}
+                aoPintar={lupaPintou}
               />
               {arrasto && (
                 <ArrastoNaCidade

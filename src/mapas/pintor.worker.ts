@@ -8,7 +8,7 @@ import type { Cidade } from './cidade'
 import { desenharCidade } from './desenhoCidade'
 import { carregarTexturas } from './escuro'
 import type { Pedido, Resposta } from './pedidoDeDesenho'
-import { carregarModelos } from './predios3d'
+import { adiantarOutraVista, carregarModelos } from './predios3d'
 import { repintarCidade, type Desenho } from './repintar'
 
 const aqui = self as unknown as {
@@ -49,7 +49,10 @@ async function desenhar(p: Pedido) {
   const cidade = p.alvo === 'mapa' ? reaproveitar(noMapa?.cidade, p.cidade) : p.cidade
   await fontes
   if (cidade.visao === 'escuro') await carregarTexturas().catch(() => undefined)
-  if (cidade.visao === 'escuro') await carregarModelos(cidade)?.catch(() => undefined)
+  if (cidade.visao === 'escuro') {
+    await carregarModelos(cidade)
+    adiantarOutraVista(cidade)
+  }
   const teto = new Set(p.semTeto.map((i) => cidade.pecas[i]))
   const semDesenho = (q: Cidade['pecas'][number]) => teto.has(q)
   const marcada = cidade.pecas[p.marcada] ?? null

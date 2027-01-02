@@ -5,7 +5,7 @@
  */
 import { alcanceDaPeca, desenharPeca } from './casas'
 import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, type TipoDePeca } from './cidade'
-import { esperandoModelo, imagemDo, lampiaoDo, quadroDo, temModelo } from './predios3d'
+import { esperandoModelo, imagemDo, lampiaoDo, paredesDe, quadroDo, temModelo } from './predios3d'
 import { ehDeCima, type Visao } from './visao'
 
 type Ctx = CanvasRenderingContext2D
@@ -184,6 +184,24 @@ export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, orige
   g.globalAlpha = 0.1
   g.drawImage(paredes, 0, 0)
   g.globalAlpha = 1
+  // A cor escolhida das paredes volta por cima do luar, antes da luz dos postes.
+  if (pecas.some((p) => em3d(p) && paredesDe(p, deCima))) {
+    const tintas = tela(L, A)
+    const t = tintas.getContext('2d')!
+    t.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
+    for (const p of emOrdem) {
+      apagar(t, p)
+      const cor = em3d(p) ? paredesDe(p, deCima) : undefined
+      if (!cor) continue
+      const q = quadroDo(p)
+      t.globalCompositeOperation = 'source-over'
+      t.drawImage(cor, q.x, q.y, q.lado, q.lado)
+    }
+    g.globalCompositeOperation = 'source-over'
+    g.globalAlpha = 0.85
+    g.drawImage(tintas, 0, 0)
+    g.globalAlpha = 1
+  }
 
   /** Onde a luz de todos os postes se junta antes de ir para o mapa. */
   const luz = tela(L, A)

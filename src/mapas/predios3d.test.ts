@@ -22,6 +22,9 @@ describe('construções em 3D', () => {
     expect(coresDa({ ...taverna, telhado: 4 })).toEqual({ telhado: '#46688a', parede: undefined })
     expect(coresDa({ ...taverna, parede: '#123456' })).toEqual({ telhado: undefined, parede: '#123456' })
     expect(coresDa({ ...taverna, tipo: 'poste', telhado: 4 })).toBeNull()
+    // As paredes claras do menu puxam mais para a própria cor, para não saírem quase iguais.
+    expect(coresDa({ ...taverna, parede: 2 })?.parede).toBe('#e8928c')
+    expect(coresDa({ ...taverna, parede: 6 })?.parede).toBe('#c2654a')
   })
 
   it('o quadro fica com a origem da peça no meio e acompanha o tamanho', () => {

@@ -3,13 +3,13 @@
  * onde o mapa ainda a mostra, e ela vai numa tela só dela (no arrasto, só deslocada). A sombra, o chão e a luz
  * chegam quando o desenhista entrega o mapa novo.
  */
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { alturaDa, anguloDa, larguraDa, porteDaPeca, raioDaPeca, type Cidade, type Peca } from '../../../mapas/cidade'
 import { alcanceDaPeca, desenharPeca } from '../../../mapas/casas'
 import { brilho, escalaDa, marcarPeca, type Janela } from '../../../mapas/desenhoCidade'
 import { ensolarar, escurecer, telhaEscura, texturasProntas } from '../../../mapas/escuro'
 import { anoitecerSolta } from '../../../mapas/noiteDaCidade'
-import { imagemDo, nivelPara, quadroDo, temModelo } from '../../../mapas/predios3d'
+import { carregarPeca, esperandoModelo, imagemDo, nivelPara, paredesDe, quadroDo, temModelo } from '../../../mapas/predios3d'
 
 /** O mesmo teto da lupa: acima disto o celular engasga. */
 const MAIS_PIXELS = 5e6
@@ -73,8 +73,22 @@ export function deslocar(tela: HTMLCanvasElement | null, de: Peca, onde: Peca) {
 
 export function ArrastoNaCidade({ folha, cidade, de, peca, onde, solta, pedirRemendo, semDesenho, deNoite }: Props) {
   const remendo = useRef<HTMLCanvasElement>(null)
+  // A imagem em 3D da peça (na cor e na vista dela) ainda não chegou: o mapa fica como está até ela chegar, em vez
+  // de mostrar o desenho por código ou um buraco no lugar.
+  const espera = !!peca && cidade.visao === 'escuro' && !semDesenho?.(peca) && esperandoModelo(peca, !!cidade.deCima)
+  const [chegadas, setChegadas] = useState(0)
+  useEffect(() => {
+    if (!espera) return
+    let vivo = true
+    const chegou = () => vivo && setChegadas((n) => n + 1)
+    carregarPeca(peca!, !!cidade.deCima).then(chegou, chegou)
+    return () => {
+      vivo = false
+    }
+  }, [espera, peca])
+
   // Escolhida sem mudar de lugar: não há o que tirar, só o contorno a pôr.
-  const tirar = de !== peca ? de : null
+  const tirar = de !== peca && !espera ? de : null
 
   useEffect(() => {
     const tela = remendo.current!
@@ -97,8 +111,8 @@ export function ArrastoNaCidade({ folha, cidade, de, peca, onde, solta, pedirRem
 
   useLayoutEffect(() => {
     const tela = solta.current!
-    tela.hidden = !peca
-    if (!peca) return
+    tela.hidden = !peca || espera
+    if (!peca || espera) return
     const { meio, escala } = janelaDoRemendo(folha.current!, cidade, peca)
     const de = peca
     // A peça solta, com o contorno de escolhida.
@@ -148,6 +162,13 @@ export function ArrastoNaCidade({ folha, cidade, de, peca, onde, solta, pedirRem
     }
     if (deNoite) {
       anoitecerSolta(g)
+      const cor = pronta ? paredesDe(de, !!cidade.deCima) : undefined
+      if (cor) {
+        const q = quadroDo(de)
+        g.globalAlpha = 0.85
+        g.drawImage(cor, q.x, q.y, q.lado, q.lado)
+        g.globalAlpha = 1
+      }
       const luz = pronta && !de.apagado ? imagemDo(de, !!cidade.deCima, 'luz') : undefined
       if (luz) {
         // A imagem das luzes tem fundo preto: só vale dentro da silhueta da construção.
@@ -178,7 +199,7 @@ export function ArrastoNaCidade({ folha, cidade, de, peca, onde, solta, pedirRem
     g.drawImage(marca, 0, 0)
     deslocar(tela, de, onde ?? de)
     // Desenhado uma vez por peça: no arrasto, depois só `deslocar` mexe na tela.
-  }, [peca])
+  }, [peca, espera, chegadas])
 
   return (
     <div className="cidade__arrasto" aria-hidden="true">

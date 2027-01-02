@@ -25,11 +25,24 @@ export const giroDoModelo = (giro: number) => (((Math.round(giro / PASSO_DO_GIRO
 /** O poste e a taverna alta. */
 export const temModelo = (p: Peca) => p.tipo === 'poste' || (p.tipo === 'taverna' && (p.formato === 'simples' || p.formato === 'sobrado'))
 
+/**
+ * O tom com que as paredes claras do menu são pintadas no 3D. Ao sol e no luar, o creme, a cal, o rosado, o
+ * esverdeado e o azul claro do menu saíam quase iguais: aqui cada um puxa mais para a sua cor.
+ */
+const TOM_DA_PAREDE: Record<string, string> = {
+  '#efdcb4': '#efd08a', // creme
+  '#f3ead2': '#f1f0ec', // cal
+  '#e2a98a': '#e8928c', // rosada
+  '#cdd0b8': '#b4cc9a', // esverdeada
+  '#9db7c9': '#86b4dc', // azul claro
+}
+
 /** As cores escolhidas para uma peça que tem máscara; sem cor, ou sem máscara, nada. */
 export function coresDa(p: Peca) {
   if (!COM_MASCARA.has(p.tipo)) return null
   const telhado = hexDaPeca(TELHADOS, p.telhado)
-  const parede = hexDaPeca(PAREDES, p.parede)
+  const doMenu = hexDaPeca(PAREDES, p.parede)
+  const parede = doMenu && (TOM_DA_PAREDE[doMenu] ?? doMenu)
   return telhado || parede ? { telhado, parede } : null
 }
 
@@ -88,6 +101,45 @@ function pintar(dia: Imagem, masc: Imagem, telhado?: string, parede?: string) {
   tingir(pixels.data, m.getImageData(0, 0, l, a).data, telhado, parede)
   g.putImageData(pixels, 0, 0)
   return saida
+}
+
+/** As paredes pintadas, já no tom da noite, por desenho de dia pintado. */
+const paredesDeNoite = new WeakMap<Desenho, HTMLCanvasElement>()
+/** O tom que a noite dá à parede: escurece e esfria bem menos que o resto, para as cores continuarem diferentes. */
+const LUAR = [0.5, 0.5, 0.6]
+const VIVA = 1.5
+
+/**
+ * Só as paredes da construção com cor escolhida, como devem aparecer de noite. O luar do mapa é um azul só, que
+ * apagaria a diferença entre as cores claras: isto vai por cima dele.
+ */
+export function paredesDe(p: Peca, deCima: boolean): HTMLCanvasElement | undefined {
+  if (!coresDa(p)?.parede) return undefined
+  const dia = imagemDo(p, deCima, 'dia')
+  if (!dia) return undefined
+  let paredes = paredesDeNoite.get(dia)
+  if (paredes) return paredes
+  const masc = imagens.get(arquivoDo(maisPerto(p, deCima, arquivosDa) ?? p, deCima, 'masc'))
+  if (!masc) return undefined
+  paredes = document.createElement('canvas')
+  paredes.width = dia.width
+  paredes.height = dia.height
+  const g = paredes.getContext('2d', { willReadFrequently: true })
+  if (!g) return undefined
+  g.drawImage(masc, 0, 0, dia.width, dia.height)
+  const m = g.getImageData(0, 0, dia.width, dia.height).data
+  g.clearRect(0, 0, dia.width, dia.height)
+  g.drawImage(dia, 0, 0)
+  const pixels = g.getImageData(0, 0, dia.width, dia.height)
+  const d = pixels.data
+  for (let i = 0; i < d.length; i += 4) {
+    const y = 0.2126 * d[i]! + 0.7152 * d[i + 1]! + 0.0722 * d[i + 2]!
+    for (let k = 0; k < 3; k++) d[i + k] = (y + (d[i + k]! - y) * VIVA) * LUAR[k]!
+    d[i + 3] = (d[i + 3]! * m[i + 1]!) / 255
+  }
+  g.putImageData(pixels, 0, 0)
+  paredesDeNoite.set(dia, paredes)
+  return paredes
 }
 
 /** Os arquivos que a peça usa num giro: os três passes e, com cor escolhida, a máscara. */
@@ -181,7 +233,14 @@ export function carregarModelos(c: Cidade): Promise<unknown> | null {
   const pecas = c.pecas.filter(temModelo)
   for (const p of pecas) adiantar(p, !!c.deCima)
   const faltam = pecas.flatMap((p) => arquivosDe(p, !!c.deCima, [0])).filter((a) => !imagens.has(a) && !falhouHaPouco(a))
-  return faltam.length ? Promise.all(faltam.map(carregar)) : null
+  // Espera por todas, mesmo que uma falhe: desenhar no meio deixaria construções de fora.
+  return faltam.length ? Promise.allSettled(faltam.map(carregar)) : null
+}
+
+/** Traz a outra vista (com fachada ↔ de cima) antes de ser pedida, para a troca não passar por um quadro incompleto. */
+export function adiantarOutraVista(c: Cidade) {
+  for (const p of c.pecas.filter(temModelo))
+    for (const a of arquivosDe(p, !c.deCima, [0])) if (!imagens.has(a) && !falhouHaPouco(a)) carregar(a).catch(() => undefined)
 }
 
 /** O canto e o lado do quadro da imagem, em unidades do mapa. */

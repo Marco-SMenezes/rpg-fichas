@@ -24,6 +24,7 @@ import {
 } from './cidade'
 import { PLANTAS } from './noiteDaCidade'
 import { carregarImagem, type Imagem } from './imagem'
+import { temModelo } from './predios3d'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 type Ctx = CanvasRenderingContext2D
@@ -226,9 +227,10 @@ function salpicos(g: Ctx, quantos: number, cores: string[], semente: number) {
 /**
  * Sob as construções não há calçamento (isso é com a ferramenta Rua): só a grama gasta em volta e a terra batida
  * junto do alicerce, mais forte na porta, esfumadas no terreno. Ruas e praças são desenhadas por cima.
+ * Quem vem em 3D fica sem isso: a terra clara sobrava para os lados e atrás do telhado, e de noite era um borrão.
  */
 function desgastar(g: Ctx, c: Cidade) {
-  const casas = moradas(c).filter((p) => alcanca(p.x, p.y, alcanceDoGasto(p)))
+  const casas = moradas(c).filter((p) => !temModelo(p) && alcanca(p.x, p.y, alcanceDoGasto(p)))
   if (!casas.length) return
   const muitos = Math.round((L * A) / 250)
   const grama = forma()
@@ -292,7 +294,7 @@ function pintarChao(g: Ctx, c: Cidade) {
 const marcasDoChao = (c: Cidade) =>
   new Map(
     [...moradas(c), ...c.pecas.filter((p) => p.tipo === 'praca')].map((p) => [
-      JSON.stringify([p.x, p.y, p.tipo, p.tamanho, p.giro, p.semente]),
+      JSON.stringify([p.x, p.y, p.tipo, p.tamanho, p.giro, p.semente, p.formato]),
       { p, raio: p.tipo === 'praca' ? raioDaPeca(p) * 1.3 : alcanceDoGasto(p) },
     ]),
   )
