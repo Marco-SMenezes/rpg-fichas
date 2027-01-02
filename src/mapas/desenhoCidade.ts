@@ -30,6 +30,7 @@ import {
   carregarTexturas,
   chaoEscuro,
   escurecer,
+  ensolarar,
   noite,
   pedraDaPraca,
   pedraDaRua,
@@ -640,15 +641,18 @@ export function desenharCidade(
       }
       sombraLonga(g, forma, escala)
     }
-    escurecer(camada, textura)
+    escurecer(camada, textura, !deNoite)
     g.save()
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.drawImage(camada.canvas, 0, 0)
     g.restore()
-    noite(g)
+    // De noite a base continua a apagada de antes; de dia entra o sol.
+    if (deNoite) noite(g)
+    else ensolarar(g)
   }
   if (deNoite)
     anoitecer({
+      modelos: comModelos,
       g,
       emPe: (camada === g ? canvas : camada.canvas) as HTMLCanvasElement,
       escala,
