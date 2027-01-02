@@ -42,11 +42,14 @@ function Desenho({
   chave,
   meio,
   sobe = 0,
+  emTres,
   desenhar,
 }: {
   chave: string
   meio: number
   sobe?: number
+  /** Quadrinho de um modelo em 3D: fundo escuro em vez do chão. */
+  emTres?: boolean
   desenhar: (g: CanvasRenderingContext2D) => void
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -60,7 +63,9 @@ function Desenho({
     g.lineCap = g.lineJoin = 'round'
     desenhar(g)
   }, [chave])
-  return <canvas ref={ref} className="mapa__amostra" width={LADO} height={LADO} aria-hidden="true" />
+  return (
+    <canvas ref={ref} className={`mapa__amostra${emTres ? ' mapa__amostra--3d' : ''}`} width={LADO} height={LADO} aria-hidden="true" />
+  )
 }
 
 const FOLHA = 1000
@@ -117,8 +122,8 @@ export function DesenhoDaPeca({ visao, tamanho, realista, ...amostra }: Amostra 
   const chave = [tipo, visao, formato, telhado, parede, semente, vezes].join(' ')
   const peca: Peca = { x: 0, y: 0, giro: 0, formato: 'simples', semente: 4242, nome: '', ...amostra, tamanho: 'm' }
   const desenhar = (g: CanvasRenderingContext2D) => enquadrar(g, (f) => desenharPeca(f, peca, visao, 0, 0, 2), vezes)
-  // No Realista a taverna que vem em 3D aparece no quadrinho como vai ficar no mapa.
-  if (realista && tipo === 'taverna' && temModelo(peca)) return <DesenhoEmTres peca={peca} deCima={ehDeCima(visao)} vezes={vezes} senao={desenhar} />
+  // No Realista o que já tem modelo em 3D aparece no quadrinho como vai ficar no mapa.
+  if (realista && temModelo(peca)) return <DesenhoEmTres peca={peca} deCima={ehDeCima(visao)} vezes={vezes} senao={desenhar} />
   return <Desenho chave={chave} meio={LADO / 2} desenhar={desenhar} />
 }
 
@@ -142,7 +147,7 @@ function DesenhoEmTres({ peca, deCima, vezes, senao }: { peca: Peca; deCima: boo
     // A imagem inteira cabe na folha de 500 unidades, com folga.
     enquadrar(g, (f) => f.drawImage(imagem, -200, -200, 400, 400), vezes)
   }
-  return <Desenho chave={`3d ${deCima} ${vezes} ${!!imagem}`} meio={LADO / 2} desenhar={pintar} />
+  return <Desenho chave={`3d ${deCima} ${vezes} ${!!imagem}`} meio={LADO / 2} desenhar={pintar} emTres />
 }
 
 function faixa(g: CanvasRenderingContext2D, beira: string, fundo: string, largura: number) {
@@ -163,7 +168,7 @@ interface Props {
   ferramenta: FerramentaDeCidade
   tipo: TipoDePeca
   visao: Visao
-  /** O visual Realista: a miniatura da taverna é a em 3D. */
+  /** O visual Realista: as miniaturas do que já tem modelo são as em 3D. */
   realista?: boolean
   larguraDaRua: number
   larguraDoRio: number
