@@ -279,9 +279,9 @@ export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
   return chao
 }
 
-/** O calçamento das ruas e o das praças. */
-export const pedraDaRua = (g: Ctx) => azulejo(g, tingir('calcada', '#8d857a', 0.9), 62)
-export const pedraDaPraca = (g: Ctx) => azulejo(g, tingir('praca', '#8f877a', 0.9), 66)
+/** O calçamento das ruas e o das praças. De dia a pedra é mais escura e marcada: o sol ainda clareia em cima. */
+export const pedraDaRua = (g: Ctx, aoSol = false) => azulejo(g, tingir('calcada', aoSol ? '#706859' : '#8d857a', aoSol ? 1.3 : 0.9), 62)
+export const pedraDaPraca = (g: Ctx, aoSol = false) => azulejo(g, tingir('praca', aoSol ? '#726a5c' : '#8f877a', aoSol ? 1.3 : 0.9), 66)
 
 /** A textura e a luz de uma água de telhado, já recortada nela: é o que dá volume visto de cima. */
 export function telhaEscura(g: Ctx, pontos: XY[], a: XY, b: XY) {

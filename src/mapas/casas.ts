@@ -1126,7 +1126,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
   }
 
   /** Pontes de tábuas que acompanham a rua, com as duas guardas. Onde duas se cruzam, a guarda abre. */
-  function pontes(trechos: XY[][], largura: number) {
+  function pontes(trechos: XY[][], largura: number, comSombra = true) {
     g.save()
     g.lineCap = 'butt'
     const risco = (p: XY[], c: string, w: number) => {
@@ -1145,7 +1145,8 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
         return [x - ((b[1] - a[1]) / n) * d, y + ((b[0] - a[0]) / n) * d]
       })
     const meia = largura / 2
-    for (const pontos of trechos)
+    // O Realista faz a própria sombra, esfumada e sobre a água.
+    for (const pontos of comSombra ? trechos : [])
       risco(
         pontos.map(([x, y]): XY => [x + 4, y + 7]),
         'rgba(10,20,30,.3)',

@@ -212,6 +212,32 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean)
     }
 }
 
+/**
+ * A sombra das pontes, desenhada bem pequena: ampliada, as bordas se esfumam sozinhas. Serve em qualquer
+ * aparelho, que nem todo celular aceita o desfoque do canvas.
+ */
+function sombraMacia(levas: { largura: number; trechos: XY[][] }[], largura: number, altura: number) {
+  const POUCO = 0.14
+  const tela = document.createElement('canvas')
+  tela.width = Math.round(largura * POUCO)
+  tela.height = Math.round(altura * POUCO)
+  const s = tela.getContext('2d')!
+  s.scale(POUCO, POUCO)
+  s.translate(8, 13)
+  s.lineCap = 'butt'
+  s.lineJoin = 'round'
+  s.strokeStyle = 'rgba(3,12,18,.5)'
+  for (const sobra of [10, -2])
+    for (const { largura: w, trechos } of levas) {
+      s.lineWidth = w + sobra
+      for (const t of trechos) {
+        caminho(s, t)
+        s.stroke()
+      }
+    }
+  return tela
+}
+
 /** O último desenho pedido a cada tela, para refazer quando as texturas da vista escura chegarem. */
 const pedidos = new WeakMap<HTMLCanvasElement, () => void>()
 
@@ -381,7 +407,7 @@ export function desenharCidade(
   const rios = c.rios.map((l) => curva(ateFora(l, c)))
   const largurasDosRios = c.rios.map((l) => larguraDoTraco('rios', l))
   const aguaReal = escuro ? aguaRealista(c, rios, largurasDosRios) : null
-  if (aguaReal) aguaReal.desenhar(g, aparece)
+  if (aguaReal) aguaReal.fundo(g)
   else agua(g, c, rios, largurasDosRios, mao)
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
   const pracas = c.pecas.filter((p) => p.tipo === 'praca' && p !== levada && !escondida(c, p))
@@ -394,7 +420,7 @@ export function desenharCidade(
   const largurasDasRuas = c.ruas.map((l) => larguraDoTraco('ruas', l))
   if (escuro) {
     // A rua se mistura com o chão: passadas cada vez mais estreitas e fortes, sem contorno.
-    const pedra = pedraDaRua(g)
+    const pedra = pedraDaRua(g, !deNoite)
     for (const [vezes, forca] of [
       [1.35, 0.22],
       [1.1, 0.45],
@@ -408,11 +434,17 @@ export function desenharCidade(
         g.stroke()
       }
     }
-    g.globalAlpha = 0.85
-    g.fillStyle = pedraDaPraca(g)
-    for (const p of pracas) largo(p, 0)
     g.globalAlpha = 1
     ruas.forEach((l, n) => riscar(g, l, 'rgba(70,52,32,.2)', largurasDasRuas[n]! * 0.45))
+    // A água volta por cima da rua, e pedra da beira não fica no meio do caminho.
+    const pontos = ruas.map((r) => r.map(([x, y]) => ({ x, y })))
+    const naRua = (x: number, y: number) => pontos.some((r, n) => distanciaAoTraco({ x, y }, r) < largurasDasRuas[n]! * 0.6)
+    aguaReal?.superficie(g, aparece, naRua, ruas.length > 0)
+    // A praça é chão firme mesmo na beira: fica inteira.
+    g.globalAlpha = 0.85
+    g.fillStyle = pedraDaPraca(g, !deNoite)
+    for (const p of pracas) largo(p, 0)
+    g.globalAlpha = 1
   }
   if (!escuro) calcamento(g, ruas, largurasDasRuas, pracas, mao)
 
@@ -428,25 +460,44 @@ export function desenharCidade(
       const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6))
       return Array.from({ length: n }, (_, k): XY => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n])
     })
+  // A margem de verdade é irregular: no Realista a ponte segue até sair da água, que ali não tem pedra.
+  const ateSecar = (rua: Ponto[], trecho: Ponto[], meia: number): Ponto[] => {
+    if (!aguaReal) return trecho
+    const molhado = (i: number) => {
+      const [a, p, b] = [rua[Math.max(0, i - 1)]!, rua[i]!, rua[Math.min(rua.length - 1, i + 1)]!]
+      const n = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      const [dx, dy] = [(-(b.y - a.y) / n) * meia, ((b.x - a.x) / n) * meia]
+      return [-1, 0, 1].some((k) => aguaReal.alagado(p.x + dx * k, p.y + dy * k))
+    }
+    let [de, ate] = [rua.indexOf(trecho[0]!), rua.indexOf(trecho[trecho.length - 1]!)]
+    while (de > 0 && molhado(de)) de--
+    while (ate < rua.length - 1 && molhado(ate)) ate++
+    return rua.slice(de, ate + 1)
+  }
   // Uma leva por grossura de rua: a ponte tem a largura dela, e as iguais que se cruzam se emendam.
-  for (const largura of new Set(largurasDasRuas)) {
-    const trechos = ruas
+  const levas = [...new Set(largurasDasRuas)].map((largura) => ({
+    largura: largura + 1,
+    trechos: ruas
       .filter((_, n) => largurasDasRuas[n] === largura)
       .map(juntar)
-      .flatMap((rua) =>
-        trechosSobreAgua(
-          rua.map(([x, y]) => ({ x, y })),
-          leitos,
-          pracas,
-          c.mar,
-          c,
-        ),
-      )
-    obra.pontes(
-      trechos.map((t) => t.map((p): XY => [p.x, p.y])),
-      largura + 1,
-    )
+      .map((l) => l.map(([x, y]) => ({ x, y })))
+      .flatMap((rua) => trechosSobreAgua(rua, leitos, pracas, c.mar, c).map((t) => ateSecar(rua, t, largura / 2)))
+      .map((t) => t.map((p): XY => [p.x, p.y])),
+  }))
+  // A sombra da ponte e do trapiche: esfumada, caindo para baixo e para a direita, forte só sobre a água.
+  if (aguaReal && levas.some((l) => l.trechos.length)) {
+    const sombra = sombraMacia(levas, largura, altura)
+    g.globalAlpha = 0.3
+    g.drawImage(sombra, 0, 0, largura, altura)
+    // De novo, mais forte, só sobre a água; tudo na tela pequena.
+    const s = sombra.getContext('2d')!
+    s.setTransform(sombra.width / largura, 0, 0, sombra.height / altura, 0, 0)
+    aguaReal.soNaAgua(s)
+    g.globalAlpha = 0.85
+    g.drawImage(sombra, 0, 0, largura, altura)
+    g.globalAlpha = 1
   }
+  for (const { largura, trechos } of levas) obra.pontes(trechos, largura, !aguaReal)
 
   // No chão, por baixo do que fica em pé.
   if (comGrade) {
@@ -615,9 +666,18 @@ export function desenharCidade(
     aguaReal.refletir(
       g,
       c.pecas.filter((p) => p.tipo === 'poste' && !p.apagado && !escondida(c, p) && !fora(p)).map((p) => lampiaoDo(p, deCima).chao),
-      (x, y) =>
-        ruas.some((r, n) => distanciaAoTraco({ x, y }, emPontos([r])[0]!) < largurasDasRuas[n]! / 2 + 4) ||
-        c.pecas.some((p) => !escondida(c, p) && !fora(p) && Math.hypot(p.x - x, p.y - y) < raioDaPeca(p) * 1.5),
+      // A ponte, com o corrimão, e as construções ficam por cima da água.
+      (x, y, folga) =>
+        levas.some(({ largura, trechos }) =>
+          trechos.some(
+            (t) =>
+              distanciaAoTraco(
+                { x, y },
+                t.map(([tx, ty]) => ({ x: tx, y: ty })),
+              ) <
+              largura / 2 + 3 + folga,
+          ),
+        ) || c.pecas.some((p) => !escondida(c, p) && !fora(p) && Math.hypot(p.x - x, p.y - y) < raioDaPeca(p) * 1.5),
       aparece,
     )
 
