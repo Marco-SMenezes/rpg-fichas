@@ -5,6 +5,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { alturaDa, larguraDa, type Cidade, type Peca } from '../../../mapas/cidade'
 import { desenharCidade, escalaDa } from '../../../mapas/desenhoCidade'
+import { colar, haDesenhista, pedirDesenho, TROCADO } from '../../../mapas/pintor'
 
 /** Acima disto o celular engasga: o pedaço perde um pouco de nitidez em vez de travar. */
 const MAIS_PIXELS = 5e6
@@ -29,6 +30,8 @@ export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDese
   /** O que está pintado agora, para não refazer enquanto ainda cobre o que se vê. */
   const pintado = useRef<{ x: number; y: number; x2: number; y2: number; escala: number } | null>(null)
   const espera = useRef(0)
+  /** O último pedaço pedido: o que chegar atrasado não é colado. */
+  const pedido = useRef(0)
   const depois = () => {
     clearTimeout(espera.current)
     espera.current = window.setTimeout(() => pintar.current(), 180)
@@ -61,21 +64,40 @@ export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDese
     const escala = Math.min(Math.ceil(pedida / 0.4) * 0.4, Math.sqrt(MAIS_PIXELS / ((x2 - x) * (y2 - y))))
     const p = pintado.current
     if (p && p.x <= vx && p.y <= vy && p.x2 >= vx2 && p.y2 >= vy2 && Math.abs(p.escala - escala) < 0.01) return
-    c.hidden = false
-    desenharCidade(c, cidade, marcada, comGrade, semDesenho, false, deNoite, { x, y, largura: x2 - x, altura: y2 - y, escala })
-    Object.assign(c.style, {
-      left: `${(x / largura) * 100}%`,
-      top: `${(y / altura) * 100}%`,
-      width: `${((x2 - x) / largura) * 100}%`,
-      height: `${((y2 - y) / altura) * 100}%`,
-    })
-    pintado.current = { x, y, x2, y2, escala }
+    const janela = { x, y, largura: x2 - x, altura: y2 - y, escala }
+    const mostrar = () => {
+      c.hidden = false
+      Object.assign(c.style, {
+        left: `${(x / largura) * 100}%`,
+        top: `${(y / altura) * 100}%`,
+        width: `${((x2 - x) / largura) * 100}%`,
+        height: `${((y2 - y) / altura) * 100}%`,
+      })
+      pintado.current = { x, y, x2, y2, escala }
+    }
+    const aqui = () => {
+      desenharCidade(c, cidade, marcada, comGrade, semDesenho, false, deNoite, janela)
+      mostrar()
+    }
+    const este = ++pedido.current
+    if (!haDesenhista()) return aqui()
+    pedirDesenho('lupa', { cidade, marcada, comGrade: !!comGrade, semDesenho, interiores, deNoite: !!deNoite }, c, janela).then(
+      (imagem) => {
+        if (este !== pedido.current) return imagem.close()
+        colar(c, imagem)
+        mostrar()
+      },
+      (e: Error) => {
+        if (e.message !== TROCADO && este === pedido.current) aqui()
+      },
+    )
   }
 
   // A cidade mudou: o pedaço pintado é o de antes e sai até o novo ficar pronto.
   useEffect(() => {
     if (tela.current) tela.current.hidden = true
     pintado.current = null
+    pedido.current++
     depois()
   }, [cidade, marcada, comGrade, deNoite, interiores])
 

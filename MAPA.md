@@ -42,7 +42,7 @@ Qual arquivo cuida de quê. Caminhos a partir de `src/`, salvo indicação. Arqu
 | Assunto | Regras (`mapas/`) | Desenho (`mapas/`) | Tela (`app/paginas/campanhas/`) |
 | --- | --- | --- | --- |
 | Batalha (grade) | `mapa.ts` | `desenho.ts` | `Mapas.tsx`, `DesenhoDoMapa.tsx`, `MapaDoCombate.tsx`, `MenuDoMapa.tsx` |
-| Cidade | `cidade.ts`, `interior.ts` | `desenhoCidade.ts`, `repintar.ts` (só o que mudou ao soltar), `formaDaAgua.ts` (beira do rio e do mar), `aguaRealista.ts`, `muralha*.ts` | `Cidade.tsx`, `MenuDaCidade.tsx`, `LupaDaCidade.tsx` (nitidez de perto), `ArrastoNaCidade.tsx` (construção no dedo) |
+| Cidade | `cidade.ts`, `interior.ts` | `desenhoCidade.ts`, `repintar.ts` (só o que mudou ao soltar), `pintor.ts` e `pintor.worker.ts` (desenho fora da tela principal; pedido em `pedidoDeDesenho.ts`), `imagem.ts`, `formaDaAgua.ts` (beira do rio e do mar), `aguaRealista.ts`, `muralha*.ts` | `Cidade.tsx`, `MenuDaCidade.tsx`, `LupaDaCidade.tsx` (nitidez de perto), `ArrastoNaCidade.tsx` (construção no dedo) |
 | Região | `regiao.ts`, `ligar.ts` (estradas), `ligacao.ts` (região ↔ cidade), `nomes.ts` | `desenhoRegiao.ts`, `casas.ts`, `natureza.ts` | `Regiao.tsx`, `MenuDaRegiao.tsx`, `FantasmaNoMapa.tsx` (prévia, também na cidade) |
 | Cidade: prédios em 3D e cor | `predios3d.ts` (imagens, cache), `tingir.ts` (cor pela máscara `masc`) | `public/mapas/realista/` | |
 
