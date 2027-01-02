@@ -3,7 +3,7 @@
  * cima. O sorteio parte da posição do lugar, então cada povoado é único e sai sempre igual.
  */
 import { coresDe, ehMao, ehDeCima, type Visao } from './visao'
-import { CONSTRUCOES, TELHADOS, PAREDES, PAREDE_DE_PEDRA, VAO_DO_PORTAO, hexDaPeca, raioDaPeca, type Peca } from './cidade'
+import { CONSTRUCOES, TELHADOS, PAREDES, PAREDE_DE_PEDRA, VAO_DO_PORTAO, hexDaPeca, porteDaPeca, raioDaPeca, type Peca } from './cidade'
 import { muralhaEmPe } from './muralhaEmPe'
 import { plantar, type Planta } from './natureza'
 import type { TipoDeLugar } from './regiao'
@@ -574,7 +574,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
     if (anexoNaFrente) porAnexo()
     semear(15)
     // Nem toda lareira está acesa: solta fumaça uma casa em cada quatro.
-      if (fumo && semente % 4 === 0) fumaca(fumo)
+    if (fumo && semente % 4 === 0) fumaca(fumo)
     semear(13)
 
     function chamine() {
@@ -2822,10 +2822,19 @@ export function desenharPovoado(g: Ctx, tipo: TipoDesenhado, visao: Visao, x: nu
   g.drawImage(tela, x - lado / 2, y - lado / 2, lado, lado)
 }
 
+/** O lado da folha de uma peça: tem de caber telhado, bandeira e fumaça das construções. */
+const ladoDaPeca = (p: Peca) => (CONSTRUCOES.includes(p.tipo) ? Math.max(300, raioDaPeca(p) * (p.tipo === 'torre' ? 15 : 9)) : 160)
+/** Até onde o desenho de uma peça chega, a partir do meio dela, em unidades do mapa. */
+export const alcanceDaPeca = (p: Peca) => (ladoDaPeca(p) / 2) * Math.max(porteDaPeca(p.tipo), 1) * TAMANHOS_DA_PECA[p.tamanho]
+export const ALCANCE_DA_ARVORE = 120
+
+/** Quantos pixels de peças guardadas o celular aguenta: de perto cada folha é bem maior. */
+const PIXELS_GUARDADOS = 96e6
+let pixelsGuardados = 0
+
 /** Uma construção ou enfeite do mapa de cidade, com o meio em (x, y). Também guardado depois de desenhado. */
 export function desenharPeca(g: Ctx, p: Peca, visao: Visao, x: number, y: number, escala: number, telhas?: Veu) {
-  // A folha tem de caber telhado, bandeira e fumaça das construções.
-  const lado = CONSTRUCOES.includes(p.tipo) ? Math.max(300, raioDaPeca(p) * (p.tipo === 'torre' ? 15 : 9)) : 160
+  const lado = ladoDaPeca(p)
   const chave = `peca:${visao}:${p.tipo}:${p.giro}:${p.formato}:${p.tamanho}:${p.telhado}:${p.parede}:${p.semente}:${escala}${telhas ? ':escuro' : ''}`
   let tela = guardados.get(chave)
   if (!tela) {
@@ -2840,7 +2849,11 @@ export function desenharPeca(g: Ctx, p: Peca, visao: Visao, x: number, y: number
     veu.telhado = telhas
     pincel(t, visao, p.semente * 31 + 7, coresDe(visao)).peca(p)
     veu.telhado = undefined
-    if (guardados.size > 400) guardados.clear()
+    pixelsGuardados += tela.width * tela.height
+    if (guardados.size > 400 || pixelsGuardados > PIXELS_GUARDADOS) {
+      guardados.clear()
+      pixelsGuardados = tela.width * tela.height
+    }
     guardados.set(chave, tela)
   }
   g.drawImage(tela, x - lado / 2, y - lado / 2, lado, lado)
