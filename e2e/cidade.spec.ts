@@ -433,7 +433,10 @@ test('no Realista, a taverna alta vem em 3D e dá para ver a cidade de noite', a
   await page.getByRole('button', { name: 'Gerar', exact: true }).click()
   await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
   await abrirAjustes(page)
-  // A hora só existe no Realista.
+  // A hora vale no Normal e no Realista; o desenho à mão não anoitece.
+  const visual = page.getByRole('group', { name: 'Visual' })
+  await expect(page.getByRole('button', { name: 'Noite', exact: true })).toBeVisible()
+  await visual.getByRole('button', { name: 'À mão', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Noite', exact: true })).toBeHidden()
   const taverna = page.waitForResponse((r) => /realista\/taverna\/frente-\d+-dia\.webp/.test(r.url()) && r.ok())
   await page.getByRole('button', { name: 'Realista', exact: true }).click()

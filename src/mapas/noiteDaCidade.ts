@@ -89,6 +89,8 @@ export interface Noite {
   /** Só o que fica em pé, sobre fundo transparente. */
   emPe: HTMLCanvasElement
   escala: number
+  /** No Realista as construções em 3D entram como imagem; nos outros visuais vale sempre o desenho. */
+  modelos: boolean
   visao: Visao
   /** As peças em pé e desenhadas. */
   pecas: Peca[]
@@ -99,10 +101,11 @@ export interface Noite {
   aparece: (x: number, y: number, r: number) => boolean
 }
 
-export function anoitecer({ g, emPe, escala, visao, pecas, marca, origem: [x0, y0], aparece }: Noite) {
+export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, origem: [x0, y0], aparece }: Noite) {
   const { width: L, height: A } = g.canvas
   const deCima = ehDeCima(visao)
   const sen = deCima ? 1 : Math.sin((37 * Math.PI) / 180)
+  const em3d = (p: Peca) => modelos && temModelo(p)
   const dia = tela(L, A)
   dia.getContext('2d')!.drawImage(g.canvas, 0, 0)
 
@@ -111,7 +114,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca, origem: [x0, y
   const recorte = (p: Peca) => {
     let r = recortes.get(p)
     if (r) return r
-    const pronta = temModelo(p) ? imagemDo(p, deCima, 'dia') : undefined
+    const pronta = em3d(p) ? imagemDo(p, deCima, 'dia') : undefined
     if (pronta) r = { img: pronta, ...quadroDo(p) }
     else {
       const porte = porteDaPeca(p.tipo)
@@ -232,7 +235,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca, origem: [x0, y
         const q = doPoste(k)
         const banho = emVolta(x, y)
         let acesas = 0
-        const emTres = temModelo(p) && imagemDo(p, deCima, 'dia')
+        const emTres = em3d(p) && imagemDo(p, deCima, 'dia')
         if (emTres) {
           // O poste atrás da construção não alcança o que a câmera vê.
           const fundo = Math.max(...q.map((v) => v[1])) - Math.min(...q.map((v) => v[1]))
@@ -328,13 +331,13 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca, origem: [x0, y
   }
 
   // As janelas e lampiões das construções em 3D: de trás para a frente, quem está na frente cobre.
-  if (pecas.some(temModelo)) {
+  if (pecas.some(em3d)) {
     const luzes = tela(L, A)
     const t = luzes.getContext('2d')!
     t.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
     for (const p of emOrdem) {
       apagar(t, p)
-      const luz = temModelo(p) && !p.apagado ? imagemDo(p, deCima, 'luz') : undefined
+      const luz = em3d(p) && !p.apagado ? imagemDo(p, deCima, 'luz') : undefined
       if (!luz) continue
       const q = quadroDo(p)
       t.globalCompositeOperation = 'lighter'

@@ -59,6 +59,7 @@ import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { gravacao } from './gravacao'
 import { InterioresDaCidade, semTeto } from './InterioresDaCidade'
+import { CeuDaHora } from './CeuDaHora'
 import { DesenhoDaPeca, MenuDaCidade, ORDEM_DAS_FERRAMENTAS, type FerramentaDeCidade, type FormaDeApagar, type FormaDeMuralha } from './MenuDaCidade'
 import { sortear } from './NovaCidade'
 import { daCidade, daRegiao, naRegiao } from '../../../mapas/ligacao'
@@ -139,7 +140,7 @@ export function EditorDeCidade({
   const [pronto, setPronto] = useState(false)
   /** Só para ver como fica: não é guardado no mapa, e os jogadores continuam vendo de dia. */
   const [noite, setNoite] = useState(false)
-  const deNoite = noite && cidade.visao === 'escuro'
+  const deNoite = noite && cidade.visao !== 'mao'
   const tela = useRef<HTMLCanvasElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
@@ -464,14 +465,19 @@ export function EditorDeCidade({
       )}
     </svg>
   )
-  /** Sol ou lua, para a hora. */
-  const desenhoDaHora = (lua: boolean) => (
-    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true">
-      {lua ? <path d="M18 5a10 10 0 1 0 7 16A9 9 0 0 1 18 5Z" fill="#c9d2ee" /> : <circle cx="15" cy="15" r="8" fill="#d9a752" />}
-    </svg>
-  )
+  /** Sol ou lua, para a hora. No Realista, como no céu; nos outros, o sinal chapado. */
+  const desenhoDaHora = (lua: boolean) =>
+    cidade.visao === 'escuro' ? (
+      <CeuDaHora lua={lua} />
+    ) : (
+      <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true">
+        {lua ? <path d="M18 5a10 10 0 1 0 7 16A9 9 0 0 1 18 5Z" fill="#c9d2ee" /> : <circle cx="15" cy="15" r="8" fill="#d9a752" />}
+      </svg>
+    )
   /** A construção escolhida como ficaria com essa mudança. */
-  const comoFica = (mudanca: Partial<Peca>) => <DesenhoDaPeca {...escolhida!} {...mudanca} visao={anguloDa(cidade)} />
+  const comoFica = (mudanca: Partial<Peca>) => (
+    <DesenhoDaPeca {...escolhida!} {...mudanca} visao={anguloDa(cidade)} realista={cidade.visao === 'escuro'} />
+  )
 
   const cores = (parte: 'telhado' | 'parede', rotulo: string, lista: readonly { cor: string; nome: string }[]) => {
     const atual = escolhida![parte]
@@ -903,6 +909,7 @@ export function EditorDeCidade({
             ferramenta={ferramenta}
             tipo={tipo}
             visao={anguloDa(cidade)}
+            realista={cidade.visao === 'escuro'}
             larguraDaRua={larguraDaRua}
             larguraDoRio={larguraDoRio}
             muralha={formaDaMuralha}
@@ -1001,7 +1008,7 @@ export function EditorDeCidade({
               cidade.visao,
               (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
             )}
-            {cidade.visao === 'escuro' &&
+            {cidade.visao !== 'mao' &&
               opcoes(
                 'Hora',
                 [
