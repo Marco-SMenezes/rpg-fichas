@@ -251,6 +251,8 @@ export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, orige
     t.filter = 'none'
 
     const banhos: HTMLCanvasElement[] = []
+    /** Os banhos das construções em 3D: neles a luz chapada é fraca, para não lavar a textura. */
+    const emImagem = new Set<HTMLCanvasElement>()
     // As fachadas viradas para o poste, de trás para a frente.
     if (!deCima)
       for (const p of emOrdem) {
@@ -335,6 +337,7 @@ export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, orige
         t.drawImage(banho.c, 0, 0)
         t.restore()
         banhos.push(banho.c)
+        if (emTres) emImagem.add(banho.c)
       }
 
     // A luz toma a cor do que ilumina: multiplicada pelo desenho de dia, sem pintar onde não há luz.
@@ -346,9 +349,15 @@ export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, orige
     t.globalCompositeOperation = 'destination-in'
     t.drawImage(forma, 0, 0)
     somar(lz, c, x, y)
-    // Um banho quente por cima, bem fraco, para a luz aparecer também no que é escuro.
-    somar(lz, forma, x, y, 0.28)
-    for (const banho of banhos) somar(lz, banho, x, y, 0.34)
+    // Um banho quente por cima, bem fraco, para a luz aparecer também no que é escuro. Nas imagens em 3D ele
+    // cobria a madeira (os barris pareciam sacos acesos): ali sai quase todo e fica a luz com a textura.
+    const chapada = tela(lado, lado)
+    const ch = chapada.getContext('2d')!
+    ch.drawImage(forma, 0, 0)
+    ch.globalCompositeOperation = 'destination-out'
+    for (const banho of emImagem) ch.drawImage(banho, 0, 0)
+    somar(lz, chapada, x, y, 0.28)
+    for (const banho of banhos) somar(lz, banho, x, y, emImagem.has(banho) ? 0.08 : 0.34)
   }
   if (postes.length) {
     lz.globalCompositeOperation = 'darken'
