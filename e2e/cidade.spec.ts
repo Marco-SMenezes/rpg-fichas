@@ -255,7 +255,7 @@ for (const visao of ['À mão', 'Normal', 'De cima'])
       await expect.poll(() => dados().ruas.length).toBe(1)
       expect(dados().ruas[0]![0]!.l).toBe(52)
       await abrirOpcoes(page, 'Apagar')
-      await page.getByRole('group', { name: 'O que apagar' }).getByRole('button', { name: 'Um pedaço' }).click()
+      await page.getByRole('group', { name: 'Como apagar' }).getByRole('button', { name: 'Por traço' }).click()
       await arrastar(page, [0.45, 0.6], [0.55, 0.6])
       await expect.poll(() => dados().ruas.length).toBe(2)
 

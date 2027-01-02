@@ -548,9 +548,29 @@ export function porPeca(c: Cidade, nova: Ponto & { tipo: TipoDePeca } & Partial<
   const onde = c.grade ? encaixar(nova, { tipo: nova.tipo, tamanho: nova.tamanho ?? 'm' }, c) : nova
   const semente = nova.semente ?? (Math.round(onde.x) * 7919 + Math.round(onde.y) * 1291 + c.pecas.length * 53) % 1000000
   const peca = lerPeca({ ...nova, ...onde, semente })
-  if (sobreAMuralha(c, peca) || dentroDoMar(c, peca) || (c.grade && ocupado(c, peca))) return c
+  if (sobreAMuralha(c, peca) || dentroDoMar(c, peca) || sobreConstrucao(c, peca) || (c.grade && ocupado(c, peca))) return c
   return { ...c, pecas: [...c.pecas, peca] }
 }
+
+/** O chão de uma construção, virada ou não: virada de lado, cobre também a largura no lugar da fundura. */
+export function plantaDaPeca(p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'> & Partial<Pick<Peca, 'formato' | 'giro'>>): Chao {
+  const r = chaoDaPeca(p)
+  if (!((p.giro ?? 0) % 180)) return r
+  const [x, y, l, a] = [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, (r.x1 - r.x0) / 2, (r.y1 - r.y0) / 2]
+  return { x0: x - Math.max(l, a), x1: x + Math.max(l, a), y0: y - Math.max(l, a), y1: y + Math.max(l, a) }
+}
+
+/**
+ * Se a árvore ficaria por cima desta construção: pé dentro da planta, ou logo à frente, com a copa tapando.
+ * Atrás dela pode: a construção passa na frente.
+ */
+export function cobreAConstrucao(planta: Chao, a: Ponto & { tamanho?: Tamanho }): boolean {
+  const v = TAMANHOS.find((t) => t.tipo === (a.tamanho ?? 'm'))!.vezes
+  return a.y >= planta.y0 - 4 && cruzam({ x0: a.x - 10 * v, x1: a.x + 10 * v, y0: a.y - 30 * v, y1: a.y + 4 * v }, planta)
+}
+
+export const sobreConstrucao = (c: Pick<Cidade, 'pecas'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) =>
+  p.tipo === 'arvore' && c.pecas.some((q) => CONSTRUCOES.includes(q.tipo) && cobreAConstrucao(plantaDaPeca(q), p))
 
 /** O próximo ângulo, em graus, que é múltiplo do passo: assim a frente (0) sempre volta, venha de onde vier. */
 export function girarPeca(giro: number, sentido: 1 | -1, passo: number): number {
@@ -595,6 +615,74 @@ export function pecaEm(c: Cidade, p: Ponto): Peca | null {
   return perto[0] ?? tocadas[0] ?? null
 }
 
+const comprimentoDe = (l: Ponto[]) => l.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - l[i]!.x, p.y - l[i]!.y), 0)
+
+/** O trecho repetido mais curto que conta: menos que isso é só o encontro de duas ruas. */
+const REPETIDO = 30
+
+/**
+ * O que a rua nova tem de novo: sai o que correria por cima de outra (ou dela mesma, numa volta). Cruzar continua
+ * valendo, porque só conta o que vai no mesmo rumo. Cada pedaço que sobra termina em cima da rua em que encosta.
+ */
+function semRepetir(nova: PontoDoTraco[], ruas: PontoDoTraco[][]): PontoDoTraco[][] {
+  const largura = larguraDoTraco('ruas', nova)
+  const feitos = ruas.flatMap((l) => l.slice(1).map((b, i) => ({ a: l[i]!, b, largura: larguraDoTraco('ruas', l), s: -Infinity })))
+  // A rua nova, ponto a ponto, com a distância andada até ali.
+  const passos: { x: number; y: number; s: number; sobre?: Ponto }[] = []
+  let andado = 0
+  for (let i = 1; i < nova.length; i++) {
+    const [a, b] = [nova[i - 1]!, nova[i]!]
+    const n = Math.hypot(b.x - a.x, b.y - a.y)
+    if (!n) continue
+    const [dx, dy] = [(b.x - a.x) / n, (b.y - a.y) / n]
+    const quantos = Math.ceil(n / 4)
+    for (let k = passos.length ? 1 : 0; k <= quantos; k++) {
+      const p = { x: a.x + (dx * n * k) / quantos, y: a.y + (dy * n * k) / quantos, s: andado + (n * k) / quantos }
+      let sobre: Ponto | undefined
+      let menor = Infinity
+      for (const t of feitos) {
+        // Dela mesma, só o que ficou bem para trás.
+        if (t.s > p.s - 2 * largura) continue
+        const [vx, vy] = [t.b.x - t.a.x, t.b.y - t.a.y]
+        const m = Math.hypot(vx, vy)
+        if (!m || Math.abs(vx * dx + vy * dy) / m < 0.82) continue
+        const u = Math.max(0, Math.min(1, ((p.x - t.a.x) * vx + (p.y - t.a.y) * vy) / (m * m)))
+        const q = { x: t.a.x + vx * u, y: t.a.y + vy * u }
+        const d = Math.hypot(p.x - q.x, p.y - q.y)
+        if (d < menor && d <= Math.max(12, (largura + t.largura) / 4)) [sobre, menor] = [q, d]
+      }
+      passos.push({ ...p, ...(sobre && { sobre }) })
+    }
+    feitos.push({ a, b, largura, s: (andado += n) })
+  }
+  const repetidos: [number, number][] = []
+  for (let i = 0; i < passos.length; i++) {
+    if (!passos[i]!.sobre) continue
+    let j = i
+    while (passos[j + 1]?.sobre) j++
+    if (passos[j]!.s - passos[i]!.s >= REPETIDO) repetidos.push([i, j])
+    i = j
+  }
+  if (!repetidos.length) return [nova]
+  const inicios = [0, ...repetidos.map(([, j]) => j)]
+  const fins = [...repetidos.map(([i]) => i), passos.length - 1]
+  return inicios.flatMap((de, k) => {
+    const [a, b] = [passos[de]!, passos[fins[k]!]!]
+    if (b.s - a.s < 12) return []
+    let s = 0
+    const meio = nova.filter((p, i) => {
+      s += i ? Math.hypot(p.x - nova[i - 1]!.x, p.y - nova[i - 1]!.y) : 0
+      return s > a.s + 1 && s < b.s - 1
+    })
+    const ponta = (p: (typeof passos)[number]) => {
+      const q = p.sobre ?? p
+      return { x: Math.round(q.x), y: Math.round(q.y), ...(nova[0]!.l && { l: nova[0]!.l }) }
+    }
+    const pedaco = [ponta(a), ...meio, ponta(b)]
+    return comprimentoDe(pedaco) < REPETIDO ? [] : [pedaco]
+  })
+}
+
 export function tracarNaCidade(c: Cidade, qual: Traco, caminho: Ponto[], largura?: number): Cidade {
   // No quadriculado os pontos ficam um por quadrado: afinar o traço faria a curva do desenho sair deles.
   const limpo = (
@@ -610,9 +698,10 @@ export function tracarNaCidade(c: Cidade, qual: Traco, caminho: Ponto[], largura
   )
     .slice(0, MAX_PONTOS)
     .map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), ...(largura && largura !== PADRAO[qual] && { l: largura }) }))
-  const comprimento = limpo.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - limpo[i]!.x, p.y - limpo[i]!.y), 0)
-  if (comprimento < 30 || c[qual].length >= MAX_TRACOS) return c
-  return { ...c, [qual]: [...c[qual], limpo] }
+  if (comprimentoDe(limpo) < 30) return c
+  const pedacos = qual === 'ruas' ? semRepetir(limpo, c.ruas) : [limpo]
+  if (!pedacos.length || c[qual].length + pedacos.length > MAX_TRACOS) return c
+  return { ...c, [qual]: [...c[qual], ...pedacos] }
 }
 
 /** Muralha em retângulo, de um canto ao canto oposto: ganha uma torre em cada um dos quatro. */
@@ -917,7 +1006,19 @@ function apagarTraco(c: Cidade, p: Ponto, inteiro: boolean): Cidade {
   return c
 }
 
-/** A borracha arrastada: corta os traços por onde o dedo passa. Construção não sai no arrasto. */
+/** As peças que o dedo atravessa ao riscar: a praça é chão e fica. */
+function apagarPecas(c: Cidade, p: Ponto): Cidade {
+  const sobra = c.pecas.filter((q) => {
+    if (q.tipo === 'praca' || escondida(c, q)) return true
+    // O poste não tem chão medido: vale a distância.
+    if (!CHAO[q.tipo]) return Math.hypot(q.x - p.x, q.y - p.y) > Math.max(16, raioDaPeca(q))
+    const r = plantaDaPeca(q)
+    return p.x < r.x0 || p.x > r.x1 || p.y < r.y0 || p.y > r.y1
+  })
+  return sobra.length === c.pecas.length ? c : { ...c, pecas: sobra }
+}
+
+/** A borracha por traço: tira tudo por onde o dedo passa. */
 export function apagarCaminho(c: Cidade, caminho: Ponto[]): Cidade {
   let nova = c
   for (let i = 1; i < caminho.length; i++) {
@@ -925,6 +1026,10 @@ export function apagarCaminho(c: Cidade, caminho: Ponto[]): Cidade {
     const passos = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 14))
     for (let k = 0; k <= passos; k++) {
       const p = { x: a.x + ((b.x - a.x) * k) / passos, y: a.y + ((b.y - a.y) * k) / passos }
+      nova = apagarPecas(nova, p)
+      if (portoesDa(nova).some((q) => Math.hypot(q.x - p.x, q.y - p.y) <= q.vao)) nova = porPortao(nova, p)
+      const torre = torreEm(nova, p)
+      if (torre) nova = tirarTorre(nova, torre)
       nova = apagarMata(apagarTraco(nova, p, false), p, false)
     }
   }

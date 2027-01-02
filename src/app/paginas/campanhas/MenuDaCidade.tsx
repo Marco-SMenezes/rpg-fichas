@@ -12,7 +12,7 @@ import { Simbolo } from './IconesDoMapa'
 
 export type FerramentaDeCidade = 'mover' | 'peca' | 'ruas' | 'rios' | 'muralhas' | 'mata' | 'apagar'
 export type FormaDeMuralha = 'tracar' | 'retangulo' | 'torre' | 'portao' | 'coberto'
-export type FormaDeApagar = 'pedaco' | 'inteiro'
+export type FormaDeApagar = 'unidade' | 'traco' | 'inteiro'
 /** As teclas 1 a 7. A floresta veio depois: ficou com a 7, para as outras não mudarem. */
 export const ORDEM_DAS_FERRAMENTAS: FerramentaDeCidade[] = ['mover', 'peca', 'ruas', 'rios', 'muralhas', 'apagar', 'mata']
 
@@ -31,7 +31,7 @@ const LISTAS = {
   rios: 'Grossura do rio',
   muralhas: 'Muralha, torre e portão',
   mata: 'Quantas árvores e de que modelo',
-  apagar: 'O que apagar',
+  apagar: 'Como apagar',
 }
 type Lista = keyof typeof LISTAS
 
@@ -296,6 +296,12 @@ export function MenuDaCidade(p: Props) {
       ))}
     </svg>
   )
+  const riscando = (
+    <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
+      <path d="M3 22q6-14 12-6t10-6" fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" opacity={0.35} />
+      <path d="M19 6l8 8M27 6l-8 8" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" />
+    </svg>
+  )
   const pedaco = (inteiro: boolean) => (
     <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
       {inteiro ? (
@@ -365,7 +371,8 @@ export function MenuDaCidade(p: Props) {
         ]
       case 'apagar':
         return [
-          escolha('pedaco', 'Um pedaço', p.apagar === 'pedaco', pedaco(false), () => p.aoEscolherApagar('pedaco')),
+          escolha('unidade', 'Por unidade', p.apagar === 'unidade', pedaco(false), () => p.aoEscolherApagar('unidade')),
+          escolha('traco', 'Por traço', p.apagar === 'traco', riscando, () => p.aoEscolherApagar('traco')),
           escolha('inteiro', 'Inteiro', p.apagar === 'inteiro', pedaco(true), () => p.aoEscolherApagar('inteiro')),
         ]
     }
