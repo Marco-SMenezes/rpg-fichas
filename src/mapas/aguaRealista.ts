@@ -1,8 +1,8 @@
 /**
  * Rio e mar no visual Realista: água com fundo raso que vai escurecendo, sombra da barranca, correnteza na
  * superfície, lama molhada e terra até a grama, seixos e capim na beira. A forma é a mesma do visual Normal.
- * A parte cara é guardada e só muda com a água; os traços e as pedras são desenhados a cada vez, para saírem
- * nítidos de perto.
+ * A parte cara é guardada e só muda com a água; os brilhos e as pedras são desenhados a cada vez, para saírem
+ * nítidos de perto. Nada aqui tem traço nem contorno: brilho, sombra e reflexo são manchas esfumadas.
  */
 import { alturaDa, costaDoMar, larguraDa, type Cidade } from './cidade'
 import { fbm, mistura } from './desenhoRegiao'
@@ -23,8 +23,6 @@ interface Pedra {
   r: number
   giro: number
   cor: string
-  /** Dentro da água: sem sombra, com um fio de espuma. */
-  molhada: boolean
 }
 interface Risco {
   x: number
@@ -42,6 +40,30 @@ interface Tufo {
   y: number
   alto: number
   semente: number
+}
+
+/** Uma mancha redonda que some nas bordas. Esticada e girada, vira brilho na água ou sombra de pedra. */
+const manchas = new Map<string, HTMLCanvasElement>()
+function mancha(g: Ctx, cor: string, x: number, y: number, rx: number, ry: number, giro: number, forca: number) {
+  let tela = manchas.get(cor)
+  if (!tela) {
+    tela = document.createElement('canvas')
+    tela.width = tela.height = 64
+    const m = tela.getContext('2d')!
+    const v = m.createRadialGradient(32, 32, 0, 32, 32, 32)
+    v.addColorStop(0, `rgba(${cor},1)`)
+    v.addColorStop(0.4, `rgba(${cor},.5)`)
+    v.addColorStop(1, `rgba(${cor},0)`)
+    m.fillStyle = v
+    m.fillRect(0, 0, 64, 64)
+    manchas.set(cor, tela)
+  }
+  g.save()
+  g.globalAlpha *= Math.min(1, forca)
+  g.translate(x, y)
+  g.rotate(giro)
+  g.drawImage(tela, -rx, -ry, rx * 2, ry * 2)
+  g.restore()
 }
 
 const sorteio = (semente: number) => {
@@ -75,6 +97,12 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
   tela.height = Math.round(A * RES)
   const g = tela.getContext('2d')!
   const im = g.createImageData(tela.width, tela.height)
+  /** Onde há água, e um fio de lama em volta: é o que recorta a rua e segura as sombras e os reflexos. */
+  const leito = document.createElement('canvas')
+  leito.width = tela.width
+  leito.height = tela.height
+  const le = leito.getContext('2d')!
+  const molhado = le.createImageData(tela.width, tela.height)
   for (let y = 0, n = 0; y < tela.height; y++)
     for (let x = 0; x < tela.width; x++, n += 4) {
       const X = x / RES
@@ -84,6 +112,7 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
       // Uma segunda irregularidade, miúda, para a beira não sair lisa de perto.
       const s = beira(X, Y) + (fbm(X / 6.5 + 3, Y / 6.5, 3) - 0.44) * 6
       const grao = (fbm(X / 2.6, Y / 2.6, 2) - 0.37) * 38
+      molhado.data[n + 3] = Math.round(entre(-4, 0, s) * 255)
       let cor: number[]
       let alfa = 1
       if (s <= 0) {
@@ -123,6 +152,7 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
       im.data[n + 3] = Math.round(alfa * 255)
     }
   g.putImageData(im, 0, 0)
+  le.putImageData(molhado, 0, 0)
 
   // Pedras e capim ao longo da beira, um sorteio por pedacinho do mapa.
   const pedras: Pedra[] = []
@@ -140,12 +170,12 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
       const cascalho = fbm(x / 70 + 13, y / 70, 3)
       const sorte = R()
       if (s > -8 && s < 3 && sorte < (cascalho > 0.46 ? 0.75 : 0.16))
-        pedras.push({ x, y, r: 1.1 + R() * R() * 3.2, giro: R() * 3, cor: CORES[Math.floor(R() * CORES.length)]!, molhada: s > 0.5 })
-      else if (s >= 3 && sorte < 0.025) pedras.push({ x, y, r: 3.4 + R() * 2.6, giro: R() * 3, cor: CORES[Math.floor(R() * 2)]!, molhada: true })
+        pedras.push({ x, y, r: 1.1 + R() * R() * 3.2, giro: R() * 3, cor: CORES[Math.floor(R() * CORES.length)]! })
+      else if (s >= 3 && sorte < 0.025) pedras.push({ x, y, r: 3.4 + R() * 2.6, giro: R() * 3, cor: CORES[Math.floor(R() * 2)]! })
       else if (s < -6 && sorte < (cascalho < 0.44 ? 0.3 : 0.08)) tufos.push({ x, y, alto: 5 + R() * 6, semente: Math.floor(R() * 1e6) })
     }
 
-  // A correnteza: traços finos no sentido do rio; no mar, ao longo da costa.
+  // A correnteza: brilhos compridos no sentido do rio; no mar, ao longo da costa.
   const riscos: Risco[] = []
   const R = sorteio(91)
   const riscar = (l: XY[], meia: number, porTrecho: number, minimo: number) => {
@@ -175,7 +205,10 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
             claro,
             forca: 0.06 + R() * 0.12,
           }
-          if (x > -20 && y > -20 && x < L + 20 && y < A + 20 && beira(x, y) > minimo) riscos.push(risco)
+          // O brilho inteiro fica na água, com as duas pontas: não há recorte na hora de desenhar.
+          const [px, py] = [risco.u * risco.comprimento * 1.1, risco.v * risco.comprimento * 1.1]
+          const dentro = beira(x, y) > minimo && beira(x + px, y + py) > 2 && beira(x - px, y - py) > 2
+          if (x > -20 && y > -20 && x < L + 20 && y < A + 20 && dentro) riscos.push(risco)
         }
     }
   }
@@ -189,16 +222,18 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
         9,
       )
 
-  const naAgua = (x: number, y: number) => x > 0 && y > 0 && x < L && y < A && beira(x, y) > 4
-  return { tela, pedras, tufos, riscos, naAgua, L, A }
-}
+  // Só a água, já recortada: posta por cima da rua, devolve o leito sem outra camada a cada desenho.
+  const soAgua = document.createElement('canvas')
+  soAgua.width = tela.width
+  soAgua.height = tela.height
+  const so = soAgua.getContext('2d')!
+  so.drawImage(tela, 0, 0)
+  so.globalCompositeOperation = 'destination-in'
+  so.drawImage(leito, 0, 0)
 
-function curvar(g: Ctx, x: number, y: number, u: number, v: number, comprimento: number, curva: number) {
-  const meia = comprimento / 2
-  g.beginPath()
-  g.moveTo(x - u * meia, y - v * meia)
-  g.quadraticCurveTo(x - v * curva, y + u * curva, x + u * meia, y + v * meia)
-  g.stroke()
+  const naAgua = (x: number, y: number) => x > 0 && y > 0 && x < L && y < A && beira(x, y) > 4
+  const alagado = (x: number, y: number) => x > 0 && y > 0 && x < L && y < A && beira(x, y) > -2
+  return { tela, soAgua, leito, pedras, tufos, riscos, naAgua, alagado, L, A }
 }
 
 let guardada: { chave: string; pintura: ReturnType<typeof pintar> } | null = null
@@ -207,39 +242,44 @@ export function aguaRealista(c: Cidade, rios: XY[][], larguras: number[]) {
   if (!c.rios.length && !c.mar) return null
   const chave = JSON.stringify([c.rios, c.mar, larguraDa(c), alturaDa(c), larguras])
   if (guardada?.chave !== chave) guardada = { chave, pintura: pintar(c, rios, larguras) }
-  const { tela, pedras, tufos, riscos, naAgua, L, A } = guardada.pintura
+  const { tela, soAgua, leito, pedras, tufos, riscos, naAgua, alagado, L, A } = guardada.pintura
 
   return {
-    desenhar(g: Ctx, aparece: Aparece) {
+    alagado,
+    /** Tira de uma tela o que está fora da água. */
+    soNaAgua(f: Ctx) {
+      f.globalCompositeOperation = 'destination-in'
+      f.drawImage(leito, 0, 0, L, A)
+      f.globalCompositeOperation = 'source-over'
+    },
+    /** A água e a barranca, antes das ruas. */
+    fundo(g: Ctx) {
+      g.drawImage(tela, 0, 0, L, A)
+    },
+    /** O que vem depois das ruas: o leito por cima delas (ali é a ponte), os brilhos, as pedras e o capim. */
+    superficie(g: Ctx, aparece: Aparece, naRua: (x: number, y: number) => boolean, comRuas: boolean) {
       g.save()
       g.lineCap = 'round'
-      g.drawImage(tela, 0, 0, L, A)
+      if (comRuas) g.drawImage(soAgua, 0, 0, L, A)
+      // Os brilhos e as sombras da superfície.
       for (const r of riscos) {
-        if (!aparece(r.x, r.y, 20)) continue
-        g.strokeStyle = r.claro ? `rgba(178,208,204,${r.forca})` : `rgba(5,18,24,${r.forca * 1.3})`
-        g.lineWidth = r.claro ? 0.9 : 1.6
-        curvar(g, r.x, r.y, r.u, r.v, r.comprimento, r.curva)
+        if (!aparece(r.x, r.y, 30)) continue
+        const giro = Math.atan2(r.v, r.u)
+        const [longo, largo] = [r.comprimento * 1.5, 3.4 + Math.abs(r.curva) * 0.8]
+        if (r.claro) mancha(g, '178,208,204', r.x, r.y, longo, largo, giro, r.forca * 1.15)
+        else mancha(g, '5,18,24', r.x, r.y, longo, largo * 1.2, giro, r.forca * 1.8)
       }
       for (const p of pedras) {
-        if (!aparece(p.x, p.y, 10)) continue
-        const oval = (dx: number, dy: number, rx: number, ry: number, cor: string) => {
-          g.fillStyle = cor
-          g.beginPath()
-          g.ellipse(p.x + dx, p.y + dy, rx, ry, p.giro, 0, 7)
-          g.fill()
-        }
-        if (p.molhada) {
-          g.strokeStyle = 'rgba(200,220,212,.3)'
-          g.lineWidth = 0.9
-          g.beginPath()
-          g.ellipse(p.x, p.y + p.r * 0.25, p.r * 1.35, p.r, 0, 0.15, 3)
-          g.stroke()
-        } else oval(p.r * 0.35, p.r * 0.45, p.r, p.r * 0.75, 'rgba(12,10,6,.45)')
-        oval(0, 0, p.r, p.r * 0.72, p.cor)
-        oval(-p.r * 0.25, -p.r * 0.25, p.r * 0.5, p.r * 0.3, 'rgba(255,246,220,.28)')
+        if (!aparece(p.x, p.y, 14) || naRua(p.x, p.y)) continue
+        mancha(g, '12,10,6', p.x + p.r * 0.35, p.y + p.r * 0.45, p.r * 1.7, p.r * 1.35, p.giro, 0.6)
+        g.fillStyle = p.cor
+        g.beginPath()
+        g.ellipse(p.x, p.y, p.r, p.r * 0.72, p.giro, 0, 7)
+        g.fill()
+        mancha(g, '255,246,220', p.x - p.r * 0.25, p.y - p.r * 0.25, p.r * 0.75, p.r * 0.5, p.giro, 0.45)
       }
       for (const t of tufos) {
-        if (!aparece(t.x, t.y, 14)) continue
+        if (!aparece(t.x, t.y, 14) || naRua(t.x, t.y)) continue
         const R = sorteio(t.semente)
         for (let i = 0; i < 6; i++) {
           const [pe, ponta] = [(R() - 0.5) * 7, (R() - 0.5) * 9]
@@ -253,35 +293,33 @@ export function aguaRealista(c: Cidade, rios: XY[][], larguras: number[]) {
       }
       g.restore()
     },
-    /** De noite: o luar em risquinhos frios e o reflexo quente e tremido dos lampiões perto da margem. */
-    refletir(g: Ctx, lampioes: { x: number; y: number }[], coberto: (x: number, y: number) => boolean, aparece: Aparece) {
+    /**
+     * De noite: o luar em manchas frias e o reflexo quente e esfumado dos lampiões perto da margem. `coberto`
+     * diz se há algo por cima da água a até `folga` do ponto.
+     */
+    refletir(g: Ctx, lampioes: { x: number; y: number }[], coberto: (x: number, y: number, folga: number) => boolean, aparece: Aparece) {
       g.save()
-      g.lineCap = 'round'
       g.globalCompositeOperation = 'screen'
       for (let i = 0; i < riscos.length; i += 4) {
         const r = riscos[i]!
-        if (!r.claro || !aparece(r.x, r.y, 20) || coberto(r.x, r.y)) continue
-        g.strokeStyle = `rgba(150,182,232,${r.forca * 1.4})`
-        g.lineWidth = 1
-        curvar(g, r.x, r.y, r.u, r.v, r.comprimento * 0.7, r.curva)
+        if (!r.claro || !aparece(r.x, r.y, 30) || coberto(r.x, r.y, r.comprimento)) continue
+        mancha(g, '150,182,232', r.x, r.y, r.comprimento * 1.3, 3.5, Math.atan2(r.v, r.u), r.forca * 1.4)
       }
       for (const [n, { x, y }] of lampioes.entries()) {
         if (!aparece(x, y, 170)) continue
         const R = sorteio(n * 131 + 7)
-        for (let i = 0; i < 260; i++) {
+        for (let i = 0; i < 70; i++) {
           const [px, py] = [x + (R() - 0.5) * 220, y + (R() - 0.5) * 220]
           const d = Math.hypot(px - x, (py - y) / 0.8)
           // Mais forte na coluna embaixo do lampião, que é como o reflexo se estica.
           const coluna = Math.max(0, 1 - Math.abs(px - x) / 45)
-          const forca = Math.max(0, 1 - d / 130) * (0.22 + 0.6 * coluna)
-          const meia = 2 + R() * 6
-          if (forca < 0.06 || !naAgua(px, py) || coberto(px, py)) continue
-          g.strokeStyle = `rgba(255,170,84,${forca})`
-          g.lineWidth = 1.5
-          g.beginPath()
-          g.moveTo(px - meia, py)
-          g.lineTo(px + meia, py)
-          g.stroke()
+          const forca = Math.max(0, 1 - d / 130) * (0.3 + 0.6 * coluna)
+          const meia = 6 + R() * 8
+          const alto = meia * (0.3 + R() * 0.2)
+          // A mancha inteira cabe na água: nada de reflexo na barranca.
+          const dentro = naAgua(px, py) && naAgua(px - meia * 0.6, py) && naAgua(px + meia * 0.6, py)
+          if (forca < 0.04 || !dentro || coberto(px, py, meia * 0.7)) continue
+          mancha(g, '255,170,84', px, py, meia, alto, 0, forca)
         }
       }
       g.restore()
