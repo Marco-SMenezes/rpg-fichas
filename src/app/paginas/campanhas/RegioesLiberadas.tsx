@@ -1,9 +1,9 @@
 /** Aba Mapas do jogador: os mapas de região e de cidade que o mestre liberou, só para olhar. */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { alturaDa, larguraDa, pecaEm, type Cidade } from '../../../mapas/cidade'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { alturaDa, larguraDa, numeradasDa, pecaEm, type Cidade } from '../../../mapas/cidade'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
 import { CELULA, desenharRegiao } from '../../../mapas/desenhoRegiao'
-import { colunasDe, linhasDe, lugarEm, type Lugar, type Regiao } from '../../../mapas/regiao'
+import { colunasDe, linhasDe, lugarEm, numerados, type Regiao } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
 import { listarRegioesLiberadas, ouvirRegioes } from '../../../nuvem/mapas'
 import { Icone } from '../../componentes/Icone'
@@ -77,7 +77,9 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
   const [pronto, setPronto] = useState(false)
   const [marcado, setMarcado] = useState<Marcado | null>(null)
   const [zoom, setZoom] = useState(1)
-  const perto = 'regiao' in mapa && mapa.nomes === 'zoom' && zoom >= 1.5
+  const perto = mapa.nomes === 'zoom' && zoom >= 1.5
+  // Na cidade, de perto o desenho recebe o mapa sem o modo, e escreve todos os nomes.
+  const desenhada = useMemo(() => ('cidade' in mapa && perto ? { ...mapa, nomes: undefined } : mapa), [mapa, perto])
   const tela = useRef<HTMLCanvasElement>(null)
   const itens: Marcado[] = 'cidade' in mapa ? mapa.pecas : mapa.lugares
   const escolhido = marcado && itens.includes(marcado) ? marcado : null
@@ -123,8 +125,8 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
     }
   }, [])
   useEffect(() => {
-    if (pronto) desenhar(tela.current!, mapa, escolhido, perto)
-  }, [mapa, pronto, escolhido, perto])
+    if (pronto) desenhar(tela.current!, desenhada, escolhido, perto)
+  }, [desenhada, pronto, escolhido, perto])
 
   // Um clique, e não um toque qualquer: arrastar para andar pelo mapa não marca nada.
   const tocar = (e: MouseEvent) => {
@@ -151,24 +153,30 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
       </TopoDoMapa>
       <div className="editor-mapa__corpo">
         <div className="editor-mapa__area">
-          <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
-            <div className="regiao__folha" ref={folha} style={{ '--proporcao': largura / altura, '--zoom': zoom } as CSSProperties}>
-              <canvas ref={tela} className="regiao__tela" width={largura} height={altura} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
-              {'cidade' in mapa && (
-                <LupaDaCidade
-                  quadro={quadro}
-                  folha={folha}
-                  cidade={mapa}
-                  marcada={mapa.pecas.find((p) => p === escolhido) ?? null}
-                  semDesenho={semTeto(mapa.interiores ?? {})}
-                  zoom={zoom}
-                />
-              )}
-              {'cidade' in mapa && <InterioresDaCidade cidade={mapa} interiores={mapa.interiores ?? {}} />}
-              {!('cidade' in mapa) && <RosaDosVentos estilo={mapa.estilo} pronto={pronto} />}
+          <div className="regiao__janela">
+            <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
+              <div className="regiao__folha" ref={folha} style={{ '--proporcao': largura / altura, '--zoom': zoom } as CSSProperties}>
+                <canvas ref={tela} className="regiao__tela" width={largura} height={altura} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
+                {'cidade' in mapa && (
+                  <LupaDaCidade
+                    quadro={quadro}
+                    folha={folha}
+                    cidade={desenhada as Cidade}
+                    marcada={mapa.pecas.find((p) => p === escolhido) ?? null}
+                    semDesenho={semTeto(mapa.interiores ?? {})}
+                    zoom={zoom}
+                  />
+                )}
+                {'cidade' in mapa && <InterioresDaCidade cidade={mapa} interiores={mapa.interiores ?? {}} />}
+              </div>
             </div>
+            {!('cidade' in mapa) && <RosaDosVentos estilo={mapa.estilo} pronto={pronto} />}
           </div>
-          {!('cidade' in mapa) && <ListaDeNumeros regiao={mapa} marcado={escolhido as Lugar | null} aoTocar={setMarcado} />}
+          <ListaDeNumeros<Marcado>
+            lugares={mapa.nomes !== 'numeros' ? [] : 'cidade' in mapa ? numeradasDa(mapa) : numerados(mapa)}
+            marcado={escolhido}
+            aoTocar={setMarcado}
+          />
         </div>
         {escolhido && (
           <div className="mapa__controles">

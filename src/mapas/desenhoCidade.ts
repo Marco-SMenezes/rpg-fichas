@@ -13,6 +13,7 @@ import {
   larguraDoTraco,
   costaDoMar,
   escondida,
+  numeradasDa,
   noMar,
   porteDaPeca,
   QUADRADO,
@@ -331,21 +332,51 @@ export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanva
   g.stroke()
 }
 
-/** Onde cada nome vai: cada um procura um canto em que não cubra outro nome nem uma construção. */
-export function nomesDa(g: Ctx, c: Cidade, semNomes: boolean, levada?: Peca) {
+/**
+ * Onde cada nome vai: cada um procura um canto em que não cubra outro nome nem uma construção. No modo
+ * "Números" vai o número no pé da construção; no "Ao aproximar" (de longe), só o nome da marcada.
+ */
+export function nomesDa(g: Ctx, c: Cidade, semNomes: boolean, levada?: Peca, marcada?: Peca | null) {
+  const nomes: { nome: string; numero?: true; x: number; y: number; caixa: Chao }[] = []
+  if (semNomes || c.nomes === 'ocultos') return nomes
+  if (c.nomes === 'numeros') {
+    numeradasDa(c).forEach((p, i) => {
+      if (p === levada) return
+      const y = Math.min(alturaDa(c) - RAIO_DO_NUMERO - 2, p.y + 10)
+      const r = RAIO_DO_NUMERO + 2
+      nomes.push({ nome: String(i + 1), numero: true, x: p.x, y, caixa: { x0: p.x - r, x1: p.x + r, y0: y - r, y1: y + r } })
+    })
+    return nomes
+  }
   const emPe = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))
   const casas = emPe.map(chaoDaPeca)
   const escritos: Chao[] = []
-  const nomes: { nome: string; x: number; y: number; caixa: Chao }[] = []
   g.font = '700 22px Alegreya, serif'
   for (const p of [...emPe].sort((a, b) => a.y - b.y)) {
-    if (semNomes || !p.nome || p.semNome || p === levada) continue
+    if (!p.nome || p.semNome || p === levada || (c.nomes === 'zoom' && p !== marcada)) continue
     const meia = g.measureText(p.nome).width / 2 + 4
     const onde = cantoDoNome(p, meia, escritos, casas, larguraDa(c), alturaDa(c))
     escritos.push(onde.caixa)
     nomes.push({ nome: p.nome, ...onde })
   }
   return nomes
+}
+
+const RAIO_DO_NUMERO = 17
+function numeroNoMapa(g: Ctx, n: string, x: number, y: number) {
+  g.beginPath()
+  g.arc(x, y, RAIO_DO_NUMERO, 0, 7)
+  g.fillStyle = '#f6f0de'
+  g.fill()
+  g.lineWidth = 3
+  g.strokeStyle = '#2a1d10'
+  g.stroke()
+  g.fillStyle = '#2a1d10'
+  g.font = '700 22px Alegreya, serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(n, x, y + 1)
+  g.textBaseline = 'alphabetic'
 }
 
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
@@ -700,6 +731,7 @@ export function desenharCidade(
       aparece,
     )
 
-  for (const n of nomesDa(g, c, semNomes, levada))
-    texto(g, n.nome, n.x, n.y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
+  for (const n of nomesDa(g, c, semNomes, levada, marcada))
+    if (n.numero) numeroNoMapa(g, n.nome, n.x, n.y)
+    else texto(g, n.nome, n.x, n.y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
 }

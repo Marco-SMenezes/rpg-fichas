@@ -1,8 +1,13 @@
-/** A lista dos lugares numerados no mapa de região. Tocar num nome marca o lugar. */
-import { numerados, type Lugar, type Regiao } from '../../../mapas/regiao'
-
-export function ListaDeNumeros({ regiao, marcado, aoTocar }: { regiao: Regiao; marcado: Lugar | null; aoTocar: (l: Lugar) => void }) {
-  const lugares = regiao.nomes === 'numeros' ? numerados(regiao) : []
+/** No modo "Números", a lista embaixo do mapa diz qual é qual. */
+export function ListaDeNumeros<T extends { nome: string }>({
+  lugares,
+  marcado,
+  aoTocar,
+}: {
+  lugares: readonly T[]
+  marcado: T | null
+  aoTocar: (l: T) => void
+}) {
   if (!lugares.length) return null
   return (
     <ol className="regiao__numeros" aria-label="Lugares do mapa">
