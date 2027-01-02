@@ -233,7 +233,7 @@ for (const visao of ['À mão', 'Normal', 'De cima'])
 
       // Constrói, gira nos dois sentidos e arrasta com o Mover.
       await abrirOpcoes(page, 'Construir')
-      await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Templo' }).click()
+      await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Loja' }).click()
       await tocar(page, 0.5, 0.4)
       await expect.poll(() => dados().pecas.length).toBe(1)
       const passo = grade ? 90 : 15
@@ -500,6 +500,24 @@ test('no quadriculado a taverna em 3D gira em oito direções', async ({ page })
   await expect(page.getByText('A próxima entra girada em 45°')).toBeVisible()
   await tocar(page, 0.5, 0.4)
   await expect.poll(() => (dados().pecas[0] as { giro?: number } | undefined)?.giro).toBe(45)
+  expect(erros).toEqual([])
+})
+
+test('no Realista, o templo é a Capela em 3D e gira de 45 em 45', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const dados = await cidadeNova(page)
+  await abrirAjustes(page)
+  await page.getByRole('button', { name: 'Realista', exact: true }).click()
+  await abrirOpcoes(page, 'Construir')
+  const capela = page.waitForResponse((r) => /realista\/templo\/frente-45-dia\.webp/.test(r.url()) && r.ok())
+  await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Templo' }).click()
+  await page.keyboard.press('r')
+  await expect(page.getByText('A próxima entra girada em 45°')).toBeVisible()
+  await tocar(page, 0.5, 0.4)
+  await capela
+  await expect.poll(() => (dados().pecas[0] as { giro?: number } | undefined)?.giro).toBe(45)
+  await editar(page)
+  await expect(page.getByRole('button', { name: 'Capela', exact: true })).toHaveAttribute('aria-pressed', 'true')
   expect(erros).toEqual([])
 })
 

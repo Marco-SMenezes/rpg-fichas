@@ -52,6 +52,8 @@ const DO_MOINHO = [
   { tipo: 'madeira', nome: 'De madeira' },
   { tipo: 'agua', nome: 'De água' },
 ] as const
+/** O templo simples é a capela; novos modelos de templo entram aqui. */
+const DO_TEMPLO = [{ tipo: 'simples', nome: 'Capela' }, ...COMUNS.slice(1)] as const
 const DA_TORRE = [
   { tipo: 'simples', nome: 'Redonda' },
   { tipo: 'quadrada', nome: 'Quadrada' },
@@ -94,7 +96,7 @@ export function formatosDe(tipo: TipoDePeca): readonly { tipo: Formato; nome: st
   if (tipo === 'arvore') return DA_ARVORE
   if (tipo === 'horta') return DA_HORTA
   if (!CONSTRUCOES.includes(tipo)) return []
-  return tipo === 'moinho' ? DO_MOINHO : tipo === 'torre' ? DA_TORRE : COMUNS
+  return tipo === 'moinho' ? DO_MOINHO : tipo === 'torre' ? DA_TORRE : tipo === 'templo' ? DO_TEMPLO : COMUNS
 }
 
 export const TAMANHOS = [
@@ -1394,7 +1396,7 @@ export function gerarCidade(
   const grande = o.tamanho === 'cidade'
   // As construções com nome vêm primeiro, uma de cada por vez, para ficarem no meio.
   const mais: Record<string, (i: number) => Partial<Peca>> = {
-    templo: (i) => ({ nome: tirar(nomes.templos), tamanho: grande && !i ? 'g' : 'm' }),
+    templo: (i) => ({ nome: tirar(nomes.templos), formato: 'simples', tamanho: grande && !i ? 'g' : 'm' }),
     taverna: (i) => ({ nome: tirar(nomes.tavernas), formato: i % 2 ? 'sobrado' : 'puxado' }),
     loja: () => ({ nome: tirar(nomes.lojas) }),
     ferraria: () => ({ nome: tirar(nomes.forjas) }),
