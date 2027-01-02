@@ -489,6 +489,19 @@ test('dá para girar antes de pôr: a peça entra no giro escolhido', async ({ p
   expect(erros).toEqual([])
 })
 
+test('no quadriculado a taverna em 3D gira em oito direções', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const dados = await cidadeNova(page)
+  await page.getByRole('button', { name: 'Quadriculado', exact: true }).click()
+  await abrirOpcoes(page, 'Construir')
+  await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Taverna' }).click()
+  await page.keyboard.press('r')
+  await expect(page.getByText('A próxima entra girada em 45°')).toBeVisible()
+  await tocar(page, 0.5, 0.4)
+  await expect.poll(() => (dados().pecas[0] as { giro?: number } | undefined)?.giro).toBe(45)
+  expect(erros).toEqual([])
+})
+
 test('de perto, a parte à vista do mapa de cidade é redesenhada com mais pixels', async ({ page }) => {
   const erros = vigiarErros(page)
   await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
