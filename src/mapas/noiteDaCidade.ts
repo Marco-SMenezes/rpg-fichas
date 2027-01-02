@@ -101,6 +101,26 @@ export interface Noite {
   aparece: (x: number, y: number, r: number) => boolean
 }
 
+/** O luar sobre uma peça solta, sozinha num fundo transparente: o mesmo tom que o mapa ganha de noite. */
+export function anoitecerSolta(g: Ctx) {
+  const { width: L, height: A } = g.canvas
+  const forma = tela(L, A)
+  forma.getContext('2d')!.drawImage(g.canvas, 0, 0)
+  g.save()
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.globalCompositeOperation = 'color'
+  g.globalAlpha = 0.5
+  g.fillStyle = '#3d5080'
+  g.fillRect(0, 0, L, A)
+  g.globalAlpha = 1
+  g.globalCompositeOperation = 'multiply'
+  g.fillStyle = '#98a4d6'
+  g.fillRect(0, 0, L, A)
+  g.globalCompositeOperation = 'destination-in'
+  g.drawImage(forma, 0, 0)
+  g.restore()
+}
+
 export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, origem: [x0, y0], aparece }: Noite) {
   const { width: L, height: A } = g.canvas
   const deCima = ehDeCima(visao)
