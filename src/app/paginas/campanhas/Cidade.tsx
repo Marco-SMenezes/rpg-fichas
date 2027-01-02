@@ -65,6 +65,7 @@ import { daCidade, daRegiao, naRegiao } from '../../../mapas/ligacao'
 import { SeletorDeCor } from './SeletorDeCor'
 import { useTelaLarga } from '../../useTelaLarga'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
+import { LupaDaCidade } from './LupaDaCidade'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 
 const ATALHOS = [
@@ -818,6 +819,17 @@ export function EditorDeCidade({
                 onPointerUp={soltou}
                 onPointerCancel={cancelou}
                 onPointerLeave={() => setSobre(null)}
+              />
+              <LupaDaCidade
+                quadro={quadro}
+                folha={folha}
+                cidade={cidade}
+                marcada={escolhida}
+                comGrade={cidade.grade}
+                semDesenho={semTeto(interiores)}
+                interiores={interiores}
+                deNoite={deNoite}
+                zoom={zoom}
               />
               {ferramenta === 'peca' && !espaco && sobre && !levando.current && !pecaEmCima(sobre) && (
                 <FantasmaNoMapa

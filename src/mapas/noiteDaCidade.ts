@@ -3,7 +3,7 @@
  * fachadas viradas para eles (com a sombra das construções) e as janelas e lampiões das construções em 3D.
  * Tudo se empilha de trás para a frente, para quem está na frente cobrir a luz de quem está atrás.
  */
-import { desenharPeca } from './casas'
+import { alcanceDaPeca, desenharPeca } from './casas'
 import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, type TipoDePeca } from './cidade'
 import { imagemDo, lampiaoDo, quadroDo, temModelo } from './predios3d'
 import { ehDeCima, type Visao } from './visao'
@@ -74,9 +74,12 @@ export interface Noite {
   pecas: Peca[]
   /** A marca da escolhida, que a escuridão apagaria. */
   marca?: (g: Ctx) => void
+  /** O canto do pedaço que está sendo desenhado, em unidades do mapa. */
+  origem: XY
+  aparece: (x: number, y: number, r: number) => boolean
 }
 
-export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
+export function anoitecer({ g, emPe, escala, visao, pecas, marca, origem: [x0, y0], aparece }: Noite) {
   const { width: L, height: A } = g.canvas
   const deCima = ehDeCima(visao)
   const sen = deCima ? 1 : Math.sin((37 * Math.PI) / 180)
@@ -110,9 +113,10 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     t.globalCompositeOperation = 'destination-out'
     t.drawImage(r.img, r.x, r.y, r.lado, r.lado)
   }
-  const emOrdem = [...pecas].sort((a, b) => a.y - b.y)
-  const casas = emOrdem.map(planta).filter((c): c is Casa => !!c)
-  const postes = pecas.filter((p) => p.tipo === 'poste' && !p.apagado)
+  const emOrdem = pecas.filter((p) => aparece(p.x, p.y, alcanceDaPeca(p))).sort((a, b) => a.y - b.y)
+  // A sombra vem de qualquer casa, mesmo das que ficaram fora do pedaço.
+  const casas = pecas.map(planta).filter((c): c is Casa => !!c)
+  const postes = pecas.filter((p) => p.tipo === 'poste' && !p.apagado && aparece(p.x, p.y, RAIO))
 
   g.save()
   g.setTransform(1, 0, 0, 1, 0, 0)
@@ -151,7 +155,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
   const somar = (c: HTMLCanvasElement, x: number, y: number, modo: GlobalCompositeOperation = 'lighter', alfa = 1) => {
     g.globalCompositeOperation = modo
     g.globalAlpha = alfa
-    g.drawImage(c, Math.round((x - RAIO) * escala), Math.round((y - RAIO) * escala))
+    g.drawImage(c, Math.round((x - x0 - RAIO) * escala), Math.round((y - y0 - RAIO) * escala))
     g.globalAlpha = 1
   }
 
@@ -242,7 +246,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     forma.getContext('2d')!.drawImage(c, 0, 0)
     t.setTransform(1, 0, 0, 1, 0, 0)
     t.globalCompositeOperation = 'multiply'
-    t.drawImage(dia, -Math.round((x - RAIO) * escala), -Math.round((y - RAIO) * escala))
+    t.drawImage(dia, -Math.round((x - x0 - RAIO) * escala), -Math.round((y - y0 - RAIO) * escala))
     t.globalCompositeOperation = 'destination-in'
     t.drawImage(forma, 0, 0)
     somar(c, x, y)
@@ -256,7 +260,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
   if (pecas.some(temModelo)) {
     const luzes = tela(L, A)
     const t = luzes.getContext('2d')!
-    t.scale(escala, escala)
+    t.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
     for (const p of emOrdem) {
       apagar(t, p)
       const luz = temModelo(p) && !p.apagado ? imagemDo(p, deCima, 'luz') : undefined
@@ -285,7 +289,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
   if (marca) {
     const c = tela(L, A)
     const t = c.getContext('2d')!
-    t.scale(escala, escala)
+    t.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
     marca(t)
     for (const p of emOrdem) apagar(t, p)
     g.globalCompositeOperation = 'source-over'

@@ -15,6 +15,7 @@ import { ListaDeNumeros } from './ListaDeNumeros'
 import { caminho } from '../../rotas'
 import { InterioresDaCidade, semTeto } from './InterioresDaCidade'
 import '../../estilos/mapas.css'
+import { LupaDaCidade } from './LupaDaCidade'
 
 export function RegioesLiberadas({ c, abrir }: { c: MinhaCampanha; abrir: string | null }) {
   const { dados: regioes, erro, recarregar } = useCarga(() => listarRegioesLiberadas(c.id), [c.id])
@@ -153,6 +154,16 @@ function Folha({ voltar, nome, mapa }: { voltar: string; nome: string; mapa: Reg
           <div className="regiao__quadro regiao__quadro--mao" ref={quadro}>
             <div className="regiao__folha" ref={folha} style={{ '--proporcao': largura / altura, '--zoom': zoom } as CSSProperties}>
               <canvas ref={tela} className="regiao__tela" width={largura} height={altura} role="img" aria-label={`Mapa ${nome}`} onClick={tocar} />
+              {'cidade' in mapa && (
+                <LupaDaCidade
+                  quadro={quadro}
+                  folha={folha}
+                  cidade={mapa}
+                  marcada={mapa.pecas.find((p) => p === escolhido) ?? null}
+                  semDesenho={semTeto(mapa.interiores ?? {})}
+                  zoom={zoom}
+                />
+              )}
               {'cidade' in mapa && <InterioresDaCidade cidade={mapa} interiores={mapa.interiores ?? {}} />}
               {!('cidade' in mapa) && <RosaDosVentos estilo={mapa.estilo} pronto={pronto} />}
             </div>

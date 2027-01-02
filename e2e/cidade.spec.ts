@@ -475,3 +475,21 @@ test('o poste começa apagado de dia e aceso de noite, e a caixa muda a hora que
   expect(poste().acesoDeDia).toBe(true)
   expect(erros).toEqual([])
 })
+
+test('de perto, a parte à vista do mapa de cidade é redesenhada com mais pixels', async ({ page }) => {
+  const erros = vigiarErros(page)
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Gerar', exact: true }).click()
+  const mapa = page.getByRole('img', { name: 'Mapa Cidade 1' })
+  const lupa = page.locator('.cidade__lupa')
+  await expect(mapa).toBeVisible()
+  await expect(lupa).toBeHidden()
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Aumentar o zoom' }).click()
+  await expect(lupa).toBeVisible()
+  // Pixels do canvas por pixel da página: o pedaço tem de ganhar do mapa esticado.
+  const nitidez = (c: Element) => (c as HTMLCanvasElement).width / c.getBoundingClientRect().width
+  expect(await lupa.evaluate(nitidez)).toBeGreaterThan(await mapa.evaluate(nitidez))
+  expect(erros).toEqual([])
+})
