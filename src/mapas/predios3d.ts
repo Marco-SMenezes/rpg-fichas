@@ -2,13 +2,18 @@
  * As construções renderizadas em 3D (Blender) que substituem o desenho por código no visual Realista. Cada uma
  * tem, por vista e giro, o desenho de dia, a sombra no chão e as luzes de noite, num quadro de LADOS unidades do
  * desenho com a origem da peça no meio. Os modelos ficam fora do repositório do código; aqui só entram as imagens.
+ * Quem aceita cor tem também a máscara `masc` (telhado em vermelho, paredes em verde), usada sobre o desenho de dia.
  */
-import { porteDaPeca, vezesDa, type Cidade, type Peca, type TipoDePeca } from './cidade'
+import { PAREDES, TELHADOS, hexDaPeca, porteDaPeca, vezesDa, type Cidade, type Peca, type TipoDePeca } from './cidade'
+import { tingir } from './tingir'
 
 export type Passe = 'dia' | 'sombra' | 'luz'
+type Arquivo = Passe | 'masc'
 const PASSES: readonly Passe[] = ['dia', 'sombra', 'luz']
 /** Quantas unidades cabem no quadro de cada modelo. */
 const LADOS: Partial<Record<TipoDePeca, number>> = { taverna: 230, poste: 128 }
+/** Os modelos que têm a máscara de cor. Um prédio novo com telhado e paredes entra aqui. */
+const COM_MASCARA: ReadonlySet<TipoDePeca> = new Set(['taverna'])
 /** Onde fica o lampião no modelo: na ponta do braço, e a que altura. */
 const LAMPIAO = { u: 9.6, z: 26.6 }
 /** De quantos em quantos graus há imagem: o mesmo passo de girar à mão. */
@@ -16,24 +21,31 @@ const PASSO_DO_GIRO = 15
 
 export const giroDoModelo = (giro: number) => (((Math.round(giro / PASSO_DO_GIRO) * PASSO_DO_GIRO) % 360) + 360) % 360
 
-/** O poste e a taverna alta. Cor escolhida continua no desenho por código: a imagem não troca de cor. */
-export const temModelo = (p: Peca) =>
-  p.tipo === 'poste' ||
-  (p.tipo === 'taverna' && (p.formato === 'simples' || p.formato === 'sobrado') && p.telhado === undefined && p.parede === undefined)
+/** O poste e a taverna alta. */
+export const temModelo = (p: Peca) => p.tipo === 'poste' || (p.tipo === 'taverna' && (p.formato === 'simples' || p.formato === 'sobrado'))
 
-const arquivoDo = (p: Peca, deCima: boolean, passe: Passe) =>
+/** As cores escolhidas para uma peça que tem máscara; sem cor, ou sem máscara, nada. */
+export function coresDa(p: Peca) {
+  if (!COM_MASCARA.has(p.tipo)) return null
+  const telhado = hexDaPeca(TELHADOS, p.telhado)
+  const parede = hexDaPeca(PAREDES, p.parede)
+  return telhado || parede ? { telhado, parede } : null
+}
+
+const arquivoDo = (p: Peca, deCima: boolean, passe: Arquivo) =>
   `${import.meta.env.BASE_URL}mapas/realista/${p.tipo}/${deCima ? 'cima' : 'frente'}-${giroDoModelo(p.giro)}-${passe}.webp`
 
 const imagens = new Map<string, HTMLImageElement>()
 const pedidas = new Map<string, Promise<void>>()
 
 /** Cada desenho de dia reduzido pela metade, até perto de 256 px: de longe, reduzir tudo de uma vez serrilha. */
-const reducoes = new WeakMap<HTMLImageElement, HTMLCanvasElement[]>()
+const reducoes = new WeakMap<Desenho, HTMLCanvasElement[]>()
+type Desenho = HTMLImageElement | HTMLCanvasElement
 const MENOR_REDUCAO = 200
-function reduzir(img: HTMLImageElement) {
+function reduzir(img: Desenho) {
   const niveis: HTMLCanvasElement[] = []
-  let antes: HTMLImageElement | HTMLCanvasElement = img
-  for (let lado = img.naturalWidth / 2; lado >= MENOR_REDUCAO; lado /= 2) {
+  let antes = img
+  for (let lado = img.width / 2; lado >= MENOR_REDUCAO; lado /= 2) {
     const c = document.createElement('canvas')
     c.width = c.height = Math.round(lado)
     const g = c.getContext('2d')
@@ -46,35 +58,85 @@ function reduzir(img: HTMLImageElement) {
 }
 
 /** A menor redução que ainda tem pelo menos os `pixels` que a construção vai ocupar; de perto, a original. */
-export function nivelPara(img: HTMLImageElement, pixels: number): CanvasImageSource {
+export function nivelPara(img: Desenho, pixels: number): CanvasImageSource {
   const niveis = reducoes.get(img) ?? []
   for (let i = niveis.length - 1; i >= 0; i--) if (niveis[i]!.width >= pixels) return niveis[i]!
   return img
 }
 
-/** As três imagens de um giro já estão aqui: só então ele serve, para desenho e sombra serem do mesmo ângulo. */
-const inteiro = (p: Peca, deCima: boolean) => PASSES.every((passe) => imagens.has(arquivoDo(p, deCima, passe)))
+/** Os desenhos de dia já pintados, por arquivo (prédio, vista e giro) e cores. Os menos usados saem primeiro. */
+const pintados = new Map<string, HTMLCanvasElement>()
+const MAXIMO_DE_PINTADOS = 64
 
-/**
- * A imagem da peça no giro dela. Enquanto ela não chega, a do giro mais perto que já chegou: girar nunca volta
- * ao desenho por código.
- */
-export function imagemDo(p: Peca, deCima: boolean, passe: Passe) {
-  const giro = giroDoModelo(p.giro)
-  for (let passo = 0; passo <= 180; passo += PASSO_DO_GIRO)
-    for (const lado of [giro - passo, giro + passo])
-      if (inteiro({ ...p, giro: lado }, deCima)) return imagens.get(arquivoDo({ ...p, giro: lado }, deCima, passe))
-  return undefined
+function pintar(dia: HTMLImageElement, masc: HTMLImageElement, telhado?: string, parede?: string) {
+  const [l, a] = [dia.naturalWidth, dia.naturalHeight]
+  const tela = () => {
+    const c = document.createElement('canvas')
+    c.width = l
+    c.height = a
+    return c
+  }
+  const saida = tela()
+  const g = saida.getContext('2d')
+  const m = tela().getContext('2d', { willReadFrequently: true })
+  if (!g || !m) return null
+  g.drawImage(dia, 0, 0)
+  // A máscara vem na metade da resolução.
+  m.drawImage(masc, 0, 0, l, a)
+  const pixels = g.getImageData(0, 0, l, a)
+  tingir(pixels.data, m.getImageData(0, 0, l, a).data, telhado, parede)
+  g.putImageData(pixels, 0, 0)
+  return saida
 }
 
-/** Arquivos que não carregaram há pouco: sem rede vale o desenho por código, e depois se tenta de novo. */
+/** Os arquivos que a peça usa num giro: os três passes e, com cor escolhida, a máscara. */
+const arquivosDa = (p: Peca, deCima: boolean) => [...PASSES, ...(coresDa(p) ? (['masc'] as const) : [])].map((passe) => arquivoDo(p, deCima, passe))
+
+/** A peça no giro mais perto do dela que já tem todos os arquivos: desenho, sombra e cor do mesmo ângulo. */
+function maisPerto(p: Peca, deCima: boolean, arquivos: (q: Peca, deCima: boolean) => string[]) {
+  const giro = giroDoModelo(p.giro)
+  for (let passo = 0; passo <= 180; passo += PASSO_DO_GIRO)
+    for (const lado of [giro - passo, giro + passo]) {
+      const q = { ...p, giro: lado }
+      if (arquivos(q, deCima).every((a) => imagens.has(a))) return q
+    }
+  return undefined
+}
+const semMascara = (p: Peca, deCima: boolean) => PASSES.map((passe) => arquivoDo(p, deCima, passe))
+
+/** Arquivos que não carregaram há pouco: sem rede vale o que houver, e depois se tenta de novo. */
 const falharam = new Map<string, number>()
 const ESPERA_DA_FALHA = 10_000
 const falhouHaPouco = (arquivo: string) => Date.now() - (falharam.get(arquivo) ?? -Infinity) < ESPERA_DA_FALHA
 
+/**
+ * A imagem da peça no giro dela; a de dia sai já na cor escolhida. Enquanto ela não chega, a do giro mais perto
+ * que já chegou: girar nunca volta ao desenho por código. Sem a máscara (falhou), vale a cor original.
+ */
+export function imagemDo(p: Peca, deCima: boolean, passe: Passe): Desenho | undefined {
+  const cores = coresDa(p)
+  const q = maisPerto(p, deCima, arquivosDa) ?? (cores && falhouHaPouco(arquivoDo(p, deCima, 'masc')) ? maisPerto(p, deCima, semMascara) : undefined)
+  if (!q) return undefined
+  const arquivo = arquivoDo(q, deCima, passe)
+  const original = imagens.get(arquivo)
+  if (!original || !cores || passe !== 'dia') return original
+  const chave = `${arquivo} ${cores.telhado} ${cores.parede}`
+  let pintado = pintados.get(chave)
+  if (pintado) pintados.delete(chave)
+  else {
+    const masc = imagens.get(arquivoDo(q, deCima, 'masc'))
+    const novo = masc && pintar(original, masc, cores.telhado, cores.parede)
+    if (!novo) return original
+    reduzir(novo)
+    pintado = novo
+    if (pintados.size >= MAXIMO_DE_PINTADOS) pintados.delete(pintados.keys().next().value!)
+  }
+  pintados.set(chave, pintado)
+  return pintado
+}
+
 /** A imagem ainda está a caminho: a peça espera por ela em vez de aparecer com o desenho antigo. */
-export const esperandoModelo = (p: Peca, deCima: boolean) =>
-  temModelo(p) && !imagemDo(p, deCima, 'dia') && !PASSES.some((passe) => falhouHaPouco(arquivoDo(p, deCima, passe)))
+export const esperandoModelo = (p: Peca, deCima: boolean) => temModelo(p) && !imagemDo(p, deCima, 'dia') && !arquivosDa(p, deCima).some(falhouHaPouco)
 
 function carregar(arquivo: string) {
   let pedido = pedidas.get(arquivo)
@@ -100,11 +162,13 @@ function carregar(arquivo: string) {
 
 /** Os giros que um toque alcança a partir deste: o passo fino dos dois lados e os quatro lados. */
 const VIZINHOS = [0, PASSO_DO_GIRO, -PASSO_DO_GIRO, 90, -90, 180]
-const arquivosDe = (p: Peca, deCima: boolean, giros: number[]) =>
-  giros.flatMap((g) => PASSES.map((passe) => arquivoDo({ ...p, giro: p.giro + g }, deCima, passe)))
+const arquivosDe = (p: Peca, deCima: boolean, giros: number[]) => giros.flatMap((g) => arquivosDa({ ...p, giro: p.giro + g }, deCima))
 /** Traz de antemão os giros vizinhos, para girar trocar de imagem na hora. Uma falha aqui não importa. */
 const adiantar = (p: Peca, deCima: boolean) => {
-  for (const a of arquivosDe(p, deCima, VIZINHOS)) if (!imagens.has(a) && !falhouHaPouco(a)) carregar(a).catch(() => undefined)
+  // A máscara é pequena: vem junto mesmo sem cor, para a troca de cor ser na hora.
+  const mascaras = COM_MASCARA.has(p.tipo) ? VIZINHOS.map((g) => arquivoDo({ ...p, giro: p.giro + g }, deCima, 'masc')) : []
+  for (const a of new Set([...arquivosDe(p, deCima, VIZINHOS), ...mascaras]))
+    if (!imagens.has(a) && !falhouHaPouco(a)) carregar(a).catch(() => undefined)
 }
 
 /** As imagens de uma peça ainda por pôr, para a prévia. */
