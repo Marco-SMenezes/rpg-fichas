@@ -52,7 +52,29 @@ export function nivelPara(img: HTMLImageElement, pixels: number): CanvasImageSou
   return img
 }
 
-export const imagemDo = (p: Peca, deCima: boolean, passe: Passe) => imagens.get(arquivoDo(p, deCima, passe))
+/** As três imagens de um giro já estão aqui: só então ele serve, para desenho e sombra serem do mesmo ângulo. */
+const inteiro = (p: Peca, deCima: boolean) => PASSES.every((passe) => imagens.has(arquivoDo(p, deCima, passe)))
+
+/**
+ * A imagem da peça no giro dela. Enquanto ela não chega, a do giro mais perto que já chegou: girar nunca volta
+ * ao desenho por código.
+ */
+export function imagemDo(p: Peca, deCima: boolean, passe: Passe) {
+  const giro = giroDoModelo(p.giro)
+  for (let passo = 0; passo <= 180; passo += PASSO_DO_GIRO)
+    for (const lado of [giro - passo, giro + passo])
+      if (inteiro({ ...p, giro: lado }, deCima)) return imagens.get(arquivoDo({ ...p, giro: lado }, deCima, passe))
+  return undefined
+}
+
+/** Arquivos que não carregaram há pouco: sem rede vale o desenho por código, e depois se tenta de novo. */
+const falharam = new Map<string, number>()
+const ESPERA_DA_FALHA = 10_000
+const falhouHaPouco = (arquivo: string) => Date.now() - (falharam.get(arquivo) ?? -Infinity) < ESPERA_DA_FALHA
+
+/** A imagem ainda está a caminho: a peça espera por ela em vez de aparecer com o desenho antigo. */
+export const esperandoModelo = (p: Peca, deCima: boolean) =>
+  temModelo(p) && !imagemDo(p, deCima, 'dia') && !PASSES.some((passe) => falhouHaPouco(arquivoDo(p, deCima, passe)))
 
 function carregar(arquivo: string) {
   let pedido = pedidas.get(arquivo)
@@ -66,6 +88,7 @@ function carregar(arquivo: string) {
       },
       (erro) => {
         // Sem rede: a próxima vez tenta de novo.
+        falharam.set(arquivo, Date.now())
         pedidas.delete(arquivo)
         throw erro
       },
@@ -75,15 +98,26 @@ function carregar(arquivo: string) {
   return pedido
 }
 
+/** Os giros que um toque alcança a partir deste: o passo fino dos dois lados e os quatro lados. */
+const VIZINHOS = [0, PASSO_DO_GIRO, -PASSO_DO_GIRO, 90, -90, 180]
+const arquivosDe = (p: Peca, deCima: boolean, giros: number[]) =>
+  giros.flatMap((g) => PASSES.map((passe) => arquivoDo({ ...p, giro: p.giro + g }, deCima, passe)))
+/** Traz de antemão os giros vizinhos, para girar trocar de imagem na hora. Uma falha aqui não importa. */
+const adiantar = (p: Peca, deCima: boolean) => {
+  for (const a of arquivosDe(p, deCima, VIZINHOS)) if (!imagens.has(a) && !falhouHaPouco(a)) carregar(a).catch(() => undefined)
+}
+
 /** As imagens de uma peça ainda por pôr, para a prévia. */
-export const carregarPeca = (p: Peca, deCima: boolean) => Promise.all(PASSES.map((passe) => carregar(arquivoDo(p, deCima, passe))))
+export function carregarPeca(p: Peca, deCima: boolean) {
+  adiantar(p, deCima)
+  return Promise.all(arquivosDe(p, deCima, [0]).map(carregar))
+}
 
 /** Pede o que falta para desenhar a cidade. Devolve nada quando já está tudo aqui. */
 export function carregarModelos(c: Cidade): Promise<unknown> | null {
-  const faltam = c.pecas
-    .filter(temModelo)
-    .flatMap((p) => PASSES.map((passe) => arquivoDo(p, !!c.deCima, passe)))
-    .filter((a) => !imagens.has(a))
+  const pecas = c.pecas.filter(temModelo)
+  for (const p of pecas) adiantar(p, !!c.deCima)
+  const faltam = pecas.flatMap((p) => arquivosDe(p, !!c.deCima, [0])).filter((a) => !imagens.has(a) && !falhouHaPouco(a))
   return faltam.length ? Promise.all(faltam.map(carregar)) : null
 }
 

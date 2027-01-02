@@ -5,7 +5,7 @@
  */
 import { alcanceDaPeca, desenharPeca } from './casas'
 import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, type TipoDePeca } from './cidade'
-import { imagemDo, lampiaoDo, quadroDo, temModelo } from './predios3d'
+import { esperandoModelo, imagemDo, lampiaoDo, quadroDo, temModelo } from './predios3d'
 import { ehDeCima, type Visao } from './visao'
 
 type Ctx = CanvasRenderingContext2D
@@ -245,7 +245,7 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca, origem: [x0, y
       for (const p of emOrdem) {
         // Quem está na frente cobre também o banho das fachadas de trás, que é somado de novo no fim.
         for (const banho of banhos) apagar(banho.getContext('2d')!, p)
-        if (p === poste || Math.hypot(p.x - x, p.y - y) > RAIO + 100) continue
+        if (p === poste || Math.hypot(p.x - x, p.y - y) > RAIO + 100 || esperandoModelo(p, deCima)) continue
         apagar(t, p)
         const k = perto.find((k) => k.p === p)
         if (!k) continue
