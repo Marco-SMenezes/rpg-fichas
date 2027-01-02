@@ -13,6 +13,7 @@ type XY = [number, number]
 
 /** Até onde a luz de um poste chega, em unidades do mapa. */
 const RAIO = 150
+export const RAIO_DA_LUZ = RAIO
 /** O halo no chão: núcleo claro e quente, esfriando para o laranja e sumindo sem borda. */
 const HALO: [number, string][] = [
   [0, 'rgba(255,198,118,1)'],
