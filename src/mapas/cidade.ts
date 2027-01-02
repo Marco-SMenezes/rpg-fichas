@@ -192,7 +192,7 @@ export interface Peca extends Ponto {
   /** O nome fica guardado, mas não vai escrito no mapa. */
   semNome?: boolean
   descricao?: string
-  /** Só o poste: sem luz, de dia e de noite. */
+  /** Só o poste: sem luz à noite. De dia o vidro é sempre escuro. */
   apagado?: boolean
   /** O sorteio do desenho: cada uma única. */
   semente: number
