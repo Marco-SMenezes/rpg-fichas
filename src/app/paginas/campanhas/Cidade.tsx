@@ -3,13 +3,14 @@ import { desenharPeca } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
 import { ArrastoNaCidade, deslocar, janelaDoRemendo, type Remendo } from './ArrastoNaCidade'
 import { adiantarOutraVista, carregarModelos, carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
   CONSTRUCOES,
   formatosDe,
   girarPeca,
   larguraDa,
+  numeradasDa,
   redimensionarCidade,
   tamanhoDaCidade,
   PAREDES,
@@ -70,6 +71,7 @@ import { daCidade, daRegiao, naRegiao } from '../../../mapas/ligacao'
 import { SeletorDeCor } from './SeletorDeCor'
 import { useTelaLarga } from '../../useTelaLarga'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
+import { ListaDeNumeros } from './ListaDeNumeros'
 import { LupaDaCidade } from './LupaDaCidade'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 
@@ -95,6 +97,13 @@ const RUA_REPETIDA = 'Já tem uma rua aí.'
 
 const semCor = ({ telhado: _t, parede: _p, ...resto }: Peca) => JSON.stringify(resto)
 const soMudouACor = (a: Peca, b: Peca) => semCor(a) === semCor(b)
+
+const NOMES = [
+  { valor: undefined, nome: 'Arrumados' },
+  { valor: 'numeros', nome: 'Números' },
+  { valor: 'zoom', nome: 'Ao aproximar' },
+  { valor: 'ocultos', nome: 'Ocultos' },
+] as const
 
 export function EditorDeCidade({
   c,
@@ -186,6 +195,11 @@ export function EditorDeCidade({
     }
   }, [])
   const escolhida = marcada && cidade.pecas.includes(marcada) ? marcada : null
+  // "Ao aproximar": de perto o desenho recebe a cidade sem o modo, e escreve todos os nomes.
+  const perto = cidade.nomes === 'zoom' && zoom >= 1.5
+  const desenhada = useMemo(() => (perto ? { ...cidade, nomes: undefined } : cidade), [cidade, perto])
+  const ultimaPedida = useRef(desenhada)
+  ultimaPedida.current = desenhada
   /** O mapa da tela sem uma peça. Guardado: o mesmo serve para arrastar, girar e tirar. */
   const pedirRemendo = (de: Peca): Promise<Remendo | null> => {
     const mapa = desenhado.current
@@ -216,7 +230,7 @@ export function EditorDeCidade({
     setArrasto(l?.andou ? { de: l.de, peca: l.de } : null)
   }
   const lupaPintou = () => {
-    if (desenhado.current?.cidade === atual.current.cidade) tirarSobra()
+    if (desenhado.current?.cidade === ultimaPedida.current) tirarSobra()
   }
 
   /** O mapa novo está na tela. O que estava por cima dele sai, menos a peça que o dedo ainda leva. */
@@ -229,11 +243,11 @@ export function EditorDeCidade({
 
   useLayoutEffect(() => {
     if (!pronto) return
-    const agora: Desenho = { cidade, marcada: escolhida, comGrade: !!cidade.grade, semDesenho: semTeto(interiores), interiores, deNoite }
+    const agora: Desenho = { cidade: desenhada, marcada: escolhida, comGrade: !!cidade.grade, semDesenho: semTeto(interiores), interiores, deNoite }
     const antes = desenhado.current
     const sozinho = () => {
       if (!antes || !repintarCidade(tela.current!, antes, agora))
-        desenharCidade(tela.current!, cidade, escolhida, agora.comGrade, agora.semDesenho, false, deNoite)
+        desenharCidade(tela.current!, desenhada, escolhida, agora.comGrade, agora.semDesenho, false, deNoite)
       chegou(agora)
     }
     const este = ++pedido.current
@@ -275,7 +289,7 @@ export function EditorDeCidade({
         if (e.message !== TROCADO && este === pedido.current) sozinho()
       },
     )
-  }, [cidade, pronto, escolhida, interiores, deNoite])
+  }, [desenhada, pronto, escolhida, interiores, deNoite])
   useEffect(() => desligar, [])
   // As imagens em 3D também ficam à mão aqui, nas duas vistas: trocar de cor ou de vista não passa por outro desenho.
   useEffect(() => {
@@ -990,7 +1004,7 @@ export function EditorDeCidade({
               <LupaDaCidade
                 quadro={quadro}
                 folha={folha}
-                cidade={cidade}
+                cidade={desenhada}
                 marcada={escolhida}
                 comGrade={cidade.grade}
                 semDesenho={semTeto(interiores)}
@@ -1003,7 +1017,7 @@ export function EditorDeCidade({
               {arrasto && (
                 <ArrastoNaCidade
                   folha={folha}
-                  cidade={cidade}
+                  cidade={desenhada}
                   de={arrasto.de}
                   peca={arrasto.peca}
                   onde={levando.current?.peca ?? arrasto.peca}
@@ -1069,6 +1083,7 @@ export function EditorDeCidade({
               )}
             </div>
           </div>
+          <ListaDeNumeros lugares={cidade.nomes === 'numeros' ? numeradasDa(cidade) : []} marcado={escolhida} aoTocar={escolher} />
           <MenuDaCidade
             ferramenta={ferramenta}
             tipo={tipo}
@@ -1230,6 +1245,21 @@ export function EditorDeCidade({
                 Gerar de novo
               </button>
             )}
+            <div className="editor-mapa__grupo">
+              <span aria-hidden="true">Nomes</span>
+              <div className="segmentos regiao__opcoes" role="group" aria-label="Nomes">
+                {NOMES.map((o) => (
+                  <button
+                    key={o.nome}
+                    type="button"
+                    aria-pressed={cidade.nomes === o.valor}
+                    onClick={() => mudar(cidade.nomes === o.valor ? cidade : { ...cidade, nomes: o.valor })}
+                  >
+                    {o.nome}
+                  </button>
+                ))}
+              </div>
+            </div>
             <TamanhoDoMapa
               tamanho={tamanhoDaCidade(cidade)}
               redimensionar={(para, x, y) => {

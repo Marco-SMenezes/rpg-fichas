@@ -296,6 +296,8 @@ export interface Cidade {
   gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; quantas?: Partial<Quantidades> }
   /** Os jogadores podem ver este mapa. */
   jogadores?: boolean
+  /** Como os nomes vão no mapa; sem o campo, escritos e arrumados. */
+  nomes?: 'numeros' | 'zoom' | 'ocultos'
   /** Eles recebem todos os nomes, revelados ou não. */
   mapaTodo?: boolean
   /** Construção no quadriculado: o que se põe, move ou traça fica preso nos quadrados. Sem ele, é livre. */
@@ -434,6 +436,7 @@ export function normalizarCidade(dados: unknown): Cidade {
       interiores: Object.fromEntries(Object.entries(d.interiores).map(([id, m]) => [id, normalizarMapa(m)])),
     }),
     ...(d.mapaTodo === true && { mapaTodo: true }),
+    ...((d.nomes === 'numeros' || d.nomes === 'zoom' || d.nomes === 'ocultos') && { nomes: d.nomes }),
     ...(d.grade === true && { grade: true }),
   }
 }
@@ -443,7 +446,7 @@ export function normalizarCidade(dados: unknown): Cidade {
  * que foi revelado (ou de tudo, com o mapa todo). O nome que não foi revelado não sai daqui.
  */
 export function vistaDosJogadoresDaCidade(c: Cidade, interiores: Record<string, Mapa> = {}): Cidade {
-  const { visao, deCima, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo } = c
+  const { visao, deCima, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo, nomes } = c
   return {
     ...(c.largura && { largura: c.largura }),
     ...(c.altura && { altura: c.altura }),
@@ -458,6 +461,7 @@ export function vistaDosJogadoresDaCidade(c: Cidade, interiores: Record<string, 
     ...(torresPostas && { torresPostas }),
     ...(torresTiradas && { torresTiradas }),
     ...(mar && { mar }),
+    ...(nomes && { nomes }),
     // Do interior, só o das casas sem teto, e sem o que é segredo (armadilha, porta secreta).
     ...(pecas.some((p) => p.semTeto && interiores[p.interior!]) && {
       interiores: Object.fromEntries(
@@ -586,6 +590,10 @@ export function sobreAMuralha(c: Cidade, p: Peca): boolean {
 /** Se o pé da peça fica na água do mar. */
 export const dentroDoMar = (c: Pick<Cidade, 'mar' | 'largura' | 'altura'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) =>
   noMar(c, p, raioDaPeca(p) * 0.6)
+
+/** As construções que ganham número no modo "Números", na ordem da lista: de cima para baixo. */
+export const numeradasDa = (c: Cidade): Peca[] =>
+  c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && p.nome && !p.semNome && !escondida(c, p)).sort((a, b) => a.y - b.y || a.x - b.x)
 
 /** O que continua guardado mas não é desenhado nem tocado. */
 export const escondida = (c: Pick<Cidade, 'muralhas' | 'mar' | 'rios' | 'ligada'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) =>
@@ -1082,20 +1090,20 @@ const LOJAS = [
 const FORJAS = ['Forja Brasa Funda', 'Bigorna Velha', 'Ferraria do Lobo', 'Forja dos Irmãos', 'Martelo e Fole']
 const TEMPLOS = ['Capela da Aurora', 'Templo da Colheita', 'Santuário das Marés', 'Capela do Vigia', 'Templo da Chama', 'Casa dos Viajantes']
 
-/** O que o mestre pode pedir na cidade nova, com o máximo e o passo do contador. */
+/** O que o mestre pode pedir na cidade nova, com o máximo de cada um. */
 export const DA_CIDADE_NOVA = [
-  { tipo: 'casa', nome: 'Casas', max: 120, passo: 5 },
-  { tipo: 'taverna', nome: 'Tavernas', max: 12, passo: 1 },
-  { tipo: 'loja', nome: 'Lojas', max: 12, passo: 1 },
-  { tipo: 'ferraria', nome: 'Ferrarias', max: 5, passo: 1 },
-  { tipo: 'templo', nome: 'Templos', max: 6, passo: 1 },
-  { tipo: 'mansao', nome: 'Mansões', max: 8, passo: 1 },
-  { tipo: 'torre', nome: 'Torres', max: 8, passo: 1 },
-  { tipo: 'moinho', nome: 'Moinhos', max: 5, passo: 1 },
-  { tipo: 'banca', nome: 'Bancas', max: 12, passo: 1 },
-  { tipo: 'poco', nome: 'Poços', max: 3, passo: 1 },
-  { tipo: 'horta', nome: 'Hortas', max: 20, passo: 1 },
-  { tipo: 'arvore', nome: 'Árvores', max: 150, passo: 10 },
+  { tipo: 'casa', nome: 'Casas', max: 120 },
+  { tipo: 'taverna', nome: 'Tavernas', max: 12 },
+  { tipo: 'loja', nome: 'Lojas', max: 12 },
+  { tipo: 'ferraria', nome: 'Ferrarias', max: 5 },
+  { tipo: 'templo', nome: 'Templos', max: 6 },
+  { tipo: 'mansao', nome: 'Mansões', max: 8 },
+  { tipo: 'torre', nome: 'Torres', max: 8 },
+  { tipo: 'moinho', nome: 'Moinhos', max: 5 },
+  { tipo: 'banca', nome: 'Bancas', max: 12 },
+  { tipo: 'poco', nome: 'Poços', max: 3 },
+  { tipo: 'horta', nome: 'Hortas', max: 20 },
+  { tipo: 'arvore', nome: 'Árvores', max: 150 },
 ] as const
 export type TipoDaCidadeNova = (typeof DA_CIDADE_NOVA)[number]['tipo']
 export type Quantidades = Record<TipoDaCidadeNova, number>

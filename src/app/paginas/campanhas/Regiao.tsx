@@ -16,6 +16,7 @@ import {
   encaixarLugar,
   riscar,
   lugarEm,
+  numerados,
   pintar,
   porPorCima,
   porLugar,
@@ -451,46 +452,48 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       )}
       <div className="editor-mapa__corpo">
         <div className="editor-mapa__area">
-          <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
-            <div className="regiao__folha" ref={folha} style={{ '--proporcao': LARGURA / ALTURA, '--zoom': zoom } as CSSProperties}>
-              <canvas
-                ref={tela}
-                className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
-                width={LARGURA}
-                height={ALTURA}
-                role="img"
-                aria-label={`Mapa ${nome}`}
-                onPointerDown={baixou}
-                onPointerMove={andou}
-                onPointerUp={soltou}
-                onPointerCancel={cancelou}
-                onPointerLeave={() => setSobre(null)}
-              />
-              {ferramenta === 'lugar' && tipo !== 'nome' && sobre && !levando.current && !lugarEm(regiao, sobre) && (
-                <FantasmaNoMapa
-                  x={encaixarLugar(regiao, sobre, tipo).x * CELULA}
-                  y={encaixarLugar(regiao, sobre, tipo).y * CELULA}
-                  lado={Math.round(LADOS[tipo] * PORTE * 1.3)}
-                  largura={LARGURA}
-                  altura={ALTURA}
-                  desenhar={(g) => {
-                    g.scale(PORTE, PORTE)
-                    desenharPovoado(g, tipo, visaoDe(regiao), 0, -6, 4242, 2)
-                  }}
+          <div className="regiao__janela">
+            <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
+              <div className="regiao__folha" ref={folha} style={{ '--proporcao': LARGURA / ALTURA, '--zoom': zoom } as CSSProperties}>
+                <canvas
+                  ref={tela}
+                  className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
+                  width={LARGURA}
+                  height={ALTURA}
+                  role="img"
+                  aria-label={`Mapa ${nome}`}
+                  onPointerDown={baixou}
+                  onPointerMove={andou}
+                  onPointerUp={soltou}
+                  onPointerCancel={cancelou}
+                  onPointerLeave={() => setSobre(null)}
                 />
-              )}
-              {traco.length > 0 && (
-                <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
-                  <polyline
-                    points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x * CELULA},${p.y * CELULA}`).join(' ')}
-                    style={{ strokeWidth: comPincel ? raio * 2 * CELULA : 9 }}
+                {ferramenta === 'lugar' && tipo !== 'nome' && sobre && !levando.current && !lugarEm(regiao, sobre) && (
+                  <FantasmaNoMapa
+                    x={encaixarLugar(regiao, sobre, tipo).x * CELULA}
+                    y={encaixarLugar(regiao, sobre, tipo).y * CELULA}
+                    lado={Math.round(LADOS[tipo] * PORTE * 1.3)}
+                    largura={LARGURA}
+                    altura={ALTURA}
+                    desenhar={(g) => {
+                      g.scale(PORTE, PORTE)
+                      desenharPovoado(g, tipo, visaoDe(regiao), 0, -6, 4242, 2)
+                    }}
                   />
-                </svg>
-              )}
-              <RosaDosVentos estilo={regiao.estilo} pronto={pronto} />
+                )}
+                {traco.length > 0 && (
+                  <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
+                    <polyline
+                      points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x * CELULA},${p.y * CELULA}`).join(' ')}
+                      style={{ strokeWidth: comPincel ? raio * 2 * CELULA : 9 }}
+                    />
+                  </svg>
+                )}
+              </div>
             </div>
+            <RosaDosVentos estilo={regiao.estilo} pronto={pronto} />
           </div>
-          <ListaDeNumeros regiao={regiao} marcado={marcado} aoTocar={setMarcado} />
+          <ListaDeNumeros lugares={regiao.nomes === 'numeros' ? numerados(regiao) : []} marcado={marcado} aoTocar={setMarcado} />
           {larga && <MenuDaRegiao {...menu} />}
         </div>
         <div className="mapa__controles">

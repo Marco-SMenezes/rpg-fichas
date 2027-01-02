@@ -74,7 +74,7 @@ export function oQueMudou(g: CanvasRenderingContext2D, antes: Desenho, depois: D
       if (muda) pedacos.push(volta(poste.x, poste.y, RAIO_DA_LUZ + 30))
     }
   // Um nome pode ter trocado de canto por causa da vizinha.
-  const [nomesDeAntes, nomesDeAgora] = [nomesDa(g, a, false), nomesDa(g, d, false)]
+  const [nomesDeAntes, nomesDeAgora] = [nomesDa(g, a, false, undefined, antes.marcada), nomesDa(g, d, false, undefined, depois.marcada)]
   const chaveDo = (n: { nome: string; x: number; y: number }) => `${n.nome} ${n.x} ${n.y}`
   const [eramNomes, saoNomes] = [new Set(nomesDeAntes.map(chaveDo)), new Set(nomesDeAgora.map(chaveDo))]
   for (const n of [...nomesDeAntes.filter((n) => !saoNomes.has(chaveDo(n))), ...nomesDeAgora.filter((n) => !eramNomes.has(chaveDo(n)))])

@@ -122,17 +122,24 @@ export function NovaCidade({ aberto, tamanhoInicial = 'vila', visaoInicial = 'pi
         )}
         <fieldset className="cidade__quantas">
           <legend>O que vai ter</legend>
-          {DA_CIDADE_NOVA.map(({ tipo, nome, max, passo }) => {
+          {DA_CIDADE_NOVA.map(({ tipo, nome, max }) => {
             const mudar = (n: number) => setPedidas((p) => ({ ...p, [tipo]: Math.max(0, Math.min(max, n)) }))
             return (
               <div key={tipo} role="group" aria-label={nome}>
                 <span>{nome}</span>
                 <span className="contador">
-                  <button type="button" aria-label={`Menos ${nome.toLowerCase()}`} disabled={quantas[tipo] <= 0} onClick={() => mudar(quantas[tipo] - passo)}>
+                  <button type="button" aria-label={`Menos ${nome.toLowerCase()}`} disabled={quantas[tipo] <= 0} onClick={() => mudar(quantas[tipo] - 1)}>
                     −
                   </button>
-                  <output>{quantas[tipo]}</output>
-                  <button type="button" aria-label={`Mais ${nome.toLowerCase()}`} disabled={quantas[tipo] >= max} onClick={() => mudar(quantas[tipo] + passo)}>
+                  <input
+                    inputMode="numeric"
+                    autoComplete="off"
+                    aria-label={`Quantidade de ${nome.toLowerCase()}`}
+                    value={quantas[tipo]}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => mudar(Number(e.target.value.replace(/\D/g, '')))}
+                  />
+                  <button type="button" aria-label={`Mais ${nome.toLowerCase()}`} disabled={quantas[tipo] >= max} onClick={() => mudar(quantas[tipo] + 1)}>
                     +
                   </button>
                 </span>
