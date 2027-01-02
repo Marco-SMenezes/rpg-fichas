@@ -355,9 +355,9 @@ export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanva
   g.ellipse(p.x, p.y + desce, rx, ry, 0, 0, 7)
   g.strokeStyle = destaque(tela)
   for (const [largura, alfa] of [
-    [13, 0.12],
-    [8, 0.24],
-    [3.5, 0.9],
+    [7, 0.1],
+    [4, 0.22],
+    [1.8, 0.85],
   ] as const) {
     g.lineWidth = largura
     g.globalAlpha = alfa * forca
