@@ -192,6 +192,8 @@ export interface Peca extends Ponto {
   /** O nome fica guardado, mas não vai escrito no mapa. */
   semNome?: boolean
   descricao?: string
+  /** Só o poste: sem luz, de dia e de noite. */
+  apagado?: boolean
   /** O sorteio do desenho: cada uma única. */
   semente: number
   /** Os jogadores só recebem o nome e a descrição do que foi revelado. */
@@ -332,10 +334,14 @@ const RAIOS: Record<TipoDePeca, number> = {
  * A escala de cada desenho no mapa, para as peças combinarem entre si: as construções encolhem para as ruas
  * aparecerem; o poço é bem menor que uma casa; a árvore tem quase a altura dela.
  */
-const PORTES: Partial<Record<TipoDePeca, number>> = { banca: 0.75, poco: 0.6, horta: 0.85, arvore: 1.2 }
+// O poste na mesma escala das construções: assim fica da altura do primeiro andar.
+const PORTES: Partial<Record<TipoDePeca, number>> = { poste: 0.7, banca: 0.75, poco: 0.6, horta: 0.85, arvore: 1.2 }
 export const porteDaPeca = (tipo: TipoDePeca) => PORTES[tipo] ?? (CONSTRUCOES.includes(tipo) ? 0.7 : 1)
-export const raioDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) =>
-  RAIOS[p.tipo] * porteDaPeca(p.tipo) * TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
+/** Poste não cresce como casa: de um tamanho para o outro muda pouco. */
+const VEZES_DO_POSTE: Record<Tamanho, number> = { p: 0.9, m: 1, g: 1.12 }
+export const vezesDa = (p: Pick<Peca, 'tipo' | 'tamanho'>) =>
+  p.tipo === 'poste' ? VEZES_DO_POSTE[p.tamanho] : TAMANHOS.find((t) => t.tipo === p.tamanho)!.vezes
+export const raioDaPeca = (p: Pick<Peca, 'tipo' | 'tamanho'>) => RAIOS[p.tipo] * porteDaPeca(p.tipo) * vezesDa(p)
 
 const dentro = (p: unknown, m: Medidas): p is Ponto => {
   const q = p as Ponto
@@ -367,6 +373,7 @@ function lerPeca(x: Partial<Peca>): Peca {
     ...(x.revelado === true && { revelado: true }),
     ...(typeof x.interior === 'string' && CONSTRUCOES.includes(x.tipo!) && { interior: x.interior.slice(0, 40) }),
     ...(x.semTeto === true && { semTeto: true }),
+    ...(x.apagado === true && x.tipo === 'poste' && { apagado: true }),
     semente: Number.isFinite(x.semente) ? Math.abs(Math.round(x.semente!)) % 1000000 : 1,
   }
 }

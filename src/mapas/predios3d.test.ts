@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { giroDoModelo, quadroDo, temModelo } from './predios3d'
+import { giroDoModelo, lampiaoDo, quadroDo, temModelo } from './predios3d'
 import type { Peca } from './cidade'
 
 const taverna: Peca = { x: 100, y: 200, tipo: 'taverna', giro: 0, formato: 'sobrado', tamanho: 'm', nome: '', semente: 1 }
@@ -20,5 +20,20 @@ describe('construções em 3D', () => {
   it('o quadro fica com a origem da peça no meio e acompanha o tamanho', () => {
     expect(quadroDo(taverna)).toEqual({ x: 19.5, y: 119.5, lado: 161 })
     expect(quadroDo({ ...taverna, tamanho: 'g' }).lado).toBeCloseTo(212.52)
+  })
+
+  const poste: Peca = { ...taverna, tipo: 'poste', formato: 'simples' }
+
+  it('o poste é sempre em 3D, na escala da taverna, e muda pouco de tamanho', () => {
+    expect(temModelo(poste)).toBe(true)
+    expect(quadroDo(poste).lado).toBeCloseTo(89.6)
+    expect(quadroDo({ ...poste, tamanho: 'g' }).lado).toBeCloseTo(100.352)
+  })
+
+  it('o lampião acompanha o giro do braço', () => {
+    expect(lampiaoDo(poste, true).chama).toEqual({ x: 106.72, y: 200 })
+    const virado = lampiaoDo({ ...poste, giro: 180 }, false)
+    expect(virado.chao.x).toBeCloseTo(93.28)
+    expect(virado.chama.y).toBeCloseTo(200 - 26.6 * 0.7 * Math.cos((37 * Math.PI) / 180))
   })
 })
