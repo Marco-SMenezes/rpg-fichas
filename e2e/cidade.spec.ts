@@ -255,7 +255,7 @@ for (const visao of ['À mão', 'Normal', 'De cima'])
       await expect.poll(() => dados().ruas.length).toBe(1)
       expect(dados().ruas[0]![0]!.l).toBe(52)
       await abrirOpcoes(page, 'Apagar')
-      await page.getByRole('group', { name: 'O que apagar' }).getByRole('button', { name: 'Um pedaço' }).click()
+      await page.getByRole('group', { name: 'Como apagar' }).getByRole('button', { name: 'Por traço' }).click()
       await arrastar(page, [0.45, 0.6], [0.55, 0.6])
       await expect.poll(() => dados().ruas.length).toBe(2)
 
@@ -433,7 +433,10 @@ test('no Realista, a taverna alta vem em 3D e dá para ver a cidade de noite', a
   await page.getByRole('button', { name: 'Gerar', exact: true }).click()
   await expect(page.getByRole('img', { name: 'Mapa Cidade 1' })).toBeVisible()
   await abrirAjustes(page)
-  // A hora só existe no Realista.
+  // A hora vale no Normal e no Realista; o desenho à mão não anoitece.
+  const visual = page.getByRole('group', { name: 'Visual' })
+  await expect(page.getByRole('button', { name: 'Noite', exact: true })).toBeVisible()
+  await visual.getByRole('button', { name: 'À mão', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Noite', exact: true })).toBeHidden()
   const taverna = page.waitForResponse((r) => /realista\/taverna\/frente-\d+-dia\.webp/.test(r.url()) && r.ok())
   await page.getByRole('button', { name: 'Realista', exact: true }).click()
@@ -501,5 +504,38 @@ test('de perto, a parte à vista do mapa de cidade é redesenhada com mais pixel
   // Pixels do canvas por pixel da página: o pedaço tem de ganhar do mapa esticado.
   const nitidez = (c: Element) => (c as HTMLCanvasElement).width / c.getBoundingClientRect().width
   expect(await lupa.evaluate(nitidez)).toBeGreaterThan(await mapa.evaluate(nitidez))
+  expect(erros).toEqual([])
+})
+
+test('arrastar uma construção só redesenha o mapa quando ela é solta', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  const pecas = () => (nuvem.tabela('mapas')[0] as { dados: { pecas: { x: number; y: number }[] } }).dados.pecas
+  await tocar(page, 0.5, 0.5)
+  await expect.poll(() => pecas().length).toBe(1)
+  const antes = { ...pecas()[0]! }
+  await page.getByRole('button', { name: 'Mover', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible()
+
+  const tela = page.getByRole('img', { name: /^Mapa / })
+  const q = (await tela.boundingBox())!
+  const imagem = () => tela.evaluate((c: HTMLCanvasElement) => c.toDataURL())
+  const desenho = await imagem()
+  await page.mouse.move(q.x + q.width * 0.5, q.y + q.height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(q.x + q.width * 0.7, q.y + q.height * 0.6, { steps: 8 })
+  // No meio do arrasto a construção está na tela dela, e o mapa continua como estava.
+  await expect(page.locator('.cidade__levada')).toBeVisible()
+  await expect.poll(() => page.locator('.cidade__levada').evaluate((e) => e.style.translate)).not.toBe('')
+  expect(await imagem()).toBe(desenho)
+  expect(pecas()[0]).toEqual(antes)
+
+  await page.mouse.up()
+  await expect(page.locator('.cidade__levada')).toHaveCount(0)
+  await expect.poll(() => pecas()[0]!.x).toBeGreaterThan(antes.x + 100)
+  expect(await imagem()).not.toBe(desenho)
   expect(erros).toEqual([])
 })

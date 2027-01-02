@@ -1,6 +1,7 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
 import { desenharPeca } from '../../../mapas/casas'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
+import { ArrastoNaCidade, deslocar } from './ArrastoNaCidade'
 import { carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
@@ -30,6 +31,7 @@ import {
   porPortao,
   porTorre,
   sobreAMuralha,
+  sobreConstrucao,
   dentroDoMar,
   LADOS_DO_MAR,
   type LadoDoMar,
@@ -59,6 +61,7 @@ import { Icone } from '../../componentes/Icone'
 import { caminho } from '../../rotas'
 import { gravacao } from './gravacao'
 import { InterioresDaCidade, semTeto } from './InterioresDaCidade'
+import { CeuDaHora } from './CeuDaHora'
 import { DesenhoDaPeca, MenuDaCidade, ORDEM_DAS_FERRAMENTAS, type FerramentaDeCidade, type FormaDeApagar, type FormaDeMuralha } from './MenuDaCidade'
 import { sortear } from './NovaCidade'
 import { daCidade, daRegiao, naRegiao } from '../../../mapas/ligacao'
@@ -85,6 +88,8 @@ const ATALHOS = [
 const OCUPADO = 'Não cabe aí: já tem algo nesses quadrados.'
 const NA_MURALHA = 'Não cabe aí: tem muralha.'
 const NO_MAR = 'Não cabe aí: é mar.'
+const NA_CASA = 'Não cabe aí: tem uma construção.'
+const RUA_REPETIDA = 'Já tem uma rua aí.'
 
 export function EditorDeCidade({
   c,
@@ -118,7 +123,7 @@ export function EditorDeCidade({
   const [larguraDaRua, setLarguraDaRua] = useState<number>(GROSSURAS.ruas[1].largura)
   const [larguraDoRio, setLarguraDoRio] = useState<number>(GROSSURAS.rios[1].largura)
   const [formaDaMuralha, setFormaDaMuralha] = useState<FormaDeMuralha>('tracar')
-  const [apagar, setApagar] = useState<FormaDeApagar>('pedaco')
+  const [apagar, setApagar] = useState<FormaDeApagar>('unidade')
   const [quantidade, setQuantidade] = useState<Quantidade>('muitas')
   const [modelo, setModelo] = useState<ModeloDeArvore>('simples')
   // No celular a ficha só abre quando pedida: o mapa fica livre para mover e girar.
@@ -139,12 +144,16 @@ export function EditorDeCidade({
   const [pronto, setPronto] = useState(false)
   /** Só para ver como fica: não é guardado no mapa, e os jogadores continuam vendo de dia. */
   const [noite, setNoite] = useState(false)
-  const deNoite = noite && cidade.visao === 'escuro'
+  const deNoite = noite && cidade.visao !== 'mao'
   const tela = useRef<HTMLCanvasElement>(null)
   const quadro = useRef<HTMLDivElement>(null)
   const folha = useRef<HTMLDivElement>(null)
   // A peça que o dedo está levando, e se já saiu do lugar.
-  const levando = useRef<{ peca: Peca; antes: Cidade; dx: number; dy: number; andou: boolean } | null>(null)
+  const levando = useRef<{ de: Peca; peca: Peca; antes: Cidade; dx: number; dy: number; andou: boolean } | null>(null)
+  // A peça que saiu do lugar e ainda não foi desenhada no lugar novo (ver ArrastoNaCidade).
+  const [arrasto, setArrasto] = useState<Peca | null>(null)
+  const solta = useRef<HTMLCanvasElement>(null)
+  const quadroDoArrasto = useRef(0)
   // A borracha arrastada: como a cidade era antes e por onde o dedo passou.
   const borracha = useRef<{ antes: Cidade; onde: Ponto; inicio: Ponto; andou: boolean } | null>(null)
   // Cidade maior aproxima mais, para o detalhe chegar ao mesmo tamanho.
@@ -172,6 +181,8 @@ export function EditorDeCidade({
     if (!pronto) return
     const q = requestAnimationFrame(() => {
       desenharCidade(tela.current!, cidade, escolhida, cidade.grade, semTeto(interiores), false, deNoite)
+      // O mapa já mostra a peça no lugar novo.
+      if (!levando.current?.andou) setArrasto(null)
       setTraco((t) => (t.length ? [] : t))
     })
     return () => cancelAnimationFrame(q)
@@ -284,7 +295,7 @@ export function EditorDeCidade({
   }, [])
 
   const levar = (tocada: Peca | null, p: Ponto) => {
-    levando.current = tocada ? { peca: tocada, antes: cidade, dx: p.x - tocada.x, dy: p.y - tocada.y, andou: false } : null
+    levando.current = tocada ? { de: tocada, peca: tocada, antes: cidade, dx: p.x - tocada.x, dy: p.y - tocada.y, andou: false } : null
   }
   const baixou = (e: PointerEvent) => {
     if (e.isPrimary) pincou.current = false
@@ -306,13 +317,19 @@ export function EditorDeCidade({
     }
   }
   const andou = (e: PointerEvent) => {
-    if (e.isPrimary && (e.pointerType !== 'touch' || e.currentTarget.hasPointerCapture(e.pointerId))) setSobre(ponto(e))
+    // Levando uma peça não há prévia, e mudar o estado redesenharia o editor a cada movimento.
+    if (!levando.current && e.isPrimary && (e.pointerType !== 'touch' || e.currentTarget.hasPointerCapture(e.pointerId))) setSobre(ponto(e))
     if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     const p = ponto(e)
     if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
     const b = borracha.current
     if (b) {
-      if (apagar !== 'pedaco' || (!b.andou && Math.hypot(p.x - b.inicio.x, p.y - b.inicio.y) < 14)) return
+      // Por unidade vale o toque: arrastar longe não apaga nada.
+      if (!b.andou && Math.hypot(p.x - b.inicio.x, p.y - b.inicio.y) < (apagar === 'traco' ? 14 : 30)) return
+      if (apagar !== 'traco') {
+        b.andou = true
+        return
+      }
       const de = b.onde
       setCidade((c) => apagarCaminho(c, [de, p]))
       b.onde = p
@@ -322,22 +339,33 @@ export function EditorDeCidade({
     const l = levando.current
     if (!l || (!l.andou && Math.hypot(p.x - l.peca.x - l.dx, p.y - l.peca.y - l.dy) < 14)) return
     const solto = { x: Math.round(p.x - l.dx), y: Math.round(p.y - l.dy) }
-    const nova = { ...l.peca, ...(cidade.grade ? encaixar(solto, l.peca, cidade) : solto) }
-    const velha = l.peca
-    setCidade((c) => ({ ...c, pecas: c.pecas.map((x) => (x === velha ? nova : x)) }))
-    l.peca = nova
-    l.andou = true
-    setMarcada(nova)
+    l.peca = { ...l.de, ...(cidade.grade ? encaixar(solto, l.de, cidade) : solto) }
+    if (!l.andou) {
+      l.andou = true
+      setArrasto(l.de)
+    }
+    // Uma vez por quadro da tela, por mais que o ponteiro ande.
+    quadroDoArrasto.current ||= requestAnimationFrame(() => {
+      quadroDoArrasto.current = 0
+      if (levando.current) deslocar(solta.current, levando.current.de, levando.current.peca)
+    })
   }
   /** Depois de arrastar uma peça: guarda, ou devolve ao lugar se caiu em cima de outra. */
   const largar = (l: NonNullable<typeof levando.current>) => {
     const muro = sobreAMuralha(cidade, l.peca)
     const mar = dentroDoMar(cidade, l.peca)
-    if (muro || mar || (cidade.grade && ocupado(cidade, l.peca, l.peca))) {
-      setCidade(l.antes)
+    const casa = sobreConstrucao(cidade, l.peca)
+    if (muro || mar || casa || (cidade.grade && ocupado(cidade, l.peca, l.de))) {
+      setArrasto(null)
       setMarcada(null)
-      setAviso(muro ? NA_MURALHA : mar ? NO_MAR : OCUPADO)
-    } else guardar(l.antes)
+      setAviso(muro ? NA_MURALHA : mar ? NO_MAR : casa ? NA_CASA : OCUPADO)
+      return
+    }
+    setAviso('')
+    guardar(l.antes)
+    setCidade({ ...l.antes, pecas: l.antes.pecas.map((x) => (x === l.de ? l.peca : x)) })
+    setMarcada(l.peca)
+    deslocar(solta.current, l.de, l.peca)
   }
   const soltou = (e: PointerEvent) => {
     if (e.pointerType === 'touch') setSobre(null)
@@ -346,7 +374,7 @@ export function EditorDeCidade({
     levando.current = null
     const b = borracha.current
     borracha.current = null
-    if (mouse.arrastou() || pincou.current) return
+    if (mouse.arrastou() || pincou.current) return setArrasto(null)
     const p = ponto(e)
     if (ferramenta === 'mover') {
       if (l?.andou) return largar(l)
@@ -364,7 +392,11 @@ export function EditorDeCidade({
         const nova = porPeca(cidade, { ...p, tipo: 'arvore', formato: modelo, semente: sortear() })
         if (!mudar(nova)) {
           setTraco([])
-          setAviso('Não cabe aí.')
+          setAviso(
+            sobreConstrucao(cidade, { ...nova0(p), tipo: 'arvore', ...(cidade.grade && encaixar(p, { tipo: 'arvore', tamanho: 'm' }, cidade)) })
+              ? NA_CASA
+              : 'Não cabe aí.',
+          )
         }
         return
       }
@@ -376,7 +408,11 @@ export function EditorDeCidade({
         ferramenta === 'muralhas' && formaDaMuralha === 'retangulo'
           ? retanguloDeMuralha(cidade, traco[0]!, p)
           : tracarNaCidade(cidade, ferramenta, [...traco, p], ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : undefined)
-      if (!mudar(nova)) setTraco([])
+      if (!mudar(nova)) {
+        setTraco([])
+        // Riscar em cima de uma rua não muda nada: o aviso diz por quê.
+        if (ferramenta === 'ruas' && Math.hypot(p.x - traco[0]!.x, p.y - traco[0]!.y) >= 30) setAviso(RUA_REPETIDA)
+      }
     } else if (noPortao) {
       if (!mudar(porPortao(cidade, p, formaDaMuralha === 'coberto'))) setAviso('Toque em cima de uma muralha.')
     } else if (naTorre) {
@@ -395,7 +431,17 @@ export function EditorDeCidade({
       if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
       else {
         const tentada = { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p), cidade)) }
-        setAviso(sobreAMuralha(cidade, tentada) ? NA_MURALHA : dentroDoMar(cidade, tentada) ? NO_MAR : cidade.grade ? OCUPADO : '')
+        setAviso(
+          sobreAMuralha(cidade, tentada)
+            ? NA_MURALHA
+            : dentroDoMar(cidade, tentada)
+              ? NO_MAR
+              : sobreConstrucao(cidade, tentada)
+                ? NA_CASA
+                : cidade.grade
+                  ? OCUPADO
+                  : '',
+        )
       }
     }
   }
@@ -412,7 +458,7 @@ export function EditorDeCidade({
   }
   const cancelou = () => {
     setTraco([])
-    if (levando.current) setCidade(levando.current.antes)
+    setArrasto(null)
     if (borracha.current) setCidade(borracha.current.antes)
     levando.current = null
     borracha.current = null
@@ -464,14 +510,19 @@ export function EditorDeCidade({
       )}
     </svg>
   )
-  /** Sol ou lua, para a hora. */
-  const desenhoDaHora = (lua: boolean) => (
-    <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true">
-      {lua ? <path d="M18 5a10 10 0 1 0 7 16A9 9 0 0 1 18 5Z" fill="#c9d2ee" /> : <circle cx="15" cy="15" r="8" fill="#d9a752" />}
-    </svg>
-  )
+  /** Sol ou lua, para a hora. No Realista, como no céu; nos outros, o sinal chapado. */
+  const desenhoDaHora = (lua: boolean) =>
+    cidade.visao === 'escuro' ? (
+      <CeuDaHora lua={lua} />
+    ) : (
+      <svg className="mapa__amostra" viewBox="0 0 30 30" aria-hidden="true">
+        {lua ? <path d="M18 5a10 10 0 1 0 7 16A9 9 0 0 1 18 5Z" fill="#c9d2ee" /> : <circle cx="15" cy="15" r="8" fill="#d9a752" />}
+      </svg>
+    )
   /** A construção escolhida como ficaria com essa mudança. */
-  const comoFica = (mudanca: Partial<Peca>) => <DesenhoDaPeca {...escolhida!} {...mudanca} visao={anguloDa(cidade)} />
+  const comoFica = (mudanca: Partial<Peca>) => (
+    <DesenhoDaPeca {...escolhida!} {...mudanca} visao={anguloDa(cidade)} realista={cidade.visao === 'escuro'} />
+  )
 
   const cores = (parte: 'telhado' | 'parede', rotulo: string, lista: readonly { cor: string; nome: string }[]) => {
     const atual = escolhida![parte]
@@ -561,6 +612,7 @@ export function EditorDeCidade({
     if (nova.x === escolhida.x && nova.y === escolhida.y) return
     if (sobreAMuralha(cidade, nova)) return setAviso(NA_MURALHA)
     if (dentroDoMar(cidade, nova)) return setAviso(NO_MAR)
+    if (sobreConstrucao(cidade, nova)) return setAviso(NA_CASA)
     if (cidade.grade && ocupado(cidade, nova, escolhida)) return setAviso(OCUPADO)
     mudar({ ...cidade, pecas: cidade.pecas.map((x) => (x === escolhida ? nova : x)) })
     setMarcada(nova)
@@ -619,7 +671,8 @@ export function EditorDeCidade({
   // Atalhos do computador. Escrevendo num campo (o nome da casa), a letra é só letra.
   const atalho = useRef((_: KeyboardEvent) => {})
   atalho.current = (e) => {
-    if (e.altKey || (e.target as Element).closest?.('input, textarea, select, dialog')) return
+    // Com uma peça no dedo, as teclas esperam.
+    if (levando.current?.andou || e.altKey || (e.target as Element).closest?.('input, textarea, select, dialog')) return
     const tecla = e.key.toLowerCase()
     const feito = () => e.preventDefault()
     if (e.ctrlKey || e.metaKey) {
@@ -846,6 +899,18 @@ export function EditorDeCidade({
                 deNoite={deNoite}
                 zoom={zoom}
               />
+              {arrasto && (
+                <ArrastoNaCidade
+                  folha={folha}
+                  cidade={cidade}
+                  de={arrasto}
+                  onde={levando.current?.peca ?? arrasto}
+                  solta={solta}
+                  comGrade={cidade.grade}
+                  semDesenho={semTeto(interiores)}
+                  deNoite={deNoite}
+                />
+              )}
               {ferramenta === 'peca' && !espaco && sobre && !levando.current && !pecaEmCima(sobre) && (
                 <FantasmaNoMapa
                   {...(cidade.grade ? encaixar(sobre, nova0(sobre), cidade) : sobre)}
@@ -873,7 +938,10 @@ export function EditorDeCidade({
                   }}
                 />
               )}
-              <InterioresDaCidade cidade={cidade} interiores={interiores} />
+              <InterioresDaCidade
+                cidade={arrasto ? { ...cidade, pecas: cidade.pecas.filter((p) => p !== arrasto) } : cidade}
+                interiores={interiores}
+              />
               {traco.length > 0 && tracando && (
                 <svg
                   className={`regiao__risco${ferramenta === 'mata' ? ' regiao__risco--mata' : ''}`}
@@ -903,6 +971,7 @@ export function EditorDeCidade({
             ferramenta={ferramenta}
             tipo={tipo}
             visao={anguloDa(cidade)}
+            realista={cidade.visao === 'escuro'}
             larguraDaRua={larguraDaRua}
             larguraDoRio={larguraDoRio}
             muralha={formaDaMuralha}
@@ -1001,7 +1070,7 @@ export function EditorDeCidade({
               cidade.visao,
               (visao) => mudar(visao === cidade.visao ? cidade : { ...cidade, visao }),
             )}
-            {cidade.visao === 'escuro' &&
+            {cidade.visao !== 'mao' &&
               opcoes(
                 'Hora',
                 [

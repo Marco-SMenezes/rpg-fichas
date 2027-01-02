@@ -25,11 +25,13 @@ import {
 } from './cidade'
 import { anoitecer } from './noiteDaCidade'
 import { carregarModelos, esperandoModelo, imagemDo, lampiaoDo, nivelPara, quadroDo, temModelo } from './predios3d'
+import { aguaRealista } from './aguaRealista'
+import { formaDaAgua, foraDoMapa, RES_DA_AGUA } from './formaDaAgua'
 import {
-  AGUA_ESCURA,
   carregarTexturas,
   chaoEscuro,
   escurecer,
+  ensolarar,
   noite,
   pedraDaPraca,
   pedraDaRua,
@@ -41,7 +43,7 @@ import {
 import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
 import { cantoDoNome } from './nomes'
-import { AREIA, corDaAgua, distancias, fbm, mistura, papel, porPixel, suave, texto, torto } from './desenhoRegiao'
+import { AREIA, corDaAgua, fbm, mistura, papel, porPixel, suave, texto } from './desenhoRegiao'
 import { distanciaAoTraco, type Ponto } from './regiao'
 
 /** Pixels do canvas por unidade do desenho. */
@@ -116,58 +118,13 @@ function riscar(g: Ctx, p: XY[], cor: string, largura: number) {
   g.stroke()
 }
 
-/** Pixels da água pintada por unidade do mapa: a beira é irregular, não precisa de mais. */
-const RES_DA_AGUA = 0.6
-/** Quanto da curva das margens da região vale na cidade: inteira, a água entraria nas casas da beira. */
-const MEANDRO = 0.7
 let aguaGuardada: { chave: string; tela: HTMLCanvasElement } | null = null
 
 /** No visual normal, rio e mar são os do mapa de região: fundo escuro, beira clara com espuma e areia. */
 function aguaPintada(c: Cidade, rios: XY[][], larguras: number[]) {
   const chave = JSON.stringify([c.rios, c.mar, larguraDa(c), alturaDa(c), larguras])
   if (aguaGuardada?.chave === chave) return aguaGuardada.tela
-  const w = Math.round(larguraDa(c) * RES_DA_AGUA)
-  const h = Math.round(alturaDa(c) * RES_DA_AGUA)
-  const mascara = (desenha: (m: Ctx) => void) => {
-    const t = document.createElement('canvas')
-    t.width = w
-    t.height = h
-    const m = t.getContext('2d', { willReadFrequently: true })!
-    m.scale(RES_DA_AGUA, RES_DA_AGUA)
-    desenha(m)
-    return m.getImageData(0, 0, w, h).data
-  }
-  const mar = (m: Ctx) => {
-    if (!c.mar) return
-    const costa = costaDoMar(c.mar, 0, c).map((p): XY => [p.x, p.y])
-    caminho(m, [...costa, ...foraDoMapa(c, costa)])
-    m.fill()
-  }
-  const doMar = mascara(mar)
-  const deTudo = mascara((m) => {
-    rios.forEach((l, n) => riscar(m, l, '#000', larguras[n]!))
-    m.fillStyle = '#000'
-    mar(m)
-  })
-  // A mesma beira irregular da região, e o mapa continua para fora das bordas.
-  const olhar = (m: Uint8ClampedArray, x: number, y: number) =>
-    m[(Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4 + 3]! > 110
-  const agua = new Uint8Array(w * h)
-  const aberto = new Uint8Array(w * h)
-  for (let y = 0, i = 0; y < h; y++)
-    for (let x = 0; x < w; x++, i++) {
-      const X = x / RES_DA_AGUA
-      const Y = y / RES_DA_AGUA
-      const [dx, dy] = torto(X, Y)
-      const bx = x + Math.round((dx * MEANDRO + (fbm(X / 17 + 11, Y / 17, 3) - 0.44) * 9) * RES_DA_AGUA)
-      const by = y + Math.round((dy * MEANDRO + (fbm(X / 17, Y / 17 + 29, 3) - 0.44) * 9) * RES_DA_AGUA)
-      agua[i] = olhar(deTudo, bx, by) ? 1 : 0
-      aberto[i] = olhar(doMar, bx, by) ? 1 : 0
-    }
-  const passo = 1 / RES_DA_AGUA
-  const ateTerra = distancias(w, h, passo, (i) => !agua[i])
-  const ateAgua = distancias(w, h, passo, (i) => !!agua[i])
-  const ateMar = c.mar ? distancias(w, h, passo, (i) => !!aberto[i]) : null
+  const { w, h, agua, aberto, ateTerra, ateAgua, ateMar } = formaDaAgua(c, rios, larguras)
 
   const tela = document.createElement('canvas')
   tela.width = w
@@ -188,43 +145,18 @@ function aguaPintada(c: Cidade, rios: XY[][], larguras: number[]) {
   return tela
 }
 
-/** Os dois cantos fora do mapa que fecham o mar, a partir das pontas da costa. */
-function foraDoMapa(c: Cidade, costa: XY[]): XY[] {
-  const [a, b] = [costa[0]!, costa[costa.length - 1]!]
-  const [L, A] = [larguraDa(c) + 40, alturaDa(c) + 40]
-  const cantos: Record<string, XY[]> = {
-    cima: [
-      [b[0], -40],
-      [a[0], -40],
-    ],
-    baixo: [
-      [b[0], A],
-      [a[0], A],
-    ],
-    esquerda: [
-      [-40, b[1]],
-      [-40, a[1]],
-    ],
-    direita: [
-      [L, b[1]],
-      [L, a[1]],
-    ],
-  }
-  return cantos[c.mar!]!
-}
-
 /**
  * Rios e mar são uma água só: primeiro todas as margens, depois toda a água, e as ondas saem de uma única malha.
  * Assim dois rios que se encontram viram um, repassar por cima não muda nada e a foz não tem emenda.
  */
-function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean, noEscuro?: typeof AGUA_ESCURA) {
-  if (!mao && !noEscuro) {
+function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean) {
+  if (!mao) {
     if (c.rios.length || c.mar) g.drawImage(aguaPintada(c, rios, larguras), 0, 0, larguraDa(c), alturaDa(c))
     return
   }
-  const margem = noEscuro?.margem ?? '#3b2a1a'
-  const cor = noEscuro?.agua ?? '#a9bcae'
-  const sobra = mao ? 10 : 0
+  const margem = '#3b2a1a'
+  const cor = '#a9bcae'
+  const sobra = 10
   const costa = c.mar ? costaDoMar(c.mar, 0, c).map((p): XY => [p.x, p.y]) : null
   rios.forEach((l, n) => riscar(g, l, margem, larguras[n]! + 14))
   if (costa) riscar(g, costa, margem, 14 - sobra)
@@ -259,14 +191,14 @@ function agua(g: Ctx, c: Cidade, rios: XY[][], larguras: number[], mao: boolean,
       riscar(
         g,
         costaDoMar(c.mar, adentro, c).map((p): XY => [p.x, p.y]),
-        mao ? `rgba(59,42,26,${forca * 0.7})` : `rgba(${noEscuro?.fundo ?? '20,52,72'},${forca * 0.45})`,
-        mao ? 1.6 : 26,
+        `rgba(59,42,26,${forca * 0.7})`,
+        1.6,
       )
   }
 
   const perto = rios.map((r) => r.map(([x, y]) => ({ x, y })))
   const naAgua = (p: Ponto) => noMar(c, p, -16) || perto.some((r, n) => distanciaAoTraco(p, r) < larguras[n]! / 2 - 11)
-  g.strokeStyle = noEscuro?.onda ?? (mao ? 'rgba(59,42,26,.5)' : 'rgba(220,240,235,.35)')
+  g.strokeStyle = 'rgba(59,42,26,.5)'
   g.lineWidth = 1.4
   for (let j = 0; j * 26 < alturaDa(c); j++)
     for (let i = 0; i * 62 < larguraDa(c); i++) {
@@ -338,7 +270,7 @@ export function calcamento(g: Ctx, ruas: XY[][], larguras: number[], pracas: Pec
 }
 
 /** O clarão pequeno do lampião, o sinal de um poste ligado durante o dia. */
-function brilho(g: CanvasRenderingContext2D, p: Peca, deCima: boolean) {
+export function brilho(g: CanvasRenderingContext2D, p: Peca, deCima: boolean) {
   const { chama, escala } = lampiaoDo(p, deCima)
   const raio = 7 * escala
   const v = g.createRadialGradient(chama.x, chama.y, 0, chama.x, chama.y, raio)
@@ -347,6 +279,28 @@ function brilho(g: CanvasRenderingContext2D, p: Peca, deCima: boolean) {
   v.addColorStop(1, 'rgba(255,140,40,0)')
   g.fillStyle = v
   g.fillRect(chama.x - raio, chama.y - raio, raio * 2, raio * 2)
+}
+
+/** O contorno no chão em volta da peça escolhida. */
+export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanvasElement, semTeto = false) {
+  g.beginPath()
+  if (semTeto) {
+    // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
+    g.arc(p.x, p.y, raioDaPeca(p) * 1.6 + 8, 0, 7)
+  } else if (CONSTRUCOES.includes(p.tipo)) {
+    const r = raioDaPeca(p) * 1.9 + 10
+    g.ellipse(p.x, p.y + r * 0.1, r, r * 0.72, 0, 0, 7)
+  } else {
+    const r = Math.max(26, raioDaPeca(p)) * 1.3 + 6
+    g.ellipse(p.x, p.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+  }
+  // Um contorno escuro por baixo separa a marca da grama e das ruas.
+  g.strokeStyle = 'rgba(15,10,5,.75)'
+  g.lineWidth = 11
+  g.stroke()
+  g.strokeStyle = destaque(tela)
+  g.lineWidth = 6
+  g.stroke()
 }
 
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
@@ -363,10 +317,16 @@ export function desenharCidade(
   deNoite = false,
   /** Desenha só este pedaço, na nitidez dele; sem ela, o mapa inteiro. */
   janela?: Janela,
+  /**
+   * A peça que o dedo está levando: o que fica em pé dela não é desenhado. O chão continua o de antes, para
+   * não ser refeito no meio do arrasto.
+   */
+  levada?: Peca,
 ) {
   // Enquanto as texturas não chegam (ou se não chegarem), a vista escura aparece sem elas.
   const escuro = c.visao === 'escuro' && texturasProntas()
-  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho, semNomes, deNoite, janela))
+  pedidos.set(canvas, () => desenharCidade(canvas, c, marcada, comGrade, semDesenho, semNomes, deNoite, janela, levada))
+  const fora = (p: Peca) => p === levada || !!semDesenho?.(p)
   if (c.visao === 'escuro' && !escuro)
     carregarTexturas().then(
       () => pedidos.get(canvas)?.(),
@@ -420,9 +380,11 @@ export function desenharCidade(
   const ruas = c.ruas.map((l) => curva(ateFora(l, c)))
   const rios = c.rios.map((l) => curva(ateFora(l, c)))
   const largurasDosRios = c.rios.map((l) => larguraDoTraco('rios', l))
-  agua(g, c, rios, largurasDosRios, mao, escuro ? AGUA_ESCURA : undefined)
+  const aguaReal = escuro ? aguaRealista(c, rios, largurasDosRios) : null
+  if (aguaReal) aguaReal.desenhar(g, aparece)
+  else agua(g, c, rios, largurasDosRios, mao)
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
-  const pracas = c.pecas.filter((p) => p.tipo === 'praca' && !escondida(c, p))
+  const pracas = c.pecas.filter((p) => p.tipo === 'praca' && p !== levada && !escondida(c, p))
   const largo = (p: Peca, sobra: number) => {
     const r = raioDaPeca(p)
     g.beginPath()
@@ -514,7 +476,7 @@ export function desenharCidade(
   const emPe = pincel(camada, visao, 99)
   if (cor)
     for (const p of c.pecas) {
-      if (p.tipo === 'praca' || p.tipo === 'horta' || escondida(c, p) || !aparece(p.x, p.y, alcanceDaPeca(p))) continue
+      if (p.tipo === 'praca' || p.tipo === 'horta' || p === levada || escondida(c, p) || !aparece(p.x, p.y, alcanceDaPeca(p))) continue
       const raio = raioDaPeca(p) * (p.tipo === 'arvore' ? 0.8 : 1.05)
       patio(g, cor, p.x, p.y + raio * 0.3, raio, raio * 0.62)
     }
@@ -526,7 +488,7 @@ export function desenharCidade(
   if (cor) for (const a of mata) if (aparece(a.x, a.y, ALCANCE_DA_ARVORE)) mancha(g, cor, a.x, a.y + 3, 24, 0.3)
 
   // A sombra das construções em 3D cai no chão, antes de tudo o que fica em pé. De noite não há sol.
-  const com3d = c.pecas.filter((p) => !escondida(c, p) && !semDesenho?.(p) && modelo(p, 'dia'))
+  const com3d = c.pecas.filter((p) => !escondida(c, p) && !fora(p) && modelo(p, 'dia'))
   if (!deNoite)
     for (const p of com3d) {
       const sombra = modelo(p, 'sombra')
@@ -540,31 +502,13 @@ export function desenharCidade(
 
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   const marcar = (g: CanvasRenderingContext2D) => {
-    if (!marcada) return
-    g.beginPath()
-    if (semDesenho?.(marcada)) {
-      // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
-      g.arc(marcada.x, marcada.y, raioDaPeca(marcada) * 1.6 + 8, 0, 7)
-    } else if (CONSTRUCOES.includes(marcada.tipo)) {
-      const r = raioDaPeca(marcada) * 1.9 + 10
-      g.ellipse(marcada.x, marcada.y + r * 0.1, r, r * 0.72, 0, 0, 7)
-    } else {
-      const r = Math.max(26, raioDaPeca(marcada)) * 1.3 + 6
-      g.ellipse(marcada.x, marcada.y + r * 0.2, r, r * 0.6, 0, 0, 7)
-    }
-    // Um contorno escuro por baixo separa a marca da grama e das ruas.
-    g.strokeStyle = 'rgba(15,10,5,.75)'
-    g.lineWidth = 11
-    g.stroke()
-    g.strokeStyle = destaque(canvas)
-    g.lineWidth = 6
-    g.stroke()
+    if (marcada) marcarPeca(g, marcada, canvas, semDesenho?.(marcada))
   }
   marcar(g)
 
   // O que fica em pé, de trás para a frente.
   const fila: [number, () => void][] = c.pecas
-    .filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !semDesenho?.(p) && aparece(p.x, p.y, alcanceDaPeca(p)))
+    .filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !fora(p) && aparece(p.x, p.y, alcanceDaPeca(p)))
     .map((p) => [
       p.y,
       () => {
@@ -609,7 +553,9 @@ export function desenharCidade(
         if (cor) enterrar(camada, cor, a.x, a.y + 7, 12, 4)
       },
     ])
-  if (escuro) for (const t of tralha(c, emPe.barril, (p) => !!modelo(p, 'dia'))) if (aparece(t.x, t.y, 60)) fila.push([t.y, () => t.desenhar(camada)])
+  if (escuro)
+    for (const t of tralha(c, emPe.barril, (p) => p === levada || !!modelo(p, 'dia')))
+      if (aparece(t.x, t.y, 60)) fila.push([t.y, () => t.desenhar(camada)])
   muralhaEmPe(
     g,
     camada,
@@ -643,24 +589,37 @@ export function desenharCidade(
       }
       sombraLonga(g, forma, escala)
     }
-    escurecer(camada, textura)
+    escurecer(camada, textura, !deNoite)
     g.save()
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.drawImage(camada.canvas, 0, 0)
     g.restore()
-    noite(g)
+    // De noite a base continua a apagada de antes; de dia entra o sol.
+    if (deNoite) noite(g)
+    else ensolarar(g)
   }
   if (deNoite)
     anoitecer({
+      modelos: comModelos,
       g,
       emPe: (camada === g ? canvas : camada.canvas) as HTMLCanvasElement,
       escala,
       visao,
-      pecas: c.pecas.filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !semDesenho?.(p)),
+      pecas: c.pecas.filter((p) => p.tipo !== 'praca' && !escondida(c, p) && !fora(p)),
       marca: marcada ? marcar : undefined,
       origem: [x0, y0],
       aparece,
     })
+  // A lua e os lampiões refletem na água: só onde ela está à vista, sem ponte, rua ou construção por cima.
+  if (deNoite && aguaReal)
+    aguaReal.refletir(
+      g,
+      c.pecas.filter((p) => p.tipo === 'poste' && !p.apagado && !escondida(c, p) && !fora(p)).map((p) => lampiaoDo(p, deCima).chao),
+      (x, y) =>
+        ruas.some((r, n) => distanciaAoTraco({ x, y }, emPontos([r])[0]!) < largurasDasRuas[n]! / 2 + 4) ||
+        c.pecas.some((p) => !escondida(c, p) && !fora(p) && Math.hypot(p.x - x, p.y - y) < raioDaPeca(p) * 1.5),
+      aparece,
+    )
 
   // Cada nome procura um canto em que não cubra outro nome nem uma construção.
   const emPeDeVerdade = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))
@@ -668,7 +627,7 @@ export function desenharCidade(
   const escritos: Chao[] = []
   g.font = '700 22px Alegreya, serif'
   for (const p of [...emPeDeVerdade].sort((a, b) => a.y - b.y)) {
-    if (semNomes || !p.nome || p.semNome) continue
+    if (semNomes || !p.nome || p.semNome || p === levada) continue
     const meia = g.measureText(p.nome).width / 2 + 4
     const onde = cantoDoNome(p, meia, escritos, casas, largura, altura)
     escritos.push(onde.caixa)

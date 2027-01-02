@@ -4,11 +4,13 @@
  */
 import {
   alturaDa,
+  cobreAConstrucao,
   CONSTRUCOES,
   larguraDa,
   larguraDoTraco,
   naMuralha,
   noMar,
+  plantaDaPeca,
   raioDaPeca,
   type ArvoreDaMata,
   type Cidade,
@@ -85,11 +87,13 @@ export function mataVisivel(
     praca: p.tipo === 'praca',
     alta: CONSTRUCOES.includes(p.tipo) || p.tipo === 'horta' || p.tipo === 'banca' || p.tipo === 'poco',
   }))
+  const plantas = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo)).map(plantaDaPeca)
   return c.mata.filter(
     (a) =>
       !noMar(c, a, 18) &&
       !aguas.some((t) => distanciaAoTraco(a, t.l) < t.folga) &&
       !naMuralha(c, { ...a, tipo: 'arvore', tamanho: 'm' }) &&
+      !plantas.some((r) => cobreAConstrucao(r, a)) &&
       !pecas.some((p) => {
         if (p.praca) return Math.hypot(a.x - p.x, (a.y - p.y) / 0.8) < p.raio + 10
         if (Math.hypot(a.x - p.x, a.y - p.y) < p.raio + 10) return true
@@ -102,7 +106,8 @@ export function mataVisivel(
 /** A borracha na floresta: o pedaço em volta do toque, ou (`inteiro`) a mancha toda em que ele caiu. */
 export function apagarMata(c: Cidade, p: Ponto, inteiro: boolean): Cidade {
   const perto = (a: Ponto, b: Ponto, d: number) => Math.hypot(a.x - b.x, a.y - b.y) <= d
-  if (!mataVisivel(c).some((a) => perto(a, p, 30))) return c
+  // A primeira conta é barata e poupa a segunda a cada passo da borracha.
+  if (!c.mata?.some((a) => perto(a, p, 30)) || !mataVisivel(c).some((a) => perto(a, p, 30))) return c
   let sobra = c.mata!.filter((a) => !perto(a, p, 32))
   if (inteiro) {
     const fila = c.mata!.filter((a) => perto(a, p, 32))

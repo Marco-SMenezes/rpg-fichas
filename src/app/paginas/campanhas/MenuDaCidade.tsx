@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { desenharPeca, pincel, type Visao } from '../../../mapas/casas'
 import { DA_ARVORE, GROSSURAS, TAMANHOS, TIPOS_DE_PECA, type ModeloDeArvore, type Peca, type TipoDePeca } from '../../../mapas/cidade'
 import { QUANTIDADES, type Quantidade } from '../../../mapas/floresta'
+import { carregarPeca, imagemDo, temModelo } from '../../../mapas/predios3d'
 import { folhasDoPortao } from '../../../mapas/muralhaEmPe'
 import { casaDoPortao, cobertoDeCima, pedacoDoMuro } from '../../../mapas/muralha'
 import { Icone } from '../../componentes/Icone'
@@ -11,7 +12,7 @@ import { Simbolo } from './IconesDoMapa'
 
 export type FerramentaDeCidade = 'mover' | 'peca' | 'ruas' | 'rios' | 'muralhas' | 'mata' | 'apagar'
 export type FormaDeMuralha = 'tracar' | 'retangulo' | 'torre' | 'portao' | 'coberto'
-export type FormaDeApagar = 'pedaco' | 'inteiro'
+export type FormaDeApagar = 'unidade' | 'traco' | 'inteiro'
 /** As teclas 1 a 7. A floresta veio depois: ficou com a 7, para as outras não mudarem. */
 export const ORDEM_DAS_FERRAMENTAS: FerramentaDeCidade[] = ['mover', 'peca', 'ruas', 'rios', 'muralhas', 'apagar', 'mata']
 
@@ -30,7 +31,7 @@ const LISTAS = {
   rios: 'Grossura do rio',
   muralhas: 'Muralha, torre e portão',
   mata: 'Quantas árvores e de que modelo',
-  apagar: 'O que apagar',
+  apagar: 'Como apagar',
 }
 type Lista = keyof typeof LISTAS
 
@@ -68,8 +69,8 @@ let folha: HTMLCanvasElement | null = null
 const MAIOR = Math.max(...TAMANHOS.map((t) => t.vezes))
 /** O que muda o desenho de um quadrinho; o resto é o de sempre. */
 export type Amostra = Pick<Peca, 'tipo'> & Partial<Pick<Peca, 'formato' | 'tamanho' | 'telhado' | 'parede' | 'semente'>>
-/** Desenha a peça numa folha grande, mede o que foi pintado e enquadra: nada fica cortado. */
-function enquadrar(g: CanvasRenderingContext2D, amostra: Amostra, visao: Visao, vezes: number) {
+/** Pinta numa folha grande, mede o que saiu e enquadra: nada fica cortado. */
+function enquadrar(g: CanvasRenderingContext2D, pintar: (f: CanvasRenderingContext2D) => void, vezes: number) {
   folha ??= Object.assign(document.createElement('canvas'), { width: FOLHA, height: FOLHA })
   const f = folha.getContext('2d', { willReadFrequently: true })
   if (!f) return
@@ -77,7 +78,7 @@ function enquadrar(g: CanvasRenderingContext2D, amostra: Amostra, visao: Visao, 
   f.clearRect(0, 0, FOLHA, FOLHA)
   // A folha tem 500 unidades do mapa, a 2 pontos cada, com a peça no meio.
   f.setTransform(2, 0, 0, 2, FOLHA / 2, FOLHA / 2)
-  desenharPeca(f, { x: 0, y: 0, giro: 0, formato: 'simples', semente: 4242, nome: '', ...amostra, tamanho: 'm' }, visao, 0, 0, 2)
+  pintar(f)
   const pontos = f.getImageData(0, 0, FOLHA, FOLHA).data
   let [x0, y0, x1, y1] = [FOLHA, FOLHA, -1, -1]
   for (let y = 0; y < FOLHA; y++)
@@ -93,7 +94,7 @@ function enquadrar(g: CanvasRenderingContext2D, amostra: Amostra, visao: Visao, 
 }
 
 /** A peça desenhada como no mapa. Com `tamanho`, o quadrinho encolhe junto, para comparar um com o outro. */
-export function DesenhoDaPeca({ visao, tamanho, ...amostra }: Amostra & { visao: Visao }) {
+export function DesenhoDaPeca({ visao, tamanho, realista, ...amostra }: Amostra & { visao: Visao; realista?: boolean }) {
   const { tipo, formato, telhado, parede, semente } = amostra
   const vezes = tamanho ? TAMANHOS.find((t) => t.tipo === tamanho)!.vezes / MAIOR : 1
   // A praça é chão: quem a desenha é o mapa, não o pincel das construções.
@@ -114,7 +115,34 @@ export function DesenhoDaPeca({ visao, tamanho, ...amostra }: Amostra & { visao:
       />
     )
   const chave = [tipo, visao, formato, telhado, parede, semente, vezes].join(' ')
-  return <Desenho chave={chave} meio={LADO / 2} desenhar={(g) => enquadrar(g, amostra, visao, vezes)} />
+  const peca: Peca = { x: 0, y: 0, giro: 0, formato: 'simples', semente: 4242, nome: '', ...amostra, tamanho: 'm' }
+  const desenhar = (g: CanvasRenderingContext2D) => enquadrar(g, (f) => desenharPeca(f, peca, visao, 0, 0, 2), vezes)
+  // No Realista a taverna que vem em 3D aparece no quadrinho como vai ficar no mapa.
+  if (realista && tipo === 'taverna' && temModelo(peca)) return <DesenhoEmTres peca={peca} deCima={ehDeCima(visao)} vezes={vezes} senao={desenhar} />
+  return <Desenho chave={chave} meio={LADO / 2} desenhar={desenhar} />
+}
+
+/** O quadrinho feito da imagem em 3D; até ela chegar (ou sem rede), vale o desenho. */
+function DesenhoEmTres({ peca, deCima, vezes, senao }: { peca: Peca; deCima: boolean; vezes: number; senao: (g: CanvasRenderingContext2D) => void }) {
+  const [, chegou] = useState(false)
+  const imagem = imagemDo(peca, deCima, 'dia')
+  useEffect(() => {
+    if (imagem) return
+    let vivo = true
+    carregarPeca(peca, deCima).then(
+      () => vivo && chegou(true),
+      () => undefined,
+    )
+    return () => {
+      vivo = false
+    }
+  }, [deCima, imagem])
+  const pintar = (g: CanvasRenderingContext2D) => {
+    if (!imagem) return senao(g)
+    // A imagem inteira cabe na folha de 500 unidades, com folga.
+    enquadrar(g, (f) => f.drawImage(imagem, -200, -200, 400, 400), vezes)
+  }
+  return <Desenho chave={`3d ${deCima} ${vezes} ${!!imagem}`} meio={LADO / 2} desenhar={pintar} />
 }
 
 function faixa(g: CanvasRenderingContext2D, beira: string, fundo: string, largura: number) {
@@ -135,6 +163,8 @@ interface Props {
   ferramenta: FerramentaDeCidade
   tipo: TipoDePeca
   visao: Visao
+  /** O visual Realista: a miniatura da taverna é a em 3D. */
+  realista?: boolean
   larguraDaRua: number
   larguraDoRio: number
   muralha: FormaDeMuralha
@@ -266,6 +296,12 @@ export function MenuDaCidade(p: Props) {
       ))}
     </svg>
   )
+  const riscando = (
+    <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
+      <path d="M3 22q6-14 12-6t10-6" fill="none" stroke="currentColor" strokeWidth={5} strokeLinecap="round" opacity={0.35} />
+      <path d="M19 6l8 8M27 6l-8 8" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" />
+    </svg>
+  )
   const pedaco = (inteiro: boolean) => (
     <svg className="mapa__amostra mapa__amostra--simbolo" viewBox="0 0 30 30" aria-hidden="true">
       {inteiro ? (
@@ -279,7 +315,7 @@ export function MenuDaCidade(p: Props) {
 
   const marca = (f: FerramentaDeCidade): ReactNode => {
     if (f === 'mover' || f === 'apagar') return <Simbolo tipo={f} />
-    if (f === 'peca') return <DesenhoDaPeca tipo={p.tipo} visao={p.visao} />
+    if (f === 'peca') return <DesenhoDaPeca tipo={p.tipo} visao={p.visao} realista={p.realista} />
     if (f === 'ruas') return rua(p.larguraDaRua / 1.6)
     if (f === 'rios') return rio(p.larguraDoRio / 1.6)
     if (f === 'mata') return bosque(p.modelo, ARVORES_NO_ICONE[p.quantidade])
@@ -300,7 +336,9 @@ export function MenuDaCidade(p: Props) {
     switch (qual) {
       case 'peca':
         return TIPOS_DE_PECA.map((t) =>
-          escolha(t.tipo, t.nome, p.tipo === t.tipo, <DesenhoDaPeca tipo={t.tipo} visao={p.visao} />, () => p.aoEscolherTipo(t.tipo)),
+          escolha(t.tipo, t.nome, p.tipo === t.tipo, <DesenhoDaPeca tipo={t.tipo} visao={p.visao} realista={p.realista} />, () =>
+            p.aoEscolherTipo(t.tipo),
+          ),
         )
       case 'ruas':
         return GROSSURAS.ruas.map((g) =>
@@ -333,7 +371,8 @@ export function MenuDaCidade(p: Props) {
         ]
       case 'apagar':
         return [
-          escolha('pedaco', 'Um pedaço', p.apagar === 'pedaco', pedaco(false), () => p.aoEscolherApagar('pedaco')),
+          escolha('unidade', 'Por unidade', p.apagar === 'unidade', pedaco(false), () => p.aoEscolherApagar('unidade')),
+          escolha('traco', 'Por traço', p.apagar === 'traco', riscando, () => p.aoEscolherApagar('traco')),
           escolha('inteiro', 'Inteiro', p.apagar === 'inteiro', pedaco(true), () => p.aoEscolherApagar('inteiro')),
         ]
     }

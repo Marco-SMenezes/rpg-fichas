@@ -279,10 +279,9 @@ export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
   return chao
 }
 
-/** O calçamento das ruas e o das praças, e as cores da água à noite. */
+/** O calçamento das ruas e o das praças. */
 export const pedraDaRua = (g: Ctx) => azulejo(g, tingir('calcada', '#8d857a', 0.9), 62)
 export const pedraDaPraca = (g: Ctx) => azulejo(g, tingir('praca', '#8f877a', 0.9), 66)
-export const AGUA_ESCURA = { margem: '#1d1810', agua: '#24383a', fundo: '8,16,20', onda: 'rgba(150,180,180,.16)' }
 
 /** A textura e a luz de uma água de telhado, já recortada nela: é o que dá volume visto de cima. */
 export function telhaEscura(g: Ctx, pontos: XY[], a: XY, b: XY) {
@@ -332,8 +331,8 @@ export function sombraLonga(g: Ctx, camada: HTMLCanvasElement, pixels: number) {
   g.restore()
 }
 
-/** Cores apagadas e escuras, com manchas de tempo. */
-export function escurecer(camada: Ctx, textura: DOMMatrix) {
+/** Cores apagadas e escuras, com manchas de tempo. `aoSol` deixa quase como veio: de dia a pátina é leve. */
+export function escurecer(camada: Ctx, textura: DOMMatrix, aoSol = false) {
   const c = camada.canvas
   const original = tela(c.width, c.height)
   original.getContext('2d')!.drawImage(c, 0, 0)
@@ -348,18 +347,38 @@ export function escurecer(camada: Ctx, textura: DOMMatrix) {
   // Onde a peça é meio transparente (as sombras), a tinta de cima entraria no lugar da cor dela e a sombra
   // sairia clara: somar a camada nela mesma a deixa quase opaca, e o recorte no fim devolve a transparência.
   for (let i = 0; i < 8; i++) camada.drawImage(original, 0, 0)
-  cobrir('saturation', '#808080', 0.3)
-  cobrir('multiply', '#cbc7c8')
+  cobrir('saturation', '#808080', aoSol ? 0.06 : 0.3)
+  cobrir('multiply', aoSol ? '#f6f3ee' : '#cbc7c8')
   const sujeira = azulejo(camada, tingir('terra', '#e4e4e4', 0.35), 144)
   sujeira.setTransform(textura.multiply(new DOMMatrix().scale(144 / 256)))
-  cobrir('multiply', sujeira)
+  cobrir('multiply', sujeira, aoSol ? 0.5 : 1)
   camada.globalAlpha = 1
   camada.globalCompositeOperation = 'destination-in'
   camada.drawImage(original, 0, 0)
   camada.restore()
 }
 
-/** A luz do conjunto: um pouco mais fria, com as bordas escuras. */
+/**
+ * O sol do meio do dia, sobre o mapa já montado: o desenho somado nele mesmo abre as sombras e os meios-tons sem
+ * lavar o preto, e um banho quente e fraco tira o cinza de tempo nublado.
+ */
+export function ensolarar(g: Ctx) {
+  const { width, height } = g.canvas
+  const copia = tela(width, height)
+  copia.getContext('2d')!.drawImage(g.canvas, 0, 0)
+  g.save()
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.globalCompositeOperation = 'screen'
+  g.globalAlpha = 0.55
+  g.drawImage(copia, 0, 0)
+  g.globalCompositeOperation = 'soft-light'
+  g.globalAlpha = 0.45
+  g.fillStyle = '#ffdf9a'
+  g.fillRect(0, 0, width, height)
+  g.restore()
+}
+
+/** A base sobre a qual a noite é pintada: um pouco mais fria, com as bordas escuras. */
 export function noite(g: Ctx) {
   g.save()
   g.globalCompositeOperation = 'multiply'
