@@ -29,19 +29,7 @@ import { anoitecer } from './noiteDaCidade'
 import { carregarModelos, esperandoModelo, imagemDo, lampiaoDo, nivelPara, quadroDo, temModelo } from './predios3d'
 import { aguaRealista } from './aguaRealista'
 import { formaDaAgua, foraDoMapa, RES_DA_AGUA } from './formaDaAgua'
-import {
-  carregarTexturas,
-  chaoEscuro,
-  escurecer,
-  ensolarar,
-  noite,
-  pedraDaPraca,
-  pedraDaRua,
-  sombraLonga,
-  telhaEscura,
-  texturasProntas,
-  tralha,
-} from './escuro'
+import { carregarTexturas, chaoEscuro, escurecer, ensolarar, noite, pedraDaRua, sombraLonga, telhaEscura, texturasProntas, tralha } from './escuro'
 import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
 import { cantoDoNome } from './nomes'
@@ -225,11 +213,11 @@ function sombraMacia(levas: { largura: number; trechos: XY[][] }[], largura: num
   tela.height = Math.round(altura * POUCO)
   const s = tela.getContext('2d')!
   s.scale(POUCO, POUCO)
-  s.translate(8, 13)
+  s.translate(13, 19)
   s.lineCap = 'butt'
   s.lineJoin = 'round'
-  s.strokeStyle = 'rgba(3,12,18,.5)'
-  for (const sobra of [10, -2])
+  s.strokeStyle = 'rgba(3,12,18,.42)'
+  for (const sobra of [22, 10, -2])
     for (const { largura: w, trechos } of levas) {
       s.lineWidth = w + sobra
       for (const t of trechos) {
@@ -297,6 +285,39 @@ export function calcamento(g: Ctx, ruas: XY[][], larguras: number[], pracas: Pec
     g.ellipse(i * PASSO + (s % 7) - 3, j * PASSO + ((s * 3) % 7) - 3, 3.2, 2.2, s, 0, 7)
     g.fill()
   }
+}
+
+/**
+ * O calçamento do Realista: passadas cada vez mais estreitas e fortes, sem contorno. Vale para as ruas e para a
+ * praça, que assim saem com a mesma pedra e a mesma beira.
+ */
+const PASSADAS = [
+  [1.35, 0.22],
+  [1.1, 0.45],
+  [0.85, 0.8],
+] as const
+/** Quanto a beira da praça varia entre uma passada e outra: como a de uma rua média. */
+const BEIRA_DA_PRACA = 44
+const SOMBRA_DO_CALCAMENTO = 'rgba(70,52,32,.2)'
+
+export function pracasRealistas(g: Ctx, pracas: Peca[], aoSol: boolean) {
+  if (!pracas.length) return
+  const elipse = (p: Peca, sobra: number) => {
+    const r = raioDaPeca(p)
+    g.beginPath()
+    g.ellipse(p.x, p.y, r + sobra, r * 0.8 + sobra, 0, 0, 7)
+    g.fill()
+  }
+  g.save()
+  g.fillStyle = pedraDaRua(g, aoSol)
+  for (const [vezes, forca] of PASSADAS) {
+    g.globalAlpha = forca
+    for (const p of pracas) elipse(p, ((vezes - 1) * BEIRA_DA_PRACA) / 2)
+  }
+  g.globalAlpha = 1
+  g.fillStyle = SOMBRA_DO_CALCAMENTO
+  for (const p of pracas) elipse(p, -BEIRA_DA_PRACA / 4)
+  g.restore()
 }
 
 /** O clarão pequeno do lampião, o sinal de um poste ligado durante o dia. */
@@ -474,21 +495,11 @@ export function desenharCidade(
   else agua(g, c, rios, largurasDosRios, mao)
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
   const pracas = c.pecas.filter((p) => p.tipo === 'praca' && p !== levada && !escondida(c, p))
-  const largo = (p: Peca, sobra: number) => {
-    const r = raioDaPeca(p)
-    g.beginPath()
-    g.ellipse(p.x, p.y, r + sobra, r * 0.8 + sobra, 0, 0, 7)
-    g.fill()
-  }
   const largurasDasRuas = c.ruas.map((l) => larguraDoTraco('ruas', l))
   if (escuro) {
-    // A rua se mistura com o chão: passadas cada vez mais estreitas e fortes, sem contorno.
+    // A rua se mistura com o chão.
     const pedra = pedraDaRua(g, !deNoite)
-    for (const [vezes, forca] of [
-      [1.35, 0.22],
-      [1.1, 0.45],
-      [0.85, 0.8],
-    ] as const) {
+    for (const [vezes, forca] of PASSADAS) {
       g.globalAlpha = forca
       for (const [n, l] of ruas.entries()) {
         caminho(g, l)
@@ -498,16 +509,13 @@ export function desenharCidade(
       }
     }
     g.globalAlpha = 1
-    ruas.forEach((l, n) => riscar(g, l, 'rgba(70,52,32,.2)', largurasDasRuas[n]! * 0.45))
+    ruas.forEach((l, n) => riscar(g, l, SOMBRA_DO_CALCAMENTO, largurasDasRuas[n]! * 0.45))
     // A água volta por cima da rua, e pedra da beira não fica no meio do caminho.
     const pontos = ruas.map((r) => r.map(([x, y]) => ({ x, y })))
     const naRua = (x: number, y: number) => pontos.some((r, n) => distanciaAoTraco({ x, y }, r) < largurasDasRuas[n]! * 0.6)
     aguaReal?.superficie(g, aparece, naRua, ruas.length > 0)
     // A praça é chão firme mesmo na beira: fica inteira.
-    g.globalAlpha = 0.85
-    g.fillStyle = pedraDaPraca(g, !deNoite)
-    for (const p of pracas) largo(p, 0)
-    g.globalAlpha = 1
+    pracasRealistas(g, pracas, !deNoite)
   }
   if (!escuro) calcamento(g, ruas, largurasDasRuas, pracas, mao)
 

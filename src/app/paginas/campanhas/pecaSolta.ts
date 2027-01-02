@@ -1,7 +1,7 @@
 /** Uma peça sozinha num fundo transparente, na luz da hora e com o contorno: a prévia e a peça que o dedo leva. */
-import { anguloDa, porteDaPeca, raioDaPeca, type Cidade, type Peca } from '../../../mapas/cidade'
+import { anguloDa, porteDaPeca, type Cidade, type Peca } from '../../../mapas/cidade'
 import { desenharPeca } from '../../../mapas/casas'
-import { brilho, marcarPeca } from '../../../mapas/desenhoCidade'
+import { brilho, calcamento, marcarPeca, pracasRealistas } from '../../../mapas/desenhoCidade'
 import { ensolarar, escurecer, telhaEscura, texturasProntas } from '../../../mapas/escuro'
 import { anoitecerSolta } from '../../../mapas/noiteDaCidade'
 import { imagemDo, nivelPara, paredesDe, quadroDo, temModelo } from '../../../mapas/predios3d'
@@ -39,10 +39,9 @@ export function desenharSolta(
     g.drawImage(nivelPara(pronta, q.lado * escala), q.x, q.y, q.lado, q.lado)
     if (de.tipo === 'poste' && !de.apagado && !deNoite) brilho(g, de, !!cidade.deCima)
   } else if (de.tipo === 'praca') {
-    g.beginPath()
-    g.ellipse(de.x, de.y, raioDaPeca(de), raioDaPeca(de) * 0.8, 0, 0, 7)
-    g.fillStyle = cidade.visao === 'mao' ? '#d4bd8c' : escuro ? '#6d675d' : '#bfa67a'
-    g.fill()
+    // A praça entra já com o calçamento: uma mancha lisa por cima do mapa parecia uma bola cinza.
+    if (escuro && texturasProntas()) pracasRealistas(g, [de], !deNoite)
+    else calcamento(g, [], [], [de], cidade.visao === 'mao')
   } else {
     const porte = porteDaPeca(de.tipo)
     const telhas = escuro && texturasProntas() ? telhaEscura : undefined
