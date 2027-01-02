@@ -2787,7 +2787,7 @@ export function pincel(g: Ctx, visao: Visao, semente: number, cores: keyof typeo
         bola(9.6, 24, 2.6, '#25221f')
         if (!cima) {
           const [x, y] = no(9.6 * v, 0, 29 * v)
-          g.fillStyle = p.apagado ? '#2b3036' : '#d9a752'
+          g.fillStyle = p.acesoDeDia ? '#d9a752' : '#2b3036'
           g.fillRect(x - 2.2 * v, y, 4.4 * v, 4.6 * v * cos)
         }
         return bola(9.6, 30, 3, '#25221f')
