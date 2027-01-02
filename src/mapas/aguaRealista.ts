@@ -1,10 +1,10 @@
 /**
- * Rio e mar no visual Realista: água com fundo raso que vai escurecendo, sombra da barranca, correnteza na
- * superfície, lama molhada e terra até a grama, seixos e capim na beira. A forma é a mesma do visual Normal.
- * A parte cara é guardada e só muda com a água; os brilhos e as pedras são desenhados a cada vez, para saírem
- * nítidos de perto. Nada aqui tem traço nem contorno: brilho, sombra e reflexo são manchas esfumadas.
+ * Rio e mar no visual Realista: água com fundo raso que vai escurecendo, sombra da barranca, ondulações que
+ * acompanham a beira, lama molhada e terra até a grama, seixos e capim na beira. A forma é a mesma do visual Normal.
+ * A parte cara é guardada e só muda com a água; as pedras são desenhadas a cada vez, para saírem
+ * nítidas de perto. Nada aqui tem traço nem contorno: brilho, sombra e reflexo são manchas esfumadas.
  */
-import { alturaDa, costaDoMar, larguraDa, type Cidade } from './cidade'
+import { alturaDa, larguraDa, type Cidade } from './cidade'
 import { fbm, mistura } from './desenhoRegiao'
 import { formaDaAgua, RES_DA_AGUA } from './formaDaAgua'
 
@@ -23,17 +23,6 @@ interface Pedra {
   r: number
   giro: number
   cor: string
-}
-interface Risco {
-  x: number
-  y: number
-  /** A direção da correnteza, em unidade. */
-  u: number
-  v: number
-  comprimento: number
-  curva: number
-  claro: boolean
-  forca: number
 }
 interface Tufo {
   x: number
@@ -138,6 +127,10 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
         cor = manso > 0 ? mistura(cor, [112, 146, 156], manso * 1.1) : mistura(cor, [8, 24, 32], -manso * 1.1)
         const miudo = (fbm(X / 9, Y / 4.5, 2) - 0.37) * 22
         cor = [cor[0]! + miudo, cor[1]! + miudo, cor[2]! + miudo]
+        // Ondulações que acompanham a beira, em pedaços: saem da distância até a margem, sem ângulo sorteado.
+        const onda = Math.sin(((beira(X, Y) + (fbm(X / 27 + 31, Y / 27, 3) - 0.44) * 10) / 13) * Math.PI * 2)
+        const trecho = entre(0.38, 0.54, fbm(X / 31 + 61, Y / 31, 3)) * entre(4, 11, s) * (1 - entre(34, 84, s))
+        cor = onda > 0 ? mistura(cor, [148, 184, 188], onda ** 3 * trecho * 0.25) : mistura(cor, [8, 24, 32], -(onda ** 3) * trecho * 0.22)
         // A barranca do lado do sol (cima, esquerda) faz sombra na água.
         const sombra = Math.max(1 - entre(-2, 5, beira(X - 6, Y - 8)), (1 - entre(-2, 7, beira(X - 11, Y - 15))) * 0.6)
         cor = mistura(cor, [10, 18, 18], sombra * 0.55 * entre(0, 3, s))
@@ -175,53 +168,6 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
       else if (s < -6 && sorte < (cascalho < 0.44 ? 0.3 : 0.08)) tufos.push({ x, y, alto: 5 + R() * 6, semente: Math.floor(R() * 1e6) })
     }
 
-  // A correnteza: brilhos compridos no sentido do rio; no mar, ao longo da costa.
-  const riscos: Risco[] = []
-  const R = sorteio(91)
-  const riscar = (l: XY[], meia: number, porTrecho: number, minimo: number) => {
-    let sobra = 0
-    for (let i = 1; i < l.length; i++) {
-      const [[ax, ay], [bx, by]] = [l[i - 1]!, l[i]!]
-      const d = Math.hypot(bx - ax, by - ay)
-      if (!d) continue
-      const [u, v] = [(bx - ax) / d, (by - ay) / d]
-      for (sobra += d; sobra >= 12; sobra -= 12)
-        for (let n = 0; n < porTrecho; n++) {
-          const ao = R() * d
-          const lado = (R() * 2 - 1) * meia
-          const x = ax + u * ao - v * lado
-          const y = ay + v * ao + u * lado
-          const claro = R() < 0.6
-          // Cada ondulação sai um pouco atravessada: todas no mesmo sentido pareceriam chuva.
-          const torce = (R() - 0.5) * 1.1
-          const [co, si] = [Math.cos(torce), Math.sin(torce)]
-          const risco = {
-            x,
-            y,
-            u: u * co - v * si,
-            v: u * si + v * co,
-            comprimento: 4 + R() * 10,
-            curva: (R() - 0.5) * 5,
-            claro,
-            forca: 0.06 + R() * 0.12,
-          }
-          // O brilho inteiro fica na água, com as duas pontas: não há recorte na hora de desenhar.
-          const [px, py] = [risco.u * risco.comprimento * 1.1, risco.v * risco.comprimento * 1.1]
-          const dentro = beira(x, y) > minimo && beira(x + px, y + py) > 2 && beira(x - px, y - py) > 2
-          if (x > -20 && y > -20 && x < L + 20 && y < A + 20 && dentro) riscos.push(risco)
-        }
-    }
-  }
-  rios.forEach((l, n) => riscar(l, larguras[n]! * 0.55, Math.max(1, Math.round(larguras[n]! / 24)), 6))
-  if (c.mar)
-    for (const adentro of [14, 32, 52, 76, 104, 136])
-      riscar(
-        costaDoMar(c.mar, adentro, c).map((p): XY => [p.x, p.y]),
-        12,
-        1,
-        9,
-      )
-
   // Só a água, já recortada: posta por cima da rua, devolve o leito sem outra camada a cada desenho.
   const soAgua = document.createElement('canvas')
   soAgua.width = tela.width
@@ -233,7 +179,7 @@ function pintar(c: Cidade, rios: XY[][], larguras: number[]) {
 
   const naAgua = (x: number, y: number) => x > 0 && y > 0 && x < L && y < A && beira(x, y) > 4
   const alagado = (x: number, y: number) => x > 0 && y > 0 && x < L && y < A && beira(x, y) > -2
-  return { tela, soAgua, leito, pedras, tufos, riscos, naAgua, alagado, L, A }
+  return { tela, soAgua, leito, pedras, tufos, naAgua, alagado, L, A }
 }
 
 let guardada: { chave: string; pintura: ReturnType<typeof pintar> } | null = null
@@ -242,7 +188,7 @@ export function aguaRealista(c: Cidade, rios: XY[][], larguras: number[]) {
   if (!c.rios.length && !c.mar) return null
   const chave = JSON.stringify([c.rios, c.mar, larguraDa(c), alturaDa(c), larguras])
   if (guardada?.chave !== chave) guardada = { chave, pintura: pintar(c, rios, larguras) }
-  const { tela, soAgua, leito, pedras, tufos, riscos, naAgua, alagado, L, A } = guardada.pintura
+  const { tela, soAgua, leito, pedras, tufos, naAgua, alagado, L, A } = guardada.pintura
 
   return {
     alagado,
@@ -256,19 +202,11 @@ export function aguaRealista(c: Cidade, rios: XY[][], larguras: number[]) {
     fundo(g: Ctx) {
       g.drawImage(tela, 0, 0, L, A)
     },
-    /** O que vem depois das ruas: o leito por cima delas (ali é a ponte), os brilhos, as pedras e o capim. */
+    /** O que vem depois das ruas: o leito por cima delas (ali é a ponte), as pedras e o capim. */
     superficie(g: Ctx, aparece: Aparece, naRua: (x: number, y: number) => boolean, comRuas: boolean) {
       g.save()
       g.lineCap = 'round'
       if (comRuas) g.drawImage(soAgua, 0, 0, L, A)
-      // Os brilhos e as sombras da superfície.
-      for (const r of riscos) {
-        if (!aparece(r.x, r.y, 30)) continue
-        const giro = Math.atan2(r.v, r.u)
-        const [longo, largo] = [r.comprimento * 1.5, 3.4 + Math.abs(r.curva) * 0.8]
-        if (r.claro) mancha(g, '178,208,204', r.x, r.y, longo, largo, giro, r.forca * 1.15)
-        else mancha(g, '5,18,24', r.x, r.y, longo, largo * 1.2, giro, r.forca * 1.8)
-      }
       for (const p of pedras) {
         if (!aparece(p.x, p.y, 14) || naRua(p.x, p.y)) continue
         mancha(g, '12,10,6', p.x + p.r * 0.35, p.y + p.r * 0.45, p.r * 1.7, p.r * 1.35, p.giro, 0.6)
@@ -294,17 +232,12 @@ export function aguaRealista(c: Cidade, rios: XY[][], larguras: number[]) {
       g.restore()
     },
     /**
-     * De noite: o luar em manchas frias e o reflexo quente e esfumado dos lampiões perto da margem. `coberto`
-     * diz se há algo por cima da água a até `folga` do ponto.
+     * De noite: só o reflexo quente e esfumado dos lampiões perto da margem; longe da luz a água fica lisa.
+     * `coberto` diz se há algo por cima da água a até `folga` do ponto.
      */
     refletir(g: Ctx, lampioes: { x: number; y: number }[], coberto: (x: number, y: number, folga: number) => boolean, aparece: Aparece) {
       g.save()
       g.globalCompositeOperation = 'screen'
-      for (let i = 0; i < riscos.length; i += 4) {
-        const r = riscos[i]!
-        if (!r.claro || !aparece(r.x, r.y, 30) || coberto(r.x, r.y, r.comprimento)) continue
-        mancha(g, '150,182,232', r.x, r.y, r.comprimento * 1.3, 3.5, Math.atan2(r.v, r.u), r.forca * 1.4)
-      }
       for (const [n, { x, y }] of lampioes.entries()) {
         if (!aparece(x, y, 170)) continue
         const R = sorteio(n * 131 + 7)

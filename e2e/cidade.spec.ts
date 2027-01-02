@@ -659,3 +659,33 @@ test('girar e soltar são desenhados fora da tela principal, sem o desenhista fa
   }
   expect(falhas).toEqual([])
 })
+
+test('o risco de prévia sai da tela quando o rio e a rua aparecem no mapa', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  const tela = page.getByRole('img', { name: 'Mapa Cidade 1' })
+  await expect(tela).toBeVisible()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { ruas: unknown[]; rios: unknown[] } }).dados
+  const riscar = async (y: number) => {
+    await tela.scrollIntoViewIfNeeded()
+    const q = (await tela.boundingBox())!
+    await page.mouse.move(q.x + q.width * 0.45, q.y + q.height * y)
+    await page.mouse.down()
+    await page.mouse.move(q.x + q.width * 0.65, q.y + q.height * (y + 0.05), { steps: 5 })
+    await page.mouse.move(q.x + q.width * 0.9, q.y + q.height * y, { steps: 5 })
+    await page.mouse.up()
+  }
+  for (const [nome, chave, y] of [
+    ['Rio', 'rios', 0.3],
+    ['Rua', 'ruas', 0.5],
+  ] as const) {
+    await page.getByRole('button', { name: nome, exact: true }).click()
+    await riscar(y)
+    await expect.poll(() => dados()[chave].length).toBe(1)
+    await expect(page.locator('.regiao__risco')).toHaveCount(0)
+  }
+  expect(erros).toEqual([])
+})

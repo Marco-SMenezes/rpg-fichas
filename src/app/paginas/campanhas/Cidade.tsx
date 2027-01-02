@@ -1,5 +1,6 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
 import { desenharPeca } from '../../../mapas/casas'
+import { useTraco } from './usarTraco'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
 import { ArrastoNaCidade, deslocar, janelaDoRemendo, type Remendo } from './ArrastoNaCidade'
 import { carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
@@ -54,6 +55,7 @@ import type { Mapa } from '../../../mapas/mapa'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
 import { pecasTrocadas, repintarCidade, type Desenho } from '../../../mapas/repintar'
 import { colar, desligar, haDesenhista, pedirDesenho, TROCADO } from '../../../mapas/pintor'
+import { carregarTexturas } from '../../../mapas/escuro'
 import { porMata, RAIO_DO_PINCEL, type Quantidade } from '../../../mapas/floresta'
 import type { Ponto } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
@@ -115,7 +117,8 @@ export function EditorDeCidade({
   const [nome, setNome] = useState(salva.nome)
   const [ferramenta, setFerramenta] = useState<FerramentaDeCidade>(salva.dados.pecas.length ? 'mover' : 'peca')
   const [tipo, setTipo] = useState<TipoDePeca>('casa')
-  const [traco, setTraco] = useState<Ponto[]>([])
+  const risco = useTraco<Ponto>()
+  const { traco } = risco
   // Onde a construção entraria, para a prévia.
   const [sobre, setSobre] = useState<Ponto | null>(null)
   /** O giro com que a próxima peça vai entrar. */
@@ -209,6 +212,7 @@ export function EditorDeCidade({
   /** O mapa novo está na tela. O que estava por cima dele sai, menos a peça que o dedo ainda leva. */
   const chegou = (agora: Desenho) => {
     desenhado.current = agora
+    risco.desenhado()
     const l = levando.current
     setArrasto(l?.andou ? { de: l.de, peca: l.de } : null)
     // Já deixa pronto o remendo da escolhida: girar de novo aparece na hora.
@@ -256,6 +260,10 @@ export function EditorDeCidade({
     )
   }, [cidade, pronto, escolhida, interiores, deNoite])
   useEffect(() => desligar, [])
+  // O desenhista tem as texturas dele; o que a tela põe por cima do mapa (a praça que muda) precisa delas aqui.
+  useEffect(() => {
+    if (cidade.visao === 'escuro') carregarTexturas().catch(() => undefined)
+  }, [cidade.visao])
 
   // No quadriculado só cabem os quatro lados.
   const giroNovo = cidade.grade ? (Math.round(giroDaPrevia / 90) * 90) % 360 : giroDaPrevia
@@ -379,7 +387,7 @@ export function EditorDeCidade({
       return
     }
     e.currentTarget.setPointerCapture(e.pointerId)
-    if (tracando) setTraco([p])
+    if (tracando) risco.comecar(p)
     else if (ferramenta === 'apagar') borracha.current = { antes: cidade, onde: p, inicio: p, andou: false }
     else if (ferramenta === 'peca') {
       const tocada = pecaEm(cidade, p)
@@ -392,7 +400,7 @@ export function EditorDeCidade({
     if (!levando.current && e.isPrimary && (e.pointerType !== 'touch' || e.currentTarget.hasPointerCapture(e.pointerId))) setSobre(ponto(e))
     if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     const p = ponto(e)
-    if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
+    if (tracando) return risco.seguir(p)
     const b = borracha.current
     if (b) {
       // Por unidade vale o toque: arrastar longe não apaga nada.
@@ -441,12 +449,18 @@ export function EditorDeCidade({
   }
   const soltou = (e: PointerEvent) => {
     if (e.pointerType === 'touch') setSobre(null)
-    if (!e.isPrimary || e.button !== 0 || espaco) return
+    if (!e.isPrimary) return
+    // Solto com o espaço ou outro botão, o traço não vale, mas também não fica na tela.
+    if (e.button !== 0 || espaco) return risco.limpar()
+    risco.soltar()
     const l = levando.current
     levando.current = null
     const b = borracha.current
     borracha.current = null
-    if (mouse.arrastou() || pincou.current) return setArrasto(null)
+    if (mouse.arrastou() || pincou.current) {
+      risco.limpar()
+      return setArrasto(null)
+    }
     const p = ponto(e)
     if (ferramenta === 'mover') {
       if (l?.andou) return largar(l)
@@ -463,7 +477,7 @@ export function EditorDeCidade({
       if (ferramenta === 'mata' && quantidade === 'uma') {
         const nova = porPeca(cidade, { ...p, tipo: 'arvore', formato: modelo, semente: sortear() })
         if (!mudar(nova)) {
-          setTraco([])
+          risco.limpar()
           setAviso(
             sobreConstrucao(cidade, { ...nova0(p), tipo: 'arvore', ...(cidade.grade && encaixar(p, { tipo: 'arvore', tamanho: 'm' }, cidade)) })
               ? NA_CASA
@@ -473,7 +487,7 @@ export function EditorDeCidade({
         return
       }
       if (ferramenta === 'mata') {
-        if (!mudar(porMata(cidade, [...traco, p], quantidade, modelo))) setTraco([])
+        if (!mudar(porMata(cidade, [...traco, p], quantidade, modelo))) risco.limpar()
         return
       }
       const nova =
@@ -481,7 +495,7 @@ export function EditorDeCidade({
           ? retanguloDeMuralha(cidade, traco[0]!, p)
           : tracarNaCidade(cidade, ferramenta, [...traco, p], ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : undefined)
       if (!mudar(nova)) {
-        setTraco([])
+        risco.limpar()
         // Riscar em cima de uma rua não muda nada: o aviso diz por quê.
         if (ferramenta === 'ruas' && Math.hypot(p.x - traco[0]!.x, p.y - traco[0]!.y) >= 30) setAviso(RUA_REPETIDA)
       }
@@ -529,7 +543,7 @@ export function EditorDeCidade({
     if (!p) setEditando(false)
   }
   const cancelou = () => {
-    setTraco([])
+    risco.limpar()
     setArrasto(null)
     if (borracha.current) setCidade(borracha.current.antes)
     levando.current = null
@@ -958,6 +972,7 @@ export function EditorDeCidade({
                 onPointerMove={andou}
                 onPointerUp={soltou}
                 onPointerCancel={cancelou}
+                onLostPointerCapture={risco.perdeu}
                 onPointerLeave={() => setSobre(null)}
               />
               <LupaDaCidade

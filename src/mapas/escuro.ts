@@ -5,7 +5,6 @@
  */
 import { ehDeCima } from './visao'
 import calcada from './texturas/calcada.jpg'
-import praca from './texturas/praca.jpg'
 import telhado from './texturas/telhado.jpg'
 import terra from './texturas/terra.jpg'
 import {
@@ -29,7 +28,7 @@ import { distanciaAoTraco, type Ponto } from './regiao'
 type Ctx = CanvasRenderingContext2D
 type XY = [number, number]
 
-const ARQUIVOS = { calcada, praca, telhado, terra }
+const ARQUIVOS = { calcada, telhado, terra }
 type Textura = keyof typeof ARQUIVOS
 
 const imagens = new Map<Textura, Imagem>()
@@ -249,29 +248,6 @@ function desgastar(g: Ctx, c: Cidade) {
   })
 }
 
-/** O clarão de calçamento em volta de cada praça, que a praça cobre no meio. */
-function beirarPracas(g: Ctx, c: Cidade) {
-  const pracas = c.pecas.filter((p) => p.tipo === 'praca' && alcanca(p.x, p.y, raioDaPeca(p) * 1.3))
-  if (!pracas.length) return
-  const molde = forma()
-  const f = molde.g
-  for (const p of pracas) {
-    const raio = raioDaPeca(p) * 1.3
-    const m = f.createRadialGradient(p.x, p.y, raio * 0.5, p.x, p.y, raio)
-    m.addColorStop(0, 'rgba(0,0,0,1)')
-    m.addColorStop(1, 'rgba(0,0,0,0)')
-    f.fillStyle = m
-    f.fillRect(p.x - raio, p.y - raio, raio * 2, raio * 2)
-  }
-  recortado(g, molde.t, (t) => {
-    t.fillStyle = azulejo(t, tingir('calcada', '#77716a', 0.8), 62)
-    t.fillRect(0, 0, L, A)
-    manchas(t, 260, [40, 34, 24, 0.4], 14, 70, 21)
-    manchas(t, 90, [176, 164, 140, 0.2], 14, 50, 33)
-    manchas(t, 120, [70, 78, 40, 0.3], 8, 30, 41)
-  })
-}
-
 /** Até onde a terra batida e a grama gasta de uma construção chegam, contando a trilha da porta. */
 function alcanceDoGasto(p: Peca) {
   const [l, d] = PLANTAS[p.tipo]!
@@ -285,17 +261,11 @@ function pintarChao(g: Ctx, c: Cidade) {
   manchas(g, 160, [26, 30, 14, 0.45], 30, 110, 5)
   manchas(g, 90, [120, 104, 72, 0.3], 20, 80, 8)
   desgastar(g, c)
-  beirarPracas(g, c)
 }
 
-/** O que marca o chão, uma linha por construção ou praça: é o que diz onde ele mudou. */
+/** O que marca o chão, uma linha por construção: é o que diz onde ele mudou. */
 const marcasDoChao = (c: Cidade) =>
-  new Map(
-    [...moradas(c), ...c.pecas.filter((p) => p.tipo === 'praca')].map((p) => [
-      JSON.stringify([p.x, p.y, p.tipo, p.tamanho, p.giro, p.semente]),
-      { p, raio: p.tipo === 'praca' ? raioDaPeca(p) * 1.3 : alcanceDoGasto(p) },
-    ]),
-  )
+  new Map(moradas(c).map((p) => [JSON.stringify([p.x, p.y, p.tipo, p.tamanho, p.giro, p.semente]), { p, raio: alcanceDoGasto(p) }]))
 
 /** Mais mudanças que isto de uma vez (outra cidade, "Gerar de novo"): sai mais em conta pintar tudo. */
 const MUDANCAS_NO_CHAO = 4
@@ -340,9 +310,8 @@ export function chaoEscuro(c: Cidade, escala: number): HTMLCanvasElement {
   return chao
 }
 
-/** O calçamento das ruas e o das praças. De dia a pedra é mais escura e marcada: o sol ainda clareia em cima. */
+/** O calçamento das ruas e das praças. De dia a pedra é mais escura e marcada: o sol ainda clareia em cima. */
 export const pedraDaRua = (g: Ctx, aoSol = false) => azulejo(g, tingir('calcada', aoSol ? '#706859' : '#8d857a', aoSol ? 1.3 : 0.9), 62)
-export const pedraDaPraca = (g: Ctx, aoSol = false) => azulejo(g, tingir('praca', aoSol ? '#726a5c' : '#8f877a', aoSol ? 1.3 : 0.9), 66)
 
 /** A textura e a luz de uma água de telhado, já recortada nela: é o que dá volume visto de cima. */
 export function telhaEscura(g: Ctx, pontos: XY[], a: XY, b: XY) {
