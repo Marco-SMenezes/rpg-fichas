@@ -24,7 +24,7 @@ import {
   type Peca,
 } from './cidade'
 import { anoitecer } from './noiteDaCidade'
-import { carregarModelos, imagemDo, lampiaoDo, nivelPara, quadroDo, temModelo } from './predios3d'
+import { carregarModelos, esperandoModelo, imagemDo, lampiaoDo, nivelPara, quadroDo, temModelo } from './predios3d'
 import {
   AGUA_ESCURA,
   carregarTexturas,
@@ -374,10 +374,11 @@ export function desenharCidade(
     )
   // No Realista, algumas construções são imagens em 3D; enquanto não chegam, vale o desenho.
   const comModelos = c.visao === 'escuro'
+  // Se não vierem, redesenha do mesmo jeito: aí entra o desenho.
   if (comModelos)
     carregarModelos(c)?.then(
       () => pedidos.get(canvas)?.(),
-      () => undefined,
+      () => pedidos.get(canvas)?.(),
     )
   const deCima = !!c.deCima
   const modelo = (p: Peca, passe: 'dia' | 'sombra') => (comModelos && temModelo(p) ? imagemDo(p, deCima, passe) : undefined)
@@ -572,9 +573,11 @@ export function desenharCidade(
           const q = quadroDo(p)
           camada.drawImage(nivelPara(pronta, q.lado * escala), q.x, q.y, q.lado, q.lado)
           // De dia o poste só brilha se foi ligado; entra no lugar dele na fila, para quem está na frente cobrir.
-          if (p.tipo === 'poste' && p.acesoDeDia && !deNoite) brilho(camada, p, deCima)
+          if (p.tipo === 'poste' && !p.apagado && !deNoite) brilho(camada, p, deCima)
           return
         }
+        // A imagem está a caminho e o mapa se redesenha quando ela chegar. A cópia da região sai de uma vez só.
+        if (comModelos && !semNomes && esperandoModelo(p, deCima)) return
         const porte = porteDaPeca(p.tipo)
         camada.save()
         camada.translate(p.x, p.y)
