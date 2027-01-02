@@ -83,28 +83,6 @@ const cruza = (a: XY, b: XY, c: XY, d: XY) => {
   return lado(a, b, c) * lado(a, b, d) < 0 && lado(c, d, a) * lado(c, d, b) < 0
 }
 
-/** O poste aceso de dia: o vidro aceso e um halo pequeno no lampião, sem clarear o chão. */
-export function brilhoDeDia(g: Ctx, p: Peca, deCima: boolean) {
-  const { chama, escala } = lampiaoDo(p, deCima)
-  g.save()
-  g.globalCompositeOperation = 'screen'
-  const luz = imagemDo(p, deCima, 'luz')
-  if (luz) {
-    const q = quadroDo(p)
-    g.globalAlpha = 0.75
-    g.drawImage(luz, q.x, q.y, q.lado, q.lado)
-    g.globalAlpha = 1
-  }
-  const raio = 9 * escala
-  const v = g.createRadialGradient(chama.x, chama.y, 0, chama.x, chama.y, raio)
-  v.addColorStop(0, 'rgba(255,226,150,.8)')
-  v.addColorStop(0.4, 'rgba(255,170,70,.35)')
-  v.addColorStop(1, 'rgba(255,140,40,0)')
-  g.fillStyle = v
-  g.fillRect(chama.x - raio, chama.y - raio, raio * 2, raio * 2)
-  g.restore()
-}
-
 export interface Noite {
   /** O desenho de dia, já pronto, onde a noite é pintada. */
   g: Ctx
