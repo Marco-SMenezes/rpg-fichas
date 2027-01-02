@@ -15,6 +15,7 @@ import {
   normalizarCidade,
   naMuralha,
   pecaEm,
+  ocupadoAoMover,
   porPeca,
   formatosDe,
   girarPeca,
@@ -448,8 +449,7 @@ describe('cidade gerada sem coisas sobrepostas', () => {
       const c = gerarCidade({ tamanho: 'cidade', muralha: true, rio: true, visao: 'pintado' }, semente)
       // A praça é chão, e o que fica nela é posto em roda.
       const p = c.pecas.filter((q) => !['praca', 'banca', 'poco'].includes(q.tipo)).map(chaoDaPeca)
-      for (const [i, a] of p.entries())
-        for (const b of p.slice(i + 1)) expect(a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0).toBe(false)
+      for (const [i, a] of p.entries()) for (const b of p.slice(i + 1)) expect(a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0).toBe(false)
       const rio = c.rios[0]!
       for (const m of c.muralhas.flat()) expect(m.y).toBeLessThan(Math.max(...rio.map((q) => q.y)))
     }
@@ -517,5 +517,41 @@ describe('visual e vista', () => {
   it('a antiga "Vista de cima" abre como Normal, vista de cima', () => {
     const c = normalizarCidade({ cidade: 1, visao: 'cima', ruas: [], rios: [], muralhas: [], pecas: [] })
     expect([c!.visao, c!.deCima]).toEqual(['pintado', true])
+  })
+})
+
+describe('poste perto das casas e passos curtos', () => {
+  const grade = { ...cidadeVazia('escuro'), grade: true }
+
+  it('no quadriculado o poste anda de meio em meio quadrado e encosta na construção', () => {
+    const casa = porPeca(grade, { x: 500, y: 500, tipo: 'taverna' })
+    const um = porPeca(casa, { x: 550, y: 500, tipo: 'poste' })
+    const dois = porPeca(um, { x: 575, y: 500, tipo: 'poste' })
+    expect(dois.pecas.map((p) => p.x)).toEqual([500, 550, 575])
+    expect(porPeca(dois, { x: 574, y: 502, tipo: 'poste' })).toBe(dois)
+    expect(porPeca(dois, { x: 500, y: 500, tipo: 'poste' })).toBe(dois)
+  })
+
+  it('pondo um poste, o telhado e a folga do dedo não contam como ocupado', () => {
+    const c = porPeca(cidadeVazia('escuro'), { x: 500, y: 500, tipo: 'taverna' })
+    expect(pecaEm(c, { x: 500, y: 465 })).not.toBeNull()
+    expect(pecaEm(c, { x: 500, y: 465 }, true)).toBeNull()
+    const poste = porPeca(cidadeVazia('escuro'), { x: 500, y: 500, tipo: 'poste' })
+    expect(pecaEm(poste, { x: 515, y: 500 })).not.toBeNull()
+    expect(pecaEm(poste, { x: 515, y: 500 }, true)).toBeNull()
+  })
+
+  it('quem já estava junto não prende o passo, mas não se entra em cima de outra', () => {
+    const livre = cidadeVazia('escuro')
+    const c = porPeca(porPeca(porPeca(livre, { x: 525, y: 525, tipo: 'casa', tamanho: 'p' }), { x: 555, y: 525, tipo: 'casa', tamanho: 'p' }), {
+      x: 425,
+      y: 525,
+      tipo: 'poco',
+    })
+    const [casa] = c.pecas
+    const presa = { ...c, grade: true }
+    expect(ocupadoAoMover(presa, { ...casa!, y: 575 }, casa!)).toBe(false)
+    expect(ocupadoAoMover(presa, { ...casa!, y: 475 }, casa!)).toBe(false)
+    expect(ocupadoAoMover(presa, { ...casa!, x: 425 }, casa!)).toBe(true)
   })
 })

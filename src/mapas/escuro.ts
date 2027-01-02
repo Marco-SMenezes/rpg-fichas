@@ -22,7 +22,7 @@ import {
   type Cidade,
   type Peca,
 } from './cidade'
-import { PLANTAS } from './noiteDaCidade'
+import { PLANTAS } from './cidade'
 import { carregarImagem, type Imagem } from './imagem'
 import { temModelo } from './predios3d'
 import { distanciaAoTraco, type Ponto } from './regiao'

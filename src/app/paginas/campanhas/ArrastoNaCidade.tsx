@@ -4,12 +4,11 @@
  * chegam quando o desenhista entrega o mapa novo.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { alturaDa, anguloDa, larguraDa, porteDaPeca, raioDaPeca, type Cidade, type Peca } from '../../../mapas/cidade'
-import { alcanceDaPeca, desenharPeca } from '../../../mapas/casas'
-import { brilho, escalaDa, marcarPeca, type Janela } from '../../../mapas/desenhoCidade'
-import { ensolarar, escurecer, telhaEscura, texturasProntas } from '../../../mapas/escuro'
-import { anoitecerSolta } from '../../../mapas/noiteDaCidade'
-import { carregarPeca, esperandoModelo, imagemDo, nivelPara, paredesDe, quadroDo, temModelo } from '../../../mapas/predios3d'
+import { alturaDa, larguraDa, raioDaPeca, type Cidade, type Peca } from '../../../mapas/cidade'
+import { alcanceDaPeca } from '../../../mapas/casas'
+import { escalaDa, type Janela } from '../../../mapas/desenhoCidade'
+import { carregarPeca, esperandoModelo, quadroDo, temModelo } from '../../../mapas/predios3d'
+import { desenharSolta } from './pecaSolta'
 
 /** O mesmo teto da lupa: acima disto o celular engasga. */
 const MAIS_PIXELS = 5e6
@@ -122,81 +121,7 @@ export function ArrastoNaCidade({ folha, cidade, de, peca, onde, solta, pedirRem
     const g = tela.getContext('2d')
     if (!g) return
     const noMapa = () => g.setTransform(escala, 0, 0, escala, (meio - de.x) * escala, (meio - de.y) * escala)
-    const escuro = cidade.visao === 'escuro'
-    const sombreada = !!semDesenho?.(de)
-    const pronta = !sombreada && escuro && temModelo(de) ? imagemDo(de, !!cidade.deCima, 'dia') : undefined
-    g.lineCap = g.lineJoin = 'round'
-    noMapa()
-    if (pronta) {
-      const q = quadroDo(de)
-      const sombra = !deNoite && imagemDo(de, !!cidade.deCima, 'sombra')
-      if (sombra) g.drawImage(sombra, q.x, q.y, q.lado, q.lado)
-      g.drawImage(nivelPara(pronta, q.lado * escala), q.x, q.y, q.lado, q.lado)
-      if (de.tipo === 'poste' && !de.apagado && !deNoite) brilho(g, de, !!cidade.deCima)
-    } else if (de.tipo === 'praca') {
-      g.beginPath()
-      g.ellipse(de.x, de.y, raioDaPeca(de), raioDaPeca(de) * 0.8, 0, 0, 7)
-      g.fillStyle = cidade.visao === 'mao' ? '#d4bd8c' : escuro ? '#6d675d' : '#bfa67a'
-      g.fill()
-    } else {
-      const porte = porteDaPeca(de.tipo)
-      const telhas = escuro && texturasProntas() ? telhaEscura : undefined
-      g.save()
-      g.translate(de.x, de.y)
-      g.scale(porte, porte)
-      desenharPeca(g, de, anguloDa(cidade), 0, 0, escala, telhas)
-      g.restore()
-      if (telhas) escurecer(g, new DOMMatrix(), !deNoite)
-    }
-    // O sol do Realista vale também para a peça no dedo, só nela: o resto da tela é transparente.
-    if (escuro && !deNoite) {
-      const forma = document.createElement('canvas')
-      forma.width = forma.height = tela.width
-      forma.getContext('2d')!.drawImage(tela, 0, 0)
-      ensolarar(g)
-      g.save()
-      g.setTransform(1, 0, 0, 1, 0, 0)
-      g.globalCompositeOperation = 'destination-in'
-      g.drawImage(forma, 0, 0)
-      g.restore()
-    }
-    if (deNoite) {
-      anoitecerSolta(g)
-      const cor = pronta ? paredesDe(de, !!cidade.deCima) : undefined
-      if (cor) {
-        const q = quadroDo(de)
-        g.globalAlpha = 0.85
-        g.drawImage(cor, q.x, q.y, q.lado, q.lado)
-        g.globalAlpha = 1
-      }
-      const luz = pronta && !de.apagado ? imagemDo(de, !!cidade.deCima, 'luz') : undefined
-      if (luz) {
-        // A imagem das luzes tem fundo preto: só vale dentro da silhueta da construção.
-        const q = quadroDo(de)
-        const so = document.createElement('canvas')
-        so.width = so.height = tela.width
-        const s = so.getContext('2d')!
-        s.setTransform(g.getTransform())
-        s.drawImage(luz, q.x, q.y, q.lado, q.lado)
-        s.globalCompositeOperation = 'destination-in'
-        s.drawImage(pronta!, q.x, q.y, q.lado, q.lado)
-        g.save()
-        g.setTransform(1, 0, 0, 1, 0, 0)
-        g.globalCompositeOperation = 'lighter'
-        g.drawImage(so, 0, 0)
-        g.restore()
-      }
-    }
-    // Por baixo do que já está desenhado, como no mapa.
-    g.globalCompositeOperation = 'destination-over'
-    noMapa()
-    const marca = document.createElement('canvas')
-    marca.width = marca.height = tela.width
-    const m = marca.getContext('2d')!
-    m.setTransform(g.getTransform())
-    marcarPeca(m, de, tela, sombreada)
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    g.drawImage(marca, 0, 0)
+    desenharSolta(g, cidade, de, escala, noMapa, { deNoite, sombreada: !!semDesenho?.(de) })
     deslocar(tela, de, onde ?? de)
     // Desenhado uma vez por peça: no arrasto, depois só `deslocar` mexe na tela.
   }, [peca, espera, chegadas])
