@@ -219,6 +219,8 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca }: Noite) {
     // As fachadas viradas para o poste, de trás para a frente.
     if (!deCima)
       for (const p of emOrdem) {
+        // Quem está na frente cobre também o banho das fachadas de trás, que é somado de novo no fim.
+        for (const banho of banhos) apagar(banho.getContext('2d')!, p)
         if (p === poste || Math.hypot(p.x - x, p.y - y) > RAIO + 100) continue
         apagar(t, p)
         const k = perto.find((k) => k.p === p)
