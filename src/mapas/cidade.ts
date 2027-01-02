@@ -88,14 +88,7 @@ const DA_HORTA = [
   { tipo: 'repolhos', nome: 'Repolhos' },
   { tipo: 'ervas', nome: 'Ervas' },
 ] as const
-export type Formato = (
-  | typeof COMUNS
-  | typeof DO_MOINHO
-  | typeof DA_TORRE
-  | typeof DA_BANCA
-  | typeof DA_ARVORE
-  | typeof DA_HORTA
-)[number]['tipo']
+export type Formato = (typeof COMUNS | typeof DO_MOINHO | typeof DA_TORRE | typeof DA_BANCA | typeof DA_ARVORE | typeof DA_HORTA)[number]['tipo']
 export function formatosDe(tipo: TipoDePeca): readonly { tipo: Formato; nome: string }[] {
   if (tipo === 'banca') return DA_BANCA
   if (tipo === 'arvore') return DA_ARVORE
@@ -296,6 +289,8 @@ export interface Cidade {
   gerada?: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; quantas?: Partial<Quantidades> }
   /** Os jogadores podem ver este mapa. */
   jogadores?: boolean
+  /** Como os nomes vão no mapa; sem o campo, escritos e arrumados. */
+  nomes?: 'numeros' | 'zoom' | 'ocultos'
   /** Eles recebem todos os nomes, revelados ou não. */
   mapaTodo?: boolean
   /** Construção no quadriculado: o que se põe, move ou traça fica preso nos quadrados. Sem ele, é livre. */
@@ -434,6 +429,7 @@ export function normalizarCidade(dados: unknown): Cidade {
       interiores: Object.fromEntries(Object.entries(d.interiores).map(([id, m]) => [id, normalizarMapa(m)])),
     }),
     ...(d.mapaTodo === true && { mapaTodo: true }),
+    ...((d.nomes === 'numeros' || d.nomes === 'zoom' || d.nomes === 'ocultos') && { nomes: d.nomes }),
     ...(d.grade === true && { grade: true }),
   }
 }
@@ -443,7 +439,7 @@ export function normalizarCidade(dados: unknown): Cidade {
  * que foi revelado (ou de tudo, com o mapa todo). O nome que não foi revelado não sai daqui.
  */
 export function vistaDosJogadoresDaCidade(c: Cidade, interiores: Record<string, Mapa> = {}): Cidade {
-  const { visao, deCima, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo } = c
+  const { visao, deCima, ruas, rios, muralhas, portoes, torresPostas, torresTiradas, pecas, mata, mar, mapaTodo, nomes } = c
   return {
     ...(c.largura && { largura: c.largura }),
     ...(c.altura && { altura: c.altura }),
@@ -458,6 +454,7 @@ export function vistaDosJogadoresDaCidade(c: Cidade, interiores: Record<string, 
     ...(torresPostas && { torresPostas }),
     ...(torresTiradas && { torresTiradas }),
     ...(mar && { mar }),
+    ...(nomes && { nomes }),
     // Do interior, só o das casas sem teto, e sem o que é segredo (armadilha, porta secreta).
     ...(pecas.some((p) => p.semTeto && interiores[p.interior!]) && {
       interiores: Object.fromEntries(
@@ -477,6 +474,30 @@ export function vistaDosJogadoresDaCidade(c: Cidade, interiores: Record<string, 
 }
 
 // ---- quadriculado ----
+/** Meia largura, meia fundura e altura das paredes de cada construção, em unidades do desenho. */
+export const PLANTAS: Partial<Record<TipoDePeca, [number, number, number]>> = {
+  casa: [31, 22, 40],
+  mansao: [50, 30, 55],
+  taverna: [50, 29, 54],
+  loja: [29, 29, 40],
+  ferraria: [35, 25, 30],
+  templo: [48, 48, 46],
+  moinho: [27, 27, 66],
+  torre: [27, 27, 80],
+}
+
+/** Meia largura e meia fundura do chão que a construção ocupa no mapa, já na escala e no giro dela. */
+export function baseDaPeca(p: Pick<Peca, 'tipo' | 'tamanho'> & { giro?: number }): [number, number] | null {
+  const medidas = PLANTAS[p.tipo]
+  if (!medidas) return null
+  const k = porteDaPeca(p.tipo) * vezesDa(p)
+  const [l, d] = [medidas[0] * k, medidas[1] * k]
+  return Math.abs(Math.sin(((p.giro ?? 0) * Math.PI) / 180)) > 0.7 ? [d, l] : [l, d]
+}
+
+/** O poste é fino: no quadriculado anda de meio em meio quadrado, para ficar perto de outro e rente às casas. */
+export const PASSO_DO_POSTE = 25
+
 /** O lado de um quadrado: o mapa tem 20 × 26. */
 export const QUADRADO = 50
 
@@ -490,6 +511,10 @@ const tirarDaQuina = (p: Peca, m: Medidas): Peca =>
 
 /** Onde fica o centro de uma peça presa: no meio do quadrado, ou na quina quando ocupa um número par deles. */
 export function encaixar(p: Ponto, peca: Pick<Peca, 'tipo' | 'tamanho'>, m: Medidas = {}): Ponto {
+  if (peca.tipo === 'poste') {
+    const perto = (v: number, fim: number) => Math.max(0, Math.min(fim, Math.round(v / PASSO_DO_POSTE) * PASSO_DO_POSTE))
+    return { x: perto(p.x, larguraDa(m)), y: perto(p.y, alturaDa(m)) }
+  }
   const n = quadradosDaPeca(peca)
   const eixo = (v: number, fim: number) => {
     const canto = Math.max(0, Math.min(fim / QUADRADO - n, Math.round(v / QUADRADO - n / 2)))
@@ -498,15 +523,31 @@ export function encaixar(p: Ponto, peca: Pick<Peca, 'tipo' | 'tamanho'>, m: Medi
   return { x: eixo(p.x, larguraDa(m)), y: eixo(p.y, alturaDa(m)) }
 }
 
-/** Se outra peça já ocupa os quadrados desta. A praça é chão: se constrói em cima. */
-export function ocupado(c: Cidade, nova: Peca, fora?: Peca): boolean {
-  return c.pecas.some((q) => {
-    if (q === fora || (q.tipo === 'praca') !== (nova.tipo === 'praca')) return false
-    // A folga deixa construir rente a uma peça posta no modo livre, um pouco fora do quadrado.
-    const juntas = ((quadradosDaPeca(q) + quadradosDaPeca(nova)) * QUADRADO) / 2 - 8
-    return Math.abs(q.x - nova.x) < juntas && Math.abs(q.y - nova.y) < juntas
-  })
+/** Se uma peça está no lugar da outra. A praça é chão: se constrói em cima. */
+function disputam(q: Peca, nova: Peca): boolean {
+  if ((q.tipo === 'praca') !== (nova.tipo === 'praca')) return false
+  const [dx, dy] = [Math.abs(q.x - nova.x), Math.abs(q.y - nova.y)]
+  if (q.tipo === 'poste' || nova.tipo === 'poste') {
+    const outra = q.tipo === 'poste' ? nova : q
+    if (outra.tipo === 'poste') return Math.hypot(dx, dy) < 20
+    // Vale o chão que a outra ocupa, e não os quadrados inteiros: o poste encosta na parede.
+    const [l, d] = baseDaPeca(outra) ?? [raioDaPeca(outra), raioDaPeca(outra)]
+    return dx < l + 3 && dy < d + 3
+  }
+  // A folga deixa construir rente a uma peça posta no modo livre, um pouco fora do quadrado.
+  const juntas = ((quadradosDaPeca(q) + quadradosDaPeca(nova)) * QUADRADO) / 2 - 8
+  return dx < juntas && dy < juntas
 }
+
+/** Se outra peça já ocupa o lugar desta. */
+export const ocupado = (c: Cidade, nova: Peca, fora?: Peca): boolean => c.pecas.some((q) => q !== fora && disputam(q, nova))
+
+/**
+ * Se a peça, saindo de onde está, passa a disputar lugar com outra. Quem já estava junto (cidade sorteada, peça posta
+ * no modo livre) não prende: senão nem um passo curto seria aceito.
+ */
+export const ocupadoAoMover = (c: Cidade, nova: Peca, antes: Peca): boolean =>
+  c.pecas.some((q) => q !== antes && disputam(q, nova) && !disputam(q, antes))
 
 /** O traço do dedo virado em quadrados do mapa de cidade. */
 export const tracoNaGrade = (caminho: Ponto[], m: Medidas = {}): Ponto[] => pelosQuadrados(caminho, QUADRADO, larguraDa(m), alturaDa(m))
@@ -587,9 +628,15 @@ export function sobreAMuralha(c: Cidade, p: Peca): boolean {
 export const dentroDoMar = (c: Pick<Cidade, 'mar' | 'largura' | 'altura'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) =>
   noMar(c, p, raioDaPeca(p) * 0.6)
 
+/** As construções que ganham número no modo "Números", na ordem da lista: de cima para baixo. */
+export const numeradasDa = (c: Cidade): Peca[] =>
+  c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && p.nome && !p.semNome && !escondida(c, p)).sort((a, b) => a.y - b.y || a.x - b.x)
+
 /** O que continua guardado mas não é desenhado nem tocado. */
 export const escondida = (c: Pick<Cidade, 'muralhas' | 'mar' | 'rios' | 'ligada'>, p: Pick<Peca, 'tipo' | 'tamanho' | 'x' | 'y'>) =>
-  naMuralha(c, p) || dentroDoMar(c, p) || (!!c.ligada && p.tipo !== 'praca' && c.rios.some((l) => distanciaAoTraco(p, l) < larguraDoTraco('rios', l) / 2 + 10))
+  naMuralha(c, p) ||
+  dentroDoMar(c, p) ||
+  (!!c.ligada && p.tipo !== 'praca' && c.rios.some((l) => distanciaAoTraco(p, l) < larguraDoTraco('rios', l) / 2 + 10))
 
 /**
  * A árvore que atravessaria a muralha, no pé ou pela copa: não é desenhada nem tocada. Continua guardada e volta
@@ -603,11 +650,17 @@ export function naMuralha(c: Pick<Cidade, 'muralhas'>, p: Pick<Peca, 'tipo' | 't
 }
 
 /** A peça tocada: a de baixo da tela (a da frente) ganha. A praça só se não houver outra. */
-export function pecaEm(c: Cidade, p: Ponto): Peca | null {
+export function pecaEm(c: Cidade, p: Ponto, rente = false): Peca | null {
   // O desenho sobe a partir do pé: tocar no telhado também pega a construção.
   const tocadas = c.pecas.filter((q) => {
     if (escondida(c, q)) return false
     const r = raioDaPeca(q)
+    // Pondo um poste, só conta o que está mesmo no lugar: o pé da construção, e não o telhado ou a folga do dedo.
+    if (rente) {
+      const base = CONSTRUCOES.includes(q.tipo) ? baseDaPeca(q) : null
+      if (base) return Math.abs(q.x - p.x) <= base[0] && Math.abs(q.y - p.y) <= base[1]
+      return Math.hypot(q.x - p.x, q.y - p.y) <= (q.tipo === 'poste' ? 9 : r)
+    }
     const acima = CONSTRUCOES.includes(q.tipo) ? r * 0.4 : 0
     return Math.hypot(q.x - p.x, q.y - acima - p.y) <= Math.max(26, r + acima)
   })
@@ -1082,20 +1135,20 @@ const LOJAS = [
 const FORJAS = ['Forja Brasa Funda', 'Bigorna Velha', 'Ferraria do Lobo', 'Forja dos Irmãos', 'Martelo e Fole']
 const TEMPLOS = ['Capela da Aurora', 'Templo da Colheita', 'Santuário das Marés', 'Capela do Vigia', 'Templo da Chama', 'Casa dos Viajantes']
 
-/** O que o mestre pode pedir na cidade nova, com o máximo e o passo do contador. */
+/** O que o mestre pode pedir na cidade nova, com o máximo de cada um. */
 export const DA_CIDADE_NOVA = [
-  { tipo: 'casa', nome: 'Casas', max: 120, passo: 5 },
-  { tipo: 'taverna', nome: 'Tavernas', max: 12, passo: 1 },
-  { tipo: 'loja', nome: 'Lojas', max: 12, passo: 1 },
-  { tipo: 'ferraria', nome: 'Ferrarias', max: 5, passo: 1 },
-  { tipo: 'templo', nome: 'Templos', max: 6, passo: 1 },
-  { tipo: 'mansao', nome: 'Mansões', max: 8, passo: 1 },
-  { tipo: 'torre', nome: 'Torres', max: 8, passo: 1 },
-  { tipo: 'moinho', nome: 'Moinhos', max: 5, passo: 1 },
-  { tipo: 'banca', nome: 'Bancas', max: 12, passo: 1 },
-  { tipo: 'poco', nome: 'Poços', max: 3, passo: 1 },
-  { tipo: 'horta', nome: 'Hortas', max: 20, passo: 1 },
-  { tipo: 'arvore', nome: 'Árvores', max: 150, passo: 10 },
+  { tipo: 'casa', nome: 'Casas', max: 120 },
+  { tipo: 'taverna', nome: 'Tavernas', max: 12 },
+  { tipo: 'loja', nome: 'Lojas', max: 12 },
+  { tipo: 'ferraria', nome: 'Ferrarias', max: 5 },
+  { tipo: 'templo', nome: 'Templos', max: 6 },
+  { tipo: 'mansao', nome: 'Mansões', max: 8 },
+  { tipo: 'torre', nome: 'Torres', max: 8 },
+  { tipo: 'moinho', nome: 'Moinhos', max: 5 },
+  { tipo: 'banca', nome: 'Bancas', max: 12 },
+  { tipo: 'poco', nome: 'Poços', max: 3 },
+  { tipo: 'horta', nome: 'Hortas', max: 20 },
+  { tipo: 'arvore', nome: 'Árvores', max: 150 },
 ] as const
 export type TipoDaCidadeNova = (typeof DA_CIDADE_NOVA)[number]['tipo']
 export type Quantidades = Record<TipoDaCidadeNova, number>
@@ -1156,15 +1209,19 @@ function pontosDoChao(r: Chao): Ponto[] {
   const nx = Math.ceil((r.x1 - r.x0) / 14)
   const ny = Math.ceil((r.y1 - r.y0) / 14)
   const l: Ponto[] = []
-  for (let i = 0; i <= nx; i++)
-    for (let j = 0; j <= ny; j++) l.push({ x: r.x0 + ((r.x1 - r.x0) * i) / nx, y: r.y0 + ((r.y1 - r.y0) * j) / ny })
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) l.push({ x: r.x0 + ((r.x1 - r.x0) * i) / nx, y: r.y0 + ((r.y1 - r.y0) * j) / ny })
   return l
 }
 /** A torre da muralha, em volta do ponto dela. */
 const chaoDaTorre = (t: Ponto): Chao => ({ x0: t.x - 30, x1: t.x + 30, y0: t.y - 78, y1: t.y + 20 })
 
 export function gerarCidade(
-  o: { tamanho: TamanhoDeCidade; muralha: boolean; rio: boolean; mar?: LadoDoMar; visao: VisaoDaCidade
+  o: {
+    tamanho: TamanhoDeCidade
+    muralha: boolean
+    rio: boolean
+    mar?: LadoDoMar
+    visao: VisaoDaCidade
     deCima?: boolean
     quantas?: Partial<Quantidades>
     /** O que a região tem em volta do lugar: o rio, o mar e as estradas vêm de lá. */
@@ -1385,8 +1442,7 @@ export function gerarCidade(
   const fora = (p: Ponto) => !naElipse(p, 1.12)
   espalhar('moinho', quantas.moinho, (p) => fora(p) || !naElipse(p, 0.8))
   // Cada horta da cidade planta uma coisa, em rodízio.
-  for (let i = 0; i < quantas.horta; i++)
-    espalhar('horta', 1, (p) => !naElipse(p, 0.7), { formato: DA_HORTA[i % DA_HORTA.length]!.tipo })
+  for (let i = 0; i < quantas.horta; i++) espalhar('horta', 1, (p) => !naElipse(p, 0.7), { formato: DA_HORTA[i % DA_HORTA.length]!.tipo })
   espalhar('arvore', quantas.arvore, (p) => !naElipse(p, 0.75))
   return c
 }

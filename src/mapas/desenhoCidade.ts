@@ -5,6 +5,7 @@ import { assentar, camadaDe, corDoChao, enterrar, granular, mancha, patio } from
 import { ALCANCE_DA_ARVORE, alcanceDaPeca, desenharPeca, pincel, type Visao } from './casas'
 import {
   alturaDa,
+  baseDaPeca,
   anguloDa,
   chaoDaPeca,
   type Chao,
@@ -13,6 +14,7 @@ import {
   larguraDoTraco,
   costaDoMar,
   escondida,
+  numeradasDa,
   noMar,
   porteDaPeca,
   QUADRADO,
@@ -27,19 +29,7 @@ import { anoitecer } from './noiteDaCidade'
 import { carregarModelos, esperandoModelo, imagemDo, lampiaoDo, nivelPara, quadroDo, temModelo } from './predios3d'
 import { aguaRealista } from './aguaRealista'
 import { formaDaAgua, foraDoMapa, RES_DA_AGUA } from './formaDaAgua'
-import {
-  carregarTexturas,
-  chaoEscuro,
-  escurecer,
-  ensolarar,
-  noite,
-  pedraDaPraca,
-  pedraDaRua,
-  sombraLonga,
-  telhaEscura,
-  texturasProntas,
-  tralha,
-} from './escuro'
+import { carregarTexturas, chaoEscuro, escurecer, ensolarar, noite, pedraDaRua, sombraLonga, telhaEscura, texturasProntas, tralha } from './escuro'
 import { mataVisivel } from './floresta'
 import { muralhaEmPe } from './muralhaEmPe'
 import { cantoDoNome } from './nomes'
@@ -223,11 +213,11 @@ function sombraMacia(levas: { largura: number; trechos: XY[][] }[], largura: num
   tela.height = Math.round(altura * POUCO)
   const s = tela.getContext('2d')!
   s.scale(POUCO, POUCO)
-  s.translate(8, 13)
+  s.translate(13, 19)
   s.lineCap = 'butt'
   s.lineJoin = 'round'
-  s.strokeStyle = 'rgba(3,12,18,.5)'
-  for (const sobra of [10, -2])
+  s.strokeStyle = 'rgba(3,12,18,.42)'
+  for (const sobra of [22, 10, -2])
     for (const { largura: w, trechos } of levas) {
       s.lineWidth = w + sobra
       for (const t of trechos) {
@@ -297,6 +287,39 @@ export function calcamento(g: Ctx, ruas: XY[][], larguras: number[], pracas: Pec
   }
 }
 
+/**
+ * O calçamento do Realista: passadas cada vez mais estreitas e fortes, sem contorno. Vale para as ruas e para a
+ * praça, que assim saem com a mesma pedra e a mesma beira.
+ */
+const PASSADAS = [
+  [1.35, 0.22],
+  [1.1, 0.45],
+  [0.85, 0.8],
+] as const
+/** Quanto a beira da praça varia entre uma passada e outra: como a de uma rua média. */
+const BEIRA_DA_PRACA = 44
+const SOMBRA_DO_CALCAMENTO = 'rgba(70,52,32,.2)'
+
+export function pracasRealistas(g: Ctx, pracas: Peca[], aoSol: boolean) {
+  if (!pracas.length) return
+  const elipse = (p: Peca, sobra: number) => {
+    const r = raioDaPeca(p)
+    g.beginPath()
+    g.ellipse(p.x, p.y, r + sobra, r * 0.8 + sobra, 0, 0, 7)
+    g.fill()
+  }
+  g.save()
+  g.fillStyle = pedraDaRua(g, aoSol)
+  for (const [vezes, forca] of PASSADAS) {
+    g.globalAlpha = forca
+    for (const p of pracas) elipse(p, ((vezes - 1) * BEIRA_DA_PRACA) / 2)
+  }
+  g.globalAlpha = 1
+  g.fillStyle = SOMBRA_DO_CALCAMENTO
+  for (const p of pracas) elipse(p, -BEIRA_DA_PRACA / 4)
+  g.restore()
+}
+
 /** O clarão pequeno do lampião, o sinal de um poste ligado durante o dia. */
 export function brilho(g: CanvasRenderingContext2D, p: Peca, deCima: boolean) {
   const { chama, escala } = lampiaoDo(p, deCima)
@@ -309,43 +332,85 @@ export function brilho(g: CanvasRenderingContext2D, p: Peca, deCima: boolean) {
   g.fillRect(chama.x - raio, chama.y - raio, raio * 2, raio * 2)
 }
 
-/** O contorno no chão em volta da peça escolhida. */
-export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanvasElement, semTeto = false) {
-  g.beginPath()
-  if (semTeto) {
-    // Sem teto, a casa é vista de cima: a volta passa por fora dos cantos da planta, em qualquer giro.
-    g.arc(p.x, p.y, raioDaPeca(p) * 1.6 + 8, 0, 7)
-  } else if (CONSTRUCOES.includes(p.tipo)) {
-    const r = raioDaPeca(p) * 1.9 + 10
-    g.ellipse(p.x, p.y + r * 0.1, r, r * 0.72, 0, 0, 7)
-  } else {
-    const r = Math.max(26, raioDaPeca(p)) * 1.3 + 6
-    g.ellipse(p.x, p.y + r * 0.2, r, r * 0.6, 0, 0, 7)
+/** Meia largura e meia altura do contorno da peça, e quanto o centro dele desce. */
+function contorno(p: Peca, deCima: boolean): [number, number, number] {
+  const r = raioDaPeca(p)
+  if (p.tipo === 'praca') return [r + 5, r * 0.8 + 5, 0]
+  const base = baseDaPeca(p)
+  // Visto de cima, uma volta só para com e sem teto: passa por fora do telhado e dos cantos da planta do interior.
+  if (deCima) {
+    const volta = base ? r * 1.6 + 4 : p.tipo === 'poste' ? r + 4 : r * 1.15 + 3
+    return [volta, volta, 0]
   }
-  // Um contorno escuro por baixo separa a marca da grama e das ruas.
-  g.strokeStyle = 'rgba(15,10,5,.75)'
-  g.lineWidth = 11
-  g.stroke()
-  g.strokeStyle = destaque(tela)
-  g.lineWidth = 6
-  g.stroke()
+  // Com fachada, o chão aparece achatado. A volta segue a base em qualquer giro.
+  const volta = base ? Math.hypot(...base) + 7 : p.tipo === 'poste' ? r + 5 : p.tipo === 'arvore' ? r * 0.8 : p.tipo === 'horta' ? r * 1.25 : r * 1.35
+  return [volta, volta * 0.62, volta * 0.08]
 }
 
-/** Onde cada nome vai: cada um procura um canto em que não cubra outro nome nem uma construção. */
-export function nomesDa(g: Ctx, c: Cidade, semNomes: boolean, levada?: Peca) {
+/** O contorno no chão em volta da peça escolhida: fino, com um brilho em volta. */
+export function marcarPeca(g: CanvasRenderingContext2D, p: Peca, tela: HTMLCanvasElement, deCima = false, forca = 1) {
+  const [rx, ry, desce] = contorno(p, deCima)
+  g.save()
+  g.beginPath()
+  g.ellipse(p.x, p.y + desce, rx, ry, 0, 0, 7)
+  g.strokeStyle = destaque(tela)
+  for (const [largura, alfa] of [
+    [13, 0.12],
+    [8, 0.24],
+    [3.5, 0.9],
+  ] as const) {
+    g.lineWidth = largura
+    g.globalAlpha = alfa * forca
+    g.stroke()
+  }
+  g.restore()
+}
+
+/**
+ * Onde cada nome vai: cada um procura um canto em que não cubra outro nome nem uma construção. No modo
+ * "Números" vai o número no pé da construção; no "Ao aproximar" (de longe), só o nome da marcada.
+ */
+export function nomesDa(g: Ctx, c: Cidade, semNomes: boolean, levada?: Peca, marcada?: Peca | null) {
+  const nomes: { nome: string; numero?: true; x: number; y: number; caixa: Chao }[] = []
+  if (semNomes || c.nomes === 'ocultos') return nomes
+  if (c.nomes === 'numeros') {
+    numeradasDa(c).forEach((p, i) => {
+      if (p === levada) return
+      const y = Math.min(alturaDa(c) - RAIO_DO_NUMERO - 2, p.y + 10)
+      const r = RAIO_DO_NUMERO + 2
+      nomes.push({ nome: String(i + 1), numero: true, x: p.x, y, caixa: { x0: p.x - r, x1: p.x + r, y0: y - r, y1: y + r } })
+    })
+    return nomes
+  }
   const emPe = c.pecas.filter((p) => CONSTRUCOES.includes(p.tipo) && !escondida(c, p))
   const casas = emPe.map(chaoDaPeca)
   const escritos: Chao[] = []
-  const nomes: { nome: string; x: number; y: number; caixa: Chao }[] = []
   g.font = '700 22px Alegreya, serif'
   for (const p of [...emPe].sort((a, b) => a.y - b.y)) {
-    if (semNomes || !p.nome || p.semNome || p === levada) continue
+    if (!p.nome || p.semNome || p === levada || (c.nomes === 'zoom' && p !== marcada)) continue
     const meia = g.measureText(p.nome).width / 2 + 4
     const onde = cantoDoNome(p, meia, escritos, casas, larguraDa(c), alturaDa(c))
     escritos.push(onde.caixa)
     nomes.push({ nome: p.nome, ...onde })
   }
   return nomes
+}
+
+const RAIO_DO_NUMERO = 17
+function numeroNoMapa(g: Ctx, n: string, x: number, y: number) {
+  g.beginPath()
+  g.arc(x, y, RAIO_DO_NUMERO, 0, 7)
+  g.fillStyle = '#f6f0de'
+  g.fill()
+  g.lineWidth = 3
+  g.strokeStyle = '#2a1d10'
+  g.stroke()
+  g.fillStyle = '#2a1d10'
+  g.font = '700 22px Alegreya, serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(n, x, y + 1)
+  g.textBaseline = 'alphabetic'
 }
 
 /** O quadriculado é ferramenta de quem constrói: só o editor pede. */
@@ -430,21 +495,11 @@ export function desenharCidade(
   else agua(g, c, rios, largurasDosRios, mao)
   // A praça é calçamento igual ao das ruas: a mesma borda em volta das duas e o mesmo chão por dentro.
   const pracas = c.pecas.filter((p) => p.tipo === 'praca' && p !== levada && !escondida(c, p))
-  const largo = (p: Peca, sobra: number) => {
-    const r = raioDaPeca(p)
-    g.beginPath()
-    g.ellipse(p.x, p.y, r + sobra, r * 0.8 + sobra, 0, 0, 7)
-    g.fill()
-  }
   const largurasDasRuas = c.ruas.map((l) => larguraDoTraco('ruas', l))
   if (escuro) {
-    // A rua se mistura com o chão: passadas cada vez mais estreitas e fortes, sem contorno.
+    // A rua se mistura com o chão.
     const pedra = pedraDaRua(g, !deNoite)
-    for (const [vezes, forca] of [
-      [1.35, 0.22],
-      [1.1, 0.45],
-      [0.85, 0.8],
-    ] as const) {
+    for (const [vezes, forca] of PASSADAS) {
       g.globalAlpha = forca
       for (const [n, l] of ruas.entries()) {
         caminho(g, l)
@@ -454,16 +509,13 @@ export function desenharCidade(
       }
     }
     g.globalAlpha = 1
-    ruas.forEach((l, n) => riscar(g, l, 'rgba(70,52,32,.2)', largurasDasRuas[n]! * 0.45))
+    ruas.forEach((l, n) => riscar(g, l, SOMBRA_DO_CALCAMENTO, largurasDasRuas[n]! * 0.45))
     // A água volta por cima da rua, e pedra da beira não fica no meio do caminho.
     const pontos = ruas.map((r) => r.map(([x, y]) => ({ x, y })))
     const naRua = (x: number, y: number) => pontos.some((r, n) => distanciaAoTraco({ x, y }, r) < largurasDasRuas[n]! * 0.6)
     aguaReal?.superficie(g, aparece, naRua, ruas.length > 0)
     // A praça é chão firme mesmo na beira: fica inteira.
-    g.globalAlpha = 0.85
-    g.fillStyle = pedraDaPraca(g, !deNoite)
-    for (const p of pracas) largo(p, 0)
-    g.globalAlpha = 1
+    pracasRealistas(g, pracas, !deNoite)
   }
   if (!escuro) calcamento(g, ruas, largurasDasRuas, pracas, mao)
 
@@ -572,7 +624,7 @@ export function desenharCidade(
 
   // A marca da escolhida vai no chão, antes de tudo o que fica em pé: a casa passa por cima dela.
   const marcar = (g: CanvasRenderingContext2D) => {
-    if (marcada) marcarPeca(g, marcada, canvas, semDesenho?.(marcada))
+    if (marcada) marcarPeca(g, marcada, canvas, deCima || semDesenho?.(marcada))
   }
   marcar(g)
 
@@ -700,6 +752,7 @@ export function desenharCidade(
       aparece,
     )
 
-  for (const n of nomesDa(g, c, semNomes, levada))
-    texto(g, n.nome, n.x, n.y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
+  for (const n of nomesDa(g, c, semNomes, levada, marcada))
+    if (n.numero) numeroNoMapa(g, n.nome, n.x, n.y)
+    else texto(g, n.nome, n.x, n.y, 22, { ate: largura, ...(!mao && { cor: '#f6f0de', halo: 'rgba(14,16,12,.85)', largura: 6 }) })
 }

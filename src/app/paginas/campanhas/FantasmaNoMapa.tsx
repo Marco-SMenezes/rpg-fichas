@@ -8,6 +8,8 @@ export function FantasmaNoMapa({
   largura,
   altura,
   desenhar,
+  chave,
+  classe,
 }: {
   /** O ponto do mapa em que a peça entraria, e o tamanho do quadro dela, nas unidades do mapa. */
   x: number
@@ -16,6 +18,9 @@ export function FantasmaNoMapa({
   largura: number
   altura: number
   desenhar: (g: CanvasRenderingContext2D) => void
+  /** Com ela, só redesenha quando muda: a posição acompanha o mouse sem custo. */
+  chave?: string
+  classe?: string
 }) {
   const tela = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -25,11 +30,11 @@ export function FantasmaNoMapa({
     g.clearRect(0, 0, lado * 2, lado * 2)
     g.setTransform(2, 0, 0, 2, lado, lado)
     desenhar(g)
-  })
+  }, [chave ?? desenhar, lado])
   return (
     <canvas
       ref={tela}
-      className="regiao__fantasma"
+      className={classe ? `regiao__fantasma ${classe}` : 'regiao__fantasma'}
       width={lado * 2}
       height={lado * 2}
       style={{ left: `${((x - lado / 2) / largura) * 100}%`, top: `${((y - lado / 2) / altura) * 100}%`, width: `${(lado / largura) * 100}%` }}

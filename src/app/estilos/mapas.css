@@ -545,16 +545,30 @@
   height: 100%;
   pointer-events: none;
 }
+/* O mapa que rola e o que fica parado por cima dele. */
+.regiao__janela {
+  position: relative;
+  container-type: size;
+  width: 100%;
+  max-width: 720px;
+  height: 80vh;
+}
+.editor-mapa .regiao__janela {
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+}
 .regiao__rosa {
-  /* Grudada no canto de baixo do pedaço do mapa que está à vista; não pega o toque. */
-  position: sticky;
-  right: var(--e-8);
-  bottom: var(--e-8);
-  display: block;
+  /* No canto de baixo da janela, do mesmo tamanho em qualquer zoom; não pega o toque. */
+  position: absolute;
+  right: var(--e-16);
+  bottom: var(--e-16);
+  z-index: 1;
   width: var(--rosa);
   height: var(--rosa);
-  margin: calc(-1 * var(--rosa) - var(--e-8)) var(--e-8) var(--e-8) auto;
   pointer-events: none;
+  /* Na margem clara, fora do desenho, o contorno separa a estrela do fundo. */
+  filter: drop-shadow(0 0 2px rgb(14 16 12 / 0.7));
   --rosa: clamp(96px, 28cqw, 144px);
 }
 .regiao__risco polyline {
@@ -1168,7 +1182,7 @@ html:has(.editor-mapa) {
   display: flex;
   flex-direction: column;
 }
-.editor-mapa .editor-mapa__area:has(> .regiao__numeros) > .regiao__quadro {
+.editor-mapa .editor-mapa__area:has(> .regiao__numeros) > :is(.regiao__quadro, .regiao__janela) {
   flex: 1;
   height: auto;
 }
@@ -1180,6 +1194,10 @@ html:has(.editor-mapa) {
   padding: var(--e-8);
   list-style: none;
   columns: 2 150px;
+}
+/* O menu vertical do mapa de cidade desce por cima da lista: ela começa depois dele. */
+.editor-mapa__area:has(> .mapa__menu) > .regiao__numeros {
+  padding-left: 100px;
 }
 .regiao__numeros button {
   display: block;
@@ -1249,6 +1267,11 @@ html:has(.editor-mapa) {
   pointer-events: none;
 }
 
+/* Na cidade a prévia é quase sólida: já mostra a peça como vai ficar na hora do dia. */
+.cidade__previa {
+  opacity: 0.92;
+}
+
 .cidade__quantas {
   display: grid;
   gap: var(--e-8);
@@ -1261,6 +1284,18 @@ html:has(.editor-mapa) {
   align-items: center;
   justify-content: space-between;
   gap: var(--e-12);
+}
+
+.cidade__quantas .contador input {
+  width: 5ch;
+  min-height: var(--toque);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  font-weight: 700;
+  font-size: var(--t-18);
 }
 
 .mapas__lista li {

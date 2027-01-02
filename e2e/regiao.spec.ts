@@ -405,3 +405,22 @@ test('a cidade criada num lugar nasce com o rio da região, e o que muda nela vo
   await expect.poll(() => linha('regiao').terreno.includes('a')).toBe(true)
   expect(erros).toEqual([])
 })
+
+test('a rosa dos ventos fica no canto da janela, do mesmo tamanho, com qualquer zoom', async ({ page }) => {
+  await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova região' }).click()
+  const canto = async () => {
+    const r = (await page.locator('.regiao__rosa').boundingBox())!
+    const j = (await page.locator('.regiao__quadro').boundingBox())!
+    return [j.x + j.width - r.x - r.width, j.y + j.height - r.y - r.height, r.width].map(Math.round)
+  }
+  await expect(page.locator('.regiao__rosa')).toBeVisible()
+  const antes = await canto()
+  expect(antes[0]).toBeLessThan(40)
+  expect(antes[1]).toBeLessThan(40)
+  await page.getByRole('button', { name: 'Aumentar o zoom' }).click()
+  await page.getByRole('button', { name: 'Aumentar o zoom' }).click()
+  await page.locator('.regiao__quadro').evaluate((q) => q.scrollTo(150, 200))
+  await expect.poll(canto).toEqual(antes)
+})

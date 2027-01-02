@@ -444,7 +444,8 @@ test('no Realista, a taverna alta vem em 3D e dá para ver a cidade de noite', a
   const pixels = () => page.getByRole('img', { name: 'Mapa Cidade 1' }).evaluate((c) => (c as HTMLCanvasElement).toDataURL())
   const deDia = await pixels()
   await page.getByRole('button', { name: 'Noite', exact: true }).click()
-  await expect.poll(pixels).not.toBe(deDia)
+  // O desenhista faz a cidade de noite fora da tela principal: em máquina lenta passa dos 5 s de sempre.
+  await expect.poll(pixels, { timeout: 30_000 }).not.toBe(deDia)
   // A hora é só para olhar: nada muda no mapa guardado.
   expect(JSON.stringify((nuvem.tabela('mapas')[0] as { dados: Cidade }).dados)).not.toContain('noite')
   expect(erros).toEqual([])
@@ -486,6 +487,19 @@ test('dá para girar antes de pôr: a peça entra no giro escolhido', async ({ p
   await expect(page.getByText('A próxima entra girada em 30°')).toBeVisible()
   await tocar(page, 0.5, 0.4)
   await expect.poll(() => (dados().pecas[0] as { giro?: number } | undefined)?.giro).toBe(30)
+  expect(erros).toEqual([])
+})
+
+test('no quadriculado a taverna em 3D gira em oito direções', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const dados = await cidadeNova(page)
+  await page.getByRole('button', { name: 'Quadriculado', exact: true }).click()
+  await abrirOpcoes(page, 'Construir')
+  await page.getByRole('group', { name: 'O que construir' }).getByRole('button', { name: 'Taverna' }).click()
+  await page.keyboard.press('r')
+  await expect(page.getByText('A próxima entra girada em 45°')).toBeVisible()
+  await tocar(page, 0.5, 0.4)
+  await expect.poll(() => (dados().pecas[0] as { giro?: number } | undefined)?.giro).toBe(45)
   expect(erros).toEqual([])
 })
 
@@ -658,4 +672,82 @@ test('girar e soltar são desenhados fora da tela principal, sem o desenhista fa
     await expect(page.locator('.cidade__levada')).toHaveCount(0)
   }
   expect(falhas).toEqual([])
+})
+
+test('o mestre digita a quantidade e muda de 1 em 1 ao criar a cidade, e escolhe como vão os nomes', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  const casas = page.getByRole('textbox', { name: 'Quantidade de casas' })
+  await casas.fill('23')
+  await page.getByRole('button', { name: 'Mais casas' }).click()
+  await expect(casas).toHaveValue('24')
+  const arvores = page.getByRole('textbox', { name: 'Quantidade de árvores' })
+  await arvores.fill('999')
+  await expect(arvores).toHaveValue('150')
+  await page.getByRole('button', { name: 'Menos árvores' }).click()
+  await expect(arvores).toHaveValue('149')
+  await page.getByRole('button', { name: 'Gerar', exact: true }).click()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: Cidade & { nomes?: string; gerada?: { quantas?: Record<string, number> } } }).dados
+  await expect.poll(() => dados()?.gerada?.quantas).toMatchObject({ casa: 24, arvore: 149 })
+
+  await abrirAjustes(page)
+  const nomes = page.getByRole('group', { name: 'Nomes' })
+  await expect(nomes.getByRole('button', { name: 'Arrumados' })).toHaveAttribute('aria-pressed', 'true')
+  await nomes.getByRole('button', { name: 'Números' }).click()
+  await expect.poll(() => dados().nomes).toBe('numeros')
+  await expect(page.getByRole('list', { name: 'Lugares do mapa' }).getByRole('button').first()).toContainText('1.')
+  await nomes.getByRole('button', { name: 'Ao aproximar' }).click()
+  await expect.poll(() => dados().nomes).toBe('zoom')
+  await expect(page.getByRole('list', { name: 'Lugares do mapa' })).toHaveCount(0)
+  await nomes.getByRole('button', { name: 'Arrumados' }).click()
+  await expect.poll(() => dados().nomes).toBeUndefined()
+  expect(erros).toEqual([])
+})
+
+test('posta a construção, a prévia sai e o mapa volta para Mover', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const dados = await cidadeNova(page)
+  await tocar(page, 0.5, 0.4)
+  await expect.poll(() => dados().pecas.length).toBe(1)
+  await expect(page.getByRole('group', { name: 'Ferramentas' }).getByRole('button', { name: 'Mover', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await tocar(page, 0.8, 0.8)
+  await expect(page.locator('.cidade__previa')).toHaveCount(0)
+  await page.waitForTimeout(900)
+  expect(dados().pecas).toHaveLength(1)
+  expect(erros).toEqual([])
+})
+
+test('o risco de prévia sai da tela quando o rio e a rua aparecem no mapa', async ({ page }) => {
+  const erros = vigiarErros(page)
+  const nuvem = await ligarNuvem(page, { campanhas: [{ id: 'c1', nome: 'Mesa', mestre: EU }] })
+  await page.goto('#/c/c1/mapas')
+  await page.getByRole('button', { name: 'Nova cidade' }).click()
+  await page.getByRole('button', { name: 'Começar do zero' }).click()
+  const tela = page.getByRole('img', { name: 'Mapa Cidade 1' })
+  await expect(tela).toBeVisible()
+  const dados = () => (nuvem.tabela('mapas')[0] as { dados: { ruas: unknown[]; rios: unknown[] } }).dados
+  const riscar = async (y: number) => {
+    await tela.scrollIntoViewIfNeeded()
+    const q = (await tela.boundingBox())!
+    await page.mouse.move(q.x + q.width * 0.45, q.y + q.height * y)
+    await page.mouse.down()
+    await page.mouse.move(q.x + q.width * 0.65, q.y + q.height * (y + 0.05), { steps: 5 })
+    await page.mouse.move(q.x + q.width * 0.9, q.y + q.height * y, { steps: 5 })
+    await page.mouse.up()
+  }
+  for (const [nome, chave, y] of [
+    ['Rio', 'rios', 0.3],
+    ['Rua', 'ruas', 0.5],
+  ] as const) {
+    await page.getByRole('button', { name: nome, exact: true }).click()
+    await riscar(y)
+    await expect.poll(() => dados()[chave].length).toBe(1)
+    await expect(page.locator('.regiao__risco')).toHaveCount(0)
+  }
+  expect(erros).toEqual([])
 })

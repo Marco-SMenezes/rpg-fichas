@@ -22,9 +22,13 @@ interface Props {
   /** Muda quando o que `semDesenho` esconde muda. */
   interiores?: unknown
   zoom: number
+  /** Fica verdadeiro enquanto o pedaço à vista é o de antes de uma mudança. */
+  atrasada?: RefObject<boolean>
+  /** O pedaço novo está na tela (ou a lupa saiu). */
+  aoPintar?: () => void
 }
 
-export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDesenho, deNoite, interiores, zoom }: Props) {
+export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDesenho, deNoite, interiores, zoom, atrasada, aoPintar }: Props) {
   const tela = useRef<HTMLCanvasElement>(null)
   const pintar = useRef(() => {})
   /** O que está pintado agora, para não refazer enquanto ainda cobre o que se vê. */
@@ -35,6 +39,12 @@ export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDese
   const depois = () => {
     clearTimeout(espera.current)
     espera.current = window.setTimeout(() => pintar.current(), 180)
+  }
+
+  const emDia = () => {
+    if (!atrasada?.current) return
+    atrasada.current = false
+    aoPintar?.()
   }
 
   pintar.current = () => {
@@ -53,6 +63,7 @@ export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDese
     if (pedida <= escalaDa(cidade) * 1.15 || vx2 <= vx || vy2 <= vy) {
       c.hidden = true
       pintado.current = null
+      emDia()
       return
     }
     const folga = Math.max(40, (vx2 - vx) * 0.12)
@@ -74,6 +85,7 @@ export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDese
         height: `${((y2 - y) / altura) * 100}%`,
       })
       pintado.current = { x, y, x2, y2, escala }
+      emDia()
     }
     const aqui = () => {
       desenharCidade(c, cidade, marcada, comGrade, semDesenho, false, deNoite, janela)
@@ -93,9 +105,9 @@ export function LupaDaCidade({ quadro, folha, cidade, marcada, comGrade, semDese
     )
   }
 
-  // A cidade mudou: o pedaço pintado é o de antes e sai até o novo ficar pronto.
+  // A cidade mudou: o pedaço pintado é o de antes, mas fica até o novo ficar pronto, para a tela não piscar.
   useEffect(() => {
-    if (tela.current) tela.current.hidden = true
+    if (atrasada) atrasada.current = !!tela.current && !tela.current.hidden
     pintado.current = null
     pedido.current++
     depois()

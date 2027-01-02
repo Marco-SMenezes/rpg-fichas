@@ -1,15 +1,17 @@
 /** Editor do mapa de cidade (só o mestre): põe, move, gira e personaliza construções; traça ruas, rio e muralha. */
-import { desenharPeca } from '../../../mapas/casas'
+import { useTraco } from './usarTraco'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
+import { chaveDaPrevia, desenharSolta } from './pecaSolta'
 import { ArrastoNaCidade, deslocar, janelaDoRemendo, type Remendo } from './ArrastoNaCidade'
-import { carregarPeca, esperandoModelo, imagemDo, quadroDo, temModelo } from '../../../mapas/predios3d'
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { adiantarOutraVista, carregarModelos, carregarPeca, esperandoModelo, passoNaGrade, temModelo } from '../../../mapas/predios3d'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import {
   alturaDa,
   CONSTRUCOES,
   formatosDe,
   girarPeca,
   larguraDa,
+  numeradasDa,
   redimensionarCidade,
   tamanhoDaCidade,
   PAREDES,
@@ -19,13 +21,13 @@ import {
   VISOES,
   VISTAS,
   anguloDa,
-  porteDaPeca,
   GROSSURAS,
   apagarCaminho,
   apagarNaCidade,
   encaixar,
   gerarCidade,
-  ocupado,
+  ocupadoAoMover,
+  PASSO_DO_POSTE,
   pecaEm,
   porPeca,
   porPortao,
@@ -54,6 +56,7 @@ import type { Mapa } from '../../../mapas/mapa'
 import { desenharCidade } from '../../../mapas/desenhoCidade'
 import { pecasTrocadas, repintarCidade, type Desenho } from '../../../mapas/repintar'
 import { colar, desligar, haDesenhista, pedirDesenho, TROCADO } from '../../../mapas/pintor'
+import { carregarTexturas } from '../../../mapas/escuro'
 import { porMata, RAIO_DO_PINCEL, type Quantidade } from '../../../mapas/floresta'
 import type { Ponto } from '../../../mapas/regiao'
 import type { MinhaCampanha } from '../../../nuvem/campanhas'
@@ -70,6 +73,7 @@ import { daCidade, daRegiao, naRegiao } from '../../../mapas/ligacao'
 import { SeletorDeCor } from './SeletorDeCor'
 import { useTelaLarga } from '../../useTelaLarga'
 import { BotoesDoMapa, TopoDoMapa } from './TelaDoMapa'
+import { ListaDeNumeros } from './ListaDeNumeros'
 import { LupaDaCidade } from './LupaDaCidade'
 import { useZoomDaFolha } from './usarZoomDaFolha'
 
@@ -93,6 +97,16 @@ const NO_MAR = 'Não cabe aí: é mar.'
 const NA_CASA = 'Não cabe aí: tem uma construção.'
 const RUA_REPETIDA = 'Já tem uma rua aí.'
 
+const semCor = ({ telhado: _t, parede: _p, ...resto }: Peca) => JSON.stringify(resto)
+const soMudouACor = (a: Peca, b: Peca) => semCor(a) === semCor(b)
+
+const NOMES = [
+  { valor: undefined, nome: 'Arrumados' },
+  { valor: 'numeros', nome: 'Números' },
+  { valor: 'zoom', nome: 'Ao aproximar' },
+  { valor: 'ocultos', nome: 'Ocultos' },
+] as const
+
 export function EditorDeCidade({
   c,
   salva,
@@ -115,7 +129,8 @@ export function EditorDeCidade({
   const [nome, setNome] = useState(salva.nome)
   const [ferramenta, setFerramenta] = useState<FerramentaDeCidade>(salva.dados.pecas.length ? 'mover' : 'peca')
   const [tipo, setTipo] = useState<TipoDePeca>('casa')
-  const [traco, setTraco] = useState<Ponto[]>([])
+  const risco = useTraco<Ponto>()
+  const { traco } = risco
   // Onde a construção entraria, para a prévia.
   const [sobre, setSobre] = useState<Ponto | null>(null)
   /** O giro com que a próxima peça vai entrar. */
@@ -183,6 +198,11 @@ export function EditorDeCidade({
     }
   }, [])
   const escolhida = marcada && cidade.pecas.includes(marcada) ? marcada : null
+  // "Ao aproximar": de perto o desenho recebe a cidade sem o modo, e escreve todos os nomes.
+  const perto = cidade.nomes === 'zoom' && zoom >= 1.5
+  const desenhada = useMemo(() => (perto ? { ...cidade, nomes: undefined } : cidade), [cidade, perto])
+  const ultimaPedida = useRef(desenhada)
+  ultimaPedida.current = desenhada
   /** O mapa da tela sem uma peça. Guardado: o mesmo serve para arrastar, girar e tirar. */
   const pedirRemendo = (de: Peca): Promise<Remendo | null> => {
     const mapa = desenhado.current
@@ -206,27 +226,41 @@ export function EditorDeCidade({
     return imagem
   }
 
+  /** A lupa ainda mostra o mapa de antes: o que está por cima fica até ela se refazer, para a cor não voltar. */
+  const lupaAtrasada = useRef(false)
+  const tirarSobra = () => {
+    const l = levando.current
+    setArrasto(l?.andou ? { de: l.de, peca: l.de } : null)
+  }
+  const lupaPintou = () => {
+    if (desenhado.current?.cidade === ultimaPedida.current) tirarSobra()
+  }
+
   /** O mapa novo está na tela. O que estava por cima dele sai, menos a peça que o dedo ainda leva. */
   const chegou = (agora: Desenho) => {
     desenhado.current = agora
-    const l = levando.current
-    setArrasto(l?.andou ? { de: l.de, peca: l.de } : null)
+    risco.desenhado()
+    if (!lupaAtrasada.current) tirarSobra()
     // Já deixa pronto o remendo da escolhida: girar de novo aparece na hora.
     if (agora.marcada && haDesenhista()) void pedirRemendo(agora.marcada)
   }
 
   useLayoutEffect(() => {
     if (!pronto) return
-    const agora: Desenho = { cidade, marcada: escolhida, comGrade: !!cidade.grade, semDesenho: semTeto(interiores), interiores, deNoite }
+    const agora: Desenho = { cidade: desenhada, marcada: escolhida, comGrade: !!cidade.grade, semDesenho: semTeto(interiores), interiores, deNoite }
     const antes = desenhado.current
     const sozinho = () => {
       if (!antes || !repintarCidade(tela.current!, antes, agora))
-        desenharCidade(tela.current!, cidade, escolhida, agora.comGrade, agora.semDesenho, false, deNoite)
+        desenharCidade(tela.current!, desenhada, escolhida, agora.comGrade, agora.semDesenho, false, deNoite)
       chegou(agora)
     }
     const este = ++pedido.current
     if (!antes || !haDesenhista()) {
-      const q = requestAnimationFrame(() => {
+      let vivo = true
+      const q = requestAnimationFrame(async () => {
+        // Numa mudança, o mapa de antes fica na tela até as imagens em 3D chegarem. No primeiro, aparece o que houver.
+        if (antes && cidade.visao === 'escuro') await carregarModelos(cidade)
+        if (!vivo) return
         sozinho()
         // O desenhista já guarda o mapa: a primeira mudança sai mais depressa.
         if (!antes && haDesenhista())
@@ -235,13 +269,18 @@ export function EditorDeCidade({
             () => undefined,
           )
       })
-      return () => cancelAnimationFrame(q)
+      return () => {
+        vivo = false
+        cancelAnimationFrame(q)
+      }
     }
     // Aparece já o que mudou; o mapa inteiro, com sombra e luz, vem do desenhista.
     const troca = pecasTrocadas(antes, agora)
     if (troca && troca.sairam.length <= 1 && troca.entraram.length <= 1) {
       const [de, peca] = [troca.sairam[0] ?? null, troca.entraram[0] ?? null]
-      if (de || peca) setArrasto({ de, peca })
+      // Só a cor mudou no Realista: nada por cima. O quadro de antes fica inteiro, com a luz no chão, até o novo chegar.
+      if (de && peca && cidade.visao === 'escuro' && soMudouACor(de, peca)) setArrasto(null)
+      else if (de || peca) setArrasto({ de, peca })
       else setArrasto(escolhida && escolhida !== antes.marcada ? { de: escolhida, peca: escolhida } : null)
     } else setArrasto(null)
     pedirDesenho('mapa', agora, tela.current!).then(
@@ -254,11 +293,22 @@ export function EditorDeCidade({
         if (e.message !== TROCADO && este === pedido.current) sozinho()
       },
     )
-  }, [cidade, pronto, escolhida, interiores, deNoite])
+  }, [desenhada, pronto, escolhida, interiores, deNoite])
   useEffect(() => desligar, [])
+  // As imagens em 3D também ficam à mão aqui, nas duas vistas: trocar de cor ou de vista não passa por outro desenho.
+  useEffect(() => {
+    if (cidade.visao !== 'escuro') return
+    void carregarModelos(cidade)
+    adiantarOutraVista(cidade)
+  }, [cidade.pecas, cidade.deCima, cidade.visao])
+  // O desenhista tem as texturas dele; o que a tela põe por cima do mapa (a praça que muda) precisa delas aqui.
+  useEffect(() => {
+    if (cidade.visao === 'escuro') carregarTexturas().catch(() => undefined)
+  }, [cidade.visao])
 
-  // No quadriculado só cabem os quatro lados.
-  const giroNovo = cidade.grade ? (Math.round(giroDaPrevia / 90) * 90) % 360 : giroDaPrevia
+  // No quadriculado o giro vai em passos: os quatro lados, ou oito em quem tem imagem em 3D.
+  const passoDaPrevia = passoNaGrade({ tipo, formato: 'simples' })
+  const giroNovo = cidade.grade ? (Math.round(giroDaPrevia / passoDaPrevia) * passoDaPrevia) % 360 : giroDaPrevia
   // As imagens da prévia e dos giros vizinhos vêm antes de o mouse chegar ao mapa.
   useEffect(() => {
     const nova: Peca = { x: 0, y: 0, tipo, giro: giroNovo, formato: 'simples', tamanho: 'm', nome: '', semente: 7 }
@@ -379,10 +429,10 @@ export function EditorDeCidade({
       return
     }
     e.currentTarget.setPointerCapture(e.pointerId)
-    if (tracando) setTraco([p])
+    if (tracando) risco.comecar(p)
     else if (ferramenta === 'apagar') borracha.current = { antes: cidade, onde: p, inicio: p, andou: false }
     else if (ferramenta === 'peca') {
-      const tocada = pecaEm(cidade, p)
+      const tocada = pecaEm(cidade, p, tipo === 'poste')
       // A praça é chão: tocar nela põe uma construção em cima.
       levar(tocada && (tocada.tipo !== 'praca' || tipo === 'praca') ? tocada : null, p)
     }
@@ -392,7 +442,7 @@ export function EditorDeCidade({
     if (!levando.current && e.isPrimary && (e.pointerType !== 'touch' || e.currentTarget.hasPointerCapture(e.pointerId))) setSobre(ponto(e))
     if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     const p = ponto(e)
-    if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
+    if (tracando) return risco.seguir(p)
     const b = borracha.current
     if (b) {
       // Por unidade vale o toque: arrastar longe não apaga nada.
@@ -427,7 +477,7 @@ export function EditorDeCidade({
     const muro = sobreAMuralha(cidade, l.peca)
     const mar = dentroDoMar(cidade, l.peca)
     const casa = sobreConstrucao(cidade, l.peca)
-    if (muro || mar || casa || (cidade.grade && ocupado(cidade, l.peca, l.de))) {
+    if (muro || mar || casa || (cidade.grade && ocupadoAoMover(cidade, l.peca, l.de))) {
       setArrasto(null)
       setMarcada(null)
       setAviso(muro ? NA_MURALHA : mar ? NO_MAR : casa ? NA_CASA : OCUPADO)
@@ -441,12 +491,18 @@ export function EditorDeCidade({
   }
   const soltou = (e: PointerEvent) => {
     if (e.pointerType === 'touch') setSobre(null)
-    if (!e.isPrimary || e.button !== 0 || espaco) return
+    if (!e.isPrimary) return
+    // Solto com o espaço ou outro botão, o traço não vale, mas também não fica na tela.
+    if (e.button !== 0 || espaco) return risco.limpar()
+    risco.soltar()
     const l = levando.current
     levando.current = null
     const b = borracha.current
     borracha.current = null
-    if (mouse.arrastou() || pincou.current) return setArrasto(null)
+    if (mouse.arrastou() || pincou.current) {
+      risco.limpar()
+      return setArrasto(null)
+    }
     const p = ponto(e)
     if (ferramenta === 'mover') {
       if (l?.andou) return largar(l)
@@ -463,7 +519,7 @@ export function EditorDeCidade({
       if (ferramenta === 'mata' && quantidade === 'uma') {
         const nova = porPeca(cidade, { ...p, tipo: 'arvore', formato: modelo, semente: sortear() })
         if (!mudar(nova)) {
-          setTraco([])
+          risco.limpar()
           setAviso(
             sobreConstrucao(cidade, { ...nova0(p), tipo: 'arvore', ...(cidade.grade && encaixar(p, { tipo: 'arvore', tamanho: 'm' }, cidade)) })
               ? NA_CASA
@@ -473,7 +529,7 @@ export function EditorDeCidade({
         return
       }
       if (ferramenta === 'mata') {
-        if (!mudar(porMata(cidade, [...traco, p], quantidade, modelo))) setTraco([])
+        if (!mudar(porMata(cidade, [...traco, p], quantidade, modelo))) risco.limpar()
         return
       }
       const nova =
@@ -481,7 +537,7 @@ export function EditorDeCidade({
           ? retanguloDeMuralha(cidade, traco[0]!, p)
           : tracarNaCidade(cidade, ferramenta, [...traco, p], ferramenta === 'ruas' ? larguraDaRua : ferramenta === 'rios' ? larguraDoRio : undefined)
       if (!mudar(nova)) {
-        setTraco([])
+        risco.limpar()
         // Riscar em cima de uma rua não muda nada: o aviso diz por quê.
         if (ferramenta === 'ruas' && Math.hypot(p.x - traco[0]!.x, p.y - traco[0]!.y) >= 30) setAviso(RUA_REPETIDA)
       }
@@ -500,8 +556,12 @@ export function EditorDeCidade({
       // Cada banca nova vende uma coisa, na ordem da lista.
       const vende = tipo === 'banca' ? formatosDe(tipo)[cidade.pecas.filter((x) => x.tipo === tipo).length % formatosDe(tipo).length] : undefined
       const nova = porPeca(cidade, { ...p, tipo, giro: giroNovo, semente: sortear(), ...(vende && { formato: vende.tipo }) })
-      if (mudar(nova)) escolher(nova.pecas[nova.pecas.length - 1]!)
-      else {
+      if (mudar(nova)) {
+        // Posta a peça, a prévia sai do mouse: para outra, escolhe-se de novo no menu.
+        escolher(nova.pecas[nova.pecas.length - 1]!)
+        setFerramenta('mover')
+        setSobre(null)
+      } else {
         const tentada = { ...nova0(p), ...(cidade.grade && encaixar(p, nova0(p), cidade)) }
         setAviso(
           sobreAMuralha(cidade, tentada)
@@ -521,7 +581,7 @@ export function EditorDeCidade({
   const nova0 = (p: Ponto): Peca => ({ ...p, tipo, giro: giroNovo, formato: 'simples', tamanho: 'm', nome: '', semente: 0 })
   /** Em cima de outra construção o toque a escolhe, em vez de pôr uma nova. */
   const pecaEmCima = (p: Ponto) => {
-    const tocada = pecaEm(cidade, p)
+    const tocada = pecaEm(cidade, p, tipo === 'poste')
     return !!tocada && tocada.tipo !== 'praca'
   }
   const escolher = (p: Peca | null) => {
@@ -529,7 +589,7 @@ export function EditorDeCidade({
     if (!p) setEditando(false)
   }
   const cancelou = () => {
-    setTraco([])
+    risco.limpar()
     setArrasto(null)
     if (borracha.current) setCidade(borracha.current.antes)
     levando.current = null
@@ -639,13 +699,14 @@ export function EditorDeCidade({
     )
   }
 
-  const passoDoGiro = cidade.grade ? 90 : 15
+  const passoDoGiro = (p: Pick<Peca, 'tipo' | 'formato'>) => (cidade.grade ? passoNaGrade(p) : 15)
   /** A praça é um círculo no chão: não há o que girar antes de pôr. */
   const giraAPrevia = ferramenta === 'peca' && tipo !== 'praca'
   /** O girar vale para a prévia quando ela está à vista ou quando não há peça escolhida. */
   const girar = (sentido: 1 | -1) => {
-    if (giraAPrevia && (!escolhida || (!!sobre && !espaco && !pecaEmCima(sobre)))) return setGiroDaPrevia(girarPeca(giroNovo, sentido, passoDoGiro))
-    if (escolhida) trocar({ giro: girarPeca(escolhida.giro, sentido, passoDoGiro) })
+    if (giraAPrevia && (!escolhida || (!!sobre && !espaco && !pecaEmCima(sobre))))
+      return setGiroDaPrevia(girarPeca(giroNovo, sentido, passoDoGiro({ tipo, formato: 'simples' })))
+    if (escolhida) trocar({ giro: girarPeca(escolhida.giro, sentido, passoDoGiro(escolhida)) })
   }
   const tirar = () => {
     mudar({ ...cidade, pecas: cidade.pecas.filter((x) => x !== escolhida) })
@@ -677,7 +738,7 @@ export function EditorDeCidade({
   /** Põe a peça em outro lugar, se couber. */
   const mover = (dx: number, dy: number) => {
     if (!escolhida) return
-    const passo = cidade.grade ? QUADRADO : 5
+    const passo = !cidade.grade ? 5 : escolhida.tipo === 'poste' ? PASSO_DO_POSTE : QUADRADO
     const em = { x: escolhida.x + dx * passo, y: escolhida.y + dy * passo }
     const nova = { ...escolhida, ...(cidade.grade ? encaixar(em, escolhida, cidade) : em) }
     if (nova.x < 0 || nova.y < 0 || nova.x > larguraDa(cidade) || nova.y > alturaDa(cidade)) return
@@ -685,7 +746,7 @@ export function EditorDeCidade({
     if (sobreAMuralha(cidade, nova)) return setAviso(NA_MURALHA)
     if (dentroDoMar(cidade, nova)) return setAviso(NO_MAR)
     if (sobreConstrucao(cidade, nova)) return setAviso(NA_CASA)
-    if (cidade.grade && ocupado(cidade, nova, escolhida)) return setAviso(OCUPADO)
+    if (cidade.grade && ocupadoAoMover(cidade, nova, escolhida)) return setAviso(OCUPADO)
     mudar({ ...cidade, pecas: cidade.pecas.map((x) => (x === escolhida ? nova : x)) })
     setMarcada(nova)
   }
@@ -958,23 +1019,26 @@ export function EditorDeCidade({
                 onPointerMove={andou}
                 onPointerUp={soltou}
                 onPointerCancel={cancelou}
+                onLostPointerCapture={risco.perdeu}
                 onPointerLeave={() => setSobre(null)}
               />
               <LupaDaCidade
                 quadro={quadro}
                 folha={folha}
-                cidade={cidade}
+                cidade={desenhada}
                 marcada={escolhida}
                 comGrade={cidade.grade}
                 semDesenho={semTeto(interiores)}
                 interiores={interiores}
                 deNoite={deNoite}
                 zoom={zoom}
+                atrasada={lupaAtrasada}
+                aoPintar={lupaPintou}
               />
               {arrasto && (
                 <ArrastoNaCidade
                   folha={folha}
-                  cidade={cidade}
+                  cidade={desenhada}
                   de={arrasto.de}
                   peca={arrasto.peca}
                   onde={levando.current?.peca ?? arrasto.peca}
@@ -987,27 +1051,18 @@ export function EditorDeCidade({
               {ferramenta === 'peca' && !espaco && sobre && !levando.current && !pecaEmCima(sobre) && (
                 <FantasmaNoMapa
                   {...(cidade.grade ? encaixar(sobre, nova0(sobre), cidade) : sobre)}
-                  lado={tipo === 'praca' ? 240 : CONSTRUCOES.includes(tipo) ? 300 : 160}
+                  lado={tipo === 'praca' ? 260 : CONSTRUCOES.includes(tipo) ? 300 : 160}
                   largura={larguraDa(cidade)}
                   altura={alturaDa(cidade)}
+                  classe="cidade__previa"
+                  chave={chaveDaPrevia(cidade, { ...nova0({ x: 0, y: 0 }), semente: 7 }, deNoite)}
                   desenhar={(g) => {
+                    const nova = { ...nova0({ x: 0, y: 0 }), semente: 7 }
                     // No Realista, quem tem modelo em 3D aparece com ele já na prévia.
-                    const nova = { ...nova0(sobre), semente: 7 }
-                    if (cidade.visao === 'escuro' && temModelo(nova)) {
-                      const pronta = imagemDo(nova, !!cidade.deCima, 'dia')
-                      if (pronta) {
-                        const q = quadroDo({ ...nova, x: 0, y: 0 })
-                        return g.drawImage(pronta, q.x, q.y, q.lado, q.lado)
-                      }
-                      if (esperandoModelo(nova, !!cidade.deCima)) return
-                    }
-                    const porte = porteDaPeca(tipo)
-                    g.scale(porte, porte)
-                    if (tipo !== 'praca') return desenharPeca(g, { ...nova0(sobre), semente: 7 }, anguloDa(cidade), 0, 0, 2)
-                    g.beginPath()
-                    g.arc(0, 0, raioDaPeca(nova0(sobre)), 0, 7)
-                    g.fillStyle = '#cdb98c'
-                    g.fill()
+                    if (cidade.visao === 'escuro' && esperandoModelo(nova, !!cidade.deCima)) return
+                    const meio = g.canvas.width / 4
+                    const noMapa = () => g.setTransform(2, 0, 0, 2, meio * 2, meio * 2)
+                    desenharSolta(g, cidade, nova, 2, noMapa, { deNoite, forcaDoAnel: 0.55 })
                   }}
                 />
               )}
@@ -1040,6 +1095,7 @@ export function EditorDeCidade({
               )}
             </div>
           </div>
+          <ListaDeNumeros lugares={cidade.nomes === 'numeros' ? numeradasDa(cidade) : []} marcado={escolhida} aoTocar={escolher} />
           <MenuDaCidade
             ferramenta={ferramenta}
             tipo={tipo}
@@ -1201,6 +1257,21 @@ export function EditorDeCidade({
                 Gerar de novo
               </button>
             )}
+            <div className="editor-mapa__grupo">
+              <span aria-hidden="true">Nomes</span>
+              <div className="segmentos regiao__opcoes" role="group" aria-label="Nomes">
+                {NOMES.map((o) => (
+                  <button
+                    key={o.nome}
+                    type="button"
+                    aria-pressed={cidade.nomes === o.valor}
+                    onClick={() => mudar(cidade.nomes === o.valor ? cidade : { ...cidade, nomes: o.valor })}
+                  >
+                    {o.nome}
+                  </button>
+                ))}
+              </div>
+            </div>
             <TamanhoDoMapa
               tamanho={tamanhoDaCidade(cidade)}
               redimensionar={(para, x, y) => {

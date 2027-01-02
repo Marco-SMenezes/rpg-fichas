@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, useMemo } from 'react'
 import { CELULA, ESCALA_DO_RASCUNHO, caminhoNaTela, desenharRegiao, lugarNaTela, visaoDe, PORTE } from '../../../mapas/desenhoRegiao'
 import { LADOS, desenharPovoado } from '../../../mapas/casas'
+import { useTraco } from './usarTraco'
 import { FantasmaNoMapa } from './FantasmaNoMapa'
 import { aMao, ligar, naEstrada, type Tracado } from '../../../mapas/ligar'
 import {
@@ -16,6 +17,7 @@ import {
   encaixarLugar,
   riscar,
   lugarEm,
+  numerados,
   pintar,
   porPorCima,
   porLugar,
@@ -67,7 +69,8 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const [terreno, setTerreno] = useState<Terreno | PorCima>('a')
   const [raio, setRaio] = useState(2.2)
   const [tipo, setTipo] = useState<TipoDeLugar>('vila')
-  const [traco, setTraco] = useState<Ponto[]>([])
+  const risco = useTraco<Ponto>()
+  const { traco } = risco
   const [passado, setPassado] = useState<Regiao[]>([])
   const [marcado, setMarcado] = useState<Lugar | null>(null)
   const [tracado, setTracado] = useState<Tracado>('terreno')
@@ -120,7 +123,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     if (!pronto) return
     const q = requestAnimationFrame(() => {
       desenharRegiao(tela.current!, regiao, origem ?? marcado, levando.current?.andou ? ESCALA_DO_RASCUNHO : undefined, true, perto, miniaturas)
-      setTraco((t) => (t.length ? [] : t))
+      risco.desenhado()
     })
     return () => cancelAnimationFrame(q)
   }, [regiao, pronto, marcado, origem, perto, miniaturas])
@@ -202,7 +205,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     const p = ponto(e)
     setSobre(p)
     e.currentTarget.setPointerCapture(e.pointerId)
-    if (tracando) setTraco([p])
+    if (tracando) risco.comecar(p)
     else if (ferramenta === 'lugar') {
       const lugar = lugarEm(regiao, p)
       levando.current = lugar && { lugar, antes: regiao, andou: false }
@@ -212,7 +215,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     if (e.isPrimary && (e.pointerType !== 'touch' || e.currentTarget.hasPointerCapture(e.pointerId))) setSobre(ponto(e))
     if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
     const p = ponto(e)
-    if (tracando) return setTraco((t) => (t.length ? [...t, p] : t))
+    if (tracando) return risco.seguir(p)
     const l = levando.current
     if (!l || (!l.andou && Math.hypot(p.x - l.lugar.x, p.y - l.lugar.y) < 1)) return
     const novo = { ...l.lugar, ...encaixarLugar(regiao, p, l.lugar.tipo) }
@@ -227,7 +230,9 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
   const soltou = (e: PointerEvent) => {
     if (e.pointerType === 'touch') setSobre(null)
     // Arrastar o mapa não escolhe lugar, e o botão do meio só arrasta.
-    if (!e.isPrimary || e.button !== 0 || mouse.arrastou() || pincou.current) return
+    if (!e.isPrimary) return
+    if (e.button !== 0 || mouse.arrastou() || pincou.current) return risco.limpar()
+    risco.soltar()
     const p = ponto(e)
     if (ferramenta === 'mover') {
       // Dois toques seguidos aproximam, e mais dois voltam.
@@ -242,11 +247,11 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       if (!traco.length) return
       // Um toque num lugar com a Estrada escolhe as pontas; riscar continua desenhando à mão.
       if (ferramenta === 'estradas' && tracado !== 'livre') {
-        const risco = [...traco, p]
-        const parado = risco.every((q) => Math.hypot(q.x - risco[0]!.x, q.y - risco[0]!.y) < 1)
+        const gesto = [...traco, p]
+        const parado = gesto.every((q) => Math.hypot(q.x - gesto[0]!.x, q.y - gesto[0]!.y) < 1)
         const lugar = parado ? lugarEm(regiao, p) : null
         if (lugar && lugar.tipo !== 'nome' && lugar.tipo !== 'navio') {
-          setTraco([])
+          risco.limpar()
           if (!origem || !regiao.lugares.includes(origem)) return setOrigem(lugar)
           if (lugar !== origem)
             mudar(tracar(regiao, 'estradas', ligar(regiao, lugarNaTela(regiao, origem), lugarNaTela(regiao, lugar), tracado), 0.1))
@@ -255,7 +260,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
         // O segundo toque numa estrada liga o lugar escolhido a ela.
         const ponta = parado && origem && regiao.lugares.includes(origem) ? naEstrada(regiao, p) : null
         if (ponta) {
-          setTraco([])
+          risco.limpar()
           mudar(tracar(regiao, 'estradas', ligar(regiao, lugarNaTela(regiao, origem!), ponta, tracado), 0.1))
           return setOrigem(null)
         }
@@ -283,7 +288,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       )
       if (ferramenta === 'apagar') setMarcado(null)
       // O risco do dedo fica na tela até o mapa novo ser desenhado.
-      if (!mudou) setTraco([])
+      if (!mudou) risco.limpar()
     } else {
       const l = levando.current
       levando.current = null
@@ -295,7 +300,7 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
     }
   }
   const cancelou = () => {
-    setTraco([])
+    risco.limpar()
     if (levando.current) setRegiao(levando.current.antes)
     levando.current = null
   }
@@ -451,46 +456,49 @@ export function EditorDeRegiao({ c, salva, mapas, cidades }: { c: MinhaCampanha;
       )}
       <div className="editor-mapa__corpo">
         <div className="editor-mapa__area">
-          <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
-            <div className="regiao__folha" ref={folha} style={{ '--proporcao': LARGURA / ALTURA, '--zoom': zoom } as CSSProperties}>
-              <canvas
-                ref={tela}
-                className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
-                width={LARGURA}
-                height={ALTURA}
-                role="img"
-                aria-label={`Mapa ${nome}`}
-                onPointerDown={baixou}
-                onPointerMove={andou}
-                onPointerUp={soltou}
-                onPointerCancel={cancelou}
-                onPointerLeave={() => setSobre(null)}
-              />
-              {ferramenta === 'lugar' && tipo !== 'nome' && sobre && !levando.current && !lugarEm(regiao, sobre) && (
-                <FantasmaNoMapa
-                  x={encaixarLugar(regiao, sobre, tipo).x * CELULA}
-                  y={encaixarLugar(regiao, sobre, tipo).y * CELULA}
-                  lado={Math.round(LADOS[tipo] * PORTE * 1.3)}
-                  largura={LARGURA}
-                  altura={ALTURA}
-                  desenhar={(g) => {
-                    g.scale(PORTE, PORTE)
-                    desenharPovoado(g, tipo, visaoDe(regiao), 0, -6, 4242, 2)
-                  }}
+          <div className="regiao__janela">
+            <div className={`regiao__quadro${ferramenta === 'mover' ? ' regiao__quadro--mao' : ''}`} ref={quadro}>
+              <div className="regiao__folha" ref={folha} style={{ '--proporcao': LARGURA / ALTURA, '--zoom': zoom } as CSSProperties}>
+                <canvas
+                  ref={tela}
+                  className={`regiao__tela${ferramenta === 'mover' ? '' : ' regiao__tela--desenhando'}`}
+                  width={LARGURA}
+                  height={ALTURA}
+                  role="img"
+                  aria-label={`Mapa ${nome}`}
+                  onPointerDown={baixou}
+                  onPointerMove={andou}
+                  onPointerUp={soltou}
+                  onPointerCancel={cancelou}
+                  onLostPointerCapture={risco.perdeu}
+                  onPointerLeave={() => setSobre(null)}
                 />
-              )}
-              {traco.length > 0 && (
-                <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
-                  <polyline
-                    points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x * CELULA},${p.y * CELULA}`).join(' ')}
-                    style={{ strokeWidth: comPincel ? raio * 2 * CELULA : 9 }}
+                {ferramenta === 'lugar' && tipo !== 'nome' && sobre && !levando.current && !lugarEm(regiao, sobre) && (
+                  <FantasmaNoMapa
+                    x={encaixarLugar(regiao, sobre, tipo).x * CELULA}
+                    y={encaixarLugar(regiao, sobre, tipo).y * CELULA}
+                    lado={Math.round(LADOS[tipo] * PORTE * 1.3)}
+                    largura={LARGURA}
+                    altura={ALTURA}
+                    desenhar={(g) => {
+                      g.scale(PORTE, PORTE)
+                      desenharPovoado(g, tipo, visaoDe(regiao), 0, -6, 4242, 2)
+                    }}
                   />
-                </svg>
-              )}
-              <RosaDosVentos estilo={regiao.estilo} pronto={pronto} />
+                )}
+                {traco.length > 0 && (
+                  <svg className="regiao__risco" viewBox={`0 0 ${LARGURA} ${ALTURA}`} aria-hidden="true">
+                    <polyline
+                      points={[...traco, traco[traco.length - 1]!].map((p) => `${p.x * CELULA},${p.y * CELULA}`).join(' ')}
+                      style={{ strokeWidth: comPincel ? raio * 2 * CELULA : 9 }}
+                    />
+                  </svg>
+                )}
+              </div>
             </div>
+            <RosaDosVentos estilo={regiao.estilo} pronto={pronto} />
           </div>
-          <ListaDeNumeros regiao={regiao} marcado={marcado} aoTocar={setMarcado} />
+          <ListaDeNumeros lugares={regiao.nomes === 'numeros' ? numerados(regiao) : []} marcado={marcado} aoTocar={setMarcado} />
           {larga && <MenuDaRegiao {...menu} />}
         </div>
         <div className="mapa__controles">

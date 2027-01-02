@@ -4,8 +4,8 @@
  * Tudo se empilha de trás para a frente, para quem está na frente cobrir a luz de quem está atrás.
  */
 import { alcanceDaPeca, desenharPeca } from './casas'
-import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, type TipoDePeca } from './cidade'
-import { esperandoModelo, imagemDo, lampiaoDo, quadroDo, temModelo } from './predios3d'
+import { CONSTRUCOES, porteDaPeca, TAMANHOS, type Peca, PLANTAS } from './cidade'
+import { esperandoModelo, imagemDo, lampiaoDo, nivelPara, paredesDe, quadroDo, temModelo } from './predios3d'
 import { ehDeCima, type Visao } from './visao'
 
 type Ctx = CanvasRenderingContext2D
@@ -35,18 +35,6 @@ const SOBRA = 1.18
 /** O máximo que a soma dos postes chega a clarear: perto uns dos outros, o chão não estoura. */
 const TETO = '#c47a32'
 const COS = Math.cos((37 * Math.PI) / 180)
-/** Meia largura, meia fundura e altura das paredes de cada construção, em unidades do desenho. */
-export const PLANTAS: Partial<Record<TipoDePeca, [number, number, number]>> = {
-  casa: [31, 22, 40],
-  mansao: [50, 30, 55],
-  taverna: [50, 29, 54],
-  loja: [29, 29, 40],
-  ferraria: [35, 25, 30],
-  templo: [48, 48, 46],
-  moinho: [27, 27, 66],
-  torre: [27, 27, 80],
-}
-
 function tela(l: number, a: number) {
   const c = document.createElement('canvas')
   c.width = Math.max(1, Math.ceil(l))
@@ -184,6 +172,25 @@ export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, orige
   g.globalAlpha = 0.1
   g.drawImage(paredes, 0, 0)
   g.globalAlpha = 1
+  // A cor escolhida das paredes volta por cima do luar, antes da luz dos postes.
+  if (pecas.some((p) => em3d(p) && paredesDe(p, deCima))) {
+    const tintas = tela(L, A)
+    const t = tintas.getContext('2d')!
+    t.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
+    t.imageSmoothingQuality = 'high'
+    for (const p of emOrdem) {
+      apagar(t, p)
+      const cor = em3d(p) ? paredesDe(p, deCima) : undefined
+      if (!cor) continue
+      const q = quadroDo(p)
+      t.globalCompositeOperation = 'source-over'
+      t.drawImage(cor, q.x, q.y, q.lado, q.lado)
+    }
+    g.globalCompositeOperation = 'source-over'
+    g.globalAlpha = 0.85
+    g.drawImage(tintas, 0, 0)
+    g.globalAlpha = 1
+  }
 
   /** Onde a luz de todos os postes se junta antes de ir para o mapa. */
   const luz = tela(L, A)
@@ -356,13 +363,14 @@ export function anoitecer({ g, emPe, escala, modelos, visao, pecas, marca, orige
     const luzes = tela(L, A)
     const t = luzes.getContext('2d')!
     t.setTransform(escala, 0, 0, escala, -x0 * escala, -y0 * escala)
+    t.imageSmoothingQuality = 'high'
     for (const p of emOrdem) {
       apagar(t, p)
       const luz = em3d(p) && !p.apagado ? imagemDo(p, deCima, 'luz') : undefined
       if (!luz) continue
       const q = quadroDo(p)
       t.globalCompositeOperation = 'lighter'
-      t.drawImage(luz, q.x, q.y, q.lado, q.lado)
+      t.drawImage(nivelPara(luz, q.lado * escala), q.x, q.y, q.lado, q.lado)
     }
     g.globalCompositeOperation = 'lighter'
     g.drawImage(luzes, 0, 0)
