@@ -269,7 +269,8 @@ export function anoitecer({ g, emPe, escala, visao, pecas, marca, origem: [x0, y
           const meio: XY = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
           const centro: XY = [(q[0]![0] + q[2]![0]) / 2, (q[0]![1] + q[2]![1]) / 2]
           const fora: XY = [meio[0] - centro[0], meio[1] - centro[1]]
-          const virada = fora[1] > 0.5 // a câmera vê
+          // A câmera vê. Parede quase de lado não conta: viraria um risco de luz em cima do telhado.
+          const virada = fora[1] > 0.35 * Math.hypot(...fora)
           const clara = -(meio[0] * fora[0] + meio[1] * fora[1]) > 0 // o poste vê
           if (!virada || !clara) continue
           const tapada = perto.some((o) => o !== k && doPoste(o).some((v, n, l) => cruza([0, 0], meio, v, l[(n + 1) % 4]!)))
